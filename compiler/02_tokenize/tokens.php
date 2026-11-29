@@ -141,7 +141,10 @@ final class Tokenizer
 			$end += strlen($word);
 			// Header defaults can contain braces inside the parameter list.
 			if ($braces === 0 && $word === '(') ++$parens;
-			elseif ($braces === 0 && $word === ')') --$parens;
+			elseif ($braces === 0 && $word === ')') {
+				if ($parens === 0) break; // Let the parser diagnose this token before scanning host bytes.
+				--$parens;
+			}
 			elseif ($parens === 0 && $word === '{') ++$braces;
 			elseif ($parens === 0 && $word === '}') {
 				--$braces;

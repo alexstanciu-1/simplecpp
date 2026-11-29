@@ -123,4 +123,15 @@ foreach (['fn(x) { return x !== ; }' => ';', "fn() { /* \xff */ }" => "\xff"] as
 			'Fragment syntax and UTF-8 diagnostics point into the original host buffer');
 	}
 }
+foreach (['', "\xff"] as $host_suffix) {
+	$source = new source_file('model.js', 'fn(x)) {return x;}' . $host_suffix, flavor::js);
+	try {
+		$frontend->js_function_fragment($source, 0);
+		throw new RuntimeException('Expected unmatched header parenthesis rejection');
+	} catch (diagnostic $error) {
+		check($error->source === $source && $error->offset === 5
+			&& $error->getMessage() === 'model.js:1:6: Expected { before closure body',
+			'Unmatched header parenthesis reports column 6 regardless of host suffix');
+	}
+}
 echo "Parser checks passed\n";
