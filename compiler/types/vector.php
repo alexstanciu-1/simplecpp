@@ -14,15 +14,18 @@ abstract class vector_type_definition extends type_definition implements readonl
 	use collection_specializations;
 	use concrete_value_storage;
 
+	/** PROPERTIES */
 	/** Native non-owning canonical element definition, shared by all occurrences. */
 	public readonly type_definition $element_type;
 
+	/** CONSTRUCTOR */
 	protected function __construct(string $name, type_definition $element)
 	{
 		parent::__construct($name);
 		$this->element_type = $element;
 	}
 
+	/** METHODS */
 	public function lower_cpp_empty_local(string $name): string
 	{
 		return $this->cpp_type() . " $name{}";
