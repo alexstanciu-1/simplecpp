@@ -16,6 +16,13 @@ final class Source_Frontend
 		return (new Tokenizer($source))->tokenize();
 	}
 
+	/** Scan and parse one JS fn(...) { ... } at its original byte offset in an embedded source. */
+	public function js_function_fragment(source_file $source, int $byte_offset /** uint32 */): ast_lambda_expression
+	{
+		$tokens = (new Tokenizer($source))->js_function_tokens($byte_offset);
+		return Parser::js_function_fragment($tokens, 0);
+	}
+
 	public function parse_file(string $path, flavor $flavor): ast_file_node
 	{
 		return $this->parse(File_Loader::load($path, $flavor));

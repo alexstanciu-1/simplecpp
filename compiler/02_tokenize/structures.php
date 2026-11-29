@@ -202,29 +202,38 @@ final readonly class token
 /** Published tokens retain their source and its flavor; scanning state stays in the worker. */
 final readonly class token_list
 {
+	/** PROPERTIES */
 	/** Native shared-owning; token generation retains its source snapshot. */
 	public source_file $source;
 	/** @var token[] Native owning token values. */
 	public array $tokens /** list<token> */;
+	/** Exclusive byte end of the scanned input. */
+	public int $byte_end /** uint32 */;
 
+	/** CONSTRUCTOR */
 	/** @param token[] $tokens */
-	public function __construct(source_file $source, array $tokens /** list<token> */)
+	public function __construct(source_file $source, array $tokens /** list<token> */, ?int $byte_end /** uint32 */ = null)
 	{
 		$this->source = $source;
 		$this->tokens = $tokens;
+		$this->byte_end = $byte_end ?? strlen($source->content);
+		if ($this->byte_end < 0 || $this->byte_end > strlen($source->content)) {
+			throw new \InvalidArgumentException('Token limit outside source');
+		}
 
 		if (!array_is_list($tokens)) {
 			throw new \InvalidArgumentException('Tokens must be a list');
 		}
 		$end = 0;
 		foreach ($tokens as $token) {
-			if ((!($token instanceof token)) || ($token->offset < $end) || (($token->offset + $token->length) > strlen($source->content))) {
+			if ((!($token instanceof token)) || ($token->offset < $end) || (($token->offset + $token->length) > $this->byte_end)) {
 				throw new \InvalidArgumentException('Tokens must be ordered, nonoverlapping and contained');
 			}
 			$end = $token->offset + $token->length;
 		}
 	}
 
+	/** METHODS */
 	/** $index: index < token count. */
 	public function text_at(int $index /** uint32 */): string
 	{

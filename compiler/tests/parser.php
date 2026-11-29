@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
 
 use scpp\compiler\{assignment_intent, ast_assignment_statement, ast_field_expression, diagnostic, flavor, ast_integer_expression,
-		ast_local_declaration, ast_name_expression, Parser, source_file, Source_Frontend};
+		ast_local_declaration, ast_name_expression, source_file, Source_Frontend};
 
 function check(bool $condition, string $message): void
 {
@@ -86,31 +86,41 @@ check($file->main()->body()->statements[0]->initializer->source_text() === $huge
 	'Old parsed file survives failures and later scans');
 check(count($frontend->parse(new source_file('flat', str_repeat('int x = 1;', 10000), flavor::cpp))->main()->body()->statements) === 10000,
 	'Flat statement sequence');
-// One scan serves multiple embedded rule bodies and preserves the host's original byte positions.
+// The host grammar can contain arbitrary bytes outside a compiled JS rule.
+$prefix = "\xff #π [ \"opaque prefix\nreadonly_if: ";
 $body = '{ if (invoice.IssueDate !== null) { /* } */ return "}"; } return ""; }';
-$text = '/* π */ { readonly_if: fn(invoice) ' . $body . '  /* gap */ , validation: fn(value: string) { return value; }}';
+$gap = "  /* gap */ \xfe<validation> ";
+$suffix = " \xff /*unterminated host comment";
+$text = $prefix . 'fn(invoice) ' . $body . $gap . 'fn(value: string, options = {limit: 1}) { return value; }' . $suffix;
 $source = new source_file('model.js', $text, flavor::js);
-$tokens = $frontend->scan($source);
-$functions = [];
-foreach ($tokens->tokens as $index => $token) {
-	if ($tokens->text_at($index) === 'fn') $functions[] = Parser::js_function_fragment($tokens, $index);
-}
-[$first, $second] = $functions;
+$first = $frontend->js_function_fragment($source, strlen($prefix));
+$second = $frontend->js_function_fragment($source, $first->byte_end() + strlen($gap));
 check($first->parameters[0]->short_name === 'invoice' && $first->parameters[0]->source_text() === 'invoice'
 	&& $first->body->source_text() === $body && $first->body->byte_start() === strpos($text, $body)
-	&& $first->byte_end() === strpos($text, '  /* gap */'), 'Embedded function preserves parameter, body and exact resume');
+	&& substr($text, $first->byte_end(), strlen($gap)) === $gap, 'Embedded function preserves parameter, body and exact resume');
 check($first->body->statements[0]->arms[0]->condition->left instanceof ast_field_expression,
 	'JS member access sees the rule parameter as a local receiver');
 check($second->parameters[0]->source_text() === 'value: string' && $second->body->source_text() === '{ return value; }'
-	&& $first->source() === $second->source(), 'Typed second rule shares source');
+	&& $second->parameters[1]->source_text() === 'options = {limit: 1}' && $first->source() === $second->source()
+	&& substr($text, $second->byte_end()) === $suffix, 'Typed second rule and braced default share the source');
 foreach (['fn(x) { if (x) { return true; }' => 'Expected }', 'rule(x) {}' => 'Expected fn',
 	'fn(x) use (y) {}' => '{ before closure body'] as $invalid => $message) {
 	$source = new source_file('invalid.js', $invalid, flavor::js);
 	try {
-		Parser::js_function_fragment($frontend->scan($source), 0);
+		$frontend->js_function_fragment($source, 0);
 		throw new RuntimeException('Expected fragment syntax rejection');
 	} catch (diagnostic $error) {
 		check($error->source === $source && str_contains($error->getMessage(), $message), 'Fragment source diagnostic');
+	}
+}
+foreach (['fn(x) { return x !== ; }' => ';', "fn() { /* \xff */ }" => "\xff"] as $rule => $bad) {
+	$source = new source_file('model.js', $prefix . $rule . $suffix, flavor::js);
+	try {
+		$frontend->js_function_fragment($source, strlen($prefix));
+		throw new RuntimeException('Expected fragment diagnostic');
+	} catch (diagnostic $error) {
+		check($error->source === $source && $error->offset === strlen($prefix) + strpos($rule, $bad),
+			'Fragment syntax and UTF-8 diagnostics point into the original host buffer');
 	}
 }
 echo "Parser checks passed\n";

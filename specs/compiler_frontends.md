@@ -39,19 +39,25 @@ remain semantic responsibilities. Successful parsing does not mean a valid progr
 
 ## Embedded JS function bodies
 
-A PHP host can load `compiler/boot.php` and scan a JS-tokenizable description once with
-`Source_Frontend::scan($source)`. At an embedded `fn`, call
-`Parser::js_function_fragment($tokens, $fnTokenIndex)`. The index selects the token
-whose original byte offset equals the host reader's position. A reader walking
-forwards can advance through the shared tokens in step with its byte cursor.
+A PHP host loads `compiler/boot.php` once, retains one source snapshot per
+description, and calls the frontend at the byte offset of each `fn`:
 
-The fragment entry accepts `fn(invoice) { return invoice.IssueDate !== null; }`.
-It returns a syntax-only lambda. Each entry in `$fn->parameters` exposes its
-`short_name` and original declaration span. The half-open byte range
+```php
+use scpp\compiler\{flavor, source_file, Source_Frontend};
+
+$source = new source_file($path, $contents, flavor::js);
+$frontend = new Source_Frontend();
+$fn = $frontend->js_function_fragment($source, $fnByteOffset);
+```
+
+Only the function is tokenized and validated as JS. The surrounding description
+can contain other syntax and arbitrary bytes. The entry accepts
+`fn(invoice) { return invoice.IssueDate !== null; }` and returns a syntax-only
+lambda. Each entry in `$fn->parameters` exposes its `short_name` and original
+declaration span. The half-open byte range
 `[$fn->body->byte_start(), $fn->body->byte_end())` includes both braces.
-Resume the host reader at `$fn->byte_end()`, immediately after the closing brace,
-including when trivia precedes the next host token. The next token index is
-`$fn->end`. Syntax errors retain the description's path and byte positions.
+Resume the host reader at `$fn->byte_end()`, immediately after the closing brace
+and before trailing trivia. Syntax errors retain the original path and byte offsets.
 Ordinary JS file parsing uses its existing lambda syntax.
 
 ## Contextual keyword blocks

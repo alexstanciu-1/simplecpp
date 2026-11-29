@@ -37,7 +37,7 @@ final class Syntax_Cursor
 	public function offset(): int /** uint32 */
 	{
 		$token = $this->tokens->tokens[$this->index] ?? null;
-		if ($token === null) return strlen($this->tokens->source->content);
+		if ($token === null) return $this->tokens->byte_end;
 		return $token->offset + ($this->angle_remainder === null ? 0 : $token->length - strlen($this->angle_remainder->label()));
 	}
 
