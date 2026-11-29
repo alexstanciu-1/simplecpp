@@ -295,6 +295,6 @@ final class ast_file_node extends ast_node
 		if (($position < 0) || ($position > $this->end)) {
 			throw new \OutOfBoundsException('Token position is outside this source generation');
 		}
-		return $this->tokens->tokens[$position]->offset ?? strlen($this->tokens->source->content);
+		return $this->tokens->tokens[$position]->offset ?? $this->tokens->byte_end;
 	}
 }

@@ -95,7 +95,7 @@ final class Tokenizer
 	public function tokenize(): token_list
 	{
 		$source = $this->source;
-		$pattern = self::pattern($source->flavor);
+		$pattern = self::pattern($source->flavor) . 'u';
 		$start_offset = 0;
 		if ($source->flavor === flavor::php && str_starts_with($source->content, '<?php')
 			&& (strlen($source->content) === 5 || str_contains(" \t\r\n", $source->content[5]))) {
@@ -114,10 +114,60 @@ final class Tokenizer
 			}
 			throw new diagnostic($source, 0, 'Tokenizer regular expression failed: ' . preg_last_error_msg());
 		}
+		return $this->classified_tokens($matches[0], $start_offset, strlen($source->content));
+	}
+
+	/** Scan one embedded JS fn block at a byte offset; host text surrounding it follows its own grammar. */
+	public function js_function_tokens(int $start /** uint32 */): token_list
+	{
+		$source = $this->source;
+		if ($source->flavor !== flavor::js) throw new \InvalidArgumentException('Expected JS source');
+		$size = strlen($source->content);
+		if ($start < 0 || $start > $size) throw new \OutOfRangeException('Fragment start outside source');
+		if (substr($source->content, $start, 2) !== 'fn') throw new diagnostic($source, $start, 'Expected fn');
+		// Byte mode keeps PCRE from validating the unrelated host prefix or suffix.
+		$pattern = self::pattern(flavor::js) . 'A';
+		$words = [];
+		$end = $start;
+		$parens = 0;
+		$braces = 0;
+		while ($end < $size) {
+			if (preg_match($pattern, $source->content, $match, 0, $end) !== 1) {
+				throw new diagnostic($source, $end, 'Tokenizer regular expression failed: ' . preg_last_error_msg());
+			}
+			$word = $match[0];
+			if ($end === $start && $word !== 'fn') throw new diagnostic($source, $start, 'Expected fn');
+			$words[] = [$word, $end];
+			$end += strlen($word);
+			// Header defaults can contain braces inside the parameter list.
+			if ($braces === 0 && $word === '(') ++$parens;
+			elseif ($braces === 0 && $word === ')') {
+				if ($parens === 0) break; // Let the parser diagnose this token before scanning host bytes.
+				--$parens;
+			}
+			elseif ($parens === 0 && $word === '{') ++$braces;
+			elseif ($parens === 0 && $word === '}') {
+				--$braces;
+				if ($braces <= 0) break;
+			}
+		}
+		$fragment = substr($source->content, $start, $end - $start);
+		if (preg_match('//u', $fragment) === false) {
+			throw new diagnostic($source, $start + self::invalid_utf8_offset($fragment), 'Invalid UTF-8 source');
+		}
+		return $this->classified_tokens($words, $start, $end);
+	}
+
+	/** Classify lexemes at original byte offsets for both whole files and embedded source.
+	 * @param array<int,array{string,int}> $words
+	 */
+	private function classified_tokens(array $words /** list<array{string,uint32}> */, int $start_offset /** uint32 */, int $limit /** uint32 */): token_list
+	{
+		$source = $this->source;
 		$tokens = [];
 		$layout = $source->flavor === flavor::python ? new Python_Layout($source) : null;
 		$end = $start_offset;
-		foreach ($matches[0] as [$word, $start])
+		foreach ($words as [$word, $start])
 		{
 			if ($start !== $end) {
 				throw new diagnostic($source, $end, 'Unsupported token');
@@ -196,11 +246,11 @@ final class Tokenizer
 			$layout?->before_token($tokens, $kind, $word, $start);
 			$tokens[] = new token($start, $length, $kind);
 		}
-		if ($end !== strlen($source->content)) {
+		if ($end !== $limit) {
 			throw new diagnostic($source, $end, 'Unsupported token');
 		}
 		$layout?->finish($tokens, $end);
-		return new token_list($source, $tokens);
+		return new token_list($source, $tokens, $limit);
 	}
 
 	/** STATIC METHODS */
@@ -281,7 +331,7 @@ REGEX;
 		};
 		$numbers = '0[xX][0-9a-fA-F]*+|0[oO][0-7]*+|(?:[0-9]++(?:\.(?!\.)[0-9]*+)?|\.[0-9]++)(?:[eE][+-]?[0-9]*+)?';
 		return self::$patterns[$flavor->value] = '~(?:' . $trivia . '|' . $strings . '|' . $names . '|'
-			. $numbers . '|' . implode('|', $parts) . '|["\'][\s\S]*+\z|[\s\S])~u';
+			. $numbers . '|' . implode('|', $parts) . '|["\'][\s\S]*+\z|[\s\S])~';
 	}
 
 	/**

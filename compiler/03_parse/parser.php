@@ -1879,7 +1879,7 @@ final class Parser
 		$parameters = $this->parameters(lambda: true);
 		$captures = [];
 		$receiver_capture = false;
-		if ($block && $c->keyword('use')) {
+		if ($block && $c->tokens->source->flavor === flavor::php && $c->keyword('use')) {
 			$c->take_keyword('use');
 			$c->take(token_kind::lparen, '( after use');
 			while (true) {
@@ -2639,6 +2639,19 @@ final class Parser
 		$file->trait_context->origins = $authored->trait_context->origins;
 		$file->trait_context->bindings = $bindings;
 		return $file;
+	}
+
+	/** Parse one embedded JS fn(...) { ... } starting at its token index in the host source. */
+	public static function js_function_fragment(token_list $tokens, int $start /** uint32 */): ast_lambda_expression
+	{
+		if ($tokens->source->flavor !== flavor::js) throw new \InvalidArgumentException('Expected JS tokens');
+		$token = $tokens->tokens[$start] ?? throw new \OutOfRangeException('Fragment start outside token list');
+		if ($tokens->text_at($start) !== 'fn') throw new diagnostic($tokens->source, $token->offset, 'Expected fn');
+		$parser = new self($tokens, start: $start);
+		$parser->root = new ast_file_node($tokens, availability: $parser->availability);
+		$function = $parser->lambda_expression(block: true);
+		$function->attach($parser->root);
+		return $function;
 	}
 
 	/** Parse only the demanded executable fragment, sharing the published signature and token inventory. */

@@ -37,6 +37,29 @@ names/types, duplicate declarations, overflow, conversions and inference restric
 remain semantic responsibilities. Successful parsing does not mean a valid program.
 
 
+## Embedded JS function bodies
+
+A PHP host loads `compiler/boot.php` once, retains one source snapshot per
+description, and calls the frontend at the byte offset of each `fn`:
+
+```php
+use scpp\compiler\{flavor, source_file, Source_Frontend};
+
+$source = new source_file($path, $contents, flavor::js);
+$frontend = new Source_Frontend();
+$fn = $frontend->js_function_fragment($source, $fnByteOffset);
+```
+
+Only the function is tokenized and validated as JS. The surrounding description
+can contain other syntax and arbitrary bytes. The entry accepts
+`fn(invoice) { return invoice.IssueDate !== null; }` and returns a syntax-only
+lambda. Each entry in `$fn->parameters` exposes its `short_name` and original
+declaration span. The half-open byte range
+`[$fn->body->byte_start(), $fn->body->byte_end())` includes both braces.
+Resume the host reader at `$fn->byte_end()`, immediately after the closing brace
+and before trailing trivia. Syntax errors retain the original path and byte offsets.
+Ordinary JS file parsing uses its existing lambda syntax.
+
 ## Contextual keyword blocks
 
 The shared brace-expression parser recognizes registered introducers by the
