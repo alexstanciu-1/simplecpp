@@ -797,6 +797,8 @@ if(BUILD_TESTING)
     add_test(NAME compiler_resource_modules_combined COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resource_modules_native.py ${CMAKE_CXX_COMPILER} all)
   endif()
+  add_test(NAME compiler_reflection_flavors COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reflection_flavors.py ${CMAKE_BINARY_DIR})
   if(SCPP_ENABLE_JSON)
     add_test(NAME compiler_selector_writer_invoice COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/selector_writer_invoice.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})

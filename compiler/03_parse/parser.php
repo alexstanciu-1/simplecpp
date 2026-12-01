@@ -61,9 +61,11 @@ final class Parser
 	{
 		$c = $this->cursor;
 		$uses = [];
-		while ($c->is(token_kind::attribute)) {
+		$js = $c->tokens->source->flavor === flavor::js;
+		$opening = $js ? token_kind::at_sign : token_kind::attribute;
+		while ($c->is($opening)) {
 			$offset = $c->offset();
-			$c->take(token_kind::attribute, '#[');
+			$c->take($opening, $opening->label());
 			$name = $c->name(token_kind::identifier);
 			while ($c->is(token_kind::dot)) {
 				$c->take(token_kind::dot, '.');
@@ -72,7 +74,10 @@ final class Parser
 			if (isset($uses[$name])) throw new diagnostic($c->tokens->source, $offset, "Duplicate reflection attribute $name");
 			$args = [];
 			$c->take(token_kind::lparen, '(');
-			while (!$c->is(token_kind::rparen)) {
+			$object = $js && !$c->is(token_kind::rparen);
+			if ($object) $c->take(token_kind::lbrace, '{ before named reflection arguments');
+			$end = $object ? token_kind::rbrace : token_kind::rparen;
+			while (!$c->is($end)) {
 				$key = $c->name(token_kind::identifier);
 				$c->take(token_kind::colon, ':');
 				if (isset($args[$key])) throw new diagnostic($c->tokens->source, $c->offset(), "Duplicate attribute argument $key");
@@ -80,8 +85,9 @@ final class Parser
 				if (!$c->is(token_kind::comma)) break;
 				$c->take(token_kind::comma, ',');
 			}
+			if ($object) $c->take(token_kind::rbrace, '}');
 			$c->take(token_kind::rparen, ')');
-			$c->take(token_kind::rbracket, ']');
+			if (!$js) $c->take(token_kind::rbracket, ']');
 			$uses[$name] = [$offset, $args];
 		}
 		return $uses;
@@ -123,7 +129,10 @@ final class Parser
 		$imports = [];
 		while (!$this->cursor->at_end() && (!$braced || !$this->cursor->is(token_kind::rbrace)))
 		{
-			$attributes = $this->cursor->is(token_kind::attribute) ? $this->reflection_attributes() : [];
+			$attributes = [];
+			if ($this->cursor->is(token_kind::attribute) || ($this->cursor->is(token_kind::at_sign) && $grammar instanceof Js_Grammar)) {
+				$attributes = $this->reflection_attributes();
+			}
 			if ($attributes && ($this->cursor->at_end() || $this->cursor->tokens->text_at($this->cursor->position()) !== 'data')) {
 				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Reflection attributes require a data class or data struct');
 			}

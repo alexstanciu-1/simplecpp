@@ -149,7 +149,8 @@ final class Record_Syntax
 			}
 			$field_start = $c->position();
 			$attributes = [];
-			if ($c->is(token_kind::attribute) && ($c->tokens->tokens[$field_start + 2]->kind ?? null) === token_kind::dot) {
+			if (($flavor === flavor::js && $c->is(token_kind::at_sign))
+				|| ($c->is(token_kind::attribute) && ($c->tokens->tokens[$field_start + 2]->kind ?? null) === token_kind::dot)) {
 				$attributes = $parser->reflection_attributes();
 			}
 			$modifiers = [];
@@ -157,8 +158,8 @@ final class Record_Syntax
 			// JS visibility spellings are contextual identifiers; recognize them only before a member.
 			$js_visibility = $flavor === flavor::js && $c->is(token_kind::identifier)
 				&& ($c->next_is(token_kind::identifier) || $c->next_is(token_kind::keyword))
-				&& in_array($c->tokens->text_at($field_start), ['private', 'protected'], true);
-			$protected = $c->keyword('protected') || ($js_visibility && $c->tokens->text_at($field_start) === 'protected');
+				&& in_array($c->tokens->text_at($c->position()), ['private', 'protected'], true);
+			$protected = $c->keyword('protected') || ($js_visibility && $c->tokens->text_at($c->position()) === 'protected');
 			$private = $c->keyword('private') || ($js_visibility && !$protected);
 			if ($private || $protected || $c->keyword('public')) {
 				$c->take($js_visibility ? token_kind::identifier : token_kind::keyword, 'visibility');
@@ -246,6 +247,7 @@ final class Record_Syntax
 				}
 			}
 			if ($method !== null) {
+				if ($attributes) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$field_start]->offset, 'Reflection attributes require a public instance property');
 				if ($readonly) throw new diagnostic($c->tokens->source, $c->offset(), 'Readonly applies to instance fields');
 				if ($flavor === flavor::cpp) self::modifiers($c, $modifiers, false);
 				$method->is_abstract = isset($modifiers['abstract']);

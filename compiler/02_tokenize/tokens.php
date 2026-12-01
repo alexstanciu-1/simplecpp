@@ -77,8 +77,8 @@ final class Tokenizer
 	 * @var string[]
 	 */
 	private static array $patterns /** array<string,string> */ = [];
-	/** @var token_kind[] */
-	private static array $punctuation /** array<string,token_kind> */ = [];
+	/** @var array<string,array<string,token_kind>> Punctuation by flavor and spelling. */
+	private static array $punctuation /** array<string,array<string,token_kind>> */ = [];
 
 	/** PROPERTIES */
 	/** Native non-owning; source retained by the caller during tokenization. */
@@ -165,6 +165,7 @@ final class Tokenizer
 	{
 		$source = $this->source;
 		$tokens = [];
+		$punctuation = self::$punctuation[$source->flavor->value];
 		$layout = $source->flavor === flavor::python ? new Python_Layout($source) : null;
 		$end = $start_offset;
 		foreach ($words as [$word, $start])
@@ -227,12 +228,11 @@ final class Tokenizer
 				}
 				$kind = $prefixed || strpbrk($word, '.eE') === false ? token_kind::integer : token_kind::floating;
 			}
-			elseif (isset(self::$punctuation[$word]) && ($first !== '#' || $source->flavor === flavor::php)
-				&& ($first !== '@' || $source->flavor === flavor::python)) {
+			elseif (isset($punctuation[$word])) {
 				if ($source->flavor === flavor::python && !self::python_accepts_punctuation($word)) {
 					throw new diagnostic($source, $start, 'Unsupported punctuation in Python flavor');
 				}
-				$kind = self::$punctuation[$word];
+				$kind = $punctuation[$word];
 			}
 			elseif (self::letter($first) || (($first === '$') && ($source->flavor === flavor::js))) {
 				$kind = $source->flavor->word_kind($word);
@@ -281,7 +281,8 @@ final class Tokenizer
 		$kinds = [];
 		foreach (self::PUNCTUATION as $kind) {
 			if ($flavor === flavor::python && ($kind === token_kind::increment || $kind === token_kind::decrement)) continue;
-			if (($kind === token_kind::at_sign || $kind === token_kind::double_slash) && $flavor !== flavor::python) continue;
+			if ($kind === token_kind::double_slash && $flavor !== flavor::python) continue;
+			if ($kind === token_kind::at_sign && $flavor !== flavor::python && $flavor !== flavor::js) continue;
 			if (($kind === token_kind::attribute || $kind === token_kind::nullsafe_member) && $flavor !== flavor::php) continue;
 			$kinds[] = $kind;
 		}
@@ -305,7 +306,7 @@ final class Tokenizer
 		$parts = [];
 		foreach (self::punctuation_kinds($flavor) as $kind) {
 			$spelling = $kind->label();
-			self::$punctuation[$spelling] = $kind;
+			self::$punctuation[$flavor->value][$spelling] = $kind;
 			$parts[] = preg_quote($spelling, '~');
 		}
 		$trivia = '[ \t\r\n]++|//[^\r\n]*+|/\*[^*]*+(?:\*(?!/)[^*]*+)*+\*/|/\*[\s\S]*+\z';

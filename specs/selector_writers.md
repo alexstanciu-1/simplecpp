@@ -92,3 +92,23 @@ data class Application {}
 php compiler/main.php reflection project path/to/module.json \
     build/clang/native-layout/facts.json billing orm --require-one=orm.entry > billing_orm.hpp
 ```
+
+### JS-flavor attribute syntax
+
+JS-flavor model files use `@name()` for a marker and `@name({key: literal})` for named arguments. Registrations and uses can be in either PHP or JS files in the same module. Both spellings bind the same compile-time metadata.
+
+```js
+@reflection.attribute({name: "orm.entry", target: "model"})
+data struct Entry {}
+
+@reflection.attribute({name: "orm.column", target: "property"})
+data struct Column { name: string; }
+
+@orm.entry()
+data class Application {
+    @orm.column({name: "application_id"})
+    Id: int;
+}
+```
+
+The reflection, selector and unique-model commands are identical for a mixed-flavor project. Selector catalog input files retain their existing PHP-flavor selector syntax.
