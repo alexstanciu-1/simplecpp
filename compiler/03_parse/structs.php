@@ -148,6 +148,10 @@ final class Record_Syntax
 				continue;
 			}
 			$field_start = $c->position();
+			$attributes = [];
+			if ($c->is(token_kind::attribute) && ($c->tokens->tokens[$field_start + 2]->kind ?? null) === token_kind::dot) {
+				$attributes = $parser->reflection_attributes();
+			}
 			$modifiers = [];
 			self::modifiers($c, $modifiers, true);
 			// JS visibility spellings are contextual identifiers; recognize them only before a member.
@@ -171,6 +175,9 @@ final class Record_Syntax
 			}
 			self::modifiers($c, $modifiers, false);
 			$static = $c->keyword('static');
+			if ($attributes && ($static || $private || $protected || $c->keyword('function') || $c->keyword('const'))) {
+				throw new diagnostic($c->tokens->source, $c->offset(), 'Reflection attributes require a public instance property');
+			}
 			if ($kind === record_kind::interface_type && ($static || $private || $protected || $c->keyword('const'))) throw new diagnostic($c->tokens->source, $c->offset(), 'Interfaces admit only public instance method contracts');
 			$visibility = $private ? member_visibility::private : ($protected ? member_visibility::protected : member_visibility::public);
 			if ($static && $flavor === flavor::cpp && $c->next_is(token_kind::identifier)
@@ -289,6 +296,7 @@ final class Record_Syntax
 			}
 			$end = $c->take($python ? token_kind::newline : token_kind::semicolon, $python ? 'NEWLINE' : ';') + 1;
 			$node = new ast_instance_field($field, $type, $field_start, $end, $private, $initializer, $protected, $readonly);
+			if ($attributes) $parser->attach_attributes($node, $attributes);
 			if (isset($fields[$field])) {
 				$tail = $fields[$field];
 				while ($tail->duplicate_element() !== null) $tail = $tail->duplicate_element();

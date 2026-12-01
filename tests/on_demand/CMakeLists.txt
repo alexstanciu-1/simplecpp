@@ -175,3 +175,9 @@ endif()
 add_test(NAME compiler_php_destructuring_full COMMAND ${Python3_EXECUTABLE} -B
   ${PROJECT_SOURCE_DIR}/compiler/tests/php_destructuring.py)
 set_tests_properties(compiler_php_destructuring_full PROPERTIES LABELS on_demand ENVIRONMENT "XDEBUG_MODE=off")
+
+if(SCPP_ENABLE_JSON)
+  add_test(NAME compiler_selector_writer_hotel COMMAND ${Python3_EXECUTABLE} -B
+    ${PROJECT_SOURCE_DIR}/compiler/tests/selector_writer_native.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
+  set_tests_properties(compiler_selector_writer_hotel PROPERTIES LABELS on_demand)
+endif()

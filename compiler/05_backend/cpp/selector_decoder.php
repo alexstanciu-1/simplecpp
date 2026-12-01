@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Emit one owned JSON projection type and reader per interned selection subtree. */
+final class Selector_Decoder
+{
+	public static function emit(array $entries, array $models, array $roots): string
+	{
+		$lines = [];
+		foreach ($entries as $id => [$model,$selected]) {
+			$fields = $lookup = $cases = $finish = [];
+			foreach (selector_fields_in_order($models[$model]['type']) as $name => $field) {
+				if ($field->is_private || $field->is_protected) continue;
+				$slot = count($lookup);
+				$spelling = Cpp_String_Literals::bytes($name);
+				$lookup[] = "    if (key == $spelling) return $slot;";
+				if (!isset($selected[$name])) {
+					$cases[] = "    case $slot: d.skip_value(); break;";
+					continue;
+				}
+				$node = $models[$model]['fields'][$name];
+				$child = $selected[$name];
+				$type = $node['type'];
+				$optional = $type instanceof carrier_type_definition || ($node['handle'] && !$node['handle']->required);
+				if ($type instanceof carrier_type_definition) $type = $type->payload_type;
+				if ($child >= 0) {
+					$cpp = "projection_$child";
+					$read = "read_$child(d)";
+				} else {
+					[$cpp,$read] = self::leaf($type);
+				}
+				if ($optional) {
+					$cpp = "std::optional<$cpp>";
+					$read = "(d.take_null() ? $cpp{} : $cpp{std::in_place,$read})";
+				}
+				$member = Cpp_Identifier::source($name);
+				if ($node['storage'] instanceof native_sequence_type) {
+					$cpp = "std::vector<$cpp>";
+					$store = "d.begin_array(); auto& values = result.$member.emplace(); while (d.next_element()) values.emplace_back($read);";
+				} else $store = "result.$member.emplace($read);";
+				$fields[] = "    std::optional<$cpp> $member;";
+				$cases[] = "    case $slot: { $store break; }";
+				if ($field->required_data_input()) $finish[] = "if (!result.$member) d.reject(\"missing required field: $name\");";
+			}
+			$lines[] = "struct projection_$id {\n" . implode("\n", $fields) . "\n};";
+			$lines[] = "inline projection_$id read_$id(::scpp::json::projection_decoder& d) {\n    projection_$id result;\n    "
+				. implode("\n    ", [...Record_Field_Loop::emit($lookup,$cases), ...$finish, 'return result;']) . "\n}";
+		}
+		$lines[] = 'template<selection S> struct projection;';
+		foreach (array_unique($roots) as $alias => $id) {
+			$lines[] = "template<> struct projection<selection::use_$alias> { using type = projection_$id; static constexpr auto read = read_$id; };";
+		}
+		return implode("\n", $lines);
+	}
+
+	/** Project numeric values in the declared integer width and reject narrowing overflow. */
+	private static function leaf(type_definition $type): array
+	{
+		$shape = $type->structural_encoding();
+		if ($shape === encoding_shape::signed_integer || $shape === encoding_shape::unsigned_integer) {
+			$reader = $shape === encoding_shape::signed_integer ? 'read_integer' : 'read_unsigned';
+			$cpp = $type->cpp_type();
+			return [$cpp,"detail::projection_integer<$cpp>(d,d.$reader())"];
+		}
+		if ($shape === encoding_shape::null_value) return ['std::nullptr_t', 'detail::read_null(d)'];
+		return match ($type->scalar_kind()?->name) {
+			'boolean', 'bool_t', 'bool' => ['bool', 'd.read_boolean()'],
+			'float64', 'float', 'floating' => ['double','d.read_floating()'],
+			'integer', 'int64', 'int' => ['::scpp::int64','d.read_integer()'],
+			'string' => ['::scpp::string','d.read_string()'],
+			default => throw new \LogicException('Unclassified projected JSON leaf ' . $type->name),
+		};
+	}
+}

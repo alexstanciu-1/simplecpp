@@ -1,0 +1,16 @@
+data struct Town {
+    public string $Name;
+    public int $Population;
+}
+data struct Address {
+    public Town $City;
+}
+data struct Customer {
+    public readonly int $Id;
+    public Address $Address;
+    public bool $Active;
+    public vector<int> $Codes;
+    public vector<int> $Orders;
+    public vector<Town> $Towns;
+}
+return 0;

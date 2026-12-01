@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/../04_analyze/prepare/selector.php';
+require_once __DIR__ . '/../05_backend/cpp/selector_writer.php';
+
+/** Build a native selector catalog against the target used to compile its model. */
+final class Selector_Command
+{
+	/** Publish only after all catalog entries pass preparation.
+	 * @param string[] $args
+	 */
+	public static function run(array $args): int
+	{
+		$flavor = flavor::tryFrom($args[2] ?? '');
+		$reflection_only = $args[1] === 'reflection';
+		if (($reflection_only ? count($args) !== 5 : count($args) < 7) || ($flavor === null && $args[2] !== 'project')) {
+			fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n");
+			return 2;
+		}
+		$frontend = new Source_Frontend();
+		$target = Native_Target::load($args[4]);
+		$namespace = 'App';
+		if ($args[2] === 'project') {
+			$session = (new Module_Loader())->load($args[3]);
+			$schemas = (new Program_Frontend())->prepare($session, $target)->files;
+			$namespace = $session->cpp_namespace;
+		} else {
+			$schemas = [$frontend->prepare(File_Loader::load($args[3], $flavor), $target)->file];
+		}
+		if ($reflection_only) {
+			$header = Model_Reflection::support();
+			$prefix = $namespace === '' ? '::' : '::' . $namespace . '::';
+			foreach ($schemas as $schema) foreach ($schema->declarations as $decl) {
+				if ($decl instanceof ast_record_declaration && $decl->is_data) $header .= Model_Reflection::emit($decl->definition,$prefix);
+			}
+			fwrite(\STDOUT,$header);
+			return 0;
+		}
+		$name = $args[5];
+		if (!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $name)) throw new \RuntimeException('Invalid selector catalog name');
+		$selections = [];
+		foreach (array_slice($args, 6) as $path) {
+			$alias = pathinfo($path, PATHINFO_FILENAME);
+			if (isset($selections[$alias])) throw new \RuntimeException('Duplicate selector name: ' . $alias);
+			$file = $frontend->parse(File_Loader::load($path, flavor::php));
+			$statements = $file->main()->body()->statements;
+			$expression = count($statements) === 1 && $statements[0] instanceof ast_return_statement ? $statements[0]->value : null;
+			if (!($expression instanceof ast_field_selector)) throw new \RuntimeException($path . ': expected return Type::{fields};');
+			$key = $expression->root()->type_key($expression->name);
+			foreach ($schemas as $schema) {
+				if (!isset($schema->declarations[$key])) continue;
+				$selections[$alias] = selected_fields($schema, $expression, false, true);
+				continue 2;
+			}
+			throw new diagnostic($expression->source(), $expression->byte_start(), 'Expected a record selector root');
+		}
+		ksort($selections, SORT_STRING);
+		fwrite(\STDOUT, Selector_Writer::emit($selections, $name, $namespace));
+		return 0;
+	}
+}

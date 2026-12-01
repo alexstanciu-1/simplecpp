@@ -54,6 +54,43 @@ final class Parser
 	}
 
 	/** METHODS */
+	/** Read dotted attribute names and named literal arguments, preserving source anchors. */
+	public function reflection_attributes(): array
+	{
+		$c = $this->cursor;
+		$uses = [];
+		while ($c->is(token_kind::attribute)) {
+			$offset = $c->offset();
+			$c->take(token_kind::attribute, '#[');
+			$name = $c->name(token_kind::identifier);
+			while ($c->is(token_kind::dot)) {
+				$c->take(token_kind::dot, '.');
+				$name .= '.' . $c->name(token_kind::identifier);
+			}
+			if (isset($uses[$name])) throw new diagnostic($c->tokens->source, $offset, "Duplicate reflection attribute $name");
+			$args = [];
+			$c->take(token_kind::lparen, '(');
+			while (!$c->is(token_kind::rparen)) {
+				$key = $c->name(token_kind::identifier);
+				$c->take(token_kind::colon, ':');
+				if (isset($args[$key])) throw new diagnostic($c->tokens->source, $c->offset(), "Duplicate attribute argument $key");
+				$args[$key] = $this->literal_initializer('Attribute argument requires a literal');
+				if (!$c->is(token_kind::comma)) break;
+				$c->take(token_kind::comma, ',');
+			}
+			$c->take(token_kind::rparen, ')');
+			$c->take(token_kind::rbracket, ']');
+			$uses[$name] = [$offset, $args];
+		}
+		return $uses;
+	}
+
+	public function attach_attributes(ast_node $node, array $uses): void
+	{
+		foreach ($uses as [, $arguments]) foreach ($arguments as $argument) $argument->attach($node);
+		$this->root->reflection_attributes[spl_object_id($node)] = ['node' => $node, 'uses' => $uses];
+	}
+
 	/** Own one source parse and its local collection; failure exposes neither partial result. */
 	public function parse(): ast_file_node
 	{
@@ -83,6 +120,10 @@ final class Parser
 		$imports = [];
 		while (!$this->cursor->at_end() && (!$braced || !$this->cursor->is(token_kind::rbrace)))
 		{
+			$attributes = $this->cursor->is(token_kind::attribute) ? $this->reflection_attributes() : [];
+			if ($attributes && ($this->cursor->at_end() || $this->cursor->tokens->text_at($this->cursor->position()) !== 'data')) {
+				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Reflection attributes require a data class or data struct');
+			}
 			$data_record = $this->cursor->tokens->text_at($this->cursor->position()) === 'data'
 				&& isset($this->cursor->tokens->tokens[$this->cursor->position() + 1])
 				&& in_array($this->cursor->tokens->text_at($this->cursor->position() + 1), ['class', 'struct', 'abstract', 'final'], true);
@@ -95,6 +136,7 @@ final class Parser
 					'global' => Global_Syntax::read($this),
 				};
 				$node->attach($this->root);
+				if ($attributes) $this->attach_attributes($node, $attributes);
 				if ($node instanceof ast_trait_declaration) {
 					$context = $this->root->trait_context ??= new trait_file_context();
 					$key = 'class:' . $node->name();
@@ -2387,7 +2429,11 @@ final class Parser
 		}
 		$constant_only = false;
 		$type_marker = false;
-		$name = $this->names->variable_path($constant_only, $type_marker);
+		$selector = false;
+		$name = $this->names->variable_path($constant_only, $type_marker, $selector);
+		if ($selector) {
+			return ast_field_selector::parse($c, $name, $start);
+		}
 		if ($type_marker) return new ast_type_marker($name, $start, $this->cursor->position());
 		if ($this->arrow !== null && $c->tokens->tokens[$start]->kind === token_kind::variable) $this->arrow->read($name, $start);
 		$member_syntax = ($this->cursor->tokens->source->flavor === flavor::js)

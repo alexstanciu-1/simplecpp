@@ -798,6 +798,15 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resource_modules_native.py ${CMAKE_CXX_COMPILER} all)
   endif()
   if(SCPP_ENABLE_JSON)
+    add_test(NAME compiler_selector_writer_invoice COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/selector_writer_invoice.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
+    find_package(SQLite3 QUIET)
+    if(SQLite3_FOUND)
+      add_test(NAME compiler_reflected_invoice COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reflected_invoice.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
+    endif()
+    add_test(NAME compiler_json_selector_native COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/json_selector_native.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
     add_test(NAME compiler_json_native COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/json_native.py ${CMAKE_CXX_COMPILER} ${SCPP_MOLD_LINKER})
   endif()

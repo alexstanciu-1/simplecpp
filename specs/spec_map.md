@@ -6,4 +6,6 @@ Language contracts under this directory own source meaning. The [frontend contra
 
 The [runtime API summary](runtime_api_summary.md) and its family specifications, including the [filesystem](filesystem_module.md), [JSON](json_module.md), [regex](regex_module.md), [mysqli, UI and Webview](database_desktop_modules.md) and [Stream I/O, Process and curl](stream_process_curl_modules.md), and [FastCGI](fastcgi_module.md) modules, define the published native surfaces. The [compiler documentation](../compiler/README.md) explains preparation, lowering and implementation coverage. A source rule may have a smaller implemented surface in a particular frontend.
 
+[Native selector writers](selector_writers.md) defines selector catalogs for JSON output and ORM row binding.
+
 Normative documents define contracts in their stated scope. Supporting documents explain their use and implementation. Derived documents report generated information. Planning and historical documents record proposals and prior evidence. Active decisions supersede dated checkpoints where they explicitly revise the same behavior.

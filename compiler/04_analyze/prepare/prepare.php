@@ -1771,6 +1771,7 @@ final class Preparation
 			$this->prepare_take($syntax, $initializing);
 			return;
 		}
+		if ($syntax instanceof ast_field_selector) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Selector requires a projection consumer');
 		if ($syntax instanceof ast_type_marker) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type marker is only valid as an enum lookup, object_cast or json_decode_as target');
 		$this->expression_visits++;
 		if ($syntax instanceof ast_throw_expression) {

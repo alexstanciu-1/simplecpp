@@ -1,0 +1,63 @@
+#[orm.table(name: "invoice_items")]
+data class InvoiceItemData {
+    public function __construct() {}
+    #[orm.column(name: "description")]
+    public string $Description;
+    #[orm.column(name: "quantity")]
+    public int $Quantity;
+    public string $UnitPrice;
+    public string $SKU;
+    public string $Warehouse;
+    public weak<InvoiceData> $Owner;
+}
+data class DeliveryNoteData {
+    public function __construct() {}
+    public string $Text;
+    public string $Carrier;
+}
+#[orm.table(name: "invoices")]
+data class InvoiceData {
+    public function __construct() {}
+    public int $Id;
+    public string $Number;
+    public string $CustomerName;
+    public string $Currency;
+    public string $BillingEmail;
+    public string $PaymentTerms;
+    public bool $Paid;
+    private int $internal_revision = 7;
+    public vector<int> $RecipientIds;
+    public ?DeliveryNoteData $DeliveryNote;
+    #[orm.has_many(foreign_key: "invoice_id")]
+    public vector<InvoiceItemData> $Items;
+}
+function make_invoice(int $id, int $count): InvoiceData {
+    $v = new InvoiceData();
+    $v->Id = $id;
+    $v->Number = "INV-" . (string)$id;
+    $v->CustomerName = "Ada Logistics";
+    $v->Currency = "EUR";
+    $v->BillingEmail = "billing@example.com";
+    $v->PaymentTerms = "Net 30";
+    $v->Paid = ($id % 2) === 0;
+    $v->RecipientIds = [$id, $id + 1];
+    if (($id % 3) !== 0) {
+        $note = new DeliveryNoteData();
+        $note->Text = "Front desk";
+        $note->Carrier = "Parcel Express";
+        $v->DeliveryNote = $note;
+    }
+    $v->Items = [];
+    for ($i = 0; $i < $count; ++$i) {
+        $item = new InvoiceItemData();
+        $item->Owner = weak($v);
+        $item->Description = "Paper \"A\" pack " . (string)$i;
+        $item->SKU = "SKU-" . (string)$i;
+        $item->Quantity = $i + 1;
+        $item->UnitPrice = "12.95";
+        $item->Warehouse = "North depot";
+        $v->Items[] = $item;
+    }
+    return $v;
+}
+return 0;

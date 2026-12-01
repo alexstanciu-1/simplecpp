@@ -1,0 +1,12 @@
+#[reflection.attribute(name: "orm.table", target: "model")]
+data struct ORM_table {
+    public string $name;
+}
+#[reflection.attribute(name: "orm.column", target: "property")]
+data struct ORM_column {
+    public string $name;
+}
+#[reflection.attribute(name: "orm.has_many", target: "property")]
+data struct ORM_has_many {
+    public string $foreign_key;
+}

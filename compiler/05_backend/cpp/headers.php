@@ -219,6 +219,13 @@ final class Cpp_Headers
 		$headers = [];
 		foreach ($record->fields as $field) {
 			$type = $field->storage_type();
+			if ($type instanceof application_collection_type) {
+				foreach (self::collection_owners($type) as $payload) {
+					$methods[$payload->name] ??= $emitter->owner_methods($payload->shared, $headers);
+					$child = $this->publish_record($payload->declaration, $emitter, $root);
+					if ($child !== $header) $includes[$child] = true;
+				}
+			}
 			if ($type instanceof record_handle_definition) {
 				$methods[$type->payload->name] ??= $emitter->owner_methods($type->payload->shared, $headers);
 				$type = $type->payload;
@@ -262,6 +269,7 @@ final class Cpp_Headers
 			$type = $field->storage_type();
 			if ($type instanceof application_collection_type) {
 				$children[$this->publish_collection($type, $emitter, $root)] = true;
+				$needs_methods = $needs_methods || self::collection_owners($type)->valid();
 			} elseif ($type instanceof record_handle_definition) {
 				$owners[$type->payload->name] ??= $emitter->owner_declaration($type->payload->shared, $includes);
 				$needs_methods = true;
@@ -285,14 +293,28 @@ final class Cpp_Headers
 	/** Publish a self-contained application value header for a separate implementation unit. */
 	public function publish_value_header(record_type_definition|application_collection_type $type, Cpp_Emitter $emitter, string $root): string
 	{
-		if ($type instanceof application_collection_type) return $this->publish_collection($type, $emitter, $root);
-		return $this->publish_record($type->declaration, $emitter, $root);
+		if ($type instanceof record_type_definition) return $this->publish_record($type->declaration, $emitter, $root);
+		$layout = $this->publish_collection($type, $emitter, $root);
+		$header = $this->collection_header_name($type, $root);
+		if (isset($this->files['units/' . $header])) return $header;
+		$includes = [$layout => true];
+		$methods = $headers = [];
+		foreach (self::collection_owners($type) as $payload) {
+			$includes[$this->publish_record($payload->declaration, $emitter, $root)] = true;
+			$methods[$payload->name] ??= $emitter->owner_methods($payload->shared, $headers);
+		}
+		$text = "#pragma once\n";
+		foreach ($includes as $path => $_) $text .= "#include \"$path\"\n";
+		foreach ($headers as $path => $_) $text .= "#include <$path>\n";
+		$this->files['units/' . $header] = $text . Cpp_Emitter::namespace_body($root, implode('', $methods));
+		return $header;
 	}
 
 	/** Complete application payloads before a concrete recipe. Runtime dependencies come from the recipe. */
 	private function value_dependencies(type_definition $type, Cpp_Emitter $emitter, string $root): string
 	{
-		if ($type instanceof record_type_definition || $type instanceof application_collection_type) {
+		if ($type instanceof application_collection_type) return '#include "' . $this->publish_collection($type, $emitter, $root) . "\"\n";
+		if ($type instanceof record_type_definition) {
 			return '#include "' . $this->publish_value_header($type, $emitter, $root) . "\"\n";
 		}
 		if ($type instanceof enum_type_definition) {
@@ -301,8 +323,8 @@ final class Cpp_Headers
 		if (!($type instanceof record_handle_definition)) return '';
 		$includes = [];
 		$owner = $type->payload->shared;
-		$body = $emitter->owner_declaration($owner, $includes) . $emitter->owner_methods($owner, $includes);
-		$text = '#include "' . $this->publish_value_header($type->payload, $emitter, $root) . "\"\n";
+		$body = $emitter->owner_declaration($owner, $includes);
+		$text = '';
 		foreach ($includes as $header => $_) $text .= "#include <$header>\n";
 		return $text . Cpp_Emitter::namespace_body($root, $body);
 	}
@@ -332,7 +354,7 @@ final class Cpp_Headers
 		foreach ($file->declaration_nodes as $node) {
 			if ($node instanceof ast_function_declaration && $node->return_type_def() instanceof generator_type_definition) {
 				$emitter->visit_application_types($node, function (type_definition $type) use ($emitter, $root): void {
-					if ($type instanceof application_collection_type) $this->publish_collection($type, $emitter, $root);
+					if ($type instanceof application_collection_type) $this->publish_value_header($type, $emitter, $root);
 				});
 			}
 			if (!($node instanceof ast_record_declaration)) continue;
@@ -344,10 +366,18 @@ final class Cpp_Headers
 		}
 	}
 
+	private function collection_header_name(application_collection_type $type, string $root): string
+	{
+		foreach (self::collection_owners($type) as $_) {
+			return hash('sha256', "collection-complete\0" . $root . "\0" . $type->cpp_type()) . '.hpp';
+		}
+		return hash('sha256', "collection-field\0" . $root . "\0" . $type->cpp_type()) . '.hpp';
+	}
+
 	/** Read settled publication only; private source lowering must not mutate the shared header plan. */
 	public function collection_header(application_collection_type $type, string $root): string
 	{
-		$header = hash('sha256', "collection-field\0" . $root . "\0" . $type->cpp_type()) . '.hpp';
+		$header = $this->collection_header_name($type, $root);
 		if (!isset($this->files['units/' . $header])) throw new \LogicException('Concrete layout dependency was not published');
 		return $header;
 	}
@@ -386,6 +416,15 @@ final class Cpp_Headers
 	}
 
 	/** STATIC METHODS */
+	/** Owner declarations suffice inside a concrete container. Publish their methods after the enclosing layout. */
+	private static function collection_owners(application_collection_type $type): \Generator
+	{
+		foreach ($type->concrete_types() as $argument) {
+			if ($argument instanceof record_handle_definition) yield $argument->payload;
+			elseif ($argument instanceof application_collection_type) yield from self::collection_owners($argument);
+		}
+	}
+
 	private static function record_header(ast_record_declaration $record): string
 	{
 		return hash('sha256', "struct\0" . $record->symbol_key()) . '.hpp';

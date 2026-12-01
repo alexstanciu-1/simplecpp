@@ -15,6 +15,9 @@ namespace scpp\compiler;
  */
 final class ast_file_node extends ast_node
 {
+	/** Sparse reflection declarations; ordinary files allocate no attribute storage. */
+	public array $reflection_attributes = [];
+
 	/** PROPERTIES */
 	/** Native shared-owning; retained token generation. */
 	public readonly token_list $tokens;

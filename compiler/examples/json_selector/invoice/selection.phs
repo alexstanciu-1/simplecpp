@@ -1,0 +1,1 @@
+return InvoiceData::{Items.Description, Number, DeliveryNote.Text, CustomerName};

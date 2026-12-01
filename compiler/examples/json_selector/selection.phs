@@ -1,0 +1,1 @@
+return Customer::{Id, Address.{City.Name}, Active, Codes, Towns.Name};

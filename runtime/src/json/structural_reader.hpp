@@ -1,6 +1,8 @@
 // Structural reader adapted from the audited JSON donor. All public transports live outside this header.
 #pragma once
 #include "reader.hpp"
+#include "number.hpp"
+#include <cmath>
 #include "../sequence/utf8_codepoints.hpp"
 #include <array>
 #include <charconv>
@@ -231,6 +233,50 @@ public:
 				reader_detail::fail_json_parse("expected signed 64-bit integer spelling", start, "integer");
 			pending_ = false; return value;
 		});
+	}
+	std::uint64_t read_unsigned() {
+		return checked([&] {
+			require_kind("number");
+			const auto start = pos_;
+			const auto token = parse_number_token();
+			std::uint64_t value{};
+			auto parsed = std::from_chars(token.data(), token.data() + token.size(), value);
+			if (parsed.ec != std::errc{} || parsed.ptr != token.data() + token.size())
+				reader_detail::fail_json_parse("expected unsigned 64-bit integer spelling", start, "integer");
+			pending_ = false;
+			return value;
+		});
+	}
+	double read_floating() {
+		return checked([&] {
+			require_kind("number");
+			const auto start = pos_;
+			std::string token(parse_number_token());
+			char* end = nullptr;
+			const double value = strtod_l(token.c_str(), &end, numeric_locale());
+			if (end != token.data() + token.size() || !std::isfinite(value))
+				reader_detail::fail_json_parse("invalid numeric value", start);
+			pending_ = false;
+			return value;
+		});
+	}
+	void skip_value() {
+		const auto type = kind();
+		if (type == "object") {
+			begin_object();
+			while (next_property()) skip_value();
+		} else if (type == "array") {
+			begin_array();
+			while (next_element()) skip_value();
+		} else if (type == "string") {
+			read_string([](std::string_view) {}, [](std::string&&) {});
+		} else if (type == "number") {
+			checked([&] { require_kind("number"); (void)parse_number_token(); pending_ = false; });
+		} else if (type == "boolean") {
+			read_boolean();
+		} else {
+			read_null();
+		}
 	}
 	template<class Append> void read_integers(Append append) {
 		read_array([&] {

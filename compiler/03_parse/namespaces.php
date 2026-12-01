@@ -89,7 +89,7 @@ final class Namespace_Syntax
 	}
 
 	/** PHP qualifies the final variable token (test\$value); other flavors qualify ordinary identifiers. */
-	public function variable_path(bool &$constant_only = false, bool &$type_marker = false): string
+	public function variable_path(bool &$constant_only = false, bool &$type_marker = false, ?bool &$selector = null): string
 	{
 		if ($this->cursor->tokens->source->flavor !== flavor::php) {
 			return $this->path(true, type_marker: $type_marker, allow_type_marker: true);
@@ -103,6 +103,10 @@ final class Namespace_Syntax
 			$name .= $this->cursor->name(token_kind::identifier);
 			if ($this->cursor->is(token_kind::scope)) {
 				$this->cursor->take(token_kind::scope, '::');
+				if ($selector !== null && $this->cursor->is(token_kind::lbrace)) {
+					$selector = true;
+					return $name;
+				}
 				if ($this->cursor->keyword('class')) {
 					$this->cursor->take_keyword('class');
 					$type_marker = true;

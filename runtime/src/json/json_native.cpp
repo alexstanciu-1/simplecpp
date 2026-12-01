@@ -2,6 +2,7 @@
 // at 2f39e536d. No boxed-family intermediate, public traversal or typed extraction.
 #include "json_native.hpp"
 #include "reader.hpp"
+#include "number.hpp"
 #include "boxed_inspection.hpp"
 #include "source_key.hpp"
 #include <charconv>
@@ -18,15 +19,6 @@ namespace {
 using reader_detail::json_parse_failure;
 using reader_detail::fail_json_parse;
 using reader_detail::is_ascii_digit;
-locale_t numeric_locale() {
-    struct locale_owner {
-        locale_t value = newlocale(LC_NUMERIC_MASK, "C", nullptr);
-        locale_owner() { if (!value) throw std::runtime_error("json_numeric_locale_unavailable"); }
-        ~locale_owner() { freelocale(value); }
-    };
-    static locale_owner owner;
-    return owner.value;
-}
 // Preserve donor normalization: canonical unsigned decimal through UINT32_MAX.
 // Wider spellings remain strings. Recognized but unrepresentable keys are errors.
 template<class Value> void set_object_entry(Value& out, const std::string& key, Value value, std::size_t position) {

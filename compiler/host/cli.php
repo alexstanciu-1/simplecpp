@@ -21,9 +21,13 @@ final class Compiler_Cli
 			return 0;
 		}
 		$command = $arguments[1];
-		if (in_array($command, ['program', 'project', 'build'], true))
+		if (in_array($command, ['program', 'project', 'build', 'selector-writer', 'reflection'], true))
 		{
 			try {
+				if ($command === 'selector-writer' || $command === 'reflection') {
+					require_once __DIR__ . '/selector.php';
+					return Selector_Command::run($arguments);
+				}
 				return match ($command) {
 					'build' => Program_Command::build($arguments),
 					'project' => Program_Command::project($arguments),
@@ -103,6 +107,8 @@ final class Compiler_Cli
 	private static function usage(): string
 	{
 		return "Usage: php main.php <tokens|parse|collect> <cpp|php|js|py> <file>\n"
+			. "       php main.php reflection <flavor|project> <model|module> <facts.json>\n"
+			. "       php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n"
 			. "       php main.php frontend <app-dir> [status|stop]\n"
 			. "       php main.php prepare <flavor> <file> <native-facts.json>\n"
 			. "       php main.php cpp <flavor> <file> <native-facts.json> <output.cpp>\n"

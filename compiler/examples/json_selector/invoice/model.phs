@@ -1,0 +1,53 @@
+// Create-only invoice sample. DECIMAL values are bound as text to retain precision.
+class InvoiceItemData {
+    public string $Description;
+    public ?string $Quantity;
+    public ?string $UnitPrice;
+
+    public function __construct(string $description) {
+        $this->Description = $description;
+    }
+}
+
+class DeliveryNoteData {
+    public string $Text;
+    public function __construct(string $text) { $this->Text = $text; }
+}
+
+class InvoiceData {
+    public ?int $Id;
+    private bool $in_create_list = false;
+    public string $Number;
+    public string $CustomerName;
+    public ?string $IssueDate;
+    public ?string $DueDate;
+    public ?string $TaxRate;
+    public vector<int> $RecipientIds;
+    public ?DeliveryNoteData $DeliveryNote;
+    public vector<InvoiceItemData> $Items;
+
+    public function __construct(string $number, string $customer) {
+        $this->Number = $number;
+        $this->CustomerName = $customer;
+        $this->Items = [];
+        $this->RecipientIds = [];
+    }
+
+    public function claim_create_slot(): bool {
+        if ($this->in_create_list || $this->Id !== null) { return false; }
+        $this->in_create_list = true;
+        return true;
+    }
+
+    public function release_create_slot(): void { $this->in_create_list = false; }
+}
+
+function sample_invoice(): InvoiceData {
+    $invoice = new InvoiceData("N1", "Ada");
+    $invoice->DeliveryNote = new DeliveryNoteData("Reception");
+    $item = new InvoiceItemData("Paper");
+    $invoice->Items[] = $item;
+    $invoice->Items[] = $item;
+    return $invoice;
+}
+return 0;

@@ -106,6 +106,13 @@ final class Syntax_Inspection
 		if ($expression instanceof ast_throw_expression) {
 			return ['kind' => 'throw', 'span' => self::span($expression), 'value' => self::expression($expression->operand)];
 		}
+		if ($expression instanceof ast_field_selector) {
+			$fields = [];
+			foreach ($expression->fields as [$token, $parent, $explicit]) {
+				$fields[] = ['name' => $expression->root()->tokens->text_at($token), 'parent' => $parent, 'explicit' => $explicit];
+			}
+			return ['kind' => 'field_selector', 'name' => $expression->name, 'fields' => $fields, 'span' => self::span($expression)];
+		}
 		if ($expression instanceof ast_type_marker) return ['kind' => 'type_marker', 'name' => $expression->name];
 		if ($expression instanceof ast_this_expression) return ['kind' => 'this'];
 		if ($expression instanceof ast_base_initialization) {

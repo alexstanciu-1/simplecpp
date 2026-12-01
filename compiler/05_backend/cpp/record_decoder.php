@@ -160,17 +160,7 @@ CPP;
 			$cases[] = "    case $i:\n        " . implode("\n        ", $body) . "\n        break;";
 			$arguments[] = $take;
 		}
-		$mask = '{}';
-		if ($lookup !== []) {
-			$words = intdiv(count($lookup) + 63, 64);
-			$locals[] = "std::uint64_t seen_fields[$words]{};";
-			$mask = 'seen_fields';
-		}
-		$key = $lookup === [] ? 'std::string_view' : 'std::string_view key';
-		$lines = [...$locals, "constexpr auto lookup = []($key) {", ...$lookup,
-			'    return ::scpp::Decoder::unknown_field;', '};', 'd.begin_object();',
-			"for (int field; (field = d.next_record_field(lookup, $mask)) != ::scpp::Decoder::end_fields;) {",
-			'    switch (field) {', ...$cases, '    default: d.reject("unknown field");', '    }', '}', ...$finish,
+		$lines = [...$locals, ...Record_Field_Loop::emit($lookup, $cases), ...$finish,
 			'return scpp_escape_from_data(' . implode(', ', $arguments) . ');'];
 		$method = self::decode_method($record);
 		$code = "$name {$name}::{$method}(::scpp::Decoder& d) {\n    " . implode("\n    ", $lines) . "\n}\n";

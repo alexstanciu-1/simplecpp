@@ -1,4 +1,4 @@
-class record_reader final : public Decoder {
+class record_reader final : public projection_decoder {
     detail::json::pull_reader& cursor;
     static string copy_string(std::string_view bytes) {
         return string{bytes.data(), detail::checked_integer_cast<@count@>(bytes.size())};
@@ -9,6 +9,14 @@ class record_reader final : public Decoder {
     }
 public:
     explicit record_reader(detail::json::pull_reader& source) : cursor(source) {}
+    bool take_null() override {
+        if (cursor.kind() != "null") return false;
+        cursor.read_null();
+        return true;
+    }
+    void skip_value() override { cursor.skip_value(); }
+    std::uint64_t read_unsigned() override { return cursor.read_unsigned(); }
+    double read_floating() override { return cursor.read_floating(); }
     void begin_object() override { cursor.begin_object(); }
     bool next_field() override {
         if (cursor.next_property()) return true;
@@ -36,8 +44,8 @@ public:
     bool next_element() override { return cursor.next_element(); }
     void reject(const char* message) override { cursor.reject(message); }
 @definitions@};
-template<class MakeCursor>
-static exception consume_record(void* out, void (*consume)(void*, Decoder&), MakeCursor make_cursor) {
+template<class Consume, class MakeCursor>
+static exception consume_record(void* out, Consume consume, MakeCursor make_cursor) {
     try {
         auto cursor = make_cursor();
         record_reader reader{cursor};
@@ -54,6 +62,13 @@ exception read_record(const string& text, void* out, void (*consume)(void*, Deco
     });
 }
 exception read_leaf_record(const string& text, void* out, void (*consume)(void*, Decoder&)) {
+    return consume_record(out, consume, [&] {
+        return detail::json::pull_reader{detail::json::pull_reader::borrow_input{},
+            std::string_view(text.data(), static_cast<std::size_t>(text.size())), "", 128};
+    });
+}
+exception read_projected_record(const string& text, void* out, void (*consume)(void*, projection_decoder&)) {
+    // Generated projections build only owned values; they never invoke user constructors.
     return consume_record(out, consume, [&] {
         return detail::json::pull_reader{detail::json::pull_reader::borrow_input{},
             std::string_view(text.data(), static_cast<std::size_t>(text.size())), "", 128};

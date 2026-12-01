@@ -109,6 +109,7 @@ final class Program_Preparation
 			if ($layout->prepare_layout($symbols, $active, $work) === record_layout_state::awaiting_union_fields) $pending[] = $layout;
 		}
 		foreach ($pending as $layout) $layout->finish_union_fields($symbols);
+		Reflection_Preparation::bind($files);
 	}
 
 	/** Only the explicitly selected entry may contain executable statements. */
