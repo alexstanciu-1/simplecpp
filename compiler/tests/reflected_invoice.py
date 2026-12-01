@@ -20,17 +20,17 @@ with tempfile.TemporaryDirectory() as temp:
         shutil.copy(path,w/path.name)
     (w/'module.json').write_text(json.dumps({'entry':'invoice.phs','sources':['invoice.phs','definitions.phs']}))
     catalog = cli+['selector-writer','project',w,facts,'invoice',w/'items.phs']
-    standalone = cli+['reflection','project',w,facts]
-    (w/'reflection.hpp').write_bytes(subprocess.check_output(standalone))
-    (w/'identity.cpp').write_text('#include "reflection.hpp"\n'
-        'const App::selected::property* other_items() { return '
-        '&App::selected::reflect<App::scpp_records::InvoiceData>().property_Items; }')
+    standalone = cli+['reflection','project',w,facts,'billing','orm']
+    entry = standalone + ['--require-one=orm.entry']
+    (w/'reflection.hpp').write_bytes(subprocess.check_output(entry))
+    for name,args in [('all',standalone[:-1]),('empty',standalone[:-1]+['missing'])]:
+        (w/(name+'.hpp')).write_bytes(subprocess.check_output(args))
     (w/'invoice_catalog.hpp').write_bytes(subprocess.check_output(catalog))
     subprocess.run(cli+['project',w,facts,w/'out'],check=True)
     units={Path(k).name:v for k,v in json.loads((w/'out/manifest.json').read_text())['sources'].items()}
     (w/'model.cpp').write_text(f'#include "{w/"out"/units["invoice.phs"]}"\n')
     subprocess.run([cc,'-std=c++23','-stdlib=libc++','-fuse-ld=mold','-I',w,'-I',repo/'runtime/generated/public',
-                    invoice/'db_save/save.cpp',w/'identity.cpp',w/'out'/units['definitions.phs'],build/'libscpp_json.a',
+                    invoice/'db_save/save.cpp',repo/'compiler/tests/reflected_metadata.cpp',w/'out'/units['definitions.phs'],build/'libscpp_json.a',
                     build/'libscpp_runtime.a','-lsqlite3','-o',w/'save'],check=True)
     with sqlite3.connect(w/'items.db') as db:
         db.execute('create table invoice_items(invoice_id integer not null, description text not null, quantity integer not null)')
@@ -47,11 +47,26 @@ with tempfile.TemporaryDirectory() as temp:
     edited = original.replace('orm.column(name: "description")', 'orm.column(name: "item_text")')
     assert edited != original
     source.write_text(edited)
-    for command, published in [(standalone, w/'reflection.hpp'), (catalog, w/'invoice_catalog.hpp')]:
+    for command, published in [(entry, w/'reflection.hpp'), (catalog, w/'invoice_catalog.hpp')]:
         changed = subprocess.check_output(command)
         assert b'"item_text"' in changed and changed != published.read_bytes()
     source.write_text(original)
-    assert subprocess.check_output(standalone) == (w/'reflection.hpp').read_bytes()
+    assert subprocess.check_output(entry) == (w/'reflection.hpp').read_bytes()
+
+    source.write_text(original.replace('#[orm.entry()]', ''))
+    missing = subprocess.run(entry, capture_output=True, text=True)
+    assert missing.returncode and not missing.stdout and 'orm.entry; found none' in missing.stderr, missing
+    subprocess.run(standalone, stdout=subprocess.DEVNULL, check=True)
+    source.write_text(original)
+    definitions = w/'definitions.phs'
+    previous = definitions.read_text()
+    definitions.write_text(previous + '\n#[orm.entry()] data struct OtherRoot {}')
+    duplicate = subprocess.run(entry, capture_output=True, text=True)
+    assert duplicate.returncode and not duplicate.stdout
+    for filename, model in [('invoice.phs','InvoiceData'), ('definitions.phs','OtherRoot')]:
+        assert any(filename+':' in line and 'conflicting model '+model in line
+                   for line in duplicate.stderr.splitlines()), duplicate.stderr
+    definitions.write_text(previous)
     assert subprocess.check_output(catalog) == (w/'invoice_catalog.hpp').read_bytes()
 
     for written,message in [('orm.bad(name: "x")','Unknown reflection attribute'),

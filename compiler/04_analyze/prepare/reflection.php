@@ -61,8 +61,32 @@ final class Reflection_Preparation
 					'int64' => self::integer($expr),
 				};
 			}
-			$file->reflection_attributes[$id]['bindings'][] = [$declaration,$values];
+			$file->reflection_attributes[$id]['bindings'][] = [$declaration,$values,explode('.', $name, 2)[0]];
 		}
+	}
+
+	/** Resolve one directly annotated model across the prepared module, anchoring every conflicting use.
+	 * @param array<string,record_type_definition> $models
+	 */
+	public static function require_one(array $models, string $module, string $attribute): record_type_definition
+	{
+		if ($attribute === 'reflection.attribute' || !preg_match('/^[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)+$/D', $attribute)) {
+			throw new \RuntimeException('Expected an exact registered attribute name for --require-one');
+		}
+		$matches = [];
+		foreach ($models as $model) {
+			$decl = $model->declaration;
+			$use = $decl->root()->reflection_attributes[spl_object_id($decl)]['uses'][$attribute] ?? null;
+			if ($use !== null) $matches[] = [$model,$use[0]];
+		}
+		if ($matches === []) throw new \RuntimeException("Module $module requires exactly one model marked $attribute; found none");
+		if (count($matches) === 1) return $matches[0][0];
+		$errors = [];
+		foreach ($matches as [$model,$offset]) {
+			$errors[] = new diagnostic($model->declaration->source(), $offset,
+				"Module $module requires exactly one model marked $attribute; conflicting model {$model->name}");
+		}
+		throw new diagnostic_group($errors);
 	}
 
 	private static function integer(ast_integer_expression $expr): int

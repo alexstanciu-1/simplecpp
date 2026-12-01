@@ -16,8 +16,14 @@ final class Selector_Command
 	{
 		$flavor = flavor::tryFrom($args[2] ?? '');
 		$reflection_only = $args[1] === 'reflection';
-		if (($reflection_only ? count($args) !== 5 : count($args) < 7) || ($flavor === null && $args[2] !== 'project')) {
-			fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n");
+		$attribute = null;
+		$option = '--require-one=';
+		if ($reflection_only && str_starts_with(end($args), $option)) {
+			$attribute = substr(array_pop($args), strlen($option));
+		}
+		if (($attribute !== null && !isset($args[5])) || ($reflection_only ? (count($args) < 5 || count($args) > 7) : count($args) < 7) || ($flavor === null && $args[2] !== 'project')) {
+			if ($reflection_only) fwrite(\STDERR, "Usage: php main.php reflection <flavor|project> <model|module> <facts.json> [module [group] [--require-one=attribute.name]]\n");
+			else fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n");
 			return 2;
 		}
 		$frontend = new Source_Frontend();
@@ -33,8 +39,16 @@ final class Selector_Command
 		if ($reflection_only) {
 			$header = Model_Reflection::support();
 			$prefix = $namespace === '' ? '::' : '::' . $namespace . '::';
+			$models = [];
 			foreach ($schemas as $schema) foreach ($schema->declarations as $decl) {
-				if ($decl instanceof ast_record_declaration && $decl->is_data) $header .= Model_Reflection::emit($decl->definition,$prefix);
+				if ($decl instanceof ast_record_declaration && $decl->is_data) $models[$decl->definition->name] = $decl->definition;
+			}
+			ksort($models, SORT_STRING);
+			foreach ($models as $model) $header .= Model_Reflection::emit($model,$prefix);
+			if (isset($args[5])) {
+				require_once __DIR__ . '/../05_backend/cpp/metadata_visit.php';
+				$entry = $attribute === null ? null : Reflection_Preparation::require_one($models,$args[5],$attribute);
+				$header .= Metadata_Visit::emit($models,$prefix,$args[5],$args[6] ?? null,$entry);
 			}
 			fwrite(\STDOUT,$header);
 			return 0;

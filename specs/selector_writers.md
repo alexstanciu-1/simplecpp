@@ -58,3 +58,37 @@ The consumer implements `App::selected::visitor`. Object and sequence boundaries
 `catalog::encode(value)` and `catalog::decode(text)` use the model's published nominal JSON codecs. Request both nominal codecs in the source module when using the full pair. For a compile-time selection, use `catalog::encode<selection>(value)` and `catalog::decode<selection>(text)`. Selected decode returns an owned projection. A missing required selected field rejects the input. Other omitted selected fields stay absent, including fields with source defaults. An explicitly supplied null is distinguishable from omission for nullable fields. Fields outside the selection have no member in the result. A known unselected value must be valid JSON and is skipped without constructing its declared type. At each projected record boundary the reader rejects unknown names and duplicate keys, including duplicates of a known unselected field. Trailing input and malformed skipped values also fail the entire decode. The [native codec example](../compiler/examples/json_selector/probe.cpp) exercises both forms.
 
 `Model::{*}` selects shallow scalars and the presence of singular references, omitting collections. `Model::{**}` traverses strong relationships and collections, skipping weak references. A recursive wildcard on a strong cycle requires an explicit finite path instead.
+
+## Visiting reflected models
+
+Generate a module view by supplying a module identifier and an optional attribute group to the reflection command.
+
+```sh
+php compiler/main.php reflection project path/to/module.json \
+    build/clang/native-layout/facts.json billing orm > billing_orm.hpp
+```
+
+With the default application namespace, call `App::metadata::module_billing::group_orm::visit(consumer)`. Omit the final group argument to generate `module_billing::all::visit(consumer)`. Each module identifier names one schema in its C++ namespace. Views of that schema share descriptor identity across translation units. Two different schemas in the same namespace need different module identifiers.
+
+Implement `App::selected::metadata_visitor`. A visit calls `begin_model(model, attributes)`, then `member(schema_property, attributes)` for each included public property, then `end_model()`. The compiler matches the first component of a registered attribute name exactly. A model qualifies if it or a visible property matches. Each callback receives just its matching attribute payloads. An unused group produces an empty visit. The unfiltered view visits every data model and its public properties. Model order follows qualified source names and property order follows reflection declaration order.
+
+`model.properties` always contains the full public property list. A schema property's `field` points to the same descriptor used during value visitation. Its `target` points to the reflected model for a record, a strong or weak record handle, or the element of a supported record sequence within the module. Other properties have a null target. Consumers can compare a target with `&module_billing::model_of<Model>`. The visit enumerates declarations once, including cyclic relations, without constructing model instances or following relationship edges.
+
+Generated views store constant references to matching descriptors and payloads. All views use one traversal loop. The [invoice consumer](../compiler/examples/json_selector/invoice/db_save/save.cpp) uses discovery during statement setup, then binds each value by its reflected property slot.
+
+### Requiring a unique model
+
+Append `--require-one=orm.entry` to a named module reflection command to publish `module_billing::entry_model` as a constexpr reference to the matching model descriptor. The query checks direct model annotations across the entire module independently of the visitor group. The compiler reports a missing root or the source locations of all conflicting roots before writing any header. Omit the option for libraries that do not require a root. Use the same entry query for all consumers of a named module.
+
+```php
+#[reflection.attribute(name: "orm.entry", target: "model")]
+data struct ORMEntry {}
+
+#[orm.entry()]
+data class Application {}
+```
+
+```sh
+php compiler/main.php reflection project path/to/module.json \
+    build/clang/native-layout/facts.json billing orm --require-one=orm.entry > billing_orm.hpp
+```

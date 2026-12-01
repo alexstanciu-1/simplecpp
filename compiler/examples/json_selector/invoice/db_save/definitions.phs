@@ -10,3 +10,15 @@ data struct ORM_column {
 data struct ORM_has_many {
     public string $foreign_key;
 }
+#[reflection.attribute(name: "validation.label", target: "property")]
+data struct ValidationLabel {
+    public string $name;
+}
+data struct PropertyOnly {
+    #[validation.label(name: "check")]
+    #[orm.column(name: "reference")]
+    public string $Code;
+    public int $Id;
+}
+#[reflection.attribute(name: "orm.entry", target: "model")]
+data struct ORMEntry {}

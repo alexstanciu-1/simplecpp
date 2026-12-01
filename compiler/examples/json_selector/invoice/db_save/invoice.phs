@@ -15,6 +15,7 @@ data class DeliveryNoteData {
     public string $Text;
     public string $Carrier;
 }
+#[orm.entry()]
 #[orm.table(name: "invoices")]
 data class InvoiceData {
     public function __construct() {}
