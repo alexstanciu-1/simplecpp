@@ -685,8 +685,8 @@ final class record_type_definition extends type_definition implements dependency
 			if ($argument instanceof application_collection_type) {
 				self::prepare_collection_records($argument, $symbols, $active, $work);
 			}
-			$record = $argument instanceof record_handle_definition ? $argument->payload : $argument;
-			if ($record instanceof self) $record->prepare_layout($symbols, $active, $work, true);
+			// A concrete owner element stores a handle whose layout is independent of its payload.
+			if ($argument instanceof self) $argument->prepare_layout($symbols, $active, $work, true);
 		}
 	}
 }

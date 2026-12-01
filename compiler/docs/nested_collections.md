@@ -66,6 +66,8 @@ For typed vectors and hashes held in locals or instance fields, a [nested write]
 updates the selected slot directly. Ordinary value copies stay independent; shared objects
 inside copied values retain their existing shared identity.
 
+A collection holding a class handle requires the complete handle declaration for its layout. The referenced payload and owner method definitions are published separately. This permits finite traversals through a self-referential field such as Hotel's vector of Hotel handles. Concrete cycles through by-value records retain the recursive-layout diagnostic.
+
 ## Verification
 
 ```sh
