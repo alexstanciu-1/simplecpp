@@ -41,6 +41,19 @@ with tempfile.TemporaryDirectory() as temp:
                     (303,'Paper "A" pack 0',1),(303,'Paper "A" pack 1',2)], rows
     print(rows)
 
+    # An annotation-only edit must update both publication commands.
+    source = w/'invoice.phs'
+    original = source.read_text()
+    edited = original.replace('orm.column(name: "description")', 'orm.column(name: "item_text")')
+    assert edited != original
+    source.write_text(edited)
+    for command, published in [(standalone, w/'reflection.hpp'), (catalog, w/'invoice_catalog.hpp')]:
+        changed = subprocess.check_output(command)
+        assert b'"item_text"' in changed and changed != published.read_bytes()
+    source.write_text(original)
+    assert subprocess.check_output(standalone) == (w/'reflection.hpp').read_bytes()
+    assert subprocess.check_output(catalog) == (w/'invoice_catalog.hpp').read_bytes()
+
     for written,message in [('orm.bad(name: "x")','Unknown reflection attribute'),
                             ('orm.column(name: "x")','Wrong attribute target'),
                             ('orm.table(other: "x")','Wrong attribute arguments'),

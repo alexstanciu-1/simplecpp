@@ -2,6 +2,8 @@
 
 A writer catalog binds a set of PHP-flavor selector expressions to one root record in a prepared Simple C++ model. Each selector file contains a return statement, for example `return InvoiceData::{Number, Items.{Description, Quantity}};`. A caller chooses a catalog entry at runtime. Field access and traversal use the compiled model layout.
 
+Doc Status: normative
+
 ## Building a catalog
 
 ```sh
@@ -49,10 +51,10 @@ auto relation = items.attributes.get<Relation>();
 catalog::visit(invoice, catalog::selection::use_items, consumer);
 ```
 
-The consumer implements `App::selected::visitor`. Object and sequence boundaries identify each occurrence. Scalar callbacks carry a location with the reflected field and collection index. The consumer owns parent context and persistence policy. See the [complete SQLite consumer](../compiler/examples/json_selector/invoice/db_save/save.cpp) and [attribute definitions](../compiler/examples/json_selector/invoice/db_save/definitions.phs).
+The consumer implements `App::selected::visitor`. Object and sequence boundaries identify each occurrence. Scalar callbacks carry a location with the reflected field and collection index. At the root, the location has a null field and index -1. A singular member supplies its property and index -1. An element supplies its collection property and zero-based index. Each present object and sequence has a matching end event, including an empty sequence. An absent handle produces one absence event. A shared item gets a fresh sequence of events for each occurrence. Object pointers and scalar references are synchronous borrows. Consumers keep the graph stable during the walk and copy values they retain. An exception stops traversal and propagates to the caller. The consumer owns parent context and persistence policy. See the [complete SQLite consumer](../compiler/examples/json_selector/invoice/db_save/save.cpp) and [attribute definitions](../compiler/examples/json_selector/invoice/db_save/definitions.phs).
 
 ## Full and selected JSON
 
-`catalog::encode(value)` and `catalog::decode(text)` use the model's published nominal JSON codecs. Request both nominal codecs in the source module when using the full pair. For a compile-time selection, use `catalog::encode<selection>(value)` and `catalog::decode<selection>(text)`. Selected decode returns an owned projection. Omitted fields stay absent, including when a selected field can explicitly carry null. The reader validates skipped JSON values and rejects unknown and duplicate record keys. The [native codec example](../compiler/examples/json_selector/probe.cpp) exercises both forms.
+`catalog::encode(value)` and `catalog::decode(text)` use the model's published nominal JSON codecs. Request both nominal codecs in the source module when using the full pair. For a compile-time selection, use `catalog::encode<selection>(value)` and `catalog::decode<selection>(text)`. Selected decode returns an owned projection. A missing required selected field rejects the input. Other omitted selected fields stay absent, including fields with source defaults. An explicitly supplied null is distinguishable from omission for nullable fields. Fields outside the selection have no member in the result. A known unselected value must be valid JSON and is skipped without constructing its declared type. At each projected record boundary the reader rejects unknown names and duplicate keys, including duplicates of a known unselected field. Trailing input and malformed skipped values also fail the entire decode. The [native codec example](../compiler/examples/json_selector/probe.cpp) exercises both forms.
 
 `Model::{*}` selects shallow scalars and the presence of singular references, omitting collections. `Model::{**}` traverses strong relationships and collections, skipping weak references. A recursive wildcard on a strong cycle requires an explicit finite path instead.
