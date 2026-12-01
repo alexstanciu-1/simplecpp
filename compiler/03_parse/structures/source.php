@@ -15,10 +15,10 @@ namespace scpp\compiler;
  */
 final class ast_file_node extends ast_node
 {
-	/** Sparse reflection declarations; ordinary files allocate no attribute storage. */
+	/** PROPERTIES */
+	/** @var array<int,array{node:ast_node,uses:array,bindings?:array}> Sparse declarations indexed by syntax identity. */
 	public array $reflection_attributes = [];
 
-	/** PROPERTIES */
 	/** Native shared-owning; retained token generation. */
 	public readonly token_list $tokens;
 	/** Native shared-owning immutable context; retained roots never point to a mutable session. */

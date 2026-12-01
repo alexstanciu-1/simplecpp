@@ -54,7 +54,9 @@ final class Parser
 	}
 
 	/** METHODS */
-	/** Read dotted attribute names and named literal arguments, preserving source anchors. */
+	/** Read dotted attribute names and named literal arguments, preserving source anchors.
+	 * @return array<string,array{int,array<string,ast_expression>}>
+	 */
 	public function reflection_attributes(): array
 	{
 		$c = $this->cursor;
@@ -85,6 +87,7 @@ final class Parser
 		return $uses;
 	}
 
+	/** @param array<string,array{int,array<string,ast_expression>}> $uses */
 	public function attach_attributes(ast_node $node, array $uses): void
 	{
 		foreach ($uses as [, $arguments]) foreach ($arguments as $argument) $argument->attach($node);

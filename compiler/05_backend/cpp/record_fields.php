@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Both nominal and projected decoders classify fields before consuming their values. */
 final class Record_Field_Loop
 {
-	/** @param string[] $lookup @param string[] $cases */
+	/** @param string[] $lookup @param string[] $cases @return string[] */
 	public static function emit(array $lookup, array $cases): array
 	{
 		$lines = [];

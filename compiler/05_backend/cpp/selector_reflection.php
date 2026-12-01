@@ -11,6 +11,7 @@ final class Model_Reflection
 		return file_get_contents(__DIR__ . '/selector_reflection.hpp');
 	}
 
+	/** Describe the prepared field and its collection element, if present. */
 	public static function property_arguments(string $model, string $name, ast_instance_field $member, int $slot): string
 	{
 		$storage = $member->type_def();
@@ -32,6 +33,7 @@ final class Model_Reflection
 		return $scope === '' ? $decl : "namespace $scope { $decl }";
 	}
 
+	/** Publish immutable descriptors in declaration order across translation units. */
 	public static function emit(record_type_definition $type, string $prefix): string
 	{
 		$cpp = $prefix . $type->cpp_type();
@@ -54,7 +56,9 @@ final class Model_Reflection
 			. "\nnamespace App::selected { template<> struct reflection<$cpp> {\n" . implode("\n",$members) . "\n}; }\n#endif\n";
 	}
 
-	/** Emit typed immutable views of the registration fields; lookup is paid only by the caller that binds an attribute. */
+	/** Emit typed immutable views of the registration fields; lookup is paid only by the caller that binds an attribute.
+	 * @param string[] $members
+	 */
 	private static function attributes(ast_node $owner, string $prefix, string $symbol, array &$members, string &$definitions): string
 	{
 		$bindings = $owner->root()->reflection_attributes[spl_object_id($owner)]['bindings'] ?? [];

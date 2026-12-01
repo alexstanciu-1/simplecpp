@@ -6,6 +6,9 @@ namespace scpp\compiler;
 /** Validate registrations and bind literal applications across the prepared module. */
 final class Reflection_Preparation
 {
+	/** Resolve registrations before binding attribute uses in any file.
+	 * @param ast_file_node[] $files
+	 */
 	public static function bind(array $files): void
 	{
 		$registry = [];

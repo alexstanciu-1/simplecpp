@@ -6,6 +6,11 @@ namespace scpp\compiler;
 /** Emit one owned JSON projection type and reader per interned selection subtree. */
 final class Selector_Decoder
 {
+	/** Share projected readers between catalog entries with the same subtree.
+	 * @param array<int,array{string,array<string,int>}> $entries
+	 * @param array<string,array{type:record_type_definition,fields:array}> $models
+	 * @param array<string,int> $roots
+	 */
 	public static function emit(array $entries, array $models, array $roots): string
 	{
 		$lines = [];
@@ -55,7 +60,9 @@ final class Selector_Decoder
 		return implode("\n", $lines);
 	}
 
-	/** Project numeric values in the declared integer width and reject narrowing overflow. */
+	/** Project numeric values in the declared integer width and reject narrowing overflow.
+	 * @return array{string,string} Native type and reader expression.
+	 */
 	private static function leaf(type_definition $type): array
 	{
 		$shape = $type->structural_encoding();

@@ -8,8 +8,7 @@ import tempfile
 repo = Path(__file__).resolve().parents[2]
 hotel = repo / 'compiler/examples/json_selector/hotel'
 sys.path.insert(0, str(hotel))
-from check import fields, root, schema, short
-from emit import catalog
+from check import catalog, fields, root, schema, short
 from oracle import expected
 
 cc, build = sys.argv[1], Path(sys.argv[2]).resolve()

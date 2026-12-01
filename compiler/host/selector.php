@@ -52,7 +52,7 @@ final class Selector_Command
 			$key = $expression->root()->type_key($expression->name);
 			foreach ($schemas as $schema) {
 				if (!isset($schema->declarations[$key])) continue;
-				$selections[$alias] = selected_fields($schema, $expression, false, true);
+				$selections[$alias] = selected_fields($schema, $expression);
 				continue 2;
 			}
 			throw new diagnostic($expression->source(), $expression->byte_start(), 'Expected a record selector root');

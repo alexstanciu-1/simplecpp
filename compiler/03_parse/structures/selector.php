@@ -6,10 +6,16 @@ namespace scpp\compiler;
 /** One static selection. Each occurrence records its field token, parent occurrence and explicit leaf bit. */
 final class ast_field_selector extends ast_expression
 {
+	public readonly string $name;
+	/** @var array<int,array{int,int,bool}> */
+	public readonly array $fields;
+
 	/** @param array<int,array{int,int,bool}> $fields */
-	private function __construct(public readonly string $name, public readonly array $fields, int $start /** uint32 */, int $end /** uint32 */)
+	private function __construct(string $name, array $fields, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
+		$this->fields = $fields;
+		$this->name = $name;
 	}
 
 	/** Preserve source order and anchors without creating an expression for each path component. */
