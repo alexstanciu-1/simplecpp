@@ -31,12 +31,14 @@ readonly class provider_syntax
 /** Module-local provider loading and build input identities. */
 final class Expression_Providers
 {
+	/** PROPERTIES */
 	/** @var array<string,expression_provider> */
 	public readonly array $providers;
 	/** @var array<string,string> */
 	public readonly array $inputs;
 	public readonly string $fingerprint;
 
+	/** CONSTRUCTOR */
 	/** Load explicit trusted provider scripts and record all declared build inputs. */
 	public function __construct(\stdClass $entries, module $module)
 	{
@@ -60,14 +62,16 @@ final class Expression_Providers
 			$script = $pipe ? ($installation->executable ?? null) : $installation;
 			if (!is_string($script) || !str_starts_with($script,'/') || !is_file($script)) throw new \RuntimeException("Expression provider is not installed: $entry->provider");
 			$selected[$name] = realpath($script);
-			$inputs[$selected[$name]] = Project_Changes::digest($script);
+			$dependencies = [$selected[$name] => Project_Changes::digest($script)];
 			foreach ($entry->inputs ?? [] as $input) {
 				if (!is_string($input) || $input === '' || !is_file($root . '/' . $input)) throw new \RuntimeException("Missing provider input for $name");
 				$path = realpath($root . '/' . $input);
 				if (!str_starts_with($path,realpath($root) . '/')) throw new \RuntimeException("Provider input outside module for $name");
-				$inputs[$path] = Project_Changes::digest($path);
+				$dependencies[$path] = Project_Changes::digest($path);
 			}
-			$provider = $pipe ? new Pipe_Provider($script,$entry->provider,$root) : require $script;
+			$inputs += $dependencies;
+			$identity = hash('sha256',serialize([1,$root,$name,$entry->provider,$dependencies]));
+			$provider = $pipe ? new Pipe_Provider($script,$entry->provider,$root,$identity) : require $script;
 			if (!$provider instanceof expression_provider) throw new \RuntimeException("Expected an expression_provider for $name");
 			$providers[$name] = $provider;
 		}
@@ -78,6 +82,26 @@ final class Expression_Providers
 		}
 		$this->inputs = $inputs;
 		$this->fingerprint = hash('sha256',serialize([$entries,$inputs,$selected,array_map(static fn(expression_provider $provider): bool => $provider instanceof Pipe_Provider,$providers)]));
+	}
+
+	/** METHODS */
+	/** Seed native adapters with handle-free records from a successful publication.
+	 * @param array<string,array> $cache */
+	public function restore_sites(array $cache): void
+	{
+		foreach ($this->providers as $provider) {
+			if ($provider instanceof Pipe_Provider) $provider->restore($cache[$provider->identity] ?? []);
+		}
+	}
+
+	/** @return array<string,array> Records for sites present in this build. */
+	public function saved_sites(): array
+	{
+		$cache = [];
+		foreach ($this->providers as $provider) {
+			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = $provider->files;
+		}
+		return $cache;
 	}
 }
 

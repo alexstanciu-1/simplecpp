@@ -16,13 +16,25 @@ final class Project_Compiler
 	}
 
 	/** METHODS */
-	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission. */
-	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null): compilation_session
+	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
+	 * @param array<string,array> $provider_sites */
+	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null,
+		array $provider_sites /** array<string,array> */ = []): compilation_session
 	{
 		$candidate = (new Module_Loader($this->runtime))->load($path, $output_directory);
+		$candidate->entry->expressions?->restore_sites($provider_sites);
 		$selection_changed = $previous !== null && !$candidate->type_availability->same_as($previous->type_availability);
 		// Providers may depend on any prepared model in their module.
 		$selection_changed = $selection_changed || ($previous !== null && $candidate->entry->expressions?->fingerprint !== $previous->entry->expressions?->fingerprint);
+		// After failed discovery, retained tokens may still refer to the failed process.
+		if ($previous?->entry->expressions !== null && $previous->companions === []) {
+			foreach ($previous->entry->sources as $unit) {
+				if ($unit->ast !== null && array_any($unit->ast->tokens->expression_blocks,static fn($s): bool => $s instanceof pipe_syntax)) {
+					$selection_changed = true;
+					break;
+				}
+			}
+		}
 		$result = (new Incremental_Frontend())->collect($candidate, $selection_changed ? null : $previous);
 		if ($selection_changed) $previous->is_current = false;
 		return $result;
@@ -79,6 +91,7 @@ final class Project_Compiler
 				'sources' => count($cached['sources']), 'translation_units' => count($cached['translation_units']),
 				'rebuilt' => false];
 		}
+		if (!$force) $session->entry->expressions?->restore_sites($previous->manifest['build']['provider_sites'] ?? []);
 		return $this->compile($session, $facts, $directory, $stamps, $changes, $previous, $optimize_functions);
 	}
 
@@ -130,7 +143,7 @@ final class Project_Compiler
 			}
 			unset($source);
 		}
-		Cpp_Bundle::write($directory, $output, $inputs, $state, $previous);
+		Cpp_Bundle::write($directory, $output, $inputs, $state, $previous, $session->entry->expressions?->saved_sites() ?? []);
 		return ['manifest' => $directory . '/manifest.json',
 			'sources' => count($program->files), 'translation_units' => count($output->translation_units()), 'rebuilt' => true,
 			'changes' => $changes];

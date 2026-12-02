@@ -811,6 +811,14 @@ if(BUILD_TESTING)
     add_test(NAME compiler_resource_modules_combined COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resource_modules_native.py ${CMAKE_CXX_COMPILER} all)
   endif()
+  foreach(mode IN ITEMS disk resident)
+    set(provider_args)
+    if(mode STREQUAL "resident")
+      set(provider_args --resident)
+    endif()
+    add_test(NAME compiler_provider_site_reuse_${mode} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_site_reuse.py ${CMAKE_BINARY_DIR} ${provider_args})
+  endforeach()
   add_test(NAME compiler_query_companion COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/query_companion.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
   add_test(NAME compiler_expression_provider COMMAND ${Python3_EXECUTABLE} -B
