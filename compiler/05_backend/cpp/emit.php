@@ -286,7 +286,7 @@ CPP;
 				$layout[] = "\t" . $type->declarator(Cpp_Identifier::source($field->short_name)) . '{};';
 				continue;
 			}
-			$layout[] = "\t" . $qualifier . '::' . $type->cpp_type() . ' ' . Cpp_Identifier::source($field->short_name) . $default . ';';
+			$layout[] = "\t" . $qualifier . '::' . ltrim($type->cpp_type(), ':') . ' ' . Cpp_Identifier::source($field->short_name) . $default . ';';
 		}
 		foreach ($node->static_properties as $property) {
 			$type = $property->type_def();

@@ -1,5 +1,5 @@
 {
-  "types": {"mysqli_cursor": {"carriers": ["result_or_false"]}, "mysqli_batch": {"carriers": []}, "mysqli_transaction_state": {"fields": {"available": "bool_t", "autocommit": "bool_t", "in_transaction": "bool_t"}, "carriers": []}, "mysqli": {"carriers": ["result"]}, "mysqli_stmt": {"carriers": ["result_or_false"]}, "mysqli_result": {"carriers": ["result_or_bool", "result_or_false"]}},
+  "types": {"mysqli_layout": {"carriers": []}, "mysqli_cursor": {"carriers": ["result_or_false"]}, "mysqli_batch": {"carriers": []}, "mysqli_transaction_state": {"fields": {"available": "bool_t", "autocommit": "bool_t", "in_transaction": "bool_t"}, "carriers": []}, "mysqli": {"carriers": ["result"]}, "mysqli_stmt": {"carriers": ["result_or_false"]}, "mysqli_result": {"carriers": ["result_or_bool", "result_or_false"]}},
   "operations": [
     {"native": "batch_create", "general": ["db_batch"], "parameters": [], "result": "mysqli_batch", "constructor": "mysqli_batch"},
     {"native": "batch_add_ints", "general": ["db_batch_add_ints"], "parameters": ["mysqli_batch", "vector_int64"], "result": "bool_t", "method": "add_ints", "retains_receiver": false},
@@ -25,6 +25,13 @@
     {"native": "bind_param", "method": "bind_param", "parameters": ["mysqli_stmt", "string"], "result": "bool_t", "slot_pack": true, "retains_receiver": false, "retains_slots": ["int64","float64","string","mixed"]},
     {"native": "stmt_execute", "general": ["db_statement_execute"], "parameters": ["mysqli_stmt"], "result": "bool_t", "retains_receiver": false, "method": "execute"},
     {"native": "stmt_open_cursor", "general": ["db_statement_open_cursor"], "parameters": ["mysqli_stmt"], "result": "result_or_false_mysqli_cursor", "method": "open_cursor", "retains_receiver": false},
+    {"native": "layout_create", "general": ["db_cursor_layout"], "parameters": ["string"], "result": "mysqli_layout", "constructor": "mysqli_layout"},
+    {"native": "stmt_open_typed_cursor", "general": ["db_statement_open_typed_cursor"], "parameters": ["mysqli_stmt", "mysqli_layout"], "result": "result_or_false_mysqli_cursor", "method": "open_typed_cursor", "retains_receiver": false},
+    {"native": "cursor_advance", "general": ["db_cursor_advance"], "parameters": ["mysqli_cursor"], "result": "int64", "method": "advance", "retains_receiver": false},
+    {"native": "cursor_is_null", "general": ["db_cursor_is_null"], "parameters": ["mysqli_cursor", "int64"], "result": "bool_t", "method": "is_null", "retains_receiver": false},
+    {"native": "cursor_get_int", "general": ["db_cursor_get_int"], "parameters": ["mysqli_cursor", "int64"], "result": "int64", "method": "get_int", "retains_receiver": false},
+    {"native": "cursor_get_float", "general": ["db_cursor_get_float"], "parameters": ["mysqli_cursor", "int64"], "result": "float64", "method": "get_float", "retains_receiver": false},
+    {"native": "cursor_get_string", "general": ["db_cursor_get_string"], "parameters": ["mysqli_cursor", "int64"], "result": "string", "method": "get_string", "retains_receiver": false},
     {"native": "cursor_next", "general": ["db_cursor_next"], "parameters": ["mysqli_cursor", "dynamic"], "result": "int64", "method": "next", "retains_receiver": false, "mutable_parameters": [1]},
     {"native": "cursor_close", "general": ["db_cursor_close"], "parameters": ["mysqli_cursor"], "result": "bool_t", "method": "close", "retains_receiver": false},
     {"native": "cursor_error", "general": ["db_cursor_error"], "parameters": ["mysqli_cursor"], "result": "string", "property": "error"},

@@ -45,6 +45,8 @@ $after = received_bytes($db);
 if ($baseline <= $before || $after - $baseline !== $baseline - $before) { return 44; }
 $cursor_check = verify_cursor($db);
 if ($cursor_check !== 0) { return $cursor_check; }
+$typed_check = verify_typed_cursor($db);
+if ($typed_check !== 0) { return $typed_check; }
 $batch_check = verify_batch($db);
 if ($batch_check !== 0) { return $batch_check; }
 if(!$db->set_charset("utf8mb4")){return 2;}

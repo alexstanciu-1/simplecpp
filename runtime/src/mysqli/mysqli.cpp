@@ -1,4 +1,5 @@
 #include "batch.hpp"
+#include "output_slots.hpp"
 #include <mysql.h>
 #include <errmsg.h>
 #include "scpp/mysqli/bind_param.hpp"
@@ -104,6 +105,7 @@ struct mysqli_cursor_state {
     std::atomic<size_t> references{1};
     mysqli_stmt owner;
     bound_result reader;
+    std::unique_ptr<output_slots> slots;
     db_status status;
     bool active{};
     void record_error() {
@@ -130,6 +132,7 @@ bool mysqli_cursor_state::release() {
     auto &s = *mysqli_stmt_access::get(owner);
     auto &db = *mysqli_access::get(s.owner);
     db.cursor = nullptr;
+    if (slots) slots->positioned = false;
     auto *n = s.native;
     // Also discard subsequent result sets from a stored procedure on this statement.
     for (;;) {
@@ -583,7 +586,22 @@ bool_t stmt_execute(const mysqli_stmt &h) {
         values.push_back(slot.read());
     return execute(s, s.binding_types, values);
 }
-result_or_false_mysqli_cursor stmt_open_cursor(const mysqli_stmt &h) {
+mysqli_layout layout_create(const string &codes) {
+    auto *layout = new mysqli_layout_state;
+    auto handle = mysqli_layout_access::adopt(layout);
+    for (char code : std::string_view(codes.data(), codes.size())) {
+        switch (code) {
+        case 'i': layout->types.push_back(MYSQL_TYPE_LONGLONG); break;
+        case 'd': layout->types.push_back(MYSQL_TYPE_DOUBLE); break;
+        case 's': layout->types.push_back(MYSQL_TYPE_STRING); break;
+        default: throw std::invalid_argument("invalid typed cursor layout code");
+        }
+    }
+    if (layout->types.empty()) throw std::invalid_argument("empty typed cursor layout");
+    return handle;
+}
+
+static result_or_false_mysqli_cursor open_result_cursor(const mysqli_stmt &h, const mysqli_layout_state *layout) {
     auto *n = statement(h);
     if (!n) return {};
     auto &s = *mysqli_stmt_access::get(h);
@@ -597,31 +615,77 @@ result_or_false_mysqli_cursor stmt_open_cursor(const mysqli_stmt &h) {
     c->active = true;
     mysqli_access::get(s.owner)->cursor = c;
     s.result_available = false;
-    std::unique_ptr<MYSQL_RES, decltype(&mysql_free_result)> meta(mysql_stmt_result_metadata(n), mysql_free_result);
-    if (!meta || !c->reader.bind(n, meta.get())) {
-        c->record_error();
+    if (layout && layout->types.size() != mysql_stmt_field_count(n)) {
+        c->status.fail(CR_UNSUPPORTED_PARAM_TYPE, "typed cursor layout must match projection width");
         return {};
+    }
+    if (layout) {
+        c->slots = std::make_unique<output_slots>();
+        if (!c->slots->bind(n, *layout)) {
+            c->record_error();
+            return {};
+        }
+    } else {
+        std::unique_ptr<MYSQL_RES, decltype(&mysql_free_result)> meta(mysql_stmt_result_metadata(n), mysql_free_result);
+        if (!meta || !c->reader.bind(n, meta.get())) {
+            c->record_error();
+            return {};
+        }
     }
     return result_or_false_mysqli_cursor{std::move(cursor)};
 }
 
-int64 cursor_next(const mysqli_cursor &h, dynamic &row) {
+result_or_false_mysqli_cursor stmt_open_cursor(const mysqli_stmt &h) {
+    return open_result_cursor(h, nullptr);
+}
+result_or_false_mysqli_cursor stmt_open_typed_cursor(const mysqli_stmt &h, const mysqli_layout &layout) {
+    auto *l = mysqli_layout_access::get(layout);
+    if (!l) throw std::invalid_argument("missing typed cursor layout");
+    return open_result_cursor(h, l);
+}
+
+static int64 advance(const mysqli_cursor &h, dynamic *row) {
     auto *c = mysqli_cursor_access::get(h);
     if (!c) return -1;
     if (!c->active) return c->status.number ? -1 : 0;
+    if (bool(c->slots) == bool(row)) throw std::logic_error("wrong cursor advance operation");
+    if (c->slots) c->slots->positioned = false;
     auto *n = mysqli_stmt_access::get(c->owner)->native;
     const int rc = mysql_stmt_fetch(n);
     if (rc == MYSQL_NO_DATA) return c->release() ? 0 : -1;
     if (rc == 0 || rc == MYSQL_DATA_TRUNCATED) {
-        auto next = dynamic::container();
-        if (c->reader.decode(n, [&](const dynamic &v) { next.append(v); })) {
-            row = std::move(next);
-            return 1;
+        if (c->slots) {
+            if (c->slots->finish(n, c->status)) return 1;
+        } else {
+            auto next = dynamic::container();
+            if (c->reader.decode(n, [&](const dynamic &v) { next.append(v); })) {
+                *row = std::move(next);
+                return 1;
+            }
         }
     }
-    c->record_error();
+    if (!c->status.number) c->record_error();
     c->release();
     return -1;
+}
+int64 cursor_next(const mysqli_cursor &h, dynamic &row) { return advance(h, &row); }
+int64 cursor_advance(const mysqli_cursor &h) { return advance(h, nullptr); }
+
+static const output_slots &slots(const mysqli_cursor &h) {
+    auto *c = mysqli_cursor_access::get(h);
+    if (!c || !c->slots) throw std::logic_error("expected typed cursor");
+    return *c->slots;
+}
+bool_t cursor_is_null(const mysqli_cursor &h, int64 i) { return slots(h).at(i).null; }
+int64 cursor_get_int(const mysqli_cursor &h, int64 i) {
+    return slots(h).at(i, MYSQL_TYPE_LONGLONG).integer;
+}
+float64 cursor_get_float(const mysqli_cursor &h, int64 i) {
+    return slots(h).at(i, MYSQL_TYPE_DOUBLE).real;
+}
+string cursor_get_string(const mysqli_cursor &h, int64 i) {
+    auto &v = slots(h).at(i, MYSQL_TYPE_STRING);
+    return string{v.length > sizeof(v.bytes) ? v.overflow.data() : v.bytes, static_cast<int64>(v.length)};
 }
 bool_t cursor_close(const mysqli_cursor &h) {
     auto *c = mysqli_cursor_access::get(h);

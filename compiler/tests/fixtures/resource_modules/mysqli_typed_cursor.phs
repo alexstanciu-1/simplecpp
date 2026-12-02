@@ -1,0 +1,61 @@
+class TypedProjection {
+    public readonly mysqli_layout $layout;
+    public function __construct() { $this->layout = new mysqli_layout("isd"); }
+}
+
+function typed_consumer(mysqli_cursor $cursor): void {
+    if ($cursor->advance() !== 1) { throw new Exception("missing row"); }
+    throw new Exception("stop reading");
+}
+
+function verify_typed_cursor(mysqli $db): int {
+    $projection = new TypedProjection();
+    $layout = $projection->layout;
+    $s mysqli_stmt = $db->prepare("SELECT NULL AS id,NULL AS text_value,NULL AS price UNION ALL SELECT ?,CONCAT(REPEAT('x',4096),CHAR(0),'Z'),1.25 UNION ALL SELECT 0,'',0");
+    $id = 19;
+    if (!$s->bind_param("i",$id) || !$db->begin_transaction() || !$s->execute()) { return 101; }
+    $c mysqli_cursor = $s->open_typed_cursor($layout);
+    if ($c->advance() !== 1 || !$c->is_null(0) || !$c->is_null(1) || !$c->is_null(2)) { return 102; }
+    if ($c->advance() !== 1 || $c->is_null(0) || $c->get_int(0) !== 19 || $c->get_float(2) !== 1.25) { return 103; }
+    $saved = $c->get_string(1);
+    if ($c->advance() !== 1 || $c->get_int(0) !== 0 || $c->get_string(1) !== "" || $c->get_float(2) !== 0.0) { return 104; }
+    if ($c->advance() !== 0 || !$c->close() || $saved !== str_repeat("x",4096)."\0Z") { return 105; }
+
+    for ($pass=0; $pass<2; $pass++) {
+        if (!$s->execute()) { return 106; }
+        if ($pass === 0) {
+            $c = $s->open_typed_cursor($layout);
+            if ($c->advance() !== 1 || !$c->close() || !$c->close()) { return 107; }
+        } else {
+            try { typed_consumer($s->open_typed_cursor($layout)); }
+            catch (Exception $e) { if ($e->get_message() !== "stop reading") { return 108; } }
+        }
+        $other mysqli_stmt = $db->prepare("SELECT 1 WHERE FALSE");
+        if (!$other->execute()) { return 109; }
+        $c = $other->open_typed_cursor(new mysqli_layout("i"));
+        if ($c->advance() !== 0 || $c->errno !== 0) { return 110; }
+        $id += 1;
+        if (!$s->execute()) { return 111; }
+        $c = $s->open_typed_cursor($layout);
+        if ($c->advance() !== 1 || $c->advance() !== 1 || $c->get_int(0) !== $id || !$c->close()) { return 112; }
+    }
+    if (!check_status($db,true,true) || !$db->rollback()) { return 113; }
+    if (!$s->execute() || $s->open_typed_cursor(new mysqli_layout("i")) !== false || $s->errno === 0) { return 114; }
+
+    $bad mysqli_stmt = $db->prepare("SELECT cursor_probe(seq),REPEAT('z',65536) FROM seq_1_to_4");
+    if (!$bad->execute()) { return 115; }
+    $c = $bad->open_typed_cursor(new mysqli_layout("is"));
+    for ($i=1; $i<=3; $i++) {
+        if ($c->advance() !== 1 || $c->get_int(0) !== $i) { return 116; }
+    }
+    if ($c->advance() !== -1 || $c->errno !== 1644 || $c->error !== "stream interrupted" || $c->close()) { return 117; }
+    $large mysqli_stmt = $db->prepare("SELECT CAST(18446744073709551615 AS UNSIGNED)");
+    if (!$large->execute()) { return 118; }
+    $c = $large->open_typed_cursor(new mysqli_layout("i"));
+    if ($c->advance() !== -1 || $c->errno === 0) { return 119; }
+    $boundary mysqli_stmt = $db->prepare("SELECT REPEAT('t',128)");
+    if (!$boundary->execute()) { return 120; }
+    $c = $boundary->open_typed_cursor(new mysqli_layout("s"));
+    if ($c->advance() !== 1 || $c->get_string(0) !== str_repeat("t",128) || !$c->close()) { return 121; }
+    return 0;
+}
