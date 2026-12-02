@@ -533,13 +533,27 @@ trait collection_keyed_store
 		return $this->lower_cpp_write($receiver, $this->lower_cpp_key($key, $index), $value) . ';';
 	}
 
+	/** Borrow a local key only when evaluating the other operands cannot invalidate it. */
 	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
 		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
 	{
 		$value = $this->write_type()->lower_cpp_exact_argument($write->value, $write->conversion(), $value, $adapters);
+		if ($rhs_steps === null && $write->receiver instanceof ast_name_expression
+			&& $write->receiver->local_binding() instanceof ast_local_declaration
+			&& $write->index instanceof ast_name_expression && $write->index->local_binding() instanceof ast_local_declaration
+			&& self::stable_cpp_operand($write->value) && $write->value->type_def() === $this->write_type()
+			&& $this->write_type()->copy_has_no_observable_effects()) {
+			return $this->lower_cpp_stable_write($receiver, $this->lower_cpp_key($write->index, $key), $value) . ';';
+		}
 		if ($rhs_steps === null) return $this->lower_cpp_replace($write->index, $receiver, $key, $value);
 		return '{ const auto write_key = ' . $this->lower_cpp_key($write->index, $key) . '; ' . $rhs_steps . ' '
 			. $this->lower_cpp_write($receiver, 'write_key', $value) . '; }';
+	}
+
+	/** Providers with a borrowed-key store override this for plain, independent operands. */
+	public function lower_cpp_stable_write(string $receiver, string $key, string $value): string
+	{
+		return $this->lower_cpp_write($receiver, $key, $value);
 	}
 }
 
@@ -552,28 +566,14 @@ trait ordered_keyed_store
 
 	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
 	{
-	/** Borrow a local key only when evaluating the other operands cannot invalidate it. */
 		$value = $this->write_type()->lower_cpp_exact_argument($write->value, $write->conversion(), $value, $adapters);
 		return '{ const auto write_key = ' . $this->lower_cpp_key($write->index, $key) . '; ' . ($rhs_steps === null ? '' : $rhs_steps . ' ') . 'const auto write_value = ' . $value . '; '
 			. $this->lower_cpp_write($receiver, 'write_key', 'write_value') . '; }';
 	}
-		if ($rhs_steps === null && $write->receiver instanceof ast_name_expression
-			&& $write->receiver->local_binding() instanceof ast_local_declaration
-			&& $write->index instanceof ast_name_expression && $write->index->local_binding() instanceof ast_local_declaration
-			&& self::stable_cpp_operand($write->value) && $write->value->type_def() === $this->write_type()
-			&& $this->write_type()->copy_has_no_observable_effects()) {
-			return $this->lower_cpp_stable_write($receiver, $this->lower_cpp_key($write->index, $key), $value) . ';';
-		}
 }
 
 /** Constant-label contracts shared by selection constructs. The strategy is canonical per type. */
 enum constant_dispatch
-
-	/** Providers with a borrowed-key store override this for plain, independent operands. */
-	public function lower_cpp_stable_write(string $receiver, string $key, string $value): string
-	{
-		return $this->lower_cpp_write($receiver, $key, $value);
-	}
 {
 	case integer_switch;
 	case enum_switch;
