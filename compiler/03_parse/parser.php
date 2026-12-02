@@ -1248,7 +1248,8 @@ final class Parser
 				&& (($word === 'weak') || ($word === 'function' && $this->cursor->tokens->source->flavor === flavor::php) || (type_registry::resolve($word) !== null) || ($allow_void && $word === 'void'))) {
 				$this->cursor->take_keyword($word);
 			} else {
-				$word = $this->cursor->name(token_kind::identifier);
+				$word = $this->cursor->tokens->source->flavor === flavor::php
+					? $this->names->path(true) : $this->cursor->name(token_kind::identifier);
 			}
 			if ($this->cursor->is(token_kind::less)) {
 				$this->cursor->take(token_kind::less, '<');

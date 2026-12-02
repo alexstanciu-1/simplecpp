@@ -82,3 +82,19 @@ $p->run();
     source.write_text(original.replace('query { ROOT Invoices.{Id WHERE Id=$id} }', 'orm_read_invoices($id)'))
     assert compile_project()
     assert len(set(re.findall(r'scpp_expr_[a-f0-9]+_',companion.read_text()))) == 1
+
+    # The provider spells the root model from global scope, just like an authored PHP return.
+    model = r'Omi\OpenM3\InvoiceProject\App'
+    (app/'root.phs').write_text(r'namespace Omi\OpenM3\InvoiceProject {'
+                               'data class App { public vector<int> $Invoices; }}')
+    config = json.loads((app/'module.json').read_text())
+    config['sources'].append('root.phs')
+    (app/'module.json').write_text(json.dumps(config))
+    tool.write_text(emulator.replace("root_type='App'", f'root_type={model!r}'))
+    source.write_text(f'function readInvoices(int64 $arg0): {model} {{return new {model}();}}\n'
+                      f'function orm_read_invoices(int64 $id): {model} {{'
+                      '$app = readInvoices($id); $app->Invoices = [$id]; return $app;}\n'
+                      '$id = 6 + 1; $rows = query { Invoices.{Id WHERE Id=$id} };\n'
+                      'echo $rows[0]; return 0;')
+    assert compile_project()
+    assert not compile_project()
