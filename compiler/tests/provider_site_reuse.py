@@ -30,6 +30,8 @@ with open(os.environ["REQUEST_LOG"], "a", buffering=1) as log:
         else:
             assert handles[r["handle"]][0] == source
             value = "strlen($arg0)" if r["parameters"][0]["type"] == "string" else "$arg0"
+            if r["parameters"][0]["type"] == "bool_t":
+                value = "($arg0 ? 1 : 0)"
             if r["parameters"][0]["type"] == "mixed":
                 reply["error"] = dict(message="unsupported capture type")
             reply["body"] = "$v App = ['value' => " + value + " + " + Path("schema").read_text() + "]; return $v;"
@@ -104,6 +106,9 @@ def verify(work, facts, files, sites, resident):
         main.write_text(original.replace('int { return 7;', 'string { return "seven";'))
         build('capture type', {paths[0]: 1})
         assert first != artifacts(out)
+        main.write_text(original.replace('int { return 7;', 'bool { return false;'))
+        build('boolean capture', {paths[0]: 1})
+        build('boolean no-op', {}, noop=True)
         schema.write_text('2')
         build('schema', all_sites)
         build('no-op', {}, noop=True)

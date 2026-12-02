@@ -469,7 +469,11 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     }
     $cases = [];
     $literalCases = [];
-    foreach ($definitions as $definition) {
+    $sourceSpellings = [];
+    foreach ($definitions as $identity => $definition) {
+        if (!in_array($identity, $definition['aliases'], true)) {
+            $sourceSpellings[] = "\t\t\t" . var_export($identity, true) . ' => ' . var_export($definition['aliases'][0], true) . ',';
+        }
         $aliases = implode(', ', array_map(static fn(string $alias): string => var_export($alias, true), $definition['aliases']));
         $cases[] = "\t\t\t" . $aliases . ' => type_' . $definition['class'] . '::instance(),';
         foreach ($definition['literals'] ?? [] as $word => $value) {
@@ -790,6 +794,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@async_value_types@' => implode(', ', [...$asyncTypes, 'type_void::class']),
         '@exception@' => $exception === null ? 'null' : "type_exception::instance("
             . implode(', ', array_map(static fn($value) => var_export($value, true), $exception)) . ')',
+        '@scalar_source_spellings@' => implode("\n", $sourceSpellings),
         '@numeric_scalar_cases@' => $numericScalars === [] ? '' : "\t\t\t" . implode(', ', $numericScalars) . ' => true,',
         '@module_cases@' => implode("\n", $moduleCases),
         '@cpp_type_aliases@' => $shortTypes === '' ? '' : "\t\t\t$shortTypes => true,",

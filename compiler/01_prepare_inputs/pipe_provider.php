@@ -197,7 +197,7 @@ final class Pipe_Provider implements expression_provider
 		$params = $written = [];
 		foreach ($types as $i => $type) {
 			$params[] = ['name'=>'arg' . $i,'type'=>$type,'capture'=>$site->arguments[$i]->name];
-			$written[] = $type . ' $arg' . $i;
+			$written[] = type_registry::scalar_source_spelling($type) . ' $arg' . $i;
 		}
 		$syntax = $site->syntax;
 		$request = $slot + ['body_flavor'=>'php','result_property'=>$syntax->property,
@@ -212,7 +212,7 @@ final class Pipe_Provider implements expression_provider
 		$file->scope->parent = $symbols;
 		$symbols->publish_entry($key,$decl,true);
 		Function_Preparation::signature($decl,$symbols,$decl,null);
-		$digest = hash('sha256',serialize($request));
+		$digest = hash('sha256',serialize([$request,$signature]));
 		$saved = $this->baseline[$slot['source']]['sites'][$name] ?? null;
 		if (($saved['digest'] ?? null) === $digest && is_string($saved['code'] ?? null)) {
 			$this->files[$slot['source']]['sites'][$name] = $saved;

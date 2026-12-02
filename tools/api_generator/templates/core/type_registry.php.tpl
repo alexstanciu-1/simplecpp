@@ -30,6 +30,15 @@ final class type_registry
 		};
 	}
 
+	/** Source declaration spelling for a scalar identity used in generated companion signatures. */
+	public static function scalar_source_spelling(string $identity): string
+	{
+		return match ($identity) {
+@scalar_source_spellings@
+			default => $identity,
+		};
+	}
+
 	/** Type names introduced by the active providers into scpp::types. */
 	public static function has_cpp_type_alias(string $name): bool
 	{
