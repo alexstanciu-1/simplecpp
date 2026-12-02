@@ -16,5 +16,7 @@
     @v@ at(const @k@& key) const;
     @v@& @checked_slot@(const @k@& key) &;
     void set(@k@ key, @v@ value);
+    void @stable_store@(const @k@& key, @v@ value);
     bool_t remove(const @k@& key);
+    void reserve(@count@ expected_entries);
     void clear() noexcept;

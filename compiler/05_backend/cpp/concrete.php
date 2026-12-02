@@ -157,7 +157,14 @@ final class Cpp_Concrete_Collections
 			$header = "// Concrete application collection; include after complete element declarations.\n#ifndef $guard\n#define $guard\n";
 			foreach (array_unique($includes) as $include) $header .= '#include <' . $include . ">\n";
 			if (($values['mt_segments'] ?? '') === '1') $header .= "namespace scpp::mt { struct job; }\n";
-			$header .= \Scpp\Api\concreteSupport($type::concrete_recipe());
+			$recipe = $type::concrete_recipe();
+			if (\Scpp\Api\concreteRecipe($recipe)->support !== []) {
+				$support = hash('sha256', "collection-support\0" . $recipe) . '.hpp';
+				$files['units/' . $support] ??= "#pragma once\n" . \Scpp\Api\concreteSupport($recipe);
+				$header .= '#include "' . $support . "\"\n";
+			} else {
+				$header .= \Scpp\Api\concreteSupport($recipe);
+			}
 			foreach ($type->concrete_types() as $argument) {
 				if ($argument instanceof application_collection_type) {
 					$dependency = hash('sha256', $this->root . "\0" . $argument->cpp_type());

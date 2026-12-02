@@ -5,12 +5,12 @@ Scope: v0.2 private runtime foundation; no public mixed/dynamic API or compiler 
 
 ## Ownership and representation
 
-`runtime/src/hash/packed_table.hpp` adapts the packed donor at `71925dd8b`.
-`hash_index.hpp` owns the existing shared index primitives used by typed and packed
-storage. Control bytes, fingerprints, linear probing, deleted buckets and narrow
-physical-position indices are retained. Values are separate from keys/index.
-Packed dense lists use implicit integer keys with no allocated key/index arrays.
-Associative keys remain four-byte codes; no live-byte array is added.
+`runtime/src/hash/packed_table.hpp` keeps dense lists in a contiguous value buffer with implicit integer keys.
+Replacing a dense value leaves that representation intact. A sparse key, string
+key or deletion requiring stable keys materializes the same associative table
+used by typed hashes in `hash_storage.hpp`. Each live entry has a four-byte
+key code and an inline value, with padding for alignment. A separate live byte
+marks each physical slot. Both representations preserve insertion order.
 
 `packed_key.hpp` owns checked physical encoding and the string pool. Integer keys
 are 0…INT32_MAX, matching the approved amendment in `specs/array_semantics.md`.
@@ -54,7 +54,7 @@ empty reusable sources. Clear releases table arrays and restores packed mode.
 Index widths are uint8 through 256 physical positions, uint16 through 65,536, then
 uint32, including deleted positions. Physical-count and bucket-capacity arithmetic
 checks throw `std::length_error` before truncation. Deleted slots remain until clear
-or destruction; append and size retain the donor's associative scans.
+or destruction; associative append scans live integer keys and size reads the live-entry count.
 
 ## Boundaries and validation
 

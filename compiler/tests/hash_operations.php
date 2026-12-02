@@ -146,7 +146,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$forms = $decl('hash<int,string>', 'values', '[]') . $decl('string', 'key', '"key"') . $decl('int', 'item', '2')
 		. $v . "[$k] = $item; echo " . $v . "[$k]; return 8;";
 	$cpp = (new Cpp_Emitter())->emit($prepare($forms));
-	verify(str_contains($cpp, 'var_values_0.set(var_key_1, var_item_2);') && str_contains($cpp, 'var_values_0.at(var_key_1)'),
+	verify(str_contains($cpp, 'var_values_0.set_stable(var_key_1, var_item_2);') && str_contains($cpp, 'var_values_0.at(var_key_1)'),
 		'Hash read and write must pass exact arguments directly');
 	$fixtures[$flavor->name . '-exact-locals'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('2')];
 
@@ -284,6 +284,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		rmdir($directory);
 	}
 }
+// A standalone unit can demand concrete hashes without publishing any record-field headers.
+$models = 'struct Row { public int $id; } function one():hash<Row,string> { $a hash<Row,string> = []; $a->reserve(12); return $a; }'
+	. 'function two():hash<Row,int> { $b hash<Row,int> = []; return $b; } $map hash<int,string> = []; $map->reserve(32); $map["x"] = 8; return $map["x"];';
+$program = (new Program_Frontend())->prepare_sources('entry',
+	['entry' => new source_file('model_hashes.phs', $models, flavor::php)], new entry_target(31));
+$standalone = (new Cpp_Emitter())->emit($program->entry);
+verify(substr_count($standalone, 'class hash_storage {') === 1 && !preg_match('/^#include "[a-f0-9]{64}\.hpp"/m', $standalone),
+	'Standalone application hashes must embed their shared support once and resolve every generated include');
+$fixtures['standalone-model-hashes'] = ['cpp' => $standalone, 'stdout_hex' => ''];
 if (isset($argv[1])) {
 	file_put_contents($argv[1], json_encode($fixtures, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");
 }

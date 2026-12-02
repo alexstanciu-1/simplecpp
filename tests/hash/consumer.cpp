@@ -19,6 +19,18 @@ static_assert(!appends<hash_int64_string> && appends<hash_int64_int64>);
 static_assert(!traverses<hash_int64_int64>);
 static_assert(!std::is_reference_v<decltype(std::declval<hash_string_int64>().at(int64{1}))>);
 int main() {
+    hash_int64_int64 reserved;
+    reserved.reserve(int64{0});
+    reserved.set(int64{1}, int64{11});
+    reserved.set(int64{2}, int64{22});
+    reserved.remove(int64{1});
+    reserved.reserve(int64{513});
+    auto after_reserve = allocation_probe::calls;
+    reserved.reserve(int64{100});
+    for (int64 i = 3; i <= 514; ++i) reserved.set(i, i);
+    require(after_reserve == allocation_probe::calls && reserved.size() == 513 && reserved.at(int64{2}) == 22);
+    rejects<std::length_error>([&]{ reserved.reserve(int64{-1}); });
+    rejects<std::length_error>([&]{ reserved.reserve(int64{2147483648}); });
     hash_int64_int64 h;
     require(h.empty());
     rejects<std::out_of_range>([&]{ (void)h.at(int64{0}); });

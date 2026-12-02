@@ -6,7 +6,7 @@
   "subset_result": {"source": true},
   "map_result": {"family": "hash", "key": "source"},
   "indexed_read": {"member": "at", "protocol": "checked_key"},
-  "indexed_store": {"member": "set", "missing": "insert"},
+  "indexed_store": {"member": "set", "missing": "insert", "stable_key_member": "set_stable"},
   "indexed_entry_types": {"protocol": "traversal_value_exact_key", "key_diagnostic": "Hash key requires"},
   "entry_insertion": "keyed_store",
   "writable_iteration": "live_key_cursor",
@@ -40,6 +40,6 @@
     "append_definition": [{"template": "collections/hash_append_definition", "when": "enable_append"}]
   },
   "application": "collections/hash_application",
-  "support": ["hash/concrete_index.hpp"],
+  "support": ["hash/concrete_index.hpp", "hash/hash_storage.hpp"],
   "includes": ["new", "stdexcept", "cstring"]
 }

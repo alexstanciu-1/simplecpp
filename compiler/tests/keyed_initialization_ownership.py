@@ -38,7 +38,7 @@ int main() {
             assert(value.storage_->index.capacity() >= static_cast<unsigned>(count) * 2);
             const unsigned expected_width = count <= 256 ? 1 : count <= 65536 ? 2 : 4;
             assert(value.storage_->index.index_bytes() == expected_width);
-            assert(reinterpret_cast<std::uintptr_t>(value.storage_->data) % alignof(H::storage::entry) == 0);
+            assert(reinterpret_cast<std::uintptr_t>(&value.storage_->at_slot(0)) % alignof(H::storage::entry) == 0);
             for (int i = 0; i < count; ++i) assert(value.at(scpp::int64{i}) == i * 7);
             value.set(scpp::int64{0}, scpp::int64{99}); assert(value.size() == count && value.at(scpp::int64{0}) == 99);
         }

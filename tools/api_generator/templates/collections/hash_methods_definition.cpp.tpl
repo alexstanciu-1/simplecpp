@@ -14,5 +14,13 @@
     throw std::out_of_range("hash_missing_key");
 }
 @inline@void @n@::set(@k@ key, @v@ value) { if (!storage_) storage_ = new storage; storage_->set(static_cast<@k@&&>(key), static_cast<@v@&&>(value)); }
+@inline@void @n@::@stable_store@(const @k@& key, @v@ value) { if (!storage_) storage_ = new storage; storage_->set(key, static_cast<@v@&&>(value)); }
+@inline@void @n@::reserve(@count@ expected_entries) {
+    if (expected_entries < 0 || static_cast<std::uint64_t>(expected_entries) > UINT32_MAX / 2)
+        throw std::length_error("hash_reserve_size_limit");
+    if (expected_entries == 0) return;
+    if (!storage_) storage_ = new storage;
+    storage_->reserve_entries(static_cast<std::size_t>(expected_entries));
+}
 @inline@bool_t @n@::remove(const @k@& key) { return bool_t{storage_ && storage_->remove(key)}; }
 @inline@void @n@::clear() noexcept { delete storage_; storage_ = nullptr; }

@@ -46,6 +46,7 @@ function concreteTemplate(string $name, array $types, array $values, string $nam
         $values += compact('hash', 'equal');
     }
     requireThat(!array_key_exists('type_contracts', $values), 'Concrete type contracts are generated');
+    if (isset($recipe->indexed_store->stable_key_member)) $values['stable_store'] = $recipe->indexed_store->stable_key_member;
     if (isset($recipe->fill_factory)) $values['fill_member'] = $recipe->fill_factory->member;
     if (isset($recipe->coalescing_lookup)) $values['coalescing_lookup'] = $recipe->coalescing_lookup;
     if (isset($recipe->checked_slot)) $values['checked_slot'] = checkedSlotMethod($recipe);

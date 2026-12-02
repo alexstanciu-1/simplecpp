@@ -844,7 +844,7 @@
       },
       "string": {
         "hash": "::scpp::detail::hash_string_bytes(@key@.data(), static_cast<std::size_t>(@key@.size()))",
-        "equal": "@left@.size() == @right@.size() && (@left@.size() == 0 || ::memcmp(@left@.data(), @right@.data(), static_cast<std::size_t>(@left@.size())) == 0)",
+        "equal": "::scpp::detail::hash_string_equal(@left@, @right@)",
         "nonthrowing": true
       }
     },

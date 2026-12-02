@@ -12,9 +12,12 @@ connected through [published hash identities](../compiler/docs/hash_types.md); s
 `tools/api_generator/php/render_modules.php` emits declarations and wiring from that plan.
 `tools/api_generator/templates/collections/hash.concrete.json` selects the concrete
 storage recipe. Its key/value providers implement the common `ConcreteType` interface.
-`runtime/src/hash/concrete_index.hpp` declares the type-independent index boundary;
-`concrete_index_impl.hpp` defines it once in the generated runtime hash translation unit.
-`hash_index.hpp` retains shared index primitives used by concrete and packed storage.
+`runtime/src/hash/hash_storage.hpp` owns the associative table for published hashes,
+application hashes and keyed mixed/dynamic arrays. A private entry descriptor
+supplies alignment, copy, destruction, hashing and one typed range relocation
+per growth. The generated key policy selects hashing and equality. Each entry
+stores its value inline. `concrete_index.hpp` implements the common bucket
+index, and `concrete_index_impl.hpp` supplies native key hashing functions.
 
 A publication requests `hashes: {specializations: [{value: "int64", key: "string"}]}`.
 The metadata provider owns the header; an optional legacy header must agree with it. The name is `hash_VALUE_KEY`, matching source
@@ -41,6 +44,11 @@ private implementation templates never enter the public include closure.
 - set(Key, Value) inserts/replaces and returns void. remove(const Key&) returns
   bool_t indicating whether removal occurred. clear() releases storage and is noexcept.
 - append(Value) exists only for int64 keys and returns the assigned int64 key.
+- `reserve(expected_entries)` takes an int64 total live-entry hint. It preserves keys,
+  values, deletion holes and traversal order. Smaller hints never shrink. After
+  success, inserting up to that total without further removals needs no additional
+  table allocation. Key/value construction can still allocate. Negative hints and
+  hints above UINT32_MAX/2 throw std::length_error("hash_reserve_size_limit").
 - Reads/probes and unsuccessful removal never materialize empty storage.
 - Generated code uses `checked_slot(key)` on an lvalue hash to follow an existing
   intermediate key during a [nested write](vector_slice.md#nested-collection-writes).
@@ -74,9 +82,8 @@ stable visitation under mutation. No compaction or traversal subscriptions are a
 
 Donor: runtime/include/scpp/support/hash_t.hpp at 0c230e0bc. Reuse includes control
 bytes/fingerprints, linear probing, deleted buckets, live-slot tracking,
-load-based rehash/growth and uint8/uint16/uint32 physical entry indexes. The packed
-heterogeneous algorithm, key pool, boxed wrappers and traversal subscriptions are
-not imported. No replacement standard hash table is used.
+load-based rehash/growth and uint8/uint16/uint32 physical entry indexes. The boxed wrapper supplies its existing key encoding and string pool when it
+uses the common table. Typed hash providers retain their own key and equality rules.
 
 Index width depends on physical entries including erased positions: up to 256
 positions use uint8, up to 65,536 use uint16, then uint32. Growth/copy capacity and
@@ -84,7 +91,7 @@ physical-entry limits reject with std::length_error before integer truncation or
 capacity wrap. These guards retain the donor's choices within its representable
 storage domain; this is not unlimited-capacity storage.
 
-The concrete recipe owns raw, aligned entry storage and a live-byte array. Each live
+The common storage engine owns raw, aligned entry storage and a live-byte array. Each live
 entry contains its key and value; erased positions contain no constructed objects.
 Removal destroys the entry without invoking either type's default constructor. Growth
 moves only live entries and preserves holes; copying constructs only live entries.

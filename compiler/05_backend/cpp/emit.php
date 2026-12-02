@@ -1052,9 +1052,11 @@ CPP;
 			return $header . self::namespace_body($this->root, $imports . $owner_types . $layouts . $owner_methods . $intersections . $prototypes . implode("\n", $definitions));
 		}
 		$text = $header . self::namespace_body($this->root, $this->concrete_collections->forwards() . $imports . $owner_types . $layouts . $owner_methods . $intersections . $prototypes);
-		foreach ($adapter_files as $path => $body) {
-			$text .= $this->headers === null ? $body : '#include "' . basename($path) . "\"\n";
+		$adapter_includes = '';
+		foreach ($adapter_files as $path => $_) {
+			$adapter_includes .= '#include "' . basename($path) . "\"\n";
 		}
+		$text .= $this->headers === null ? self::inline_headers($adapter_includes, $adapter_files) : $adapter_includes;
 		return $text . self::namespace_body($this->root, implode("\n", $definitions));
 	}
 

@@ -10,7 +10,8 @@ namespace scpp {
 using int64 = std::int64_t;
 using bool_t = bool;
 // Test-only native type: forbidden default construction, observable lifetime and throwing copies.
-struct alignas(64) Probe {
+struct ProbeBase { int marker = 0; };
+struct alignas(64) Probe : ProbeBase {
     static inline int live = 0, authored = 0, copies = 0, moves = 0, copy_budget = -1;
     int value;
     Probe() = delete;
@@ -24,6 +25,7 @@ struct alignas(64) Probe {
     Probe& operator=(Probe&& other) noexcept { value = other.value; other.value = -1; return *this; }
     ~Probe() noexcept { --live; }
 };
+static_assert(!std::is_standard_layout_v<Probe>);
 namespace detail { struct vector_access; }
 class ProbeVector {
 public:

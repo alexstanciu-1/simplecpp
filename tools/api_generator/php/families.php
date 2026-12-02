@@ -929,7 +929,7 @@ function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void 
         requireThat(!property_exists($plan['aliases'], $name), 'Conflicting hash name');
         requireThat(!isset($hashes[$name]), 'Duplicate hash specialization');
         $methods = [];
-        foreach([['size', [], 'int64', false], ['empty', [], 'bool_t', false], ['has', ["const $key&"], 'bool_t', false], ['at', ["const $key&"], $value, false], ['find', ["const $key&"], $nullable, false], ['set', [$key, $value], 'void', true], ['remove', ["const $key&"], 'bool_t', true], ['clear', [], 'void', true]] as [$method, $arguments, $result, $mutates]) {
+        foreach([['size', [], 'int64', false], ['empty', [], 'bool_t', false], ['has', ["const $key&"], 'bool_t', false], ['at', ["const $key&"], $value, false], ['find', ["const $key&"], $nullable, false], ['set', [$key, $value], 'void', true], ['remove', ["const $key&"], 'bool_t', true], ['reserve', ['int64'], 'void', true], ['clear', [], 'void', true]] as [$method, $arguments, $result, $mutates]) {
             $row = ['name' => $method] + compact('arguments', 'result', 'mutates');
             if($method === 'at') {
                 $row['missing'] = 'throw_out_of_range';

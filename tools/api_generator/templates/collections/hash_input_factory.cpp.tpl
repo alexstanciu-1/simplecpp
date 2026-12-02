@@ -10,8 +10,9 @@
     const auto buckets = count < 2 ? 4 : static_cast<std::uint32_t>(count) * 2;
     target.rehash(buckets, static_cast<std::size_t>(count));
     for (@count@ i = 0; i < count; ++i) {
-        if (target.find(values[i].key)) throw std::invalid_argument("duplicate_initializer_key");
-        target.insert_new(@key_transfer@, @value_transfer@);
+        const auto hash = @n@_key_policy::hash_key(values[i].key);
+        if (target.locate(values[i].key, hash).position != UINT32_MAX) throw std::invalid_argument("duplicate_initializer_key");
+        target.insert_new(@key_transfer@, @value_transfer@, hash);
     }
     return result;
 }

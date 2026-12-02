@@ -47,6 +47,7 @@ function compilerCollectionMethods(array $collection, array $definitions, ?strin
         $key = $collection['count_type'] ?? $collection['key'];
         $argumentTypes = match ($name) {
             'clear', 'capacity' => [],
+            'reserve' => ['int64'],
             'resize' => [$key, $collection['element']],
             default => [$key],
         };
@@ -74,7 +75,7 @@ function compilerCollectionMethods(array $collection, array $definitions, ?strin
                 $parameters[] = '$this->element_type';
                 if ($applicationVector) $constMask |= 1 << ($index + 1);
             } else {
-                $parameters[] = $keyExpression ?? 'type_' . $definitions[$type]['class'] . '::instance()';
+                $parameters[] = ($name === 'reserve' ? null : $keyExpression) ?? 'type_' . $definitions[$type]['class'] . '::instance()';
             }
         }
         $arity = ($method['adaptation'] ?? '') === 'optional_capacity' ? ', required_parameters: 1' : '';

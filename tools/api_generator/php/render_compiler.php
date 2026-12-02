@@ -100,7 +100,7 @@ function compilerIndexedRead(object $provider, array $methods, string $key, stri
 /** Select the ordinary store overload for the provider's exact key and value types. */
 function compilerIndexedStore(object $provider, array $methods, string $key, string $value): string {
     $store = at($provider, 'indexed_store');
-    fields($store, ['member', 'missing']);
+    fields($store, ['member', 'missing', 'stable_key_member']);
     $member = textValue(at($store, 'member'));
     requireThat(recordIdentifier($member), 'Invalid indexed store member');
     foreach ($methods as $method) {
@@ -112,7 +112,14 @@ function compilerIndexedStore(object $provider, array $methods, string $key, str
             default => throw new \RuntimeException('Unknown indexed store missing-key policy'),
         };
         requireThat($mutable && $method['result'] === 'void', 'Invalid indexed store signature: ' . $member);
-        return str_replace('@member@', $member, readFile(__DIR__ . '/../templates/collections/compiler_indexed_store.php.tpl'));
+        $template = readFile(__DIR__ . '/../templates/collections/compiler_indexed_store.php.tpl');
+        $binding = str_replace('@member@', $member, $template);
+        if (isset($store->stable_key_member)) {
+            $stable = textValue($store->stable_key_member);
+            requireThat(recordIdentifier($stable), 'Invalid stable key store member');
+            $binding .= strtr($template, ['lower_cpp_write(' => 'lower_cpp_stable_write(', '@member@' => $stable]);
+        }
+        return $binding;
     }
     throw new \RuntimeException('Missing indexed store overload: ' . $member);
 }

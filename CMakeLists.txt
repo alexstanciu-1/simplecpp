@@ -31,6 +31,8 @@ file(GLOB_RECURSE generator_sources CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/templates/*.php.tpl
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/templates/*.concrete.json)
 list(APPEND generator_sources ${php_generator_source}
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/concrete_index.hpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/hash_storage.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/boxed/value_kinds.def
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/shared_vector_storage.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/vector_element_layout.hpp
