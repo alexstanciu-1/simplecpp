@@ -4032,8 +4032,31 @@ CPP;
 			$destination = $this->async_body && count($parameters) > 1 && $by_value
 				&& !$type->cpp_trivial_value() && $conversion === value_conversion::identity && $argument->type_def() === $type
 				? new Cpp_Staged_Result($type, 'argument_' . $call_position . '_' . $index) : null;
-			$operand = $by_value ? $this->value($argument, $global_references, $declarations, $required_headers, $operand_safe,
-				logical_root: $conversion === value_conversion::identity, destination: $destination) : $this->name($argument->local_def(), reference: true);
+			if (!$by_value && $argument instanceof ast_field_expression) {
+				// Bind in written order. Keep the selected owner alive until the call completes.
+				$field_steps = [];
+				$place = $this->retained_place($argument->receiver, $global_references, $declarations, $required_headers,
+					$field_steps, owner_name: 'field_owner_' . $call_position . '_' . $index);
+				$operand = 'field_slot_' . $call_position . '_' . $index;
+				$field_steps[] = 'auto& ' . $operand . ' = (' . $place . ').' . Cpp_Identifier::source($argument->field) . ';';
+				$argument_steps[$index] = $field_steps;
+				if ($suspending && !($argument->receiver instanceof ast_this_expression)) ++$this->async_owned_steps;
+				$inline_index = null;
+			} else {
+				$operand = $by_value ? $this->value($argument, $global_references, $declarations, $required_headers, $operand_safe,
+					logical_root: $conversion === value_conversion::identity, destination: $destination) : $this->name($argument->local_def(), reference: true);
+			}
+			if ($argument instanceof ast_field_expression && $function instanceof ast_function_declaration
+				&& getenv('SCPP_EXPLAIN_FIELD_BORROWS') === '1') {
+				$source = $argument->source();
+				$line = $source->location($argument->byte_start())['line'];
+				$reason = $by_value ? 'by-value parameter, ordinary value conversion' : 'explicit reference, no field value copy, '
+					. ($argument->receiver instanceof ast_this_expression ? 'receiver already live' : 'retained shared owner');
+				if ($by_value && $conversion === value_conversion::identity) {
+					$reason = $type instanceof shared_record_type_definition ? 'by-value handle, retains shared owner' : 'by-value parameter, copies field value';
+				}
+				fwrite(\STDERR, "$source->path:$line: " . $argument->source_text() . " — $reason\n");
+			}
 			if (($variadic !== null || count($parameters) > 1 || $method || $steps !== []) && count($this->async_steps) !== $step_start) {
 				$argument_steps[$index] = array_splice($this->async_steps, $step_start);
 				if ($operand === '' && $destination !== null) {
@@ -4051,7 +4074,7 @@ CPP;
 					: $this->conversion($type, $conversion, $operand, $argument);
 			}
 			// Preparation already validated stable, exact storage for a reference parameter.
-			if ($variadic === null && !$method && $steps === [] && count($parameters) === 1) {
+			if ($variadic === null && !$method && $steps === [] && count($parameters) === 1 && $argument_steps === []) {
 				$tag = ($value instanceof ast_struct_default || ($value instanceof ast_data_construction && $result instanceof record_type_definition && $function instanceof ast_function_declaration)) && self::self_value_constructor($function) ? '0, ' : '';
 				return $name . '(' . $tag . $operand . ')';
 			}

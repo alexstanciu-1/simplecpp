@@ -2416,6 +2416,23 @@ final class Preparation
 			throw new diagnostic($argument->source(), $argument->byte_start(), $label . 'Constant cannot bind a mutable reference');
 		}
 		if (!($storage instanceof ast_local_binding)) {
+			// A declared whole field has stable storage while its selected receiver lives.
+			if ($argument instanceof ast_field_expression && $target instanceof ast_function_declaration
+				&& !$target->is_async && !$target->returns_reference && !$target->is_constructor()
+				&& !$target->has_virtual_dispatch()
+				&& !($target->return_type_def() instanceof generator_type_definition)) {
+				$receiver = $argument->receiver;
+				if (($receiver instanceof ast_this_expression && $receiver->type_def() instanceof record_type_definition)
+					|| ($receiver instanceof ast_name_expression && $receiver->local_binding() !== null
+						&& $receiver->type_def() instanceof shared_record_type_definition)) {
+					$field = Readonly_Access::field($argument);
+					if ($field->type_def() !== $type || $field->storage_type() !== $type) {
+						throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference argument requires exact storage type ' . $type->name);
+					}
+					if (!$readonly) Readonly_Access::write($argument);
+					return;
+				}
+			}
 			throw new diagnostic($argument->source(), $argument->byte_start(),
 				($label === '' ? 'Reference argument requires stable variable storage: a named local or parameter'
 				: $label . 'requires a writable ' . $type->name . ' variable (named local or parameter), received ' . $argument->type_def()->name));
