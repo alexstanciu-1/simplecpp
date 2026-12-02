@@ -17,7 +17,8 @@ enum value_kind
 /** Direct source-name registration; no runtime metadata parsing, descriptor lookup or per-use allocation. */
 final class type_registry
 {
-	@record_result_header@public const bool HAS_MT_SEGMENTS = @mt_available@;
+	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
+	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
 
 @mt_result_binding@

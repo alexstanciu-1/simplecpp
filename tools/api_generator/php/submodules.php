@@ -315,6 +315,15 @@ function publicationProviderHeaders(mixed $metadata, mixed $publication): array 
         foreach ($publication->boxed->families as $family) $providers[] = $plan['groups'][$family]['provider'];
     }
     $headers = array_map(fn(string $id): string => providerHeader($plan, $id), array_unique($providers));
+    if (!empty($publication->vectors->specializations) && isset($publication->hashes)
+        && array_intersect($integers, concreteRecipe('collections/vector')->position_index_keys ?? [])) {
+        foreach ($publication->carriers->specializations ?? [] as $carrier) {
+            if ($carrier->family === 'nullable' && $carrier->payload === 'int64') {
+                $headers[] = 'scpp/position_index.hpp';
+                break;
+            }
+        }
+    }
     if (isset($metadata->capabilities->to_string, $publication->string)) {
         $headers[] = 'scpp/to_string.hpp';
         if (array_diff($integers, $publication->string->explicit_formatters ?? [])) $headers[] = 'scpp/numeric/to_string.hpp';

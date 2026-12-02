@@ -11,6 +11,18 @@ function renderHashes(array $plan, array &$files, array &$groups): void {
     $files['public/scpp/php/hash_isset.hpp'] = BANNER . "#pragma once\n" . includeHeader($hashes['header']) . $issetHeader;
     $files['src/hash.cpp'] = BANNER . includeHeader($hashes['header']) . includeHeader('concrete_index_impl.hpp')
         . includeHeader('new') . includeHeader('cstring') . includeHeader('scalar_semantics.hpp') . $d;
+    $keys = positionIndexKeys($plan);
+    if ($keys !== []) {
+        $base = __DIR__ . '/../../../runtime/src/hash/';
+        $files['public/scpp/position_index.hpp'] = BANNER . concreteEmbeddedSupport('hash/concrete_index.hpp')
+            . str_replace('scpp/carriers.hpp', $plan['carriers_header'], readFile($base . 'position_index.hpp'));
+        $files['src/hash.cpp'] .= includeHeader('scpp/position_index.hpp') . readFile($base . 'position_index_impl.hpp');
+        foreach ($keys as $key) {
+            $export = typeExport($plan['submodules'], $key);
+            $files['src/hash.cpp'] .= includeHeader(providerHeader($plan['submodules'], $export['provider']))
+                . "template class scpp::position_index<" . $export['symbol'] . ">;\n";
+        }
+    }
 }
 
 function renderHashTypes(array $plan, array $specializations, bool $lookup): array {
@@ -229,4 +241,16 @@ function renderOwnership(array $plan, array &$files): void {
     }
     $files['public/' . $o['header']] = $h . "}\n";
     $files['src/ownership.cpp'] = $d . "}\n";
+}
+
+/** Only published vectors with the ID-storage grant can construct a fixed-batch index. */
+function positionIndexKeys(?array $plan): array {
+    if (!isset($plan['hashes']) || !in_array('nullable_int64', array_column($plan['carriers'] ?? [], 'name'), true)) return [];
+    foreach ($plan['vectors'] ?? [] as $vector) {
+        $recipe = concreteRecipe(vectorConcreteRecipe($vector));
+        $keys = names($recipe->position_index_keys ?? []);
+        foreach ($keys as $key) requireThat(in_array($key, ['int32', 'uint32', 'int64'], true), 'Unsupported position index key width');
+        return array_values(array_filter($keys, static fn(string $key): bool => hasType($plan, $key)));
+    }
+    return [];
 }

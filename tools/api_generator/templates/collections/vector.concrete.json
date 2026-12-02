@@ -1,4 +1,5 @@
 {
+  "position_index_keys": ["int32", "uint32", "int64"],
   "borrowed_append_cursor": true,
   "default_construction": "empty",
   "segment": {"element": "iteration_value", "key": "none", "read": "::scpp::mt::job::borrow_read", "write": "::scpp::mt::job::borrow"},

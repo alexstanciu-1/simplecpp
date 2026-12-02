@@ -8,7 +8,8 @@ $suffix = pathinfo($argv[2], PATHINFO_EXTENSION);
 $source = new source_file($argv[2], file_get_contents($argv[2]), $suffix === 'phs' ? flavor::php : flavor::from($suffix));
 $start = hrtime(true);
 $publication = new Symbol_Publication();
-$files = ['entry' => (new Source_Frontend())->collect($source, $publication)];
+$files = ['entry' => (new Source_Frontend())->collect($source, $publication,
+    new \scpp\compiler\type_availability(in_array('--numeric', $argv, true) ? ['runtime-numeric'] : []))];
 $parsed = hrtime(true);
 $entry = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files))->entry;
 $prepared = hrtime(true);

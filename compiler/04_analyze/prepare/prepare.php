@@ -41,6 +41,8 @@ final class Preparation
 	private array $take_borrowed = [];
 	/** Allocated only for a body that contains a native retaining call. */
 	private ?Bound_Slots $bound_slots = null;
+	/** @var ast_call_expression[] Scoped indexes to verify once the body is settled. */
+	private array $position_indexes = [];
 	private bool $unknown_initializers = false;
 	private ?ast_lambda_expression $enclosing_lambda = null;
 	private bool $borrows_receiver = false;
@@ -125,8 +127,10 @@ final class Preparation
 				($target === null ? $syntax->byte_end() : strlen($syntax->source()->content)), $target,
 				$syntax);
 			if ($this->bound_slots !== null) $this->bound_slots->verify($syntax);
+			foreach ($this->position_indexes as $index) position_index_type::verify_scope($syntax, $index);
 		} finally {
 			$this->bound_slots = null;
+			$this->position_indexes = [];
 			$this->guards = [];
 			$this->guard_reads = [];
 			$this->constructor_initialization = null;
@@ -3301,6 +3305,47 @@ final class Preparation
 			}
 			if ($call instanceof ast_named_call && $class === null) throw new diagnostic($call->source(), $call->byte_start(), ast_named_call::UNSUPPORTED_TARGET);
 			$builtin = $file->imported_function_target($call->name) === null ? ltrim($call->name, '\\') : null;
+			if ($builtin === 'index_positions' && in_array($file->source()->flavor, [flavor::cpp, flavor::php], true)) {
+				if ($class !== null) $this->ambiguous_construction($call);
+				$ids = $call->arguments[0] ?? null;
+				$strategy = $call->arguments[1] ?? null;
+				$mode = $strategy instanceof ast_name_expression ? match (str_replace('\\', '::', $strategy->name)) {
+					'index_strategy::hash' => 0, 'index_strategy::direct' => 1, default => null,
+				} : null;
+				if ($mode === null || count($call->arguments) > 2 + $mode || $call instanceof ast_named_call || ($call->unpacked ?? false)) {
+					throw new diagnostic($call->source(), $call->byte_start(), 'index_positions requires IDs, index_strategy::hash or index_strategy::direct, and an optional direct byte budget');
+				}
+				$this->value($ids, $initializing);
+				$type = $ids->type_def();
+				$key = $type instanceof position_index_source ? $type->write_type() : null;
+				if ($key === null || !isset(type_registry::POSITION_INDEX_KEYS[$key->name])) {
+					throw new diagnostic($ids->source(), $ids->byte_start(), 'index_positions requires an int32, uint32 or int64 ID vector');
+				}
+				$local = $call->parent;
+				if ($local::class !== ast_local_declaration::class || $local->initializer !== $call
+					|| !($local->parent instanceof ast_statement_block) || $this->enclosing_lambda !== null
+					|| $this->owner->parent->is_async || $this->owner->parent->return_type_def() instanceof generator_type_definition) {
+					throw new diagnostic($call->source(), $call->byte_start(), 'Position index requires a synchronous local initializer');
+				}
+				if ($mode === 0 && !($ids instanceof ast_name_expression && $ids->local_binding() !== null
+					&& ($ids->local_binding()::class === ast_local_declaration::class
+						|| ($ids->local_binding() instanceof ast_parameter_declaration && $ids->local_binding()->mode === passing_mode::value)))) {
+					throw new diagnostic($ids->source(), $ids->byte_start(), 'Hash position index requires an owned ID vector local');
+				}
+				$integer = type_int64::instance();
+				$strategy->settle_runtime_constant(new runtime_integer_constant($strategy->name, $mode));
+				$params = [$type, $integer];
+				if (isset($call->arguments[2])) {
+					$budget = $call->arguments[2];
+					$this->value($budget, $initializing);
+					if ($budget->type_def() !== $integer) throw new diagnostic($budget->source(), $budget->byte_start(), 'Direct byte budget requires int64');
+					$params[] = $integer;
+				}
+				$call->settle_runtime(new runtime_function($builtin, $params, new position_index_type($key), 'scpp::index_positions',
+					position_index_type::HEADER, const_reference_mask: 1));
+				$this->position_indexes[] = $call;
+				return;
+			}
 			if ($builtin === 'hash_contains' || $builtin === 'hash_find' || $builtin === 'hash_get_or_null') {
 				if ($class !== null) $this->ambiguous_construction($call);
 				if (count($call->arguments) !== 2) throw new diagnostic($call->source(), $call->byte_start(), $builtin . ' requires a collection and key');

@@ -276,3 +276,36 @@ The callback contracts are the same as for the general transforms above.
 stops at its first match. This slice admits a comparable scalar needle of the
 exact element type. Both flag values use the element's published equality. All
 supplied operands, including a computed flag, evaluate once. Typed vectors, typed hashes and one-dimensional fixed byte arrays qualify. An indexed row can supply the byte array. Fixed arrays use their logical extent for both count and traversal, including extent zero. Boxed traversal supplies boxed values, which do not meet this helper’s exact scalar equality requirement.
+
+## Position indexes for completed ID batches
+
+PHP and Simple C++ support a synchronous local position index. The vector provider
+declares eligible key widths in its recipe. The standard provider accepts
+`int64`, `int32` and `uint32`. The two 32-bit types require the numeric module.
+
+```php
+$ids vector<int> = [42, 7, 19];
+$byId = index_positions($ids, index_strategy::hash);
+$position = $byId->find(7);  // nullable<int>, present with position 1
+```
+
+The position indexes the original batch and any parallel row vector. Position zero
+is a hit. A miss returns an empty nullable. The lookup ID has the vector's element
+type. All key values are usable, including negative signed IDs and UINT32_MAX.
+Construction rejects duplicate IDs with `duplicate_index_id` and leaves the input intact.
+
+The caller chooses a strategy at the construction site.
+
+- `index_strategy::hash` builds buckets containing positions. Equality reads the ID
+  at the candidate position in the original vector. Construction requires an owned
+  vector local or by-value parameter. Scope the index around lookups. Preparation
+  checks that the original ID buffer remains stable and rejects unproven aliases.
+- `index_strategy::direct` builds an independent table with one 32-bit position
+  per integer from the minimum ID through the maximum. Its optional third argument
+  bounds table bytes. The default is 64 MiB. An empty table fits a zero budget.
+  A negative or insufficient budget raises `index_direct_budget_exceeded` before
+  table allocation. Overwriting the source vector later leaves the mapping intact.
+
+Both forms initialize a local that can be observed through `->find` within its
+scope. Callers can branch on their own density and memory policy. Indexing the ID
+vector leaves the separate row vector and its objects in the caller's ownership.

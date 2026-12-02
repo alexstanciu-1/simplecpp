@@ -30,6 +30,8 @@ def prepared_provider_headers(plan, runtime):
     if 'php' in implode.get('adapters', {}) and any(
             h['value'] == 'string' for h in plan.get('hashes', {}).get('specializations', [])):
         headers.add('scpp/php/implode_hash.hpp')
+    if (runtime / 'public/scpp/position_index.hpp').exists():
+        headers.add('scpp/position_index.hpp')
     if (runtime / 'public/scpp/value_error.hpp').exists():
         headers.add('scpp/value_error.hpp')
     return sorted(headers)

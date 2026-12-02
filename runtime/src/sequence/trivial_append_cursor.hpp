@@ -63,6 +63,12 @@ private:
 
 // Only providers with the matching dense-storage contract grant this access.
 struct vector_cursor_access {
+    template<class Key, class Vector>
+    static const Key* position_data(const Vector& vector) noexcept {
+        static_assert(std::is_same_v<Key, decltype(vector.at(std::int64_t{}))>);
+        return reinterpret_cast<const Key*>(vector.storage_.data());
+    }
+
     template<class Vector>
     static auto borrow(Vector& vector) noexcept {
         using element = std::remove_reference_t<decltype(vector.iteration_reference(0))>;

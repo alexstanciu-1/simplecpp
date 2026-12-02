@@ -315,6 +315,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if ($keyContract === null && isset($runtime['hashes']) && in_array($identity, concreteRecipe('collections/hash')->application_scalar_values, true)) {
             $typeTraits = "\tuse concrete_value_storage;\n\n";
         }
+        if (in_array($identity, positionIndexKeys($runtime), true)) {
+            $typeTraits .= "\tuse collection_specializations;\n";
+            if (!str_contains($typeTraits, 'use concrete_value_storage;')) $typeTraits .= "\tuse concrete_value_storage;\n";
+        }
         $phpOutput = $compiler->php_scalar_output->$identity ?? null;
         if ($phpOutput !== null && isset($output['int64'])) {
             requireThat(in_array($phpOutput, ['echo_int', 'echo_uint', 'echo_float', 'echo_php_bool', 'discard'], true), 'Unknown PHP scalar output');
@@ -796,6 +800,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@record_result_header@' => isset($runtime['structural_decoder'])
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,
+        '@position_keys@' => var_export(array_fill_keys(positionIndexKeys($runtime), true), true),
         '@mt_available@' => ($runtime['mt_segments'] ?? false) ? 'true' : 'false',
         '@async_available@' => ($runtime['async_frames'] ?? false) ? 'true' : 'false',
         '@async_value_types@' => implode(', ', [...$asyncTypes, 'type_void::class']),

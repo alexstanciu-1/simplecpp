@@ -31,6 +31,8 @@ file(GLOB_RECURSE generator_sources CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/templates/*.php.tpl
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/templates/*.concrete.json)
 list(APPEND generator_sources ${php_generator_source}
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/position_index_impl.hpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/position_index.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/concrete_index.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/hash_storage.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/boxed/value_kinds.def
@@ -618,6 +620,11 @@ if(BUILD_TESTING)
   add_test(NAME collection_remove_storage COMMAND collection_remove_storage_test)
   add_test(NAME compiler_mixed_predicates_native COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/mixed_predicates_native.py ${CMAKE_CXX_COMPILER})
+  add_test(NAME compiler_position_index_incremental COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/position_index_incremental.py)
+  add_test(NAME compiler_position_index COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/position_index.py
+    ${CMAKE_CXX_COMPILER} ${SCPP_MOLD_LINKER} $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_stable_hash_native COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/stable_hash_native.py
     ${CMAKE_CXX_COMPILER} ${SCPP_MOLD_LINKER} $<TARGET_FILE:scpp_runtime>)
