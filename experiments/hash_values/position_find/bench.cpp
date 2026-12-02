@@ -1,6 +1,9 @@
 #include <scpp/position_index.hpp>
 #include "raw.hpp"
 #include "inline.hpp"
+#ifdef BENCH_COALESCED
+#include "generated_coalesce.hpp"
+#endif
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -27,6 +30,12 @@ void operator delete(void* p, std::size_t) noexcept { ::operator delete(p); }
 #endif
 
 constexpr std::int64_t fallback = -1;
+#ifdef BENCH_COALESCED
+constexpr char third_method[] = "coalesced";
+std::int64_t consume(std::int64_t v) { return v; }
+#else
+constexpr char third_method[] = "inline_optional";
+#endif
 std::int64_t consume(const scpp::nullable_int64& v) { return v.has_value() ? v.value() : fallback; }
 std::int64_t consume(std::uint32_t v) { return v == UINT32_MAX ? fallback : std::int64_t(v); }
 std::int64_t consume(std::optional<scpp::int64> v) { return v.value_or(fallback); }
@@ -48,7 +57,15 @@ void fixture(const char* type, int n, int stride, int mode) {
     std::shuffle(keys.begin(), keys.end(), rng);
     scpp::position_index<Key> production(keys.data(), n, mode, 64 << 20);
     scpp::raw_index<Key> raw(keys.data(), n, mode, 64 << 20);
+#ifdef BENCH_COALESCED
+    // Exercise the generated source expression over exactly the same production index.
+    struct immediate {
+        const scpp::position_index<Key>& index;
+        std::int64_t find(Key key) const { return generated_coalesce(index, key); }
+    } small{production};
+#else
     scpp::inline_index<Key> small(keys.data(), n, mode, 64 << 20);
+#endif
     for (int path = 0; path < 3; ++path) {
         std::vector<Key> queries(32768);
         std::int64_t expected = 0;
@@ -86,7 +103,7 @@ void fixture(const char* type, int n, int stride, int mode) {
                 std::printf("%s,%d,%d,%s,%s,%s,%d,%zu,%.4f,%llu,%llu,%llu\n",
                     type,n,stride,mode ? "direct" : "hash",
                     path == 0 ? "hit" : path == 1 ? "interior_miss" : "outside_miss",
-                    method == 0 ? "production" : method == 1 ? "raw" : "inline_optional", round,
+                    method == 0 ? "production" : method == 1 ? "raw" : third_method, round,
                     queries.size()*repeats, elapsed/(queries.size()*repeats),
                     (unsigned long long)allocs,(unsigned long long)frees,(unsigned long long)bytes);
             }

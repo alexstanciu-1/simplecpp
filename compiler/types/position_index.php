@@ -9,6 +9,12 @@ interface position_index_source
 	public function write_type(): type_definition;
 }
 
+/** A prepared position lookup can expose its unboxed slot to an immediate coalesce. */
+final readonly class position_lookup_function extends runtime_function
+{
+	public const string SLOT = 'find_position';
+}
+
 /** Fixed-batch ID lookup. Its only observable result is an independent position. */
 final class position_index_type extends type_definition
 {
@@ -41,7 +47,7 @@ final class position_index_type extends type_definition
 	public function runtime_method(string $name): ?runtime_function
 	{
 		if ($name !== 'find') return null;
-		return new runtime_function('find', [$this, $this->key], type_nullable_int64::instance(), 'find', self::HEADER,
+		return new position_lookup_function('find', [$this, $this->key], type_nullable_int64::instance(), 'find', self::HEADER,
 			const_reference_mask: 1, receiver_method: true, retains_receiver: false, php_exact_inputs: 2);
 	}
 

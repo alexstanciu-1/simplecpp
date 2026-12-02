@@ -41,12 +41,18 @@ position_index<Key>::position_index(const Key* data, std::size_t count, int64 st
 }
 
 template<class Key>
-nullable_int64 position_index<Key>::find(Key key) const {
+std::uint32_t position_index<Key>::find_position(Key key) const noexcept {
     std::uint32_t slot = missing;
     if (direct_address_) {
         auto offset = distance(key, minimum_);
         if (offset < direct_.size()) slot = direct_[offset];
     } else slot = probe(key, detail::hash_integer(key));
+    return slot;
+}
+
+template<class Key>
+nullable_int64 position_index<Key>::find(Key key) const {
+    const auto slot = find_position(key);
     return slot == missing ? nullable_int64{} : nullable_int64{static_cast<int64>(slot)};
 }
 }

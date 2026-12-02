@@ -3342,7 +3342,14 @@ CPP;
 				$before = $this->suspensions;
 				$start = count($this->async_steps);
 				$steps = [];
-				if ($value->left instanceof ast_index_expression && $value->left->coalescing_lookup !== null) {
+				if ($value->left instanceof ast_call_expression && ($lookup = $value->left->runtime_binding()) instanceof position_lookup_function) {
+					$slot = $this->invocation($value->left, $lookup, $lookup::SLOT, $value_type,
+						$global_references, $declarations, $required_headers, statement_setup: $steps);
+					$required_headers[$lookup->header] = true;
+					$steps[] = 'const auto position = ' . $slot . ';';
+					$presence = 'position != UINT32_MAX';
+					$present = 'position';
+				} elseif ($value->left instanceof ast_index_expression && $value->left->coalescing_lookup !== null) {
 					$lookup = $this->value($value->left, $global_references, $declarations, $required_headers);
 					$steps[] = 'auto entry = ' . $lookup . ';';
 					$presence = 'entry.found';

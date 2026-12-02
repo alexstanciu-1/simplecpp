@@ -5,6 +5,13 @@ import sys
 repo, out = map(Path, sys.argv[1:])
 header = (repo/'runtime/generated/public/scpp/position_index.hpp').read_text()
 body = (repo/'runtime/src/hash/position_index_impl.hpp').read_text()
+# On the fused runtime, reconstruct the original single-call probe for each control.
+# This keeps a forwarding call out of the raw baseline and the inline optional trial.
+probe_signature = 'std::uint32_t position_index<Key>::find_position(Key key) const noexcept {'
+if probe_signature in body:
+    probe = body.split(probe_signature, 1)[1].split('    return slot;\n}', 1)[0].strip('\n')
+    assert body.count('    const auto slot = find_position(key);') == 1
+    body = body.replace('    const auto slot = find_position(key);', probe)
 unit = []
 for name, result, expr in (
     ('raw', 'std::uint32_t', 'slot'),

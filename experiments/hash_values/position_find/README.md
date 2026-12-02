@@ -43,3 +43,27 @@ The timing executable runs nine rounds per shape, rotating method order, with
 the median. Hits, holes between IDs and keys below the minimum are measured
 separately. The counting executable replaces scalar new/delete and counts one
 pass with the same queries. Use `time.csv` for timings and `heap.csv` for counts.
+
+## Immediate coalescing on dev002
+
+Run `bash experiments/hash_values/position_find/run.sh coalesced` with the optimized
+compiler and runtime. This mode extracts the compiler-emitted `find(key) ?? -1`
+expression for each key width and runs it against the production index. The raw
+control uses the same probe body with a sentinel result. Index construction,
+checksum validation and query generation are outside the timed interval.
+
+| 4,096 int64 IDs, stride 2 · median ns/lookup | Ordinary nullable | Immediate coalesce | Raw |
+| --- | ---: | ---: | ---: |
+| Hash hit | 20.61 | 6.98 | 7.63 |
+| Hash interior miss | 15.59 | 12.92 | 13.18 |
+| Hash outside miss | 13.46 | 10.83 | 11.15 |
+| Direct hit | 14.00 | 1.22 | 1.45 |
+| Direct interior miss | 3.69 | 1.22 | 1.45 |
+| Direct outside miss | 3.90 | 1.44 | 1.66 |
+
+The separate allocation run observed zero allocations and frees on every immediate
+hit and miss, across all three widths and both batch sizes and strides. Ordinary
+nullable hits still requested 32 bytes and freed the allocation once per lookup.
+See `coalesced-time.csv` and `coalesced-heap.csv` for the individual samples.
+The allocation census uses a scalar fallback. Any work performed by a caller's
+fallback belongs to the miss path.

@@ -20,6 +20,8 @@ class position_index final {
     }
 public:
     position_index(const Key* data, std::size_t count, int64 strategy, int64 budget);
+    // Native lowering only. UINT32_MAX is reserved for a missing position.
+    std::uint32_t find_position(Key key) const noexcept;
     nullable_int64 find(Key key) const;
 };
 template<class Vector>
