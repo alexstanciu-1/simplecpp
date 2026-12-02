@@ -16,7 +16,7 @@ The build host installs the provider by supplying the following JSON object in `
 {"openm3.orm":{"executable":"/absolute/path/openm3-query-provider"}}
 ```
 
-Read UTF-8 JSON lines from stdin and write one UTF-8 JSON line to stdout per request. Flush each reply. Send logs to stderr. Requests are sequential, numbered from 1, and carry integer `version: 1`. Every response echoes the same integer version and ID. EOF on stdin ends the session. Each exchange has a 60-second deadline. The tool may retain source text and parsed query handles in memory for the session. Process handles are distinct from persistent site identities.
+Read UTF-8 JSON lines from stdin and write one UTF-8 JSON line to stdout per request. Flush each reply. Send logs to stderr. Requests and replies are ordered, numbered from 1, and carry integer `version: 1`. Every response echoes the same integer version and ID. EOF on stdin ends the session. The compiler allows 60 seconds for the next ordered reply. The tool may retain source text and parsed query handles in memory for the session. Process handles are distinct from persistent site identities.
 
 ## Messages
 
@@ -61,6 +61,6 @@ Return an error instead of success fields. The optional byte offset refers to th
 
 ## Compiler behavior
 
-An unchanged disk build can reuse the complete bundle without starting the provider. On a changed build the compiler can recompute sites. Typed discovery prepares a temporary program to infer signatures from caller locals, then ordinary preparation checks the authored files and the collected companion sources together. The retained frontend reuses unchanged companion ASTs. Identical emitted text keeps its artifact timestamp. Withdrawing the last site in a source withdraws its companion from the published bundle.
+An unchanged disk build can reuse the complete bundle without starting the provider. On a changed build the compiler can recompute sites. During typed discovery the compiler publishes each assigned function signature as soon as its capture types are known. Later expressions can use its result in that pass. After discovery finishes, the compiler sends each executable provider its queued `generate` frames, reading ordered replies concurrently with writing further frames. Each site keeps its own request ID, source and diagnostics. A provider can continue reading one line and immediately writing one reply. Ordinary preparation checks the authored files and the assembled companion sources together. The retained frontend reuses unchanged companion ASTs. Identical emitted text keeps its artifact timestamp. Withdrawing the last site in a source withdraws its companion from the published bundle.
 
 The [emulator](../compiler/examples/query_companion/emulator.py) and [native regression](../compiler/tests/query_companion.py) exercise the provider side and compiler side independently of an OpenM3 installation.

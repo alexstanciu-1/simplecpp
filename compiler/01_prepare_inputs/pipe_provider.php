@@ -23,8 +23,8 @@ final class Pipe_Provider implements expression_provider
 	private int $sequence = 0;
 	/** @var array<string,string> Uploaded sources by logical path. */
 	private array $sources = [];
-	/** @var array<string,array<string,string>> Companion declarations keyed by assigned function name. */
-	private array $functions = [];
+	/** @var array<string,array> Sites awaiting body generation, keyed by assigned function name. */
+	private array $pending_sites = [];
 	public bool $collecting = false;
 
 	/** CONSTRUCTOR */
@@ -43,50 +43,75 @@ final class Pipe_Provider implements expression_provider
 	}
 
 	/** METHODS */
-	/** Exchange exactly one framed message; a broken response never supplies compiler input. @param mixed[] $fields @return mixed[] */
-	private function request(source_file $source, int $offset, string $op, array $fields): array
+	/** Send queued frames without waiting between writes. Drain stdout concurrently so large replies cannot block the provider.
+	 * @param array[] $requests @return array[] */
+	private function exchange(array $requests): array
 	{
+		[$source,$offset] = $requests[0];
 		if ($this->process === null) {
 			$this->process = proc_open([$this->executable],[0 => ['pipe','r'],1 => ['pipe','w'],2 => STDERR],$this->pipes,$this->module_root);
 			if (!is_resource($this->process)) throw new diagnostic($source,$offset,'Cannot start provider ' . $this->provider_id);
 			foreach ($this->pipes as $pipe) stream_set_blocking($pipe,false);
 		}
-		$id = ++$this->sequence;
-		$line = json_encode(['version'=>1,'id'=>$id,'op'=>$op] + $fields,\JSON_THROW_ON_ERROR) . "\n";
-		$deadline = microtime(true) + 60;
+		$wire = '';
+		$first_id = $this->sequence + 1;
+		foreach ($requests as [,, $op,$fields]) {
+			$wire .= json_encode(['version'=>1,'id'=>++$this->sequence,'op'=>$op] + $fields,\JSON_THROW_ON_ERROR) . "\n";
+		}
 		$sent = 0;
-		$response = '';
-		while (!str_ends_with($response,"\n")) {
-			$writing = $sent < strlen($line);
-			$read = $writing ? [] : [$this->pipes[1]];
-			$write = $writing ? [$this->pipes[0]] : [];
+		$pending = '';
+		$replies = [];
+		$deadline = microtime(true) + 60;
+		while (count($replies) < count($requests)) {
+			[$source,$offset,$op] = $requests[count($replies)];
+			$read = [$this->pipes[1]];
+			$write = $sent < strlen($wire) ? [$this->pipes[0]] : [];
 			$except = [];
 			$remaining = $deadline - microtime(true);
 			if ($remaining <= 0 || !stream_select($read,$write,$except,(int)$remaining,(int)(fmod($remaining,1.0)*1000000))) {
 				throw new diagnostic($source,$offset,'Provider request timed out: ' . $this->provider_id . ' ' . $op);
 			}
-			if ($writing) {
-				$count = @fwrite($this->pipes[0],substr($line,$sent,65536));
-				if (!$count) throw new diagnostic($source,$offset,'Provider closed its input: ' . $this->provider_id);
+			if ($write !== []) {
+				$count = @fwrite($this->pipes[0],substr($wire,$sent,65536));
+				if ($count === false || $count === 0) throw new diagnostic($source,$offset,'Provider closed its input: ' . $this->provider_id);
 				$sent += $count;
-			} else {
-				$chunk = fread($this->pipes[1],65536);
-				if ($chunk === false || $chunk === '') throw new diagnostic($source,$offset,'Provider closed its output: ' . $this->provider_id);
-				$response .= $chunk;
+			}
+			if ($read === []) continue;
+			$chunk = fread($this->pipes[1],65536);
+			if ($chunk === false || $chunk === '') throw new diagnostic($source,$offset,'Provider closed its output: ' . $this->provider_id);
+			if (!str_contains($chunk,"\n")) {
+				$pending .= $chunk;
+				continue;
+			}
+			$lines = explode("\n",$chunk);
+			$lines[0] = $pending . $lines[0];
+			$pending = array_pop($lines);
+			foreach ($lines as $line) {
+				$index = count($replies);
+				if (!isset($requests[$index])) throw new diagnostic($source,$offset,'Unexpected extra provider response');
+				[$source,$offset] = $requests[$index];
+				$reply = json_decode($line,true);
+				if (!is_array($reply) || ($reply['id'] ?? null) !== $first_id + $index || ($reply['version'] ?? null) !== 1) {
+					throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id);
+				}
+				if (isset($reply['error'])) {
+					$error = $reply['error'];
+					$position = $error['offset'] ?? $offset;
+					throw new diagnostic($source,is_int($position) && $position >= 0 && $position <= strlen($source->content) ? $position : $offset,
+						is_string($error['message'] ?? null) ? $error['message'] : 'Invalid provider error');
+				}
+				$replies[] = $reply;
+				$deadline = microtime(true) + 60;
 			}
 		}
-		$line = $response;
-		$reply = json_decode($line,true);
-		if (!$line || !str_ends_with($line,"\n") || !is_array($reply) || ($reply['id'] ?? null) !== $id || ($reply['version'] ?? null) !== 1) {
-			throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id . ' ' . $op);
-		}
-		if (isset($reply['error'])) {
-			$error = $reply['error'];
-			$position = $error['offset'] ?? $offset;
-			throw new diagnostic($source,is_int($position) && $position >= 0 && $position <= strlen($source->content) ? $position : $offset,
-				is_string($error['message'] ?? null) ? $error['message'] : 'Invalid provider error');
-		}
-		return $reply;
+		if ($pending !== '' || $sent !== strlen($wire)) throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id);
+		return $replies;
+	}
+
+	/** @param mixed[] $fields @return mixed[] */
+	private function request(source_file $source, int $offset, string $op, array $fields): array
+	{
+		return $this->exchange([[$source,$offset,$op,$fields]])[0];
 	}
 
 	/** Upload a source once, then delegate query boundaries and captures to the remote grammar. */
@@ -137,7 +162,7 @@ final class Pipe_Provider implements expression_provider
 		$name = $slot['function'];
 		$key = 'func:' . $name;
 		$existing = $symbols->resolve($key);
-		if ($existing !== null && isset($this->functions[$slot['companion']][$name])) return;
+		if ($existing !== null && isset($this->pending_sites[$name])) return;
 		if ($existing !== null) throw new diagnostic($site->source(),$site->byte_start(),'Generated function name collision');
 		$params = $written = [];
 		foreach ($types as $i => $type) {
@@ -145,10 +170,10 @@ final class Pipe_Provider implements expression_provider
 			$written[] = $type . ' $arg' . $i;
 		}
 		$syntax = $site->syntax;
-		$result = $this->request($site->source(),$site->byte_start(),'generate',$slot + ['handle'=>$syntax->payload,
-			'body_flavor'=>'php','result_property'=>$syntax->property,'parameters'=>$params,'return_type'=>$syntax->root_type]);
-		if (!is_string($result['body'] ?? null)) throw new diagnostic($site->source(),$site->byte_start(),'Expected generated function body');
-		$code = 'function ' . $name . '(' . implode(',',$written) . '): ' . $syntax->root_type . " {\n" . $result['body'] . "\n}\n";
+		$request = $slot + ['handle'=>$syntax->payload,'body_flavor'=>'php','result_property'=>$syntax->property,
+			'parameters'=>$params,'return_type'=>$syntax->root_type];
+		$signature = 'function ' . $name . '(' . implode(',',$written) . '): ' . $syntax->root_type;
+		$code = $signature . ' {}';
 		$file = (new Source_Frontend())->collect(new source_file($slot['companion'],$code,flavor::php),availability:$site->root()->type_availability);
 		$decl = $file->declarations[$key] ?? null;
 		if (!$decl instanceof ast_function_declaration || count($file->declaration_nodes) !== 1 || $file->main() !== null || $file->diagnostics !== []) {
@@ -157,7 +182,21 @@ final class Pipe_Provider implements expression_provider
 		$file->scope->parent = $symbols;
 		$symbols->publish_entry($key,$decl,true);
 		Function_Preparation::signature($decl,$symbols,$decl,null);
-		$this->functions[$slot['companion']][$name] = $code;
+		$this->pending_sites[$name] = [[$site->source(),$site->byte_start(),'generate',$request],$signature];
+	}
+
+	/** @param array<string,array<string,string>> $companions */
+	private function generate_bodies(array &$companions): void
+	{
+		if ($this->pending_sites === []) return;
+		$requests = array_column($this->pending_sites,0);
+		$replies = $this->exchange($requests);
+		foreach ($requests as $i => [$source,$offset,,$request]) {
+			$body = $replies[$i]['body'] ?? null;
+			if (!is_string($body)) throw new diagnostic($source,$offset,'Expected generated function body');
+			$name = $request['function'];
+			$companions[$request['companion']][$name] = $this->pending_sites[$name][1] . " {\n" . $body . "\n}\n";
+		}
 	}
 
 	/** STATIC METHODS */
@@ -169,7 +208,7 @@ final class Pipe_Provider implements expression_provider
 		$files = $session->files();
 		if (!array_any($files,static fn(ast_file_node $file): bool => array_any($file->tokens->expression_blocks,static fn($syntax): bool => $syntax instanceof pipe_syntax))) return [];
 		foreach ($providers as $provider) {
-			$provider->functions = [];
+			$provider->pending_sites = [];
 			$provider->collecting = true;
 		}
 		try {
@@ -177,21 +216,30 @@ final class Pipe_Provider implements expression_provider
 			foreach ($files as $key => $file) $discovery[$key] = (new Parser($file->tokens,availability:$session->type_availability))->parse();
 			Program_Preparation::prepare($session->entry_key(),$discovery,$target);
 			$companions = [];
-			foreach ($providers as $provider) {
-				foreach ($provider->functions as $key => $functions) {
-					foreach ($functions as $name => $code) $companions[$key][$name] = $code;
-				}
-			}
+			foreach ($providers as $provider) $provider->generate_bodies($companions);
 			$result = [];
 			foreach ($companions as $key => $functions) {
 				if (isset($files[$key])) throw new \RuntimeException('Companion path collides with authored source: ' . $key);
 				ksort($functions);
-				$result[$key] = (new Source_Frontend())->collect(new source_file($key,implode("\n",$functions),flavor::php,$key),availability:$session->type_availability);
+				$file = (new Source_Frontend())->collect(new source_file($key,implode("\n",$functions),flavor::php,$key),availability:$session->type_availability);
+				$offset = 0;
+				foreach ($functions as $name => $code) {
+					$decl = $file->declarations['func:' . $name] ?? null;
+					if (!$decl instanceof ast_function_declaration || $decl->byte_start() !== $offset || $decl->byte_end() !== $offset + strlen($code) - 1) {
+						throw new diagnostic($file->source(),$offset,'Provider must supply one function body');
+					}
+					$offset += strlen($code) + 1;
+				}
+				if ($file->diagnostics !== []) throw $file->diagnostics[0];
+				$result[$key] = $file;
 			}
 			return $result;
 		}
 		finally {
-			foreach ($providers as $provider) $provider->collecting = false;
+			foreach ($providers as $provider) {
+				$provider->collecting = false;
+				$provider->pending_sites = [];
+			}
 		}
 	}
 }

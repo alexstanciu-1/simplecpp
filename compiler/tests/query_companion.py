@@ -45,6 +45,25 @@ with tempfile.TemporaryDirectory() as directory:
 
     source = app/'main.phs'
     original = source.read_text()
+    # The second capture in findApp uses the projection of another provider expression.
+    # This provider withholds every body until it has all four typed requests.
+    emulator = tool.read_text()
+    buffered = """    if request['op'] == 'generate':
+        response['body'] += '/*' + ('x' * 100000) + '*/'
+        queued.append(response)
+        if len(queued) == 4:
+            for reply in queued:
+                print(json.dumps(reply), flush=True)
+    else:
+        print(json.dumps(response), flush=True)"""
+    tool.write_text(emulator.replace('plans = {}', 'plans = {}\nqueued = []').replace(
+        '    print(json.dumps(response), flush=True)', buffered))
+    source.write_text(original.replace('return query { ROOT',
+        '$previous = query { Invoices.{Id WHERE Id=$id} }; $id = $previous[0]->Id; return query { ROOT'))
+    assert compile_project()
+    tool.write_text(emulator)
+    source.write_text(original)
+    assert compile_project()
     mtime = companion.stat().st_mtime_ns
     source.write_text('// unrelated comment\n'+original)
     assert compile_project() and companion.stat().st_mtime_ns == mtime
