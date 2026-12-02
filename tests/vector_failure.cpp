@@ -27,11 +27,21 @@ int main() {
         assert(pieces.size() == 5 && pieces.at(0).empty() && pieces.at(2).empty());
         assert(scpp::str::join(pieces, scpp::string{"|"}) == text);
         scpp::vector_int64 empty;
-        for (long allowance = 0; allowance < 2; ++allowance) {
-            const auto before = live; budget = allowance;
-            try { empty.append(scpp::int64{1}); assert(false); } catch (const std::bad_alloc&) {}
-            budget = -1; assert(empty.empty() && live == before);
+        bool appended = false;
+        for (long allowance = 0; allowance < 8 && !appended; ++allowance) {
+            const auto before = live;
+            budget = allowance;
+            try {
+                empty.append(scpp::int64{1});
+                budget = -1;
+                assert(allowance > 0 && empty.size() == 1 && empty.at(0) == 1);
+                appended = true;
+            } catch (const std::bad_alloc&) {
+                budget = -1;
+                assert(empty.empty() && live == before);
+            }
         }
+        assert(appended);
         scpp::vector_int64 numbers;
         for (int i = 0; i < 4; ++i) numbers.append(scpp::int64{i});
         const auto before = live; budget = 0;

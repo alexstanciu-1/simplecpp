@@ -1069,6 +1069,9 @@ final class Preparation
 			array_pop($this->local_frames);
 		}
 		$this->forget_values();
+		if ($statement instanceof ast_while_statement) {
+			$statement->append_cursor = self::borrowed_append_loop($statement, $function);
+		}
 		if ($post_test) {
 			$this->condition($statement->condition);
 			$this->forget_values();
@@ -3868,6 +3871,45 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** During this loop only the cursor may observe or change the collection's size. */
+	private static function borrowed_append_loop(ast_while_statement $loop, statement_return_target $function): ?ast_local_declaration
+	{
+		$body = $loop->body->statements;
+		if (count($body) !== 2 || !($body[0] instanceof ast_append_statement)
+			|| get_class($body[1]) !== ast_update_statement::class) return null;
+		$append = $body[0];
+		if (!($append->receiver instanceof ast_name_expression) || !($append->receiver->type_def() instanceof borrowed_append_cursor_type)
+			|| $append->conversion() !== value_conversion::identity || $function->is_async
+			|| $function->return_type_def() instanceof generator_type_definition) return null;
+		$local = $append->receiver->local_binding();
+		$read = $append->value;
+		$condition = $loop->condition;
+		$counter = $body[1]->local_def();
+		if (!$local || get_class($local) !== ast_local_declaration::class
+			|| get_class($counter) !== ast_local_declaration::class || $counter->type_def() !== type_registry::integer()
+			|| !($read instanceof ast_index_expression) || !($read->receiver instanceof ast_name_expression)
+			|| !$read->receiver->refers_to($local) || !self::cursor_integer($read->index)
+			|| !($condition instanceof ast_binary_expression) || !self::cursor_integer($condition->left)
+			|| !self::cursor_integer($condition->right)) return null;
+		$element = $read->type_def();
+		if ($element === type_registry::integer()) return $local;
+		if (!($element instanceof record_type_definition)) return null;
+		$record = $element->declaration;
+		if (!$record->is_data || $record->kind !== record_kind::structure || $record->base_reference !== null
+			|| $record->interface_references !== [] || $record->methods !== []) return null;
+		foreach ($record->fields as $field) {
+			if ($field->initializer !== null || $field->type_def() !== type_registry::integer()) return null;
+		}
+		return $local;
+	}
+
+	private static function cursor_integer(ast_expression $expression): bool
+	{
+		if ($expression instanceof ast_integer_expression) return true;
+		$local = $expression instanceof ast_name_expression ? $expression->local_binding() : null;
+		return $local && get_class($local) === ast_local_declaration::class && $local->type_def() === type_registry::integer();
+	}
+
 	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records */
 	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
 		dependency_watcher $owner, array &$records, bool $json = false): void

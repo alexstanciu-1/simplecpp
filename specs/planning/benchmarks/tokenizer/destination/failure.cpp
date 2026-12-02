@@ -20,12 +20,16 @@ void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 int main() {
     decltype(Result::tokens) items;
-    for (int fail : {0, 1}) {
+    bool success = false;
+    for (int fail = 0; fail < 8 && !success; ++fail) {
+        decltype(items) fresh;
         budget = fail;
-        try { APPEND(items, 1, 2, 3); assert(false); } catch (const std::bad_alloc&) {}
+        try { APPEND(fresh, 1, 2, 3); assert(fail > 0 && fresh.size() == 1); success = true; }
+        catch (const std::bad_alloc&) { assert(fresh.empty()); }
         budget = -1;
         assert(items.size() == 0);
     }
+    assert(success);
     items.reserve(4);
     budget = 0;
     for (int i = 0; i < 4; ++i) APPEND(items, i, 2, 3);

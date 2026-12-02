@@ -1,0 +1,32 @@
+class Base { public int $id; }
+class Leaf extends Base { public int $extra; }
+struct Observer { public weak<Base> $ref; }
+
+function exercise(weak<Base> &$watch): int {
+    $leaf = new Leaf();
+    $leaf->id = 7;
+    $base Base = $leaf;
+    $owners vector<Base> = [];
+    $observers vector<Observer> = [];
+    $i = 0;
+    while ($i < 17) {
+        $owners[] = $base;
+        $observer Observer;
+        $observer->ref = weak($base);
+        $observers[] = $observer;
+        $i++;
+    }
+    $copy = $owners;
+    $owners->clear();
+    $copy->remove(0);
+    $watch = $observers[16]->ref;
+    $held = lock($watch);
+    if ($held !== $leaf || $held !== $copy[15]) { return 1; }
+    $copy[0]->id = 19;
+    return $leaf->id;
+}
+
+$watch weak<Base>;
+$result = exercise($watch);
+if (lock($watch) !== null) { return 2; }
+return $result;

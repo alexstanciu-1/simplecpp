@@ -85,12 +85,21 @@ function render(array $plan): array {
     if (isset($plan['json'])) $d .= includeHeader('own_string.hpp');
     if(isset($plan['vectors_header'])) {
         $d .= includeHeader($plan['vectors_header']) . includeHeader('vector_buffer.hpp');
+        $d .= includeHeader('vector_element_layout.hpp') . includeHeader('shared_vector_storage_impl.hpp');
     }
     if(isset($plan['carriers_header'])) {
         $d .= includeHeader($plan['carriers_header']) . includeHeader('carrier_semantics.hpp');
     }
     if (isset($plan['checked_conversions'])) $d .= includeHeader($plan['checked_conversions']['header']);
     $files = [];
+    if (!empty($plan['vectors'])) {
+        $sequence = __DIR__ . '/../../../runtime/src/sequence/';
+        $files['public/scpp/detail/shared_vector_storage.hpp'] = BANNER . readFile($sequence . 'shared_vector_storage.hpp');
+        $files['public/scpp/detail/trivial_append_cursor.hpp'] = BANNER . readFile($sequence . 'trivial_append_cursor.hpp');
+        $files['public/scpp/detail/vector_application_storage.hpp'] = BANNER . "#pragma once\n"
+            . includeHeader('scpp/detail/shared_vector_storage.hpp')
+            . concreteEmbeddedSupport('sequence/vector_buffer.hpp') . readFile($sequence . 'vector_element_layout.hpp');
+    }
     if (isset($plan['cli_helpers']['environment']) || isset($plan['text_builders']) || isset($plan['text_helpers']['string_byte_find']) || $valueErrors || in_array('1', array_column($plan['vectors'] ?? [], 'enable_reserve'), true)) {
         $files['public/scpp/value_error.hpp'] = BANNER . "#pragma once\n#include <stdexcept>\nnamespace scpp { class ValueError : public std::invalid_argument { public: using std::invalid_argument::invalid_argument; }; }\n";
         $d .= includeHeader('scpp/value_error.hpp');

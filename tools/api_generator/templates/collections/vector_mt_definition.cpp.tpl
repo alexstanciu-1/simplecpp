@@ -1,2 +1,2 @@
-@inline@@e@* @n@::mt_data() noexcept { return storage_ ? reinterpret_cast<@e@*>(storage_->data) : nullptr; }
-@inline@const @e@* @n@::mt_data() const noexcept { return storage_ ? reinterpret_cast<const @e@*>(storage_->data) : nullptr; }
+@inline@@e@* @n@::mt_data() noexcept { return reinterpret_cast<@e@*>(const_cast<unsigned char*>(storage_.data())); }
+@inline@const @e@* @n@::mt_data() const noexcept { return reinterpret_cast<const @e@*>(storage_.data()); }

@@ -65,9 +65,21 @@ element aliases to a requested concrete identity through the shared export plan;
 [collection methods](../compiler/docs/collection_methods.md) and the construction and capacity operations below are supported.
 The API generator does not resolve source symbols. Application-owned element types use the separate [application vector specialization rules](../compiler/docs/application_vectors.md).
 
-Each class holds a pointer to a private generated storage record owning the element buffer. Default and moved-from values are empty without allocation.
-Materializing storage adds an allocation and indirection for the record in addition to its element buffer. No inline-layout or equivalent performance claim is made. String and vector
-generation share lifecycle emission. Public headers and their closure are template-free.
+The native vector stores an element descriptor pointer, a data pointer and two
+unsigned 32-bit element counts for size and capacity. This occupies 24 bytes
+on the qualified 64-bit target. Empty and moved-from vectors own no allocation.
+The first append allocates element storage. Default-aligned elements use ordinary
+allocation and over-aligned elements use aligned allocation. The immutable
+descriptor supplies typed copy, move, suffix shift and destruction where needed.
+It has one identity per element type across translation units.
+
+This layout changes the native ABI of vectors and containing models. Regenerate
+and rebuild the runtime, application objects and prebuilt modules that use
+these layouts together. The public vector declaration header and its transitive
+includes remain template-free. The compiler can use a private checked cursor
+for a loop that repeatedly appends an element of the same trivial vector.
+Preparation establishes exclusive access throughout the loop and the cursor
+publishes the live count on growth and on exit, including exception unwinding.
 
 Preparation validates count/boolean publication, element families, native construction,
 equality dependencies and explicit conversions before emission. Private generated
@@ -253,7 +265,9 @@ recipe. Source access uses the normal member separator for the flavor.
 
 Counts are signed source integers. A negative count or explicit capacity raises
 `ValueError` before provider mutation. Unrepresentable allocations use the
-checked reserve length error. Fill arguments are evaluated once, including on
+checked reserve length error. A request exceeding the 32-bit element count raises
+`vector_too_large` before allocation or narrowing when the native byte-limit
+check has succeeded. Fill arguments are evaluated once, including on
 zero counts and shrinking resize. Element copying follows the type's usual
 semantics. Struct values copy independently and copied class handles share the
 same object. A vector indexed read produces a value, so an indexed fill from

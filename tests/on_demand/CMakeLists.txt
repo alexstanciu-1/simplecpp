@@ -1,4 +1,9 @@
 # Register exhaustive proofs only in builds that explicitly request them.
+add_test(NAME shared_vector_storage_publication COMMAND ${Python3_EXECUTABLE} -B
+  ${PROJECT_SOURCE_DIR}/tests/vector_storage/generated.py --sanitize)
+add_test(NAME shared_vector_native_abi COMMAND ${Python3_EXECUTABLE} -B
+  ${PROJECT_SOURCE_DIR}/tests/vector_storage/abi.py)
+set_tests_properties(shared_vector_storage_publication shared_vector_native_abi PROPERTIES LABELS on_demand)
 set(proofs
   static_callable_properties erased_reference_returns owned_callable_fields
   static_owned_callables instance_owned_callables

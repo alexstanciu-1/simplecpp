@@ -5,6 +5,5 @@
         const auto& item = values[i];
         converted.append(@conversion@);
     }
-    storage_ = converted.storage_;
-    converted.storage_ = nullptr;
+    *this = static_cast<@n@&&>(converted);
 }

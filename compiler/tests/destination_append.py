@@ -72,7 +72,7 @@ def prove(work, flavor, library, *, quick=False):
         report = json.loads(resident.stdout.readline())
         assert 'error' not in report, report
         current = artifacts(output)
-        helpers = [p for p, text in current.items() if p.suffix == '.hpp' and b'static void append(' in text and b'auto* storage = target.storage_;' in text]
+        helpers = [p for p, text in current.items() if p.suffix == '.hpp' and b'static void append(' in text and b'struct destination_' in text]
         assert len(helpers) == bool(expected_users), (flavor, selection, helpers, report)
         relative = lambda n: f'{app.name}/{n}.{source_suffix(flavor)}'
         unit = lambda n: 'units/' + hashlib.sha256(relative(n).encode()).hexdigest() + '.cpp'
@@ -93,7 +93,7 @@ def prove(work, flavor, library, *, quick=False):
         selected = run(['scan'], ['scan'], ['scan'])
         assert all(selected[p] == text for p, text in baseline.items() if p.suffix == '.hpp')
         # Exercise allocation failure in the helper used by this production bundle.
-        helper, = [p for p, data in selected.items() if b'auto* storage = target.storage_;' in data]
+        helper, = [p for p, data in selected.items() if b'struct destination_' in data and b'static void append(' in data]
         spelling = re.search(rb'struct (destination_\w+) final', selected[helper])[1].decode()
         records_header, = [p for p, data in selected.items() if p.suffix == '.hpp' and b'struct Scan {' in data]
         adapter = work / 'adapter.hpp'

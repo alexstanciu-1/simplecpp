@@ -95,7 +95,7 @@ function concreteRecipe(string $name): mixed {
     static $recipes = [];
     if (isset($recipes[$name])) return $recipes[$name];
     $recipe = decode(readFile(__DIR__ . '/../templates/' . $name . '.concrete.json'), 'concrete template');
-    fields($recipe, ['parameters', 'fragments', 'application', 'support', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probe_values', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
+    fields($recipe, ['borrowed_append_cursor', 'parameters', 'fragments', 'application', 'support', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probe_values', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
     if (property_exists($recipe, 'indexed_entry_types')) {
         fields($recipe->indexed_entry_types, ['protocol', 'key_diagnostic']);
     }
@@ -153,12 +153,17 @@ function concreteSupport(string $name): string {
     $text = '';
     foreach (listValue(concreteRecipe($name)->includes ?? []) as $header) $text .= includeHeader(concreteSupportPath($header));
     foreach (listValue(at(concreteRecipe($name), 'support')) as $path) {
-        $path = concreteSupportPath($path);
-        $guard = 'SCPP_CONCRETE_SUPPORT_' . strtoupper(hash('sha256', $path));
-        $source = readFile(__DIR__ . '/../../../runtime/src/' . $path);
-        $text .= "#ifndef $guard\n#define $guard\n" . str_replace('#pragma once', '', $source) . "\n#endif\n";
+        $text .= concreteEmbeddedSupport($path);
     }
     return $text;
+}
+
+/** Embed a guarded native support definition in a relocatable header. */
+function concreteEmbeddedSupport(string $path): string {
+    $path = concreteSupportPath($path);
+    $guard = 'SCPP_CONCRETE_SUPPORT_' . strtoupper(hash('sha256', $path));
+    $source = readFile(__DIR__ . '/../../../runtime/src/' . $path);
+    return "#ifndef $guard\n#define $guard\n" . str_replace('#pragma once', '', $source) . "\n#endif\n";
 }
 
 /** Generator-owned support paths are relative runtime sources or standard headers, not public provider paths. */

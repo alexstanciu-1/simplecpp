@@ -526,7 +526,7 @@ function mtJoinResultBinding(object $provider, string $identity, string $element
 
 /** One storage-to-recipe selection shared by runtime and application compiler generation. */
 function vectorConcreteRecipe(array $vector): string {
-    requireThat($vector['storage'] === 'concrete_buffer', 'Unsupported vector concrete storage');
+    requireThat($vector['storage'] === 'shared_buffer', 'Unsupported vector concrete storage');
     return 'collections/vector';
 }
 
@@ -569,7 +569,7 @@ function prepareVectors(mixed $metadata, mixed $publication, array $registry, ar
     $transfer = privateValueTransfer($m);
     $reserve = property_exists($m, 'reserve');
     if ($reserve) literals($m, ['reserve' => 'checked_capacity_preserve_size']);
-    literals($m, ['source_type' => 'vector', 'storage' => 'concrete_buffer', 'read' => 'value_copy', 'mutation' => 'explicit_set', 'native_index' => 'int']);
+    literals($m, ['source_type' => 'vector', 'storage' => 'shared_buffer', 'read' => 'value_copy', 'mutation' => 'explicit_set', 'native_index' => 'int']);
     $count = textValue(at($m, 'count_type'));
     requireThat($registry[$count]['signed'] ?? false, 'Vector count requires signed integer type');
     $families = names(at($m, 'element_families'), 'Duplicate vector element family');
@@ -686,7 +686,7 @@ function prepareVectors(mixed $metadata, mixed $publication, array $registry, ar
             requireThat(!array_intersect(['capacity', 'compact', concreteRecipe('collections/vector')->fill_factory->member, 'resize'], [$bulk['input'], $bulk['read_only'], $bulk['consume'] ?? null]),
                 'Vector initializer name conflicts with capacity helper');
         }
-        $vectors[$name] = ($capacity ? ['capacity_helpers' => true] : []) + ['name' => $name, 'element' => $element, 'source_type' => "vector<$element>", 'transfer_assignment' => $transfer, 'enable_reserve' => $reserve ? '1' : '', 'count_type' => $count, 'storage' => 'concrete_buffer', 'lifecycle' => 'owned_copy_noexcept_move', 'read' => 'checked_index_value_copy', 'set' => 'checked_index_move_value', 'native_index' => $nativeIndex, 'native_value' => $native === 'none' ? '':$native, 'operations' => $operations, 'methods' => $methods, 'casts_from' => [], 'traversal' => collectionTraversalPlan(), 'initialization' => $initialization];
+        $vectors[$name] = ($capacity ? ['capacity_helpers' => true] : []) + ['name' => $name, 'element' => $element, 'source_type' => "vector<$element>", 'transfer_assignment' => $transfer, 'enable_reserve' => $reserve ? '1' : '', 'count_type' => $count, 'storage' => $m->storage, 'lifecycle' => 'owned_copy_noexcept_move', 'read' => 'checked_index_value_copy', 'set' => 'checked_index_move_value', 'native_index' => $nativeIndex, 'native_value' => $native === 'none' ? '':$native, 'operations' => $operations, 'methods' => $methods, 'casts_from' => [], 'traversal' => collectionTraversalPlan(), 'initialization' => $initialization];
         if ($mtResult === $vectors[$name]['source_type']) {
             $providerRecipe = concreteRecipe(vectorConcreteRecipe($vectors[$name]));
             $plan['mt_join_result'] = mtJoinResultBinding($providerRecipe, $name, $element, $methods);

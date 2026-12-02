@@ -1365,6 +1365,11 @@ CPP;
 				$lines[] = "\t}";
 			}
 			elseif ($statement instanceof ast_loop_statement) {
+				$cursor = $statement instanceof ast_while_statement ? $statement->append_cursor : null;
+				if ($cursor !== null) {
+					$required_headers['scpp/detail/trivial_append_cursor.hpp'] = true;
+					$lines[] = "\t{ auto scpp_cursor = ::scpp::detail::vector_cursor_access::borrow(" . $this->name($cursor) . ');';
+				}
 				$post_test = $statement instanceof ast_do_while_statement;
 				$update_label = null;
 				$header_scope = false;
@@ -1459,7 +1464,7 @@ CPP;
 						if ($item instanceof ast_local_declaration) $lines[] = $this->generator_destroy($item);
 					}
 				}
-				if ($header_scope) $lines[] = "\t}";
+				if ($header_scope || $cursor !== null) $lines[] = "\t}";
 				if ($statement instanceof ast_while_else_statement) {
 					$lines[] = "\t{";
 					foreach ($this->statements($statement->otherwise, $declarations, $global_references, $required_headers, $function, $resume) as $line) {
@@ -1644,6 +1649,12 @@ CPP;
 				$lines[] = $this->async_statement($steps === [] ? $store : '{ ' . implode(' ', $steps) . ' ' . $store . ' }');
 			}
 			elseif ($statement instanceof ast_append_statement) {
+				$loop = $statement->parent->parent;
+				if ($loop instanceof ast_while_statement && $loop->append_cursor !== null) {
+					$key = $this->value($statement->value->index, $global_references, $declarations, $required_headers);
+					$lines[] = "\tscpp_cursor.append_from_index($key);";
+					continue;
+				}
 				/** @var appendable_collection_type $type */
 				$type = $statement->receiver->type_def();
 				$steps = [];

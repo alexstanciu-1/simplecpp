@@ -713,7 +713,7 @@
         }
       }
     },
-    "storage": "concrete_buffer",
+    "storage": "shared_buffer",
     "reserve": "checked_capacity_preserve_size",
     "transfer_assignment": "private_value_nothrow",
     "count_type": "int64",

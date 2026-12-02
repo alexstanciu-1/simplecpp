@@ -50,10 +50,9 @@ def prove(out, runtime, fixtures, cxx, sanitize):
         expr = expression(fixtures['php-count-' + str(count)])
         tests += f'''{{ auto before = allocations; auto value = {expr};
             assert(value.size() == {count});
-            const auto& storage = scpp::detail::vector_access::read(value);
-            assert(storage.capacity == {count});
-            assert(reinterpret_cast<std::uintptr_t>(storage.data) % alignof(scpp::int64) == 0);
-            assert(allocations - before == 2 + (sizeof(scpp::int64) * {count} > 4096));
+            assert(value.capacity() == {count});
+            assert(reinterpret_cast<std::uintptr_t>(&value.iteration_reference(0)) % alignof(scpp::int64) == 0);
+            assert(allocations - before == 1 + (sizeof(scpp::int64) * {count} > 4096));
             for (scpp::int64 i = 0; i < {count}; ++i) assert(value.at(i) == 7);
         }}\n'''
     source = '#include <cstddef>\n' + PRELUDE + '\n#include "' + str(runtime / 'generated/src/runtime.cpp') + '"\n#include <cstring>\n'
@@ -106,8 +105,8 @@ int main() {
         assert(reinterpret_cast<std::uintptr_t>(input) % alignof(scpp::string) == 0);
         const auto before = allocations;
         auto copied = scpp::vector_string::from_list(input, 2);
-        assert(allocations - before == 6); // record + element block + two heap-string copies
-        assert(scpp::detail::vector_access::read(copied).capacity == 2);
+        assert(allocations - before == 1 + 4); // vector storage and two heap-string copies
+        assert(copied.capacity() == 2);
         bool copied_success = false;
         for (long allowance = 0; allowance < 32; ++allowance) {
             scpp::vector_string destination;

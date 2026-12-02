@@ -1,0 +1,80 @@
+--- a/05_backend/cpp/emit.php
++++ b/05_backend/cpp/emit.php
+@@ -1365,6 +1365,12 @@
+ 				$lines[] = "\t}";
+ 			}
+ 			elseif ($statement instanceof ast_loop_statement) {
++				$writer_local = Append_Trial::$loops[spl_object_id($statement)] ?? null;
++				if ($writer_local !== null) {
++					$element = $writer_local->type_def()->write_type()->cpp_type();
++					$target = $this->name($writer_local);
++					$lines[] = "{ scpp::detail::trivial_append_cursor<sizeof($element)> writer($target);";
++				}
+ 				$post_test = $statement instanceof ast_do_while_statement;
+ 				$update_label = null;
+ 				$header_scope = false;
+@@ -1460,6 +1466,7 @@
+ 					}
+ 				}
+ 				if ($header_scope) $lines[] = "\t}";
++				if ($writer_local !== null) $lines[] = "}";
+ 				if ($statement instanceof ast_while_else_statement) {
+ 					$lines[] = "\t{";
+ 					foreach ($this->statements($statement->otherwise, $declarations, $global_references, $required_headers, $function, $resume) as $line) {
+@@ -1644,6 +1651,11 @@
+ 				$lines[] = $this->async_statement($steps === [] ? $store : '{ ' . implode(' ', $steps) . ' ' . $store . ' }');
+ 			}
+ 			elseif ($statement instanceof ast_append_statement) {
++				if (isset(Append_Trial::$cursor_appends[spl_object_id($statement)])) {
++					$key = $this->value($statement->value->index, $global_references, $declarations, $required_headers);
++					$lines[] = "writer.append_from_index($key);";
++					continue;
++				}
+ 				/** @var appendable_collection_type $type */
+ 				$type = $statement->receiver->type_def();
+ 				$steps = [];
+@@ -1674,6 +1686,17 @@
+ 					$steps[] = 'auto append_value = ' . $value . ';';
+ 					$required_headers['utility'] = true;
+ 					$value = 'std::move(append_value)';
++				}
++				if (($kind = Append_Trial::$appends[spl_object_id($statement)] ?? null) !== null) {
++					$t = $element->cpp_type();
++					$steps[] = match ($kind) {
++						'fresh' => "::new ($receiver.fresh_slot(sizeof($t))) $t($value); $receiver.finish_append();",
++						'trivial' => "$t owned = $value; $receiver.append_trivial(&owned, sizeof($t));",
++						'borrow' => "$receiver.append_copy(&($value));",
++						'owned' => "$t owned = $value; $receiver.append_copy(&owned);",
++					};
++					$lines[] = '{ ' . implode(' ', $steps) . ' }';
++					continue;
+ 				}
+ 				$append = $boxed_path ? $type->lower_cpp_path_store($receiver, $parent_keys, null, $value)
+ 					: $type->lower_cpp_append_value($receiver, $value) . ';';
+@@ -2629,6 +2652,14 @@
+ 		}
+ 		if ($statement instanceof ast_local_declaration) {
+ 			$type = $statement->type_def();
++			if (($element = Append_Trial::$locals[spl_object_id($statement)] ?? null) !== null) {
++				$headers[Append_Trial::$native ? 'trivial_append_cursor.hpp' : 'vector_storage.hpp'] = $headers['type_traits'] = $headers['new'] = true;
++				$t = $element->cpp_type();
++				$n = $this->name($statement);
++				$ns = Append_Trial::$native ? 'scpp::detail' : 'scpp::experiment';
++				return "static_assert(std::is_trivially_copyable_v<$t>); static constexpr {$ns}::element_layout layout_$n"
++					. "{sizeof($t), alignof($t), nullptr, nullptr, nullptr, nullptr}; {$ns}::vector_storage $n{layout_$n}";
++			}
+ 			if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
+ 			if ($type instanceof record_type_definition) {
+ 				$declarations[$type->declaration->symbol_key()] = $type->declaration;
+@@ -3212,6 +3243,11 @@
+ 			}
+ 			if ($value->coalescing_lookup !== null) {
+ 				return $value->coalescing_lookup->lower_cpp_coalescing_lookup($value->index, $receiver, $index);
++			}
++			if (isset(Append_Trial::$reads[spl_object_id($value)])) {
++				$t = $value->type_def()->cpp_type();
++				$slot = "*reinterpret_cast<const $t*>($receiver.slot($index, sizeof($t)))";
++				return Append_Trial::$reads[spl_object_id($value)] ? "($slot)" : "$t($slot)";
+ 			}
+ 			return $type->lower_cpp_index($value->index, $receiver, $index);
+ 		}

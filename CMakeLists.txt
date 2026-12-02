@@ -32,6 +32,10 @@ file(GLOB_RECURSE generator_sources CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/templates/*.concrete.json)
 list(APPEND generator_sources ${php_generator_source}
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/boxed/value_kinds.def
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/shared_vector_storage.hpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/vector_element_layout.hpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/trivial_append_cursor.hpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/vector_buffer.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/json/record_output.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/structure/record_fields.hpp)
 set(api_tooling ${CMAKE_CURRENT_BINARY_DIR}/scpp-api-tooling)
@@ -68,6 +72,15 @@ include(cmake/ProviderOutputs.cmake)
 include(cmake/Datetime.cmake)
 include(cmake/Json.cmake)
 scpp_provider_outputs(runtime_outputs ${runtime_generated} ${runtime_publication})
+file(READ "${runtime_metadata}" runtime_metadata_contents)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${runtime_metadata}")
+string(JSON vector_storage_recipe GET "${runtime_metadata_contents}" vector storage)
+string(JSON vector_publication_type ERROR_VARIABLE vector_publication_error TYPE "${runtime_profile}" vectors)
+if(vector_publication_type STREQUAL "OBJECT" AND vector_storage_recipe STREQUAL "shared_buffer")
+  foreach(header shared_vector_storage vector_application_storage trivial_append_cursor)
+    list(APPEND runtime_outputs "${runtime_generated}/public/scpp/detail/${header}.hpp")
+  endforeach()
+endif()
 string(JSON async_frames ERROR_VARIABLE async_error GET "${runtime_profile}" async_frames)
 if(async_frames)
   list(APPEND runtime_outputs ${runtime_generated}/public/scpp/async/frame.hpp ${runtime_generated}/public/scpp/async_timer.hpp)
@@ -1372,6 +1385,11 @@ if(BUILD_TESTING)
     -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/string-proof
     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/string_publication.cmake)
+  add_executable(vector_storage_cross_unit_test tests/vector_storage/cross_unit.cpp tests/vector_storage/strings.cpp runtime/src/sequence/shared_vector_storage.cpp)
+  target_include_directories(vector_storage_cross_unit_test PRIVATE runtime/src/sequence)
+  target_compile_features(vector_storage_cross_unit_test PRIVATE cxx_std_23)
+  add_test(NAME vector_storage_cross_unit COMMAND vector_storage_cross_unit_test)
+
   add_executable(sequence_semantics_test tests/sequence_semantics.cpp)
   target_include_directories(sequence_semantics_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence)
   target_compile_features(sequence_semantics_test PRIVATE cxx_std_23)

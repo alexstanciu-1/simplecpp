@@ -1,9 +1,8 @@
 struct @helper@ final {
     static void append(@vector@& target, @parameters@) {
-        auto* storage = target.storage_;
-        if (storage && storage->count < storage->capacity) {
-            ::new (storage->data + storage->count * sizeof(@element@)) @element@{@inputs@};
-            ++storage->count;
+        if (target.storage_.size() < target.storage_.capacity()) {
+            ::new (target.storage_.fresh_slot(sizeof(@element@))) @element@{@inputs@};
+            target.storage_.finish_append();
             return;
         }
         target.append({@inputs@});

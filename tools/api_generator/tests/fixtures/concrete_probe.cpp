@@ -1,5 +1,7 @@
 #include <scpp/value_error.hpp>
 #include "vector_buffer.hpp"
+#include "vector_element_layout.hpp"
+#include "shared_vector_storage_impl.hpp"
 #include "concrete_index_impl.hpp"
 #include <cassert>
 #include <cstdint>
@@ -27,8 +29,7 @@ class ProbeVector {
 public:
 @declaration@
 private:
-    struct storage;
-    storage* storage_ = nullptr;
+@storage_member@
     friend struct detail::vector_access;
 };
 @implementation@

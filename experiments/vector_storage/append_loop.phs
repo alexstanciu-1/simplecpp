@@ -1,0 +1,8 @@
+data struct Row {public int $id; public int $amount;}
+$rows vector<Row> = [];
+$i = 0;
+while ($i < 2048) {
+    $rows[] = {amount:$i, id:2};
+    $i++;
+}
+return $rows[2047]->id;

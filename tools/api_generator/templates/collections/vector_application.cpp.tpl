@@ -8,8 +8,7 @@ public:
     const iteration_output::value_type& scpp_escape_read_slot(@count@) const && = delete;
 private:
 @section_private_declaration@
-struct storage;
-storage* storage_ = nullptr;
+@section_storage_member@
 friend struct @access@;
 @destination_friend@
 };

@@ -58,11 +58,12 @@ boundary without exposing a metadata plan or an AST.
 
 ## First client: vector
 
-Metadata selects `concrete_buffer` storage. The public wrapper still contains one
-private storage pointer, and its signatures and strict input filtering are retained.
-Private generated storage has a byte-buffer pointer, live count and capacity. The
-shared private `vector_buffer.hpp` helper owns checked allocation/growth and bounds;
-concrete generated code owns element construction, movement and destruction.
+Metadata selects `shared_buffer` storage for published and application vectors.
+The concrete wrapper owns its 24-byte native state on the qualified 64-bit target.
+The descriptor records element width, alignment and lifetime operations. The
+runtime owns allocation, checked growth, relocation and rollback. Generated
+methods supply the prepared element type for construction and access. The
+compact cursor is available through the recipe's separate self-append grant.
 
 Unused capacity contains no constructed elements. Growth allocates first, then
 nonthrowingly moves live elements. Copying constructs one element at a time and
@@ -70,10 +71,10 @@ destroys the completed prefix if a copy throws. Copy assignment publishes only a
 the complete replacement exists. Clearing destroys live elements and keeps capacity.
 By-value append/set inputs preserve the existing alias boundary.
 
-The vector implementation, conversion adapters and comparison loops emit concrete
-C++ without template algorithms or `std::vector`. Other runtime families retain
-their existing private implementations; this is not a template removal across the
-entire runtime. Public and application C++ remain template-free.
+Generated conversion adapters and comparison loops retain concrete signatures.
+Private application support instantiates the lifetime descriptor for its
+native element type and the append cursor for its byte width. The ordinary
+published vector header can be included without either template.
 
 ## Verification and next boundary
 

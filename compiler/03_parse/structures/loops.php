@@ -37,6 +37,13 @@ abstract class ast_tested_loop extends ast_loop_statement
 /** Test before every iteration: while (running) { running = false; }. */
 final class ast_while_statement extends ast_tested_loop
 {
+	/** Prepared exclusive receiver for a checked self-append loop. */
+	public ?ast_local_declaration $append_cursor = null;
+
+	public function reset_preparation(): void
+	{
+		$this->append_cursor = null;
+	}
 }
 
 /** Python pre-test loop with a sibling lexical suite on condition exhaustion. */

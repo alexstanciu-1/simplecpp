@@ -65,6 +65,11 @@ interface destination_append_type extends application_collection_type, appendabl
 	public function destination_append_definition(array $values): string;
 }
 
+/** Dense private storage supports the checked, loop-local self-append cursor. */
+interface borrowed_append_cursor_type extends appendable_collection_type
+{
+}
+
 /** Existing owned-value lifecycle accepted by concrete recipes; native assertions still verify every requirement. */
 trait concrete_value_storage
 {

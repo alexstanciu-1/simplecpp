@@ -1,0 +1,12 @@
+data struct Row {public int $id; public int $amount;}
+function key(): int {echo "K"; return 0;}
+function amount(): int {echo "A"; return 5;}
+$rows vector<Row> = [];
+$rows[] = {amount:17, id:2};
+$rows[] = $rows[key()];
+$rows[] = {id:3, amount:amount()};
+$rows[] = $rows[key()];
+$ints vector<int> = [];
+$ints[] = 1;
+$ints[] = $ints[0];
+return $rows[3]->amount + $rows[2]->amount + $ints[1];

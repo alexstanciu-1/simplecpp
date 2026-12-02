@@ -1,4 +1,5 @@
 {
+  "borrowed_append_cursor": true,
   "default_construction": "empty",
   "segment": {"element": "iteration_value", "key": "none", "read": "::scpp::mt::job::borrow_read", "write": "::scpp::mt::job::borrow"},
   "private_copy_allocation_only": ["e"],
@@ -18,15 +19,17 @@
     "e": {"alias": "element_type", "requires": ["copy_constructible", "nothrow_move_constructible", "nothrow_move_assignable", "nothrow_destructible"]}
   },
   "fragments": {
+    "storage_member": ["collections/vector_storage_member"],
     "storage": ["collections/vector_storage"],
     "access": ["collections/vector_access"],
     "declaration": ["core/lifecycle_declaration", "collections/vector_methods_declaration", {"template": "collections/vector_capacity_declaration", "when": "capacity_helpers"}, {"template": "collections/vector_reserve_declaration", "when": "enable_reserve"}],
     "private_declaration": [{"template": "collections/vector_mt_declaration", "when": "mt_segments"}],
-    "definition": ["core/concrete_owner_lifecycle", "collections/vector_methods_definition", {"template": "collections/vector_mt_definition", "when": "mt_segments"}, {"template": "collections/vector_capacity_definition", "when": "capacity_helpers"}, {"template": "collections/vector_reserve_definition", "when": "enable_reserve"}, "collections/vector_iteration"],
+    "definition": ["collections/vector_methods_definition", {"template": "collections/vector_mt_definition", "when": "mt_segments"}, {"template": "collections/vector_capacity_definition", "when": "capacity_helpers"}, {"template": "collections/vector_reserve_definition", "when": "enable_reserve"}, "collections/vector_iteration"],
     "output_declaration": ["collections/vector_iteration_output", "core/iteration_output", "collections/vector_output_declaration"],
     "output_definition": ["collections/vector_output_iteration"]
   },
   "destination_append": "collections/vector_destination_append",
   "application": "collections/vector_application",
-  "support": ["sequence/vector_buffer.hpp"]
+  "includes": ["scpp/detail/vector_application_storage.hpp"],
+  "support": []
 }
