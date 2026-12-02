@@ -21,6 +21,8 @@ final class Project_Compiler
 	{
 		$candidate = (new Module_Loader($this->runtime))->load($path, $output_directory);
 		$selection_changed = $previous !== null && !$candidate->type_availability->same_as($previous->type_availability);
+		// Providers may depend on any prepared model in their module.
+		$selection_changed = $selection_changed || ($previous !== null && $candidate->entry->expressions?->fingerprint !== $previous->entry->expressions?->fingerprint);
 		$result = (new Incremental_Frontend())->collect($candidate, $selection_changed ? null : $previous);
 		if ($selection_changed) $previous->is_current = false;
 		return $result;

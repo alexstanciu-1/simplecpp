@@ -69,6 +69,10 @@ final class Module_Loader
 		if (!is_bool($general_api)) throw new \RuntimeException('general_api must be a boolean');
 		$session = Program_Loader::modules($this->definitions, $entry, true, array_keys($this->definitions),
 			$this->cpp_namespace($root), $mode === 'grouped', $general_api);
+		if (property_exists($app, 'expression_providers')) {
+			if (!$app->expression_providers instanceof \stdClass) throw new \RuntimeException('expression_providers must be an object');
+			$session->entry->expressions = new Expression_Providers($app->expression_providers, $session->entry);
+		}
 		$this->write_inventory($session);
 		return $session;
 	}
@@ -156,7 +160,7 @@ final class Module_Loader
 			throw new \RuntimeException('Invalid module JSON: ' . $path . ': ' . $error->getMessage());
 		}
 		$document = $this->fields($document,
-			['name', 'type', 'entry', 'sources', 'dependencies', 'modules', 'defaults', 'artifacts', 'cpp_namespace', 'async_task_methods', 'general_api'], $path);
+			['name', 'type', 'entry', 'sources', 'dependencies', 'modules', 'defaults', 'artifacts', 'cpp_namespace', 'async_task_methods', 'general_api', 'expression_providers'], $path);
 		$root = dirname($path);
 		$name = property_exists($document, 'name') ? $document->name : basename($root);
 		$type = property_exists($document, 'type') ? $document->type : 'default';

@@ -2025,6 +2025,26 @@ final class Parser
 		return new ast_await_expression($start, $call);
 	}
 
+	/** Consume only host captures. Provider punctuation never enters the host expression grammar. */
+	private function provider_expression(provider_syntax|true $syntax): ast_expression
+	{
+		if ($syntax === true) throw new provider_position_found();
+		$c = $this->cursor;
+		$start = $c->position();
+		$name = $c->name(token_kind::identifier);
+		$c->take(token_kind::lbrace, '{');
+		$arguments = [];
+		while (!$c->is(token_kind::rbrace)) {
+			$at = $c->position();
+			$local = $c->name($c->tokens->source->flavor === flavor::php ? token_kind::variable : token_kind::identifier);
+			$this->arrow?->read($local,$at);
+			$arguments[] = new ast_name_expression($local,$at,$at + 1);
+		}
+		$c->take(token_kind::rbrace,'}');
+		$call = new ast_provider_call($start,$c->position(),$name,$arguments,$syntax);
+		return $syntax instanceof pipe_syntax && $syntax->property !== null ? new ast_field_expression($call,$syntax->property,$c->position()) : $call;
+	}
+
 	/** Contextual expression introducers. Ordinary names and calls keep their normal grammar. */
 	private function keyword_block_start(): ?keyword_block
 	{
@@ -2215,6 +2235,8 @@ final class Parser
 		$c = $this->cursor;
 		$this->check_php_directive();
 		if ($this->take_start()) return $this->take_expression();
+		$provided = $c->tokens->expression_blocks[$c->position()] ?? null;
+		if ($provided !== null) return $this->provider_expression($provided);
 		$block = $this->keyword_block_start();
 		if ($block !== null) return $this->keyword_block($block);
 		if ($c->keyword('await')) return $this->await_expression();
@@ -2485,7 +2507,7 @@ final class Parser
 	private function expression_statement_start(): bool
 	{
 		$flavor = $this->cursor->tokens->source->flavor;
-		return $this->keyword_block_start() !== null || $this->names->call_start() || $this->cursor->is(token_kind::lparen) || ($this->cursor->is(token_kind::keyword)
+		return isset($this->cursor->tokens->expression_blocks[$this->cursor->position()]) || $this->keyword_block_start() !== null || $this->names->call_start() || $this->cursor->is(token_kind::lparen) || ($this->cursor->is(token_kind::keyword)
 				&& (in_array($this->cursor->tokens->text_at($this->cursor->position()), ['new', 'lock', 'object_cast', 'match'], true)
 					|| ($this->cursor->next_is(token_kind::lparen) && $this->cursor->keyword('weak'))))
 			|| ($flavor !== flavor::cpp && $this->cursor->is($flavor === flavor::php ? token_kind::variable : token_kind::identifier)
@@ -2674,6 +2696,27 @@ final class Parser
 	}
 
 	/** STATIC METHODS */
+	/** Only ambiguous introducers need a prefix parse, e.g. a function return type before its body.
+	 * @param token[] $tokens @param array<int,provider_syntax> $blocks
+	 */
+	public static function provider_position(source_file $source, array $tokens, array $blocks, int $index, int $end): bool
+	{
+		$previous = $tokens[$index - 1] ?? null;
+		if ($previous === null || in_array($previous->kind,[token_kind::assign,token_kind::lparen,token_kind::lbracket],true)
+			|| ($previous->kind === token_kind::keyword && substr($source->content,$previous->offset,$previous->length) === 'return')) return true;
+		$blocks[$index] = true;
+		try {
+			(new self(new token_list($source,$tokens,$end,$blocks)))->parse();
+		}
+		catch (provider_position_found) {
+			return true;
+		}
+		catch (diagnostic|\OutOfRangeException) {
+			// A partial declaration or other non-expression prefix ends at this brace.
+		}
+		return false;
+	}
+
 	/** Map a comparison token to its binary operator. */
 	private static function comparison_operator(token_kind $kind): ?binary_operator
 	{

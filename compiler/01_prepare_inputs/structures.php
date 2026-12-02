@@ -15,11 +15,13 @@ final readonly class source_file
 	public string $path;
 	public string $content;
 	public flavor $flavor;
+	public ?Expression_Providers $expressions;
 
 	/** CONSTRUCTOR */
 	/** Retain immutable source bytes and build the line-start index for diagnostics. */
-	public function __construct(string $path, string $content, flavor $flavor, public ?string $logical_path = null)
+	public function __construct(string $path, string $content, flavor $flavor, public ?string $logical_path = null, ?Expression_Providers $expressions = null)
 	{
+		$this->expressions = $expressions;
 		$this->path = $path;
 		$this->content = $content;
 		$this->flavor = $flavor;

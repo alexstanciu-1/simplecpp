@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final class File_Loader
 {
 	/** Read a complete source snapshot and report IO failures at the compiler boundary. */
-	public static function load(string $path, flavor $flavor, ?string $logical_path = null): source_file
+	public static function load(string $path, flavor $flavor, ?string $logical_path = null, ?Expression_Providers $expressions = null): source_file
 	{
 		flavor::require_source_path($path, $flavor);
 		if (!is_file($path)) {
@@ -17,6 +17,6 @@ final class File_Loader
 		if ($content === false) {
 			throw new \RuntimeException('Cannot read source file: ' . $path);
 		}
-		return new source_file($path, $content, $flavor, $logical_path);
+		return new source_file($path, $content, $flavor, $logical_path, $expressions);
 	}
 }

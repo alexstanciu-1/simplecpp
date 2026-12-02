@@ -3079,6 +3079,34 @@ final class Preparation
 	/** Resolve only the published signature, then validate and convert arguments in source order. */
 	private function call(ast_call_expression $call, ?string $initializing = null, ?dependency_use $async_use = null): void
 	{
+		if ($call instanceof ast_provider_call) {
+			$provider = $call->source()->expressions->providers[$call->name];
+			if ($provider instanceof Pipe_Provider && $provider->collecting) {
+				$types = [];
+				foreach ($call->arguments as $capture) {
+					$local = $this->find_local($capture->name) ?? throw new diagnostic($call->source(),$capture->byte_start(),'Expected local provider capture: ' . $capture->name);
+					$types[] = $local->type_def()->name;
+				}
+				$provider->generate($call,$types,$this->symbols);
+			}
+			$factory = $provider->bind($call->syntax,$this->symbols,$call);
+			$symbol = $this->symbols->entry('func:' . ltrim($factory,'\\'));
+			$function = $symbol->declaration();
+			if (!$function instanceof ast_function_declaration || $function->is_implicit_entry || $function->parent instanceof ast_method_owner) {
+				throw new diagnostic($call->source(),$call->byte_start(),'Unknown provider factory: ' . $factory);
+			}
+			if ($function->returns_reference) throw new diagnostic($call->source(),$call->byte_start(),'Provider factory must return an owned value');
+			foreach ($function->parameters as $parameter) {
+				if ($parameter->mode !== passing_mode::value) throw new diagnostic($call->source(),$call->byte_start(),'Provider captures require value parameters');
+			}
+			foreach ($call->arguments as $capture) {
+				if ($this->find_local($capture->name) === null) throw new diagnostic($call->source(),$capture->byte_start(),'Expected local provider capture: ' . $capture->name);
+			}
+			$this->dependencies?->watch_call($symbol,$this->owner);
+			if ($this->enclosing_lambda !== null) $this->dependencies?->closure_call($this->enclosing_lambda,$symbol);
+			$this->source_call($call,$symbol,$function,$initializing,async_use: $async_use);
+			return;
+		}
 		if ($call instanceof ast_parallel_expression) {
 			if (!type_registry::HAS_MT_SEGMENTS) throw new diagnostic($call->source(), $call->byte_start(), 'MT segments unavailable in this runtime');
 			$this->joined_batch($call, $initializing);

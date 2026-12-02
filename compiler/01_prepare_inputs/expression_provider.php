@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Trusted build-time grammar for a contextual expression. Offsets refer to the original source bytes. */
+interface expression_provider
+{
+	public function parse(source_file $source, int $opening_brace): provider_syntax;
+	/** Return the absolute source function name uniquely identifying this prepared plan. */
+	public function bind(provider_syntax $syntax, scope $symbols, ast_call_expression $site): string;
+}
+
+/** One provider-owned parse result. Capture offsets identify simple host locals in source order. */
+readonly class provider_syntax
+{
+	public int $end;
+	/** @var int[] */
+	public array $captures;
+	public mixed $payload;
+
+	/** @param int[] $captures */
+	public function __construct(int $end, array $captures, mixed $payload)
+	{
+		$this->end = $end;
+		$this->captures = $captures;
+		$this->payload = $payload;
+	}
+}
+
+/** Module-local provider loading and build input identities. */
+final class Expression_Providers
+{
+	/** @var array<string,expression_provider> */
+	public readonly array $providers;
+	/** @var array<string,string> */
+	public readonly array $inputs;
+	public readonly string $fingerprint;
+
+	/** Load explicit trusted provider scripts and record all declared build inputs. */
+	public function __construct(\stdClass $entries, module $module)
+	{
+		$providers = $inputs = [];
+		$root = $module->root;
+		$installed = json_decode(getenv('SCPP_EXPRESSION_PROVIDERS') ?: '{}');
+		if (!$installed instanceof \stdClass) throw new \RuntimeException('Expected SCPP_EXPRESSION_PROVIDERS to map provider IDs to installed files');
+		$installed = get_object_vars($installed);
+		$selected = [];
+		foreach ($entries as $name => $entry) {
+			if (!preg_match('/^[A-Za-z_][A-Za-z_0-9]*$/D', $name) || keyword_block::tryFrom($name) !== null
+				|| flavor::php->word_kind($name) !== token_kind::identifier || flavor::js->word_kind($name) !== token_kind::identifier) {
+				throw new \RuntimeException("Invalid expression introducer: $name");
+			}
+			if (!$entry instanceof \stdClass || array_diff(array_keys(get_object_vars($entry)), ['provider','inputs'])
+				|| !is_string($entry->provider ?? null) || !is_array($entry->inputs ?? []) || !array_is_list($entry->inputs ?? [])) {
+				throw new \RuntimeException("Expected provider ID and optional input list for $name");
+			}
+			$installation = $installed[$entry->provider] ?? null;
+			$pipe = $installation instanceof \stdClass;
+			$script = $pipe ? ($installation->executable ?? null) : $installation;
+			if (!is_string($script) || !str_starts_with($script,'/') || !is_file($script)) throw new \RuntimeException("Expression provider is not installed: $entry->provider");
+			$selected[$name] = realpath($script);
+			$inputs[$selected[$name]] = Project_Changes::digest($script);
+			foreach ($entry->inputs ?? [] as $input) {
+				if (!is_string($input) || $input === '' || !is_file($root . '/' . $input)) throw new \RuntimeException("Missing provider input for $name");
+				$path = realpath($root . '/' . $input);
+				if (!str_starts_with($path,realpath($root) . '/')) throw new \RuntimeException("Provider input outside module for $name");
+				$inputs[$path] = Project_Changes::digest($path);
+			}
+			$provider = $pipe ? new Pipe_Provider($script,$entry->provider,$root) : require $script;
+			if (!$provider instanceof expression_provider) throw new \RuntimeException("Expected an expression_provider for $name");
+			$providers[$name] = $provider;
+		}
+		$this->providers = $providers;
+		foreach ($module->sources as $unit) {
+			$path = $root . '/' . $unit->path;
+			$inputs[$path] = Project_Changes::digest($path);
+		}
+		$this->inputs = $inputs;
+		$this->fingerprint = hash('sha256',serialize([$entries,$inputs,$selected,array_map(static fn(expression_provider $provider): bool => $provider instanceof Pipe_Provider,$providers)]));
+	}
+}
+
+/** Internal parser signal when an ambiguous prefix reaches an expression operand. */
+final class provider_position_found extends \Exception
+{
+}

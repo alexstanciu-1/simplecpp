@@ -1,0 +1,13 @@
+data class Invoice {public string $Number; public int $Id;}
+data struct BoundInvoiceNumber {public int $id;}
+function bind_invoice_Number_by_id(int $id): BoundInvoiceNumber {
+    $q BoundInvoiceNumber = ['id' => $id];
+    return $q;
+}
+function query(int $x):int {return $x+1;}
+function lookup(int $id): BoundInvoiceNumber {
+    return query { Invoices.{Number WHERE Id=$id LABEL "}" } };
+}
+$q = lookup(7);
+echo $q->id, " ", js_lookup(19), " ", query(2);
+return 0;

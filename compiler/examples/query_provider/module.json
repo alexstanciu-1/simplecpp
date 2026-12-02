@@ -1,0 +1,7 @@
+{
+    "entry": "main.phs",
+    "sources": ["main.phs", "lookup.js"],
+    "expression_providers": {
+        "query": {"provider": "example.invoice"}
+    }
+}

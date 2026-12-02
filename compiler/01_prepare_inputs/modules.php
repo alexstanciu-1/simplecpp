@@ -29,6 +29,8 @@ final class compilation_session
 	 * Native shared-owning; retains prior syntax generations.
 	 */
 	public ?compilation_session $previous = null;
+	/** @var array<string,ast_file_node> Compiler-owned virtual companion sources. */
+	public array $companions = [];
 	/**
 	 * Null until the entire frontend generation has completed successfully.
 	 * Native shared-owning; live across frontend generations.
@@ -100,13 +102,14 @@ final class compilation_session
 			}
 			$result[$key] = $source->ast ?? throw new \LogicException('Incomplete source frontend: ' . $key);
 		}
-		return $result;
+		return $result + $this->companions;
 	}
 }
 
 /** Common source/runtime module owner; e.g. app depends on core through a non-owning link. */
 final class module
 {
+	public ?Expression_Providers $expressions = null;
 	public readonly string $name;
 	public readonly string $root;
 	/** @var string[] Manually built link inputs, unchecked. */

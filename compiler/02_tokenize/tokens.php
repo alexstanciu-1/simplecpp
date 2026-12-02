@@ -106,6 +106,7 @@ final class Tokenizer
 			}
 			$start_offset = 5;
 		}
+		if ($source->expressions !== null && ($source->flavor === flavor::php || $source->flavor === flavor::js)) return $this->registered_tokens($start_offset);
 		$result = preg_match_all($pattern, $source->content, $matches, \PREG_OFFSET_CAPTURE, $start_offset);
 		if ($result === false) {
 			if (preg_last_error() === \PREG_BAD_UTF8_ERROR) {
@@ -115,6 +116,59 @@ final class Tokenizer
 			throw new diagnostic($source, 0, 'Tokenizer regular expression failed: ' . preg_last_error_msg());
 		}
 		return $this->classified_tokens($matches[0], $start_offset, strlen($source->content));
+	}
+
+	/** Scan host lexemes up to a registered opener, then resume at the byte returned by its grammar. */
+	private function registered_tokens(int $start): token_list
+	{
+		$source = $this->source;
+		$text = $source->content;
+		if (preg_match('//u', $text) !== 1) throw new diagnostic($source, self::invalid_utf8_offset($text), 'Invalid UTF-8 source');
+		$providers = $source->expressions->providers;
+		$pattern = self::pattern($source->flavor) . 'A';
+		$size = strlen($text);
+		$segment = $at = $start;
+		$words = $tokens = $blocks = [];
+		$pending = null;
+		while ($at < $size) {
+			if (preg_match($pattern, $text, $match, 0, $at) !== 1) throw new diagnostic($source, $at, 'Tokenizer regular expression failed');
+			$word = $match[0];
+			$offset = $at;
+			$words[] = [$word,$at];
+			$at += strlen($word);
+			if ($word === '{' && $pending !== null) {
+				foreach ($this->classified_tokens($words,$segment,$at)->tokens as $token) $tokens[] = $token;
+				$words = [];
+				$index = count($tokens) - 2;
+				if (Parser::provider_position($source,$tokens,$blocks,$index,$at)) {
+					$parsed = $providers[$pending]->parse($source,$offset);
+					if ($parsed->end <= $at || $parsed->end > $size || $text[$parsed->end - 1] !== '}') {
+						throw new diagnostic($source,$offset,'Provider must consume through its closing brace');
+					}
+					$blocks[$index] = $parsed;
+					$minimum = $at;
+					$php = $source->flavor === flavor::php;
+					$local = $php ? '/\G\$[A-Za-z_][A-Za-z0-9_]*/' : '/\G[A-Za-z_$][A-Za-z0-9_$]*/';
+					foreach ($parsed->captures as $capture) {
+						if (!is_int($capture) || $capture < $minimum || $capture >= $parsed->end - 1
+							|| preg_match($local,$text,$name,0,$capture) !== 1 || $capture + strlen($name[0]) >= $parsed->end
+							|| (!$php && $source->flavor->word_kind($name[0]) !== token_kind::identifier)) {
+							throw new diagnostic($source,$offset,'Expected ordered local capture offsets inside provider expression');
+						}
+						$tokens[] = new token($capture,strlen($name[0]),$php ? token_kind::variable : token_kind::identifier);
+						$minimum = $capture + strlen($name[0]);
+					}
+					$at = $parsed->end;
+					$tokens[] = new token($at - 1,1,token_kind::rbrace);
+				}
+				$segment = $at;
+			}
+			if (str_contains(" \t\r\n",$word[0]) || str_starts_with($word,'//') || str_starts_with($word,'/*')
+				|| ($source->flavor === flavor::php && $word[0] === '#' && $word !== '#[')) continue;
+			$pending = isset($providers[$word]) ? $word : null;
+		}
+		foreach ($this->classified_tokens($words,$segment,$at)->tokens as $token) $tokens[] = $token;
+		return new token_list($source,$tokens,$at,$blocks);
 	}
 
 	/** Scan one embedded JS fn block at a byte offset; host text surrounding it follows its own grammar. */

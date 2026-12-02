@@ -47,8 +47,16 @@ final class Program_Frontend
 				$unit->ast = $frontend->collect($load($unit, $snapshots), $publication, $session->type_availability);
 			}
 			$files = $session->files();
+			$symbols = $publication->publish($files);
+			if ($session->entry->expressions !== null) {
+				$session->companions = Pipe_Provider::companions($session,$target);
+				if ($session->companions !== []) {
+					$files = $session->files();
+					$symbols = Symbol_Publication::completed($files);
+				}
+			}
 			return Program_Preparation::prepare($session->entry_key(), $files, $target,
-				$publication->publish($files), $session);
+				$symbols, $session);
 		}
 		catch (\Throwable $error) {
 			foreach ($units as $unit) {

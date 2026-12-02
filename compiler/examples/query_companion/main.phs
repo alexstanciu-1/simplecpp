@@ -1,0 +1,22 @@
+data struct Invoice {public int $Id;}
+data struct App {public vector<Invoice> $Invoices;}
+
+function orm_read_invoices(int $id): App {
+    $invoice Invoice = ['Id' => $id];
+    $app App = ['Invoices' => [$invoice]];
+    return $app;
+}
+
+function findInvoices(int $seed): vector<Invoice> {
+    $id = $seed + 1;
+    return query { Invoices.{Id WHERE Id=$id} };
+}
+
+function findApp(int $id): App {
+    return query { ROOT Invoices.{Id WHERE Id=$id} };
+}
+
+$list = findInvoices(6);
+$root = findApp(11);
+echo $list[0]->Id, " ", $root->Invoices[0]->Id, " ", jsLookup(19);
+return 0;

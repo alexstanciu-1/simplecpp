@@ -17,6 +17,17 @@ final class Incremental_Preparation
 		if (!$session->is_current) {
 			throw new \LogicException('Only the current frontend session can be prepared');
 		}
+		if ($session->entry->expressions !== null && $session->companions === []) {
+			$generated = Pipe_Provider::companions($session,$target);
+			if ($generated !== []) {
+				Symbol_Publication::changes($generated,[],$symbols,$session->dependency_watches);
+				foreach ($generated as $key => $file) {
+					$session->preparation_work->change_source($key);
+					foreach ($file->functions() as $function) $function->attach_preparation_work($session->preparation_work,$key);
+				}
+				$session->companions = $generated;
+			}
+		}
 		$files = $session->files();
 		$errors = Declaration_Diagnostics::program($files, $symbols);
 		if ($errors !== []) {

@@ -1,0 +1,84 @@
+"""Compile pipe-generated companion units, execute both projections and exercise incremental publication."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+repo = Path(__file__).resolve().parents[2]
+build = Path(sys.argv[2]).resolve()
+with tempfile.TemporaryDirectory() as directory:
+    work = Path(directory)
+    app = work/'billing'
+    shutil.copytree(repo/'compiler/examples/query_companion', app)
+    tool = app/'emulator.py'
+    env = dict(os.environ, SCPP_EXPRESSION_PROVIDERS=json.dumps({'example.openm3': {'executable': str(tool)}}))
+    out = work/'out'
+    command = ['php', repo/'compiler/main.php', 'project', app, build/'native-layout/facts.json', out]
+
+    def compile_project(error=None):
+        result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=30)
+        if error:
+            assert result.returncode and error in result.stderr, result
+        else:
+            assert result.returncode == 0, result
+            return json.loads(result.stdout)['rebuilt']
+
+    manifest = out/'manifest.json'
+    assert compile_project()
+    assert not compile_project()
+    bundle = json.loads(manifest.read_text())
+    by_source = {key: out/path for key, path in bundle['sources'].items()}
+    assert len(by_source) == 4, by_source
+    companion = by_source['billing/main.phs#generated.phs']
+    caller = by_source['billing/main.phs']
+    calls = re.findall(r'return \(?(scpp_expr_[a-f0-9]+_)\(', caller.read_text())
+    assert len(set(calls)) == 2 and all(name in companion.read_text() for name in calls)
+    assert re.search(r'return \(scpp_expr_\w+\(var_id_\d+\)\)\.Invoices;', caller.read_text())
+    assert re.search(r'return scpp_expr_\w+\(var_id_\d+\);', caller.read_text())
+    subprocess.run([sys.argv[1], '-std=c++23', '-stdlib=libc++', '-fuse-ld=mold', '-I', repo/'runtime/generated/public',
+                    *(out/path for path in bundle['translation_units']), *bundle['link_inputs'], '-o', work/'invoice'], check=True)
+    assert subprocess.check_output([work/'invoice']).strip() == b'7 11 19'
+
+    source = app/'main.phs'
+    original = source.read_text()
+    mtime = companion.stat().st_mtime_ns
+    source.write_text('// unrelated comment\n'+original)
+    assert compile_project() and companion.stat().st_mtime_ns == mtime
+    last_good = manifest.read_bytes()
+    source.write_text(original.replace('$seed + 1', '"wrong"'))
+    compile_project('Invoice Id requires an integer')
+    assert manifest.read_bytes() == last_good
+
+    emulator = tool.read_text()
+    source.write_text(original)
+    tool.write_text(emulator.replace("print(json.dumps(response)", "print(json.dumps(dict(response, id=-1))"))
+    compile_project('Invalid provider response')
+    tool.write_text(emulator.replace('for line in sys.stdin.buffer:', 'sys.exit(1)\nfor line in sys.stdin.buffer:'))
+    compile_project('Provider closed its output')
+    tool.write_text(emulator.replace('return {helper}', 'return missing_{helper}'))
+    compile_project('Unknown function')
+    assert manifest.read_bytes() == last_good
+    tool.write_text(emulator)
+
+    retained = r'''
+require $argv[1];
+$p = new scpp\compiler\Incremental_Project($argv[2], $argv[3],new scpp\compiler\entry_target(31));
+$p->run();
+if ($p->run()['emitted_sources'] !== []) throw new Exception('Warm build emitted code');
+file_put_contents($argv[2].'/lookup.js','function jsLookup(id:int):int {return id;}');
+$p->run();
+'''
+    subprocess.run(['php','-r',retained,repo/'compiler/boot.php',app,work/'live'],env=env,check=True)
+    live = json.loads((work/'live/manifest.json').read_text())
+    assert 'billing/lookup.js#generated.phs' not in live['sources']
+    js = by_source['billing/lookup.js#generated.phs']
+    assert compile_project() and not js.exists()
+    for path in live['translation_units']:
+        assert (work/'live'/path).read_bytes() == (out/path).read_bytes()
+    source.write_text(original.replace('query { ROOT Invoices.{Id WHERE Id=$id} }', 'orm_read_invoices($id)'))
+    assert compile_project()
+    assert len(set(re.findall(r'scpp_expr_[a-f0-9]+_',companion.read_text()))) == 1

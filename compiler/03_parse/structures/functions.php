@@ -1186,3 +1186,16 @@ final class ast_return_statement extends ast_statement
 		$this->conversion = null;
 	}
 }
+
+/** A provider selects the concrete function during preparation. Host expressions own its arguments. */
+final class ast_provider_call extends ast_call_expression
+{
+	public readonly provider_syntax $syntax;
+
+	/** @param ast_name_expression[] $arguments */
+	public function __construct(int $start, int $end, string $name, array $arguments, provider_syntax $syntax)
+	{
+		parent::__construct($start,$end,$name,null,$arguments);
+		$this->syntax = $syntax;
+	}
+}

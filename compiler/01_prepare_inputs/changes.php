@@ -54,6 +54,12 @@ final class Project_Changes
 				self::file($module->manifest, $files);
 			}
 		}
+		if ($session->entry->expressions !== null) {
+			foreach ($session->entry->expressions->inputs as $path => $digest) {
+				if (self::digest($path) !== $digest) throw new \RuntimeException('Expression provider changed during compilation; retry');
+			}
+			$modules[$session->entry->name]['expression_version'] = $session->entry->expressions->fingerprint;
+		}
 		self::file($facts, $files);
 		self::scan(dirname(__DIR__), $files, null, $visited, true, $dependency_roots);
 		$other_inputs = array_diff_key($files, $source_paths);

@@ -32,6 +32,7 @@ final class Incremental_Frontend
 			throw new \LogicException('Previous frontend generation must be complete and current');
 		}
 		$candidate->previous = $previous;
+		$candidate->companions = $previous?->companions ?? [];
 		$candidate->removed_sources = [];
 		clearstatcache();
 		$frontend = new Source_Frontend();

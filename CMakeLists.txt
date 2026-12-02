@@ -797,6 +797,10 @@ if(BUILD_TESTING)
     add_test(NAME compiler_resource_modules_combined COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resource_modules_native.py ${CMAKE_CXX_COMPILER} all)
   endif()
+  add_test(NAME compiler_query_companion COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/query_companion.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
+  add_test(NAME compiler_expression_provider COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_provider.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
   add_test(NAME compiler_reflection_flavors COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reflection_flavors.py ${CMAKE_BINARY_DIR})
   if(SCPP_ENABLE_JSON)
