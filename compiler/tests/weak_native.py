@@ -73,12 +73,15 @@ void operator delete(void* p) noexcept {
 }
 int main() {
     using namespace App;
+    static_assert(sizeof(scpp::application_control) == 2 * sizeof(__UINT32_TYPE__) + sizeof(void*));
     static_assert(sizeof(weak_Parent) == 2 * sizeof(void*));
     static_assert(sizeof(owner_Parent::allocation) == sizeof(scpp_records::Parent) + sizeof(scpp::application_control));
     for (int i=0; i<4096; ++i) {
         unsigned start = frees;
         auto parent = makeParent_();
         auto child = makeChild_();
+        // The factory lives in another translation unit. Its table must have the same address here.
+        assert(parent.ptr->ops == &owner_Parent::allocation::ops_table && parent.ptr->ops != child.ptr->ops);
         watched[0] = parent.ptr;
         watched[1] = child.ptr;
         parent->child = child;

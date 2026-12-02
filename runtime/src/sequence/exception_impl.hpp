@@ -8,7 +8,7 @@ struct exception_allocation final : application_control {
     union { exception_payload value; };
 
     exception_allocation(string message, __INT64_TYPE__ line, string file)
-        : application_control(destroy_value, dispose), value(std::move(message), line, std::move(file)) {}
+        : application_control(ops_table), value(std::move(message), line, std::move(file)) {}
     ~exception_allocation() {}
 
     static void destroy_value(application_control* allocation) noexcept {
@@ -17,6 +17,7 @@ struct exception_allocation final : application_control {
     static void dispose(application_control* allocation) noexcept {
         delete static_cast<exception_allocation*>(allocation);
     }
+    static inline constexpr lifecycle ops_table{destroy_value, dispose};
 };
 }
 

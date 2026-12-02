@@ -1,0 +1,8 @@
+class Leaf { public int $id; }
+class Holder {
+    public Leaf $leaf;
+    public function __construct(Leaf $value) { $this->leaf = $value; }
+}
+function makeLeaf(): Leaf { return new Leaf(); }
+function hold(Leaf $value): Holder { return new Holder($value); }
+return 0;

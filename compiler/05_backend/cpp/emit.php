@@ -639,7 +639,7 @@ CPP;
 		$guard = $this->owner_guard($type) . '_DEF';
 		$constructor = $type->payload->constructor();
 		$params = $this->constructor_parameters($constructor, $includes);
-		$allocation_ctor = $constructor === null ? 'allocation() : ::scpp::application_control(destroy_value, dispose_allocation), value{} {}' : "allocation($params);";
+		$allocation_ctor = $constructor === null ? 'allocation() : ::scpp::application_control(ops_table), value{} {}' : "allocation($params);";
 		if ($constructor === null && $type->payload->requires_constructor_inputs()) $allocation_ctor = '';
 		$factory = $constructor === null && $allocation_ctor !== '' && !$type->payload->declaration->is_abstract ? $this->allocation_factory($type, $includes) : '';
 		if ($constructor === null && ($data = $type->payload->declaration->data_constructor) !== null && !$type->payload->declaration->is_abstract) {
@@ -648,7 +648,7 @@ CPP;
 			foreach ($data->parameters as $i => $field) $args[] = $this->data_argument($field, $i);
 			$tail = $args === [] ? '' : ', ' . implode(', ', $args);
 			$allocation_ctor .= "\n\tallocation(payload_type::scpp_escape_data_tag tag" . ($params === '' ? '' : ', ' . $this->data_parameters($data, $includes, true))
-				. ") : ::scpp::application_control(destroy_value, dispose_allocation), value(tag$tail) {}";
+				. ") : ::scpp::application_control(ops_table), value(tag$tail) {}";
 			$factory .= $this->owner_factory("inline $owner {$owner}::scpp_escape_from_data($params)", $owner, "$payload::scpp_escape_data_tag{}$tail");
 		}
 		$encode = '';
@@ -673,6 +673,7 @@ struct {$owner}::allocation : ::scpp::application_control {
 	static void dispose_allocation(::scpp::application_control* control) noexcept {
 		delete static_cast<allocation*>(control);
 	}
+	static inline constexpr lifecycle ops_table{destroy_value, dispose_allocation};
 };
 $factory
 CPP;
@@ -715,7 +716,7 @@ CPP;
 		$params = $this->constructor_parameters($constructor, $headers);
 		$forward = implode(', ', array_map($this->forward_argument(...), $constructor?->parameters ?? []));
 		$payload_args = $constructor !== null && self::self_value_constructor($constructor) ? '0, ' . $forward : $forward;
-		$prefix = $constructor === null ? 'inline ' : "{$owner}::allocation::allocation($params) : ::scpp::application_control(destroy_value, dispose_allocation), value($payload_args) {}\n";
+		$prefix = $constructor === null ? 'inline ' : "{$owner}::allocation::allocation($params) : ::scpp::application_control(ops_table), value($payload_args) {}\n";
 		$factory = $this->owner_factory("{$prefix}$owner {$owner}::make($params)", $owner, $forward);
 		if ($type->payload->exception_descendant()) {
 			$linkage = $constructor === null ? 'inline ' : '';

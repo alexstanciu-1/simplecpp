@@ -94,6 +94,14 @@ equality operators compare allocation identity. The compiler also supports
 runtime error helper on empty access. The generated public declaration of that
 helper requires no standard library headers.
 
+Application allocations share one immutable pair of concrete destroy and deallocate
+callbacks per allocation type across translation units. Each control block stores
+one pointer to the table and two 32-bit counts. The weak count includes one hold
+until destruction of the payload finishes. On the qualified 64-bit target the
+control occupies 16 bytes. The two-pointer strong and weak handle layouts are
+unchanged. Republish and rebuild native consumers together when upgrading from
+the former 24-byte control block, including modules constructing exceptions.
+
 Moves empty their source; self-copy and self-move preserve ownership. Last strong
 release destroys the payload exactly once. Weak owners retain only the control
 block; coallocated storage can remain reserved after payload destruction until
