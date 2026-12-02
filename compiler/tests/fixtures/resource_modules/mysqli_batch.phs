@@ -14,7 +14,7 @@ function verify_batch(mysqli $db): int {
     $owners[0] = 999;
     $blobs[0] = "changed";
     if (!$db->begin_transaction() || $db->query("INSERT INTO batch_probe(owner) VALUES (17)") !== true) { return 52; }
-    if ($insert->execute_batch($batch) || $insert->errno === 0 || !$db->rollback()) { return 53; }
+    if ($insert->execute_batch($batch) || $insert->errno !== 1062 || !$db->rollback()) { return 53; }
     if (!$db->begin_transaction() || !db_execute_batch($insert,$batch) || $insert->affected_rows !== 2 ||
         !check_status($db,true,true) || !$db->commit()) { return 54; }
     $res mysqli_result = $db->query("SELECT owner,CAST(amount AS CHAR),payload,weight FROM batch_probe ORDER BY id");
@@ -29,9 +29,10 @@ function verify_batch(mysqli $db): int {
     $db->query("SET auto_increment_increment=3");
     $ids mysqli_stmt = $db->prepare("INSERT INTO batch_probe(owner) VALUES (?) RETURNING owner,id");
     $owners = [90,80];
-    if (!$batch->add_ints($owners) || $ids->execute_batch_row($batch,2) || !$ids->execute_batch($batch)) { return 57; }
+    // First execution on a fresh RETURNING statement must reach the server with Connector/C 3.4.10.
+    if (!$batch->add_ints($owners) || !$ids->execute_batch($batch)) { return 57; }
     $r mysqli_result = $ids->get_result();
-    if ($r->num_rows !== 2) { return 58; }
+    if ($ids->execute_batch_row($batch,2) || $r->num_rows !== 2) { return 58; }
     $generated vector<int> = [];
     for ($i=0; $i<2; $i++) {
         $row = $r->fetch_row();

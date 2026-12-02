@@ -401,7 +401,10 @@ static bool execute_typed_batch(const mysqli_stmt &h, const mysqli_batch &batch,
     for (auto &column : data->columns)
         bindings.push_back(column.binding(row, bulk));
     s.result_available = false;
-    if (mysql_stmt_free_result(n))
+    // Connector/C 3.4 reports CR_STMT_NO_RESULT when there is nothing to discard.
+    // The 3.3 headers omit its name, even when the binary loads a newer client.
+    constexpr unsigned int no_statement_result = 5025;
+    if (mysql_stmt_free_result(n) && mysql_stmt_errno(n) != no_statement_result)
         return stmt_fail(s);
     if (bulk && mysql_stmt_attr_set(n, STMT_ATTR_ARRAY_SIZE, &count))
         return stmt_fail(s);
