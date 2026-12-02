@@ -76,7 +76,7 @@ final class Cpp_Emitter
 	 * @param Destination_Plan[] $destination_plans
 	 */
 	public function __construct(?Cpp_Headers $headers = null, string $root = 'App', array $generator_layouts /** array<string,cpp_generator_layout> */ = [],
-		private readonly array $destination_plans /** array<string,Destination_Plan> */ = [])
+		private readonly array $destination_plans /** array<string,Destination_Plan> */ = [], private readonly bool $reflection = false)
 	{
 		$this->headers = $headers;
 		$this->root = $root;
@@ -302,25 +302,27 @@ CPP;
 			$initializers = [];
 			$args = [];
 			foreach ($data->parameters as $i => $field) {
-				$type = $field->storage_type();
-				$default = 'nullptr';
-				if (!$field->required_data_input()) {
-					$initial = $field->initializer === null ? '{}' : $this->declaration_initialization($type, $field->initializer, $field->conversion, $includes);
-					$default = '[]() -> ' . $this->member_type($type) . " { return $initial; }";
+				if ($this->reflection) {
+					$type = $field->storage_type();
+					$default = 'nullptr';
+					if (!$field->required_data_input()) {
+						$initial = $field->initializer === null ? '{}' : $this->declaration_initialization($type, $field->initializer, $field->conversion, $includes);
+						$default = '[]() -> ' . $this->member_type($type) . " { return $initial; }";
+					}
+					$member = $this->member_type($field->parent->definition) . '::' . Cpp_Identifier::source($field->short_name);
+					$sequence = '';
+					if ($type instanceof native_sequence_type) {
+						$count = $type->lower_cpp_cardinality(collection_cardinality::count, 'items');
+						$read = $type->lower_cpp_element_read('items', 'index');
+						$vector = $this->member_type($type);
+						$element = $this->member_type($type->write_type());
+						$append = $type->lower_cpp_append_value('items', 'std::move(value)');
+						$sequence = ", [](const $vector& items) { return $count; }, "
+							. "[](const $vector& items, ::scpp::int64 index) -> decltype(auto) { return $read; }, "
+							. "[]($vector& items, $element value) { $append; }";
+					}
+					$members[] = 'std::make_tuple(' . Cpp_String_Literals::bytes($field->short_name) . ", &$member, $default$sequence)";
 				}
-				$member = $this->member_type($field->parent->definition) . '::' . Cpp_Identifier::source($field->short_name);
-				$sequence = '';
-				if ($type instanceof native_sequence_type) {
-					$count = $type->lower_cpp_cardinality(collection_cardinality::count, 'items');
-					$read = $type->lower_cpp_element_read('items', 'index');
-					$vector = $this->member_type($type);
-					$element = $this->member_type($type->write_type());
-					$append = $type->lower_cpp_append_value('items', 'std::move(value)');
-					$sequence = ", [](const $vector& items) { return $count; }, "
-						. "[](const $vector& items, ::scpp::int64 index) -> decltype(auto) { return $read; }, "
-						. "[]($vector& items, $element value) { $append; }";
-				}
-				$members[] = 'std::make_tuple(' . Cpp_String_Literals::bytes($field->short_name) . ", &$member, $default$sequence)";
 				$argument = $this->data_argument($field, $i);
 				$args[] = $argument;
 				if ($field->parent !== $node) $base_arguments[] = $argument;
@@ -331,9 +333,11 @@ CPP;
 				array_unshift($base_arguments, $base_name . '::scpp_escape_data_tag{}');
 				array_unshift($initializers, $base_name . '(' . implode(', ', $base_arguments) . ')');
 			}
-			$layout[] = "\tusing scpp_escape_schema_owner = $name;";
-			$includes['tuple'] = true;
-			$layout[] = "\tstatic auto scpp_escape_data_schema() { return std::make_tuple(" . implode(', ', $members) . '); }';
+			if ($this->reflection) {
+				$layout[] = "\tusing scpp_escape_schema_owner = $name;";
+				$includes['tuple'] = true;
+				$layout[] = "\tstatic auto scpp_escape_data_schema() { return std::make_tuple(" . implode(', ', $members) . '); }';
+			}
 			$layout[] = "\tstruct scpp_escape_data_tag {};";
 			$layout[] = "\t$name(scpp_escape_data_tag" . ($params === '' ? '' : ', ' . $this->data_parameters($data, $includes, true)) . ')'
 				. ($initializers === [] ? '' : ' : ' . implode(', ', $initializers)) . ' {}';
@@ -783,7 +787,7 @@ CPP;
 			$headers = new Cpp_Headers();
 			$headers->publish_layout_dependencies($program->file, $this, $this->root);
 			if ($headers->files() !== []) {
-				$emitter = new self($headers, $this->root, $this->generator_layouts);
+				$emitter = new self($headers, $this->root, $this->generator_layouts, reflection: $this->reflection);
 				$text = $emitter->unit($program, $program->file, $function);
 				return self::inline_headers($text, $headers->files() + $emitter->adapter_files());
 			}

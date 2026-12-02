@@ -37,7 +37,7 @@ final class Incremental_Preparation
 			Program_Preparation::admit($file, $path === $session->entry_key());
 		}
 		Literal_Declaration_Preparation::declarations($symbols, $session->dependency_watches);
-		Program_Preparation::layouts($files, $symbols, $session->dependency_watches, $session->preparation_work);
+		Program_Preparation::layouts($files, $symbols, $session->dependency_watches, $session->preparation_work, $session->reflection);
 		Function_Preparation::declarations($symbols, $session->dependency_watches);
 		Import_Preparation::files($files, $symbols);
 		$work = $session->preparation_work;

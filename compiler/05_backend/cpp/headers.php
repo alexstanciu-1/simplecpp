@@ -55,7 +55,7 @@ final class Cpp_Headers
 				}
 			}
 		}
-		$emitter = new Cpp_Emitter($this, $program->session?->cpp_namespace ?? 'App', $layouts);
+		$emitter = new Cpp_Emitter($this, $program->session?->cpp_namespace ?? 'App', $layouts, reflection: $program->session?->reflection ?? false);
 		foreach ($program->files as $file) $this->publish_layout_dependencies($file, $emitter, $program->session?->cpp_namespace ?? 'App');
 		foreach ($program->files as $key => $file) {
 			$source_key = (string) $key;

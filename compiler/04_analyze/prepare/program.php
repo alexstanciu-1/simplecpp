@@ -62,7 +62,7 @@ final class Program_Preparation
 		}
 		Source_Frontend::prepare_core_interfaces($symbols, $files);
 		Literal_Declaration_Preparation::declarations($symbols, $dependencies);
-		self::layouts($files, $symbols, $dependencies);
+		self::layouts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
 		Function_Preparation::declarations($symbols, $dependencies);
 		Import_Preparation::files($files, $symbols);
 		foreach ($files as $file) {
@@ -91,7 +91,7 @@ final class Program_Preparation
 
 	/** Bind all owners before resolving field dependencies across source units. @param ast_file_node[] $files */
 	public static function layouts(array $files /** array<string,ast_file_node> */, scope $symbols, Dependency_Watches $dependencies,
-		?preparation_work $work = null): void
+		?preparation_work $work = null, bool $reflection = false): void
 	{
 		$layouts = [];
 		foreach ($files as $key => $file) {
@@ -109,7 +109,10 @@ final class Program_Preparation
 			if ($layout->prepare_layout($symbols, $active, $work) === record_layout_state::awaiting_union_fields) $pending[] = $layout;
 		}
 		foreach ($pending as $layout) $layout->finish_union_fields($symbols);
-		Reflection_Preparation::bind($files);
+		if ($reflection) {
+			require_once __DIR__ . '/reflection.php';
+			Reflection_Preparation::bind($files);
+		}
 	}
 
 	/** Only the explicitly selected entry may contain executable statements. */

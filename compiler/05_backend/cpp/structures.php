@@ -36,7 +36,7 @@ final readonly class cpp_program_output
 	 * @param string[] $link_inputs
 	 */
 	public function __construct(string $entry_path, array $source_units /** array<string,string> */,
-		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null)
+		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public bool $reflection = false)
 	{
 		$this->source_root = $source_root;
 		$this->entry_path = $entry_path;

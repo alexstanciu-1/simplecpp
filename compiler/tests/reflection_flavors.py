@@ -51,3 +51,14 @@ with tempfile.TemporaryDirectory() as tmp:
                         +width+',indexed:true}) '+member+' } return 0;')
         result = subprocess.run(reflection,capture_output=True,text=True)
         assert result.returncode and not result.stdout and message in result.stderr, result
+
+    # Ordinary compilation parses attribute syntax. A reflection request binds its names.
+    path.write_text('@unknown.column({}) data class Invoice { Number:string; } return 0;')
+    manifest = root/'module.json'
+    for options, succeeds in [({}, True), ({'reflection': True}, False), ({'reflection': 'yes'}, False)]:
+        manifest.write_text(json.dumps({'entry':path.name, 'sources':[path.name], **options}))
+        result = subprocess.run(cli+['project', root, facts, root/'out'], capture_output=True, text=True)
+        assert (result.returncode == 0) == succeeds, result
+        if not succeeds:
+            diagnostic = 'reflection must be a boolean' if options['reflection'] == 'yes' else 'Unknown reflection attribute'
+            assert diagnostic in result.stderr, result

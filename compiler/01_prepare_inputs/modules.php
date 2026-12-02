@@ -47,7 +47,7 @@ final class compilation_session
 
 	/** CONSTRUCTOR */
 	/** @param module[] $modules */
-	public function __construct(array $modules /** array<string,module> */, module $entry, string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false)
+	public function __construct(array $modules /** array<string,module> */, module $entry, string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, public readonly bool $reflection = false)
 	{
 		$this->dependency_watches = new Dependency_Watches();
 		$this->preparation_work = new preparation_work();

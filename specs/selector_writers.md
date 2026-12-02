@@ -61,6 +61,8 @@ The consumer implements `App::selected::visitor`. Object and sequence boundaries
 
 ## Visiting reflected models
 
+Ordinary builds skip reflection attribute binding and native field schemas by default. The `reflection` and `selector-writer` commands explicitly request metadata for their outputs. Native code that calls the generic field visitor can request the tuple schema with `"reflection": true` in the entry module manifest.
+
 Generate a module view by supplying a module identifier and an optional attribute group to the reflection command.
 
 ```sh

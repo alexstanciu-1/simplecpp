@@ -20,6 +20,13 @@ def run(work, runtime, quick):
     try:
         result = invoke(compiler)
         assert 'error' not in result, result
+        def has_schema():
+            return any('scpp_escape_data_schema' in p.read_text() for p in out.rglob('*.hpp'))
+        assert not has_schema()
+        for enabled in (True, False, True):
+            (app / 'module.json').write_text(json.dumps({'entry': 'main.phs', 'reflection': enabled}))
+            result = invoke(compiler)
+            assert 'error' not in result and has_schema() == enabled, result
     finally:
         compiler.stdin.close()
         compiler.wait()
