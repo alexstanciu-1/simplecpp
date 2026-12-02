@@ -57,6 +57,7 @@ def database(work, clang):
     sock = work/'db.sock'
     text = (fixtures/'mysqli.phs').read_text().replace('@SOCKET@', str(sock))
     text = (fixtures/'mysqli_batch.phs').read_text() + text
+    text = (fixtures/'mysqli_cursor.phs').read_text() + text
     start = '$db=new mysqli(); $id=1; $s mysqli_stmt=$db->prepare("SELECT ?"); '
     bind = '$ok=$s->bind_param("i",$id); '
     confined = '$r=$db->prepare("SELECT ?"); $s mysqli_stmt=$r; $id=1; '

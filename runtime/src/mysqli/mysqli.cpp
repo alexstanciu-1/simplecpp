@@ -1,5 +1,6 @@
 #include "batch.hpp"
 #include <mysql.h>
+#include <errmsg.h>
 #include "scpp/mysqli/bind_param.hpp"
 #include "scpp/mixed.hpp"
 #include <atomic>
@@ -61,6 +62,7 @@ struct mysqli_state {
     std::atomic<size_t> references{1};
     MYSQL *native{};
     bool status_reported{};
+    mysqli_cursor_state *cursor{}; // Non-owning; the active cursor retains its statement and connection.
     db_status status, connection;
     std::set<mysqli_stmt_state *> statements;
     ~mysqli_state() {
@@ -85,6 +87,69 @@ struct mysqli_stmt_state {
     ~mysqli_stmt_state();
 };
 
+struct bound_result {
+    struct column {
+        char bytes[128]{};
+        double real{};
+        unsigned long length{};
+        my_bool null{};
+        enum_field_types type{};
+    };
+    std::vector<column> columns;
+    std::vector<MYSQL_BIND> bindings;
+    bool bind(MYSQL_STMT *stmt, MYSQL_RES *metadata);
+    template<class Append> bool decode(MYSQL_STMT *stmt, Append append);
+};
+struct mysqli_cursor_state {
+    std::atomic<size_t> references{1};
+    mysqli_stmt owner;
+    bound_result reader;
+    db_status status;
+    bool active{};
+    void record_error() {
+        auto &s = *mysqli_stmt_access::get(owner);
+        auto *db = mysqli_access::get(s.owner)->native;
+        if (mysql_stmt_errno(s.native))
+            status.fail(mysql_stmt_errno(s.native), mysql_stmt_error(s.native));
+        else if (mysql_errno(db))
+            status.fail(mysql_errno(db), mysql_error(db));
+        else
+            status.fail(CR_UNKNOWN_ERROR, "Connector/C failed to read statement result");
+    }
+    void invalidate() {
+        status.fail(CR_STMT_CLOSED, "statement closed during streaming");
+        release();
+    }
+    bool release();
+    ~mysqli_cursor_state() { release(); }
+};
+
+bool mysqli_cursor_state::release() {
+    if (!std::exchange(active, false))
+        return !status.number;
+    auto &s = *mysqli_stmt_access::get(owner);
+    auto &db = *mysqli_access::get(s.owner);
+    db.cursor = nullptr;
+    auto *n = s.native;
+    // Also discard subsequent result sets from a stored procedure on this statement.
+    for (;;) {
+        if (mysql_stmt_field_count(n) && mysql_stmt_free_result(n)) {
+            if (!status.number) record_error();
+            break;
+        }
+        if (!mysql_stmt_more_results(n))
+            break;
+        int rc = mysql_stmt_next_result(n);
+        if (rc != 0) {
+            if (rc > 0 && !status.number) record_error();
+            break;
+        }
+    }
+    db.status_reported = !status.number;
+    if (status.number) s.status = status;
+    return !status.number;
+}
+
 mysqli_stmt_state::~mysqli_stmt_state() {
     if (native)
         mysql_stmt_close(native);
@@ -96,12 +161,20 @@ namespace scpp::mysqli_api {
 using namespace detail;
 static MYSQL *connection(const mysqli &h) {
     auto *s = mysqli_access::get(h);
+    if (s && s->cursor) {
+        s->status.fail(CR_COMMANDS_OUT_OF_SYNC, "connection has an active streaming cursor");
+        return nullptr;
+    }
     if (s && !s->native)
         s->status.fail(1, "closed connection");
     return s ? s->native : nullptr;
 }
 static MYSQL_STMT *statement(const mysqli_stmt &h) {
     auto *s = mysqli_stmt_access::get(h);
+    if (s && s->native && mysqli_access::get(s->owner)->cursor) {
+        s->status.fail(CR_COMMANDS_OUT_OF_SYNC, "connection has an active streaming cursor");
+        return nullptr;
+    }
     if (s && !s->native)
         s->status.fail(1, "closed statement");
     return s ? s->native : nullptr;
@@ -144,6 +217,50 @@ static dynamic cell(enum_field_types type, const char *data, unsigned long len) 
     }
     return dynamic::from_string(string{data, static_cast<int64>(len)});
 }
+} // namespace scpp::mysqli_api
+namespace scpp::detail {
+bool bound_result::bind(MYSQL_STMT *stmt, MYSQL_RES *metadata) {
+    auto count = mysql_num_fields(metadata);
+    auto *fields = mysql_fetch_fields(metadata);
+    columns.resize(count);
+    bindings.resize(count);
+    for (unsigned i = 0; i < count; ++i) {
+        auto &field = columns[i];
+        auto &b = bindings[i];
+        field.type = fields[i].type;
+        b.buffer_type = MYSQL_TYPE_STRING;
+        b.buffer = field.bytes;
+        b.buffer_length = sizeof(field.bytes);
+        if (field.type == MYSQL_TYPE_FLOAT || field.type == MYSQL_TYPE_DOUBLE) {
+            b.buffer_type = MYSQL_TYPE_DOUBLE;
+            b.buffer = &field.real;
+            b.buffer_length = sizeof(field.real);
+        }
+        b.length = &field.length;
+        b.is_null = &field.null;
+    }
+    return mysql_stmt_bind_result(stmt, bindings.data()) == 0;
+}
+
+template<class Append> bool bound_result::decode(MYSQL_STMT *stmt, Append append) {
+    for (unsigned i = 0; i < columns.size(); ++i) {
+        auto &f = columns[i];
+        if (f.null) append(dynamic{});
+        else if (bindings[i].buffer_type == MYSQL_TYPE_DOUBLE) append(dynamic::from_floating(f.real));
+        else if (f.length <= sizeof(f.bytes)) append(mysqli_api::cell(f.type, f.bytes, f.length));
+        else {
+            std::string full(f.length, '\0');
+            auto b = bindings[i];
+            b.buffer = full.data();
+            b.buffer_length = full.size();
+            if (mysql_stmt_fetch_column(stmt, &b, i, 0)) return false;
+            append(mysqli_api::cell(f.type, full.data(), f.length));
+        }
+    }
+    return true;
+}
+} // namespace scpp::detail
+namespace scpp::mysqli_api {
 mysqli php_connect(const string &host, const string &user, const string &password, const string &db,
                    int64 port, const string &socket) {
     auto *s = new mysqli_state;
@@ -244,6 +361,8 @@ void stmt_close(const mysqli_stmt &h) {
     auto *s = mysqli_stmt_access::get(h);
     if (!s)
         return;
+    auto *cursor = mysqli_access::get(s->owner)->cursor;
+    if (cursor && mysqli_stmt_access::get(cursor->owner) == s) cursor->invalidate();
     if (s->native)
         mysql_stmt_close(std::exchange(s->native, nullptr));
     s->slots.clear();
@@ -254,6 +373,7 @@ void close(const mysqli &h) {
     auto *c = mysqli_access::get(h);
     if (!c || !c->native)
         return;
+    if (c->cursor) c->cursor->invalidate();
     for (auto *s : c->statements) {
         mysql_stmt_close(std::exchange(s->native, nullptr));
         s->slots.clear();
@@ -463,6 +583,59 @@ bool_t stmt_execute(const mysqli_stmt &h) {
         values.push_back(slot.read());
     return execute(s, s.binding_types, values);
 }
+result_or_false_mysqli_cursor stmt_open_cursor(const mysqli_stmt &h) {
+    auto *n = statement(h);
+    if (!n) return {};
+    auto &s = *mysqli_stmt_access::get(h);
+    if (!s.result_available) {
+        if (!s.status.number) s.status.fail(1, "statement has no pending result");
+        return {};
+    }
+    auto *c = new mysqli_cursor_state;
+    auto cursor = mysqli_cursor_access::adopt(c);
+    c->owner = h;
+    c->active = true;
+    mysqli_access::get(s.owner)->cursor = c;
+    s.result_available = false;
+    std::unique_ptr<MYSQL_RES, decltype(&mysql_free_result)> meta(mysql_stmt_result_metadata(n), mysql_free_result);
+    if (!meta || !c->reader.bind(n, meta.get())) {
+        c->record_error();
+        return {};
+    }
+    return result_or_false_mysqli_cursor{std::move(cursor)};
+}
+
+int64 cursor_next(const mysqli_cursor &h, dynamic &row) {
+    auto *c = mysqli_cursor_access::get(h);
+    if (!c) return -1;
+    if (!c->active) return c->status.number ? -1 : 0;
+    auto *n = mysqli_stmt_access::get(c->owner)->native;
+    const int rc = mysql_stmt_fetch(n);
+    if (rc == MYSQL_NO_DATA) return c->release() ? 0 : -1;
+    if (rc == 0 || rc == MYSQL_DATA_TRUNCATED) {
+        auto next = dynamic::container();
+        if (c->reader.decode(n, [&](const dynamic &v) { next.append(v); })) {
+            row = std::move(next);
+            return 1;
+        }
+    }
+    c->record_error();
+    c->release();
+    return -1;
+}
+bool_t cursor_close(const mysqli_cursor &h) {
+    auto *c = mysqli_cursor_access::get(h);
+    return c && c->release();
+}
+string cursor_error(const mysqli_cursor &h) {
+    auto *c = mysqli_cursor_access::get(h);
+    return c ? c->status.message : string{"empty cursor"};
+}
+int64 cursor_errno(const mysqli_cursor &h) {
+    auto *c = mysqli_cursor_access::get(h);
+    return c ? c->status.number : 1;
+}
+
 result_or_false_mysqli_result stmt_get_result(const mysqli_stmt &h) {
     auto *n = statement(h);
     if (!n)
@@ -480,61 +653,21 @@ result_or_false_mysqli_result stmt_get_result(const mysqli_stmt &h) {
     }
     auto *out = new mysqli_result_state;
     auto handle = mysqli_result_access::adopt(out);
-    unsigned count = mysql_num_fields(meta.get());
     auto *fields = mysql_fetch_fields(meta.get());
-    struct field {
-        char inline_data[128]{};
-        double real{};
-        unsigned long length{};
-        my_bool null{};
-    };
-    std::vector<field> storage(count);
-    std::vector<MYSQL_BIND> binds(count);
-    for (unsigned i = 0; i < count; ++i) {
+    for (unsigned i = 0; i < mysql_num_fields(meta.get()); ++i)
         out->names.emplace_back(fields[i].name, fields[i].name_length);
-        auto &b = binds[i];
-        auto &f = storage[i];
-        b.buffer_type = MYSQL_TYPE_STRING;
-        b.buffer = f.inline_data;
-        b.buffer_length = sizeof(f.inline_data);
-        if (fields[i].type == MYSQL_TYPE_FLOAT || fields[i].type == MYSQL_TYPE_DOUBLE) {
-            b.buffer_type = MYSQL_TYPE_DOUBLE;
-            b.buffer = &f.real;
-            b.buffer_length = sizeof(f.real);
-        }
-        b.length = &f.length;
-        b.is_null = &f.null;
-    }
-    if (mysql_stmt_bind_result(n, binds.data())) {
+    bound_result reader;
+    if (!reader.bind(n, meta.get())) {
         stmt_fail(s);
         return {};
     }
     int rc;
     while ((rc = mysql_stmt_fetch(n)) == 0 || rc == MYSQL_DATA_TRUNCATED) {
         auto &row = out->rows.emplace_back();
-        for (unsigned i = 0; i < count; ++i) {
-            auto &f = storage[i];
-            if (f.null) {
-                row.emplace_back();
-                continue;
-            }
-            if (binds[i].buffer_type == MYSQL_TYPE_DOUBLE) {
-                row.push_back(dynamic::from_floating(f.real));
-                continue;
-            }
-            if (f.length < sizeof(f.inline_data)) {
-                row.push_back(cell(fields[i].type, f.inline_data, f.length));
-                continue;
-            }
-            std::string full(static_cast<size_t>(f.length) + 1, '\0');
-            auto b = binds[i];
-            b.buffer = full.data();
-            b.buffer_length = full.size();
-            if (mysql_stmt_fetch_column(n, &b, i, 0)) {
-                stmt_fail(s);
-                return {};
-            }
-            row.push_back(cell(fields[i].type, full.data(), f.length));
+        row.reserve(reader.columns.size());
+        if (!reader.decode(n, [&](dynamic value) { row.push_back(std::move(value)); })) {
+            stmt_fail(s);
+            return {};
         }
     }
     if (rc != MYSQL_NO_DATA) {
