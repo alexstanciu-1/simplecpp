@@ -1,4 +1,13 @@
 # Register exhaustive proofs only in builds that explicitly request them.
+foreach(mode IN ITEMS disk resident)
+  set(provider_args)
+  if(mode STREQUAL "resident")
+    set(provider_args --resident)
+  endif()
+  add_test(NAME compiler_provider_1000_sites_${mode} COMMAND ${Python3_EXECUTABLE} -B
+    ${PROJECT_SOURCE_DIR}/compiler/tests/provider_site_reuse.py ${CMAKE_BINARY_DIR} --full ${provider_args})
+  set_tests_properties(compiler_provider_1000_sites_${mode} PROPERTIES LABELS on_demand)
+endforeach()
 add_test(NAME shared_vector_storage_publication COMMAND ${Python3_EXECUTABLE} -B
   ${PROJECT_SOURCE_DIR}/tests/vector_storage/generated.py --sanitize)
 add_test(NAME shared_vector_native_abi COMMAND ${Python3_EXECUTABLE} -B

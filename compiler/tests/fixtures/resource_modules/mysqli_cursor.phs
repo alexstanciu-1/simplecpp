@@ -1,0 +1,75 @@
+function consume_then_throw(mysqli_cursor $stream): void {
+    $row dynamic = null;
+    if ($stream->next($row) !== 1) { throw new Exception("missing row"); }
+    throw new Exception("consumer stopped");
+}
+
+function verify_cursor(mysqli $db): int {
+    $s mysqli_stmt = $db->prepare("SELECT ? AS v UNION ALL SELECT 99");
+    $value = 7;
+    if (!$s->bind_param("i",$value) || !$db->begin_transaction() || !$s->execute()) { return 65; }
+    $stream mysqli_cursor = $s->open_cursor();
+    $row dynamic = null;
+    if ($stream->next($row) !== 1) { return 66; }
+    $first int = $row[0];
+    if ($first !== 7 || $s->execute() || $s->errno !== 2014) { return 67; }
+    if (!$stream->close() || !$stream->close()) { return 68; }
+    $other mysqli_stmt = $db->prepare("SELECT 1");
+    if (!$other->execute()) { return 69; }
+    $buffered mysqli_result = $other->get_result();
+    if ($buffered->num_rows !== 1 || !check_status($db,true,true)) { return 70; }
+    $value = 11;
+    if (!$s->execute()) { return 71; }
+    $stream = $s->open_cursor();
+    if ($stream->next($row) !== 1) { return 72; }
+    $first = $row[0];
+    if ($first !== 11 || $stream->next($row) !== 1 || $stream->next($row) !== 0 || $stream->errno !== 0) { return 73; }
+    if (!$s->execute()) { return 74; }
+    try { consume_then_throw($s->open_cursor()); }
+    catch (Exception $e) { if ($e->get_message() !== "consumer stopped") { return 75; } }
+    if (!$other->execute()) { return 76; }
+    $buffered = $other->get_result();
+    $value = 19;
+    if (!$s->execute()) { return 77; }
+    $stream = $s->open_cursor();
+    if ($stream->next($row) !== 1) { return 78; }
+    $first = $row[0];
+    if ($first !== 19 || !$stream->close() || !$db->rollback()) { return 79; }
+
+    $empty mysqli_stmt = $db->prepare("SELECT 1 WHERE FALSE");
+    if (!$empty->execute()) { return 80; }
+    $stream = $empty->open_cursor();
+    if ($stream->next($row) !== 0 || $stream->next($row) !== 0 || !$stream->close()) { return 81; }
+    $cells mysqli_stmt = $db->prepare("SELECT NULL AS a,NULL AS b UNION ALL SELECT CONCAT(REPEAT('x',4096),CHAR(0),'Z'),1.25 UNION ALL SELECT '',0");
+    if (!$cells->execute()) { return 82; }
+    $stream = db_statement_open_cursor($cells);
+    if (db_cursor_next($stream,$row) !== 1 || $row === null || $row[0] !== null || $row[1] !== null) { return 83; }
+    if ($stream->next($row) !== 1) { return 84; }
+    $saved = $row;
+    if ($stream->next($row) !== 1 || $stream->next($row) !== 0) { return 85; }
+    $long string = $saved[0]; $decimal float = $saved[1];
+    if ($long !== str_repeat("x",4096)."\0Z" || $decimal !== 1.25) { return 86; }
+
+    // Large first rows force the server to send data before SIGNAL ends the result.
+    if ($db->query("CREATE FUNCTION cursor_probe(i INT) RETURNS INT DETERMINISTIC BEGIN IF i=4 THEN SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO=1644,MESSAGE_TEXT='stream interrupted'; END IF; RETURN i; END") !== true) { return 87; }
+    $bad mysqli_stmt = $db->prepare("SELECT cursor_probe(seq),REPEAT('z',65536) FROM seq_1_to_4");
+    if (!$db->begin_transaction() || !$bad->execute()) { return 88; }
+    $stream = $bad->open_cursor();
+    for ($i=1; $i<=3; $i++) {
+        if ($stream->next($row) !== 1) { return 89; }
+        $id int = $row[0];
+        if ($id !== $i) { return 90; }
+    }
+    if ($stream->next($row) !== -1 || $stream->errno !== 1644 || $stream->error !== "stream interrupted") { return 91; }
+    if ($stream->next($row) !== -1 || $stream->close() || $bad->errno !== 1644 || !$db->rollback()) { return 92; }
+    // A CALL can leave another row set and a trailing status packet on the wire.
+    if ($db->query("CREATE PROCEDURE cursor_sets() BEGIN SELECT 1 UNION ALL SELECT 2; SELECT 3; END") !== true) { return 93; }
+    $sets mysqli_stmt = $db->prepare("CALL cursor_sets()");
+    if (!$sets->execute()) { return 94; }
+    $stream = $sets->open_cursor();
+    if ($stream->next($row) !== 1 || !$stream->close() || !$other->execute()) { return 95; }
+    $stream = $other->open_cursor();
+    $other->close();
+    if ($stream->next($row) !== -1 || $stream->errno !== 2056) { return 96; }
+    return 0;
+}

@@ -40,7 +40,7 @@ def fixture(flavor):
               + f'relay({p}); aliasSlots({p},{p}); echo ",",{p}{member}x,",",{q}{member}x; '
               + f'aliasSlots({p},{q}); echo ",",{p}{member}x,",",{q}{member}x; return 8;')
     foreign = local('other', 'makeOther()') + 'replaceOwner(' + sigil + 'other); return 8;'
-    return api, source, foreign, initial + f'replaceOwner({p}{member}next); return 8;'
+    return api, source, foreign, initial + f'replaceOwner({p}{member}next); echo {q}{member}next{member}x; return 8;'
 
 
 def memory_probe(output, work, memcheck):
@@ -135,7 +135,7 @@ def prove(work, flavor, memcheck):
     inline = {'php': '$box Point;', 'cpp': 'Point box;', 'js': 'let box: Point;'}[flavor]
     field_ref = {'php': '$box->next', 'cpp': 'box->next', 'js': 'box.next'}[flavor]
     edits = [(None, '', None), (entry, wrong_type, 'Reference argument requires exact storage type'),
-             (entry, field, stable), (entry, 'replaceOwner(null); return 8;', stable),
+             (entry, field, None), (entry, 'replaceOwner(null); return 8;', stable),
              (entry, temporary, stable), (lib, value_api, None), (lib, api, stable),
              (None, '', stable), (entry, inline + 'replaceOwner(' + field_ref + '); return 8;', stable),
              (entry, source, None)]
@@ -157,7 +157,7 @@ def prove(work, flavor, memcheck):
                 continue
             assert 'error' not in current and 'error' not in expected, (flavor, rev, current, expected)
             assert artifacts(output) == artifacts(baseline)
-            stdout = b'' if rev == 5 else expected_stdout
+            stdout = b'9' if rev == 2 else b'' if rev == 5 else expected_stdout
             build(output, work / ('build-' + flavor), stdout)
             build(baseline, work / f'fresh-build-{flavor}-{rev}', stdout)
             if rev == 0:

@@ -1,11 +1,63 @@
+function check_status(mysqli $db, bool $automatic, bool $active): bool {
+    $status = $db->transaction_status();
+    if (!$status->available || $status->autocommit !== $automatic || $status->in_transaction !== $active) { return false; }
+    $result mysqli_result = $db->query("SELECT @@in_transaction, @@autocommit");
+    $row = $result->fetch_row();
+    $tx int = $row[0];
+    $ac int = $row[1];
+    return ($tx !== 0) === $active && ($ac !== 0) === $automatic;
+}
+function received_bytes(mysqli $db): int {
+    $result mysqli_result = $db->query("SELECT CAST(VARIABLE_VALUE AS SIGNED) FROM information_schema.SESSION_STATUS WHERE VARIABLE_NAME='BYTES_RECEIVED'");
+    $row = $result->fetch_row();
+    $bytes int = $row[0];
+    return $bytes;
+}
 $db=new mysqli("localhost","root","","test",0,"@SOCKET@");
 if($db->connect_errno!==0 || $db->connect_error!==""){return 1;}
+if (!check_status($db,true,false)) { return 30; }
+if ($db->query("CREATE TABLE tx_probe(id INT PRIMARY KEY) ENGINE=InnoDB") !== true ||
+    $db->query("INSERT INTO tx_probe VALUES(1)") !== true) { return 31; }
+if ($db->query("BEGIN") !== true || !check_status($db,true,true) ||
+    !$db->commit() || !check_status($db,true,false)) { return 32; }
+if (!$db->begin_transaction() || !check_status($db,true,true) ||
+    $db->query("ROLLBACK") !== true || !check_status($db,true,false)) { return 33; }
+if ($db->query("SET autocommit=0") !== true || !check_status($db,false,false)) { return 34; }
+$probe mysqli_stmt = $db->prepare("SELECT id FROM tx_probe");
+if (!$probe->execute()) { return 35; }
+$pending = $db->transaction_status();
+if ($pending->available) { return 43; }
+$probe_rows mysqli_result = $probe->get_result();
+if ($probe_rows->num_rows !== 1 || !check_status($db,false,true)) { return 36; }
+$probe->close();
+$old = $db;
+$db = new mysqli("localhost","root","","test",0,"@SOCKET@");
+if (!check_status($db,true,false) || !check_status($old,false,true)) { return 37; }
+if ($old->query("SET autocommit=1") !== true || !check_status($old,true,false)) { return 38; }
+$old->close();
+$before = received_bytes($db);
+$baseline = received_bytes($db);
+for ($i=0; $i<1000; $i++) {
+    $local = db_transaction_status($db);
+    if (!$local->available || !$local->autocommit || $local->in_transaction) { return 39; }
+}
+$after = received_bytes($db);
+if ($baseline <= $before || $after - $baseline !== $baseline - $before) { return 44; }
+$cursor_check = verify_cursor($db);
+if ($cursor_check !== 0) { return $cursor_check; }
+$typed_check = verify_typed_cursor($db);
+if ($typed_check !== 0) { return $typed_check; }
+$batch_check = verify_batch($db);
+if ($batch_check !== 0) { return $batch_check; }
 if(!$db->set_charset("utf8mb4")){return 2;}
 $dml=$db->query("CREATE TEMPORARY TABLE proof (id INT, data BLOB) ENGINE=InnoDB");
 if($dml!==true){return 3;}
 $missing=$db->query("SELECT * FROM no_such_scpp_table");
 if($missing!==false || $db->errno===0 || $db->error===""){return 4;}
+$unknown = $db->transaction_status();
+if ($unknown->available || $db->errno===0) { return 41; }
 $res mysqli_result=$db->query("SELECT id FROM proof");
+if (!check_status($db,true,false)) { return 42; }
 if($res->num_rows!==0 || $res->fetch_row()!==null){return 5;}
 $guarded=$db->prepare("SELECT 1");
 if(!$guarded){return 20;}
@@ -47,6 +99,9 @@ if($binary!==$blob){return 16;} if($real!==1.2345678901234567){return 18;} if($v
 $failed=new mysqli("localhost","root","","test",0,"@SOCKET@.missing");
 if($failed->connect_errno===0 || $failed->connect_error===""){return 17;}
 $db->close();
+$closed_status = $db->transaction_status();
+$failed_status = $failed->transaction_status();
+if ($closed_status->available || $failed_status->available) { return 40; }
 if($stmt->execute() || $stmt->errno_code===0){return 13;}
 $row=$kept->fetch_row();$bytes=$row[0];
 if($bytes!=="a\0b" || $kept->fetch_row()!==null){return 14;}

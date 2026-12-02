@@ -16,6 +16,8 @@ final class Incremental_Project
 	private ?cpp_program_output $output = null;
 	/** @var array<string,array<string,Destination_Plan>> Last successfully published selection. */
 	private array $destination_plans = [];
+	/** @var array<string,array> Handle-free provider records from the last successful build. */
+	private array $provider_sites = [];
 	private readonly Project_Compiler $compiler;
 	private readonly string $application;
 	private readonly string $directory;
@@ -39,7 +41,7 @@ final class Incremental_Project
 	 */
 	public function run(array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
 	{
-		$this->session = $this->compiler->frontend($this->application, $this->session, $this->directory);
+		$this->session = $this->compiler->frontend($this->application, $this->session, $this->directory, $this->provider_sites);
 		$session = $this->session;
 		try {
 			return $this->compile($session, $optimize_functions);
@@ -72,6 +74,7 @@ final class Incremental_Project
 		$output = Cpp_Program::emit($program, $this->output, $changed, $plans);
 		$inputs = array_map(static fn(ast_file_node $file): string => $file->source()->path, $files);
 		Cpp_Bundle::write($this->directory, $output, array_values($inputs));
+		if ($session->previous === null) $this->provider_sites = $session->entry->expressions?->saved_sites() ?? [];
 		$this->destination_plans = $plans;
 		$this->output = $output;
 		$session->preparation_work->complete_emission();

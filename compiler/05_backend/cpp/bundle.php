@@ -233,13 +233,14 @@ final class Cpp_Bundle
 	 * $state: Project_Changes captured state.
 	 * $previous: pinned snapshot or validated inventory; null loads it for standalone publication.
 	 *
+	 * @param array<string,array> $provider_sites
 	 * @param string[] $inputs
 	 * @param mixed[]|null $state
 	 * @param mixed[]|cpp_bundle_snapshot|null $previous
 	 */
 	public static function write(string $directory, cpp_program_output $output,
 		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */ = null,
-		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null): void
+		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $provider_sites /** array<string,array> */ = []): void
 	{
 		$directory = rtrim($directory, '/');
 		if (($directory === '') || is_link($directory) || is_link($directory . '/units')
@@ -249,7 +250,7 @@ final class Cpp_Bundle
 		if (!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) {
 			throw new \RuntimeException('Cannot create output directory: ' . $directory);
 		}
-		self::with_lock($directory, true, static function () use ($directory, $output, $inputs, $state, $previous): void {
+		self::with_lock($directory, true, static function () use ($directory, $output, $inputs, $state, $previous, $provider_sites): void {
 			$manifest = $directory . '/manifest.json';
 			if (is_link($manifest) || is_link($directory . '/units')) {
 				throw new \RuntimeException('Expected a dedicated nonsymlink program output directory');
@@ -263,19 +264,20 @@ final class Cpp_Bundle
 				$matches = $previous === null || $previous === $current;
 			}
 			if (!$matches) throw new \RuntimeException('Program bundle changed during compilation: retry the build');
-			self::write_locked($directory, $output, $inputs, $state, $current);
+			self::write_locked($directory, $output, $inputs, $state, $current, $provider_sites);
 		});
 	}
 
 	/**
 	 * The exclusive reservation spans staging, manifest commit, and cleanup of the previous files.
+	 * @param array<string,array> $provider_sites
 	 * @param list<string> $inputs
 	 * @param array<string,mixed>|null $state
 	 * @param array<string,mixed> $previous
 	 */
 	private static function write_locked(string $directory, cpp_program_output $output,
 		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */,
-		array $previous /** array<string,mixed> */): void
+		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array> */): void
 	{
 		$manifest = $directory . '/manifest.json';
 		$old = array_merge($previous['translation_units'] ?? [], $previous['headers'] ?? []);
@@ -329,6 +331,7 @@ final class Cpp_Bundle
 					$artifacts[$path] = ['mtime' => $stat['mtime'], 'size' => $stat['size']];
 				}
 				$data['build'] = ['inputs' => $state, 'metadata' => $data, 'artifacts' => $artifacts];
+				if ($provider_sites !== []) $data['build']['provider_sites'] = $provider_sites;
 			}
 			$text = json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n";
 			$manifest_stage = Cpp_Publication::stage($manifest, $text, false);

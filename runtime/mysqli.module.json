@@ -2,7 +2,8 @@
     "name": "runtime-mysqli",
     "type": "c++",
     "sources": [
-        "src/mysqli/mysqli.cpp"
+        "src/mysqli/mysqli.cpp",
+        "src/mysqli/batch.cpp"
     ],
     "dependencies": {
         "runtime": {}
