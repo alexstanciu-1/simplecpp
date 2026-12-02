@@ -56,6 +56,7 @@ def compile_app(work, module, text, clang, negatives=()):
 def database(work, clang):
     sock = work/'db.sock'
     text = (fixtures/'mysqli.phs').read_text().replace('@SOCKET@', str(sock))
+    text = (fixtures/'mysqli_batch.phs').read_text() + text
     start = '$db=new mysqli(); $id=1; $s mysqli_stmt=$db->prepare("SELECT ?"); '
     bind = '$ok=$s->bind_param("i",$id); '
     confined = '$r=$db->prepare("SELECT ?"); $s mysqli_stmt=$r; $id=1; '
@@ -77,6 +78,7 @@ def database(work, clang):
                     '--auth-root-authentication-method=normal'], stdout=subprocess.DEVNULL,check=True)
     with (work/'server.log').open('w') as log:
         proc = subprocess.Popen(['mariadbd','--no-defaults','--datadir='+str(work/'data'),'--skip-networking',
+                                 '--general-log', '--general-log-file='+str(work/'commands.log'),
                                  '--socket='+str(sock),'--pid-file='+str(work/'server.pid')],stdout=log,stderr=log)
         try:
             for _ in range(200):
@@ -89,6 +91,9 @@ def database(work, clang):
             else:
                 raise RuntimeError('Private MariaDB did not become ready')
             subprocess.run([work/'run'],cwd=work,check=True,timeout=20)
+            commands = (work/'commands.log').read_text().splitlines()
+            markers = [i for i, line in enumerate(commands) if "VARIABLE_NAME='BYTES_RECEIVED'" in line]
+            assert len(markers) == 3 and markers[-1] == markers[0]+2, 'Expected zero commands between status probes'
         finally:
             if proc.poll() is None:
                 proc.terminate()

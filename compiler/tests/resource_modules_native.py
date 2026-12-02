@@ -234,7 +234,7 @@ if sys.argv[2] == 'headers':
         for header in headers:
             command = [sys.argv[1], '-std=c++23', '-stdlib=libc++', '-x', 'c++', '-I', public]
             source = '#include "' + header.relative_to(public).as_posix() + '"\n'
-            subprocess.run([*command, '-fsyntax-only', '-'], input=source, text=True, check=True)
-            includes = subprocess.check_output([*command, '-M', '-'], input=source, text=True)
+            includes = subprocess.check_output([*command, '-fsyntax-only', '-MD', '-MF', '-', '-'], input=source, text=True)
+            assert header.relative_to(public).as_posix() in includes
             for forbidden in ('/curl/curl.h','/sys/wait.h','/stdio.h','/private/', '/scpp/php/', '/scpp/js/', '/gtk/', '/webkit2/', '/webkit/', '/mysql.h'):
                 assert forbidden not in includes, (header, forbidden)

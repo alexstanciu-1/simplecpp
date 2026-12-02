@@ -1,0 +1,63 @@
+function verify_batch(mysqli $db): int {
+    if ($db->query("CREATE TABLE batch_probe(id INT AUTO_INCREMENT PRIMARY KEY, owner INT UNIQUE, amount DECIMAL(20,4), payload VARBINARY(256), weight DOUBLE) ENGINE=InnoDB") !== true) { return 50; }
+    $insert mysqli_stmt = $db->prepare("INSERT INTO batch_probe(owner,amount,payload,weight) VALUES (?,?,?,?)");
+    $owners vector<int> = [31,17];
+    $amounts vector<string> = ["1234567890123456.7890","-0.0123"];
+    $blobs vector<string> = ["a\0b","unused"];
+    $weights vector<float> = [1.25,2.5];
+    $batch = new mysqli_batch();
+    $empty vector<int> = [];
+    $short vector<int> = [1];
+    if ($batch->add_ints($empty) || !$batch->add_ints($owners) || $batch->add_ints($short) ||
+        !$batch->add_strings($amounts) || !$batch->add_blobs($blobs) || !$batch->add_floats($weights) ||
+        !$batch->set_null(2,1) || $batch->set_null(-1,0) || $batch->set_null(0,2)) { return 51; }
+    $owners[0] = 999;
+    $blobs[0] = "changed";
+    if (!$db->begin_transaction() || $db->query("INSERT INTO batch_probe(owner) VALUES (17)") !== true) { return 52; }
+    if ($insert->execute_batch($batch) || $insert->errno === 0 || !$db->rollback()) { return 53; }
+    if (!$db->begin_transaction() || !db_execute_batch($insert,$batch) || $insert->affected_rows !== 2 ||
+        !check_status($db,true,true) || !$db->commit()) { return 54; }
+    $res mysqli_result = $db->query("SELECT owner,CAST(amount AS CHAR),payload,weight FROM batch_probe ORDER BY id");
+    $a = $res->fetch_row();
+    $b = $res->fetch_row();
+    $first int = $a[0]; $second int = $b[0]; $exact string = $a[1]; $negative string = $b[1];
+    $binary string = $a[2]; $weight float = $b[3];
+    if ($first !== 31 || $second !== 17 || $exact !== "1234567890123456.7890" ||
+        $negative !== "-0.0123" || $binary !== "a\0b" || $b[2] !== null || $weight !== 2.5) { return 55; }
+    $batch->clear();
+    if ($insert->execute_batch($batch)) { return 56; }
+    $db->query("SET auto_increment_increment=3");
+    $ids mysqli_stmt = $db->prepare("INSERT INTO batch_probe(owner) VALUES (?) RETURNING owner,id");
+    $owners = [90,80];
+    if (!$batch->add_ints($owners) || $ids->execute_batch_row($batch,2) || !$ids->execute_batch($batch)) { return 57; }
+    $r mysqli_result = $ids->get_result();
+    if ($r->num_rows !== 2) { return 58; }
+    $generated vector<int> = [];
+    for ($i=0; $i<2; $i++) {
+        $row = $r->fetch_row();
+        $owner int = $row[0]; $id int = $row[1];
+        if ($owner !== $owners[$i] || $id <= 0) { return 59; }
+        $generated[] = $id;
+    }
+    $stored mysqli_result = $db->query("SELECT owner,id FROM batch_probe WHERE owner >= 80 ORDER BY id");
+    for ($i=0; $i<2; $i++) {
+        $row = $stored->fetch_row();
+        $owner int = $row[0]; $id int = $row[1];
+        if ($owner !== $owners[$i] || $id !== $generated[$i]) { return 60; }
+    }
+    $batch->clear();
+    $owners = [41,42];
+    if (!$batch->add_ints($owners) || !$ids->execute_batch_row($batch,1)) { return 61; }
+    $batch->clear();
+    $one mysqli_result = $ids->get_result();
+    $row = $one->fetch_row();
+    $selected int = $row[0];
+    if ($one->num_rows !== 1 || $selected !== 42) { return 62; }
+    $args dynamic = [43];
+    if (!db_execute($ids,"i",$args)) { return 63; }
+    $ordinary mysqli_result = $ids->get_result();
+    $row = $ordinary->fetch_row();
+    $selected = $row[0];
+    if ($ordinary->num_rows !== 1 || $selected !== 43) { return 64; }
+    return 0;
+}

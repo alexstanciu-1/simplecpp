@@ -1,4 +1,4 @@
-#include "mysqli_provider.hpp"
+#include "batch.hpp"
 #include <mysql.h>
 #include "scpp/mysqli/bind_param.hpp"
 #include "scpp/mixed.hpp"
@@ -60,6 +60,7 @@ struct mysqli_stmt_state;
 struct mysqli_state {
     std::atomic<size_t> references{1};
     MYSQL *native{};
+    bool status_reported{};
     db_status status, connection;
     std::set<mysqli_stmt_state *> statements;
     ~mysqli_state() {
@@ -161,6 +162,7 @@ mysqli php_connect(const string &host, const string &user, const string &passwor
         s->connection.fail(mysql_errno(s->native), mysql_error(s->native));
         mysql_close(std::exchange(s->native, nullptr));
     }
+    s->status_reported = s->native != nullptr;
     s->status = s->connection;
     return handle;
 }
@@ -173,6 +175,7 @@ result_mysqli connect(const string &h, const string &u, const string &p, const s
     return result_mysqli{std::move(v)};
 }
 static bool update(mysqli_state &s, int rc) {
+    s.status_reported = rc == 0;
     if (rc) {
         s.status.fail(mysql_errno(s.native), mysql_error(s.native));
         return false;
@@ -229,6 +232,7 @@ result_or_false_mysqli_stmt prepare(const mysqli &h, const string &sql) {
         return {};
     }
     if (mysql_stmt_prepare(s->native, sql.data(), sql.size())) {
+        c.status_reported = false;
         c.status.fail(mysql_stmt_errno(s->native), mysql_stmt_error(s->native));
         return {};
     }
@@ -269,6 +273,18 @@ bool_t set_charset(const mysqli &h, const string &charset) {
     }
     return update(s, mysql_set_character_set(n, name.c_str()));
 }
+mysqli_transaction_state transaction_status(const mysqli &h) {
+    auto *s = mysqli_access::get(h);
+    if (!s || !s->native || !s->status_reported || s->native->status != MYSQL_STATUS_READY)
+        return {};
+    unsigned int flags{};
+    if (mariadb_get_infov(s->native, MARIADB_CONNECTION_SERVER_STATUS, &flags) ||
+        (flags & SERVER_MORE_RESULTS_EXIST))
+        return {};
+    return {.autocommit = (flags & SERVER_STATUS_AUTOCOMMIT) != 0,
+            .available = true,
+            .in_transaction = (flags & SERVER_STATUS_IN_TRANS) != 0};
+}
 bool_t begin_transaction(const mysqli &h) {
     auto *n = connection(h);
     return n && update(*mysqli_access::get(h), mysql_query(n, "START TRANSACTION"));
@@ -302,6 +318,7 @@ dynamic fetch_assoc(const mysqli_result &h) {
     return fetch(h, true);
 }
 static bool stmt_fail(mysqli_stmt_state &s) {
+    mysqli_access::get(s.owner)->status_reported = false;
     s.status.fail(mysql_stmt_errno(s.native), mysql_stmt_error(s.native));
     return false;
 }
@@ -310,6 +327,16 @@ struct param {
     double real{};
     string data;
 };
+static bool executed(mysqli_stmt_state &s) {
+    s.status = {};
+    s.status.inserted = static_cast<int64>(mysql_stmt_insert_id(s.native));
+    s.status.affected = static_cast<int64>(mysql_stmt_affected_rows(s.native));
+    s.result_available = mysql_stmt_field_count(s.native) != 0;
+    auto *c = mysqli_access::get(s.owner);
+    c->status_reported = !s.result_available;
+    c->status = s.status;
+    return true;
+}
 static bool execute(mysqli_stmt_state &s, const string &types, const std::vector<dynamic> &values) {
     s.result_available = false;
     mysql_stmt_free_result(s.native);
@@ -352,14 +379,46 @@ static bool execute(mysqli_stmt_state &s, const string &types, const std::vector
     if ((!bindings.empty() && mysql_stmt_bind_param(s.native, bindings.data())) ||
         mysql_stmt_execute(s.native))
         return stmt_fail(s);
-    s.status = {};
-    s.status.inserted = static_cast<int64>(mysql_stmt_insert_id(s.native));
-    s.status.affected = static_cast<int64>(mysql_stmt_affected_rows(s.native));
-    s.result_available = mysql_stmt_field_count(s.native) != 0;
-    auto *c = mysqli_access::get(s.owner);
-    if (c)
-        c->status = s.status;
-    return true;
+    return executed(s);
+}
+static bool execute_typed_batch(const mysqli_stmt &h, const mysqli_batch &batch, int64 row, bool bulk) {
+    auto *n = statement(h);
+    if (!n)
+        return false;
+    auto &s = *mysqli_stmt_access::get(h);
+    auto *data = mysqli_batch_access::get(batch);
+    if (!data || data->columns.empty() || data->columns.size() != mysql_stmt_param_count(n)) {
+        s.status.fail(1, "batch column count must match statement parameters");
+        return false;
+    }
+    const auto count = static_cast<unsigned int>(data->columns.front().indicators.size());
+    if (row < 0 || static_cast<uint64_t>(row) >= count) {
+        s.status.fail(1, "batch row out of range");
+        return false;
+    }
+    std::vector<MYSQL_BIND> bindings;
+    bindings.reserve(data->columns.size());
+    for (auto &column : data->columns)
+        bindings.push_back(column.binding(row, bulk));
+    s.result_available = false;
+    if (mysql_stmt_free_result(n))
+        return stmt_fail(s);
+    if (bulk && mysql_stmt_attr_set(n, STMT_ATTR_ARRAY_SIZE, &count))
+        return stmt_fail(s);
+    const bool success = !mysql_stmt_bind_param(n, bindings.data()) && !mysql_stmt_execute(n);
+    if (!success)
+        stmt_fail(s);
+    // Ordinary execute and bind_param share this statement after bulk execution.
+    const unsigned int scalar_mode = 0;
+    if (bulk && mysql_stmt_attr_set(n, STMT_ATTR_ARRAY_SIZE, &scalar_mode))
+        return stmt_fail(s);
+    return success && executed(s);
+}
+bool_t execute_batch(const mysqli_stmt &h, const mysqli_batch &batch) {
+    return execute_typed_batch(h, batch, 0, true);
+}
+bool_t execute_batch_row(const mysqli_stmt &h, const mysqli_batch &batch, int64 row) {
+    return execute_typed_batch(h, batch, row, false);
 }
 bool_t execute_values(const mysqli_stmt &h, const string &types, const dynamic &input) {
     if (!statement(h))
@@ -480,6 +539,7 @@ result_or_false_mysqli_result stmt_get_result(const mysqli_stmt &h) {
         return {};
     }
     mysql_stmt_free_result(n);
+    mysqli_access::get(s.owner)->status_reported = true;
     s.status = {};
     return result_or_false_mysqli_result{std::move(handle)};
 }
