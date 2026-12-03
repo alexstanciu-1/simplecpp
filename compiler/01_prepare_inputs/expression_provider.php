@@ -53,7 +53,7 @@ final class Expression_Providers
 				|| flavor::php->word_kind($name) !== token_kind::identifier || flavor::js->word_kind($name) !== token_kind::identifier) {
 				throw new \RuntimeException("Invalid expression introducer: $name");
 			}
-			if (!$entry instanceof \stdClass || array_diff(array_keys(get_object_vars($entry)), ['provider','inputs','native_units'])
+			if (!$entry instanceof \stdClass || array_diff(array_keys(get_object_vars($entry)), ['provider','inputs','native_units','site_cache'])
 				|| !is_string($entry->provider ?? null) || !is_array($entry->inputs ?? []) || !array_is_list($entry->inputs ?? [])) {
 				throw new \RuntimeException("Expected provider ID and optional input list for $name");
 			}
@@ -61,6 +61,8 @@ final class Expression_Providers
 			$pipe = $installation instanceof \stdClass;
 			$units = $entry->native_units ?? 'file';
 			if (!in_array($units,['file','site'],true) || !$pipe && $units === 'site') throw new \RuntimeException("Invalid companion native_units for $name");
+			$cache = $entry->site_cache ?? ($pipe ? 'block' : 'file');
+			if (!in_array($cache,['file','block'],true) || !$pipe && $cache === 'block') throw new \RuntimeException("Invalid site_cache for $name");
 			$script = $pipe ? ($installation->executable ?? null) : $installation;
 			if (!is_string($script) || !str_starts_with($script,'/') || !is_file($script)) throw new \RuntimeException("Expression provider is not installed: $entry->provider");
 			$selected[$name] = realpath($script);
@@ -72,8 +74,8 @@ final class Expression_Providers
 				$dependencies[$path] = Project_Changes::digest($path);
 			}
 			$inputs += $dependencies;
-			$identity = hash('sha256',serialize([1,$root,$name,$entry->provider,$dependencies]));
-			$provider = $pipe ? new Pipe_Provider($script,$entry->provider,$root,$identity,$units === 'site') : require $script;
+			$identity = hash('sha256',serialize([1,$root,$name,$entry->provider,$dependencies,...($cache === 'block' ? [$cache] : [])]));
+			$provider = $pipe ? new Pipe_Provider($script,$entry->provider,$root,$identity,$units === 'site', $cache === 'block') : require $script;
 			if (!$provider instanceof expression_provider) throw new \RuntimeException("Expected an expression_provider for $name");
 			$providers[$name] = $provider;
 		}

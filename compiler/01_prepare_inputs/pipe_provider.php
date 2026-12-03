@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final readonly class pipe_syntax extends provider_syntax
 {
 	/** @param int[] $captures */
-	public function __construct(int $end, array $captures, ?string $handle, public string $root_type, public ?string $property, public int $opening /** uint32 */)
+	public function __construct(int $end, array $captures, ?string $handle, public string $root_type, public ?string $property, public int $opening /** uint32 */, public ?string $block_id = null)
 	{
 		parent::__construct($end,$captures,$handle);
 	}
@@ -16,6 +16,10 @@ final readonly class pipe_syntax extends provider_syntax
 /** Synchronous JSON-lines transport to one installed build tool. stderr is inherited separately. */
 final class Pipe_Provider implements expression_provider
 {
+	/** CONSTANTS */
+	/** Shortlist candidate lengths; the full block digest decides reuse. */
+	private const PREFIX_BYTES = 12;
+
 	/** PROPERTIES */
 	private mixed $process = null;
 	/** @var resource[] */
@@ -30,9 +34,13 @@ final class Pipe_Provider implements expression_provider
 	/** @var array<string,array> Current source identities, syntax metadata and typed bodies. */
 	public private(set) array $files = [];
 	public bool $collecting = false;
+	/** @var array<string,array<string,array<int,bool>>> Possible saved lengths by source and byte prefix. */
+	private array $block_lengths = [];
+	/** @var array<string,array<string,array<int,int>>> Duplicate occurrence ranks by file, declaration and call token. */
+	private array $block_ranks = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly string $executable, private readonly string $provider_id, private readonly string $module_root, public readonly string $identity, private readonly bool $site_units = false)
+	public function __construct(private readonly string $executable, private readonly string $provider_id, private readonly string $module_root, public readonly string $identity, private readonly bool $site_units = false, private readonly bool $block_cache = true)
 	{
 	}
 
@@ -128,6 +136,7 @@ final class Pipe_Provider implements expression_provider
 	public function parse(source_file $source, int $opening_brace): provider_syntax
 	{
 		$key = $source->logical_path ?? $source->path;
+		if ($this->block_cache) return $this->parse_block($source,$key,$opening_brace);
 		if (!isset($this->files[$key])) {
 			$digest = hash('sha256',$source->flavor->value . "\0" . $source->content);
 			$this->files[$key] = ['digest'=>$digest,'syntax'=>[],'sites'=>[]];
@@ -142,6 +151,44 @@ final class Pipe_Provider implements expression_provider
 		$this->files[$key]['syntax'][$opening_brace] = ['end'=>$syntax->end,'captures'=>$syntax->captures,
 			'root_type'=>$syntax->root_type,'property'=>$syntax->property];
 		return $syntax;
+	}
+
+	/** Reuse only a provider-certified complete block. The lexer has already located the current introducer. */
+	private function parse_block(source_file $source, string $key, int $opening): pipe_syntax
+	{
+		if (!isset($this->files[$key])) {
+			$this->files[$key] = ['flavor'=>$source->flavor->value,'blocks'=>[],'sites'=>[]];
+			if (($this->baseline[$key]['flavor'] ?? null) !== $source->flavor->value) unset($this->baseline[$key]);
+			foreach ($this->baseline[$key]['blocks'] ?? [] as $saved) {
+				$this->block_lengths[$key][$saved['prefix']][$saved['length']] = true;
+			}
+		}
+		$prefix = bin2hex(substr($source->content,$opening,self::PREFIX_BYTES));
+		$lengths = ($this->block_lengths[$key][$prefix] ?? []) + ($this->block_lengths[$key][''] ?? []);
+		foreach ($lengths as $length => $_) {
+			$text = substr($source->content,$opening,$length);
+			if (strlen($text) !== $length) continue;
+			$id = hash('sha256',$text);
+			$saved = $this->baseline[$key]['blocks'][$id] ?? null;
+			if ($saved === null) continue;
+			$this->files[$key]['blocks'][$id] = $saved;
+			$captures = array_map(static fn(int $relative): int => $opening + $relative,$saved['captures']);
+			return new pipe_syntax($opening + $length,$captures,null,$saved['root_type'],$saved['property'],$opening,$id);
+		}
+		$fresh = $this->parse_remote($source,$opening);
+		$text = substr($source->content,$opening,$fresh->end - $opening);
+		$id = hash('sha256',$text);
+		$relative = [];
+		foreach ($fresh->captures as $at) {
+			if (!is_int($at) || $at <= $opening || $at >= $fresh->end - 1) {
+				throw new diagnostic($source,$opening,'Expected ordered local capture offsets inside provider expression');
+			}
+			$relative[] = $at - $opening;
+		}
+		$this->files[$key]['blocks'][$id] = ['length'=>strlen($text),'prefix'=>strlen($text) < self::PREFIX_BYTES ? '' : $prefix,
+			'captures'=>$relative,
+			'root_type'=>$fresh->root_type,'property'=>$fresh->property];
+		return new pipe_syntax($fresh->end,$fresh->captures,$fresh->payload,$fresh->root_type,$fresh->property,$opening,$id);
 	}
 
 	/** Upload a source once, then delegate query boundaries and captures to the remote grammar. */
@@ -160,23 +207,47 @@ final class Pipe_Provider implements expression_provider
 			|| ($property !== null && (!is_string($property) || !preg_match('/^[A-Za-z_]\w*$/D',$property)))) {
 			throw new diagnostic($source,$opening_brace,'Invalid parse result from ' . $this->provider_id);
 		}
+		if ($data['end'] <= $opening_brace || $data['end'] > strlen($source->content) || $source->content[$data['end'] - 1] !== '}') {
+			throw new diagnostic($source,$opening_brace,'Provider must consume through its closing brace');
+		}
 		return new pipe_syntax($data['end'],$data['captures'],$data['handle'],$data['root_type'],$property,$opening_brace);
 	}
 
 	/** Assign the occurrence within its containing declaration; offsets only order sibling sites. @return string[] */
-	private function destination(ast_call_expression $site): array
+	private function destination(ast_provider_call $site): array
 	{
 		$owner = $site;
 		while ($owner->parent !== null && !($owner instanceof ast_function_declaration)) $owner = $owner->parent;
 		$declaration = $owner instanceof ast_function_declaration ? $owner->name() : '<entry>';
 		$root = $site->lexical_root();
-		$ordinal = 0;
-		foreach ($root->tokens->expression_blocks as $position => $_) {
-			if ($position >= $site->start) break;
-			if ($position >= $owner->start && $root->tokens->text_at($position) === $site->name) ++$ordinal;
-		}
 		$key = $site->source()->logical_path ?? $site->source()->path;
-		$id = hash('sha256',serialize([$key,$declaration,$this->provider_id,$site->name,$ordinal]));
+		$block = $site->syntax->block_id;
+		if ($block !== null) {
+			if (!isset($this->block_ranks[$key][$declaration])) {
+				$counts = $ranks = [];
+				// The implicit entry spans the file; named functions between its statements own their sites.
+				$spans = $owner instanceof ast_function_declaration && $owner->is_implicit_entry ? $owner->body()->statements : [$owner];
+				foreach ($spans as $span) {
+					for ($i = $span->start; $i < $span->end; ++$i) {
+						$peer = $root->tokens->expression_blocks[$i] ?? null;
+						if (!$peer instanceof pipe_syntax || $peer->block_id === null) continue;
+						$group = $root->tokens->text_at($i) . ':' . $peer->block_id;
+						$ranks[$i] = $counts[$group] ?? 0;
+						$counts[$group] = $ranks[$i] + 1;
+					}
+				}
+				$this->block_ranks[$key][$declaration] = $ranks;
+			}
+			$occurrence = [$block,$this->block_ranks[$key][$declaration][$site->start]];
+		} else {
+			$ordinal = 0;
+			foreach ($root->tokens->expression_blocks as $position => $_) {
+				if ($position >= $site->start) break;
+				if ($position >= $owner->start && $root->tokens->text_at($position) === $site->name) ++$ordinal;
+			}
+			$occurrence = [$ordinal];
+		}
+		$id = hash('sha256',serialize([$key,$declaration,$this->provider_id,$site->name,...$occurrence]));
 		return ['site'=>$id,'source'=>$key,'owner'=>$declaration,'companion'=>$key . '#generated.phs','function'=>'scpp_expr_' . $id];
 	}
 

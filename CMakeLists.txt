@@ -834,6 +834,8 @@ if(BUILD_TESTING)
     if(mode STREQUAL "resident")
       set(provider_args --resident)
     endif()
+    add_test(NAME compiler_provider_block_reuse_${mode} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_block_reuse.py ${mode} --sites 5)
     add_test(NAME compiler_provider_site_reuse_${mode} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_site_reuse.py ${CMAKE_BINARY_DIR} ${provider_args})
   endforeach()

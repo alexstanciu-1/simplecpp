@@ -56,7 +56,7 @@ def verify(work, facts, files, sites, resident):
             f'function q{i}_{j}(): App {{ $id = {"seed()" if i == 0 and j == 0 else "1"}; return query {{ $id }}; }}'
             for j in range(sites)))
     (app/'module.json').write_text(json.dumps(dict(entry='main.phs', sources=['main.phs', *paths],
-        expression_providers=dict(query=dict(provider='openm3', inputs=['schema'])))))
+        expression_providers=dict(query=dict(provider='openm3', inputs=['schema'], site_cache='file')))))
     log = work/'requests'
     env = dict(os.environ, REQUEST_LOG=str(log), XDEBUG_MODE='off',
                SCPP_EXPRESSION_PROVIDERS=json.dumps(dict(openm3=dict(executable=str(provider)))))

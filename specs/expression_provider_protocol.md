@@ -61,11 +61,42 @@ Return an error instead of success fields. The optional byte offset refers to th
 
 ## Compiler behavior
 
-An unchanged disk build can reuse the complete bundle without starting the provider. Changed builds reuse a successful site's parse metadata when the logical source, flavor and file bytes match and the introducer, provider executable and declared provider inputs are unchanged. During ordinary host discovery the compiler checks the assigned destination, capture names and types, return type and projection against the saved generation request. A match reuses the generated function text without uploading the source or requesting a handle for that site. A signature change reparses just that site for a fresh process-local handle before generation. A changed source invalidates that file’s sites; a changed provider executable or declared schema invalidates the sites of that registration. Providers must declare all external generation inputs and return deterministic metadata and bodies for the same inputs.
+An unchanged disk build can reuse the complete bundle without starting the provider. Changed builds reuse a successful site's parse metadata when the logical source, flavor and file bytes match and the introducer, provider executable and declared provider inputs are unchanged. During ordinary host discovery the compiler checks the assigned destination, capture names and types, return type and projection against the saved generation request. A match reuses the generated function text without uploading the source or requesting a handle for that site. A signature change reparses just that site for a fresh process-local handle before generation. With the explicit file cache, a changed source invalidates that file’s sites; a changed provider executable or declared schema invalidates the sites of that registration. Providers must declare all external generation inputs and return deterministic metadata and bodies for the same inputs.
 
 The disk compiler publishes handle-free records atomically with the successful bundle. The resident compiler retains records from its last successful publication. Failed candidates do not replace those records. Host discovery and ordinary checking of the companion still run on changed disk builds. During typed discovery the compiler publishes each assigned function signature as soon as its capture types are known. Later expressions can use its result in that pass. After discovery finishes, the compiler sends each executable provider its queued `generate` frames, reading ordered replies concurrently with writing further frames. Each site keeps its own request ID, source and diagnostics. A provider can continue reading one line and immediately writing one reply. Ordinary preparation checks the authored files and the assembled companion sources together. The retained frontend reuses unchanged companion ASTs. Identical emitted text keeps its artifact timestamp. Withdrawing the last site in a source withdraws its companion from the published bundle.
 
 The [emulator](../compiler/examples/query_companion/emulator.py) and [native regression](../compiler/tests/query_companion.py) exercise the provider side and compiler side independently of an OpenM3 installation.
+
+## Reusing blocks within an edited source
+
+Executable providers use block-local reuse by default. An ordinary registration enables it:
+
+```json
+{"expression_providers":{"query":{"provider":"openm3.orm","inputs":["model/schema.json"]}}}
+```
+
+This is a compiler cache contract for protocol v1. The provider promises that a complete
+self-delimiting braced expression has the same parse result for the same bytes,
+source identity, flavor, executable and declared inputs. Capture positions are relative
+to that expression. The generated body can also depend on its typed generation request.
+A provider that inspects surrounding host text, or embeds absolute source offsets in
+its generated body, must set `"site_cache":"file"`.
+
+When the lexer reaches a registered introducer, the compiler compares the full
+block's byte digest against the last successful publication for that logical file.
+A match restores the exclusive end and capture offsets relative to the **current**
+opening brace. The host resolves the actual locals in the current lexical scope.
+Generation reuse requires the current destination, names, types, return type and
+projection to match. A type change obtains a fresh process-local parse handle and
+requests one new body. A syntax or preparation failure leaves the successful cache
+available for recovery. Changing the executable or a declared provider input
+invalidates both parse and generation records.
+
+Block mode assigns distinct function identities to repeated identical blocks by
+occurrence within the containing declaration and introducer. Inserting a different
+block between them preserves both destinations. Changing the bytes inside a block
+changes its identity and can rebuild both the caller and companion objects.
+Switching cache modes starts with a cold provider cache.
 
 ## Native object reuse
 
@@ -73,7 +104,7 @@ An executable expression provider can select `"native_units": "site"` in its
 module manifest entry. Each site then has its own generated source and native
 object, keyed by the existing function identity. The protocol's logical
 companion and assigned function names stay the same. The default `"file"`
-groups each host file's generated functions together. Editing one query in a
-host currently invalidates that host's saved syntax and generation requests.
+groups each host file's generated functions together. With the explicit file cache, editing one query invalidates that host's saved syntax
+and generation requests. Block-local reuse works with either native layout.
 Ninja can still reuse unchanged emitted units. The [dev002 comparison](../experiments/query_companions/README.md)
 measures these two effects separately.

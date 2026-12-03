@@ -18,7 +18,7 @@ for count in map(int,sys.argv[2:]):
         work = Path(tmp)
         app = work/'billing'
         app.mkdir()
-        (app/'module.json').write_text(json.dumps({'expression_providers':{'query':{'provider':'trial','native_units':mode}}}))
+        (app/'module.json').write_text(json.dumps({'expression_providers':{'query':{'provider':'trial','native_units':mode,'site_cache':'file'}}}))
         src = app/'main.phs'
         helpers = (fixture/'main.phs').read_text().split('function findInvoices')[0]
         queries = ''.join(f'function read{i}(int $id): App {{ return query {{ ROOT Invoices.{{Id WHERE Id=$id}} }}; }}\n' for i in range(count))
