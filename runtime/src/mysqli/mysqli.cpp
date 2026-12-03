@@ -3,6 +3,7 @@
 #include <mysql.h>
 #include <errmsg.h>
 #include "scpp/mysqli/bind_param.hpp"
+#include "scpp/detail/trivial_append_cursor.hpp"
 #include "scpp/mixed.hpp"
 #include <atomic>
 #include <cerrno>
@@ -538,6 +539,13 @@ static bool execute(mysqli_stmt_state &s, const string &types, const std::vector
         return stmt_fail(s);
     return executed(s);
 }
+static bool discard_statement_result(mysqli_stmt_state &s) {
+    s.result_available = false;
+    // Connector/C 3.4 reports CR_STMT_NO_RESULT when there is nothing to discard.
+    // The 3.3 headers omit its name, even when the binary loads a newer client.
+    constexpr unsigned int no_statement_result = 5025;
+    return !mysql_stmt_free_result(s.native) || mysql_stmt_errno(s.native) == no_statement_result || stmt_fail(s);
+}
 static bool execute_typed_batch(const mysqli_stmt &h, const mysqli_batch &batch, int64 row, bool bulk) {
     auto *n = statement(h);
     if (!n)
@@ -557,12 +565,7 @@ static bool execute_typed_batch(const mysqli_stmt &h, const mysqli_batch &batch,
     bindings.reserve(data->columns.size());
     for (auto &column : data->columns)
         bindings.push_back(column.binding(row, bulk));
-    s.result_available = false;
-    // Connector/C 3.4 reports CR_STMT_NO_RESULT when there is nothing to discard.
-    // The 3.3 headers omit its name, even when the binary loads a newer client.
-    constexpr unsigned int no_statement_result = 5025;
-    if (mysql_stmt_free_result(n) && mysql_stmt_errno(n) != no_statement_result)
-        return stmt_fail(s);
+    if (!discard_statement_result(s)) return false;
     if (bulk && mysql_stmt_attr_set(n, STMT_ATTR_ARRAY_SIZE, &count))
         return stmt_fail(s);
     const bool success = !mysql_stmt_bind_param(n, bindings.data()) && !mysql_stmt_execute(n);
@@ -573,6 +576,57 @@ static bool execute_typed_batch(const mysqli_stmt &h, const mysqli_batch &batch,
     if (bulk && mysql_stmt_attr_set(n, STMT_ATTR_ARRAY_SIZE, &scalar_mode))
         return stmt_fail(s);
     return success && executed(s);
+}
+bool_t execute_id_slice_binds(const mysqli_stmt &h, const vector_int64 &ids, int64 offset, int64 count,
+                              const string &types, const scalar_bind *tail, size_t tail_count) {
+    auto *n = statement(h);
+    if (!n) return false;
+    auto &s = *mysqli_stmt_access::get(h);
+    if (!discard_statement_result(s)) return false;
+
+    const auto size = ids.size();
+    if (offset < 0 || count < 0 || offset > size || count > size - offset) {
+        s.status.fail(1, "ID slice out of range");
+        return false;
+    }
+    const auto total = mysql_stmt_param_count(n);
+    if (static_cast<size_t>(types.size()) != tail_count || tail_count > total ||
+        static_cast<size_t>(count) != total - tail_count) {
+        s.status.fail(1, "bound argument count mismatch");
+        return false;
+    }
+    std::vector<MYSQL_BIND> bindings(total);
+    const auto *data = vector_cursor_access::position_data<int64>(ids);
+    for (int64 i = 0; i < count; ++i) {
+        bindings[i].buffer_type = MYSQL_TYPE_LONGLONG;
+        bindings[i].buffer = const_cast<int64 *>(data + offset + i);
+    }
+    for (size_t i = 0; i < tail_count; ++i) {
+        auto &b = bindings[count + i];
+        const auto &v = tail[i];
+        const char code = types.data()[i];
+        if (std::string_view("idsb").find(code) == std::string_view::npos) {
+            s.status.fail(1, "invalid binding type");
+            return false;
+        }
+        if (v.type == scalar_bind::kind::null_value) b.buffer_type = MYSQL_TYPE_NULL;
+        else if (code == 'i' && v.type == scalar_bind::kind::integer) {
+            b.buffer_type = MYSQL_TYPE_LONGLONG;
+            b.buffer = const_cast<int64 *>(&v.integer);
+        } else if (code == 'd' && v.type == scalar_bind::kind::real) {
+            b.buffer_type = MYSQL_TYPE_DOUBLE;
+            b.buffer = const_cast<double *>(&v.real);
+        } else if ((code == 's' || code == 'b') && v.type == scalar_bind::kind::text) {
+            b.buffer_type = code == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
+            b.buffer = const_cast<char *>(v.text->data());
+            b.buffer_length = v.text->size();
+        } else {
+            s.status.fail(1, "bound argument type mismatch");
+            return false;
+        }
+    }
+    if ((total && mysql_stmt_bind_param(n, bindings.data())) || mysql_stmt_execute(n)) return stmt_fail(s);
+    return executed(s);
 }
 bool_t execute_batch(const mysqli_stmt &h, const mysqli_batch &batch) {
     return execute_typed_batch(h, batch, 0, true);

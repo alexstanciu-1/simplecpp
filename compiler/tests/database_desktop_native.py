@@ -30,6 +30,8 @@ def compile_app(work, module, text, clang, negatives=()):
         expected = artifacts(out)
         if module == 'mysqli':
             units = b'\n'.join(data for path, data in expected.items() if path.suffix == '.cpp')
+            slice_calls = [line for line in units.splitlines() if b'::scpp::mysqli_api::execute_id_slice(' in line]
+            assert slice_calls and all(b', var_ids_' in line for line in slice_calls), 'Expected directly borrowed ID local'
             assert b'::scpp::mysqli_api::bind_param((*(var_select_' in units
             assert b').pin()), scpp::string{"i", 1}, var_id_' in units
         for source, diagnostic in negatives:
@@ -60,6 +62,7 @@ def database(work, clang):
     text = (fixtures/'mysqli_cursor.phs').read_text() + text
     text = (fixtures/'mysqli_typed_cursor.phs').read_text() + text
     text = (fixtures/'mysqli_direct_cursor.phs').read_text() + text
+    text = (fixtures/'mysqli_id_slice.phs').read_text() + text
     start = '$db=new mysqli(); $id=1; $s mysqli_stmt=$db->prepare("SELECT ?"); '
     bind = '$ok=$s->bind_param("i",$id); '
     confined = '$r=$db->prepare("SELECT ?"); $s mysqli_stmt=$r; $id=1; '
@@ -72,6 +75,7 @@ def database(work, clang):
         (start+'$s->bind_param("i",$db->errno); return 0;', 'stable typed slot'),
         (start+bind+'$action=fn(): bool => $s->execute(); return 0;', 'must stay confined'),
         (start+bind+'$s=$db->prepare("SELECT 1"); return 0;', 'must stay confined'),
+        (start+'$ids vector<int> = [1]; $s->execute_id_slice($ids,0,1,"s",$db); return 0;', 'Unsupported scalar argument'),
         (start+bind+'$copy=$s; return 0;', 'without aliases'),
         (start+'$copy=$s; '+bind+'return 0;', 'without aliases'),
         (start+'if(true){$tmp=1;$s->bind_param("i",$tmp);} return 0;', 'may expire'),

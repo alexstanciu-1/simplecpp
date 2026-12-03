@@ -3651,6 +3651,8 @@ CPP;
 					} elseif ($function->exact_arguments) $operand = $function->parameters[$index]->lower_cpp_exact_argument($argument, value_conversion::identity, $operand, $this->inline_adapters);
 					$arguments[] = $index === 0 && $function->overloaded_first
 						? 'static_cast<' . $function->parameters[0]->cpp_type() . '>(' . $operand . ')' : $operand;
+					// A borrowed local names its wrapper. Native code reads its storage after all operands run.
+					if ($function->borrowed_local === $index && self::plain_local_read($argument, true) && $conversion === value_conversion::identity) continue;
 					// A prepared writable reference names stable storage; binding it does not read its value.
 					if (!$function->is_reference($index) && !self::inert_literal_argument(
 						$argument, $function->parameters[$index], $conversion)) {
@@ -4093,6 +4095,7 @@ CPP;
 				return $name . '(' . $tag . $operand . ')';
 			}
 			$direct_arguments[$index] = $operand;
+			if ($runtime && $function->borrowed_local === $index && self::plain_local_read($argument, true) && $conversion === value_conversion::identity) continue;
 			$direct = $direct && $operand_safe && $type->cpp_trivial_value()
 				&& ($conversion === value_conversion::identity) && $by_value;
 			// A prepared reference binds a stable named slot without reading its value.

@@ -46,7 +46,7 @@ function prepareResourceModules(object $publication, array &$plan): void {
         }
         $ops = [];
         foreach (listValue(at($catalog, 'operations')) as $row) {
-            fields($row, ['native','general','php','parameters','result','required','dispatch','method','constructor','property','slot_pack','fresh_owner','retains_receiver','retains_slots','mutable_parameters']);
+            fields($row, ['native','general','php','parameters','result','required','dispatch','method','constructor','property','slot_pack','value_tail','borrowed_local','fresh_owner','retains_receiver','retains_slots','mutable_parameters']);
             $native = textValue(at($row, 'native'));
             requireThat(preg_match('/^[a-z][a-z_0-9]*$/D', $native) === 1 && !isset($ops[$native]), 'Invalid or duplicate module operation');
             $params = listValue(at($row, 'parameters'));
@@ -83,6 +83,11 @@ function prepareResourceModules(object $publication, array &$plan): void {
             $slotPack = $row->slot_pack ?? false;
             requireThat(is_bool($slotPack) && (!$slotPack || ($module === 'mysqli' && $native === 'bind_param'
                 && $params === ['mysqli_stmt','string'] && $result === 'bool_t')), 'Unknown borrowed-slot signature');
+            $borrowedLocal = $row->borrowed_local ?? null;
+            requireThat($borrowedLocal === null || (is_int($borrowedLocal) && $borrowedLocal >= 0
+                && $borrowedLocal < $required && ($mask & (1 << $borrowedLocal))), 'Borrowed local requires a const reference parameter');
+            $valueTail = names($row->value_tail ?? []);
+            foreach ($valueTail as $type) moduleFunctionTypeExport($plan, $type);
             $freshOwner = $row->fresh_owner ?? false;
             $retainsReceiver = $row->retains_receiver ?? true;
             $retainsSlots = listValue($row->retains_slots ?? []);
@@ -112,7 +117,7 @@ function prepareResourceModules(object $publication, array &$plan): void {
             requireThat($surfaces !== [], 'Missing module operation surface');
             $dispatch = $row->dispatch ?? null;
             requireThat($dispatch === null || (is_int($dispatch) && $dispatch >= 0 && $dispatch < $required), 'Invalid module overload index');
-            $ops[$native] = compact('params','result','mutable','mask','header','includes','required','surfaces','dispatch','slotPack','freshOwner','retainsReceiver','retainsSlots');
+            $ops[$native] = compact('params','result','mutable','mask','header','includes','required','surfaces','dispatch','slotPack','valueTail','borrowedLocal','freshOwner','retainsReceiver','retainsSlots');
         }
         $constants = object($catalog->constants ?? (object)[]);
         $declared = $constants;
@@ -164,6 +169,11 @@ function renderResourceModules(array $plan, array &$files): void {
                 $bridge .= includeHeader($op['header']);
                 continue;
             }
+            if ($op['valueTail']) {
+                $files['public/' . $op['header']] = BANNER . template("$module/$native", []);
+                $bridge .= includeHeader($op['header']);
+                continue;
+            }
             $params = [];
             foreach ($op['params'] as $i => $id) {
                 $params[] = match (true) {
@@ -204,6 +214,11 @@ function compilerResourceCases(?array $runtime, array $types): array {
                 if ($op['retainsSlots']) {
                     $accepted = array_map(fn($t) => "type_{$types[$t]}::class => true", $op['retainsSlots']);
                     $member .= ', retained_slot_types: [' . implode(', ', $accepted) . ']';
+                }
+                if ($op['borrowedLocal'] !== null) $member .= ", borrowed_local: {$op['borrowedLocal']}";
+                if ($op['valueTail']) {
+                    $accepted = array_map(fn($t) => "type_{$types[$t]}::class => true", $op['valueTail']);
+                    $member .= ', value_tail_types: [' . implode(', ', $accepted) . ']';
                 }
                 $require = $module === 'boxed_php' ? '' : ", required_module: 'runtime-$module'";
                 $call = "new runtime_function('$name', [" . implode(', ', $args) . "], type_{$types[$op['result']]}::instance(), '::scpp::$namespace::$native', '{$op['header']}', required_parameters: {$op['required']}, const_reference_mask: {$op['mask']}$require$member)";

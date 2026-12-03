@@ -11,7 +11,7 @@ A PHP caller constructs a connection with `new mysqli(host, user, password, data
 | Receiver | Operations | Status |
 | --- | --- | --- |
 | Connection | query, open_typed_cursor, prepare, set_charset, transaction_status, begin_transaction, commit, rollback, close | connect_errno, connect_error, errno (also errno_code), error, insert_id, affected_rows |
-| Statement | bind_param, execute, execute_batch, execute_batch_row, get_result, open_cursor, open_typed_cursor, close | errno (also errno_code), error, insert_id, affected_rows |
+| Statement | bind_param, execute, execute_id_slice, execute_batch, execute_batch_row, get_result, open_cursor, open_typed_cursor, close | errno (also errno_code), error, insert_id, affected_rows |
 | Cursor | next, advance, is_null, get_int, get_float, get_string, close | errno, error |
 | Result | fetch_row, fetch_assoc | num_rows |
 
@@ -20,6 +20,11 @@ A PHP caller constructs a connection with `new mysqli(host, user, password, data
 A query returns a result handle for rows, true for successful execution without rows, or false on failure. Prepare and statement result retrieval return a handle or false. A fetched row is packed or keyed according to the fetch operation. SQL NULL occupies its column in that row. End of input returns a null dynamic value. Materialized result handles retain their rows across later executions or a connection close. Closing a connection invalidates its statements, including aliases.
 
 PHP `bind_param(types, slots...)` retains named caller slots and reads their current values on each execute. The compiler must prove a fresh, confined local statement and stable parameter storage throughout use. The first implementation accepts ordinary synchronous frames and named integer, float, string or mixed slots. A guard observes the prepare result. A checked extraction into an exact statement local gives access to the same owner, with or without a guard. Both handles must stay confined. Publishing either handle, before or after binding, fails preparation. Property arguments, temporaries and shorter-lived slots cannot be retained. The general `db_execute(stmt, types, values)` consumes a packed parameter list for one execution. The type codes are i, d, s and b. The [publication](../runtime/metadata/mysqli_publication.json) gives each general spelling and its typed signature.
+
+PHP `$stmt->execute_id_slice($ids, $offset, $count, $types, ...$values)` runs a prepared statement once. Its first `$count` placeholders receive consecutive entries of a `vector<int>`, starting at the zero-based offset. The remaining placeholders receive one scalar each, in order. The format describes only those scalars (`i` integer, `d` float, `s` string, `b` binary string). A literal null sends SQL NULL for any valid code. Use `""` for an empty scalar tail. A zero-length range is valid through the end position if the statement arity matches.
+
+A local ID vector is borrowed at execution, after the scalar arguments have run. The caller can change or release the vector immediately on return, including before opening a typed cursor. The statement rebinds every placeholder on every successful call. Range, format and count failures return false and set statement diagnostics. The caller can correct the inputs and retry the same statement. A shorter final batch needs SQL with the corresponding number of placeholders.
+
 
 ### Streaming prepared rows
 

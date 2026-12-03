@@ -2618,10 +2618,11 @@ final class Preparation
 				}
 			}
 		}
-		elseif (count($operands) < $runtime->required_parameters || count($operands) > count($runtime->parameters)) {
+		elseif (count($operands) < $runtime->required_parameters || ($runtime->value_tail_types === [] && count($operands) > count($runtime->parameters))) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . $call->name);
 		}
 		$writes = [];
+		$tail_types = [];
 		$conversions = [];
 		$pattern_type = null;
 		$labels = $runtime->php_argument_labels !== [] && $call->source()->flavor === flavor::php ? $runtime->php_argument_labels : [];
@@ -2634,7 +2635,17 @@ final class Preparation
 				$runtime = $callback_group->binding($runtime->callback->signature->inputs[0], $argument, $subject, $pattern_type);
 				$prepared = $argument;
 			}
-			$type = $runtime->parameters[$slot];
+			$tail_input = $slot >= count($runtime->parameters);
+			if ($tail_input) {
+				$this->value($argument);
+				$type = $argument->type_def();
+				if (!isset($runtime->value_tail_types[$type::class])) {
+					throw new diagnostic($argument->source(), $argument->byte_start(), 'Unsupported scalar argument for ' . $call->name);
+				}
+				$tail_types[] = $type;
+			} else {
+				$type = $runtime->parameters[$slot];
+			}
 			$typed = $php && $runtime->php_value_input($slot);
 			$label = $labels === [] ? '' : $call->name . ' argument ' . ($slot + 1) . ' (' . $labels[$slot] . ') ';
 			if ($slot === 0 && $callback_group !== null && $callback_group->pattern_inputs !== []) {
@@ -2651,7 +2662,7 @@ final class Preparation
 					$runtime = $runtime->with_inputs($parameters, $rule_group->rule_header);
 				}
 			}
-			elseif ($argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
+			elseif (!$tail_input && $argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
 				$this->value($argument, destination: $labels === [] || $typed ? $type : null);
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
@@ -2683,6 +2694,7 @@ final class Preparation
 			}
 		}
 		if ($writes !== []) $this->invalidate_references($call, $writes);
+		if ($tail_types !== []) $runtime = $runtime->with_inputs([...$runtime->parameters, ...$tail_types], $runtime->header);
 		$call->settle_runtime($runtime, $conversions);
 		if ($call->receiver !== null && ($runtime->receiver_method || $runtime->free_receiver)
 			&& ($call->suspending_operands || $call->has_runtime_conversions() || $call->has_nonliteral_arguments())) {

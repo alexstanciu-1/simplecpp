@@ -24,6 +24,7 @@
     {"native": "fetch_assoc", "general": ["db_fetch_assoc"], "parameters": ["mysqli_result"], "result": "dynamic", "method": "fetch_assoc"},
     {"native": "fetch_row", "general": ["db_fetch_row"], "parameters": ["mysqli_result"], "result": "dynamic", "method": "fetch_row"},
     {"native": "bind_param", "method": "bind_param", "parameters": ["mysqli_stmt", "string"], "result": "bool_t", "slot_pack": true, "retains_receiver": false, "retains_slots": ["int64","float64","string","mixed"]},
+    {"native": "execute_id_slice", "method": "execute_id_slice", "parameters": ["mysqli_stmt", "vector_int64", "int64", "int64", "string"], "result": "bool_t", "retains_receiver": false, "borrowed_local": 1, "value_tail": ["int64", "float64", "string", "null_t"]},
     {"native": "stmt_execute", "general": ["db_statement_execute"], "parameters": ["mysqli_stmt"], "result": "bool_t", "retains_receiver": false, "method": "execute"},
     {"native": "stmt_open_cursor", "general": ["db_statement_open_cursor"], "parameters": ["mysqli_stmt"], "result": "result_or_false_mysqli_cursor", "method": "open_cursor", "retains_receiver": false},
     {"native": "layout_create", "general": ["db_cursor_layout"], "parameters": ["string"], "result": "mysqli_layout", "constructor": "mysqli_layout"},

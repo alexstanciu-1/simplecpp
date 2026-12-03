@@ -1,0 +1,50 @@
+function slice_threshold(vector<int> &$ids, int &$step): int {
+    $ids[0] = 45;
+    $step += 1;
+    return $step;
+}
+
+function slice_label(int &$step): string {
+    $step *= 10;
+    return "a\0b";
+}
+
+function verify_id_slice(mysqli $db): int {
+    $ids vector<int> = [42,7,19];
+    // All queries put the borrowed IDs in the leading placeholders.
+    $stmt mysqli_stmt = $db->prepare("SELECT seq FROM seq_1_to_50 WHERE seq IN (?,?) AND seq >= ? AND HEX(?) = '610062' ORDER BY seq");
+    $layout = new mysqli_layout("i");
+    if (!$stmt->execute_id_slice($ids,0,2,"ib",1,"a\0b")) { return 180; }
+    $ids[0] = 23;
+    $ids[1] = 11;
+    $rows mysqli_cursor = $stmt->open_typed_cursor($layout);
+    if ($rows->advance() !== 1 || $rows->get_int(0) !== 7 ||
+        $rows->advance() !== 1 || $rows->get_int(0) !== 42 || $rows->advance() !== 0) { return 181; }
+    if ($stmt->execute_id_slice($ids,-1,2,"ib",1,"a\0b") || $stmt->errno === 0 ||
+        $stmt->execute_id_slice($ids,2,2,"ib",1,"a\0b") ||
+        $stmt->execute_id_slice($ids,0,-1,"ib",1,"a\0b") ||
+        $stmt->execute_id_slice($ids,0,1,"ib",1,"a\0b") ||
+        $stmt->execute_id_slice($ids,0,2,"i",1,"a\0b") ||
+        $stmt->execute_id_slice($ids,0,2,"id",1,"a\0b")) { return 182; }
+    if (!$stmt->execute_id_slice($ids,1,2,"ib",15,"a\0b") || $stmt->errno !== 0) { return 183; }
+    $rows = $stmt->open_typed_cursor($layout);
+    if ($rows->advance() !== 1 || $rows->get_int(0) !== 19 || $rows->advance() !== 0) { return 184; }
+    $last mysqli_stmt = $db->prepare("SELECT seq FROM seq_1_to_50 WHERE seq IN (?)");
+    if (!$last->execute_id_slice($ids,2,1,"")) { return 185; }
+    $rows = $last->open_typed_cursor($layout);
+    if ($rows->advance() !== 1 || $rows->get_int(0) !== 19 || $rows->advance() !== 0) { return 186; }
+    $scalars mysqli_stmt = $db->prepare("SELECT ?,?,?,?");
+    if (!$scalars->execute_id_slice($ids,2,1,"dss",1.25,"ok",null)) { return 187; }
+    $rows = $scalars->open_typed_cursor(new mysqli_layout("idss"));
+    if ($rows->advance() !== 1 || $rows->get_int(0) !== 19 || $rows->get_float(1) !== 1.25 ||
+        $rows->get_string(2) !== "ok" || !$rows->is_null(3) || !$rows->close()) { return 188; }
+    if (!$last->execute_id_slice($ids,3,0,"i",23)) { return 191; }
+    $rows = $last->open_typed_cursor($layout);
+    if ($rows->advance() !== 1 || $rows->get_int(0) !== 23 || $rows->advance() !== 0) { return 192; }
+    $step = 0;
+    if (!$stmt->execute_id_slice($ids,0,2,"ib",slice_threshold($ids,$step),slice_label($step)) || $step !== 10) { return 189; }
+    $rows = $stmt->open_typed_cursor($layout);
+    if ($rows->advance() !== 1 || $rows->get_int(0) !== 11 ||
+        $rows->advance() !== 1 || $rows->get_int(0) !== 45 || $rows->advance() !== 0) { return 190; }
+    return 0;
+}

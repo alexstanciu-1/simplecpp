@@ -49,6 +49,8 @@ $typed_check = verify_typed_cursor($db);
 if ($typed_check !== 0) { return $typed_check; }
 $direct_check = verify_direct_cursor($db);
 if ($direct_check !== 0) { return $direct_check; }
+$slice_check = verify_id_slice($db);
+if ($slice_check !== 0) { return $slice_check; }
 $batch_check = verify_batch($db);
 if ($batch_check !== 0) { return $batch_check; }
 if(!$db->set_charset("utf8mb4")){return 2;}
