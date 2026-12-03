@@ -20,7 +20,7 @@ $ok int=io_seek($h,0,origin()); if($ok!==0 || feof($alias)){return 5;}
 if(!fclose($alias) || isset(fopen("missing","rb"))){return 6;}
 return 0;
 '''
-def prove(module, source, disabled_call, helper='', failures=()):
+def prove(module, source, disabled_call, helper='', failures=(), runner=None):
     with tempfile.TemporaryDirectory(prefix=module+'-source-') as directory:
         work = Path(directory)
         app, out = work/'app', work/'out'
@@ -48,7 +48,8 @@ def prove(module, source, disabled_call, helper='', failures=()):
                 subprocess.run([sys.argv[1], '-std=c++23', '-stdlib=libc++', '-I', root/'runtime/generated/public',
                                 *(out/u for u in current['translation_units']), *current['link_inputs'], '-o', work/'run'], check=True)
             link()
-            subprocess.run([work/'run'], cwd=work, check=True, timeout=30)
+            if runner: runner(work)
+            else: subprocess.run([work/'run'], cwd=work, check=True, timeout=30)
             for invalid_source, diagnostic in failures:
                 main.write_text(invalid_source)
                 result = invoke(proc)
@@ -78,6 +79,23 @@ def prove(module, source, disabled_call, helper='', failures=()):
         finally:
             proc.stdin.close()
             proc.wait()
+
+if sys.argv[2] == 'streams':
+    def exchange(work):
+        import selectors
+        with subprocess.Popen([work/'run'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+            try:
+                with selectors.DefaultSelector() as ready:
+                    ready.register(p.stdout, selectors.EVENT_READ)
+                    for line in [b'first\n', b'second\x00line\n']:
+                        p.stdin.write(line)
+                        p.stdin.flush()
+                        assert ready.select(3) and p.stdout.readline() == line
+                p.stdin.close()
+                assert p.wait(timeout=3) == 0 and p.stdout.read() == b'done\n' and p.stderr.read() == b'read complete\n'
+            finally:
+                if p.poll() is None: p.kill()
+    prove('io',(root/'compiler/tests/fixtures/resource_modules/standard_streams.phs').read_text(),'fopen("a","r")',runner=exchange)
 
 if sys.argv[2] == 'io':
     prove('io', io, 'fopen("a","r")', 'int origin(){return SEEK_SET;}', [

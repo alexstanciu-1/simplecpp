@@ -31,6 +31,9 @@ final class compilation_session
 	public ?compilation_session $previous = null;
 	/** @var array<string,ast_file_node> Compiler-owned virtual companion sources. */
 	public array $companions = [];
+	/** Published generator directory and its target at discovery time. */
+	public ?string $generated_directory = null;
+	public ?string $generated_target = null;
 	/**
 	 * Null until the entire frontend generation has completed successfully.
 	 * Native shared-owning; live across frontend generations.

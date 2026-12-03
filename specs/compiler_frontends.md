@@ -686,3 +686,25 @@ data lookup. Inherited storage belongs to the selected declaration. On a write,
 the qualifier finishes before RHS evaluation and conversion. On a constant read,
 the qualifier still runs before the constant value is used. Such reads are runtime
 expressions and cannot supply constant-only defaults or value-match labels.
+
+## Build-tool diagnostics and selector catalogs
+
+Pass `--diagnostics=json` as the final flag to `project`, `build`, or a
+single-file inspection command to obtain a JSON object with a `diagnostics`
+list on stderr on compiler failure. Each error supplies `path`, `start`,
+`end`, `severity` and `message`. Source spans are zero-based, half-open byte
+offsets in the original bytes, preserving UTF-8 and CRLF. Project sources use
+their logical module-qualified names. A point diagnostic has equal endpoints.
+Host failures without a source location have null path and offsets. A generated
+field-access error identifies the written member token. Consumers apply their
+own source maps. Native toolchain stderr has its existing format.
+
+`php compiler/main.php selector-tree one.phs two.phs ...` returns a version 1
+JSON object on stdout. Each file contains one `return Type::{...};` selector.
+The `files` list follows argument order. Each record supplies its path, tree
+and diagnostics. An invalid file has a null tree and makes the command exit 1
+after processing the remaining files. Each tree contains the root type name,
+the selector's byte span and a `nodes` array in written order. Every occurrence
+has its token spelling (including `*` and `**`), byte span, and integer
+`parent` index into that array. Top-level fields use -1. This syntax API
+preserves repeated occurrences and leaves wildcard expansion to model preparation.

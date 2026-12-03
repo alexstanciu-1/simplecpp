@@ -196,3 +196,45 @@ against fresh emitted artifacts. Production metadata and generated types remain 
 Only the selected application entry may contain top-level executable statements. Other sources contribute declarations to the same program. An explicit entry must resolve in the selected source set on each build, including after deletion. Without an explicit entry, discovery requires exactly one root-level main. Logical source identity uses the module and its relative source path.
 
 The [native build host](native_build.md) consumes the published bundle and dependency link inputs. Build dependency artifacts separately.
+
+## Pre-discovery source generator
+
+An application may name one installed generator in its manifest. The build host
+maps the executable ID to an absolute executable path through the JSON object
+in `SCPP_SOURCE_GENERATORS`, for example `{"openm3.models":"/opt/openm3/modelgen"}`.
+
+```json
+{
+  "generator": {
+    "executable": "openm3.models",
+    "inputs": ["models/*.model"],
+    "output_dir": "generated",
+    "outputs": ["*.js", "metadata.json"]
+  },
+  "expression_providers": {
+    "query": {"provider": "openm3.query", "inputs": ["generated/metadata.json"]}
+  }
+}
+```
+
+The compiler calls the executable directly with two arguments. The first is a
+JSON file containing the sorted list of matched module-relative input paths.
+The second is an empty staging directory. The working directory is the module
+root. Write all generated files beneath the staging directory and return zero
+on success. Input and output patterns use ordinary filesystem globs. A literal
+path must exist. A wildcard may match zero files. Output paths are relative to
+the staging directory.
+
+The compiler fingerprints the executable, configuration, input names and bytes,
+then publishes the complete output directory before collecting sources and
+provider inputs. Declared outputs with source extensions join the application,
+including applications with explicit source lists. Removing a model removes
+its source when the generator omits that file from the new generation.
+Unchanged builds reuse the published tree. Missing or edited published files
+trigger regeneration. Failed execution or missing required outputs preserve
+the previous tree and stop the build.
+
+The output directory must be a dedicated top-level name. The compiler atomically
+switches its symlink to a complete snapshot under `.scpp-generations/`. Old
+snapshots remain available to concurrent readers. To clear this build cache
+between builds, remove the generated symlink and its cache directory together.

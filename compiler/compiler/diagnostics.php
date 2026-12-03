@@ -8,19 +8,30 @@ final class diagnostic extends \RuntimeException
 {
 	/** Native shared-owning; diagnostic retains source bytes. */
 	public readonly source_file $source;
+	public readonly string $message_text;
 	/** Byte position including EOF. */
 	public readonly int $offset /** uint32 */;
 
 	/** $offset: byte position including EOF. */
 	public function __construct(source_file $source, int $offset /** uint32 */,
-		string $message)
+		string $message, public readonly ?int $span_start = null, public readonly ?int $span_end = null)
 	{
 		$this->source = $source;
+		$this->message_text = $message;
 		$this->offset = $offset;
 
 		$location = $source->location($offset);
 		parent::__construct($source->path . ':' . $location['line'] . ':' . $location['column'] . ': ' . $message);
 	}
+
+	/** Preserve point diagnostics when a producer has only an insertion or error anchor. @return array<string,mixed> */
+	public function structured(): array
+	{
+		return ['path' => $this->source->logical_path ?? $this->source->path,
+			'start' => $this->span_start ?? $this->offset, 'end' => $this->span_end ?? $this->offset,
+			'severity' => 'error', 'message' => $this->message_text];
+	}
+
 }
 
 /**

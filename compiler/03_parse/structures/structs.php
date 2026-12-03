@@ -318,6 +318,16 @@ class ast_field_expression extends ast_expression
 		$this->key_write_root = null;
 	}
 
+	/** Anchor an unknown member at its written identifier; synthetic projections retain their source point. */
+	public function unknown_field(type_definition $type): diagnostic
+	{
+		$tokens = $this->lexical_root()->tokens;
+		$index = $this->end - 1;
+		$written = $tokens->text_at($index) === $this->field;
+		return new diagnostic($this->source(), $this->byte_start(), 'Unknown field ' . $type->name . '.' . $this->field,
+			$written ? $tokens->tokens[$index]->offset : null, $written ? $this->byte_end() : null);
+	}
+
 	public function is_dynamic_key(): bool
 	{
 		return $this->receiver->type_def() instanceof type_dynamic;

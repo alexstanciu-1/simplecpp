@@ -20,7 +20,13 @@ final class Compiler_Cli
 			fwrite(\STDOUT, self::usage());
 			return 0;
 		}
-		$command = $arguments[1];
+		$structured = end($arguments) === '--diagnostics=json';
+		if ($structured) array_pop($arguments);
+		$command = $arguments[1] ?? '';
+		if ($command === 'selector-tree') {
+			require_once __DIR__ . '/selector.php';
+			return Selector_Command::trees(array_slice($arguments,2));
+		}
 		if (in_array($command, ['program', 'project', 'build', 'selector-writer', 'reflection'], true))
 		{
 			try {
@@ -35,7 +41,7 @@ final class Compiler_Cli
 				};
 			}
 			catch (\RuntimeException $error) {
-				fwrite(\STDERR, $error->getMessage() . "\n");
+				self::report_failure($error, $structured);
 				return 1;
 			}
 		}
@@ -51,7 +57,7 @@ final class Compiler_Cli
 				return 0;
 			}
 			catch (\RuntimeException $error) {
-				fwrite(\STDERR, $error->getMessage() . "\n");
+				self::report_failure($error, $structured);
 				return 1;
 			}
 		}
@@ -98,16 +104,31 @@ final class Compiler_Cli
 			return 0;
 		}
 		catch (\RuntimeException $error) {
-			fwrite(\STDERR, $error->getMessage() . "\n");
+			self::report_failure($error, $structured);
 			return 1;
 		}
+	}
+
+	/** Keep human-readable diagnostics by default and serialize each collected error separately on request. */
+	private static function report_failure(\RuntimeException $error, bool $structured): void
+	{
+		if (!$structured) {
+			fwrite(\STDERR, $error->getMessage() . "\n");
+			return;
+		}
+		$items = $error instanceof diagnostic_group ? $error->diagnostics : [$error];
+		$records = array_map(static fn($item): array => $item instanceof diagnostic ? $item->structured()
+			: ['path'=>null, 'start'=>null, 'end'=>null, 'severity'=>'error', 'message'=>$item->getMessage()], $items);
+		fwrite(\STDERR, json_encode(['diagnostics'=>$records], \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
 	}
 
 	/** Provide the command synopsis used by help and usage-error responses. */
 	private static function usage(): string
 	{
-		return "Usage: php main.php <tokens|parse|collect> <cpp|php|js|py> <file>\n"
+		return "Append --diagnostics=json for structured compiler errors on stderr.\n"
+			. "Usage: php main.php <tokens|parse|collect> <cpp|php|js|py> <file>\n"
 			. "       php main.php reflection <flavor|project> <model|module> <facts.json> [module [group] [--require-one=attribute.name]]\n"
+			. "       php main.php selector-tree <selection.phs> [...]\n"
 			. "       php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n"
 			. "       php main.php frontend <app-dir> [status|stop]\n"
 			. "       php main.php prepare <flavor> <file> <native-facts.json>\n"

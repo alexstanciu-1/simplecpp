@@ -53,12 +53,14 @@ final class Expression_Providers
 				|| flavor::php->word_kind($name) !== token_kind::identifier || flavor::js->word_kind($name) !== token_kind::identifier) {
 				throw new \RuntimeException("Invalid expression introducer: $name");
 			}
-			if (!$entry instanceof \stdClass || array_diff(array_keys(get_object_vars($entry)), ['provider','inputs'])
+			if (!$entry instanceof \stdClass || array_diff(array_keys(get_object_vars($entry)), ['provider','inputs','native_units'])
 				|| !is_string($entry->provider ?? null) || !is_array($entry->inputs ?? []) || !array_is_list($entry->inputs ?? [])) {
 				throw new \RuntimeException("Expected provider ID and optional input list for $name");
 			}
 			$installation = $installed[$entry->provider] ?? null;
 			$pipe = $installation instanceof \stdClass;
+			$units = $entry->native_units ?? 'file';
+			if (!in_array($units,['file','site'],true) || !$pipe && $units === 'site') throw new \RuntimeException("Invalid companion native_units for $name");
 			$script = $pipe ? ($installation->executable ?? null) : $installation;
 			if (!is_string($script) || !str_starts_with($script,'/') || !is_file($script)) throw new \RuntimeException("Expression provider is not installed: $entry->provider");
 			$selected[$name] = realpath($script);
@@ -71,7 +73,7 @@ final class Expression_Providers
 			}
 			$inputs += $dependencies;
 			$identity = hash('sha256',serialize([1,$root,$name,$entry->provider,$dependencies]));
-			$provider = $pipe ? new Pipe_Provider($script,$entry->provider,$root,$identity) : require $script;
+			$provider = $pipe ? new Pipe_Provider($script,$entry->provider,$root,$identity,$units === 'site') : require $script;
 			if (!$provider instanceof expression_provider) throw new \RuntimeException("Expected an expression_provider for $name");
 			$providers[$name] = $provider;
 		}

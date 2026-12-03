@@ -10,8 +10,8 @@ namespace scpp::detail {
 struct file_stream_state {
     std::atomic<size_t> references{1};
     FILE* file{};
-    bool readable{}, writable{};
-    ~file_stream_state() { if (file) std::fclose(file); }
+    bool readable{}, writable{}, borrowed{};
+    ~file_stream_state() { if (file && !borrowed) std::fclose(file); }
 };
 }
 
@@ -21,6 +21,20 @@ static detail::file_stream_state& state(const file_stream& stream) {
     if (!s || !s->file) throw ValueError("stream is closed");
     return *s;
 }
+
+static file_stream standard_stream(FILE* file, bool readable) {
+    auto* s = new detail::file_stream_state;
+    auto handle = detail::file_stream_access::adopt(s);
+    s->file = file;
+    s->borrowed = true;
+    s->readable = readable;
+    s->writable = !readable;
+    return handle;
+}
+file_stream standard_input() { return standard_stream(stdin, true); }
+file_stream standard_output() { return standard_stream(stdout, false); }
+file_stream standard_error() { return standard_stream(stderr, false); }
+bool_t error(const file_stream& stream) { return std::ferror(state(stream).file) != 0; }
 
 result_or_false_file_stream open(const string& path, const string& mode) {
     std::string m(mode.data(), mode.size()), p(path.data(), path.size());
@@ -145,6 +159,9 @@ result_or_false_string read_line(const file_stream& stream, int64 width) {
 bool_t rewind(const file_stream& stream) { return seek(stream, 0).has_value(); }
 bool_t flush(const file_stream& stream) { return std::fflush(state(stream).file) == 0; }
 bool_t eof(const file_stream& stream) { return std::feof(state(stream).file) != 0; }
-bool_t close(const file_stream& stream) { return std::fclose(std::exchange(state(stream).file, nullptr)) == 0; }
+bool_t close(const file_stream& stream) { auto& s = state(stream);
+    auto* file = std::exchange(s.file, nullptr);
+    if (s.borrowed) return !s.writable || std::fflush(file) == 0;
+    return std::fclose(file) == 0; }
 }
 #include "io_values.hpp"

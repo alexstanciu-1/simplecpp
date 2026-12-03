@@ -124,3 +124,18 @@ host shell and captures stdout byte for byte. Stderr is inherited. An empty
 command or an embedded NUL raises an Exception before execution. Failure to
 open, read or close the pipe returns false. A successfully collected stream
 can be empty, and a nonzero child exit status preserves the captured output.
+
+### Standard streams
+
+The general I/O API exposes `io_stdin()`, `io_stdout()` and `io_stderr()` as
+ordinary `file_stream` handles backed by the C runtime standard streams.
+Each call creates a wrapper. Aliases of the wrapper share its closed status.
+Closing a writable standard-stream wrapper flushes it. Closing or dropping a
+wrapper leaves the process stream available to other wrappers and host code.
+
+Check the byte count from `fwrite` for short writes and the boolean from
+`fflush` before waiting for another request. A failed line read returns false;
+`feof` reports EOF and `io_error(stream)` reports the C stream error indicator.
+A partial final line is delivered before EOF. A byte read returns an empty
+string at EOF, or false on an error before any bytes are read. OS stream and
+signal policies, including the host's broken-pipe policy, apply.

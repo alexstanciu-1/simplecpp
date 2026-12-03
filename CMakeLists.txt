@@ -791,7 +791,11 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_http_build_query.py ${CMAKE_CXX_COMPILER})
   add_test(NAME compiler_php_parse_str_native COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_parse_str_native.py ${CMAKE_CXX_COMPILER})
+  add_test(NAME compiler_project_generator COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/project_generator.py ${native_facts})
   if(SCPP_ENABLE_IO)
+    add_test(NAME compiler_standard_streams COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resource_modules_native.py ${CMAKE_CXX_COMPILER} streams)
     add_test(NAME compiler_php_csv_native COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_csv_native.py ${CMAKE_CXX_COMPILER})
   endif()

@@ -1962,7 +1962,7 @@ final class Preparation
 			if ($type instanceof shared_record_type_definition) $type = $type->payload;
 			if ($type instanceof runtime_field_type) {
 				$field = $type->runtime_field($syntax->field);
-				if ($field === null || ($type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unknown field ' . $type->name . '.' . $syntax->field);
+				if ($field === null || ($type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php)) throw $syntax->unknown_field($type);
 				$syntax->settle_field($field);
 				return;
 			}
@@ -1976,7 +1976,7 @@ final class Preparation
 			}
 			$field = $type->field($syntax->field);
 			if ($field === null) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unknown field ' . $type->name . '.' . $syntax->field);
+				throw $syntax->unknown_field($type);
 			}
 			if ($field->is_private && $this->owner->parent->parent !== $field->parent) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Cannot access private field ' . $type->name . '::' . $syntax->field);

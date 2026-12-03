@@ -1,0 +1,19 @@
+$in = io_stdin();
+$out = io_stdout();
+$err = io_stderr();
+while (true) {
+    $request = fgets($in);
+    if ($request === false) {
+        if (!feof($in) || io_error($in)) { return 1; }
+        break;
+    }
+    $line string = $request;
+    $written int = fwrite($out,$line);
+    if ($written !== strlen($line) || !fflush($out)) { return 2; }
+}
+if (!fclose($out)) { return 3; }
+$again = io_stdout();
+$n int = fwrite($again,"done\n");
+$d int = fwrite($err,"read complete\n");
+if ($n !== 5 || $d !== 14 || !fflush($err) || !fflush($again)) { return 4; }
+return 0;

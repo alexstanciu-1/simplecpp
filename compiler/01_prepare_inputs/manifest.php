@@ -49,7 +49,18 @@ final class Module_Loader
 			}
 		}
 		$definition = &$this->definitions[$entry];
+		$generated = [];
+		$published_target = null;
+		if (property_exists($this->documents[$manifest], 'generator')) {
+			require_once __DIR__ . '/source_generator.php';
+			$generated = Source_Generator::run($definition['root'], $this->documents[$manifest]->generator, $published_target);
+		}
 		$definition['sources'] = $this->sources($definition['root'], $definition['type'], $this->documents[$manifest]);
+		foreach ($generated as $file) {
+			$flavor = $this->source_flavor($file, $definition['type']);
+			if ($flavor !== null) $definition['sources'][$file] ??= $flavor;
+		}
+		ksort($definition['sources'], \SORT_STRING);
 		if (!isset($definition['entry']))
 		{
 			$matches = array_filter(array_keys($definition['sources']),
@@ -71,6 +82,10 @@ final class Module_Loader
 		if (!is_bool($reflection)) throw new \RuntimeException('reflection must be a boolean');
 		$session = Program_Loader::modules($this->definitions, $entry, true, array_keys($this->definitions),
 			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection);
+		if (isset($app->generator)) {
+			$session->generated_directory = $definition['root'] . '/' . $app->generator->output_dir;
+			$session->generated_target = $published_target;
+		}
 		if (property_exists($app, 'expression_providers')) {
 			if (!$app->expression_providers instanceof \stdClass) throw new \RuntimeException('expression_providers must be an object');
 			$session->entry->expressions = new Expression_Providers($app->expression_providers, $session->entry);
@@ -162,7 +177,7 @@ final class Module_Loader
 			throw new \RuntimeException('Invalid module JSON: ' . $path . ': ' . $error->getMessage());
 		}
 		$document = $this->fields($document,
-			['name', 'type', 'entry', 'sources', 'dependencies', 'modules', 'defaults', 'artifacts', 'cpp_namespace', 'async_task_methods', 'general_api', 'reflection', 'expression_providers'], $path);
+			['name', 'type', 'entry', 'sources', 'dependencies', 'modules', 'defaults', 'artifacts', 'cpp_namespace', 'async_task_methods', 'general_api', 'reflection', 'expression_providers', 'generator'], $path);
 		$root = dirname($path);
 		$name = property_exists($document, 'name') ? $document->name : basename($root);
 		$type = property_exists($document, 'type') ? $document->type : 'default';

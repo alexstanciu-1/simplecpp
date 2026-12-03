@@ -10,6 +10,46 @@ require_once __DIR__ . '/../05_backend/cpp/selector_writer.php';
 /** Build a native selector catalog against the target used to compile its model. */
 final class Selector_Command
 {
+	/** Return a versioned syntax tree for each catalog file, preserving occurrences and byte spans. @param list<string> $paths */
+	public static function trees(array $paths): int
+	{
+		if ($paths === []) {
+			fwrite(\STDERR, "Expected selector files\n");
+			return 2;
+		}
+		$frontend = new Source_Frontend();
+		$files = [];
+		$status = 0;
+		foreach ($paths as $path) {
+			$row = ['path'=>$path, 'tree'=>null, 'diagnostics'=>[]];
+			try {
+				$file = $frontend->parse_file($path, flavor::php);
+				if ($file->diagnostics !== []) throw new diagnostic_group($file->diagnostics);
+				$statements = $file->main()?->body()->statements ?? [];
+				$expr = count($statements) === 1 && $statements[0] instanceof ast_return_statement ? $statements[0]->value : null;
+				if (!$expr instanceof ast_field_selector || count($file->declaration_nodes) > 1) {
+					throw new diagnostic($file->tokens->source, 0, 'Expected return Type::{fields};');
+				}
+				$nodes = [];
+				foreach ($expr->fields as [$index,$parent]) {
+					$token = $file->tokens->tokens[$index];
+					$nodes[] = ['name'=>$file->tokens->text_at($index), 'parent'=>$parent,
+						'start'=>$token->offset, 'end'=>$token->offset + $token->length];
+				}
+				$row['tree'] = ['root'=>$expr->name, 'start'=>$expr->byte_start(), 'end'=>$expr->byte_end(), 'nodes'=>$nodes];
+			} catch (\RuntimeException $error) {
+				$status = 1;
+				foreach ($error instanceof diagnostic_group ? $error->diagnostics : [$error] as $item) {
+					$row['diagnostics'][] = $item instanceof diagnostic ? $item->structured()
+						: ['path'=>$path, 'start'=>null, 'end'=>null, 'severity'=>'error', 'message'=>$item->getMessage()];
+				}
+			}
+			$files[] = $row;
+		}
+		fwrite(\STDOUT, json_encode(['version'=>1,'files'=>$files], \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
+		return $status;
+	}
+
 	/** Publish only after all catalog entries pass preparation.
 	 * @param string[] $args
 	 */

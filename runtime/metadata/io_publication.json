@@ -1,6 +1,10 @@
 {
   "types": {"file_stream": {"carriers": ["result_or_false"]}},
   "operations": [
+    {"native": "standard_input", "general": ["io_stdin"], "parameters": [], "result": "file_stream"},
+    {"native": "standard_output", "general": ["io_stdout"], "parameters": [], "result": "file_stream"},
+    {"native": "standard_error", "general": ["io_stderr"], "parameters": [], "result": "file_stream"},
+    {"native": "error", "general": ["io_error"], "parameters": ["file_stream"], "result": "bool_t"},
     {"native": "open", "general": ["io_open"], "php": ["fopen"], "parameters": ["string", "string"], "result": "result_or_false_file_stream"},
     {"native": "tell", "general": ["io_tell"], "php": ["ftell"], "parameters": ["file_stream"], "result": "result_or_false_int64"},
     {"native": "write", "general": ["io_write"], "php": ["fwrite", "fputs"], "parameters": ["file_stream", "string"], "result": "result_or_false_int64"},

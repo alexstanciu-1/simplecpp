@@ -29,6 +29,12 @@ final class Project_Changes
 				$dependency_roots[$module->root] = true;
 			}
 		}
+		if ($session->generated_directory !== null) {
+			clearstatcache(true);
+			if (readlink($session->generated_directory) !== $session->generated_target) throw new \RuntimeException('Generator output changed during compilation; retry');
+			$dependency_roots[realpath($session->generated_directory)] = true;
+			$dependency_roots[$session->entry->root . '/.scpp-generations'] = true;
+		}
 		foreach ($session->modules as $name => $module)
 		{
 			if ($excluded === $module->root) {
@@ -54,6 +60,7 @@ final class Project_Changes
 				self::file($module->manifest, $files);
 			}
 		}
+		if ($session->generated_target !== null) $modules[$session->entry->name]['generated_target'] = $session->generated_target;
 		if ($session->entry->expressions !== null) {
 			foreach ($session->entry->expressions->inputs as $path => $digest) {
 				if (self::digest($path) !== $digest) throw new \RuntimeException('Expression provider changed during compilation; retry');

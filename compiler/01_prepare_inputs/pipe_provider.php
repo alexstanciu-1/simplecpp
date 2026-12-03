@@ -32,7 +32,7 @@ final class Pipe_Provider implements expression_provider
 	public bool $collecting = false;
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly string $executable, private readonly string $provider_id, private readonly string $module_root, public readonly string $identity)
+	public function __construct(private readonly string $executable, private readonly string $provider_id, private readonly string $module_root, public readonly string $identity, private readonly bool $site_units = false)
 	{
 	}
 
@@ -245,7 +245,10 @@ final class Pipe_Provider implements expression_provider
 			$this->files[$request['source']]['sites'][$name] = ['digest'=>$digest,'code'=>$signature . " {\n" . $body . "\n}\n"];
 		}
 		foreach ($this->files as $key => $file) {
-			foreach ($file['sites'] as $name => $record) $companions[$key . '#generated.phs'][$name] = $record['code'];
+			foreach ($file['sites'] as $name => $record) {
+				$unit = $this->site_units ? "$key#$name.phs" : $key . '#generated.phs';
+				$companions[$unit][$name] = $record['code'];
+			}
 		}
 	}
 

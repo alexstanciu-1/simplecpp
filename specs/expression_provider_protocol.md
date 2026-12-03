@@ -66,3 +66,14 @@ An unchanged disk build can reuse the complete bundle without starting the provi
 The disk compiler publishes handle-free records atomically with the successful bundle. The resident compiler retains records from its last successful publication. Failed candidates do not replace those records. Host discovery and ordinary checking of the companion still run on changed disk builds. During typed discovery the compiler publishes each assigned function signature as soon as its capture types are known. Later expressions can use its result in that pass. After discovery finishes, the compiler sends each executable provider its queued `generate` frames, reading ordered replies concurrently with writing further frames. Each site keeps its own request ID, source and diagnostics. A provider can continue reading one line and immediately writing one reply. Ordinary preparation checks the authored files and the assembled companion sources together. The retained frontend reuses unchanged companion ASTs. Identical emitted text keeps its artifact timestamp. Withdrawing the last site in a source withdraws its companion from the published bundle.
 
 The [emulator](../compiler/examples/query_companion/emulator.py) and [native regression](../compiler/tests/query_companion.py) exercise the provider side and compiler side independently of an OpenM3 installation.
+
+## Native object reuse
+
+An executable expression provider can select `"native_units": "site"` in its
+module manifest entry. Each site then has its own generated source and native
+object, keyed by the existing function identity. The protocol's logical
+companion and assigned function names stay the same. The default `"file"`
+groups each host file's generated functions together. Editing one query in a
+host currently invalidates that host's saved syntax and generation requests.
+Ninja can still reuse unchanged emitted units. The [dev002 comparison](../experiments/query_companions/README.md)
+measures these two effects separately.
