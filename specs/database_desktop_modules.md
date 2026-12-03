@@ -10,7 +10,7 @@ A PHP caller constructs a connection with `new mysqli(host, user, password, data
 
 | Receiver | Operations | Status |
 | --- | --- | --- |
-| Connection | query, prepare, set_charset, transaction_status, begin_transaction, commit, rollback, close | connect_errno, connect_error, errno (also errno_code), error, insert_id, affected_rows |
+| Connection | query, open_typed_cursor, prepare, set_charset, transaction_status, begin_transaction, commit, rollback, close | connect_errno, connect_error, errno (also errno_code), error, insert_id, affected_rows |
 | Statement | bind_param, execute, execute_batch, execute_batch_row, get_result, open_cursor, open_typed_cursor, close | errno (also errno_code), error, insert_id, affected_rows |
 | Cursor | next, advance, is_null, get_int, get_float, get_string, close | errno, error |
 | Result | fetch_row, fetch_assoc | num_rows |
@@ -67,6 +67,24 @@ while (true) {
 ```
 
 Each cursor owns its buffers. A successful `advance()` publishes a complete current row without constructing a packed dynamic value. It recovers long columns before returning success. A conversion truncation on a numeric slot fails the read. An all-NULL row succeeds. Use zero-based indices and check `is_null` before reading a nullable slot. The getters reject a wrong kind, NULL, an out-of-range index, or a cursor outside a row. Returned strings own their bytes across subsequent fetches and close. EOF, failure, explicit close and exception cleanup follow the streaming contract above. [Typed cursor regression](../compiler/tests/fixtures/resource_modules/mysqli_typed_cursor.phs)
+
+### Direct typed SELECTs
+
+Use `$db->open_typed_cursor($sql, $layout)` (general spelling
+`db_open_typed_cursor`) to execute a direct SQL query and stream its result.
+For example, `$db->open_typed_cursor("SELECT id, label FROM items WHERE id IN (7,19)", new mysqli_layout("is"))`
+returns a cursor or false. Opening sends the SQL as supplied. A query error, a
+response without a result set, or a projection width mismatch returns false and
+sets the connection diagnostic.
+
+The cursor uses the same slot getters and row/EOF/error outcomes as a prepared
+typed cursor. It reads one text-protocol row per advance. Integer and floating
+slots validate the complete cell before publishing the row. String slots use the
+server's byte length and return owned strings, including embedded NULs. The
+connection is reserved while the result is active. EOF, explicit close and
+destruction of the last cursor handle release unread results on that connection.
+A read or cleanup error remains observable on the cursor and the connection.
+[Direct SELECT regression](../compiler/tests/fixtures/resource_modules/mysqli_direct_cursor.phs)
 
 ### Connector/C typed parameter batches
 

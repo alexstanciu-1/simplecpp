@@ -13,6 +13,7 @@
     {"native": "connect", "general": ["db_connect"], "parameters": ["string", "string", "string", "string", "int64", "string"], "result": "result_mysqli", "required": 0},
     {"native": "php_connect", "parameters": ["string", "string", "string", "string", "int64", "string"], "result": "mysqli", "required": 0, "constructor": "mysqli"},
     {"native": "query", "general": ["db_query"], "parameters": ["mysqli", "string"], "result": "result_or_bool_mysqli_result", "method": "query"},
+    {"native": "open_typed_cursor", "general": ["db_open_typed_cursor"], "parameters": ["mysqli", "string", "mysqli_layout"], "result": "result_or_false_mysqli_cursor", "method": "open_typed_cursor", "retains_receiver": false},
     {"native": "prepare", "general": ["db_prepare"], "parameters": ["mysqli", "string"], "result": "result_or_false_mysqli_stmt", "method": "prepare", "fresh_owner": true},
     {"native": "close", "general": ["db_close"], "parameters": ["mysqli"], "result": "void", "method": "close"},
     {"native": "set_charset", "general": ["db_set_charset"], "parameters": ["mysqli", "string"], "result": "bool_t", "method": "set_charset"},

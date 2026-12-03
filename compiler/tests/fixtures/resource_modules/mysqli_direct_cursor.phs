@@ -1,0 +1,45 @@
+function verify_direct_cursor(mysqli $db): int {
+    $layout = new mysqli_layout("isd");
+    $sql = "SELECT seq,CASE seq WHEN 1 THEN NULL WHEN 3 THEN CONCAT(REPEAT('x',4096),CHAR(0),'Z') ELSE '' END,CASE seq WHEN 1 THEN NULL WHEN 3 THEN 1.25 ELSE 0 END FROM seq_1_to_5 WHERE seq IN (1,3,5) ORDER BY seq";
+    $other = "SELECT seq FROM seq_1_to_5 WHERE seq NOT IN (1,3,5) ORDER BY seq";
+    $ints = new mysqli_layout("i");
+    $c mysqli_cursor = $db->open_typed_cursor($sql,$layout);
+    if ($c->advance() !== 1 || $c->get_int(0) !== 1 || !$c->is_null(1) || !$c->is_null(2)) { return 121; }
+    if ($db->query("SELECT 1") !== false || $db->errno === 0) { return 122; }
+    if ($c->advance() !== 1 || $c->get_int(0) !== 3 || $c->get_float(2) !== 1.25) { return 123; }
+    $saved = $c->get_string(1);
+    if ($c->advance() !== 1 || $c->get_int(0) !== 5 || $c->is_null(1) || $c->get_string(1) !== "" || $c->get_float(2) !== 0.0) { return 124; }
+    if ($c->advance() !== 0 || $c->errno !== 0 || !$c->close() || $saved !== str_repeat("x",4096)."\0Z") { return 125; }
+
+    for ($pass=0; $pass<2; $pass++) {
+        if ($pass === 0) {
+            $c = $db->open_typed_cursor($sql,$layout);
+            if ($c->advance() !== 1 || !$c->close() || !$c->close()) { return 126; }
+        } else {
+            try { typed_consumer($db->open_typed_cursor($sql,$layout)); return 127; }
+            catch (Exception $e) { if ($e->get_message() !== "stop reading") { return 128; } }
+        }
+        $c = $db->open_typed_cursor($other,$ints);
+        if ($c->advance() !== 1 || $c->get_int(0) !== 2 || $c->advance() !== 1 || $c->get_int(0) !== 4 || $c->advance() !== 0) { return 129; }
+    }
+    if ($db->open_typed_cursor($sql,$ints) !== false || $db->errno === 0) { return 130; }
+    if ($db->open_typed_cursor("SELECT missing_direct_column",$ints) !== false || $db->errno === 0) { return 131; }
+    $c = $db->open_typed_cursor("SELECT NULL WHERE FALSE",$ints);
+    if ($c->advance() !== 0 || $c->advance() !== 0 || $c->errno !== 0) { return 132; }
+    $c = $db->open_typed_cursor("SELECT NULL",$ints);
+    if ($c->advance() !== 1 || !$c->is_null(0) || $c->advance() !== 0) { return 133; }
+    $c = $db->open_typed_cursor("SELECT CAST(18446744073709551615 AS UNSIGNED)",$ints);
+    if ($c->advance() !== -1 || $c->errno !== 1264 || $c->close()) { return 134; }
+    $c = $db->open_typed_cursor("SELECT cursor_probe(seq),REPEAT('z',65536) FROM seq_1_to_4",new mysqli_layout("is"));
+    for ($i=1; $i<=3; $i++) {
+        if ($c->advance() !== 1 || $c->get_int(0) !== $i) { return 135; }
+    }
+    if ($c->advance() !== -1 || $c->errno !== 1644 || $c->error !== "stream interrupted" || $c->advance() !== -1 || $c->close()) { return 136; }
+    $c = $db->open_typed_cursor("SELECT cursor_probe(seq),REPEAT('z',65536) FROM seq_1_to_4",new mysqli_layout("is"));
+    if ($c->advance() !== 1 || $c->close() || $c->errno !== 1644 || $db->errno !== 1644) { return 139; }
+    $c = $db->open_typed_cursor("CALL cursor_sets()",$ints);
+    if ($c->advance() !== 1 || !$c->close()) { return 137; }
+    $c = $db->open_typed_cursor("SELECT 7",$ints);
+    if ($c->advance() !== 1 || $c->get_int(0) !== 7 || $c->advance() !== 0) { return 138; }
+    return 0;
+}

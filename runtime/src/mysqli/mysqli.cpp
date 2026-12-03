@@ -7,6 +7,8 @@
 #include <atomic>
 #include <cerrno>
 #include <cstdlib>
+#include <cmath>
+#include <locale.h>
 #include <charconv>
 #include <memory>
 #include <set>
@@ -63,7 +65,7 @@ struct mysqli_state {
     std::atomic<size_t> references{1};
     MYSQL *native{};
     bool status_reported{};
-    mysqli_cursor_state *cursor{}; // Non-owning; the active cursor retains its statement and connection.
+    mysqli_cursor_state *cursor{}; // Non-owning; the active cursor keeps its connection alive.
     db_status status, connection;
     std::set<mysqli_stmt_state *> statements;
     ~mysqli_state() {
@@ -104,6 +106,9 @@ struct bound_result {
 struct mysqli_cursor_state {
     std::atomic<size_t> references{1};
     mysqli_stmt owner;
+    mysqli direct_owner;
+    std::unique_ptr<MYSQL_RES, decltype(&mysql_free_result)> direct_result{nullptr, mysql_free_result};
+    MYSQL_ROW current_row{};
     bound_result reader;
     std::unique_ptr<output_slots> slots;
     db_status status;
@@ -119,7 +124,7 @@ struct mysqli_cursor_state {
             status.fail(CR_UNKNOWN_ERROR, "Connector/C failed to read statement result");
     }
     void invalidate() {
-        status.fail(CR_STMT_CLOSED, "statement closed during streaming");
+        status.fail(CR_STMT_CLOSED, direct_result ? "connection closed during streaming" : "statement closed during streaming");
         release();
     }
     bool release();
@@ -129,6 +134,35 @@ struct mysqli_cursor_state {
 bool mysqli_cursor_state::release() {
     if (!std::exchange(active, false))
         return !status.number;
+    if (auto *db = mysqli_access::get(direct_owner)) {
+        auto *n = db->native;
+        current_row = nullptr;
+        slots->positioned = false;
+        // Discard any remaining rows and any additional sets (e.g. CALL) on this connection.
+        for (;;) {
+            if (direct_result) {
+                direct_result.reset();
+                if (mysql_errno(n) && !status.number) status.fail(mysql_errno(n), mysql_error(n));
+            }
+            if (!mysql_more_results(n)) break;
+            const int rc = mysql_next_result(n);
+            if (rc != 0) {
+                if (rc > 0 && !status.number) status.fail(mysql_errno(n), mysql_error(n));
+                break;
+            }
+            if (mysql_field_count(n)) {
+                direct_result.reset(mysql_use_result(n));
+                if (!direct_result) {
+                    if (!status.number) status.fail(mysql_errno(n), mysql_error(n));
+                    break;
+                }
+            }
+        }
+        db->cursor = nullptr;
+        db->status = status;
+        db->status_reported = !status.number;
+        return !status.number;
+    }
     auto &s = *mysqli_stmt_access::get(owner);
     auto &db = *mysqli_access::get(s.owner);
     db.cursor = nullptr;
@@ -620,8 +654,8 @@ static result_or_false_mysqli_cursor open_result_cursor(const mysqli_stmt &h, co
         return {};
     }
     if (layout) {
-        c->slots = std::make_unique<output_slots>();
-        if (!c->slots->bind(n, *layout)) {
+        c->slots = std::make_unique<output_slots>(*layout);
+        if (!c->slots->bind(n)) {
             c->record_error();
             return {};
         }
@@ -644,12 +678,95 @@ result_or_false_mysqli_cursor stmt_open_typed_cursor(const mysqli_stmt &h, const
     return open_result_cursor(h, l);
 }
 
+result_or_false_mysqli_cursor open_typed_cursor(const mysqli &h, const string &sql, const mysqli_layout &layout) {
+    auto *n = connection(h);
+    if (!n) return {};
+    auto *l = mysqli_layout_access::get(layout);
+    if (!l) throw std::invalid_argument("missing typed cursor layout");
+    auto *c = new mysqli_cursor_state;
+    auto cursor = mysqli_cursor_access::adopt(c);
+    c->direct_owner = h;
+    c->slots = std::make_unique<output_slots>(*l);
+    auto &db = *mysqli_access::get(h);
+    if (!update(db, mysql_real_query(n, sql.data(), sql.size()))) return {};
+    c->active = true;
+    db.cursor = c;
+    db.status_reported = false;
+    if (!mysql_field_count(n)) {
+        c->status.fail(CR_UNSUPPORTED_PARAM_TYPE, "typed cursor requires a result set");
+        return {};
+    }
+    c->direct_result.reset(mysql_use_result(n));
+    if (!c->direct_result) {
+        c->status.fail(mysql_errno(n), mysql_error(n));
+        return {};
+    }
+    if (mysql_num_fields(c->direct_result.get()) != l->types.size()) {
+        c->status.fail(CR_UNSUPPORTED_PARAM_TYPE, "typed cursor layout must match projection width");
+        return {};
+    }
+    return result_or_false_mysqli_cursor{std::move(cursor)};
+}
+
+static bool direct_integer(const char *data, unsigned long len, enum_field_types source, int64 &out) {
+    if (source == MYSQL_TYPE_BIT) {
+        if (len > 8 || (len == 8 && (static_cast<unsigned char>(*data) & 0x80))) return false;
+        out = 0;
+        for (unsigned long j = 0; j < len; ++j) out = (out << 8) | static_cast<unsigned char>(data[j]);
+        return true;
+    }
+    auto [end, ec] = std::from_chars(data, data + len, out);
+    return ec == std::errc{} && end == data + len;
+}
+
+static bool direct_float(const char *data, unsigned long len, double &out) {
+    // Connector/C terminates every text-protocol cell; verify the authoritative byte length as well.
+    struct numeric_locale {
+        locale_t value = newlocale(LC_NUMERIC_MASK, "C", nullptr);
+        numeric_locale() { if (!value) throw std::runtime_error("cannot create numeric locale"); }
+        ~numeric_locale() { freelocale(value); }
+    };
+    static const numeric_locale numeric;
+    char *end{};
+    errno = 0;
+    out = strtod_l(data, &end, numeric.value);
+    return len && end == data + len && !errno && std::isfinite(out);
+}
+
+static int64 advance_direct(mysqli_cursor_state &c) {
+    auto *res = c.direct_result.get();
+    auto *n = mysqli_access::get(c.direct_owner)->native;
+    c.current_row = mysql_fetch_row(res);
+    if (!c.current_row) {
+        if (mysql_errno(n)) c.status.fail(mysql_errno(n), mysql_error(n));
+        return c.release() ? 0 : -1;
+    }
+    const auto *lengths = mysql_fetch_lengths(res);
+    const auto *fields = mysql_fetch_fields(res);
+    for (size_t i = 0; i < c.slots->values.size(); ++i) {
+        auto &v = c.slots->values[i];
+        const char *data = c.current_row[i];
+        v.length = lengths[i];
+        v.null = data == nullptr;
+        if (v.null) continue;
+        if ((v.type == MYSQL_TYPE_LONGLONG && !direct_integer(data, v.length, fields[i].type, v.integer))
+            || (v.type == MYSQL_TYPE_DOUBLE && !direct_float(data, v.length, v.real))) {
+            c.status.fail(1264, "value out of range for typed cursor slot");
+            c.release();
+            return -1;
+        }
+    }
+    c.slots->positioned = true;
+    return 1;
+}
+
 static int64 advance(const mysqli_cursor &h, dynamic *row) {
     auto *c = mysqli_cursor_access::get(h);
     if (!c) return -1;
     if (!c->active) return c->status.number ? -1 : 0;
     if (bool(c->slots) == bool(row)) throw std::logic_error("wrong cursor advance operation");
     if (c->slots) c->slots->positioned = false;
+    if (c->direct_result) return advance_direct(*c);
     auto *n = mysqli_stmt_access::get(c->owner)->native;
     const int rc = mysql_stmt_fetch(n);
     if (rc == MYSQL_NO_DATA) return c->release() ? 0 : -1;
@@ -685,6 +802,7 @@ float64 cursor_get_float(const mysqli_cursor &h, int64 i) {
 }
 string cursor_get_string(const mysqli_cursor &h, int64 i) {
     auto &v = slots(h).at(i, MYSQL_TYPE_STRING);
+    if (auto row = mysqli_cursor_access::get(h)->current_row) return string{row[i], static_cast<int64>(v.length)};
     return string{v.length > sizeof(v.bytes) ? v.overflow.data() : v.bytes, static_cast<int64>(v.length)};
 }
 bool_t cursor_close(const mysqli_cursor &h) {

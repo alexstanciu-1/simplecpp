@@ -15,6 +15,7 @@ struct mysqli_layout_state {
 // Addresses in these arrays stay fixed from bind_result through cursor release.
 struct output_slots {
     struct slot {
+        enum_field_types type{};
         int64 integer{};
         double real{};
         char bytes[128]{};
@@ -26,13 +27,17 @@ struct output_slots {
     std::vector<MYSQL_BIND> bindings;
     bool positioned{};
 
-    bool bind(MYSQL_STMT *stmt, const mysqli_layout_state &layout) {
+    explicit output_slots(const mysqli_layout_state &layout) {
         values.resize(layout.types.size());
+        for (size_t i = 0; i < values.size(); ++i) values[i].type = layout.types[i];
+    }
+
+    bool bind(MYSQL_STMT *stmt) {
         bindings.resize(values.size());
         for (size_t i = 0; i < values.size(); ++i) {
             auto &v = values[i];
             auto &b = bindings[i];
-            b.buffer_type = layout.types[i];
+            b.buffer_type = v.type;
             b.is_null = &v.null;
             b.error = &v.error;
             b.length = &v.length;
@@ -77,7 +82,7 @@ struct output_slots {
         if (!positioned) throw std::logic_error("typed cursor has no current row");
         if (i < 0 || static_cast<size_t>(i) >= values.size())
             throw std::out_of_range("typed cursor slot outside projection");
-        if (type != MYSQL_TYPE_NULL && (bindings[i].buffer_type != type || values[i].null))
+        if (type != MYSQL_TYPE_NULL && (values[i].type != type || values[i].null))
             throw std::logic_error("typed cursor slot has wrong type or is null");
         return values[i];
     }
