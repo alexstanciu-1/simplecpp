@@ -131,6 +131,7 @@ require_once __DIR__ . '/05_backend/cpp/publication.php';
 require_once __DIR__ . '/05_backend/llvm/string_abi.php';
 require_once __DIR__ . '/05_backend/llvm/string_body.php';
 require_once __DIR__ . '/05_backend/llvm/entry.php';
+require_once __DIR__ . '/05_backend/llvm/project.php';
 require_once __DIR__ . '/06_native/target.php';
 
 require_once __DIR__ . '/01_prepare_inputs/program.php';

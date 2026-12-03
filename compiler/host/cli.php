@@ -68,7 +68,11 @@ final class Compiler_Cli
 		if ($command === 'llvm' && $arguments[2] === 'project') {
 			try {
 				$output = $arguments[5];
-				if (!str_ends_with($output, '.ll')) throw new \RuntimeException('Expected .ll project output');
+				if (!str_ends_with($output, '.ll')) {
+					$project = new Llvm_Project($arguments[3], Native_Target::load($arguments[4]), $output);
+					fwrite(\STDOUT, json_encode($project->run(), \JSON_THROW_ON_ERROR) . "\n");
+					return 0;
+				}
 				$session = (new Project_Compiler())->frontend($arguments[3]);
 				$target = Native_Target::load($arguments[4]);
 				try {
@@ -139,7 +143,7 @@ final class Compiler_Cli
 			. "       php main.php frontend <app-dir> [status|stop]\n"
 			. "       php main.php prepare <flavor> <file> <native-facts.json>\n"
 			. "       php main.php cpp <flavor> <file> <native-facts.json> <output.cpp>\n"
-			. "       php main.php llvm project <module> <native-facts.json> <output.ll>\n"
+			. "       php main.php llvm project <module> <native-facts.json> <module-dir|output.ll>\n"
 			. "       php main.php llvm <flavor> <file> <native-facts.json> <output.ll>\n"
 			. "       php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--optimize-function=NAME ...]\n"
 			. "       php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--optimize-function=NAME ...]\n"

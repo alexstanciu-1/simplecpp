@@ -367,6 +367,13 @@ class ast_call_expression extends ast_expression
 		$this->settle_value($type, null);
 	}
 
+	/** Return the direct, prepared source declaration for a free-function call. */
+	public function free_function_binding(): ?ast_function_declaration
+	{
+		$function = $this->function_symbol instanceof symbol_entry ? $this->function_symbol->declaration() : null;
+		return $function instanceof ast_function_declaration && !$function->parent instanceof ast_method_owner ? $function : null;
+	}
+
 	public function runtime_binding(): ?runtime_function
 	{
 		return $this->function_symbol instanceof runtime_function ? $this->function_symbol : null;

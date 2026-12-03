@@ -199,6 +199,10 @@ final class Llvm_String_Body
 		if ($value instanceof ast_call_expression && ($binding = $value->runtime_binding()) !== null) {
 			return $this->invocation($value, $binding);
 		}
+		if ($value instanceof ast_call_expression && ($function = $value->free_function_binding()) !== null && $value->arguments === []) {
+			$integer = $this->call(Llvm_Unit::symbol($function), 'i64', []);
+			return $this->call('scpp_llvm_literal_int', 'ptr', ['ptr %frame', "i64 $integer"]);
+		}
 		if ($value instanceof ast_collection_expression || $value instanceof ast_keyed_collection_expression) {
 			$type = $value->type_def();
 			if (!$type instanceof vector_type_definition && !$type instanceof hash_type_definition
