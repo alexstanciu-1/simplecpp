@@ -60,6 +60,44 @@ Resume the host reader at `$fn->byte_end()`, immediately after the closing brace
 and before trailing trivia. Syntax errors retain the original path and byte offsets.
 Ordinary JS file parsing uses its existing lambda syntax.
 
+### Calling the fragment frontend from Simple C++
+
+On Linux, build the optional `process` runtime and select it in the application's
+manifest (`general_api: true`, `dependencies.runtime.modules: ["process"]`).
+Supply the absolute paths to the 64-bit PHP 8.5+ CLI and the matching compiler
+checkout's `compiler/host/fragment_worker.php`. The client launches that script
+directly and opens one synchronous frontend session per build.
+
+```php
+$session = fragment_open($phpExecutable, $workerPath);
+$file = fragment_register($session, "Invoice.model", $originalBytes);
+$part = fragment_parse($session, $file, $fnByteOffset);
+if ($part->ok) {
+    $names = $part->parameters; // vector<string>, in declaration order
+    $body = substr($originalBytes, $part->body_start, $part->body_end - $part->body_start);
+    $nextByte = $part->resume_offset;
+} else {
+    $path = $part->error_path;
+    $byte = $part->error_offset;
+    $message = $part->error_message;
+}
+fragment_close($session);
+```
+
+Register each source snapshot once per build. Keep its integer handle with
+the original bytes and reuse it for every fragment in that file. Handles are
+local to the session. Both braces belong to the half-open body span. The resume
+offset is the first byte following the closing brace, including when host
+syntax starts there. A syntax diagnostic leaves all snapshots available.
+
+The worker exchanges length-delimited byte strings on stdin/stdout and flushes
+each reply before reading the next request. Stderr goes to a private temporary
+file. A broken channel, invalid reply or 30 seconds without socket progress
+raises an exception and closes the worker. Failure diagnostics include up to
+the last 4 KiB of available stderr. Explicit close is idempotent and applies
+to all aliases. Releasing the last session handle also terminates and reaps
+the worker, including when the build unwinds through an exception.
+
 ## Contextual keyword blocks
 
 The shared brace-expression parser recognizes registered introducers by the

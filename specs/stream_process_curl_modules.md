@@ -50,6 +50,9 @@ fields containing backslashes and quotes, pass an empty escape to both helpers.
 
 ## Managed Process
 
+Build tools can use the process module's [function-fragment client](compiler_frontends.md#calling-the-fragment-frontend-from-simple-c)
+to retain one compiler worker across requests for registered sources.
+
 The general surface publishes process_start(executable, args, input, timeout_ms[, cwd])
 returning result<process_handle>. Executable, input and cwd are strings, args is a
 vector<string> and timeout_ms is an integer. Linux launches the absolute executable

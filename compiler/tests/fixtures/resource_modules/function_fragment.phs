@@ -1,0 +1,41 @@
+function abandon_build(string $php, string $worker): void {
+    $early = fragment_open($php,$worker);
+    throw new Exception("stop build");
+}
+try { abandon_build(PHP_BINARY_PATH,WORKER_PATH); } catch (Exception $stopped) {
+    if ($stopped->get_message() !== "stop build") { return 9; }
+}
+
+$session = fragment_open(PHP_BINARY_PATH, WORKER_PATH);
+$prefix = "model Café 水 { rule: ";
+$head = "fn(invoice, line) ";
+$body = "{ if (invoice) { /* } */ return line; } return \"}\"; }";
+$invalid = "fn(x) { return x !== ; }";
+$gap = "@next:";
+$last = "fn() { return true; }";
+$text = $prefix.$head.$body.$gap.$invalid.$gap.$last."@@";
+$id = fragment_register($session,"Café.model",$text);
+$other = fragment_register($session,"Other.model","fn(y) { return y; }#");
+$a = fragment_parse($session,$id,strlen($prefix));
+if (!$a->ok || count($a->parameters) !== 2 || $a->parameters[0] !== "invoice" || $a->parameters[1] !== "line") { return 1; }
+if ($a->body_start !== strlen($prefix.$head) || $a->body_end !== strlen($prefix.$head.$body) || $a->resume_offset !== $a->body_end) { return 2; }
+$at = $a->resume_offset + strlen($gap);
+$bad = fragment_parse($session,$id,$at);
+if ($bad->ok || $bad->error_path !== "Café.model" || $bad->error_offset !== $at + strlen("fn(x) { return x !== ") || $bad->error_message === "") { return 3; }
+$b = fragment_parse($session,$id,$at + strlen($invalid.$gap));
+if (!$b->ok || count($b->parameters) !== 0 || $b->body_start !== $at + strlen($invalid.$gap."fn() ") ||
+    $b->body_end !== strlen($text)-2 || $b->resume_offset !== $b->body_end) { return 4; }
+$c = fragment_parse($session,$other,0);
+if (!$c->ok || $c->parameters[0] !== "y" || $c->resume_offset !== 19) { return 5; }
+$alias = $session;
+fragment_close($alias);
+fragment_close($session);
+try { $unexpected = fragment_parse($session,$id,0); return 6; } catch (Exception $closed) {}
+
+$failed = fragment_open(PHP_BINARY_PATH, FAILING_WORKER);
+try { $unexpectedId = fragment_register($failed,"broken.model",""); return 7; }
+catch (Exception $error) {
+    if (!str_contains($error->get_message(),"fragment stderr marker")) { return 8; }
+}
+fragment_close($failed);
+return 0;

@@ -17,6 +17,7 @@
 #include <signal.h>
 #include <pthread.h>
 #include <sys/resource.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -147,8 +148,8 @@ struct process_handle_state final {
 }
 namespace scpp::process {
 
-result_process_handle start(const string &executable, const vector_string &args,
-	const string &input, int64 timeout_ms, const string &cwd) {
+static result_process_handle launch(const string &executable, const vector_string &args,
+	const string &input, int64 timeout_ms, const string &cwd, bool interactive) {
 #if defined(__linux__)
 	using namespace process_detail;
 	const std::string path(executable.data(), executable.size());
@@ -175,9 +176,29 @@ result_process_handle start(const string &executable, const vector_string &args,
 	auto value = detail::process_handle_access::adopt(new detail::process_handle_state);
 	auto &s = *detail::process_handle_access::get(value);
 	int code;
-	if ((code = private_file(s.input)) || (code = private_file(s.out)) || (code = private_file(s.err))) { return result_process_handle{os_failure("start/tempfile", code)}; }
-	if ((code = write_all(s.input.value, input.data(), input.size()))) { return result_process_handle{os_failure("start/stdin", code)}; }
-	if (::lseek(s.input.value, 0, SEEK_SET) < 0) { return result_process_handle{os_failure("start/rewind", errno)}; }
+	descriptor peer;
+	if ((code = private_file(s.err))) return result_process_handle{os_failure("start/stderr", code)};
+	if (interactive) {
+		int pair[2];
+		if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair) != 0)
+			return result_process_handle{os_failure("start/socketpair", errno)};
+		s.input.value = pair[0];
+		peer.value = pair[1];
+		if (peer.value < 3) {
+			int high = ::fcntl(peer.value, F_DUPFD_CLOEXEC, 3);
+			if (high < 0) return result_process_handle{os_failure("start/socket-duplicate", errno)};
+			peer.reset();
+			peer.value = high;
+		}
+		timeval timeout{30, 0};
+		if (::setsockopt(s.input.value, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) ||
+		    ::setsockopt(s.input.value, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)))
+			return result_process_handle{os_failure("start/socket-timeout", errno)};
+	} else {
+		if ((code = private_file(s.input)) || (code = private_file(s.out))) return result_process_handle{os_failure("start/tempfile", code)};
+		if ((code = write_all(s.input.value, input.data(), input.size()))) return result_process_handle{os_failure("start/stdin", code)};
+		if (::lseek(s.input.value, 0, SEEK_SET) < 0) return result_process_handle{os_failure("start/rewind", errno)};
+	}
 	int pipefd[2];
 	if (::pipe2(pipefd, O_CLOEXEC) != 0) { return result_process_handle{os_failure("start/pipe", errno)}; }
 	descriptor reader, writer;
@@ -194,7 +215,7 @@ result_process_handle start(const string &executable, const vector_string &args,
 	const char *exec_cwd = directory.empty() ? nullptr : directory.c_str();
 	char **exec_argv = argv.data();
 	char **exec_environment = environ;
-	const int in_fd = s.input.value, out_fd = s.out.value, err_fd = s.err.value, report_fd = writer.value;
+	const int in_fd = interactive ? peer.value : s.input.value, out_fd = interactive ? peer.value : s.out.value, err_fd = s.err.value, report_fd = writer.value;
 	sigset_t empty_mask; ::sigemptyset(&empty_mask);
 	struct sigaction default_action {}; default_action.sa_handler = SIG_DFL; ::sigemptyset(&default_action.sa_mask);
 	sigset_t all_signals, previous_mask; ::sigfillset(&all_signals);
@@ -251,11 +272,15 @@ result_process_handle start(const string &executable, const vector_string &args,
 	s.child = child;
 	s.timeout = timeout_ms;
 	s.began = std::chrono::steady_clock::now();
-	s.input.reset();
+	if (!interactive) s.input.reset();
 	return result_process_handle{value};
 #else
 	return result_process_handle{process_detail::failure("start", "managed processes require Linux")};
 #endif
+}
+
+result_process_handle start(const string &executable, const vector_string &args, const string &input, int64 timeout_ms, const string &cwd) {
+	return launch(executable, args, input, timeout_ms, cwd, false);
 }
 
 result_bool_t poll(const process_handle &value) {
@@ -371,4 +396,5 @@ result_process_handle start(const string& executable, const vector_string& args,
 	return start(executable, args, input, timeout_ms, string{});
 }
 }
+#include "fragment_client.hpp"
 #include "process_values.hpp"

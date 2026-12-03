@@ -1,6 +1,10 @@
 {
-  "types": {"process_handle": {"carriers": ["result"]}, "process_output": {"fields": {"stdout_text": "string", "stderr_text": "string", "exit_code": "int64", "signal": "int64", "timed_out": "bool_t", "stopped": "bool_t"}, "carriers": ["result"]}},
+  "types": {"fragment_session": {"carriers": []}, "function_fragment": {"fields": {"ok": "bool_t", "parameters": "vector_string", "body_start": "int64", "body_end": "int64", "resume_offset": "int64", "error_path": "string", "error_offset": "int64", "error_message": "string"}, "carriers": []}, "process_handle": {"carriers": ["result"]}, "process_output": {"fields": {"stdout_text": "string", "stderr_text": "string", "exit_code": "int64", "signal": "int64", "timed_out": "bool_t", "stopped": "bool_t"}, "carriers": ["result"]}},
   "operations": [
+    {"native": "fragment_open", "general": ["fragment_open"], "parameters": ["string","string"], "result": "fragment_session"},
+    {"native": "fragment_register", "general": ["fragment_register"], "parameters": ["fragment_session","string","string"], "result": "int64"},
+    {"native": "fragment_parse", "general": ["fragment_parse"], "parameters": ["fragment_session","int64","int64"], "result": "function_fragment"},
+    {"native": "fragment_close", "general": ["fragment_close"], "parameters": ["fragment_session"], "result": "void"},
     {"native": "resident_bytes", "php": ["memory_get_usage"], "parameters": ["bool_t"], "required": 0, "result": "int64"},
     {"native": "peak_resident_bytes", "php": ["memory_get_peak_usage"], "parameters": ["bool_t"], "required": 0, "result": "int64"},
     {"native": "shell_exec", "php": ["shell_exec"], "parameters": ["string"], "result": "result_or_false_string"},

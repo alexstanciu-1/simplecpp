@@ -1,6 +1,7 @@
 """Compile module callers, link exactly their published inputs and check resident recovery."""
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -141,6 +142,26 @@ if($o->exit_code!==0 || $o->stdout_text!==("/tmp\n\n".'a b;$x'."\n")){return 9;}
 return 0;
 '''.replace('CHILD_SCRIPT', json.dumps(child)).replace('PYTHON_EXE', json.dumps(sys.executable)),
           'shell_exec("true")')
+
+if sys.argv[2] == 'fragment':
+    with tempfile.TemporaryDirectory(prefix='fragment-worker-') as tmp:
+        pid_log = Path(tmp)/'workers'
+        wrapper = Path(tmp)/'worker.php'
+        wrapper.write_text('<?php file_put_contents(' + json.dumps(str(pid_log))
+                           + ', getmypid()."\\n", FILE_APPEND); require '
+                           + json.dumps(str(root/'compiler/host/fragment_worker.php')) + ';')
+        broken = Path(tmp)/'broken.php'
+        broken.write_text('<?php echo "SCPP-FN/1\\n"; fflush(STDOUT); fgets(STDIN); '
+                          'fwrite(STDERR, str_repeat("x", 262144) . "fragment stderr marker"); exit(17);')
+        source = (root/'compiler/tests/fixtures/resource_modules/function_fragment.phs').read_text()
+        php = json.dumps(shutil.which('php'))
+        worker = json.dumps(str(wrapper))
+        prove('process', source.replace('PHP_BINARY_PATH', php).replace('WORKER_PATH', worker)
+              .replace('FAILING_WORKER', json.dumps(str(broken))), 'fragment_open("/php","/worker")')
+
+        pids = pid_log.read_text().splitlines()
+        assert len(pids) == 2 and len(set(pids)) == 2, 'Expected one worker per session'
+        assert all(not Path('/proc', pid).exists() for pid in pids), 'Worker survived session cleanup'
 
 if sys.argv[2] == 'curl':
     with tempfile.TemporaryDirectory(prefix='curl-file-') as tmp:

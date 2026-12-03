@@ -795,6 +795,10 @@ if(BUILD_TESTING)
     add_test(NAME compiler_php_csv_native COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_csv_native.py ${CMAKE_CXX_COMPILER})
   endif()
+  if(SCPP_ENABLE_PROCESS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_test(NAME compiler_fragment_phs_native COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resource_modules_native.py ${CMAKE_CXX_COMPILER} fragment)
+  endif()
   foreach(family IN ITEMS io process curl)
     string(TOUPPER "${family}" upper)
     if(SCPP_ENABLE_${upper})
