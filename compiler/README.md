@@ -71,11 +71,11 @@ build/clang/llvm-entry/echo | od -An -tx1
 
 The LLVM emitter lowers string locals, copies, assignments, appends, byte indexing, comparisons, interpolation, ordered echo and published string helper calls from the prepared entry. Literal echo passes a pointer and a byte count. A runtime frame owns local values and temporaries across native calls and releases them on return or exception. The build generates the C ABI wrappers from the same resolved native signatures used by C++ emission.
 
-Use `php compiler/main.php llvm project <app-dir> <native-facts.json> <output.ll>` for a single-source module that selects the general API or numeric helpers in its manifest. Link with the same runtime archive as the literal echo example. String lowering currently targets entry bodies. The first cross-file call supports a parameterless free function returning an integer literal.
+Use `php compiler/main.php llvm project <app-dir> <native-facts.json> <output.ll>` for a single-source module that selects the general API or numeric helpers in its manifest. Link with the same runtime archive as the literal echo example. Cross-file calls support parameterless free functions returning an integer literal or an owning string, and free functions taking required int parameters by value and returning an int.
 
 The [string library sample](examples/llvm/string_library.phs) covers binary data, a writable result count, collection results, indexing and interpolation. The [helper coverage sample](examples/llvm/string_helpers.phs) exercises the published library. Run `ctest --preset default -R '^compiler_llvm_(entry|string_library)$'` to compare executable behavior and check resident edit work. See the [operation inventory](../specs/planning/llvm_string_operations.md).
 
-### Cross-file integer call
+### Cross-file calls
 
 The [two-source example](examples/llvm/cross_file) defines `price(): int` in `price.phs` and returns `price()` from `main.phs`. Pass an output **directory** to publish one LLVM module per source and receive the active source-to-module map in the JSON report.
 
@@ -85,6 +85,12 @@ ctest --preset default -R '^compiler_llvm_cross_file$' -V
 ```
 
 The caller and provider use the prepared declaration's symbol key for linkage and exchange a source int as LLVM `i64`. The process entry checks conversion to native exit status. The resident test keeps one project alive and drives Ninja after each edit. Changing the provider from 5 to 17 prepares one body, renders and compiles only the provider, and relinks once. A whitespace-only edit revisits the provider but reuses both objects and the executable.
+
+The [int parameter example](examples/llvm/cross_file_parameter) passes `17` as LLVM `i64` to `price(int $amount): int`. The provider returns its incoming operand. Run `ctest --preset default -R '^compiler_llvm_cross_file_parameter$' -V` to see the caller-only argument edit and the provider-only body edit in one resident session.
+
+The `compiler_llvm_cross_file_signature` test adds a required second int while the resident caller still supplies one. Preparation diagnoses the call and preserves the published modules, objects, and executable. After the call is fixed, preparation reuses the provider body, both modules are rendered and compiled for the changed signature, and Ninja links once.
+
+The [string return example](examples/llvm/cross_file_string) echoes a heap-backed local returned by a provider. The caller passes its runtime frame. The runtime executes the provider body in a separate frame, copies the selected string into the caller frame while the local is live, and destroys the provider frame. The returned pointer stays valid through echo. Run `ctest --preset default -R '^compiler_llvm_cross_file_string$' -V` for exact output bytes and resident rebuild counts.
 
 ## Persistent app-local frontend
 

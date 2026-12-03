@@ -1,0 +1,3 @@
+function price(int $amount): int {
+    return $amount;
+}

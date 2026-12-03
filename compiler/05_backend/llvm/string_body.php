@@ -8,6 +8,7 @@ final class Llvm_String_Body
 {
 	private string $globals = '';
 	private string $body = '';
+	private bool $returning_string = false;
 	/** @var string[] External declarations keyed by C symbol. */
 	private array $declarations /** array<string,string> */ = [];
 	/** @var string[] Stable addresses of locals by collected ordinal. */
@@ -25,12 +26,37 @@ final class Llvm_String_Body
 			. "define i32 @main() {\n  %r = call i32 @scpp_llvm_run_entry(ptr @entry_body)\n  ret i32 %r\n}\n";
 	}
 
+	/** Emit a private body borrowing its own frame, and the public caller-owned result ABI. */
+	public function string_function(ast_function_body $function, string $symbol): string
+	{
+		$this->body = '';
+		$this->locals = [];
+		$this->returning_string = true;
+		if (!$this->block($function->statements)) throw new \RuntimeException('LLVM string function requires a final return');
+		return "define internal ptr @{$symbol}_body(ptr %frame) {\n$this->body}\n"
+			. "define ptr @$symbol(ptr %caller) {\n  %result = call ptr @scpp_llvm_call_string(ptr %caller, ptr @{$symbol}_body)\n  ret ptr %result\n}\n";
+	}
+
+	/** Share literal storage and declare only helpers and functions external to this unit.
+	 * @param array<string,bool> $defined */
+	public function provider_header(array $defined /** array<string,bool> */): string
+	{
+		if (!$this->returning_string) return '';
+		return $this->globals . implode('', array_diff_key($this->declarations, $defined))
+			. "declare ptr @scpp_llvm_call_string(ptr, ptr)\n";
+	}
+
 	/** Return true when this block has already emitted a terminator. @param ast_statement[] $statements */
 	private function block(array $statements /** list<ast_statement> */): bool
 	{
 		foreach ($statements as $statement) {
 			if ($statement instanceof ast_return_statement) {
 				$expression = $statement->value;
+				if ($this->returning_string) {
+					$value = $this->converted($expression, type_string::instance(), $statement->conversion());
+					$this->body .= "  ret ptr $value\n";
+					return true;
+				}
 				if ($expression->type_def() !== type_int64::instance()) throw new \RuntimeException('Expected int64 LLVM entry result');
 				$value = $this->value($expression);
 				$exit = $this->call('scpp_llvm_exit_int', 'i32', ['ptr ' . $value]);
@@ -199,8 +225,23 @@ final class Llvm_String_Body
 		if ($value instanceof ast_call_expression && ($binding = $value->runtime_binding()) !== null) {
 			return $this->invocation($value, $binding);
 		}
-		if ($value instanceof ast_call_expression && ($function = $value->free_function_binding()) !== null && $value->arguments === []) {
-			$integer = $this->call(Llvm_Unit::symbol($function), 'i64', []);
+		if ($value instanceof ast_call_expression && ($function = $value->free_function_binding()) !== null) {
+			$symbol = Llvm_Unit::symbol($function);
+			if ($function->return_type_def() === type_string::instance()) return $this->call($symbol, 'ptr', ['ptr %frame']);
+			$arguments = [];
+			foreach ($value->arguments as $position => $argument) {
+				$slot = $value instanceof ast_named_call ? $value->named->slots[$position] : $position;
+				if ($argument instanceof ast_integer_expression && $value->conversion($position) === value_conversion::identity) {
+					$arguments[$slot] = 'i64 ' . $argument->integer();
+				} else {
+					$address = $this->converted($argument, type_int64::instance(), $value->conversion($position));
+					$operand = '%v' . $this->next++;
+					$this->body .= "  $operand = load i64, ptr $address, align 1\n";
+					$arguments[$slot] = "i64 $operand";
+				}
+			}
+			ksort($arguments);
+			$integer = $this->call($symbol, 'i64', $arguments);
 			return $this->call('scpp_llvm_literal_int', 'ptr', ['ptr %frame', "i64 $integer"]);
 		}
 		if ($value instanceof ast_collection_expression || $value instanceof ast_keyed_collection_expression) {

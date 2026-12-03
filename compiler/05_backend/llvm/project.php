@@ -48,35 +48,66 @@ final class Llvm_Project
 	}
 }
 
-/** The first cross-unit ABI exposes a nullary free function returning a signed 64-bit source int. */
+/** Cross-unit functions pass source int by value as i64 and return strings through the caller frame. */
 final class Llvm_Unit
 {
 	/** Both caller and provider derive this symbol solely from the prepared declaration contract. */
 	public static function symbol(ast_function_declaration $function): string
 	{
-		if ($function->is_implicit_entry || $function->parent instanceof ast_method_owner || $function->parameters !== []
-			|| $function->is_async || $function->returns_reference || $function->return_type_def() !== type_int64::instance()) {
-			throw new \RuntimeException('LLVM requires a parameterless free function returning int');
+		if ($function->is_implicit_entry || $function->parent instanceof ast_method_owner
+			|| $function->is_async || $function->returns_reference || !in_array($function->return_type_def(), [type_int64::instance(), type_string::instance()], true)) {
+			throw new \RuntimeException('LLVM requires a free function returning int or string');
 		}
-		return 'scpp_fn_' . bin2hex($function->symbol_key());
+		if ($function->parameters !== []) {
+			if ($function->return_type_def() !== type_int64::instance()) throw new \RuntimeException('Expected an int result');
+			foreach ($function->parameters as $parameter) {
+				if ($parameter->type_def() !== type_int64::instance() || $parameter->mode !== passing_mode::value
+					|| $parameter->default_value !== null || $parameter->type_reference instanceof ast_variadic_type_reference) {
+					throw new \RuntimeException('LLVM parameters must be required int values');
+				}
+			}
+			// Preserve the one-parameter ABI and distinguish wider signatures at link time.
+			$arity = count($function->parameters);
+			$prefix = $arity === 1 ? 'scpp_i64_fn_' : "scpp_i64_{$arity}_fn_";
+			return $prefix . bin2hex($function->symbol_key());
+		}
+		$prefix = $function->return_type_def() === type_string::instance() ? 'scpp_str_fn_' : 'scpp_fn_';
+		return $prefix . bin2hex($function->symbol_key());
 	}
 
 	/** Emit external definitions from bodies belonging to this source only. */
 	public static function definitions(ast_file_node $file): string
 	{
 		$text = '';
+		$defined = [];
+		$emitter = new Llvm_String_Body();
 		foreach ($file->declaration_nodes as $function) {
 			if (!$function instanceof ast_function_declaration) throw new \RuntimeException('Expected an LLVM free function');
 			$symbol = self::symbol($function);
 			$body = $function->body();
 			$body->require_prepared();
+			$defined[$symbol] = true;
+			if ($function->return_type_def() === type_string::instance()) {
+				$text .= $emitter->string_function($body, $symbol);
+				continue;
+			}
 			$return = $body->statements[0] ?? null;
 			if (count($body->statements) !== 1 || !$return instanceof ast_return_statement
-				|| !$return->value instanceof ast_integer_expression || $return->conversion() !== value_conversion::identity) {
-				throw new \RuntimeException('LLVM free function requires an integer literal return');
+				|| $return->conversion() !== value_conversion::identity) {
+				throw new \RuntimeException('LLVM int function requires a single int return');
 			}
-			$text .= "define i64 @$symbol() {\n  ret i64 " . $return->value->integer() . "\n}\n";
+			$value = $return->value;
+			$operand = $value instanceof ast_integer_expression ? (string)$value->integer() : null;
+			$inputs = [];
+			foreach ($function->parameters as $index => $parameter) {
+				$name = "%arg$index";
+				$inputs[] = "i64 $name";
+				if ($value instanceof ast_name_expression && $value->refers_to($parameter)) $operand = $name;
+			}
+			if ($operand === null) throw new \RuntimeException('LLVM int function must return an integer literal or an int parameter');
+			$signature = implode(', ', $inputs);
+			$text .= "define i64 @$symbol($signature) {\n  ret i64 $operand\n}\n";
 		}
-		return $text;
+		return $emitter->provider_header($defined) . $text;
 	}
 }

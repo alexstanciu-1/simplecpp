@@ -1,0 +1,2 @@
+echo message();
+return 0;

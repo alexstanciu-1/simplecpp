@@ -8,6 +8,14 @@ extern "C" int scpp_llvm_string_scope(int (*body)(llvm_string_frame*)) {
     return body(&frame);
 }
 
+// The private body borrows this frame. Copy the selected value to the caller
+// while the callee's locals and return-expression temporaries are still live.
+extern "C" void* scpp_llvm_call_string(llvm_string_frame* caller,
+    const scpp::string* (*body)(llvm_string_frame*)) {
+    llvm_string_frame callee;
+    return caller->own(*body(&callee));
+}
+
 extern "C" uint64_t scpp_llvm_mark(llvm_string_frame* frame) {
     return frame->values.size();
 }
