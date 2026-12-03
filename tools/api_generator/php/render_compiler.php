@@ -625,6 +625,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
     }
 
+    $llvmStringKeys = [];
     foreach ($runtime['string_functions'] ?? [] as $name => $binding) {
         if (!isset($runtimeTypes[$binding['result']])) continue;
         $parameters = [];
@@ -637,6 +638,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             foreach ($binding['adapters'] as $flavor => $adapter) {
                 $scope = $flavor === 'php' || isset($adapter['free']) ? 'func' : $binding['parameters'][0];
                 $key = "$flavor:$scope:" . $adapter['name'];
+                $llvmStringKeys[] = $key;
                 if (isset($binding['overloads'])) {
                     $rows = [];
                     $project = $binding['project_selector'] ?? false;
@@ -715,6 +717,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             continue;
         }
         $keys = [$binding['members'] ? "php:func:$name" : "func:$name"];
+        $llvmStringKeys[] = $keys[0];
         foreach ($binding['members'] as $flavor => $member) $keys[] = "$flavor:string:$member";
         $policy = compilerPhpAdmission($phpAdmission, $name, count($parameters));
         $labels = implode(', ', array_map(static fn($key) => var_export($key, true), $keys));
@@ -818,6 +821,13 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@generic_arity@' => implode("\n", $arity), '@specializations@' => $specializations, '@application_specializations@' => $applicationVectors . $applicationHashes,
         '@cases@' => implode("\n", $cases), '@literal_cases@' => implode("\n", $literalCases),
     ]);
+    // LLVM bridges and lowering use the same selected source binding keys.
+    foreach ($runtime['text_helpers'] ?? [] as $name => $_) $llvmStringKeys[] = "general:func:$name";
+    foreach ($runtime['text_builders'] ?? [] as $type => $builder) {
+        foreach ($builder['operations'] as $method => $_) $llvmStringKeys[] = "general:func:{$type}_$method";
+    }
+    foreach (['parse_str', 'http_build_query'] as $name) $llvmStringKeys[] = "php:func:$name";
+    $files['types/registry.php'] .= "\nfinal class Llvm_String_Publication { public const KEYS = " . var_export($llvmStringKeys, true) . "; }\n";
     $files['bindings/entry.php'] = compilerEntryBinding($compiler, cliStartup($runtime ?? []));
     $files['inventory.json'] = encode(['generator' => 'scpp-compiler-lowering', 'version' => 58,
         'files' => array_keys($files)]) . "\n";

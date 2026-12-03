@@ -58,12 +58,39 @@ final class Compiler_Cli
 		$required = match ($command) {
 			'tokens', 'parse', 'collect' => 4,
 				'prepare' => 5,
-				'cpp' => 6,
+				'cpp', 'llvm' => 6,
 				default => 0,
 		};
 		if (count($arguments) !== $required) {
 			fwrite(\STDERR, self::usage());
 			return 2;
+		}
+		if ($command === 'llvm' && $arguments[2] === 'project') {
+			try {
+				$output = $arguments[5];
+				if (!str_ends_with($output, '.ll')) throw new \RuntimeException('Expected .ll project output');
+				$session = (new Project_Compiler())->frontend($arguments[3]);
+				$target = Native_Target::load($arguments[4]);
+				try {
+					Incremental_Preparation::prepare($session, $target);
+					$files = $session->files();
+					if (count($files) !== 1) throw new \RuntimeException('LLVM project lowering requires one source unit');
+					$entry = new prepared_entry($files[$session->entry_key()], $target);
+					Cpp_Publication::write($output, Llvm_Entry::emit($entry));
+					$session->preparation_work->complete_emission();
+				}
+				catch (\RuntimeException $error) {
+					Generation_Cleanup::failed($session);
+					throw $error;
+				}
+				Generation_Cleanup::close($session);
+				fwrite(\STDOUT, json_encode(['output' => $output], \JSON_THROW_ON_ERROR) . "\n");
+				return 0;
+			}
+			catch (\RuntimeException $error) {
+				fwrite(\STDERR, $error->getMessage() . "\n");
+				return 1;
+			}
 		}
 		$flavor = flavor::tryFrom($arguments[2]);
 		if ($flavor === null) {
@@ -72,7 +99,7 @@ final class Compiler_Cli
 		}
 		try
 		{
-			if (in_array($command, ['collect', 'prepare', 'cpp'], true)) {
+			if (in_array($command, ['collect', 'prepare', 'cpp', 'llvm'], true)) {
 				return self::compile($arguments, $flavor);
 			}
 			if ($arguments[1] === 'parse')
@@ -112,6 +139,8 @@ final class Compiler_Cli
 			. "       php main.php frontend <app-dir> [status|stop]\n"
 			. "       php main.php prepare <flavor> <file> <native-facts.json>\n"
 			. "       php main.php cpp <flavor> <file> <native-facts.json> <output.cpp>\n"
+			. "       php main.php llvm project <module> <native-facts.json> <output.ll>\n"
+			. "       php main.php llvm <flavor> <file> <native-facts.json> <output.ll>\n"
 			. "       php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--optimize-function=NAME ...]\n"
 			. "       php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--optimize-function=NAME ...]\n"
 			. "       php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...]\n";
@@ -145,7 +174,7 @@ final class Compiler_Cli
 					|| (realpath($output) === realpath($arguments[4]))) {
 					throw new \RuntimeException('Output must not replace an input file');
 				}
-				$text = (new Cpp_Emitter())->emit($program);
+				$text = $arguments[1] === 'llvm' ? Llvm_Entry::emit($program) : (new Cpp_Emitter())->emit($program);
 				Cpp_Publication::write($output, $text);
 				$data = ['output' => $output];
 			}

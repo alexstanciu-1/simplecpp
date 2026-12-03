@@ -1,0 +1,2 @@
+echo "A\0B";
+return 0;

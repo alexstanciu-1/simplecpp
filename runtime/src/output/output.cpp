@@ -36,3 +36,60 @@ void echo_uint(::uint64_t value) { echo_number(value); }
 void echo_float(double value) { echo_number(value); }
 void echo_php_bool(bool value) { if (value) echo_bytes("1", 1); }
 }
+
+// LLVM literals supply a borrowed buffer whose byte count fits the target address space.
+extern "C" void scpp_llvm_echo_bytes(const char* data, ::uint64_t length)
+{
+    scpp::echo_bytes(data, static_cast<::size_t>(length));
+}
+
+#ifdef SCPP_OUTPUT_HAS_STRING
+// Each callback borrows its argument until it returns or unwinds. The runtime
+// keeps string layout private and destroys nested owners in reverse order.
+extern "C" void scpp_llvm_with_string(const char* data, ::int64_t length, void (*body)(const scpp::string*))
+{
+    const scpp::string message(data, length);
+    body(&message);
+}
+
+extern "C" void scpp_llvm_with_string_copy(const scpp::string* source, void (*body)(const scpp::string*))
+{
+    const scpp::string copy(*source);
+    body(&copy);
+}
+
+extern "C" void scpp_llvm_echo_string(const scpp::string* value)
+{
+    scpp::echo_string(*value);
+}
+
+// The callback borrows both live locals; changing message leaves its copy intact.
+extern "C" void scpp_llvm_with_string_pair(const char* data, ::int64_t length,
+    void (*body)(scpp::string*, scpp::string*))
+{
+    scpp::string message(data, length);
+    scpp::string copy(message);
+    body(&message, &copy);
+}
+
+extern "C" void scpp_llvm_assign_string_bytes(scpp::string* destination, const char* data, ::int64_t length)
+{
+    *destination = scpp::string(data, length);
+}
+
+extern "C" void scpp_llvm_append_string_bytes(scpp::string* destination, const char* data, ::int64_t length)
+{
+    destination->append(scpp::string(data, length));
+}
+
+extern "C" void scpp_llvm_append_string(scpp::string* destination, const scpp::string* suffix)
+{
+    destination->append(*suffix);
+}
+
+// Previously published single-local LLVM objects reference this entry point.
+extern "C" void scpp_llvm_echo_initialized_string(const char* data, ::int64_t length)
+{
+    scpp_llvm_with_string(data, length, scpp_llvm_echo_string);
+}
+#endif

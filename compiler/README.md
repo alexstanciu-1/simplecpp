@@ -46,6 +46,35 @@ for current gaps and the proposed mixed/dynamic direction.
 See the [compact development catalog](../specs/planning/compiler_catalog.md) for the
 feature checklist mined from my-try, current bounded support and proposed next slices.
 
+## LLVM scalar entry and string operations
+
+The single-file LLVM command accepts a prepared entry returning an integer literal directly or through one int64 local initialized with that literal, on a target with 32-bit signed native int. Use the Clang target that produced the native facts. This first module leaves target selection to the native driver.
+
+```sh
+cmake --preset default
+cmake --build --preset default --target scpp_compiler_publication
+php compiler/main.php llvm php compiler/examples/llvm/return.phs build/clang/native-layout/facts.json build/clang/llvm-entry/return.ll
+clang build/clang/llvm-entry/return.ll -o build/clang/llvm-entry/program
+build/clang/llvm-entry/program
+```
+
+The example exits with status 5. The [local-read fixture](examples/llvm/price.phs) also exits with 5. Its prepared name read refers to the declaration, whose initializer supplies the i64 operand for the proven exit conversion. The focused CTest is `compiler_llvm_entry`. The [LLVM plan](../specs/planning/incremental_llvm_lowering.md) covers the resident coordinator and runtime integration.
+
+An entry can also echo a single string literal before returning an integer literal. The [literal echo fixture](examples/llvm/echo.phs) emits the three bytes `41 00 42` and exits with status zero. Link this slice with the runtime archive and its C++ standard library:
+
+```sh
+cmake --build --preset default --target scpp_runtime
+php compiler/main.php llvm php compiler/examples/llvm/echo.phs build/clang/native-layout/facts.json build/clang/llvm-entry/echo.ll
+clang++ -stdlib=libc++ build/clang/llvm-entry/echo.ll build/clang/libscpp_runtime.a -o build/clang/llvm-entry/echo
+build/clang/llvm-entry/echo | od -An -tx1
+```
+
+The LLVM emitter lowers string locals, copies, assignments, appends, byte indexing, comparisons, interpolation, ordered echo and published string helper calls from the prepared entry. Literal echo passes a pointer and a byte count. A runtime frame owns local values and temporaries across native calls and releases them on return or exception. The build generates the C ABI wrappers from the same resolved native signatures used by C++ emission.
+
+Use `php compiler/main.php llvm project <app-dir> <native-facts.json> <output.ll>` for a single-source module that selects the general API or numeric helpers in its manifest. Link with the same runtime archive as the literal echo example. The string lowering currently targets entry bodies. User-defined callables and class members require additional LLVM lowering.
+
+The [string library sample](examples/llvm/string_library.phs) covers binary data, a writable result count, collection results, indexing and interpolation. The [helper coverage sample](examples/llvm/string_helpers.phs) exercises the published library. Run `ctest --preset default -R '^compiler_llvm_(entry|string_library)$'` to compare executable behavior and check resident edit work. See the [operation inventory](../specs/planning/llvm_string_operations.md).
+
 ## Persistent app-local frontend
 
 ```sh

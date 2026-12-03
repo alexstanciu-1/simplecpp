@@ -209,6 +209,19 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
     BYPRODUCTS ${compiler_optional_types} ${compiler_generated}/types/int8.php ${compiler_generated}/types/int16.php ${compiler_generated}/types/int32.php ${compiler_generated}/types/uint16.php ${compiler_generated}/types/uint32.php ${compiler_generated}/types/int64.php ${compiler_generated}/types/null.php ${compiler_generated}/types/bool.php ${compiler_generated}/types/uint8.php ${compiler_generated}/types/float64.php ${compiler_generated}/types/string.php ${compiler_generated}/types/registry.php ${compiler_generated}/types/vectors.php ${compiler_generated}/types/carriers.php ${compiler_generated}/types/boxed.php ${compiler_generated}/types/hashes.php ${compiler_generated}/bindings/entry.php ${compiler_generated}/inventory.json
     DEPENDS scpp_layout_facts ${generator_sources} ${native_facts} ${native_context} ${runtime_metadata} ${runtime_publication}
     VERBATIM)
+  if("${runtime_generated}/public/scpp/string.hpp" IN_LIST runtime_outputs)
+    set(llvm_string_bridges ${CMAKE_CURRENT_BINARY_DIR}/llvm/string_bridges.cpp)
+    add_custom_command(OUTPUT ${llvm_string_bridges}
+      COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/llvm/string_bridges.php
+        ${llvm_string_bridges} ${llvm_string_bridges}.d
+      DEPFILE ${llvm_string_bridges}.d
+      DEPENDS scpp_compiler_publication scpp_runtime_publication ${runtime_generated}/prepared.json
+        ${compiler_generated}/types/registry.php compiler/tools/llvm/string_bridges.php
+        compiler/05_backend/llvm/string_abi.php compiler/types/runtime.php
+      VERBATIM)
+    target_sources(scpp_runtime PRIVATE ${llvm_string_bridges} runtime/src/output/string_frame.cpp)
+    target_include_directories(scpp_runtime PRIVATE runtime/src/output)
+  endif()
   add_dependencies(scpp_runtime scpp_compiler_publication)
 endif()
 target_include_directories(scpp_runtime
@@ -400,6 +413,12 @@ if(BUILD_TESTING)
   add_test(NAME byte_consumer COMMAND byte_consumer_test)
   add_test(NAME entry_runtime COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/entry_runtime.py)
   add_test(NAME output_runtime COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/output_runtime.py)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_test(NAME compiler_llvm_entry COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_entry.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_string_library COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_string_library.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+  endif()
   add_test(NAME compiler_entry_binding COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/entry_binding.php)
   scpp_fixture_test(entry_binding php_proven php_checked)
   add_test(NAME compiler_cli_environment_native COMMAND ${Python3_EXECUTABLE} -B

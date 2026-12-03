@@ -1,0 +1,3 @@
+$message string = "A\0B";
+echo $message;
+return 0;

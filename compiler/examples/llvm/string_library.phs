@@ -1,0 +1,10 @@
+$text string = " Ab\0c ";
+$count int = 0;
+echo trim($text), "|", bin2hex($text), "|", strlen($text), "\n";
+echo strtoupper(substr($text, 1, 2)), ":", str_replace("b", "B", $text, $count), ":", $count, "\n";
+$hit int = strpos($text, "b");
+echo implode("/", explode(":", "a:b:")), "|", $hit, "\n";
+echo ($text === " Ab\0c "), ($text < "Z"), ($text <=> "Z"), "|", $text . "!", "\n";
+$text[1] = 90;
+echo "$text", ":", $text[1], "\n";
+return 0;

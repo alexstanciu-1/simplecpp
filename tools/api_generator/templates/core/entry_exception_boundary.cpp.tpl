@@ -14,3 +14,8 @@ int run_entry_with_exceptions(int (*entry)()) {
     return 1;
 }
 }
+
+extern "C" int scpp_llvm_run_entry(int (*entry)())
+{
+    return scpp::run_entry_with_exceptions(entry);
+}

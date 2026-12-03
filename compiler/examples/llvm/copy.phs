@@ -1,0 +1,4 @@
+$message string = "A\0B";
+$copy string = $message;
+echo $copy;
+return 0;
