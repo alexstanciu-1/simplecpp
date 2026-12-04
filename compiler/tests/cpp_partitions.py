@@ -74,9 +74,31 @@ def check(work, native):
         failed = subprocess.run(command, capture_output=True)
         assert failed.returncode != 0
         executes(7)
+    # A line-only edit in a promoted unit changes the diagnostic table alone.
+    main.write_text('try { price3(); } catch (Exception $e) { echo $e->get_message(); return $e->get_line(); }')
+    throwing = original.rsplit('return 5;', 1)[0] + r'throw new Exception("X\0L123\0Y"); }'
+    source.write_text(throwing)
+    metadata = plan(publish())['locations']
+    previous = {p: p.read_bytes() for p in (bundle/'units').iterdir()}
+    shifted = False
+    for prefix in ('', '\n\n', ''):
+        prev = stamps()
+        source.write_text(prefix + throwing)
+        publish()
+        if native:
+            result = subprocess.run([build/'program'], capture_output=True)
+            assert result.returncode == 4 + len(prefix)
+            assert result.stdout == b'D'*35000 + b'X\0L123\0Y'
+            if prefix or shifted:
+                updated = {name for name, stamp in stamps().items() if prev[name] != stamp}
+                assert len(updated) == 1
+        assert all(p.read_bytes() == text for p, text in previous.items() if p != bundle/metadata)
+        shifted = bool(prefix)
+    main.write_text('return price0();')
     # Retire the promoted parts and header when the source becomes small again.
     source.write_text('function price0(): int { return 9; }')
     small = publish()
+    assert not (bundle/metadata).exists()
     assert 'partitions' not in small and not any((bundle/f).exists() for f in first['files'])
     if native:
         p = subprocess.run([build/'program'], capture_output=True)

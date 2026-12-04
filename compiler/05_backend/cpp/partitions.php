@@ -6,6 +6,14 @@ namespace scpp\compiler;
 /** Split only at emitter-owned definition boundaries. All parts include one source-private preamble. */
 final class Cpp_Partitions
 {
+	/** Generated C++ literals escape NUL. Raw NUL delimits an internal line operand. */
+	private const LINE = '/\x00L([0-9]+)\x00/';
+
+	public static function literal_lines(string $definition): string
+	{
+		return str_contains($definition, "\0L") ? preg_replace(self::LINE, '$1', $definition) : $definition;
+	}
+
 	/** Preserve existing groups and place new signatures in the lightest group.
 	 * @param int[] $previous
 	 * @param string[] $files
@@ -17,7 +25,8 @@ final class Cpp_Partitions
 		$definitions = $emitter->partition_definitions;
 		$keys = $emitter->partition_keys;
 		$end = $root === '' ? '' : "}\n";
-		$offset = strlen($unit) - (array_sum(array_map('strlen', $definitions)) + count($definitions) - 1) - strlen($end);
+		$offset = strlen($unit) - count($definitions) + 1 - strlen($end);
+		foreach ($definitions as $definition) $offset -= strlen(self::literal_lines($definition));
 		$prefix = substr($unit, 0, $offset);
 		$header = 'units/' . hash('sha256', "preamble\0" . $path) . '.hpp';
 		$files[$header] = "#pragma once\n" . $prefix . $end;
@@ -43,8 +52,21 @@ final class Cpp_Partitions
 			$weights[$group] += $size;
 		}
 		$bodies = ['', '', '', ''];
+		$locations = '';
 		foreach ($definitions as $index => $definition) {
 			$group = isset($keys[$index]) ? $groups[$keys[$index]] : 3;
+			if (str_contains($definition, "\0L")) {
+				$id = $keys[$index] ?? "helper:$index";
+				$table = 'scpp_lines_' . hash('sha256', $path . "\0" . $id);
+				$lines = [];
+				$definition = preg_replace_callback(self::LINE, static function (array $match) use (&$lines, $table): string {
+					$slot = count($lines);
+					$lines[] = $match[1];
+					return $table . '[' . $slot . ']';
+				}, $definition);
+				$bodies[$group] .= 'extern const unsigned ' . $table . "[];\n";
+				$locations .= 'extern const unsigned ' . $table . '[] = {' . implode(', ', $lines) . "};\n";
+			}
 			$bodies[$group] .= $definition . "\n";
 		}
 		$names = [$header];
@@ -58,6 +80,13 @@ final class Cpp_Partitions
 				$files[$name] = $text;
 			}
 		}
-		return ['header' => $header, 'files' => $names, 'groups' => $groups];
+		$plan = ['header' => $header, 'files' => $names, 'groups' => $groups];
+		if ($locations !== '') {
+			$name = 'units/' . hash('sha256', "exception-lines\0" . $path) . '.cpp';
+			$files[$name] = Cpp_Emitter::namespace_body($root, $locations);
+			$plan['files'][] = $name;
+			$plan['locations'] = $name;
+		}
+		return $plan;
 	}
 }

@@ -122,7 +122,7 @@ final class Native_Build
 				$header = $partition['header'];
 				if (!in_array($header, $manifest['headers'], true)) throw new \RuntimeException('Unknown partition header');
 				foreach ([$manifest['sources'][$source], ...$partition['files']] as $path) {
-					if ($path !== $header && in_array($path, $manifest['translation_units'], true)) {
+					if ($path !== $header && $path !== ($partition['locations'] ?? null) && in_array($path, $manifest['translation_units'], true)) {
 						$preambles[$bundle . '/' . $path] = $bundle . '/' . $header;
 					}
 				}

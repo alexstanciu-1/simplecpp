@@ -141,3 +141,23 @@ To reproduce one arm, supply the directory containing the pinned archive, compil
 ```sh
 python3 experiments/openm3_writer/normal_builds.py "$pin" "$compiler" "$work" writer
 ```
+
+## Exception locations in a split writer
+
+A private C++ translation unit now holds the source lines of exception construction sites in split function definitions. Each definition reads its own array by site ordinal and continues to supply the logical source path directly. The array declaration has no size bound. Adding a throw in one function therefore leaves declarations in other functions intact. The line-table object needs no includes or PCH. Unsplit code continues to use literal line numbers. This experiment measures compilation and linking.
+
+On dev002 we alternated the integrated compiler at `28364de28` and the candidate for five paired trials of the same OpenM3 five-file writer edit. Both arms used the normal CLI, prebuilt runtime and providers, Ubuntu Clang 18.1.3, `-O2` and Ninja `-j8`. Each trial started with empty generated, native and qualification directories. The table gives end-to-end medians and the median of the five within-pair differences. These are separate statistics.
+
+| Phase | Integrated | Line table | Paired time saved |
+|---|---:|---:|---:|
+| Cold | 4.986 s | 4.940 s | 56 ms |
+| First edit | 1.872 s | 1.761 s | 67 ms |
+| Reverse edit | 1.813 s | 1.738 s | 92 ms |
+| Reapply after restart | 1.855 s | 1.736 s | 59 ms |
+| No-op | 0.108 s | 0.108 s | 1 ms |
+
+All fifteen paired edits finished sooner with the line table. Each candidate edit compiled six objects and linked once. Four objects belonged to the other four edited sources, one to the writer partition containing `merge_invoice_batch`, and one to the exception lines. All three sibling writer objects and the PCH were reused. On the first edit, the median sum of concurrent object-action durations fell from 8.099 s to 4.716 s. The median link took 91 ms in the control and 87 ms in the candidate. Cold results varied in both directions across pairs.
+
+Five invoice CLI output and exit-code checks matched at every timed revision. In a separate untimed run, an empty schema triggered `Unknown top-level collection line-probe` in `invoice_delete_ids`. The caught exception reported the logical writer path and lines **1222 → 1236 → 1222** across the original, edit and reversal. The probe checked the line against the throw statement in the actual source and verified that its own writer object kept the same timestamp. The native partition regression also moved a throw with a blank-line-only edit, rebuilt one table object, and checked a message containing embedded NULs.
+
+[Runtime line probe](../../experiments/openm3_writer/exception_lines.py) · [Raw dev002 observations](../../experiments/openm3_writer/dev002-exception-lines.json.gz)

@@ -30,6 +30,8 @@ final class Cpp_Emitter
 	public array $partition_definitions /** array<int,string> */ = [];
 	/** @var string[] Native signatures indexed by their position among definitions. */
 	public array $partition_keys /** array<int,string> */ = [];
+	/** Collect symbolic line operands only while lowering a potentially partitioned function. */
+	private bool $partition_origins = false;
 	/** Native non-owning; null keeps standalone single-file emission self-contained. */
 	private readonly ?Cpp_Headers $headers;
 	private readonly string $root;
@@ -894,6 +896,7 @@ CPP;
 			}
 			if ($function->is_async) $this->require_task($function->return_type_def(), $required_headers);
 			$this->async_body = $function->is_async;
+			$this->partition_origins = $eligible;
 			$this->call_origin = $function->start;
 			$lines = $this->statements($function->body(), $declarations, $global_references, $required_headers);
 			$this->call_origin = 0;
@@ -918,6 +921,7 @@ CPP;
 					$this->qualified_adapters = false;
 				}
 			}
+			$this->partition_origins = false;
 			$unit_flavor ??= $this->adapter_flavor;
 			$signature = $this->signature($function, $required_headers, $this->adapter_flavor !== null && $this->root !== '');
 			if ($function->is_constructor() && $this->emits_reordered_base($function)) {
@@ -1073,6 +1077,8 @@ CPP;
 			$this->partition_definitions = $definitions;
 			$this->partition_keys = $keys;
 		}
+		foreach ($definitions as &$definition) $definition = Cpp_Partitions::literal_lines($definition);
+		unset($definition);
 		$adapter_files = $this->adapter_files();
 		if ($adapter_files === []) {
 			return $header . self::namespace_body($this->root, $imports . $owner_types . $layouts . $owner_methods . $intersections . $prototypes . implode("\n", $definitions));
@@ -3039,7 +3045,7 @@ CPP;
 			}
 			if ($shared && $type instanceof type_exception) {
 				$message = $this->value($value->arguments[0], $global_references, $declarations, $required_headers);
-				return $type->factory->symbol . '(' . $message . ', ' . self::exception_origin($value) . ')';
+				return $type->factory->symbol . '(' . $message . ', ' . $this->exception_origin($value) . ')';
 			}
 			if ($shared) $declarations[$type->name] = $type;
 			if ($value->arguments === [] && !$shared) return '{}';
@@ -3047,7 +3053,7 @@ CPP;
 			$constructor = $record->constructor();
 			$factory = $type->cpp_type() . ($shared ? '::make' : '');
 			if ($shared && $record->exception_descendant()) {
-				$factory = $type->cpp_type() . '::at{{' . self::exception_origin($value) . '}}.make';
+				$factory = $type->cpp_type() . '::at{{' . $this->exception_origin($value) . '}}.make';
 			}
 			if ($constructor === null) return $factory . '()';
 			$this->collect_signature_types($constructor, $declarations);
@@ -3606,7 +3612,7 @@ CPP;
 					$conversion = $value->conversion(0);
 					foreach ($type->conversion_headers($conversion) as $header) $required_headers[$header] = true;
 					$message = $this->conversion($type, $conversion, $message, $argument);
-					return $symbol . '(' . $message . ', ' . self::exception_origin($value) . ')';
+					return $symbol . '(' . $message . ', ' . $this->exception_origin($value) . ')';
 				}
 				$borrow_receiver = $value->receiver?->member_borrow !== null;
 				// Slot binding only takes addresses after the format. A literal format can share the call expression with the pin.
@@ -4667,17 +4673,20 @@ CPP;
 		return $this->root === '' && $this->adapter_flavor !== null ? self::imports($this->adapter_flavor) : '';
 	}
 
+	/** The private marker survives only in the emitter's partition recipe. */
+	private function exception_origin(ast_node $site): string
+	{
+		$source = $site->source();
+		$line = $source->location($site->byte_start())['line'];
+		$operand = $this->partition_origins ? "\0L" . $line . "\0" : (string) $line;
+		return $operand . ', ' . Cpp_String_Literals::bytes($source->logical_path ?? $source->path);
+	}
+
 	/** STATIC METHODS */
 	/** Shared private declaration for units using executable-relative PHP source paths. */
 	public static function source_path_header(): string
 	{
 		return 'units/' . hash('sha256', 'php:source_path:adapter') . '.hpp';
-	}
-
-	private static function exception_origin(ast_node $site): string
-	{
-		$source = $site->source();
-		return $source->location($site->byte_start())['line'] . ', ' . Cpp_String_Literals::bytes($source->logical_path ?? $source->path);
 	}
 
 	private static function dynamic_field_key(string $name): string
