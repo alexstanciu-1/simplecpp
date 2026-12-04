@@ -15,6 +15,8 @@ final class Cpp_Headers
 	/** @var string[] Relative artifact path to generated header text. */
 	private array $files /** array<string,string> */ = [];
 	public readonly ?string $source_root;
+	/** @var array<string,bool> Native payload and enum spellings used for foreign type qualification. */
+	private array $nominal_names = [];
 
 	/** @var int[] Ephemeral lowering requirements from completed watch relations. */
 	private ?array $helper_uses /** array<string,uint16>|null */ = null;
@@ -33,6 +35,7 @@ final class Cpp_Headers
 		$root = $program->session?->cpp_namespace ?? 'App';
 		foreach ($program->files as $file) {
 			foreach ($file->declaration_nodes as $node) {
+				if ($node instanceof ast_type_declaration && $node->namespace !== null) $this->nominal_names[$node->definition->cpp_type()] = true;
 				if ($node instanceof ast_enum_declaration) $uses = dependency_use::enum_helper_uses;
 				elseif ($node instanceof ast_function_declaration && $node->is_constructor()) {
 					if ($node->parent->is_final || count($node->parameters) < 2) continue;
@@ -60,7 +63,7 @@ final class Cpp_Headers
 		foreach ($program->files as $key => $file) {
 			$source_key = (string) $key;
 			$header = hash('sha256', (string) $key) . '.hpp';
-			$lines = [];
+			$lines = $line_scopes = [];
 			$owners = [];
 			$record_headers = [];
 			$includes = [];
@@ -126,9 +129,13 @@ final class Cpp_Headers
 					if ($node->is_static) {
 						foreach ($file->static_implementations($node) as $implementation) {
 							if (!$implementation->instance->external) continue;
+							$line_scopes[Cpp_Emitter::function_name($implementation)] = Cpp_Emitter::function_scope($implementation);
 							$lines[Cpp_Emitter::function_name($implementation)] = $emitter->function_declaration($implementation, $includes);
 						}
-					} else $lines[$node->symbol_key()] = $emitter->function_declaration($node, $includes);
+					} else {
+						$line_scopes[$node->symbol_key()] = Cpp_Emitter::function_scope($node);
+						$lines[$node->symbol_key()] = $emitter->function_declaration($node, $includes);
+					}
 				} elseif ($node instanceof ast_global_declaration) {
 					$lines[$node->symbol_key()] = $emitter->global_declaration($node, $includes);
 				}
@@ -148,13 +155,18 @@ final class Cpp_Headers
 			ksort($record_headers, \SORT_STRING);
 			foreach ($record_headers as $record_header => $_) $text .= "#include \"$record_header\"\n";
 			$this->files['units/' . $header] = $text . Cpp_Emitter::namespace_body(
-				$program->session?->cpp_namespace ?? 'App', implode("\n", array_merge($owners, $lines)) . "\n");
+				$program->session?->cpp_namespace ?? 'App', Cpp_Emitter::join_scoped($owners + $lines, $line_scopes));
 		}
 		foreach ($results as $task => $type) $this->plan_grouped_task($task, $type, $emitter, $root);
 		ksort($this->files, \SORT_STRING);
 	}
 
 	/** METHODS */
+	public function names_nominal(string $name): bool
+	{
+		return isset($this->nominal_names[$name]);
+	}
+
 	private function owner_include(): string
 	{
 		$this->files['units/application_handles.hpp'] ??= Cpp_Emitter::application_handles();
@@ -235,6 +247,7 @@ final class Cpp_Headers
 				}
 			}
 			if ($type instanceof record_handle_definition) {
+				if ($emitter->source_owner($type->payload)) continue;
 				$methods[$type->payload->name] ??= $emitter->owner_methods($type->payload->shared, $headers);
 				$type = $type->payload;
 			}
@@ -276,11 +289,13 @@ final class Cpp_Headers
 			$type = $field->storage_type();
 			if ($type instanceof application_collection_type) {
 				$children[$this->publish_collection($type, $emitter, $root)] = true;
-				$needs_methods = $needs_methods || self::collection_owners($type)->valid();
+				foreach (self::collection_owners($type) as $payload) {
+					if (!$emitter->source_owner($payload)) $needs_methods = true;
+				}
 			} elseif ($type instanceof record_handle_definition) {
 				$children[$emitter->owner_header($type->payload->shared, $this->files)] = true;
 				$this->owner_include();
-				$needs_methods = true;
+				$needs_methods = $needs_methods || !$emitter->source_owner($type->payload);
 			} elseif ($type instanceof enum_type_definition) {
 				$children[$this->publish_enum($type->declaration, $emitter, $root)] = true;
 			} elseif ($type instanceof record_type_definition) {

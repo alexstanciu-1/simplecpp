@@ -14,9 +14,11 @@ def check(work, native):
     app.mkdir()
     (app / 'module.json').write_text('{}')
     main = app / 'main.phs'
-    main.write_text('return price0();')
+    main.write_text(r'return \Billing\price0();')
     source = app / 'prices.phs'
-    original = '\n'.join('function price%d(): int { echo "%s"; return 5; }' % (i, chr(65+i)*35000)
+    scope = 'namespace Billing; '
+    helpers = ' '.join(f'function extra{i}():int {{return {i};}}' for i in range(4))
+    original = scope + helpers + ' ' + '\n'.join('function price%d(): int { echo "%s"; return 5; }' % (i, chr(65+i)*35000)
                          for i in range(4))
     source.write_text(original)
     facts = ROOT / 'build/clang/native-layout/facts.json'
@@ -48,6 +50,9 @@ def check(work, native):
     source.write_text(original.replace('return 5;', 'return 6;', 1))
     first = plan(publish())
     assert len(set(first['groups'].values())) == 4 and len(first['files']) == 4
+    for part in first['files']:
+        if part.endswith('.cpp'):
+            assert (bundle/part).read_text().count('namespace Billing {') == 1
     executes(6)
     if native:
         pch, = build.glob('*.pch')
@@ -70,12 +75,12 @@ def check(work, native):
         assert pch.stat().st_mtime_ns != timestamp
         assert sum(prev[name] != stamp for name, stamp in stamps().items()) == 4
         executes(7)
-        source.write_text('function price0(): int { return unknown_symbol(); }')
+        source.write_text(scope + 'function price0(): int { return unknown_symbol(); }')
         failed = subprocess.run(command, capture_output=True)
         assert failed.returncode != 0
         executes(7)
     # A line-only edit in a promoted unit changes the diagnostic table alone.
-    main.write_text('try { price3(); } catch (Exception $e) { echo $e->get_message(); return $e->get_line(); }')
+    main.write_text(r'try { \Billing\price3(); } catch (Exception $e) { echo $e->get_message(); return $e->get_line(); }')
     throwing = original.rsplit('return 5;', 1)[0] + r'throw new Exception("X\0L123\0Y"); }'
     source.write_text(throwing)
     metadata = plan(publish())['locations']
@@ -94,9 +99,9 @@ def check(work, native):
                 assert len(updated) == 1
         assert all(p.read_bytes() == text for p, text in previous.items() if p != bundle/metadata)
         shifted = bool(prefix)
-    main.write_text('return price0();')
+    main.write_text(r'return \Billing\price0();')
     # Retire the promoted parts and header when the source becomes small again.
-    source.write_text('function price0(): int { return 9; }')
+    source.write_text(scope + 'function price0(): int { return 9; }')
     small = publish()
     assert not (bundle/metadata).exists()
     assert 'partitions' not in small and not any((bundle/f).exists() for f in first['files'])

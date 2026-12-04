@@ -40,8 +40,17 @@ namespaces use names such as `method_App_set_BillingRuns` in that namespace.
 The `method_` prefix reserves a family distinct from source types and the receiver
 component distinguishes methods with the same name on different classes. Constructors,
 virtual slots, coroutine helpers, and specialized inherited calls keep their own naming.
-Consecutive ordinary method definitions share a namespace block. Free-function definitions can carry
-unused-parameter attributes while their prototypes omit them.
+Consecutive forwards, prototypes and definitions with the same native scope share
+a block. Private partition preambles carry complete declarations independently
+of how the whole unit groups its bodies. Native includes remain at file scope.
+
+For project classes with out-of-line factories a plain owner passed or returned
+by value needs the owner header. A field access needs the payload layout. A data
+constructor that is declared on the payload also needs that declaration. A
+collection embedded in a record needs the complete collection representation.
+Hierarchy conversions can require complete types for native pointer adjustment.
+When a layout already supplies all required definitions, one record header
+contains it directly.
 
 ## Incremental boundary
 

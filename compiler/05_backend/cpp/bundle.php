@@ -50,7 +50,7 @@ final class Cpp_Bundle
 {
 	private const FORMAT = 'scpp-cpp-program-v3';
 	/** Existing v3 bundles stay readable while a compiler upgrade republishes the new native ABI once. */
-	private const LOWERING = 'scoped-owner-factories-v1';
+	private const LOWERING = 'scoped-business-units-v1';
 
 	/**
 	 * Hold one read reservation until all uses of the manifest's artifacts finish.

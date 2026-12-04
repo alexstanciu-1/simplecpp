@@ -73,8 +73,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$outputs[] = $output->files;
 	$emitted = implode("\n", $output->files);
 	verify(str_contains($emitted, 'void LibZ5fns_ping_()'), 'A literal namespace separator must be escaped');
-	foreach (['App_ns_Sub_ns_ping_', 'Lib_ns_ping_'] as $symbol) {
-		verify(str_contains($emitted, 'void ' . $symbol . '();') && str_contains($emitted, "\t" . $symbol . '();'),
+	foreach (['App::Sub::fn_ping', 'Lib::fn_ping'] as $symbol) {
+		verify(str_contains($emitted, 'void fn_ping();') && str_contains($emitted, "\t" . $symbol . '();'),
 			'Missing qualified cross-unit name ' . $symbol);
 	}
 	if (isset($argv[1])) {
@@ -170,17 +170,44 @@ if (isset($argv[1])) {
 	}
 }
 // Distinct source scopes may use the same record name and a spelling also used by a generated owner.
-$scoped = ['main' => new source_file('main', 'return \\Billing\\total() + \\Archive\\total();', flavor::php)];
+$scoped = ['main' => new source_file('main', 'if (\Billing\exercise() !== 0) { return 77; } return \Billing\issued_line() + \Archive\issued_line();', flavor::php)];
 foreach (['Billing' => 3, 'Archive' => 5] as $scope => $value) {
-	$source = 'class Product { public int $value = ' . $value . '; public function price():int { return $this->value; } } struct owner_Product { public int $extra = 1; }'
+	$source = 'class Product { public int $value = ' . $value . '; public function price():int { return $this->value; } } struct owner_Product { public int $extra = 1; } struct fn_issued_line { public int $delta = 0; }'
 		. ' function products(): vector<Product> { $items vector<Product> = []; $items[] = new Product(); return $items; }';
 	$scoped[$scope] = new source_file($scope, wrap(flavor::php, $scope, $source), flavor::php);
 	$scoped[$scope . '_total'] = new source_file($scope . '_total', wrap(flavor::php, $scope,
-		'function total(): int { $x owner_Product; $items = products(); return $items[0]->price() + $x->extra - 1; }'), flavor::php);
+		'function issued_line(): int { $x owner_Product; $c fn_issued_line; $items = products(); return $items[0]->price() + $x->extra - 1 + $c->delta; }'), flavor::php);
 }
+$scoped['Archive_probe'] = new source_file('Archive_probe', wrap(flavor::php, 'Archive',
+	'function select_product(Product $p):int { return 9; }'), flavor::php);
+$scoped['exercise'] = new source_file('exercise', wrap(flavor::php, 'Billing', <<<'PHS'
+function select_product(\Archive\Product $p):int { return 7; }
+function count_read(int &$hits, Product $p):Product { $hits += 1; return $p; }
+function replace_price(Product $p):int { $p->value = 9; return 3; }
+function left_failure():Product { throw new Exception("Billing::left"); }
+function right_failure():int { throw new Exception("Billing::right"); }
+function exercise():int {
+    $foreign = new \Archive\Product();
+    if (\Archive\select_product($foreign) !== 9 || select_product($foreign) !== 7) { return 1; }
+    $target function<int()> = \Archive\issued_line(...);
+    if ($target() !== 5) { return 2; }
+    $p = new Product(); $position int = 3;
+    $hits int = 0;
+    if (!(count_read($hits, $p)->value === $position) || $hits !== 1) { return 6; }
+    if ($p->value !== $position || !($p->value === replace_price($p)) || $p->value !== 9) { return 3; }
+    try { if (left_failure()->value === right_failure()) { return 4; } }
+    catch (Exception $e) { if ($e->get_message() === "Billing::left") { return 0; } }
+    return 5;
+}
+PHS), flavor::php);
 verify(\scpp\compiler\Cpp_Identifier::artifact_key('A::B::vector_Product')
 	!== \scpp\compiler\Cpp_Identifier::artifact_key('A_ns_B::vector_Product'), 'Literal separator collided with a nested scope');
 $scoped_output = Cpp_Program::emit((new Program_Frontend())->prepare_sources('main', $scoped, new entry_target(31)));
+$exercise = $scoped_output->files[$scoped_output->source_units['exercise']];
+verify(str_contains($exercise, '(var_p)->value != var_position') && str_contains($exercise, 'const auto binary_left = (var_p)->value;'),
+	'Inert field/local comparison or ordered field/call snapshot changed');
+verify(str_contains($exercise, '"Billing::left"') && str_contains($exercise, '::App::Archive::fn_select_product('),
+	'Scoped spelling corrupted a literal or changed a foreign call');
 $paths = \scpp\compiler\Cpp_Artifact_Names::paths($scoped_output, []);
 foreach (['Billing', 'Archive'] as $scope) {
 	$unit = $scoped_output->source_units[$scope];

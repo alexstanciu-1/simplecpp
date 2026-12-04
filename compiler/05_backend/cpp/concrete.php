@@ -128,19 +128,12 @@ final class Cpp_Concrete_Collections
 		$this->operation_headers[$path] = "#pragma once\n#include \"" . $key . ".hpp\"\n" . $body;
 	}
 
-	/** Signatures may precede concrete definitions, including methods on their own element type. */
-	public function forwards(): string
+	/** @return string[] Individually scoped declarations for the unit preamble. */
+	public function forwards(): array
 	{
-		$groups = [];
 		$names = array_keys($this->types);
 		sort($names, \SORT_STRING);
-		foreach ($names as $name) {
-			[$scope, $local] = Cpp_Identifier::split($name);
-			$groups[$scope][] = "class $local;\n";
-		}
-		$text = '';
-		foreach ($groups as $scope => $declarations) $text .= Cpp_Emitter::namespace_body($scope, implode('', $declarations));
-		return $text;
+		return array_map(static fn(string $name): string => Cpp_Identifier::forward('class', $name), $names);
 	}
 
 	/** @return \Generator<type_definition> Existing declaration planning supplies complete element types first. */
@@ -159,9 +152,9 @@ final class Cpp_Concrete_Collections
 			$guard = 'SCPP_CONCRETE_' . Cpp_Emitter::qualified_path($this->root) . '_' . $key;
 			$arguments = [];
 			$includes = $type->cpp_headers();
-			$forwards = '';
+			$forwards = [];
 			foreach ($type->concrete_types() as $parameter => $argument) {
-				if ($argument instanceof owned_callable_type) $forwards .= Cpp_Emitter::callable_forwards($argument);
+				if ($argument instanceof owned_callable_type) $forwards += Cpp_Emitter::callable_forwards($argument);
 				$arguments[$parameter] = new cpp_concrete_type($argument, $this->root);
 				$includes = array_merge($includes, $argument->cpp_headers());
 			}
@@ -187,7 +180,10 @@ final class Cpp_Concrete_Collections
 					$header .= '#include "' . $dependency . '.hpp"' . "\n";
 				}
 			}
-			$files['units/' . $key . '.hpp'] = $header . Cpp_Emitter::namespace_body($this->root, $forwards . Cpp_Emitter::namespace_body($scope, $body)) . "\n#endif\n";
+			$pieces = array_values($forwards);
+			$scopes = [count($pieces) => $scope];
+			$pieces[] = Cpp_Emitter::namespace_body($scope, $body);
+			$files['units/' . $key . '.hpp'] = $header . Cpp_Emitter::namespace_body($this->root, Cpp_Emitter::join_scoped($pieces, $scopes)) . "\n#endif\n";
 		}
 		return $files + $this->operation_headers;
 	}

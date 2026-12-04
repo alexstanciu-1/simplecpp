@@ -50,3 +50,9 @@ first-edit difference is only 14 ms, with overlapping individual timings.
 This workload offers little evidence of a meaningful interactive speedup.
 The end-to-end harness is billing.py. Trial values and rebuilt body-edit
 objects are in dev002-billing.json.
+
+
+For the folder-preserving model, run `python3 billing_business.py <cpp-directory>`
+after `billing_layout.py`. It checks the business unit billing/returns.cpp, the
+model App.cpp and the Invoice record header, then counts empty and immediately
+reopened namespace blocks across every generated header and translation unit.

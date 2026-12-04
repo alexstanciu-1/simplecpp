@@ -311,8 +311,8 @@ def construction_contract(work, flavor, libraries):
         assert 'error' not in result, result
         units = [output / name for name in json.loads((output / 'manifest.json').read_text())['translation_units'] if name != 'entry.cpp']
         probe = work / (flavor + '-failure.cpp')
-        probe.write_text('#include <stdexcept>\n#include <string>\nnamespace App { void Tree_ns_fail_(); }\n'
-                         'int main() { try { App::Tree_ns_fail_(); return 1; } catch (const std::exception& e) { return std::string(e.what()) == "integer_cast_out_of_range" ? 0 : 2; } }')
+        probe.write_text('#include <stdexcept>\n#include <string>\nnamespace App::Tree { void fn_fail(); }\n'
+                         'int main() { try { App::Tree::fn_fail(); return 1; } catch (const std::exception& e) { return std::string(e.what()) == "integer_cast_out_of_range" ? 0 : 2; } }')
         for compiler, library in libraries.items():
             binary = work / (flavor + '-failure-' + compiler)
             run([compiler, '-std=c++23', '-O1', '-Wall', '-Wextra', '-Werror', '-I', ROOT / 'runtime/generated/public',

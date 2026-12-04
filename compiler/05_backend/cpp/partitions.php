@@ -24,11 +24,8 @@ final class Cpp_Partitions
 	{
 		$definitions = $emitter->partition_definitions;
 		$keys = $emitter->partition_keys;
-		$end = $root === '' ? '' : "}\n";
-		$offset = strlen($unit) - $emitter->definition_bytes - strlen($end);
-		$prefix = substr($unit, 0, $offset);
 		$header = 'units/' . hash('sha256', "preamble\0" . $path) . '.hpp';
-		$files[$header] = "#pragma once\n" . $prefix . $end;
+		$files[$header] = "#pragma once\n" . $emitter->partition_preamble;
 		$weights = [0, 0, 0, 0];
 		$groups = [];
 		$sizes = [];
@@ -50,7 +47,7 @@ final class Cpp_Partitions
 			$groups[$key] = $group;
 			$weights[$group] += $size;
 		}
-		$bodies = ['', '', '', ''];
+		$bodies = $scopes = [[], [], [], []];
 		$locations = '';
 		foreach ($definitions as $index => $definition) {
 			$group = isset($keys[$index]) ? $groups[$keys[$index]] : 3;
@@ -63,14 +60,15 @@ final class Cpp_Partitions
 					$lines[] = $match[1];
 					return $table . '[' . $slot . ']';
 				}, $definition);
-				$bodies[$group] .= 'extern const unsigned ' . $table . "[];\n";
+				$bodies[$group][] = 'extern const unsigned ' . $table . "[];\n";
 				$locations .= 'extern const unsigned ' . $table . '[] = {' . implode(', ', $lines) . "};\n";
 			}
-			$bodies[$group] .= $definition . "\n";
+			$scopes[$group][count($bodies[$group])] = $emitter->partition_scopes[$index] ?? '';
+			$bodies[$group][] = $definition;
 		}
 		$names = [$header];
 		foreach ($bodies as $group => $body) {
-			$text = '#include "' . basename($header) . "\"\n" . Cpp_Emitter::namespace_body($root, $body);
+			$text = '#include "' . basename($header) . "\"\n" . Cpp_Emitter::namespace_body($root, Cpp_Emitter::join_scoped($body, $scopes[$group]));
 			if ($group === 0) {
 				$unit = $text;
 			} else {

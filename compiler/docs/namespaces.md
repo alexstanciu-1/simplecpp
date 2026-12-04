@@ -62,8 +62,13 @@ A body-only change preserves caller readiness; changing the namespace removes th
 old key and adds the new one. Reintroduction reactivates the old entry and invalidates
 its observers. No wildcard namespace watches or fallback subscriptions are needed.
 
-C++ lowering mangles the resolved declaration's full identity into its existing
-flat function spelling; it never asks Clang to perform source-language lookup.
+Ordinary free functions in a source namespace use a corresponding C++ namespace.
+For example, the billing unit defines `fn_issued_line` inside `App::OpenM3::Billing`.
+The reserved `fn_` family distinguishes these callables from source types and the
+private reader entry uses a separate trailing-underscore spelling. Foreign calls
+from scoped bodies keep their resolved qualification. A parenthesized local callee
+suppresses C++ argument-dependent lookup when there are arguments. Global entries,
+generators, coroutine helpers and specialized dispatch retain their existing ABI.
 Syntax inspection reports file context and both short/qualified declaration names;
 qualified call spans cover the entire authored path, including its root marker.
 

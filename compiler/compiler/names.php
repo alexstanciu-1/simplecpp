@@ -54,7 +54,7 @@ final class Cpp_Identifier
 
 	public static function application_component(string $name): string
 	{
-		if (preg_match('/^(?:scpp|std|detail|bool_t)$|^(?:owner|weak|vector|hash|destination|scpp|var|method)_/', $name)) {
+		if (preg_match('/^(?:scpp|std|detail|bool_t)$|^(?:owner|weak|vector|hash|destination|scpp|var|method|fn)_/', $name)) {
 			return 'scpp_escape_app_' . bin2hex($name);
 		}
 		return self::source($name);

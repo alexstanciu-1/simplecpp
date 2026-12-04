@@ -136,3 +136,10 @@ signature-change/recovery tests. The capability benchmark repeats retained-sessi
 no-op/body-edit/signature-error/recovery checks for all three workload sizes.
 
 No compiler preparation structures were added or changed. The emitter consumes backend queries during the existing expression walk. Timing/size comparisons belong to the capability sample report.
+
+
+A scalar field on a local application owner may be compared directly with a
+plain same-typed local when both conversions are identity and the native scalar
+comparison is supported. The field access still occurs once. The result remains
+ordered with respect to a sibling that may mutate the owner or throw. The native
+namespace fixture exercises a mutating right operand and two throwing operands.

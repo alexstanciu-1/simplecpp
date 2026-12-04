@@ -107,9 +107,10 @@ def prove(work, category, compiler, library):
             if i and name:
                 if category == 'properties':
                     assert cpp == {'reader'} and headers == 1
-                    assert rebuilt == {'node', 'reader', 'writer', 'maker', 'main'}, rebuilt
+                    assert rebuilt == {'node', 'reader', 'writer'}, rebuilt
                 elif category == 'methods':
-                    assert cpp == {'child'}
+                    # Changing the override also changes the caller's direct payload include.
+                    assert cpp == ({'child'} if i == 1 else {'child', 'main'})
                     assert rebuilt == ({'child'} if i == 1 else {'child', 'main'}), rebuilt
                 elif category == 'constants':
                     if name == 'left':
