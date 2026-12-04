@@ -59,7 +59,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($update->local_def() === $entry->body()->statements[0], 'Shared storage binding');
 	verify($entry->body()->expression_visits === 2, 'Update fabricated an expression traversal');
 	$direct = (new Cpp_Emitter())->emit($entry);
-	verify(str_contains($direct, '++var_x_0;') && !str_contains($direct, 'compound_previous') && !str_contains($direct, '([&]'), 'Update must lower directly');
+	verify(str_contains($direct, '++var_x;') && !str_contains($direct, 'compound_previous') && !str_contains($direct, '([&]'), 'Update must lower directly');
 	$ref = match ($flavor) {
 		flavor::php => 'int &$v',
 		flavor::cpp => 'int &v',
@@ -118,13 +118,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$postfix = $postfix_entry->body()->statements[1]->initializer;
 	verify($postfix instanceof ast_update_expression && $postfix->update->local_def() === $postfix_entry->body()->statements[0]
 		&& $postfix->update->postfix && !$postfix->constant_known(), 'Postfix result must bind the initialized local without publishing a constant');
-	verify(str_contains((new Cpp_Emitter())->emit($postfix_entry), '= var_x_0++;'), 'Postfix RHS should lower directly');
+	verify(str_contains((new Cpp_Emitter())->emit($postfix_entry), '= var_x++;'), 'Postfix RHS should lower directly');
 	$prefix_entry = $prepare($decl('x', 'int64', '10') . $decl('result', 'int64', '--' . $x) . 'return 8;');
 	$prefix_update = $prefix_entry->body()->statements[1]->initializer;
 	verify($prefix_update instanceof ast_update_expression && !$prefix_update->update->postfix
 		&& $prefix_update->update->local_def() === $prefix_entry->body()->statements[0]
 		&& !$prefix_update->constant_known(), 'Prefix result must bind the initialized local without publishing a constant');
-	verify(str_contains((new Cpp_Emitter())->emit($prefix_entry), '= --var_x_0;'), 'Prefix RHS should lower directly');
+	verify(str_contains((new Cpp_Emitter())->emit($prefix_entry), '= --var_x;'), 'Prefix RHS should lower directly');
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
 	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Update reset/reprepare differs');

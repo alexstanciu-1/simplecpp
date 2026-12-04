@@ -37,13 +37,13 @@ final readonly class async_task_binding
 
 	public function cpp_name(string $root): string
 	{
-		return 'scpp_async_task_' . hash('sha256', $root . "\0" . $this->identity);
+		return 'scpp_async_task_' . Cpp_Emitter::qualified_path($this->identity);
 	}
 
 	/** STATIC METHODS */
 	public static function header_path(string $task): string
 	{
-		return 'units/' . hash('sha256', $task) . '.hpp';
+		return 'units/' . $task . '.hpp';
 	}
 }
 

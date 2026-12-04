@@ -14,8 +14,8 @@ def prove(out, fixtures, cxx, sanitize, quick=False):
     header = out / 'scpp/hashes.hpp'
     header.parent.mkdir(exist_ok=True)
     header.write_text((runtime / 'generated/public/scpp/hashes.hpp').read_text().replace('private:', 'public:'))
-    emitted = expression(fixtures['php-copies']).replace('var_text_0', 'source')
-    large = expression(fixtures['php-heap-input']).replace('var_text_0', 'source')
+    emitted = expression(fixtures['php-copies']).replace('var_text', 'source')
+    large = expression(fixtures['php-heap-input']).replace('var_text', 'source')
     source = '#include <cstddef>\n' + PRELUDE + '\n#include "' + str(runtime / 'generated/src/hash.cpp') + '"\n#include <cstring>\n'
     source += r'''
 static bool equal(const scpp::string& a, const scpp::string& b) {

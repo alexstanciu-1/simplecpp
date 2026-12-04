@@ -117,6 +117,13 @@ final class Native_Build
 				$flags[] = '-DSCPP_SOURCE_ROOT_FROM_EXE=' . Cpp_String_Literals::bytes(Program_Loader::displacement($directory, $manifest['source_root']));
 			}
 			$preambles = [];
+			foreach ($manifest['shared_preambles'] ?? [] as $header => $sources) {
+				if (!in_array($header, $manifest['headers'], true)) throw new \RuntimeException('Unknown shared preamble');
+				foreach ($sources as $path) {
+					if (!in_array($path, $manifest['translation_units'], true)) throw new \RuntimeException('Unknown preamble consumer');
+					$preambles[$bundle . '/' . $path] = $bundle . '/' . $header;
+				}
+			}
 			foreach ($manifest['partitions'] ?? [] as $source => $partition) {
 				if (!isset($partition['header'])) continue;
 				$header = $partition['header'];

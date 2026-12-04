@@ -31,12 +31,14 @@ final class Cpp_Program
 		}
 		$headers = new Cpp_Headers($program, $layouts);
 		$header_files = $headers->files();
+		$namespaces = [];
 		$emitted = [];
 		$source_adapters = [];
 		$partitions = [];
 		$partition_files = [];
 		$adapter_files = [];
 		foreach ($program->files as $path => $file) {
+			if ($file->scope->namespace !== null) $namespaces[$path] = $file->scope->namespace;
 			$prior_path = $previous?->source_units[$path] ?? null;
 			$header_path = 'units/' . hash('sha256', (string) $path) . '.hpp';
 			$header_changed = ($header_files[$header_path] ?? null) !== ($previous?->files[$header_path] ?? null);
@@ -89,7 +91,7 @@ final class Cpp_Program
 		sort($native, \SORT_STRING);
 		return new cpp_program_output($output->entry_path, $output->source_units, array_merge($output->files, $partition_files, $header_files, $adapter_files, $headers->grouped_methods_unit($adapter_files)), $native,
 			array_values(array_unique($links)), $emitted, $root, $source_adapters, $grouped,
-			isset($adapter_files[Cpp_Emitter::source_path_header()]) ? $headers->source_root : null, $reflection, $partitions);
+			isset($adapter_files[Cpp_Emitter::source_path_header()]) ? $headers->source_root : null, $reflection, $partitions, $namespaces);
 	}
 
 	/** Merge source-private adapter text after lowering; differing expansions cannot silently share a symbol. @param string[] $files */

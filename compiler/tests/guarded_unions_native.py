@@ -70,12 +70,12 @@ def prove(work, flavor):
         ('other',None,None),('other',field,b'1414'),('leaf',leaf,b'414'),
     ])
     units = work/(flavor+'-out')/'units'
-    output = '\n'.join(p.read_text() for p in units.glob('*.cpp'))
+    output = '\n'.join(p.read_text() for p in units.rglob('*.cpp'))
     assert output.count('auto* scpp_guard_') == 1
     assert 'scpp_guard_' in next(line for line in output.splitlines() if '->n = ' in line)
     assert 'static_cast<scpp_records::FieldExpr*>' in output
     assert '->offset = 7' in output
-    headers = '\n'.join(p.read_text() for p in units.glob('*.hpp'))
+    headers = '\n'.join(p.read_text() for p in units.rglob('*.hpp'))
     assert headers.count('dynamic_cast<scpp_records::NameExpr*>(source.view)') == 1
     assert 'dynamic_cast<scpp_records::FieldExpr*>' not in headers + output
 

@@ -15,10 +15,10 @@ from collection_goal_native import revisions
 def build(directory, fixture):
     directory.mkdir(parents=True, exist_ok=True)
     # Mirror publication retirement in the native fixture's incremental build directory.
-    for old in (directory / 'units').glob('*'):
+    for old in (directory / 'units').rglob('*'):
         if old.suffix in {'.cpp', '.hpp'} and old.relative_to(directory).as_posix() not in fixture['files']:
             old.unlink()
-    group = directory / 'units' / (hashlib.sha256(b'async:grouped-methods').hexdigest() + '.cpp')
+    group = directory / 'units' / 'async_methods.cpp'
     group_obj = directory / ('unit-' + hashlib.sha256(str(group.resolve()).encode()).hexdigest() + '.o')
     prior_stamp = group_obj.stat().st_mtime_ns if group_obj.exists() else None
     units = []

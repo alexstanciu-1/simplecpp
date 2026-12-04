@@ -1,6 +1,5 @@
 """Two-unit inline structs: native value semantics, layout watches and recovery versus fresh builds."""
 from source_suffix import source_suffix
-import hashlib
 import json
 import os
 import subprocess
@@ -36,7 +35,7 @@ def build(output, native, expected=b'003,8'):
 
 def owner_lifetime(output, work):
     # Compile the actual emitted owner. Count frees only for the two allocations under observation.
-    unit = next(path for path in output.rglob('*.cpp') if 'struct owner_Point {' in path.read_text())
+    unit = next(path for path in output.rglob('*.cpp') if 'struct owner_Point::allocation :' in path.read_text())
     probe = work / 'owner_lifetime.cpp'
     probe.write_text("""
 #include <cassert>
@@ -194,8 +193,8 @@ def byte_fields(work, flavor):
                 native = work / f'catch-{bundle.name}-{rev}'
                 native.mkdir()
                 harness = native / 'catch.cpp'
-                headers = [h for h in (bundle / 'units').glob('*.hpp')
-                           if 'struct Meter {' in h.read_text() or 'method_5_Meter_bump(' in h.read_text()]
+                headers = [h for h in (bundle / 'units').rglob('*.hpp')
+                           if 'struct Meter {' in h.read_text() or 'method_Meter_m_bump(' in h.read_text()]
                 harness.write_text(''.join(f'#include "{h.resolve()}"\n' for h in headers) + """
 #include <cstring>
 #include <stdexcept>
@@ -208,7 +207,7 @@ int main() {
     App::scpp_records::Meter meter{};
     static_assert(sizeof(meter.level) == 1);
     meter.level = 255;
-    try { App::method_5_Meter_bump(meter); }
+    try { App::method_Meter_m_bump(meter); }
     catch (const std::out_of_range& e) {
         return std::strcmp(e.what(), "integer_cast_out_of_range") || meter.level != 255;
     }
@@ -275,8 +274,8 @@ def float_fields(work, flavor):
             if rev in (0, 1):
                 native = work / f'layout-{flavor}-{rev}'
                 native.mkdir()
-                headers = [h for h in (out / 'units').glob('*.hpp')
-                           if 'struct Measurement {' in h.read_text() or 'method_11_Measurement_negative(' in h.read_text()]
+                headers = [h for h in (out / 'units').rglob('*.hpp')
+                           if 'struct Measurement {' in h.read_text() or 'method_Measurement_m_negative(' in h.read_text()]
                 probe = native / 'layout.cpp'
                 probe.write_text(''.join(f'#include "{h.resolve()}"\n' for h in headers) + """
 #include <cmath>
@@ -286,7 +285,7 @@ int main() {
     static_assert(std::is_same_v<decltype(m.amount), scpp::float64>);
     static_assert(sizeof(m.amount) == 8 && alignof(decltype(m.amount)) == alignof(scpp::float64));
     if (m.amount != 0.0 || std::signbit(m.amount)) return 1;
-    App::method_11_Measurement_negative(m);
+    App::method_Measurement_m_negative(m);
     auto copy = m;
     if (copy.amount != 0.0 || !std::signbit(copy.amount)) return 2;
     copy.amount = 1.0;
@@ -343,7 +342,7 @@ def string_fields(work, flavor):
                 continue
             assert 'error' not in current and 'error' not in other, (rev, current, other)
             assert artifacts(out) == artifacts(baseline)
-            header, = [h for h in (out / 'units').glob('*.hpp') if 'struct Label {' in h.read_text()]
+            header, = [h for h in (out / 'units').rglob('*.hpp') if 'struct Label {' in h.read_text()]
             assert '#include <scpp/string/type.hpp>' in header.read_text()
             build(out, work / ('string-native-' + flavor), expected)
             build(baseline, work / f'string-fresh-native-{flavor}-{rev}', expected)
@@ -824,7 +823,7 @@ def field_lifetime(output, work):
     work.mkdir()
     headers = []
     for name in ('Node', 'Segment'):
-        headers.append(hashlib.sha256(('struct\0class:' + name).encode()).hexdigest() + '.hpp')
+        headers.append('support/record_' + name + '.hpp')
     probe = work / 'counts.cpp'
     probe.write_text(''.join(f'#include "{(output / "units" / h).resolve()}"\n' for h in headers) + """
 #include <cassert>

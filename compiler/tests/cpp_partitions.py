@@ -79,7 +79,7 @@ def check(work, native):
     throwing = original.rsplit('return 5;', 1)[0] + r'throw new Exception("X\0L123\0Y"); }'
     source.write_text(throwing)
     metadata = plan(publish())['locations']
-    previous = {p: p.read_bytes() for p in (bundle/'units').iterdir()}
+    previous = {p: p.read_bytes() for p in (artifact for artifact in (bundle/'units').rglob('*') if artifact.is_file())}
     shifted = False
     for prefix in ('', '\n\n', ''):
         prev = stamps()

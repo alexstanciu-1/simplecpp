@@ -24,8 +24,8 @@ $copy["origin"] = $q; // The original still holds x = 7.
 Struct values copy independently; class values and shared fields preserve identity.
 A missing key throws `std::out_of_range("hash_missing_key")`. Empty construction
 never invokes the value constructor. The common concrete recipe owns entry lifetime,
-copy failure cleanup, holes and growth; generated application code uses no C++ table
-templates and includes no private runtime header.
+copy failure cleanup, holes and growth. A nominal wrapper selects the key, value and
+storage types for a shared C++ application hash template in generated support.
 
 ## Common ownership and publication
 

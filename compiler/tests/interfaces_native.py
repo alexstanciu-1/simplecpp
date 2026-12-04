@@ -380,7 +380,7 @@ def forwarding_removal(work, flavor, libraries):
         facts=work/'facts.json';cpp=work/(flavor+'-forwarding-standalone.cpp')
         result=subprocess.run(['php',ROOT/'compiler/main.php','cpp',flavor,combined,facts,cpp],capture_output=True,text=True)
         assert result.returncode==0,result.stderr
-        prototypes=[line for line in cpp.read_text().splitlines() if 'method_4_Base_evaluate(' in line and line.endswith(';') and not '{' in line]
+        prototypes=[line for line in cpp.read_text().splitlines() if 'method_Base_m_evaluate(' in line and line.endswith(';') and not '{' in line]
         assert len(prototypes)==1,prototypes
         for cc,lib in libraries.items():
             exe=work/(flavor+'-forwarding-standalone-'+cc)

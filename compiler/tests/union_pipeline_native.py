@@ -41,7 +41,7 @@ def pipeline(work, flavor):
     ])
     for rev, owner in ((0,'Node'),(3,'Middle'),(9,'Node')):
         units = work/f'{flavor}-fresh-{rev}'/'units'
-        assert any(f'owner_{owner} decl{{}};' in p.read_text() for p in units.glob('*.hpp'))
+        assert any(f'owner_{owner} decl{{}};' in p.read_text() for p in units.rglob('*.hpp'))
 
 
 if __name__ == '__main__':

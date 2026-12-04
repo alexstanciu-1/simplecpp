@@ -149,9 +149,9 @@ SCPP;
 			$fixtures["php-$family-equality"] = ['cpp' => $cpp, 'stdout_hex' => $fixtures["php-$family-pairs"]['stdout_hex']];
 		}
 		$cpp = $fixtures['php-nullable-equality']['cpp'];
-		verify(str_contains($cpp, '(var_a_0).has_value() ? ((var_b_1).has_value()'),
+		verify(str_contains($cpp, '(var_a).has_value() ? ((var_b).has_value()'),
 			'Stable nullable locals must compare directly');
-		verify(str_contains($cpp, 'const auto binary_left = var_a_0; const auto binary_right = replace_absent_(var_a_0, var_calls_4);'),
+		verify(str_contains($cpp, 'const auto binary_left = var_a; const auto binary_right = replace_absent_(var_a, var_calls);'),
 			'Snapshot the entire left carrier before the mutating RHS');
 		$states = ['p_false' => 'false', 'p_true' => 'true', 's_false' => 'false_sentinel', 's_true' => 'true_sentinel'];
 		$table = '';
@@ -173,9 +173,9 @@ echo (int)($p_true === change($p_true)), (int)($p_true == $s_true);
 return 8;
 SCPP;
 		$cpp = (new Cpp_Emitter())->emit($prepare($table . $mutation));
-		verify(str_contains($cpp, '!(var_s_true_3).has_value() && (var_p_true_1).is_true() == (var_s_true_3).is_true()'),
+		verify(str_contains($cpp, '!(var_s_true).has_value() && (var_p_true).is_true() == (var_s_true).is_true()'),
 			'Stable operands must compare the stored sentinel only after excluding a payload');
-		verify(str_contains($cpp, 'const auto binary_left = var_p_true_1; const auto binary_right = change_(var_p_true_1);'),
+		verify(str_contains($cpp, 'const auto binary_left = var_p_true; const auto binary_right = change_(var_p_true);'),
 			'Save the whole boolean-sentinel carrier before changing its slot');
 		$fixtures['php-bool-sentinel-peers'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . 'R01')];
 		rejects(fn() => $prepare('$a result_or_bool<vector<string>> = true_sentinel; return (int)($a == $a);'),
@@ -200,9 +200,9 @@ try { echo (int)(fail_result() === right_result()); } catch (Exception $e) { ech
 return 8;
 SCPP;
 		$cpp = (new Cpp_Emitter())->emit($prepare($result_source));
-		verify(str_contains($cpp, ': !(var_b_1).has_value()') && str_contains($cpp, ': (var_a_0).same_error_identity(var_b_1)'),
+		verify(str_contains($cpp, ': !(var_b).has_value()') && str_contains($cpp, ': (var_a).same_error_identity(var_b)'),
 			'Stable result peers must compare directly through the selected error policy');
-		verify(str_contains($cpp, 'const auto binary_left = var_a_0; const auto binary_right = replace_result_(var_a_0);'),
+		verify(str_contains($cpp, 'const auto binary_left = var_a; const auto binary_right = replace_result_(var_a);'),
 			'Snapshot the left result before its slot is replaced');
 		// Native callers supply independent structured errors to the source-defined comparators.
 		$cpp = "int test_result_equality();\n" . str_replace('::App::scpp_entry_body,', '::test_result_equality,', $cpp)
@@ -240,7 +240,7 @@ SCPP;
 		. 'echo (int)isset(once()); if (once()) {echo "ok";}'
 		. 'if (' . $var('none') . ' && once()) {echo "bad";} echo (int)true; return 8;';
 	$cpp = (new Cpp_Emitter())->emit($prepare($presence));
-	verify(str_contains($cpp, '(once_()).has_value()') && str_contains($cpp, '(var_absent_2).has_value()'),
+	verify(str_contains($cpp, '(once_()).has_value()') && str_contains($cpp, '(var_absent).has_value()'),
 		'Expected direct value-presence checks on both a call and a local');
 	$fixtures[$flavor->name . '-presence'] = ['cpp' => $cpp,
 		'stdout_hex' => bin2hex('0101yes1once1onceok1')];

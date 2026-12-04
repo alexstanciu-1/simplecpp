@@ -25,8 +25,7 @@ final class Cpp_Partitions
 		$definitions = $emitter->partition_definitions;
 		$keys = $emitter->partition_keys;
 		$end = $root === '' ? '' : "}\n";
-		$offset = strlen($unit) - count($definitions) + 1 - strlen($end);
-		foreach ($definitions as $definition) $offset -= strlen(self::literal_lines($definition));
+		$offset = strlen($unit) - $emitter->definition_bytes - strlen($end);
 		$prefix = substr($unit, 0, $offset);
 		$header = 'units/' . hash('sha256', "preamble\0" . $path) . '.hpp';
 		$files[$header] = "#pragma once\n" . $prefix . $end;
@@ -56,8 +55,8 @@ final class Cpp_Partitions
 		foreach ($definitions as $index => $definition) {
 			$group = isset($keys[$index]) ? $groups[$keys[$index]] : 3;
 			if (str_contains($definition, "\0L")) {
-				$id = $keys[$index] ?? "helper:$index";
-				$table = 'scpp_lines_' . hash('sha256', $path . "\0" . $id);
+				$id = $emitter->partition_names[$index] ?? "helper:$index";
+				$table = 'scpp_lines_' . Cpp_Emitter::qualified_path($path . ':' . $id);
 				$lines = [];
 				$definition = preg_replace_callback(self::LINE, static function (array $match) use (&$lines, $table): string {
 					$slot = count($lines);

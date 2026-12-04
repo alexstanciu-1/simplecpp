@@ -53,7 +53,7 @@ foreach (['int', 'bool', 'string', 'float', 'mixed', 'dynamic'] as $payload) {
 				if ($other === $family || type_registry::specialize($other, type_registry::resolve($payload)) === null) continue;
 				$cpp = implicit_body("$family<$payload>", "$other<$payload>", 'arg');
 				$expected = $other === 'nullable' && $carrier->implicit_extraction();
-				if (($cpp !== null) !== $expected || ($cpp !== null && substr_count($cpp, '(var_v_0).value()') !== 1)) {
+				if (($cpp !== null) !== $expected || ($cpp !== null && substr_count($cpp, '(var_v).value()') !== 1)) {
 					throw new RuntimeException("Unexpected carrier call from $family<$payload> to $other<$payload>");
 				}
 			}
@@ -62,7 +62,7 @@ foreach (['int', 'bool', 'string', 'float', 'mixed', 'dynamic'] as $payload) {
 			foreach (['init', 'assign', 'arg', 'return'] as $context) {
 				$expected = $carrier->implicit_extraction() && implicit_body($payload, $target, $context) !== null;
 				$cpp = implicit_body("$family<$payload>", $target, $context);
-				if (($cpp !== null) !== $expected || ($cpp !== null && substr_count($cpp, '(var_v_0).value()') !== 1)) {
+				if (($cpp !== null) !== $expected || ($cpp !== null && substr_count($cpp, '(var_v).value()') !== 1)) {
 					throw new RuntimeException("Unexpected implicit $context from $family<$payload> to $target");
 				}
 			}

@@ -199,7 +199,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$fresh = $compiler->frontend($directory);
 			Incremental_Preparation::prepare($fresh, $target);
 			verify($files === $emit_caller($fresh), 'Incremental addition differs from fresh output after mode edit');
-			verify(str_contains(implode("\n", $files), '(var_x_0 + f_(var_x_0))') === !$ref, 'Incorrect addition after parameter mode edit');
+			verify(str_contains(implode("\n", $files), '(var_x + f_(var_x))') === !$ref, 'Incorrect addition after parameter mode edit');
 		}
 	}
 	finally {

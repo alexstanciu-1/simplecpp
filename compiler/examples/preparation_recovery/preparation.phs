@@ -119,9 +119,9 @@ final class Lexical_Callable implements Prepared_Call_Target, Call_Operand {
 	private Return_Syntax $callable_signature;
 	private string $storage;
 
-	public function __construct(Return_Syntax $signature, string $name, int $slot) {
+	public function __construct(Return_Syntax $signature, string $name) {
 		$this->callable_signature = $signature;
-		$this->storage = "var_" . $name . "_" . (string)$slot;
+		$this->storage = "var_" . $name;
 	}
 	public override function signature(): ?Return_Syntax { return $this->callable_signature; }
 	public override function operand_name(): string { return $this->storage; }
@@ -136,8 +136,8 @@ final class Function_Body implements Call_Operand, Prepared_Target {
 
 	public override function operand_name(): string { return $this->native_name; }
 
-	public function declare_callable(string $name, int $slot, Return_Syntax $signature): void {
-		$this->callables[$name] = new Lexical_Callable($signature, $name, $slot);
+	public function declare_callable(string $name, Return_Syntax $signature): void {
+		$this->callables[$name] = new Lexical_Callable($signature, $name);
 	}
 
 	public function prepare_lexical_call(Function_Body $call): void {

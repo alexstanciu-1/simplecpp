@@ -21,7 +21,7 @@ foreach ($program->files as $file) {
 			$element = new cpp_concrete_type($type->concrete_types()['e'], $argv[2]);
 			$name = $type->cpp_type();
 			$headers = array_unique([...$type->cpp_headers(), ...$element->headers()]);
-			$demands[$fn->name()] = [$name, $element->cppType($argv[2]), hash('sha256', $argv[2] . "\0" . $name), implode("\n", $headers)];
+			$demands[$fn->name()] = [$name, $element->cppType($argv[2]), $name, implode("\n", $headers)];
 		}
 	}
 }

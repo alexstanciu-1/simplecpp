@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/artifact_names.php';
+
 /** Keeps the validated manifest and pins its inode until a candidate writer checks it. */
 final readonly class cpp_bundle_snapshot
 {
@@ -46,7 +48,9 @@ final readonly class cpp_bundle_snapshot
 /** Publishes a generated program and its manifest, retiring only obsolete artifacts owned by the previous manifest. */
 final class Cpp_Bundle
 {
-	private const FORMAT = 'scpp-cpp-program-v2';
+	private const FORMAT = 'scpp-cpp-program-v3';
+	/** Existing v3 bundles stay readable while a compiler upgrade republishes the new native ABI once. */
+	private const LOWERING = 'scoped-owner-factories-v1';
 
 	/**
 	 * Hold one read reservation until all uses of the manifest's artifacts finish.
@@ -87,8 +91,16 @@ final class Cpp_Bundle
 	/** Accept only the artifact paths owned by this bounded publication layout. */
 	private static function require_path(string $path): void
 	{
-		if (preg_match('~\A(?:entry\.cpp|units/[a-f0-9]{64}\.(?:cpp|hpp))\z~', $path) !== 1) {
+		if (preg_match('~\A(?:entry\.cpp|units/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:cpp|hpp))\z~', $path) !== 1) {
 			throw new \RuntimeException('Invalid program artifact path: ' . $path);
+		}
+	}
+
+	/** Nested unit directories must stay inside the reserved output tree. */
+	private static function check_parents(string $directory, string $path): void
+	{
+		for ($part = dirname($path); $part !== '.'; $part = dirname($part)) {
+			if (is_link($directory . '/' . $part)) throw new \RuntimeException('Symlink in program output path: ' . $path);
 		}
 	}
 
@@ -105,7 +117,9 @@ final class Cpp_Bundle
 		try {
 			$text = stream_get_contents($handle);
 			if ($text === false) throw new \RuntimeException('Cannot read program bundle manifest');
-			return new cpp_bundle_snapshot(self::decode_manifest($text), $handle);
+			$data = self::decode_manifest($text);
+			foreach (array_merge($data['translation_units'], $data['headers'] ?? []) as $path) self::check_parents($directory, $path);
+			return new cpp_bundle_snapshot($data, $handle);
 		}
 		catch (\Throwable $error) {
 			fclose($handle);
@@ -128,7 +142,7 @@ final class Cpp_Bundle
 		catch (\JsonException $error) {
 			throw new \RuntimeException('Invalid program manifest: ' . $error->getMessage());
 		}
-		if ((!is_array($data)) || !in_array($data['format'] ?? null, [self::FORMAT, 'scpp-cpp-program-v1'], true)
+		if ((!is_array($data)) || !in_array($data['format'] ?? null, [self::FORMAT, 'scpp-cpp-program-v2', 'scpp-cpp-program-v1'], true)
 			|| (!is_array($data['translation_units'] ?? null)) || (!array_is_list($data['translation_units']))) {
 			throw new \RuntimeException('Unsupported program manifest');
 		}
@@ -145,6 +159,9 @@ final class Cpp_Bundle
 					throw new \RuntimeException('Invalid program manifest path');
 				}
 				self::require_path($path);
+				if ($data['format'] !== self::FORMAT && !preg_match('~\A(?:entry\.cpp|units/[a-f0-9]{64}\.(?:cpp|hpp))\z~', $path)) {
+					throw new \RuntimeException('Invalid legacy program artifact path: ' . $path);
+				}
 			}
 		}
 		return $data;
@@ -184,7 +201,8 @@ final class Cpp_Bundle
 			return null;
 		}
 		$data = $previous;
-		if (($data === []) || (($data['format'] ?? null) !== self::FORMAT) || (($data['build']['inputs'] ?? null) !== $state)
+		if (($data === []) || (($data['format'] ?? null) !== self::FORMAT) || (($data['build']['lowering'] ?? null) !== self::LOWERING)
+			|| (($data['build']['inputs'] ?? null) !== $state)
 			|| (!is_array($data['build']['artifacts'] ?? null))
 			|| (!is_array($data['sources'] ?? null))) {
 			return null;
@@ -284,11 +302,15 @@ final class Cpp_Bundle
 		$owned = array_fill_keys($old, true);
 		$protected = array_fill_keys(array_filter(array_map('realpath', array_merge($inputs, $output->native_sources))),
 			true);
-		$paths = array_unique(array_merge($old, array_keys($output->files)));
+		foreach ($output->files as $path => $_) self::require_path($path);
+		$names = Cpp_Artifact_Names::paths($output, $previous['artifact_names'] ?? []);
+		$published = static fn(string $path): string => $names[$path];
+		$paths = array_unique(array_merge($old, array_values($names)));
 		foreach (array_merge(['manifest.json'], $paths) as $path)
 		{
 			if ($path !== 'manifest.json') {
 				self::require_path($path);
+				self::check_parents($directory, $path);
 			}
 			$target = $directory . '/' . $path;
 			if (is_link($target) || isset($protected[realpath($target)])) {
@@ -302,8 +324,22 @@ final class Cpp_Bundle
 			}
 		}
 		$data = ['format' => self::FORMAT, 'entry' => $output->entry_path,
-			'sources' => (object) $output->source_units, 'translation_units' => $output->translation_units(), 'headers' => $output->headers()];
-		if ($output->partitions !== []) $data['partitions'] = $output->partitions;
+			'sources' => (object) array_map($published, $output->source_units), 'translation_units' => array_map($published, $output->translation_units()),
+			'headers' => array_map($published, $output->headers()), 'artifact_names' => $names];
+		// The collection support PCH contains shared storage only. Select units already requesting it.
+		$vector_support = 'units/support_vector.hpp';
+		$consumers = [];
+		foreach ($output->source_adapters as $source => $adapters) {
+			if (!isset($output->partitions[$source]['header']) && in_array($vector_support, $adapters, true)) {
+				$consumers[] = $published($output->source_units[$source]);
+			}
+		}
+		if (count($consumers) >= 32) $data['shared_preambles'] = [$published($vector_support) => $consumers];
+		foreach ($output->partitions as $source => $part) {
+			foreach (['header','locations'] as $field) if (isset($part[$field])) $part[$field] = $published($part[$field]);
+			if (isset($part['files'])) $part['files'] = array_map($published, $part['files']);
+			$data['partitions'][$source] = $part;
+		}
 		if ($output->source_root) $data['source_root'] = $output->source_root;
 		if ($output->link_inputs !== []) {
 			$data['link_inputs'] = $output->link_inputs;
@@ -315,7 +351,9 @@ final class Cpp_Bundle
 		$backups = [];
 		$undo = [];
 		try {
-			foreach ($output->files as $path => $contents) {
+			foreach ($output->files as $key => $contents) {
+				$path = $published($key);
+				$contents = Cpp_Artifact_Names::includes($contents, $path, $names);
 				$target = $directory . '/' . $path;
 				$temporary = Cpp_Publication::stage($target, $contents);
 				if ($temporary !== null) $staged[$target] = $temporary;
@@ -331,13 +369,13 @@ final class Cpp_Bundle
 					}
 					$artifacts[$path] = ['mtime' => $stat['mtime'], 'size' => $stat['size']];
 				}
-				$data['build'] = ['inputs' => $state, 'metadata' => $data, 'artifacts' => $artifacts];
+				$data['build'] = ['lowering' => self::LOWERING, 'inputs' => $state, 'metadata' => $data, 'artifacts' => $artifacts];
 				if ($provider_sites !== []) $data['build']['provider_sites'] = $provider_sites;
 			}
 			$text = json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n";
 			$manifest_stage = Cpp_Publication::stage($manifest, $text, false);
 			// Reserve old files for rollback, including files withdrawn from the new inventory.
-			$withdrawn = array_diff($old, array_keys($output->files));
+			$withdrawn = array_diff($old, array_values($names));
 			$targets = array_merge(array_keys($staged),
 				array_map(static fn(string $path): string => $directory . '/' . $path, $withdrawn));
 			$staged[$manifest] = $manifest_stage;

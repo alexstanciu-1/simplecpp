@@ -60,7 +60,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$safe = $emit($sum . $decl('x', 'int', '2') . 'echo sum(' . $var('x') . '*3+1); return 8;');
 	verify(!str_contains($safe, '([&]()'), 'Trivial operands or identity arguments still wrapped');
 	verify(!str_contains($safe, '&&>('), 'Scalar identity arguments still moved');
-	verify(str_contains($safe, '(var_x_0 * 3LL)'), 'Original arithmetic grouping lost');
+	verify(str_contains($safe, '(var_x * 3LL)'), 'Original arithmetic grouping lost');
 	$number = $fn('number', '', 'int', 'echo "N"; return 4;');
 	$three = $fn('three', $param('byte', 'a') . ',' . $param('int', 'b') . ',' . $param('int', 'c'),
 		'int', 'return (int)' . $var('a') . ' + ' . $var('b') . ' + ' . $var('c') . ';');
@@ -84,7 +84,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$fixtures[$flavor->name . '_runtime_repeat_direct'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('Lxyxy')];
 	$change_text = $fn('change_text', $param('string', 's', true), 'int', "$s=\"new\"; echo \"R\"; return 2;");
 	$cpp = $emit($change_text . $decl('s', 'string', '"old"') . 'echo ' . $repeat_call($s, "change_text($s)") . ",$s; return 8;");
-	verify(preg_match('/const auto (argument_\d+_0) = var_s_0; return ' . $repeat_symbol . '\(\1, change_text_\(var_s_0\)\);/', $cpp) === 1,
+	verify(preg_match('/const auto (argument_\d+_0) = var_s; return ' . $repeat_symbol . '\(\1, change_text_\(var_s\)\);/', $cpp) === 1,
 		'Borrowed source must be saved before the count changes it');
 	$fixtures[$flavor->name . '_runtime_repeat_mutation'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('Roldoldnew')];
 	$limit = $emit($label . 'echo ' . $repeat_call('label()', '9223372036854775807') . '; return 8;');
@@ -167,8 +167,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	$bytes = $emit($string . $s . ' = ' . $s . ' ' . $concat . ' "!\0x"; echo ' . $s . ';'
 		. 'if (' . $s . ' === "hi!\0x") { echo 1; } if (' . $s . ' === "hi!\0y") { echo 2; } return 8;');
-	verify(str_contains($bytes, 'var_s_0 = (var_s_0 + scpp::string{"!\0x", 3});')
-		&& str_contains($bytes, 'var_s_0 == scpp::string{"hi!\0x", 5}') && !str_contains($bytes, '([&]()'),
+	verify(str_contains($bytes, 'var_s = (var_s + scpp::string{"!\0x", 3});')
+		&& str_contains($bytes, 'var_s == scpp::string{"hi!\0x", 5}') && !str_contains($bytes, '([&]()'),
 		'String local and literal should use the direct runtime operators');
 	$fixtures[$flavor->name . '_string_literal'] = ['cpp' => $bytes, 'stdout_hex' => bin2hex("hi!\0x1")];
 	$peer = $var('peer');
@@ -181,26 +181,26 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		'void', "$s = $s $concat $peer;");
 	$long = $decl('s', 'string', '"abcdefghijklmnopqrstuvw\0"');
 	$aliased = $emit($append . $long . 'if ("short" === ' . $s . ") { return 9; } append_copy($s,$s); if ($s !== $s) { return 9; } echo $s; return 8;");
-	verify(str_contains($aliased, 'var_s_0 = (var_s_0 + var_peer_1);'), 'Expected direct reference parameter operands');
+	verify(str_contains($aliased, 'var_s = (var_s + var_peer);'), 'Expected direct reference parameter operands');
 	$fixtures[$flavor->name . '_aliased_strings'] = ['cpp' => $aliased, 'stdout_hex' => bin2hex(str_repeat("abcdefghijklmnopqrstuvw\0", 2))];
 	$change_string = $fn('replace_text', $param('string', 's', true), 'string', "$s = \"new\"; return \"R\";");
 	$effectful = $emit($change_string . $string . "echo ($s $concat replace_text($s)), $s; return 8;");
-	verify(str_contains($effectful, 'const auto binary_left = var_s_0;'), 'Borrowed string lost its snapshot before a mutating RHS');
+	verify(str_contains($effectful, 'const auto binary_left = var_s;'), 'Borrowed string lost its snapshot before a mutating RHS');
 	$fixtures[$flavor->name . '_string_mutation'] = ['cpp' => $effectful, 'stdout_hex' => bin2hex('hiRnew')];
 	$x = $var('x');
 	$bump = $fn('bump', $param('int', 'x', true), 'void', "$x++;");
 	$caller = $decl('x', 'int', '1') . "bump($x); echo $x; return 8;";
 	$cpp = $emit($bump . $caller);
-	verify(str_contains($cpp, 'bump_(var_x_0);') && !str_contains($cpp, 'argument_'), 'Expected direct reference binding');
+	verify(str_contains($cpp, 'bump_(var_x);') && !str_contains($cpp, 'argument_'), 'Expected direct reference binding');
 	$fixtures[$flavor->name . '_reference_local'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('2')];
 	$forward = $fn('forward', $param('int', 'x', true), 'void', "bump($x);");
 	$pair = $fn('pair', $param('int', 'x', true) . ', ' . $param('int', 'n'), 'void', "$x++;");
 	$cpp = $emit($bump . $forward . $pair . $decl('x', 'int', '1') . "forward($x); pair($x, 1); echo $x; return 8;");
-	verify(str_contains($cpp, 'bump_(var_x_0);') && str_contains($cpp, 'pair_(var_x_0, 1LL);'), 'Expected direct forwarding and exact reference binding');
+	verify(str_contains($cpp, 'bump_(var_x);') && str_contains($cpp, 'pair_(var_x, 1LL);'), 'Expected direct forwarding and exact reference binding');
 	$fixtures[$flavor->name . '_forward_reference'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('3')];
 	$change = $fn('change', $param('string', 's'), 'void', $s . ' = "changed"; echo ' . $s . ';');
 	$cpp = $emit($change . $string . "change($s); echo $s; return 8;");
-	verify(str_contains($cpp, 'change_(var_s_0);'), 'The by-value string parameter should make the copy');
+	verify(str_contains($cpp, 'change_(var_s);'), 'The by-value string parameter should make the copy');
 	$fixtures[$flavor->name . '_string_parameter_copy'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('changedhi')];
 	$accept = $fn('accept', $param('byte', 'x'), 'void', 'echo "C", (int)' . $x . ';');
 	foreach ([7, 300] as $number) {
@@ -219,7 +219,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$fixtures[$flavor->name . '_checked_literal'] = ['cpp' => $divide, 'stdout_hex' => bin2hex('5')];
 	$xor = $emit($decl('a', 'bool', 'true') . $decl('b', 'bool', 'false')
 		. 'if (!(' . $var('a') . ' xor ' . $var('b') . ') || (false && (1 / 0))) { return 9; } return 8;');
-	verify(str_contains($xor, '!(var_a_0 != var_b_1)') && !str_contains($xor, 'logical_left'), 'Expected grouped direct xor');
+	verify(str_contains($xor, '!(var_a != var_b)') && !str_contains($xor, 'logical_left'), 'Expected grouped direct xor');
 	$fixtures[$flavor->name . '_local_xor'] = ['cpp' => $xor, 'stdout_hex' => ''];
 	$producers = $fn('left', '', 'int', 'echo "L"; return 10;') . $fn('right', '', 'int', 'echo "R"; return 3;');
 	foreach (['/' => ['divide', '3'], '%' => ['remainder', '1'], '<<' => ['shift_left', '80'],
@@ -240,30 +240,30 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$source = $decl('a', $name, '6') . $decl('b', $name, '2');
 		$source .= $decl('x', $name, $var('a') . '/' . $var('b')) . $decl('y', $name, $var('b') . '%' . $var('b'));
 		$cpp = $emit($source . 'return 8;');
-		verify(str_contains($cpp, "scpp::{$native}_divide(var_a_0, var_b_1)") &&
-			str_contains($cpp, "scpp::{$native}_remainder(var_b_1, var_b_1)"), 'Expected direct checked integer helpers');
+		verify(str_contains($cpp, "scpp::{$native}_divide(var_a, var_b)") &&
+			str_contains($cpp, "scpp::{$native}_remainder(var_b, var_b)"), 'Expected direct checked integer helpers');
 	}
 	$a = $var('a');
 	$b = $var('b');
 	$prefix = $decl('a', 'int', '6') . $decl('b', 'int', '2');
 	$direct = $emit($prefix . "echo $a << $b, $a >> $b, $a ** $b; if ($a !== $b) { echo 1; } return 8;");
 	foreach (['int64_shift_left', 'int64_shift_right', 'int64_power'] as $helper) {
-		verify(str_contains($direct, "scpp::{$helper}(var_a_0, var_b_1)"), 'Expected direct ' . $helper);
+		verify(str_contains($direct, "scpp::{$helper}(var_a, var_b)"), 'Expected direct ' . $helper);
 	}
-	verify(str_contains($direct, 'var_a_0 != var_b_1') && !str_contains($direct, '([&]()'), 'Expected direct same-type integer comparison');
+	verify(str_contains($direct, 'var_a != var_b') && !str_contains($direct, '([&]()'), 'Expected direct same-type integer comparison');
 	$fixtures[$flavor->name . '_integer_operators'] = ['cpp' => $direct, 'stdout_hex' => bin2hex('241361')];
 	$part = "($a + $a)";
 	$repeat = $emit($prefix . $decl('x', 'int', "$a + $a") . "echo $x, $part * $b, $part + $part;"
 		. "if ($part < $part) { echo 9; } if ($a === $a) { echo 1; } echo 2 ^ 2; return 8;");
-	$native_part = '(var_a_0 + var_a_0)';
-	verify(str_contains($repeat, "var_x_2 = $native_part;") && str_contains($repeat, "($native_part * var_b_1)")
+	$native_part = '(var_a + var_a)';
+	verify(str_contains($repeat, "var_x = $native_part;") && str_contains($repeat, "($native_part * var_b)")
 		&& str_contains($repeat, "($native_part + $native_part)"), 'Safe repeated sums should compose directly');
 	verify(str_contains($repeat, "const auto binary_left = $native_part; const auto binary_right = $native_part; return (binary_left < binary_right);")
 		&& str_contains($repeat, 'binary_left == binary_right'), 'Self-comparisons must retain warning-safe operands');
 	$fixtures[$flavor->name . '_repeated_sum'] = ['cpp' => $repeat, 'stdout_hex' => bin2hex('12242410')];
 
 	$repeat_byte = $emit($decl('b', 'byte', '130') . "echo (int)($b + $b); return 8;");
-	verify(str_contains($repeat_byte, 'static_cast<scpp::uint8>((var_b_0 + var_b_0))'), 'Byte sum must narrow before widening');
+	verify(str_contains($repeat_byte, 'static_cast<scpp::uint8>((var_b + var_b))'), 'Byte sum must narrow before widening');
 	$fixtures[$flavor->name . '_repeated_byte'] = ['cpp' => $repeat_byte, 'stdout_hex' => bin2hex('4')];
 
 	$count = $var('calls');
@@ -271,14 +271,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$repeat_calls = $emit($next . $decl('calls', 'int', '0') . "echo number($count) + number($count), $count; return 8;");
 	$fixtures[$flavor->name . '_repeated_calls'] = ['cpp' => $repeat_calls, 'stdout_hex' => bin2hex('32')];
 	$byte = $emit($decl('a', 'byte', '6') . $decl('b', 'byte', '2') . "if ($a !== $b) { echo 1; } return 8;");
-	verify(str_contains($byte, 'var_a_0 != var_b_1'), 'Expected direct byte comparison');
+	verify(str_contains($byte, 'var_a != var_b'), 'Expected direct byte comparison');
 	$self = $emit($prefix . "if ($a !== $a) { echo 1; } return 8;");
 	verify(str_contains($self, 'binary_left != binary_right'), 'Self-comparison lost its warning-safe spelling');
 	$mixed = $emit($decl('a', 'int', '6') . $decl('b', 'byte', '2') . "if ($a !== $b) { echo 1; } return 8;");
 	verify(str_contains($mixed, 'const auto binary_left'), 'Cross-type strict identity changed lowering');
 	$compare = $fn('cmp', $param('byte', 'a') . ', ' . $param('byte', 'b'), 'int', "return $a <=> $b;");
 	$locals = $emit($compare . $prefix . "echo $a <=> $b, cmp((byte)1, (byte)2), cmp((byte)2, (byte)2); return 8;");
-	$formula = 'static_cast<scpp::int64>(((var_a_0 > var_b_1)) - ((var_a_0 < var_b_1)))';
+	$formula = 'static_cast<scpp::int64>(((var_a > var_b)) - ((var_a < var_b)))';
 	verify(substr_count($locals, $formula) === 2 && !str_contains($locals, 'const auto binary_left'),
 		'Expected direct three-way comparisons for distinct int locals and byte parameters');
 	$fixtures[$flavor->name . '_three_way_storage'] = ['cpp' => $locals, 'stdout_hex' => bin2hex('1-10')];
@@ -286,10 +286,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$uses = $emit($prefix . $decl('x', 'int', "$a <=> $b") . $decl('v', 'vector<int>', '[]')
 		. $v . '[] = 0;' . $v . '[] = 0;' . $v . "[$a <=> $b] = $b <=> $a;"
 		. $v . "[0] = $b + 1; echo $x, " . $v . '[1], ' . $v . '[0]; return 8;');
-	verify(str_contains($uses, 'scpp::int64 var_x_2 = (((var_a_0 > var_b_1)) - ((var_a_0 < var_b_1)));'),
+	verify(str_contains($uses, 'scpp::int64 var_x = (((var_a > var_b)) - ((var_a < var_b)));'),
 		'Typed initialization should widen the integer comparison result directly');
-	$reverse = 'static_cast<scpp::int64>(((var_b_1 > var_a_0)) - ((var_b_1 < var_a_0)))';
-	verify(str_contains($uses, "var_v_3.set($formula, $reverse);"),
+	$reverse = 'static_cast<scpp::int64>(((var_b > var_a)) - ((var_b < var_a)))';
+	verify(str_contains($uses, "var_v.set($formula, $reverse);"),
 		'Vector set must use the exact comparison results directly for the index and element');
 	$fixtures[$flavor->name . '_three_way_destinations'] = ['cpp' => $uses, 'stdout_hex' => bin2hex('1-13')];
 	$nested = $emit($prefix . $decl('x', 'int', "($a <=> $b) + 1") . 'return 8;');
@@ -315,10 +315,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		'Three-way comparison of calls must compare their snapshots');
 	$fixtures[$flavor->name . '_three_way_calls'] = ['cpp' => $calls, 'stdout_hex' => bin2hex('-111')];
 	$promoted = $emit($decl('a', 'byte', '6') . $decl('b', 'int', '2') . 'echo ' . $var('a') . '/' . $var('b') . '; return 8;');
-	verify(str_contains($promoted, 'scpp::int64_divide(static_cast<scpp::int64>(var_a_0), var_b_1)'), 'Expected direct promoted division');
+	verify(str_contains($promoted, 'scpp::int64_divide(static_cast<scpp::int64>(var_a), var_b)'), 'Expected direct promoted division');
 	$floating = $emit($decl('a', 'float', '6.0') . $decl('b', 'float', '2.0')
 		. $decl('x', 'float', $var('a') . '/' . $var('b')) . 'return 8;');
-	verify(str_contains($floating, 'scpp::float64_divide(var_a_0, var_b_1)'), 'Expected direct float division');
+	verify(str_contains($floating, 'scpp::float64_divide(var_a, var_b)'), 'Expected direct float division');
 	$change = $fn('change_int', $param('int', 'x', true), 'int', "$x = 90; echo \"C\"; return 2;");
 	$mark = $fn('mark_int', $param('int', 'v'), 'int', 'echo ' . $var('v') . '; return ' . $var('v') . ';');
 	$last_default = $fn('choose', $param('int', 'a') . ',' . $param('int', 'b') . ',' . $param('byte', 'c') . '=7',
@@ -334,7 +334,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$late_ref = $fn('update_last', $param('int', 'a') . ',' . $param('int', 'b') . ',' . $param('int', 'x', true),
 		'void', "$x = " . $var('a') . '+' . $var('b') . ';');
 	$ref_cpp = $emit($late_ref . $mark . $decl('x', 'int', '0') . "update_last(1,mark_int(2),$x); echo $x; return 8;");
-	verify(str_contains($ref_cpp, 'update_last_(1LL, mark_int_(2LL), var_x_0);'), 'Expected direct final reference binding');
+	verify(str_contains($ref_cpp, 'update_last_(1LL, mark_int_(2LL), var_x);'), 'Expected direct final reference binding');
 	$fixtures[$flavor->name . '_ordered_late_reference'] = ['cpp' => $ref_cpp, 'stdout_hex' => bin2hex('23')];
 	$fixtures[$flavor->name . '_ordered_literal_positions'] = ['cpp' => $ordered_literals, 'stdout_hex' => bin2hex('2326045106720')];
 
@@ -344,8 +344,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		'void', "$x=$a+$b;");
 	$ref_calls = $emit($alias . $write . $change . $decl('x', 'int', '8')
 		. "write_sum($x,$x,change_int($x)); echo $x; write_pair($x,$x); echo $x; return 8;");
-	verify(preg_match('/\{ scpp::int64 (argument_\d+_0) = var_x_0; write_sum_\(\1, var_x_0, change_int_\(var_x_0\)\); \}/', $ref_calls) === 1
-		&& str_contains($ref_calls, 'write_pair_(var_x_0, var_x_0);'), 'Only the original by-value read requires capture');
+	verify(preg_match('/\{ scpp::int64 (argument_\d+_0) = var_x; write_sum_\(\1, var_x, change_int_\(var_x\)\); \}/', $ref_calls) === 1
+		&& str_contains($ref_calls, 'write_pair_(var_x, var_x);'), 'Only the original by-value read requires capture');
 	$fixtures[$flavor->name . '_ordered_reference_alias'] = ['cpp' => $ref_calls, 'stdout_hex' => bin2hex('C105')];
 	$counter = match ($flavor) {
 		flavor::php => 'struct Counter { public static function advance(int &$x,int $b):void { $x+=$b; } '
@@ -358,8 +358,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$qualifier = $flavor === flavor::js ? 'Counter.' : 'Counter::';
 	$static_calls = $emit($counter . $mark . $decl('x', 'int', '8')
 		. "{$qualifier}advance($x,2); echo $x; {$qualifier}accept(mark_int(4),mark_int(5)); return 8;");
-	verify(str_contains($static_calls, 'method_7_Counter_advance(var_x_0, 2LL);')
-		&& preg_match('/; method_7_Counter_accept\(argument_\d+_0, mark_int_\(5LL\)\);/', $static_calls) === 1,
+	verify(str_contains($static_calls, 'method_Counter_m_advance(var_x, 2LL);')
+		&& preg_match('/; method_Counter_m_accept\(argument_\d+_0, mark_int_\(5LL\)\);/', $static_calls) === 1,
 		'Static calls must use direct reference binding and retain the first effectful conversion');
 	$fixtures[$flavor->name . '_static_arguments'] = ['cpp' => $static_calls, 'stdout_hex' => bin2hex('1045C45')];
 	$static_failure = $emit($counter . $mark . "{$qualifier}accept(mark_int(300),mark_int(5)); return 8;");
@@ -374,8 +374,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	};
 	$prefix = $inline_record . $mark . $local_record;
 	$inline_calls = $emit($prefix . "{$receiver}add(3); echo {$receiver}n; {$receiver}add(mark_int(4),mark_int(5)); echo {$receiver}n; return 8;");
-	verify(str_contains($inline_calls, 'method_3_Acc_add(var_r_0, static_cast<scpp::uint8>(3LL), 2LL);')
-		&& preg_match('/; method_3_Acc_add\(var_r_0, argument_\d+_0, mark_int_\(5LL\)\);/', $inline_calls) === 1
+	verify(str_contains($inline_calls, 'method_Acc_m_add(var_r, static_cast<scpp::uint8>(3LL), 2LL);')
+		&& preg_match('/; method_Acc_m_add\(var_r, argument_\d+_0, mark_int_\(5LL\)\);/', $inline_calls) === 1
 		&& !str_contains($inline_calls, 'receiver_payload'), 'Inline method should retain only the first effectful argument');
 	$fixtures[$flavor->name . '_inline_method_arguments'] = ['cpp' => $inline_calls, 'stdout_hex' => bin2hex('C545C9')];
 	$failure = $emit($prefix . "{$receiver}add(mark_int(300),mark_int(5)); return 8;");
@@ -399,15 +399,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$source = $prefix . $replace . $allocated . $decl('original', $owner_type, $p)
 			. "{$target}add(3); {$target}add(5,replace_owner($p)); echo " . $var('original') . $field . $member . "n,{$target}n; return 8;";
 		$cpp = $emit($source);
-		verify(str_contains($cpp, 'auto receiver_owner = var_p_0;') && str_contains($cpp, 'auto&& receiver_payload = ')
-			&& str_contains($cpp, 'method_3_Acc_add(receiver_payload, static_cast<scpp::uint8>(3LL), 2LL)'), 'Shared receiver setup must survive direct argument lowering');
+		verify(str_contains($cpp, 'auto receiver_owner = var_p;') && str_contains($cpp, 'auto&& receiver_payload = ')
+			&& str_contains($cpp, 'method_Acc_m_add(receiver_payload, static_cast<scpp::uint8>(3LL), 2LL)'), 'Shared receiver setup must survive direct argument lowering');
 		$fixtures[$flavor->name . '_' . $kind . '_replace'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('CRC90')];
 		$call = "{$target}add(mark_int(300),mark_int(5)); return 8;";
 		$empty = $emit($prefix . $decl('p', $owner_type, 'null') . $call);
 		$fixtures[$flavor->name . '_' . $kind . '_empty'] = ['cpp' => $empty, 'stdout_hex' => '',
 			'catch_runtime_error' => 'ownership_empty_access'];
 		$failure = $emit($prefix . $allocated . $call);
-		verify(preg_match('/; method_3_Acc_add\(receiver_payload, argument_\d+_0, mark_int_\(5LL\)\);/', $failure) === 1,
+		verify(preg_match('/; method_Acc_m_add\(receiver_payload, argument_\d+_0, mark_int_\(5LL\)\);/', $failure) === 1,
 			'Shared method must capture the checked first argument');
 		$fixtures[$flavor->name . '_' . $kind . '_checked'] = ['cpp' => $failure, 'stdout_hex' => bin2hex('300'),
 			'catch_out_of_range' => 'integer_cast_out_of_range'];
@@ -433,12 +433,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $decl('w', 'weak<Child>', "weak($p)");
 	$after = "if (lock($w)) { return 9; } echo \"E\"; return 8;";
 	$cpp = $emit($setup . "$factory(inspect($w),mark_int(5),$w); $after");
-	verify(substr_count($cpp, 'auto&& receiver_payload = method_4_Temp_make(var_p_0);') === 1
-		&& preg_match('/; method_4_Temp_useArgs\(receiver_payload, argument_\d+_0, mark_int_\(5LL\), var_w_1\);/', $cpp) === 1,
+	verify(substr_count($cpp, 'auto&& receiver_payload = method_Temp_m_make(var_p);') === 1
+		&& preg_match('/; method_Temp_m_useArgs\(receiver_payload, argument_\d+_0, mark_int_\(5LL\), var_w\);/', $cpp) === 1,
 		'Temporary receiver must bind once and capture only the earlier conversion');
 	$fixtures[$flavor->name . '_temporary_lifetime'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('R0A5M45E')];
 	$cpp = $emit($setup . "$factory(3,2,$w); $after");
-	verify(str_contains($cpp, 'method_4_Temp_useArgs(receiver_payload, static_cast<scpp::uint8>(3LL), 2LL, var_w_1)'),
+	verify(str_contains($cpp, 'method_Temp_m_useArgs(receiver_payload, static_cast<scpp::uint8>(3LL), 2LL, var_w)'),
 		'Temporary receiver should take literals directly');
 	$fixtures[$flavor->name . '_temporary_literals'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('R0M32E')];
 	$call = "$factory(mark_int(300),mark_int(5),$w); return 8;";
@@ -470,22 +470,22 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		'echo "L"; return ' . $var('price') . '*' . $var('qty') . ';');
 	$addition = $emit($line . $decl('x', 'int', '8') . $decl('price', 'int', '2')
 		. "$x = $x + line(" . $var('price') . ",3); echo $x; echo line($x) + $x; return 8;");
-	verify(str_contains($addition, 'var_x_0 = (var_x_0 + line_(var_price_1, 3LL));')
-		&& str_contains($addition, '(line_(var_x_0, 3LL) + var_x_0)'), 'Expected direct local and by-value call addition');
+	verify(str_contains($addition, 'var_x = (var_x + line_(var_price, 3LL));')
+		&& str_contains($addition, '(line_(var_x, 3LL) + var_x)'), 'Expected direct local and by-value call addition');
 	$fixtures[$flavor->name . '_local_call_addition'] = ['cpp' => $addition, 'stdout_hex' => bin2hex('L14L56')];
 	$aliases = $emit($line . $change . $decl('x', 'int', '8')
 		. "echo $x + change_int($x); $x=8; echo $x + line(change_int($x),3); return 8;");
-	verify(substr_count($aliases, 'const auto binary_left = var_x_0;') === 2, 'Lost a snapshot across direct or nested reference mutation');
+	verify(substr_count($aliases, 'const auto binary_left = var_x;') === 2, 'Lost a snapshot across direct or nested reference mutation');
 	$fixtures[$flavor->name . '_local_call_alias'] = ['cpp' => $aliases, 'stdout_hex' => bin2hex('C10CL14')];
 	$checked_line = $fn('checked_line', $param('byte', 'price'), 'int', 'echo "CALLEE"; return 1;');
 	$fail_add = $emit($checked_line . $decl('x', 'int', '8') . $decl('price', 'int', '0') . $var('price') . '+=300;'
 		. "echo $x + checked_line(" . $var('price') . '); return 8;');
-	verify(str_contains($fail_add, '(var_x_0 + checked_line_(scpp::checked_int64_to_uint8(static_cast<scpp::int64>(var_price_1))))'),
+	verify(str_contains($fail_add, '(var_x + checked_line_(scpp::checked_int64_to_uint8(static_cast<scpp::int64>(var_price))))'),
 		'Direct addition must keep checked parameter conversion');
 	$fixtures[$flavor->name . '_local_call_failure'] = ['cpp' => $fail_add, 'stdout_hex' => '', 'catch_out_of_range' => 'integer_cast_out_of_range'];
 	$ordered_calls = $emit($sum . $change . $mark . $decl('x', 'int', '8')
 		. "echo sum($x,change_int($x)), sum(mark_int(4),mark_int(5)); return 8;");
-	verify(preg_match('/return sum_\(argument_[0-9]+_0, change_int_\(var_x_0\)\);/', $ordered_calls) === 1
+	verify(preg_match('/return sum_\(argument_[0-9]+_0, change_int_\(var_x\)\);/', $ordered_calls) === 1
 		&& preg_match('/return sum_\(argument_[0-9]+_0, mark_int_\(5LL\)\);/', $ordered_calls) === 1
 		&& !preg_match('/argument_[0-9]+_1\b/', $ordered_calls), 'Expected only the first scalar argument to be captured');
 	$fixtures[$flavor->name . '_ordered_call_peers'] = ['cpp' => $ordered_calls, 'stdout_hex' => bin2hex('C10459')];
@@ -508,13 +508,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$owner_count = $emit($point . $transfer . $label . $decl('p', 'shared<Point>', 'new Point()')
 		. $decl('w', 'weak<Point>', "weak($p)") . "$p{$member}x=2; echo "
 		. $repeat_call('label()', "transfer($p){$member}x") . '; if (lock(' . $var('w') . ')) { return 9; } return 8;');
-	verify(preg_match('/const auto (argument_\d+_1) = \(transfer_\(var_p_0\)\)->x; return ' . $repeat_symbol . '\(argument_\d+_0, \1\);/', $owner_count) === 1,
+	verify(preg_match('/const auto (argument_\d+_1) = \(transfer_\(var_p\)\)->x; return ' . $repeat_symbol . '\(argument_\d+_0, \1\);/', $owner_count) === 1,
 		'Final field read must release its temporary owner before adapter entry');
 	$fixtures[$flavor->name . '_runtime_ordered_owner'] = ['cpp' => $owner_count, 'stdout_hex' => bin2hex('Lxyxy')];
 	$owner_window = $emit($point . $transfer . $label . $fn('padding', $param('int', 'n'), 'string', 'echo "P"; return "-";')
 		. $decl('p', 'shared<Point>', 'new Point()') . $decl('w', 'weak<Point>', "weak($p)")
 		. "$p{$member}x=2; echo " . $count_window("padding(transfer($p){$member}x)") . '; if (lock(' . $var('w') . ')) { return 9; } return 8;');
-	verify(preg_match('/const auto (argument_\d+_1) = padding_\(.*transfer_\(var_p_0\).*\); return \w+\(argument_\d+_0, \1, 0LL, 2LL\);/', $owner_window) === 1,
+	verify(preg_match('/const auto (argument_\d+_1) = padding_\(.*transfer_\(var_p\).*\); return \w+\(argument_\d+_0, \1, 0LL, 2LL\);/', $owner_window) === 1,
 		'Keep the final string capture when a nested record temporary needs a full-expression boundary');
 	$fixtures[$flavor->name . '_runtime_window_owner'] = ['cpp' => $owner_window, 'stdout_hex' => bin2hex('LP0')];
 	// Even a sole value argument may need its own full-expression boundary beside a reference.

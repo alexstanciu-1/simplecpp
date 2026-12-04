@@ -92,7 +92,7 @@ def prove(work, flavor, library, cxx_flags=()):
                                  'return !bag->items.has(key) || bool(App::lookup_(bag,key));}\n')
                 executable = work / (flavor + '-empty')
                 subprocess.run(['clang++', '-std=c++23', *cxx_flags, '-I', ROOT/'runtime/generated/public',
-                                probe, library, '-o', executable], check=True)
+                                probe, out/units['bag'], library, '-o', executable], check=True)
                 subprocess.run([executable], check=True)
             expected = b'KEFEFKA61' if revision == 1 else b'KFFKA61'
             changed = incremental_native_build(out, work/(flavor+'-native'), 'clang++', library, expected, cxx_flags=cxx_flags)

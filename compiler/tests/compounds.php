@@ -67,8 +67,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$plain = $decl('x', 'int', '10') . $decl('b', 'int', '3') . $x . $operator . $b . '; echo ' . $x . ';'
 			. 'for (' . $x . $operator . '1;' . $x . $condition . ';' . $x . $operator . $b . '){continue;} echo ' . $x . '; return 8;';
 		$plain_cpp = (new Cpp_Emitter())->emit($prepare($plain));
-		verify(str_contains($plain_cpp, "var_x_0 $operator var_b_1;") && str_contains($plain_cpp, "for (var_x_0 $operator 1")
-			&& str_contains($plain_cpp, "; var_x_0 $operator var_b_1)") && !str_contains($plain_cpp, 'compound_previous'),
+		verify(str_contains($plain_cpp, "var_x $operator var_b;") && str_contains($plain_cpp, "for (var_x $operator 1")
+			&& str_contains($plain_cpp, "; var_x $operator var_b)") && !str_contains($plain_cpp, 'compound_previous'),
 			"Expected native $operator in the statement and both for clauses");
 		$fixtures[$flavor->name . '_plain_' . $operation] = ['cpp' => $plain_cpp, 'stdout_hex' => bin2hex($output)];
 	}
@@ -79,8 +79,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	$cpp = (new Cpp_Emitter())->emit($prepare($constant_updates . 'return 8;'));
 	foreach (['+=', '-=', '*=', '&=', '|=', '^='] as $operator) {
-		verify(str_contains($cpp, "var_x_0 $operator 1LL;") && str_contains($cpp,
-			"var_x_0 $operator (static_cast<scpp::int64>((static_cast<scpp::uint8>(2LL))));"),
+		verify(str_contains($cpp, "var_x $operator 1LL;") && str_contains($cpp,
+			"var_x $operator (static_cast<scpp::int64>((static_cast<scpp::uint8>(2LL))));"),
 			"Expected native $operator with a constant and a proven cast chain");
 	}
 	verify(!str_contains($cpp, 'compound_previous'), 'Unexpected constant operand snapshot');
@@ -91,7 +91,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$source = $decl('x', 'int', '10') . $decl('b', 'int', '3')
 			. "$x $operator $b; if ($x !== $expected) { return 9; } return 8;";
 		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		verify(str_contains($cpp, "var_x_0 = scpp::{$helper}(var_x_0, var_b_1);"), "$flavor->name $operator must call $helper");
+		verify(str_contains($cpp, "var_x = scpp::{$helper}(var_x, var_b);"), "$flavor->name $operator must call $helper");
 		verify(str_contains($cpp, '#include <scpp/arithmetic.hpp>'), "$flavor->name $operator missing arithmetic header");
 		$fixtures[$flavor->name . '_' . $helper] = ['cpp' => $cpp, 'stdout_hex' => ''];
 	}
@@ -107,7 +107,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$mutating_cast = $fn('change', $ref, 'int', $var('v') . '=100; echo "R"; return 2;')
 		. $decl('x', 'int', '10') . "$x += (int)(byte)change($x); echo $x; return 8;";
 	$cpp = (new Cpp_Emitter())->emit($prepare($mutating_cast));
-	verify(str_contains($cpp, 'const auto compound_previous = var_x_0;') && str_contains($cpp, 'scpp::checked_int64_to_uint8('),
+	verify(str_contains($cpp, 'const auto compound_previous = var_x;') && str_contains($cpp, 'scpp::checked_int64_to_uint8('),
 		'Cast of a mutating call needs the original LHS and checked narrowing');
 	$fixtures[$flavor->name . '_mutating_compound_cast'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('R12')];
 	$failure = str_replace('return 2;', 'return 300;', $mutating_cast);
@@ -125,9 +125,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	$bitwise_cpp = (new Cpp_Emitter())->emit($prepare($bitwise . 'return 8;'));
 	foreach (['&', '|', '^'] as $operator) {
-		verify(str_contains($bitwise_cpp, "var_x_0 $operator= var_b_1;") && str_contains($bitwise_cpp, "var_x_0 $operator= 12"),
+		verify(str_contains($bitwise_cpp, "var_x $operator= var_b;") && str_contains($bitwise_cpp, "var_x $operator= 12"),
 			"Expected native $operator= for a local or integer literal");
-		verify(str_contains($bitwise_cpp, "{ const auto compound_previous = var_x_0; var_x_0 = (compound_previous $operator change_(var_x_0)); }"),
+		verify(str_contains($bitwise_cpp, "{ const auto compound_previous = var_x; var_x = (compound_previous $operator change_(var_x)); }"),
 			"Expected a snapshot for $operator= before a mutating call");
 	}
 	$fixtures[$flavor->name . '_bitwise'] = ['cpp' => $bitwise_cpp, 'stdout_hex' => bin2hex($expected)];
@@ -155,7 +155,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$before = serialize($entry);
 	$cpp = (new Cpp_Emitter())->emit($entry);
 	foreach (['+', '-', '*'] as $operator) {
-		verify(str_contains($cpp, "{ const auto compound_previous = var_x_0; var_x_0 = (compound_previous $operator change_(var_x_0)); }"),
+		verify(str_contains($cpp, "{ const auto compound_previous = var_x; var_x = (compound_previous $operator change_(var_x)); }"),
 			"Expected a snapshot before a mutating call in $operator=");
 	}
 	verify(serialize($entry) === $before, 'Lowering mutated facts');

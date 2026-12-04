@@ -51,7 +51,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$p = $flavor === flavor::php ? 'bool $flag' : ($flavor === flavor::cpp ? 'bool flag' : 'flag: bool');
 	$decl = static fn(string $name, string $type, string $value): string => local($flavor, $name, $type, $value);
 	$prepare = static fn(string $source) => (new Source_Frontend())->prepare(new source_file('conditions', $source, $flavor), new entry_target(31));
-	// The global i_0 and the first local i have identical C++ spellings in different scopes.
+	// The global i_0 and the first local i exercise scoped reads alongside a shadowing declaration.
 	$names = 'global ' . $decl('i_0', 'int', '2')
 		. $fn('_X', '', 'int', 'return 3;') . $fn('Z5fX', '', 'int', 'return 4;')
 		. $fn('co_await', '', 'int', 'return 5;')
@@ -59,7 +59,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (true) {' . $decl('i', 'int', '7') . 'echo ' . $var('i') . ';}'
 		. 'echo ' . $var('i') . ', ' . $var('i_0') . ', _X(), Z5fX(), co_await(); return 8;';
 	$cpp = (new Cpp_Emitter())->emit($prepare($names));
-	foreach (['var_i_0 = ::App::var_i_0;', 'var_i_1 = 7;', 'Z5fX_()', 'Z5a5fX_()', 'co_await_()'] as $name) {
+	foreach (['var_i = ::App::var_i_0;', 'var_i_1 = 7;', 'Z5fX_()', 'Z5a5fX_()', 'co_await_()'] as $name) {
 		verify(str_contains($cpp, $name), 'Missing C++ spelling ' . $name);
 	}
 	$fixtures[$flavor->name . '_names'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('2722345')];
@@ -90,7 +90,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $decl('text', 'string', '"old"') . 'if ((' . $var('text') . '="0")) return 2;echo ' . $var('text') . ';return 8;';
 	$assigned = $prepare($source);
 	$assigned_cpp = (new Cpp_Emitter())->emit($assigned);
-	verify(str_contains($assigned_cpp, 'var_x_0 = nextInt_(var_x_0)') && !str_contains($assigned_cpp, 'binary_left'), 'Direct tested write');
+	verify(str_contains($assigned_cpp, 'var_x = nextInt_(var_x)') && !str_contains($assigned_cpp, 'binary_left'), 'Direct tested write');
 	$fixtures[$flavor->name . '_assignment'] = ['cpp' => $assigned_cpp, 'stdout_hex' => bin2hex('NN0N-1N33BN00')];
 	Function_Preparation::reset_body($assigned->body());
 	verify((new Cpp_Emitter())->emit((new Preparation())->prepare($assigned->file, new entry_target(31))) === $assigned_cpp, 'Condition assignment reset');

@@ -31,7 +31,7 @@ static_assert(std::is_same_v<decltype(&scpp::str::{operation}), scpp::{result_ty
     try:
         result = invoke(proc)
         assert 'error' not in result, result
-        unit, = (out/'units').glob('*.cpp')
+        unit, = (out/'units').rglob('*.cpp')
         deps = subprocess.check_output([*flags, '-MM', unit], text=True)
         assert 'str/hash_string.hpp' in deps
         for header in ('/numeric/', 'stable_hash_string_u64.hpp', 'stable_string_hash.hpp', '/php/'):

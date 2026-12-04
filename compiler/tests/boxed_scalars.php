@@ -81,13 +81,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. $decl($family, 'y', '7') . $index('x', $key) . " = $y; echo (int)" . $index('x', $key) . '; return 8;';
 		$cpp = (new Cpp_Emitter())->emit($prepare($arguments));
 		$factory = "scpp::{$family}::from_integer";
-		foreach (['var_item_2', 'static_cast<scpp::int64>(((var_item_2 > var_key_1)) - ((var_item_2 < var_key_1)))',
-			'number_()', 'static_cast<scpp::int64>(var_small_3)'] as $argument) {
-			verify(str_contains($cpp, "var_x_0.source_set(scpp::boxed_text_key{scpp::boxed_key(var_key_1), {}}, $factory($argument));"), "Unexpected $family factory argument: $argument");
+		foreach (['var_item', 'static_cast<scpp::int64>(((var_item > var_key)) - ((var_item < var_key)))',
+			'number_()', 'static_cast<scpp::int64>(var_small)'] as $argument) {
+			verify(str_contains($cpp, "var_x.source_set(scpp::boxed_text_key{scpp::boxed_key(var_key), {}}, $factory($argument));"), "Unexpected $family factory argument: $argument");
 		}
 		verify(!str_contains($cpp, 'write_key')
-			&& str_contains($cpp, '.source_read(scpp::boxed_key(var_key_1))')
-			&& str_contains($cpp, 'var_x_0.source_set(scpp::boxed_text_key{scpp::boxed_key(var_key_1), {}}, var_y_4);'), 'Lost key validation or same-family binding');
+			&& str_contains($cpp, '.source_read(scpp::boxed_key(var_key))')
+			&& str_contains($cpp, 'var_x.source_set(scpp::boxed_text_key{scpp::boxed_key(var_key), {}}, var_y);'), 'Lost key validation or same-family binding');
 		$fixtures[$flavor->name . '-' . $family . '-arguments'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('21!62557')];
 		$literals = $decl($family, 'x', '[]') . $index('x', '"k"') . ' = 8;'
 			. 'echo (int)' . $index('x', '"k"') . ';'
@@ -96,10 +96,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. $index('x', '0') . ' = null;' . $decl('null', 'nil', $index('x', '0'))
 			. $index('x', '0') . ' = "text"; echo (string)' . $index('x', '0') . '; return 8;';
 		$cpp = (new Cpp_Emitter())->emit($prepare($literals));
-		verify(preg_match('/var_x_0\.source_set\(scpp::boxed_key\(scpp::string\{"k", 1\}\), scpp::' . $family . '::from_integer\(8L{0,2}\)\);/', $cpp) === 1,
+		verify(preg_match('/var_x\.source_set\(scpp::boxed_key\(scpp::string\{"k", 1\}\), scpp::' . $family . '::from_integer\(8L{0,2}\)\);/', $cpp) === 1,
 			'Expected a direct keyed store for a boxed integer literal');
-		verify(substr_count($cpp, 'var_x_0.source_set(') === 5, 'Expected direct boxed literal stores');
-		verify(str_contains($cpp, 'var_x_0.source_read(scpp::boxed_key(scpp::string{"k", 1}))')
+		verify(substr_count($cpp, 'var_x.source_set(') === 5, 'Expected direct boxed literal stores');
+		verify(str_contains($cpp, 'var_x.source_read(scpp::boxed_key(scpp::string{"k", 1}))')
 			&& str_contains($cpp, ", scpp::{$family}::from_string("), 'Missing string read or string boxing');
 		$fixtures[$flavor->name . '-' . $family . '-literal-store'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('821text')];
 
@@ -122,8 +122,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. 'echo (int)' . $index('x', '0') . ', (int)' . $index('x', '1') . ', (int)' . $index('x', '2')
 			. ', (int)' . $index('x', '3') . '; return 8;';
 		$cpp = (new Cpp_Emitter())->emit($prepare($casts));
-		foreach (['static_cast<scpp::int64>(var_f_1)', 'scpp::checked_float64_to_int64(fraction_())',
-			"scpp::boxed_{$family}_explicit_cast_int64(var_y_2)"] as $converted) {
+		foreach (['static_cast<scpp::int64>(var_f)', 'scpp::checked_float64_to_int64(fraction_())',
+			"scpp::boxed_{$family}_explicit_cast_int64(var_y)"] as $converted) {
 			verify(str_contains($cpp, "$factory(($converted))"), "Expected exact converted argument: $converted");
 		}
 		$fixtures[$flavor->name . '-' . $family . '-cast-arguments'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('2674')];
@@ -136,8 +136,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		// Source catch is deferred. Observe the receiver at the failed store in the native fixture.
 		$bad = $decl($family, 'x', 'null') . $index('x', '"2147483648"') . ' = 8; return 91;';
 		$cpp = (new Cpp_Emitter())->emit($prepare($bad));
-		$cpp = preg_replace('/^(\s*var_x_0\.source_set\([^\n]+;)$/m',
-			"\ttry {\n$1\n\t} catch (const std::out_of_range& e) { return var_x_0.kind() == scpp::boxed_kind::null"
+		$cpp = preg_replace('/^(\s*var_x\.source_set\([^\n]+;)$/m',
+			"\ttry {\n$1\n\t} catch (const std::out_of_range& e) { return var_x.kind() == scpp::boxed_kind::null"
 			. " && std::string_view(e.what()) == \"packed_integer_key_limit\" ? 8 : 92; }", $cpp, 1, $matches);
 		verify($matches === 1, 'Missing boxed store for failure observation');
 		$fixtures[$flavor->name . '-' . $family . '-invalid-key-no-store'] = [
@@ -194,7 +194,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. 'echo (int)' . $var('sum') . ', (int)' . $var('less') . "; $x = 1; if ($x < 3) { echo 1; } return 8;";
 		$cpp = (new Cpp_Emitter())->emit($prepare($literal));
 		foreach (['add' => '2LL', 'less' => '3LL'] as $op => $rhs) {
-			$args = "var_x_0, $rhs";
+			$args = "var_x, $rhs";
 			verify(str_contains($cpp, "scpp::boxed_{$op}_{$family}_int64($args, "), 'Unexpected boxed literal operands');
 		}
 		$fixtures[$flavor->name . '-' . $family . '-literal'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('1001')];
@@ -223,13 +223,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. "echo (int)($x + $y),(int)(2 + $x),(int)($x + " . $var('n') . "), (int)($x + $x);"
 			. "if ($x < $y && $x <= 3 && $y > 2.0 && $y >= $x) { echo 1; } return 8;";
 		$cpp = (new Cpp_Emitter())->emit($prepare($stable));
-		verify(!str_contains($cpp, 'binary_left') && str_contains($cpp, "boxed_add_{$family}_{$family}(var_x_0, var_y_1, "),
+		verify(!str_contains($cpp, 'binary_left') && str_contains($cpp, "boxed_add_{$family}_{$family}(var_x, var_y, "),
 			'Expected direct stable boxed calls');
 		$fixtures[$flavor->name . '-' . $family . '-stable'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('75561')];
 
 		$bad_pair = $decl($family, 'x', '1') . $decl($family, 'y', '[]') . $infer('sum', "$x + $y") . 'return 8;';
 		$cpp = (new Cpp_Emitter())->emit($prepare($bad_pair));
-		verify(str_contains($cpp, "boxed_add_{$family}_{$family}(var_x_0, var_y_1, "), 'Invalid payload must reach the direct helper');
+		verify(str_contains($cpp, "boxed_add_{$family}_{$family}(var_x, var_y, "), 'Invalid payload must reach the direct helper');
 		$fixtures[$flavor->name . '-' . $family . '-bad-pair'] = ['cpp' => $cpp, 'stdout_hex' => '', 'catch_runtime_error' => 'boxed_scalar_kind'];
 
 		$replace = match ($flavor) {
@@ -239,8 +239,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$effects = $replace . " { $x = 20; echo \"R\"; return 2; }" . $decl($family, 'x', '8')
 			. "echo (int)($x + replace($x)), (int)$x; $x = 8; echo (int)(replace($x) + $x); return 8;";
 		$cpp = (new Cpp_Emitter())->emit($prepare($effects));
-		verify(str_contains($cpp, 'const auto binary_left = var_x_0; const auto binary_right = replace_(var_x_0);')
-			&& str_contains($cpp, 'const auto binary_left = replace_(var_x_0); const auto binary_right = var_x_0;'),
+		verify(str_contains($cpp, 'const auto binary_left = var_x; const auto binary_right = replace_(var_x);')
+			&& str_contains($cpp, 'const auto binary_left = replace_(var_x); const auto binary_right = var_x;'),
 			'Effectful boxed operands require snapshots');
 		$fixtures[$flavor->name . '-' . $family . '-mutating'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('R1020R22')];
 	}

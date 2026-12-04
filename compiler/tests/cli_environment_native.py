@@ -78,7 +78,7 @@ return 0;
         assert 'Unknown' in response.get('error',''), response
     probe = build(work/'count', 'return cli_argc();')
     assert subprocess.run([probe,'a']).returncode == 2
-    unit, = (work/'count/out/units').glob('*.cpp')
+    unit, = (work/'count/out/units').rglob('*.cpp')
     deps = subprocess.check_output([clang,'-std=c++23','-stdlib=libc++','-I',public,'-M',unit], text=True)
     assert '/cli/argument_count.hpp' in deps
     assert all(h not in deps for h in ['/vectors.hpp','/mixed.hpp','/carriers.hpp','/process/']), deps

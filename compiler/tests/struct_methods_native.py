@@ -343,11 +343,11 @@ def prove(work, flavor):
             assert artifacts(out) == artifacts(baseline)
             if text == receiver_calls:
                 code = b'\n'.join(artifacts(out).values())
-                assert b'method_12_CounterValue_twice(var_c_0);' in code
-                assert b'method_12_CounterValue_bump(var_w_1.counter);' in code
-                assert b'method_12_CounterValue_bump(scpp_self);' in code
-                assert b'auto receiver_owner = var_owner_2;' in code
-                assert b'auto&& receiver_payload = method_12_CounterValue_make();' in code
+                assert b'method_CounterValue_m_twice(var_c);' in code
+                assert b'method_CounterValue_m_bump(var_w.counter);' in code
+                assert b'method_CounterValue_m_bump(scpp_self);' in code
+                assert b'auto receiver_owner = var_owner;' in code
+                assert b'auto&& receiver_payload = method_CounterValue_m_make();' in code
             if stdout is None:
                 check_empty_access(out, work / f'empty-{flavor}-{rev}')
             else:

@@ -25,7 +25,7 @@ def build(units, binary, expected):
     for unit in units:
         text = Path(unit).read_text()
         for delimiter, header in re.findall(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', text, re.MULTILINE):
-            if delimiter == '"' and re.fullmatch(r'[0-9a-f]{64}\.hpp', header):
+            if delimiter == '"' and header.endswith('.hpp'):
                 assert (Path(unit).parent / header).is_file(), header
                 continue
             assert header.startswith('scpp/') and '..' not in Path(header).parts, header

@@ -85,7 +85,7 @@ def prove(work, flavor):
     finally:
         proc.stdin.close()
         proc.wait()
-    part = next(path for path in (out/'units').glob('*.hpp') if 'struct Part {' in path.read_text())
+    part = next(path for path in (out/'units').rglob('*.hpp') if 'struct Part {' in path.read_text())
     (out/'entry.cpp').write_text('#include '+json.dumps(str(part.resolve()))+'''
 #include <utility>
 #include <exception>

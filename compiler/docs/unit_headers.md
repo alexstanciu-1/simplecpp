@@ -15,7 +15,7 @@ and global declarations use the existing emitter's signature/type spelling. Head
 include their own runtime type requirements and use `#pragma once`.
 
 A source with no externally used native symbols has no header. Generated header paths
-are `units/<source-key hash>.hpp`, beside the matching `.cpp`. Consumers include the
+follow the module, the file’s source namespace (when present), and its source-relative directories. The matching `.cpp` lives alongside its header. Consumers include the
 owner's header instead of repeating its function/global declaration. Providers include
 their own header to check exported declarations against definitions. Local function
 prototypes remain in their `.cpp`. Named constants still lower to inlined values and
@@ -25,6 +25,23 @@ Both full and incremental program preparation collect watches. `prepared_program
 retains that coordinator; full preparation passes the existing watch registration
 mechanism into body preparation. Standalone single-file `Cpp_Emitter::emit()` retains
 self-contained declaration emission without needing a header layout.
+
+A project publishes a typed strong and weak owner together in one support header per
+payload. The header forward-declares the payload. Units that construct its allocation
+or access its fields still need its complete layout. In filesystem projects a class’s defining translation unit owns its
+allocation and factory implementations. Its shared data factory declaration lives on
+the payload so changes to data fields leave the handle header reusable. Standalone
+emission and explicit owners of inline structs retain their inline implementations.
+For example, the source namespace
+`OpenM3\Billing` produces `App::OpenM3::Billing::owner_CommercialReference`. The
+same namespace owns its typed vector. Forward declarations for a source unit's
+concrete collections share a namespace block. Ordinary direct methods in source
+namespaces use names such as `method_App_set_BillingRuns` in that namespace.
+The `method_` prefix reserves a family distinct from source types and the receiver
+component distinguishes methods with the same name on different classes. Constructors,
+virtual slots, coroutine helpers, and specialized inherited calls keep their own naming.
+Consecutive ordinary method definitions share a namespace block. Free-function definitions can carry
+unused-parameter attributes while their prototypes omit them.
 
 ## Incremental boundary
 
@@ -55,9 +72,13 @@ other declarations in that header. No symbol-specific header splitting is introd
   returns only `.cpp` paths; `headers()` returns `.hpp` paths.
 - `cpp_program_output.emitted_sources` reports actual source-body emission, including
   providers affected only by header-placement changes.
-- The bundle manifest is `scpp-cpp-program-v2`, with separate `translation_units` and
-  `headers` inventories. Cache validation and obsolete-file cleanup cover both. Version
-  1 remains readable for migration/cleanup but cannot satisfy a new reusable-build check.
+- The bundle manifest is `scpp-cpp-program-v3`, with separate `translation_units` and
+  `headers` inventories. Cache validation and obsolete-file cleanup cover both. Versions
+  1 and 2 remain readable for migration. The manifest retains artifact name assignments
+  across restarts. Case-insensitive conflicts receive successive suffixes starting at _1.
+  Namespace-owned support headers live under the namespace’s `_support/` folder.
+  A shared namespace across multiple modules has one common support folder. Runtime
+  support stays in `units/support/`. Quoted includes resolve relative to each file.
 
 The output manifest remains the cleanup owner. Header deletion/addition uses the existing
 publication/recovery protocol. Native tools compile only translation units, never headers

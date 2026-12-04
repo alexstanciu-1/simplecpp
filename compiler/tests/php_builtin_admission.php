@@ -36,11 +36,11 @@ echo count($v);
 return 8;
 SCPP;
 $cpp = $compile($source);
-foreach (['scpp::str::byte_length(var_s_0)', 'scpp::boxed_mixed_typed_destination_string(', 'boxed_kind::boolean',
-	'scpp::str::byte_length((var_s_1).value())', 'var_n_3)', 'method_receiver.remove((var_index_10).value())'] as $fragment) {
+foreach (['scpp::str::byte_length(var_s)', 'scpp::boxed_mixed_typed_destination_string(', 'boxed_kind::boolean',
+	'scpp::str::byte_length((var_s).value())', 'var_n)', 'method_receiver.remove((var_index).value())'] as $fragment) {
 	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing builtin lowering: ' . $fragment);
 }
-if (substr_count($cpp, 'scpp::boxed_mixed_typed_destination_string(var_text_8)') !== 3) {
+if (substr_count($cpp, 'scpp::boxed_mixed_typed_destination_string(var_text)') !== 3) {
 	throw new RuntimeException('Expected one mixed string extraction each for a source function, method and builtin');
 }
 $cpp = "int check_builtins();\n" . str_replace('::App::scpp_entry_body,', '::check_builtins,', $cpp) . <<<'CPP'

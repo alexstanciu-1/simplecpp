@@ -38,7 +38,7 @@ def emit(work):
     manifest = json.loads((output/'manifest.json').read_text())
     units = {Path(key).stem: output/file for key,file in manifest['sources'].items()}
     adapters = {}
-    for header in (output/'units').glob('*.hpp'):
+    for header in (output/'units').rglob('*.hpp'):
         source = header.read_text()
         match = re.search(r'inline owner_Expr (scpp_adapter_\w+)\(owner_(\w+) source\) noexcept', source)
         if match:

@@ -110,7 +110,7 @@ def call_oracle(work):
     expected = b''.join(function_text(out, name) for name in ('left_call', 'right_call'))
     for name in ('lex_left', 'lex_right'):
         body = function_text(out, name)
-        statement, = [line for line in body.splitlines(keepends=True) if line.startswith(b'\treturn var_g_')]
+        statement, = [line for line in body.splitlines(keepends=True) if line.startswith(b'\treturn var_g')]
         expected += statement
     return expected
 
@@ -206,7 +206,7 @@ function replace_private(Called_Method_Instance $left_pair, Function_Body $autho
     $old = $left_pair->private_body;
     if ($old === null) throw Exception::make("Missing private body");
     $observer = weak($old);
-    $left_pair->private_body = new Function_Body($authored->syntax, "called_4_Left_4_Base_read");
+    $left_pair->private_body = new Function_Body($authored->syntax, "called_Left_m_Base_m_read");
     return $observer;
 }
 function check_specialization(): void {
@@ -214,8 +214,8 @@ function check_specialization(): void {
     $authored_body = new Function_Body(new Return_Syntax("method", "read", "3", "", 0));
     $method->head = $authored_body;
     $demands hash<Called_Method_Instance,string> = [];
-    $demands["Left"] = demand($method, "called_4_Left_4_Base_read");
-    $demands["Right"] = demand($method, "called_5_Right_4_Base_read");
+    $demands["Left"] = demand($method, "called_Left_m_Base_m_read");
+    $demands["Right"] = demand($method, "called_Right_m_Base_m_read");
     $left_call = new Function_Body(new Return_Syntax("left_call", "left_call", "", "read", 0));
     $right_call = new Function_Body(new Return_Syntax("right_call", "right_call", "", "read", 0));
     $left_call->settle_preparation($demands["Left"]);
@@ -242,7 +242,7 @@ function check_specialization(): void {
     $demands->remove("Left");
     require_state($left_call->selected_operand() === null && $retry->selected_operand() === null, "retired pair kept alive");
     require_state($right_call->selected_operand() !== null, "retirement invalidated sibling");
-    $demands["Left"] = demand($method, "called_4_Left_4_Base_read");
+    $demands["Left"] = demand($method, "called_Left_m_Base_m_read");
     require_state($left_call->selected_operand() === null, "retired slot rebound by name");
     $new_call = new Function_Body($left_call->syntax);
     $new_call->settle_preparation($demands["Left"]);
@@ -253,8 +253,8 @@ function check_lexical(): void {
     $signature = new Return_Syntax("scope", "lambda", "7", "", 0);
     $left = new Function_Body($syntax);
     $right = new Function_Body($syntax);
-    $left->declare_callable("g", 0, $signature);
-    $right->declare_callable("g", 1, $signature);
+    $left->declare_callable("g", $signature);
+    $right->declare_callable("g", $signature);
     $old_call = new Function_Body($syntax);
     $sibling = new Function_Body($syntax);
     $left->prepare_lexical_call($old_call);
@@ -274,7 +274,7 @@ function check_lexical(): void {
     require_state($expired, "lowered a retired lexical call");
     $required = new Return_Syntax("scope", "lambda", "", "", 0);
     $required->required_parameters = 1;
-    $left->declare_callable("g", 0, $required);
+    $left->declare_callable("g", $required);
     $call = new Function_Body($syntax);
     $rejected = false;
     try {
@@ -284,11 +284,11 @@ function check_lexical(): void {
     }
     require_state($rejected && !$call->prepared(), "invalid lexical call was published");
     $left = new Function_Body($syntax);
-    $left->declare_callable("g", 0, $signature);
+    $left->declare_callable("g", $signature);
     $left->prepare_lexical_call($call);
     require_state($call->selected_operand() !== null && $old_call->selected_operand() === null,
         "same-name repair resurrected the retired slot");
-    require_state($sibling->lower_return() !== $call->lower_return(), "lexical repair selected sibling storage");
+    require_state($sibling->selected_operand() !== $call->selected_operand(), "lexical repair selected sibling storage");
 }
 ''' + '\n'.join(calls) + '\ncheck_specialization();\ncheck_lexical();\nreturn 8;\n'
 

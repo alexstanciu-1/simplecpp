@@ -47,6 +47,13 @@ Clang driver. Ninja tracks header dependencies and compiler flags. Other
 drivers compile the same parts with ordinary includes. Explicit PCH flags
 remain reserved for the build host.
 
+Unsplit generated units already using the shared application-vector implementation
+can reuse a single Clang PCH when at least 32 such units are present. The PCH
+contains storage and traversal templates. Concrete payloads, typed handles and
+application record layouts remain ordinary dependencies. Split units retain their
+private PCH. The manifest lists the selected consumers and Ninja tracks the PCH
+inputs. The cutoff is a conservative policy for larger programs.
+
 Input paths support spaces, Unicode, dollar signs and colons. Quote, backslash and
 pipe characters in native graph input paths reject in this slice; the current
 Ninja/Make depfile grammar does not reliably round-trip those spellings.

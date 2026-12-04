@@ -1,5 +1,6 @@
 using ::scpp::bool_t;
-class @n@ final {
+struct @storage_name@;
+class @n@ final : public ::scpp::detail::application_hash<@k@, @v@, @storage_name@, @count@, bool_t> {
 public:
 @section_output_declaration@
 @section_input_declaration@
@@ -7,8 +8,7 @@ public:
 @section_append_declaration@
 private:
 @section_private_declaration@
-    struct storage;
-    storage* storage_ = nullptr;
+
 };
 @section_storage@
 @section_lifecycle@

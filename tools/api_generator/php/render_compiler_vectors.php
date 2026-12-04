@@ -170,7 +170,7 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
         $code .= strtr($template, $bindings);
         if (!$application) {
             $application = true;
-            $identity = "\tuse concrete_async_task;\n\n\tprivate readonly string \$native_name;\n\n\tpublic function __construct(type_definition \$element)\n\t{\n\t\tparent::__construct('vector<' . \$element->name . '>', \$element);\n\t\t\$this->native_name = 'scpp_vector_' . hash('sha256', \$element->concrete_identity());\n\t}\n";
+            $identity = "\tuse concrete_async_task;\n\n\tprivate readonly string \$native_name;\n\n\tpublic function __construct(type_definition \$element)\n\t{\n\t\tparent::__construct('vector<' . \$element->name . '>', \$element);\n\t\t\$this->native_name = Cpp_Identifier::collection_name('vector', \$element);\n\t}\n";
             $destination = concreteRecipe(vectorConcreteRecipe($vector))->destination_append ?? null;
             $destinationInterface = $destination === null ? '' : ', destination_append_type';
             $destinationMethod = '';
@@ -190,7 +190,7 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
                 '@iteration@' => compilerTraversalMethods($vector['traversal'], '$this->element_type', $countClass . '::instance()', constructed: true, indexedTypes: $indexedTypes), '@element@' => '$this->element_type', '@cpp@' => '$this->native_name',
                 '@header@' => var_export(providerHeader($runtime['submodules'], typeExport($runtime['submodules'], $vector['count_type'])['provider']), true)
                     . ($vector['enable_reserve'] === '1' ? ", 'scpp/value_error.hpp'" : ''),
-                '@factory@' => $destinationMethod . "\tpublic static function concrete_recipe(): string\n\t{\n\t\treturn " . var_export(vectorConcreteRecipe($vector), true) . ";\n\t}\n\n\t/** Recipe inputs from the same validated vector plan as runtime specializations. @return string[] */\n\tpublic function recipe_arguments(): array\n\t{\n\t\treturn " . var_export($recipe, true) . " + ['buffer' => '::scpp::detail', 'access_name' => 'access_' . \$this->native_name, 'access' => 'detail::access_' . \$this->native_name];\n\t}\n\t/** @return type_definition[] */\n\tpublic function concrete_types(): array { return ['e' => \$this->element_type]; }",
+                '@factory@' => $destinationMethod . "\tpublic static function concrete_recipe(): string\n\t{\n\t\treturn " . var_export(vectorConcreteRecipe($vector), true) . ";\n\t}\n\n\t/** Recipe inputs from the same validated vector plan as runtime specializations. @return string[] */\n\tpublic function recipe_arguments(): array\n\t{\n\t\treturn " . var_export($recipe, true) . " + ['buffer' => '::scpp::detail'];\n\t}\n\t/** @return type_definition[] */\n\tpublic function concrete_types(): array { return ['e' => \$this->element_type]; }",
             ]));
         }
         $cases[] = "\t\t\t$elementClass::instance() => $class::instance(),";

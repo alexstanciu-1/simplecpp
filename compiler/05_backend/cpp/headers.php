@@ -98,18 +98,18 @@ final class Cpp_Headers
 					$emitter->visit_application_types($node, function (type_definition $type) use ($node, $program, $emitter,
 						&$owners, &$record_headers, &$includes): void {
 						if ($type instanceof intersection_type_definition) {
-							$owners[$type->cpp_type()] = 'struct ' . $type->cpp_type() . ';';
+							$owners[$type->cpp_type()] = rtrim(Cpp_Identifier::forward('struct', $type->cpp_type()));
 						} elseif ($type instanceof application_collection_type) {
 							if ($node->return_type_def() instanceof generator_type_definition) {
 								$record_headers[$this->collection_header($type, $program->session?->cpp_namespace ?? 'App')] = true;
-							} else $owners[$type->cpp_type()] = 'class ' . $type->cpp_type() . ';';
+							} else $owners[$type->cpp_type()] = rtrim(Cpp_Identifier::forward('class', $type->cpp_type()));
 						} elseif ($type instanceof enum_type_definition) {
 							$record_headers[$this->publish_enum($type->declaration, $emitter, $program->session?->cpp_namespace ?? 'App')] = true;
 						} elseif ($type instanceof record_type_definition) {
 							$header_name = $this->publish_record($type->declaration, $emitter, $program->session?->cpp_namespace ?? 'App');
 							$record_headers[$header_name] = true;
 						} else {
-							$owners[$type->cpp_type()] = 'struct ' . $type->cpp_type() . ';';
+							$owners[$type->cpp_type()] = rtrim(Cpp_Identifier::forward('struct', $type->cpp_type()));
 							if ($type->payload->uses_helper(dependency_use::record_result)) {
 								$result = $type->payload->record_result()->cpp_type();
 								$owners[$result] = 'struct ' . $result . ';';
@@ -118,8 +118,8 @@ final class Cpp_Headers
 							if ($node->return_type_def() instanceof generator_type_definition) {
 								$record_headers[$record_header] = true;
 								$includes['scpp/owner_access.hpp'] = true;
-								$owners[$type->cpp_type()] = $emitter->owner_declaration($type->payload->shared, $includes)
-									. $emitter->owner_methods($type->payload->shared, $includes);
+								$record_headers[$emitter->owner_header($type->payload->shared, $this->files)] = true;
+								$owners[$type->cpp_type()] = $emitter->owner_methods($type->payload->shared, $includes);
 							}
 						}
 					});
@@ -144,6 +144,7 @@ final class Cpp_Headers
 			foreach ($includes as $include => $_) {
 				$text .= '#include <' . $include . ">\n";
 			}
+			if ($owners !== []) $text .= $this->owner_include();
 			ksort($record_headers, \SORT_STRING);
 			foreach ($record_headers as $record_header => $_) $text .= "#include \"$record_header\"\n";
 			$this->files['units/' . $header] = $text . Cpp_Emitter::namespace_body(
@@ -154,6 +155,12 @@ final class Cpp_Headers
 	}
 
 	/** METHODS */
+	private function owner_include(): string
+	{
+		$this->files['units/application_handles.hpp'] ??= Cpp_Emitter::application_handles();
+		return "#include \"application_handles.hpp\"\n";
+	}
+
 	/** Resolve the complete payload before its task declaration in the application methods unit. */
 	private function plan_grouped_task(string $task, type_definition $type, Cpp_Emitter $emitter, string $root): void
 	{
@@ -176,7 +183,7 @@ final class Cpp_Headers
 		$live = array_intersect_key($this->grouped_tasks, $adapters);
 		if ($live === []) return [];
 		ksort($live, \SORT_STRING);
-		return ['units/' . hash('sha256', 'async:grouped-methods') . '.cpp' =>
+		return ['units/' . 'async_methods' . '.cpp' =>
 			"#include <coroutine>\n#include <scpp/async/frame.hpp>\n" . implode("\n", array_column($live, 'definition'))];
 	}
 
@@ -191,7 +198,7 @@ final class Cpp_Headers
 	{
 		$key = $enum->symbol_key();
 		if (isset($this->declarations[$key])) return $this->declarations[$key];
-		$header = $this->declarations[$key] = hash('sha256', 'enum:' . $key) . '.hpp';
+		$header = $this->declarations[$key] = 'enum_' . Cpp_Emitter::qualified_name($enum) . '.hpp';
 		$includes = [];
 		$definition = $emitter->enum_declaration($enum, $includes);
 		$text = "// Generated enum declaration.\n#pragma once\n";
@@ -221,6 +228,7 @@ final class Cpp_Headers
 			$type = $field->storage_type();
 			if ($type instanceof application_collection_type) {
 				foreach (self::collection_owners($type) as $payload) {
+					if ($emitter->source_owner($payload)) continue;
 					$methods[$payload->name] ??= $emitter->owner_methods($payload->shared, $headers);
 					$child = $this->publish_record($payload->declaration, $emitter, $root);
 					if ($child !== $header) $includes[$child] = true;
@@ -249,11 +257,10 @@ final class Cpp_Headers
 	private function publish_layout(ast_record_declaration $record, Cpp_Emitter $emitter, string $root): string
 	{
 		$header = self::record_header($record);
-		$layout = hash('sha256', "layout\0" . $record->symbol_key()) . '.hpp';
+		$layout = 'layout_' . Cpp_Emitter::qualified_name($record) . '.hpp';
 		if (isset($this->files['units/' . $layout])) return $layout;
 		if (isset($this->files['units/' . $header])) return $header;
 		$children = [];
-		$owners = [];
 		$needs_methods = false;
 		$includes = [];
 		if ($record->definition->base() !== null) {
@@ -271,7 +278,8 @@ final class Cpp_Headers
 				$children[$this->publish_collection($type, $emitter, $root)] = true;
 				$needs_methods = $needs_methods || self::collection_owners($type)->valid();
 			} elseif ($type instanceof record_handle_definition) {
-				$owners[$type->payload->name] ??= $emitter->owner_declaration($type->payload->shared, $includes);
+				$children[$emitter->owner_header($type->payload->shared, $this->files)] = true;
+				$this->owner_include();
 				$needs_methods = true;
 			} elseif ($type instanceof enum_type_definition) {
 				$children[$this->publish_enum($type->declaration, $emitter, $root)] = true;
@@ -286,7 +294,7 @@ final class Cpp_Headers
 		foreach ($includes as $include => $_) $text .= "#include <$include>\n";
 		foreach ($children as $child => $_) $text .= "#include \"$child\"\n";
 		$path = $needs_methods ? $layout : $header;
-		$this->files['units/' . $path] = $text . Cpp_Emitter::namespace_body($root, implode('', $owners) . $definition . "\n");
+		$this->files['units/' . $path] = $text . Cpp_Emitter::namespace_body($root, $definition . "\n");
 		return $path;
 	}
 
@@ -321,30 +329,27 @@ final class Cpp_Headers
 			return '#include "' . $this->publish_enum($type->declaration, $emitter, $root) . "\"\n";
 		}
 		if (!($type instanceof record_handle_definition)) return '';
-		$includes = [];
-		$owner = $type->payload->shared;
-		$body = $emitter->owner_declaration($owner, $includes);
-		$text = '';
-		foreach ($includes as $header => $_) $text .= "#include <$header>\n";
-		return $text . Cpp_Emitter::namespace_body($root, $body);
+		$this->owner_include();
+		return '#include "' . $emitter->owner_header($type->payload->shared, $this->files) . "\"\n";
 	}
 
 	/** Publish a concrete field dependency after complete element declarations; reuse the source recipe artifacts. */
 	private function publish_collection(application_collection_type $type, Cpp_Emitter $emitter, string $root): string
 	{
-		$header = hash('sha256', "collection-field\0" . $root . "\0" . $type->cpp_type()) . '.hpp';
+		$standalone = $this->standalone_collection($type);
+		$header = ($standalone ? '' : 'field_') . Cpp_Identifier::artifact_key($type->cpp_type()) . '.hpp';
 		if (isset($this->files['units/' . $header])) return $header;
 		$text = "#pragma once\n";
 		foreach ($type->concrete_types() as $argument) {
 			$text .= $this->value_dependencies($argument, $emitter, $root);
 		}
-		$concrete = new Cpp_Concrete_Collections($root);
+		$concrete = new Cpp_Concrete_Collections($root, $this->source_root !== null);
 		$concrete->request($type);
 		foreach ($concrete->files() as $path => $body) {
 			$this->files[$path] = $body;
 			$text .= '#include "' . basename($path) . "\"\n";
 		}
-		$this->files['units/' . $header] = $text;
+		if (!$standalone) $this->files['units/' . $header] = $text;
 		return $header;
 	}
 
@@ -366,12 +371,25 @@ final class Cpp_Headers
 		}
 	}
 
+	/** Class slots carry complete handles independently of the payload schema. */
+	private function standalone_collection(application_collection_type $type): bool
+	{
+		if ($this->source_root === null) return false;
+		$handles = false;
+		foreach ($type->concrete_types() as $argument) {
+			if ($argument instanceof record_handle_definition && $argument->payload->declaration->kind === record_kind::class_type) $handles = true;
+			elseif (!str_starts_with($argument->cpp_type(), 'scpp::')) return false;
+		}
+		return $handles;
+	}
+
 	private function collection_header_name(application_collection_type $type, string $root): string
 	{
+		if ($this->standalone_collection($type)) return Cpp_Identifier::artifact_key($type->cpp_type()) . '.hpp';
 		foreach (self::collection_owners($type) as $_) {
-			return hash('sha256', "collection-complete\0" . $root . "\0" . $type->cpp_type()) . '.hpp';
+			return 'complete_' . Cpp_Identifier::artifact_key($type->cpp_type()) . '.hpp';
 		}
-		return hash('sha256', "collection-field\0" . $root . "\0" . $type->cpp_type()) . '.hpp';
+		return 'field_' . Cpp_Identifier::artifact_key($type->cpp_type()) . '.hpp';
 	}
 
 	/** Read settled publication only; private source lowering must not mutate the shared header plan. */
@@ -387,10 +405,10 @@ final class Cpp_Headers
 	{
 		foreach ($file->declaration_nodes as $record) {
 			if (!($record instanceof ast_type_declaration)) continue;
-			$header = $record instanceof ast_enum_declaration ? hash('sha256', 'enum:' . $record->symbol_key()) . '.hpp' : self::record_header($record);
+			$header = $record instanceof ast_enum_declaration ? 'enum_' . Cpp_Emitter::qualified_name($record) . '.hpp' : self::record_header($record);
 			if ($record instanceof ast_record_declaration && ($record->is_data || (!$record->is_final && count($record->methods['__construct']->parameters ?? []) > 1))) {
 				// A foreign caller can add or retire a concrete decoder, result or constructor entry point.
-				$layout = hash('sha256', "layout\0" . $record->symbol_key()) . '.hpp';
+				$layout = 'layout_' . Cpp_Emitter::qualified_name($record) . '.hpp';
 				foreach ([$header, $layout] as $path) {
 					if (($this->files['units/' . $path] ?? null) !== ($previous->files['units/' . $path] ?? null)) return true;
 				}
@@ -427,6 +445,6 @@ final class Cpp_Headers
 
 	private static function record_header(ast_record_declaration $record): string
 	{
-		return hash('sha256', "struct\0" . $record->symbol_key()) . '.hpp';
+		return 'record_' . Cpp_Emitter::qualified_name($record) . '.hpp';
 	}
 }

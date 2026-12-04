@@ -38,7 +38,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$s = $flavor === flavor::php ? '$s' : 's';
 	$main = $local . 'echo strlen(""), strlen("a\0b"), strlen(' . $s . '); return 8;';
 	$cpp = (new Cpp_Emitter())->emit($prepare($main));
-	verify(str_contains($cpp, 'scpp::str::byte_length(var_s_0)'), 'Expected direct runtime call on owned string');
+	verify(str_contains($cpp, 'scpp::str::byte_length(var_s)'), 'Expected direct runtime call on owned string');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('039')];
 	$method = static fn(string $op, string $value, string $needle): string => match ($flavor) {
 		flavor::php => "str_$op($value, $needle)",
@@ -213,15 +213,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. 'echo forward($count), $count, "|";'
 			. 'echo str_replace("a","aa","a",$count), $count; return 8;';
 		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		verify(preg_match('/const auto (argument_\d+_0) = (var_key_\d+); const auto (argument_\d+_1) = [^;]+; '
-			. 'return str_replace\(\1, \3, subject_\(\2\), var_count_\d+\);/', $cpp) === 1,
+		verify(preg_match('/const auto (argument_\d+_0) = (var_key); const auto (argument_\d+_1) = [^;]+; '
+			. 'return str_replace\(\1, \3, subject_\(\2\), var_count\);/', $cpp) === 1,
 			'Expected a saved search string and direct writable count slot');
 		$fixtures['php-replace-count'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('XX2z|aaaaa2|abc0|abc0|ab2|xx2|aa1')];
 
 		$failure = 'function subject():string { echo "S"; echo 1/0; return "aa"; }'
 			. 'function attempt(int &$n):void { echo str_replace("a","x",subject(),$n); } return 8;';
 		$cpp = (new Cpp_Emitter())->emit($prepare($failure));
-		verify(preg_match('/return str_replace\(argument_\d+_0, argument_\d+_1, subject_\(\), var_n_0\);/', $cpp) === 1,
+		verify(preg_match('/return str_replace\(argument_\d+_0, argument_\d+_1, subject_\(\), var_n\);/', $cpp) === 1,
 			'Expected direct forwarding of the writable count parameter');
 		// Observe caller storage after unwinding out of the generated wrapper.
 		$cpp = rename_fixture_main('unused_entry', $cpp) . <<<'CPP'

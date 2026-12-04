@@ -55,7 +55,7 @@ def prove(work, flavor):
         ('child',klass('DeepName','','FieldExpr'),b'18'),
     ])
     for revision, owner in [(0,'Expr'),(10,'Middle'),(15,'Expr')]:
-        units = (work/f'{flavor}-fresh-{revision}'/'units').iterdir()
+        units = (artifact for artifact in (work/f'{flavor}-fresh-{revision}'/'units').rglob('*') if artifact.is_file())
         assert any(('::App::owner_'+owner+' target{};') in unit.read_text() for unit in units), (flavor,revision,owner)
 
 

@@ -60,8 +60,8 @@ def prove(work, flavor):
     ])
 
     units = (work/(flavor+'-out')/'units')
-    headers = ''.join(p.read_text() for p in units.glob('*.hpp'))
-    bodies = ''.join(p.read_text() for p in units.glob('*.cpp'))
+    headers = ''.join(p.read_text() for p in units.rglob('*.hpp'))
+    bodies = ''.join(p.read_text() for p in units.rglob('*.cpp'))
     assert 'void writableProperty_([[maybe_unused]] owner_Expr ' in headers
     for capability in ('IndexedCollection','SequenceInitializer','KeyedInitializer'):
         assert 'owner_TypeDef base; scpp_records::'+capability+'* capability{};' in bodies

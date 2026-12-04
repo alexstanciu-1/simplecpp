@@ -42,8 +42,8 @@ def prove(work, flavor):
         ('main', entry, b'6:7:6:7'),
     ], unaffected_source=f'main.{source_suffix(flavor)}', unaffected_revisions={2})
     generated = b'\n'.join(artifacts(work / f'{flavor}-out').values())
-    assert b'auto var_increment_' in generated and b' = [](' in generated
-    assert b'(*var_op_' in generated
+    assert b'auto var_increment' in generated and b' = [](' in generated
+    assert b'(*var_op' in generated
     assert b'std::function' not in generated and b'#include <functional>' not in generated
 
 

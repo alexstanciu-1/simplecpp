@@ -91,7 +91,7 @@ def parameter_modes(root, flavor, libraries):
         assert 'error' not in row, row
         path = json.loads((out / 'manifest.json').read_text())['sources'][app.name + '/packet.' + source_suffix(flavor)]
         code = (out / path).read_text()
-        assert code.count('.source = std::move(var_text_') == code.count('.source = var_text_') == 1
+        assert code.count('.source = std::move(var_text') == code.count('.source = var_text') == 1
         for cc, lib in libraries.items():
             incremental_native_build(out, root / (app.name + cc), cc, lib, message.encode() * 4)
     finally:
@@ -138,10 +138,10 @@ def provider_changes(root, libraries):
             assert 'error' not in row, row
             unit = json.loads((out / 'manifest.json').read_text())['sources'][f'{flavor}/scanner.{source_suffix(flavor)}']
             code = (out / unit).read_text()
-            assert ('.tokens = std::move(var_items_' in code) == vector
-            assert ('.tokens = var_items_' in code) == (not vector)
-            assert ('.source = std::move(var_text_' in code) == string
-            assert ('.source = var_text_' in code) != string
+            assert ('.tokens = std::move(var_items' in code) == vector
+            assert ('.tokens = var_items' in code) == (not vector)
+            assert ('.source = std::move(var_text' in code) == string
+            assert ('.source = var_text' in code) != string
             assert ('#include <utility>' in code) == (vector or string)
             for cc, lib in libraries.items():
                 incremental_native_build(out, isolated / (flavor + cc), cc, lib, b'1-1')
@@ -245,11 +245,11 @@ def prove(root):
                         for name in ('main', 'records'):
                             assert paths[f'{flavor}/{name}.{source_suffix(flavor)}'] not in changed, (label, changed)
                 code = (out / unit).read_text()
-                assert ('.tokens = std::move(var_items_' in code) == move, (flavor, label)
+                assert ('.tokens = std::move(var_items' in code) == move, (flavor, label)
                 assert ('#include <utility>' in code) == ('std::move(' in code)
                 string_move = label not in ('text-later', 'block-read', 'try-read', 'nonvector')
-                assert ('.source = std::move(var_text_' in code) == string_move, (flavor, label)
-                assert ('.source = var_text_' in code) != string_move, (flavor, label)
+                assert ('.source = std::move(var_text' in code) == string_move, (flavor, label)
+                assert ('.source = var_text' in code) != string_move, (flavor, label)
                 if label in ('move', 'try-read', 'field-replaced', 'owner-replaced', 'view-restored', 'original'):
                     view = label not in ('try-read', 'field-replaced', 'owner-replaced')
                     assert code.count('.checked_bytes()') == int(view), (flavor, label)

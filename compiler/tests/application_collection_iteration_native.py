@@ -105,7 +105,7 @@ def lifetime_probe(work, flavor, libraries, sanitize=False):
     proc=service(app,out)
     try:result=invoke(proc);assert 'error' not in result,result
     finally:proc.stdin.close();proc.wait()
-    producer=next(p for p in (out/'units').glob('*.cpp') if 'failing_cursor::next' in p.read_text())
+    producer=next(p for p in (out/'units').rglob('*.cpp') if 'failing_cursor::next' in p.read_text())
     source=work/(flavor+'-lifetime.cpp')
     source.write_text('#include "'+str(producer)+'"\n#include <cassert>\n#include <exception>\n'+r"""
 namespace App { decltype(owner_Box::make()->items) make_(); }

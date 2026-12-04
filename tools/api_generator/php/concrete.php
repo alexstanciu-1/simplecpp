@@ -4,7 +4,7 @@ namespace Scpp\Api;
 require_once __DIR__ . '/concrete_type.php';
 
 /** Instantiate a generator-owned recipe from already resolved native types, without interpreting C++ templates. */
-function concreteTemplate(string $name, array $types, array $values, string $namespace = ''): array {
+function concreteTemplate(string $name, array $types, array $values, string $namespace = '', bool $application = false): array {
     $recipe = concreteRecipe($name);
     $parameters = object(at($recipe, 'parameters'));
     requireThat(array_diff_key($types, $parameters) === [] && array_diff_key($parameters, $types) === [], "Concrete type arguments differ from $name parameters");
@@ -52,6 +52,10 @@ function concreteTemplate(string $name, array $types, array $values, string $nam
     if (isset($recipe->checked_slot)) $values['checked_slot'] = checkedSlotMethod($recipe);
     if (isset($recipe->entry_presence->owner_probe)) $values['owner_probe'] = $recipe->entry_presence->owner_probe;
     $values['type_contracts'] = $contracts;
+    if (isset($recipe->hash_key)) $values['storage_name'] = $application ? $values['n'] . '_storage' : $values['n'] . '::storage';
+    if (($recipe->application_base ?? '') === 'vector') {
+        $values['iteration_item'] = $application ? 'scpp_escape_read_slot(position)' : $values['access'] . '::read(*this)[static_cast<std::size_t>(position)]';
+    }
     $result = [];
     foreach (object(at($recipe, 'fragments')) as $section => $fragments) {
         $result[$section] = '';
@@ -63,6 +67,13 @@ function concreteTemplate(string $name, array $types, array $values, string $nam
                 requireThat(in_array($values[$condition], ['', '1'], true), 'Concrete fragment condition must be empty or 1');
                 if ($values[$condition] === '') continue;
                 $fragment = at($fragment, 'template');
+            }
+            if ($application && in_array($fragment, $recipe->inherited_fragments ?? [], true)) continue;
+            if ($application && $fragment === 'core/iteration_output') continue;
+            if ($application && in_array($fragment, ['collections/vector_iteration_output','collections/hash_iteration_output'], true)) {
+                $slot = $values[$recipe->application_base === 'vector' ? 'e' : 'v'];
+                $result[$section] .= "using iteration_output = ::scpp::detail::iteration_output<$slot>;\n";
+                continue;
             }
             $result[$section] .= template(textValue($fragment), $values);
         }
@@ -96,7 +107,7 @@ function concreteRecipe(string $name): mixed {
     static $recipes = [];
     if (isset($recipes[$name])) return $recipes[$name];
     $recipe = decode(readFile(__DIR__ . '/../templates/' . $name . '.concrete.json'), 'concrete template');
-    fields($recipe, ['position_index_keys', 'borrowed_append_cursor', 'parameters', 'fragments', 'application', 'support', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probe_values', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
+    fields($recipe, ['position_index_keys', 'borrowed_append_cursor', 'parameters', 'fragments', 'application_base', 'inherited_fragments', 'application', 'support', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probe_values', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
     if (property_exists($recipe, 'indexed_entry_types')) {
         fields($recipe->indexed_entry_types, ['protocol', 'key_diagnostic']);
     }
@@ -143,7 +154,9 @@ function checkedSlotMethod(object $recipe): string {
 /** Package a concrete application definition without family-specific compiler assembly. */
 function concreteApplication(string $name, array $types, array $values, string $namespace): string {
     $recipe = concreteRecipe($name);
-    $parts = concreteTemplate($name, $types, $values, $namespace);
+    $parts = concreteTemplate($name, $types, $values, $namespace, true);
+    foreach ($types as $parameter => $type) $values[$parameter] = $type->cppType($namespace);
+    if (isset($types['k'])) $values['storage_name'] = $values['n'] . '_storage';
     foreach ($parts as $section => $text) $values['section_' . $section] = $text;
     $values['destination_friend'] = isset($recipe->destination_append) ? 'friend struct destination_' . $values['n'] . ';' : '';
     return template(textValue(at($recipe, 'application')), $values);
@@ -156,7 +169,29 @@ function concreteSupport(string $name): string {
     foreach (listValue(at(concreteRecipe($name), 'support')) as $path) {
         $text .= concreteEmbeddedSupport($path);
     }
+    if (isset(concreteRecipe($name)->application_base)) $text .= concreteApplicationBase($name);
     return $text;
+}
+
+/** Publish the type-dependent core once using the same operation recipes as the runtime bindings. */
+function concreteApplicationBase(string $name): string {
+    $recipe = concreteRecipe($name);
+    $family = $recipe->application_base;
+    $params = $family === 'vector' ? 'class Slot, class Count, class bool_t' : 'class Key, class Value, class Storage, class Count, class bool_t';
+    $arguments = $family === 'vector' ? 'Slot, Count, bool_t' : 'Key, Value, Storage, Count, bool_t';
+    $base = 'application_' . $family;
+    $values = ['n' => "$base<$arguments>", 'count' => 'Count', 'e' => 'Slot', 'k' => 'Key', 'v' => 'Value',
+        'inline' => "template<$params> inline ", 'checked_slot' => checkedSlotMethod($recipe)];
+    if (isset($recipe->coalescing_lookup)) $values += ['coalescing_lookup' => $recipe->coalescing_lookup, 'stable_store' => $recipe->indexed_store->stable_key_member];
+    $methods = $family === 'vector' ? 'vector_methods' : 'hash_value_methods';
+    $values['declarations'] = template("collections/{$methods}_declaration", $values);
+    $methods = $family . '_methods_definition';
+    $values['definitions'] = template("collections/$methods", $values);
+    $guard = 'SCPP_APPLICATION_' . strtoupper($family) . '_BASE';
+    $output = "#ifndef SCPP_APPLICATION_ITERATION_OUTPUT\n#define SCPP_APPLICATION_ITERATION_OUTPUT\nnamespace scpp::detail {\n"
+        . "template<class Slot> struct iteration_output {\n    using value_type = Slot;\n" . template('core/iteration_output') . "}\n#endif\n";
+    return $output . "#ifndef $guard\n#define $guard\nnamespace scpp::detail {\n" . template("collections/{$family}_base", $values + ['params' => $params])
+        . "}\n#endif\n";
 }
 
 /** Embed a guarded native support definition in a relocatable header. */

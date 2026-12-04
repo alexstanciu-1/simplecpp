@@ -11,13 +11,13 @@ $compile = static function (string $source): string {
 
 $functions = '';
 $checks = '';
-$fragments = ['(once_()).value()', '(var_v_0).value() != 0'];
+$fragments = ['(once_()).value()', '(var_v).value() != 0'];
 $invalid_cases = ['function f(?string $v): bool { return (bool)$v; }'];
 $carriers = ['nullable<int>' => 'empty', 'result<int>' => 'error', 'result_or_false<int>' => 'miss', 'result_or_bool<int>' => 'sentinel'];
 $boxed_setup = '';
 if (type_registry::specialize('result', type_mixed::instance()) !== null) {
 	$carriers['result<mixed>'] = 'boxed';
-	$fragments[] = 'scpp::boxed_mixed_explicit_cast_bool_t((var_v_0).value())';
+	$fragments[] = 'scpp::boxed_mixed_explicit_cast_bool_t((var_v).value())';
 	$invalid_cases[] = 'function f(result<mixed> $v): dynamic { return (dynamic)$v; }';
 	$boxed_setup .= 'scpp::result_mixed boxed{info}; scpp::result_mixed present{scpp::mixed::from_boolean(false)};
 		if (App::boxed_bool_(present)) return 83;';

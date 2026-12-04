@@ -34,7 +34,7 @@ def prove(work, flavor):
     units = json.loads((output/'manifest.json').read_text())['sources']
     unit = output/units[f'{flavor}/inspect.{source_suffix(flavor)}']
     signature = unit.with_suffix('.hpp').read_text()
-    assert 'owner_Signature var_target_0' in signature
+    assert 'owner_Signature var_target' in signature
     assert 'owner_Source' not in signature and 'owner_Runtime' not in signature
 
 

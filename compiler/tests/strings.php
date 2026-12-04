@@ -54,7 +54,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$cpp = (new Cpp_Emitter())->emit($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	verify(str_contains($cpp, '#include <scpp/string/type.hpp>'), 'Missing public string API');
-	verify(str_contains($cpp, 'scpp::string var_copy_1 = var_first_0;'), 'Copy is not owning storage');
+	verify(str_contains($cpp, 'scpp::string var_copy = var_first;'), 'Copy is not owning storage');
 	$argument = '"A\0000\0007\08?\?/", 10';
 	verify(str_contains($cpp, 'scpp::string{' . $argument . '}') && str_contains($cpp, 'scpp::echo_bytes(' . $argument . ')'),
 		'Expected byte-exact C++ spelling for both string construction and echo');

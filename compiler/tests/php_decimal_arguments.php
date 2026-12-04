@@ -45,7 +45,7 @@ $r result<int> = 9007199254740993; echo fmt($r);
 $m mixed = 9007199254740993; echo fmt_mixed($m);
 $d dynamic = 1.25; echo fmt_dynamic($d); return 8;
 SCPP);
-if (!str_contains($cpp, '(var_v_0).value()') || !str_contains($cpp, 'number_format_mixed') || !str_contains($cpp, 'number_format_dynamic')) {
+if (!str_contains($cpp, '(var_v).value()') || !str_contains($cpp, 'number_format_mixed') || !str_contains($cpp, 'number_format_dynamic')) {
 	throw new RuntimeException('Missing prepared numeric selector');
 }
 $cpp = "#include <stdexcept>\n#include <string_view>\nint audit();\n" . str_replace('::App::scpp_entry_body,', '::audit,', $cpp) . <<<'CPP'

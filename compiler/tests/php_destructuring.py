@@ -55,10 +55,10 @@ with TemporaryDirectory(prefix='php-destructure-') as tmp:
         ]
     revisions(root, 'php', {'main': source, 'helper': helper}, edits)
     cpp = '\n'.join(p.read_text() for p in (root/'php-out').rglob('*.cpp'))
-    assert re.search(r'const auto& (\w+) = var_input_\d+;\s+var_x_\d+ = \(\1\).at\(0L\);\s+\[\[maybe_unused\]\] scpp::int64 var_y_\d+ = \(\1\).at\(1L\);', cpp), cpp
-    assert re.search(r'const auto& \w+ = var_numbers_\d+;', cpp)
-    assert re.search(r'const auto& \w+ = \(var_row_\d+\)->values;', cpp)
-    assert len(re.findall(r'pair_\(var_n_\d+\)', cpp)) == 1
+    assert re.search(r'const auto& (\w+) = var_input;\s+var_x = \(\1\).at\(0L\);\s+\[\[maybe_unused\]\] scpp::int64 var_y = \(\1\).at\(1L\);', cpp), cpp
+    assert re.search(r'const auto& \w+ = var_numbers;', cpp)
+    assert re.search(r'const auto& \w+ = \(var_row\)->values;', cpp)
+    assert len(re.findall(r'pair_\(var_n\)', cpp)) == 1
     if '--quick' not in sys.argv:
         for label, setup, error in [
             ('short', '$v vector<int>=[11];', 'sequence_index_out_of_range'),

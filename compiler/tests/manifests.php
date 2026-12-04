@@ -69,6 +69,20 @@ try
 	Cpp_Bundle::write($root . '/bundle', $output, []);
 	$bundle = json_decode(file_get_contents($root . '/bundle/manifest.json'), true, flags: \JSON_THROW_ON_ERROR);
 	verify($bundle['link_inputs'] === $output->link_inputs, 'Link inputs missing from bundle');
+	// Reopen the bundle between publications. A new case/extension collision must leave existing paths intact.
+	$collision = $root . '/spelling';
+	$names = [];
+	foreach (['app/billing/Price.phs','app/billing/price.js','app/billing/PRICE.cpp','app/tests/Price.phs'] as $source) {
+		$names[$source] = '// ' . $source;
+		Cpp_Bundle::write($collision, Cpp_Program::assemble('app/billing/Price.phs', $names), []);
+	}
+	$assigned = Cpp_Bundle::read($collision)['sources'];
+	verify(array_values($assigned) === ['units/app/billing/PRICE_2.cpp','units/app/billing/Price.cpp',
+		'units/app/billing/price_1.cpp','units/app/tests/Price.cpp'], 'Portable, retained collision numbering');
+	unset($names['app/billing/Price.phs']);
+	Cpp_Bundle::write($collision, Cpp_Program::assemble('app/tests/Price.phs', $names), []);
+	verify(Cpp_Bundle::read($collision)['sources']['app/billing/price.js'] === 'units/app/billing/price_1.cpp'
+		&& !file_exists($collision . '/units/app/billing/Price.cpp'), 'Removing a conflict renumbered its survivor');
 	$inventory = $root . '/app/module.sources.json';
 	$data = json_decode(file_get_contents($inventory), true, flags: \JSON_THROW_ON_ERROR);
 	verify($data['modules']['app'] === ['main.cpp' => 'cpp'], 'Generated inventory');

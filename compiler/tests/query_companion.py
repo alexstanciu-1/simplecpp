@@ -37,8 +37,8 @@ with tempfile.TemporaryDirectory() as directory:
     caller = by_source['billing/main.phs']
     calls = re.findall(r'return \(?(scpp_expr_[a-f0-9]+_)\(', caller.read_text())
     assert len(set(calls)) == 2 and all(name in companion.read_text() for name in calls)
-    assert re.search(r'return \(scpp_expr_\w+\(var_id_\d+\)\)\.Invoices;', caller.read_text())
-    assert re.search(r'return scpp_expr_\w+\(var_id_\d+\);', caller.read_text())
+    assert re.search(r'return \(scpp_expr_\w+\(var_id\)\)\.Invoices;', caller.read_text())
+    assert re.search(r'return scpp_expr_\w+\(var_id\);', caller.read_text())
     subprocess.run([sys.argv[1], '-std=c++23', '-stdlib=libc++', '-fuse-ld=mold', '-I', repo/'runtime/generated/public',
                     *(out/path for path in bundle['translation_units']), *bundle['link_inputs'], '-o', work/'invoice'], check=True)
     assert subprocess.check_output([work/'invoice']).strip() == b'7 11 19'

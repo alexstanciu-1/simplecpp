@@ -5,6 +5,7 @@
 #include "concrete_index_impl.hpp"
 #include <cassert>
 #include <cstdint>
+@hash_base@
 @pair@
 namespace scpp {
 using int64 = std::int64_t;

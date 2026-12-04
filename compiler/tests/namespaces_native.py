@@ -70,6 +70,13 @@ for flavor in (('cpp', 'php', 'js') if imports or globals_proof else ('cpp', 'ph
         'trace_cumulative_ms': totals, 'mold_trace_wall_ms': float(mold[1]) * 1000}
     print(f'{flavor}: native={native_ms:.2f} ms, frontend={totals["Frontend"]:.2f} ms, '
           f'LLVM={totals["Backend"]:.2f} ms (cumulative separate trace), link={latest["program"]} ms')
+if not imports and not globals_proof:
+    directory = work / 'scoped'
+    directory.mkdir(exist_ok=True)
+    units = sorted((work / 'generated/scoped').rglob('*.cpp'))
+    run(write_build(directory, units, 'O2', False), directory)
+    _, stdout, stderr = run([directory / 'program'], expected=8)
+    assert stdout == stderr == b''
 report['notes'] = 'Single-run correctness proof, not a comparative benchmark. PHP timing includes tests and fixture emission. Native wall excludes runtime rebuild. Trace phases are cumulative and separate; do not add them to wall time.'
 (work / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
 print(work / 'results.json')

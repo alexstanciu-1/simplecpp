@@ -121,17 +121,24 @@ function publish_ninja(string $application, string $input, string $output, strin
     $doc = document($bytes);
     $manifest json_node = json_document_root($doc);
     $format = member_text($manifest, "format");
-    if ($format !== "scpp-cpp-program-v1" && $format !== "scpp-cpp-program-v2") throw Exception::make("Unsupported program manifest");
+    if ($format !== "scpp-cpp-program-v1" && $format !== "scpp-cpp-program-v2" && $format !== "scpp-cpp-program-v3") throw Exception::make("Unsupported program manifest");
     $names vector<string> = [];
     append_inputs($manifest, "translation_units", "", $names);
     $units vector<string> = [];
     foreach ($names as $name) {
         if ($name !== "entry.cpp") {
-            if (strlen($name) !== 74 || !str_starts_with($name, "units/") || !str_ends_with($name, ".cpp"))
+            if (!str_starts_with($name, "units/") || !str_ends_with($name, ".cpp"))
                 throw Exception::make("Invalid program artifact path");
-            for ($i = 6; $i < 70; $i++) {
-                $b = (int)$name[$i];
-                if (!(($b >= 48 && $b <= 57) || ($b >= 97 && $b <= 102))) throw Exception::make("Invalid program artifact path");
+            $path = $bundle;
+            foreach (explode("/", $name) as $part) {
+                if ($part === "" || str_starts_with($part, ".")) throw Exception::make("Invalid program artifact path");
+                for ($i = 0; $i < strlen($part); $i++) {
+                    $b = (int)$part[$i];
+                    if (!(($b >= 48 && $b <= 57) || ($b >= 65 && $b <= 90) || ($b >= 97 && $b <= 122) || $b === 45 || $b === 46 || $b === 95))
+                        throw Exception::make("Invalid program artifact path");
+                }
+                $path = $path . "/" . $part;
+                if (fs_is_link($path)) throw Exception::make("Symlink in program output path");
             }
         }
         $units[] = $bundle . "/" . $name;

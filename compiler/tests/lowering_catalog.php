@@ -128,7 +128,7 @@ function check_row(array $columns, bool $project): void
 		$body = ['main', ...$body, 'lib', ...implementation($library)];
 		array_push($includes, ...include_lines($library, 'lib.cpp includes'));
 	}
-	$headers = array_filter(array_keys($files), static fn(string $file): bool => str_ends_with($file, '.hpp'));
+	$headers = array_filter(array_keys($files), static fn(string $file): bool => str_ends_with($file, '.hpp') && $file !== 'units/application_handles.hpp' && !str_starts_with($file, 'units/handle_'));
 	foreach ($headers as $file) {
 		if ($file !== unit_path('lib', 'hpp')) throw new RuntimeException("Unexpected published header $file");
 		array_push($includes, 'lib.hpp', ...code_lines($files[$file]));

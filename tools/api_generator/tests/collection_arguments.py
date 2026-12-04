@@ -54,10 +54,10 @@ def proof(work, native_facts, context):
                             context, work / product], check=True)
         for flavor in ('cpp', 'php', 'js'):
             cpp = subprocess.check_output(['php', '-r', EMIT, boot, flavor, program(flavor)], text=True)
-            for call in (f'.append(1{suffix})', f'.at(0{suffix})', '.at(var_j_3)',
+            for call in (f'.append(1{suffix})', f'.at(0{suffix})', '.at(var_j)',
                          '.append((static_cast<scpp::int64>(true)))'):
                 assert call in cpp, (target, flavor, call, cpp)
-            arithmetic = '(var_i_2 + 1LL)'
+            arithmetic = '(var_i + 1LL)'
             if native == 'long':
                 arithmetic = f'static_cast<scpp::int64>({arithmetic})'
             assert f'.set({arithmetic}, ' in cpp, (target, flavor, cpp)

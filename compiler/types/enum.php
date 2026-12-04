@@ -127,8 +127,7 @@ final class enum_type_definition extends type_definition
 
 	public function cpp_namespace(): string
 	{
-		return $this->declaration->namespace === null ? 'scpp_records'
-			: 'scpp_records_ns_' . Cpp_Emitter::qualified_path($this->declaration->namespace);
+		return Cpp_Identifier::record_namespace($this->declaration->namespace, $this->declaration->short_name);
 	}
 
 	public function cpp_type(): string

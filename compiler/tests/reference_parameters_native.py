@@ -55,7 +55,7 @@ def prove_local_aliases(work, quick=False):
     selected = [edits[0], edits[8], edits[10], edits[12], ('main', main, expected)] if quick else edits
     revisions(work, 'php', dict(main=main, worker=worker), selected)
     generated = '\n'.join(p.read_text() for p in (work / 'php-out').rglob('*.cpp'))
-    assert all(label not in generated for label in ('var_alias_', 'var_inside_', 'var_vectorAlias_'))
+    assert all(label not in generated for label in ('var_alias', 'var_inside', 'var_vectorAlias'))
 
 
 def prove_reference_returns(work):

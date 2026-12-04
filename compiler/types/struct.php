@@ -667,13 +667,18 @@ final class record_type_definition extends type_definition implements dependency
 	/** Separate source records from synthesized functions, owners and variables in the enclosing app namespace. */
 	public function cpp_namespace(): string
 	{
-		return $this->declaration->namespace === null ? 'scpp_records'
-			: 'scpp_records_ns_' . Cpp_Emitter::qualified_path($this->declaration->namespace);
+		return Cpp_Identifier::record_namespace($this->declaration->namespace, $this->declaration->short_name);
 	}
 
 	public function cpp_type(): string
 	{
 		return $this->cpp_namespace() . '::' . Cpp_Identifier::source($this->declaration->short_name);
+	}
+
+	public function handle_name(string $family): string
+	{
+		$prefix = $this->declaration->namespace === null ? '' : Cpp_Identifier::application_namespace($this->declaration->namespace) . '::';
+		return $prefix . $family . '_' . Cpp_Emitter::qualified_path($this->declaration->short_name);
 	}
 
 	/** STATIC METHODS */
@@ -729,7 +734,7 @@ final class weak_record_type_definition extends record_handle_definition
 
 	public function cpp_type(): string
 	{
-		return 'weak_' . Cpp_Emitter::qualified_name($this->payload->declaration);
+		return $this->payload->handle_name('weak');
 	}
 
 	/** Observe the handle's control block without attempting to lock the payload. */
@@ -890,7 +895,7 @@ final class shared_record_type_definition extends record_handle_definition
 
 	public function cpp_type(): string
 	{
-		return 'owner_' . Cpp_Emitter::qualified_name($this->payload->declaration);
+		return $this->payload->handle_name('owner');
 	}
 }
 

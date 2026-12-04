@@ -34,6 +34,64 @@ final class Cpp_Identifier
 			&& !str_contains(self::KEYWORDS, ' ' . $name . ' ');
 	}
 
+	/** Generated families and C++ runtime namespaces keep distinct names even with unusual source input. */
+	public static function application_namespace(string $path): string
+	{
+		$parts = explode('\\', $path);
+		foreach ($parts as &$part) {
+			$part = self::application_component($part);
+		}
+		return implode('::', $parts);
+	}
+
+	/** A source record can itself be named owner_Product or scpp; isolate that payload from generated names. */
+	public static function record_namespace(?string $path, string $record): string
+	{
+		if ($path === null) return 'scpp_records';
+		$scope = self::application_namespace($path);
+		return self::source($record) === self::application_component($record) ? $scope : $scope . '::scpp_records';
+	}
+
+	public static function application_component(string $name): string
+	{
+		if (preg_match('/^(?:scpp|std|detail|bool_t)$|^(?:owner|weak|vector|hash|destination|scpp|var|method)_/', $name)) {
+			return 'scpp_escape_app_' . bin2hex($name);
+		}
+		return self::source($name);
+	}
+
+	/** The family retains distinct source identities for optional, owned and inline slots. */
+	public static function collection_name(string $family, type_definition $value): string
+	{
+		$record = $value instanceof record_handle_definition ? $value->payload : $value;
+		if ($record instanceof record_type_definition && $record->declaration->namespace !== null) {
+			$suffix = str_replace($record->name, $record->declaration->short_name, $value->name);
+			return self::application_namespace($record->declaration->namespace) . '::' . $family . '_' . Cpp_Emitter::qualified_path($suffix);
+		}
+		return 'scpp_' . $family . '_' . Cpp_Emitter::qualified_path($value->name);
+	}
+
+	/** @return string[] Relative namespace and local identifier of a generated application type. */
+	public static function split(string $name): array
+	{
+		$offset = strrpos($name, '::');
+		return $offset === false ? ['', $name] : [substr($name, 0, $offset), substr($name, $offset + 2)];
+	}
+
+	/** Keep literal _ns_ in a namespace component distinct from a native scope separator. */
+	public static function artifact_key(string $name): string
+	{
+		[$scope, $local] = self::split($name);
+		if ($scope === '') return $local;
+		return Cpp_Emitter::qualified_path(str_replace('::', '\\', $scope)) . '_ns_' . $local;
+	}
+
+	public static function forward(string $kind, string $name): string
+	{
+		[$scope, $local] = self::split($name);
+		return Cpp_Emitter::namespace_body($scope, "$kind $local;\n");
+	}
+
 	/** Preserve source spelling unless C++ reserves it or it could collide with an escape or runtime macro. */
 	public static function source(string $name): string
 	{

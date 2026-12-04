@@ -138,8 +138,8 @@ os.execv({ninja!r}, [{ninja!r}, *sys.argv[1:]])
 
     run([str(build / 'program')], expected=8)
     after = snapshot(bundle)
-    quiet = Path('units') / (hashlib.sha256(b'quiet').hexdigest() + '.cpp')
-    stale = Path('units') / (hashlib.sha256(b'old').hexdigest() + '.cpp')
+    quiet = Path('units/support') / (hashlib.sha256(b'quiet').hexdigest() + '.cpp')
+    stale = Path('units/support') / (hashlib.sha256(b'old').hexdigest() + '.cpp')
     assert after[quiet] == initial[quiet]
     assert stale not in after
     assert all(not p.name.startswith('.scpp-entry-') for p in after)

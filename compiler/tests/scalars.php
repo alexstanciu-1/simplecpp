@@ -80,13 +80,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($locals[5]->initialization() === value_conversion::integer_proven, 'Known byte check not discharged');
 	verify($locals[11]->constant_known(), 'Null local propagation');
 	$null_cpp = (new Cpp_Emitter())->emit($prepare($decl('null', 'nothing', 'null') . 'return 0;'));
-	verify(str_contains($null_cpp, 'scpp::null_t var_nothing_0 = nullptr;'), 'Null storage spelling');
+	verify(str_contains($null_cpp, 'scpp::null_t var_nothing = nullptr;'), 'Null storage spelling');
 	verify(type_null::instance()->cpp_headers() === ['scpp/core/scalars.hpp']
 		&& str_contains($null_cpp, '#include <scpp/core/scalars.hpp>'), 'Null storage provider');
 	$before = serialize($entry);
 	$cpp = (new Cpp_Emitter())->emit($entry);
 	verify($before === serialize($entry), 'Lowering mutated prepared facts');
-	foreach (['scpp::uint8 var_small_5 = 255;', 'scpp::uint8 var_low_13 = 0;', ' = 9223372036854775807;',
+	foreach (['scpp::uint8 var_small = 255;', 'scpp::uint8 var_low = 0;', ' = 9223372036854775807;',
 		' = (-9223372036854775807LL - 1LL);', 'var_stored = 255;'] as $spelling) {
 		verify(str_contains($cpp, $spelling), 'Missing direct initialization: ' . $spelling);
 	}

@@ -1,0 +1,3958 @@
+[
+  {
+    "vector": "scpp-template",
+    "owner": "exposed",
+    "cold_ms": [
+      1131.435,
+      1125.271,
+      1123.78
+    ],
+    "edit_ms": [
+      1134.2,
+      1120.118,
+      1116.371
+    ],
+    "execution_ms": [
+      10.783379,
+      10.719759,
+      10.462647,
+      10.658123,
+      10.803757,
+      10.606507,
+      10.52307,
+      10.846848,
+      10.801673,
+      10.90707,
+      10.735419,
+      10.778769,
+      10.790993,
+      10.683511,
+      10.599824
+    ],
+    "recompiled": [
+      "main.o",
+      "owner.o",
+      "vec.o",
+      "visit0.o",
+      "visit1.o",
+      "visit2.o",
+      "visit3.o",
+      "visit4.o",
+      "visit5.o",
+      "visit6.o",
+      "visit7.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN5OwnerD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct",
+    "owner": "external",
+    "cold_ms": [
+      1090.266,
+      1063.856,
+      1082.96
+    ],
+    "edit_ms": [
+      82.148,
+      67.819,
+      72.762
+    ],
+    "execution_ms": [
+      15.622216,
+      15.497061,
+      15.197459,
+      15.316843,
+      15.127517,
+      14.934405,
+      15.076542,
+      16.418089,
+      16.247899,
+      15.532177,
+      15.382276,
+      15.105446,
+      15.59765,
+      15.470251,
+      15.211916
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_Z2atRK8Productsj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 8,
+        "ir_callees": [
+          "@_Z6appendR8Products5Owner",
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZN5OwnerD1Ev"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "public-base",
+    "owner": "opaque",
+    "cold_ms": [
+      1080.328,
+      1091.265,
+      1106.66
+    ],
+    "edit_ms": [
+      72.831,
+      77.785,
+      90.17
+    ],
+    "execution_ms": [
+      11.603997,
+      11.587487,
+      11.427817,
+      11.22147,
+      11.789836,
+      11.643111,
+      11.986184,
+      11.592826,
+      11.396098,
+      11.84506,
+      11.638483,
+      12.101982,
+      11.745223,
+      11.942603,
+      11.954816
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN5OwnerD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "libcpp",
+    "owner": "external",
+    "cold_ms": [
+      1655.893,
+      1692.912,
+      1664.184
+    ],
+    "edit_ms": [
+      81.175,
+      70.824,
+      71.975
+    ],
+    "execution_ms": [
+      15.023612,
+      14.514187,
+      14.378212,
+      14.386237,
+      14.671713,
+      14.810352,
+      14.464493,
+      15.03293,
+      14.833947,
+      14.993937,
+      14.685899,
+      14.706468,
+      14.581062,
+      14.641556,
+      14.502105
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 15,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZNKSt3__16vectorI5OwnerNS_9allocatorIS1_EEE20__throw_out_of_rangeB8ne180100Ev"
+        ]
+      },
+      "add": {
+        "ir_instructions": 14,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZNKSt3__16vectorI5OwnerNS_9allocatorIS1_EEE20__throw_length_errorB8ne180100Ev",
+          "@_ZNSt3__128__exception_guard_exceptionsINS_6vectorI5OwnerNS_9allocatorIS2_EEE16__destroy_vectorEED2B8ne180100Ev",
+          "@_Znwm",
+          "@llvm.lifetime.end.p0",
+          "@llvm.lifetime.start.p0",
+          "@llvm.memset.p0.i64"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 19,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev",
+          "@_ZdlPv"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "composition",
+    "owner": "common",
+    "cold_ms": [
+      1124.875,
+      1103.318,
+      1125.066
+    ],
+    "edit_ms": [
+      71.091,
+      68.939,
+      79.247
+    ],
+    "execution_ms": [
+      11.386089,
+      11.424371,
+      11.580023,
+      11.789947,
+      11.577037,
+      11.630708,
+      11.12553,
+      11.93574,
+      11.55669,
+      11.669932,
+      11.419181,
+      11.876539,
+      11.745703,
+      11.292463,
+      11.858495
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN6StrongD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "composition",
+    "owner": "external",
+    "cold_ms": [
+      1066.217,
+      1079.542,
+      1089.42
+    ],
+    "edit_ms": [
+      67.18,
+      70.226,
+      73.296
+    ],
+    "execution_ms": [
+      16.022617,
+      15.628107,
+      14.847913,
+      15.208409,
+      15.241111,
+      15.177361,
+      14.862019,
+      15.113722,
+      15.83251,
+      15.004977,
+      15.344434,
+      15.240129,
+      15.170328,
+      15.476161,
+      14.94724
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 8,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZN5OwnerD1Ev",
+          "@_ZN8Products6appendE5Owner"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct-inline",
+    "owner": "opaque",
+    "cold_ms": [
+      1077.773,
+      1102.869,
+      1094.968
+    ],
+    "edit_ms": [
+      71.889,
+      80.512,
+      81.016
+    ],
+    "execution_ms": [
+      10.80042,
+      10.847088,
+      10.991208,
+      10.551794,
+      10.50728,
+      10.640681,
+      10.660468,
+      11.039419,
+      10.779451,
+      10.946575,
+      10.801913,
+      10.801974,
+      10.878246,
+      10.710622,
+      11.4025
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN5OwnerD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "inline",
+    "owner": "common",
+    "cold_ms": [
+      1100.838,
+      1106.097,
+      1096.96
+    ],
+    "edit_ms": [
+      73.356,
+      87.976,
+      69.242
+    ],
+    "execution_ms": [
+      10.774061,
+      10.676738,
+      10.594995,
+      10.640441,
+      10.728746,
+      11.123898,
+      10.529432,
+      10.807994,
+      10.769863,
+      10.701655,
+      10.671279,
+      11.412919,
+      10.723917,
+      10.726211,
+      10.765415
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN6StrongD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "inline",
+    "owner": "exposed",
+    "cold_ms": [
+      1070.872,
+      1090.651,
+      1077.782
+    ],
+    "edit_ms": [
+      1094.433,
+      1092.38,
+      1085.883
+    ],
+    "execution_ms": [
+      10.689412,
+      10.668833,
+      10.523561,
+      10.567654,
+      10.846888,
+      10.547116,
+      10.625252,
+      11.254322,
+      10.72544,
+      10.82651,
+      10.795562,
+      10.68846,
+      10.94957,
+      10.739777,
+      10.776776
+    ],
+    "recompiled": [
+      "main.o",
+      "owner.o",
+      "vec.o",
+      "visit0.o",
+      "visit1.o",
+      "visit2.o",
+      "visit3.o",
+      "visit4.o",
+      "visit5.o",
+      "visit6.o",
+      "visit7.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN5OwnerD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct-inline",
+    "owner": "external",
+    "cold_ms": [
+      1079.936,
+      1091.017,
+      1124.999
+    ],
+    "edit_ms": [
+      84.952,
+      82.074,
+      72.682
+    ],
+    "execution_ms": [
+      13.53474,
+      13.720227,
+      13.57177,
+      13.807221,
+      13.752739,
+      13.808633,
+      13.534108,
+      13.709467,
+      16.387561,
+      13.675775,
+      13.834823,
+      13.806289,
+      13.874998,
+      13.818823,
+      13.535892
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 13,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "add": {
+        "ir_instructions": 27,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZN5OwnerD1Ev",
+          "@llvm.memset.p0.i64"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "private-base",
+    "owner": "exposed",
+    "cold_ms": [
+      1073.046,
+      1090.981,
+      1107.664
+    ],
+    "edit_ms": [
+      1080.03,
+      1135.436,
+      1089.734
+    ],
+    "execution_ms": [
+      11.656436,
+      11.742347,
+      11.533596,
+      13.686194,
+      11.604579,
+      11.652409,
+      11.582097,
+      11.654102,
+      11.773917,
+      11.913749,
+      11.903209,
+      11.584552,
+      12.005912,
+      11.616781,
+      12.173065
+    ],
+    "recompiled": [
+      "main.o",
+      "owner.o",
+      "vec.o",
+      "visit0.o",
+      "visit1.o",
+      "visit2.o",
+      "visit3.o",
+      "visit4.o",
+      "visit5.o",
+      "visit6.o",
+      "visit7.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN5OwnerD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "libcpp",
+    "owner": "common-slot",
+    "cold_ms": [
+      1671.842,
+      1666.508,
+      1668.309
+    ],
+    "edit_ms": [
+      88.277,
+      89.006,
+      66.769
+    ],
+    "execution_ms": [
+      11.637501,
+      11.576847,
+      11.460589,
+      11.646988,
+      11.463945,
+      11.623494,
+      11.490345,
+      11.820133,
+      11.683507,
+      12.366478,
+      11.759259,
+      11.750332,
+      11.64805,
+      11.698736,
+      11.399684
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 35,
+        "ir_callees": [
+          "@_ZN6StrongD2Ev",
+          "@_ZNKSt3__16vectorI6StrongNS_9allocatorIS1_EEE20__throw_out_of_rangeB8ne180100Ev",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.memset.p0.i64",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI6StrongNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI6StrongNS_9allocatorIS1_EEEC2ERKS4_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "%20",
+          "%28",
+          "@_ZdlPv"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct",
+    "owner": "common-slot",
+    "cold_ms": [
+      1083.201,
+      1085.463,
+      1103.505
+    ],
+    "edit_ms": [
+      80.455,
+      84.772,
+      64.871
+    ],
+    "execution_ms": [
+      11.942373,
+      11.628283,
+      11.735865,
+      11.60531,
+      12.083067,
+      11.908319,
+      12.013526,
+      12.417253,
+      12.179397,
+      11.96729,
+      12.260209,
+      11.978451,
+      11.736797,
+      12.473649,
+      11.524669
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_Z2atRK8Productsj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_Z6appendR8Products5Owner",
+          "@_ZN6StrongD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "public-base",
+    "owner": "common",
+    "cold_ms": [
+      1065.504,
+      1086.218,
+      1066.588
+    ],
+    "edit_ms": [
+      78.627,
+      65.482,
+      88.85
+    ],
+    "execution_ms": [
+      11.711699,
+      12.153399,
+      11.176696,
+      11.544226,
+      11.15186,
+      11.608025,
+      11.319083,
+      11.814212,
+      11.555557,
+      11.963192,
+      11.479675,
+      11.442275,
+      12.142839,
+      11.590111,
+      11.338069
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN6StrongD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "public-base",
+    "owner": "exposed",
+    "cold_ms": [
+      1091.584,
+      1086.837,
+      1087.115
+    ],
+    "edit_ms": [
+      1108.911,
+      1114.216,
+      1094.647
+    ],
+    "execution_ms": [
+      11.70611,
+      11.917036,
+      12.013576,
+      12.211658,
+      11.794044,
+      11.716318,
+      11.800466,
+      13.686605,
+      12.745009,
+      11.884224,
+      11.529268,
+      11.55698,
+      11.744721,
+      11.385608,
+      11.535289
+    ],
+    "recompiled": [
+      "main.o",
+      "owner.o",
+      "vec.o",
+      "visit0.o",
+      "visit1.o",
+      "visit2.o",
+      "visit3.o",
+      "visit4.o",
+      "visit5.o",
+      "visit6.o",
+      "visit7.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN5OwnerD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct",
+    "owner": "exposed",
+    "cold_ms": [
+      1100.059,
+      1093.471,
+      1098.412
+    ],
+    "edit_ms": [
+      1087.775,
+      1094.441,
+      1099.605
+    ],
+    "execution_ms": [
+      12.031029,
+      12.068319,
+      11.618946,
+      11.868063,
+      12.166763,
+      11.629906,
+      11.967189,
+      11.923136,
+      13.253552,
+      11.865699,
+      11.857774,
+      11.568361,
+      12.030017,
+      11.980314,
+      11.475737
+    ],
+    "recompiled": [
+      "main.o",
+      "owner.o",
+      "vec.o",
+      "visit0.o",
+      "visit1.o",
+      "visit2.o",
+      "visit3.o",
+      "visit4.o",
+      "visit5.o",
+      "visit6.o",
+      "visit7.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_Z2atRK8Productsj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_Z6appendR8Products5Owner",
+          "@_ZN5OwnerD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "private-base",
+    "owner": "opaque",
+    "cold_ms": [
+      1104.123,
+      1094.043,
+      1110.503
+    ],
+    "edit_ms": [
+      84.058,
+      65.766,
+      88.311
+    ],
+    "execution_ms": [
+      12.14929,
+      11.298796,
+      11.918528,
+      11.382603,
+      11.270001,
+      11.866601,
+      15.787846,
+      11.974693,
+      11.574522,
+      11.491567,
+      11.44554,
+      11.811016,
+      11.54146,
+      11.503239,
+      11.70652
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN5OwnerD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "scpp-template",
+    "owner": "common-slot",
+    "cold_ms": [
+      1105.75,
+      1116.957,
+      1120.621
+    ],
+    "edit_ms": [
+      78.701,
+      77.718,
+      73.66
+    ],
+    "execution_ms": [
+      10.680746,
+      10.61913,
+      10.385632,
+      10.642805,
+      10.665828,
+      11.039209,
+      10.508032,
+      10.845104,
+      10.632104,
+      10.669105,
+      10.621645,
+      10.490649,
+      10.59232,
+      10.875251,
+      10.449442
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 33,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@_ZN6StrongD2Ev",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.memset.p0.i64",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN6StrongD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "public-base",
+    "owner": "external",
+    "cold_ms": [
+      1087.123,
+      1105.201,
+      1072.714
+    ],
+    "edit_ms": [
+      80.897,
+      78.107,
+      81.354
+    ],
+    "execution_ms": [
+      15.434453,
+      15.239677,
+      15.494486,
+      14.988176,
+      15.289361,
+      15.030585,
+      15.627746,
+      15.844803,
+      17.984587,
+      15.108211,
+      15.494596,
+      15.25172,
+      15.088004,
+      14.96364,
+      15.14494
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 8,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZN5OwnerD1Ev",
+          "@_ZN8Products6appendE5Owner"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct",
+    "owner": "opaque",
+    "cold_ms": [
+      1086.105,
+      1090.722,
+      1097.467
+    ],
+    "edit_ms": [
+      82.676,
+      74.111,
+      87.86
+    ],
+    "execution_ms": [
+      11.426755,
+      11.768687,
+      11.632211,
+      13.90822,
+      11.204488,
+      11.324704,
+      11.372223,
+      12.176181,
+      11.856191,
+      11.530269,
+      11.852794,
+      11.821266,
+      12.65551,
+      11.897959,
+      11.598427
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_Z2atRK8Productsj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_Z6appendR8Products5Owner",
+          "@_ZN5OwnerD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "scpp-template",
+    "owner": "opaque",
+    "cold_ms": [
+      1110.401,
+      1126.112,
+      1125.387
+    ],
+    "edit_ms": [
+      79.172,
+      85.52,
+      75.214
+    ],
+    "execution_ms": [
+      10.919994,
+      10.763631,
+      10.715351,
+      10.744966,
+      10.729848,
+      10.747391,
+      10.788038,
+      10.871955,
+      13.454318,
+      10.870973,
+      10.945943,
+      10.724798,
+      10.768471,
+      11.223894,
+      10.467185
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN5OwnerD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "libcpp",
+    "owner": "opaque",
+    "cold_ms": [
+      1667.305,
+      1666.679,
+      1676.688
+    ],
+    "edit_ms": [
+      73.886,
+      78.936,
+      89.967
+    ],
+    "execution_ms": [
+      11.735835,
+      11.770951,
+      11.515782,
+      11.520421,
+      11.768767,
+      11.796459,
+      11.673077,
+      11.655745,
+      11.792351,
+      11.81287,
+      11.672126,
+      11.710377,
+      11.903379,
+      11.625508,
+      11.750693
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 31,
+        "ir_callees": [
+          "@_ZNKSt3__16vectorI5OwnerNS_9allocatorIS1_EEE20__throw_out_of_rangeB8ne180100Ev",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEEC2ERKS4_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "%20",
+          "%28",
+          "@_ZdlPv"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "inline",
+    "owner": "opaque",
+    "cold_ms": [
+      1101.505,
+      1096.529,
+      1121.783
+    ],
+    "edit_ms": [
+      93.973,
+      78.318,
+      75.812
+    ],
+    "execution_ms": [
+      10.894176,
+      10.550742,
+      10.620994,
+      11.174002,
+      10.546594,
+      10.635902,
+      10.594404,
+      10.859832,
+      10.749225,
+      11.000405,
+      10.938179,
+      10.938029,
+      10.767399,
+      10.662332,
+      10.520125
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN5OwnerD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "inline",
+    "owner": "common-slot",
+    "cold_ms": [
+      1146.208,
+      1104.086,
+      1094.183
+    ],
+    "edit_ms": [
+      91.473,
+      77.109,
+      73.196
+    ],
+    "execution_ms": [
+      10.732242,
+      10.972904,
+      10.477044,
+      10.593933,
+      10.557515,
+      10.547216,
+      10.965811,
+      10.833593,
+      10.784,
+      10.913061,
+      10.663243,
+      10.883766,
+      11.085274,
+      10.714009,
+      10.645039
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 33,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@_ZN6StrongD2Ev",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.memset.p0.i64",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN6StrongD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "private-base",
+    "owner": "common-slot",
+    "cold_ms": [
+      1137.548,
+      1082.354,
+      1104.764
+    ],
+    "edit_ms": [
+      85.888,
+      74.271,
+      81.508
+    ],
+    "execution_ms": [
+      11.835913,
+      11.641839,
+      11.973281,
+      11.629816,
+      12.433504,
+      12.728768,
+      12.17543,
+      12.029026,
+      12.237606,
+      11.825323,
+      11.774628,
+      11.874214,
+      12.065103,
+      11.768076,
+      11.644604
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN6StrongD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "private-base",
+    "owner": "common",
+    "cold_ms": [
+      1098.475,
+      1120.914,
+      1081.818
+    ],
+    "edit_ms": [
+      82.148,
+      74.527,
+      65.782
+    ],
+    "execution_ms": [
+      12.264988,
+      11.543194,
+      11.154955,
+      11.415584,
+      11.447544,
+      11.2265,
+      11.721418,
+      11.465417,
+      11.929589,
+      11.778585,
+      11.779216,
+      11.954876,
+      11.726097,
+      11.406448,
+      11.563332
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN6StrongD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "libcpp",
+    "owner": "exposed",
+    "cold_ms": [
+      1676.465,
+      1665.941,
+      1673.819
+    ],
+    "edit_ms": [
+      1703.821,
+      1668.087,
+      1677.333
+    ],
+    "execution_ms": [
+      11.754059,
+      11.769488,
+      11.50432,
+      11.537293,
+      11.463444,
+      11.587457,
+      11.452093,
+      11.740023,
+      11.547091,
+      20.988331,
+      11.673337,
+      11.84512,
+      11.500784,
+      13.552664,
+      11.986235
+    ],
+    "recompiled": [
+      "main.o",
+      "owner.o",
+      "vec.o",
+      "visit0.o",
+      "visit1.o",
+      "visit2.o",
+      "visit3.o",
+      "visit4.o",
+      "visit5.o",
+      "visit6.o",
+      "visit7.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 31,
+        "ir_callees": [
+          "@_ZNKSt3__16vectorI5OwnerNS_9allocatorIS1_EEE20__throw_out_of_rangeB8ne180100Ev",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEEC2ERKS4_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "%20",
+          "%28",
+          "@_ZdlPv"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "private-base",
+    "owner": "external",
+    "cold_ms": [
+      1081.543,
+      1094.7,
+      1098.815
+    ],
+    "edit_ms": [
+      74.533,
+      73.42,
+      85.034
+    ],
+    "execution_ms": [
+      14.995169,
+      15.044472,
+      15.873347,
+      15.398275,
+      15.068187,
+      14.868041,
+      15.010127,
+      15.171961,
+      15.822692,
+      15.171961,
+      15.386363,
+      15.506358,
+      15.249656,
+      15.520414,
+      15.359102
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 8,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZN5OwnerD1Ev",
+          "@_ZN8Products6appendE5Owner"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "composition",
+    "owner": "common-slot",
+    "cold_ms": [
+      1096.226,
+      1080.527,
+      1085.573
+    ],
+    "edit_ms": [
+      75.857,
+      71.564,
+      75.9
+    ],
+    "execution_ms": [
+      12.107553,
+      11.625308,
+      11.601703,
+      11.78635,
+      11.916014,
+      11.646618,
+      12.741712,
+      12.002195,
+      13.494494,
+      12.215445,
+      11.933797,
+      12.345088,
+      12.208182,
+      12.015219,
+      11.510482
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN6StrongD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct-inline",
+    "owner": "exposed",
+    "cold_ms": [
+      1080.638,
+      1109.544,
+      1111.431
+    ],
+    "edit_ms": [
+      1102.194,
+      1086.462,
+      1095.143
+    ],
+    "execution_ms": [
+      10.848009,
+      10.536996,
+      11.175383,
+      10.583163,
+      10.836808,
+      10.508904,
+      10.557986,
+      10.538449,
+      12.553259,
+      10.836829,
+      10.733976,
+      10.698579,
+      10.761227,
+      10.705924,
+      10.601086
+    ],
+    "recompiled": [
+      "main.o",
+      "owner.o",
+      "vec.o",
+      "visit0.o",
+      "visit1.o",
+      "visit2.o",
+      "visit3.o",
+      "visit4.o",
+      "visit5.o",
+      "visit6.o",
+      "visit7.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN5OwnerD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "public-base",
+    "owner": "common-slot",
+    "cold_ms": [
+      1092.324,
+      1100.236,
+      1090.178
+    ],
+    "edit_ms": [
+      76.484,
+      82.9,
+      80.068
+    ],
+    "execution_ms": [
+      12.162857,
+      11.510442,
+      11.542974,
+      12.22856,
+      12.563959,
+      14.354868,
+      11.75429,
+      12.154531,
+      11.888391,
+      12.016722,
+      11.803082,
+      11.795447,
+      11.834971,
+      11.780509,
+      11.859087
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN6StrongD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC2ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct-inline",
+    "owner": "common-slot",
+    "cold_ms": [
+      1086.212,
+      1124.089,
+      1092.968
+    ],
+    "edit_ms": [
+      88.218,
+      79.912,
+      82.677
+    ],
+    "execution_ms": [
+      10.707667,
+      10.618659,
+      10.480611,
+      10.948017,
+      10.484037,
+      10.495028,
+      10.781154,
+      10.854091,
+      12.397487,
+      10.835806,
+      10.675897,
+      11.065888,
+      10.683481,
+      10.764113,
+      10.792506
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 33,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@_ZN6StrongD2Ev",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.memset.p0.i64",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN6StrongD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "composition",
+    "owner": "opaque",
+    "cold_ms": [
+      1092.809,
+      1086.228,
+      1105.712
+    ],
+    "edit_ms": [
+      88.073,
+      81.154,
+      89.371
+    ],
+    "execution_ms": [
+      11.931091,
+      11.35494,
+      11.29586,
+      11.358617,
+      15.776355,
+      11.348037,
+      11.371412,
+      11.784707,
+      11.861891,
+      11.706941,
+      11.944467,
+      11.656196,
+      11.766643,
+      11.623765,
+      13.195744
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN5OwnerD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "scpp-template",
+    "owner": "common",
+    "cold_ms": [
+      1156.618,
+      1120.202,
+      1117.608
+    ],
+    "edit_ms": [
+      73.577,
+      70.611,
+      92.276
+    ],
+    "execution_ms": [
+      10.957856,
+      10.792846,
+      10.506128,
+      10.563637,
+      10.663614,
+      10.685264,
+      10.681708,
+      10.866554,
+      10.664185,
+      11.522906,
+      10.778259,
+      10.668212,
+      10.76251,
+      10.728686,
+      10.780974
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN6StrongD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct-inline",
+    "owner": "common",
+    "cold_ms": [
+      1099.919,
+      1151.022,
+      1075.795
+    ],
+    "edit_ms": [
+      83.926,
+      74.171,
+      80.356
+    ],
+    "execution_ms": [
+      10.710502,
+      10.562384,
+      10.511488,
+      10.644157,
+      10.997551,
+      10.702607,
+      12.724369,
+      10.718457,
+      11.038747,
+      10.66195,
+      10.938189,
+      11.025132,
+      10.762269,
+      10.754174,
+      10.639548
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN6StrongD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "direct",
+    "owner": "common",
+    "cold_ms": [
+      1098.68,
+      1091.595,
+      1076.941
+    ],
+    "edit_ms": [
+      76.014,
+      90.489,
+      71.391
+    ],
+    "execution_ms": [
+      11.553263,
+      11.513819,
+      11.297854,
+      11.385197,
+      11.959144,
+      11.539297,
+      11.735044,
+      12.235192,
+      11.784737,
+      11.677205,
+      11.491177,
+      11.552381,
+      11.732178,
+      11.945929,
+      11.358898
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_Z2atRK8Productsj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_Z6appendR8Products5Owner",
+          "@_ZN6StrongD2Ev",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "inline",
+    "owner": "external",
+    "cold_ms": [
+      1097.873,
+      1075.165,
+      1090.894
+    ],
+    "edit_ms": [
+      83.209,
+      76.111,
+      74.684
+    ],
+    "execution_ms": [
+      13.853888,
+      13.702425,
+      13.623046,
+      13.581297,
+      13.515273,
+      13.560207,
+      13.594071,
+      13.97229,
+      13.6257,
+      13.851604,
+      13.645778,
+      13.89193,
+      13.763318,
+      13.972311,
+      13.755053
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 13,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "add": {
+        "ir_instructions": 27,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZN5OwnerD1Ev",
+          "@llvm.memset.p0.i64"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "scpp-template",
+    "owner": "external",
+    "cold_ms": [
+      1115.92,
+      1105.713,
+      1083.378
+    ],
+    "edit_ms": [
+      75.735,
+      77.727,
+      80.24
+    ],
+    "execution_ms": [
+      13.251228,
+      13.266917,
+      13.076941,
+      13.153024,
+      13.158654,
+      13.044671,
+      13.195043,
+      13.725798,
+      13.201144,
+      13.244175,
+      13.250857,
+      13.475007,
+      13.255977,
+      13.329234,
+      13.376844
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 13,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "add": {
+        "ir_instructions": 27,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storage8grow_oneEv",
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZN5OwnerD1Ev",
+          "@llvm.memset.p0.i64"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "composition",
+    "owner": "exposed",
+    "cold_ms": [
+      1097.276,
+      1091.915,
+      1095.337
+    ],
+    "edit_ms": [
+      1091.077,
+      1088.137,
+      1109.209
+    ],
+    "execution_ms": [
+      11.514741,
+      11.43986,
+      11.348529,
+      11.479554,
+      11.742799,
+      11.539597,
+      11.237901,
+      11.807149,
+      11.697443,
+      11.869616,
+      11.597836,
+      11.79702,
+      11.530149,
+      11.584932,
+      11.455129
+    ],
+    "recompiled": [
+      "main.o",
+      "owner.o",
+      "vec.o",
+      "visit0.o",
+      "visit1.o",
+      "visit2.o",
+      "visit3.o",
+      "visit4.o",
+      "visit5.o",
+      "visit6.o",
+      "visit7.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 4,
+        "ir_callees": [],
+        "native": [
+          "mov    0x10(%rdi),%eax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNK8Products2atEj"
+        ]
+      },
+      "add": {
+        "ir_instructions": 45,
+        "ir_callees": [
+          "%26",
+          "%34",
+          "@_ZN5OwnerD2Ev",
+          "@_ZN8Products6appendE5Owner",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageC1ERKS1_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp6detail14vector_storageD1Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "libcpp",
+    "owner": "common",
+    "cold_ms": [
+      1684.892,
+      1668.522,
+      1670.978
+    ],
+    "edit_ms": [
+      80.039,
+      80.839,
+      80.235
+    ],
+    "execution_ms": [
+      11.671876,
+      11.600551,
+      11.570665,
+      11.646718,
+      11.774828,
+      11.885957,
+      11.49845,
+      12.006092,
+      11.801689,
+      11.727319,
+      11.661656,
+      11.658019,
+      11.78667,
+      11.667136,
+      11.786199
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 31,
+        "ir_callees": [
+          "@_ZNKSt3__16vectorI5OwnerNS_9allocatorIS1_EEE20__throw_out_of_rangeB8ne180100Ev",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 29,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEEC2ERKS4_"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 41,
+        "ir_callees": [
+          "%20",
+          "%28",
+          "@_ZdlPv"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "legacy",
+    "owner": "common-slot",
+    "cold_ms": [
+      2488.644,
+      2501.421,
+      2465.474
+    ],
+    "edit_ms": [
+      70.057,
+      81.456,
+      71.892
+    ],
+    "execution_ms": [
+      12.614052,
+      12.438473,
+      12.370656,
+      12.468279,
+      13.241179,
+      12.442151,
+      12.670849,
+      13.335406,
+      12.597933,
+      12.62847,
+      12.581321,
+      12.630033,
+      12.754556,
+      12.486704,
+      12.449183
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 35,
+        "ir_callees": [
+          "@_ZN6StrongD2Ev",
+          "@_ZNK4scpp8vector_tI6StrongE18throw_bounds_errorEl",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.memset.p0.i64",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 36,
+        "ir_callees": [
+          "@_ZN4scpp16iteration_detail8preserveESt16initializer_listIPNS0_9observersEE",
+          "@_ZNSt3__16vectorI6StrongNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_",
+          "@llvm.lifetime.end.p0",
+          "@llvm.lifetime.start.p0",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 4,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI6StrongNS_9allocatorIS1_EEEC2ERKS4_",
+          "@llvm.memset.p0.i64"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp8vector_tI6StrongED2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "legacy",
+    "owner": "common",
+    "cold_ms": [
+      2552.443,
+      2539.563,
+      2533.284
+    ],
+    "edit_ms": [
+      86.94,
+      94.144,
+      81.09
+    ],
+    "execution_ms": [
+      12.64987,
+      12.534072,
+      12.502232,
+      12.647886,
+      12.881554,
+      12.420449,
+      12.350518,
+      12.913324,
+      12.86847,
+      12.689484,
+      12.60207,
+      12.952838,
+      12.764054,
+      12.823306,
+      12.7355
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 31,
+        "ir_callees": [
+          "@_ZNK4scpp8vector_tI5OwnerE18throw_bounds_errorEl",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 36,
+        "ir_callees": [
+          "@_ZN4scpp16iteration_detail8preserveESt16initializer_listIPNS0_9observersEE",
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_",
+          "@llvm.lifetime.end.p0",
+          "@llvm.lifetime.start.p0",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 4,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEEC2ERKS4_",
+          "@llvm.memset.p0.i64"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp8vector_tI5OwnerED2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "legacy",
+    "owner": "external",
+    "cold_ms": [
+      2493.799,
+      2545.034,
+      2518.196
+    ],
+    "edit_ms": [
+      84.051,
+      85.781,
+      70.678
+    ],
+    "execution_ms": [
+      16.158932,
+      15.819025,
+      15.84302,
+      15.965229,
+      15.791223,
+      16.137151,
+      16.371862,
+      16.092698,
+      16.20559,
+      15.954348,
+      15.903023,
+      15.90156,
+      16.071078,
+      15.979275,
+      16.020853
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 15,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZNK4scpp8vector_tI5OwnerE18throw_bounds_errorEl"
+        ]
+      },
+      "add": {
+        "ir_instructions": 21,
+        "ir_callees": [
+          "@_ZN4scpp16iteration_detail8preserveESt16initializer_listIPNS0_9observersEE",
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_",
+          "@llvm.lifetime.end.p0",
+          "@llvm.lifetime.start.p0"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 47,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_",
+          "@_ZNKSt3__16vectorI5OwnerNS_9allocatorIS1_EEE20__throw_length_errorB8ne180100Ev",
+          "@_ZNSt3__128__exception_guard_exceptionsINS_6vectorI5OwnerNS_9allocatorIS2_EEE16__destroy_vectorEED2B8ne180100Ev",
+          "@_Znwm",
+          "@llvm.lifetime.end.p0",
+          "@llvm.lifetime.start.p0",
+          "@llvm.memset.p0.i64"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp8vector_tI5OwnerED2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerC1ERKS_"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN5OwnerD1Ev"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "legacy",
+    "owner": "exposed",
+    "cold_ms": [
+      2507.413,
+      2500.327,
+      2503.15
+    ],
+    "edit_ms": [
+      2493.563,
+      2497.85,
+      2527.805
+    ],
+    "execution_ms": [
+      12.746632,
+      12.510398,
+      12.383019,
+      12.557727,
+      12.580049,
+      12.631515,
+      12.677472,
+      12.73522,
+      12.739588,
+      12.7246,
+      13.278889,
+      12.769915,
+      12.732104,
+      12.740339,
+      12.718889
+    ],
+    "recompiled": [
+      "main.o",
+      "owner.o",
+      "vec.o",
+      "visit0.o",
+      "visit1.o",
+      "visit2.o",
+      "visit3.o",
+      "visit4.o",
+      "visit5.o",
+      "visit6.o",
+      "visit7.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 31,
+        "ir_callees": [
+          "@_ZNK4scpp8vector_tI5OwnerE18throw_bounds_errorEl",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 36,
+        "ir_callees": [
+          "@_ZN4scpp16iteration_detail8preserveESt16initializer_listIPNS0_9observersEE",
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_",
+          "@llvm.lifetime.end.p0",
+          "@llvm.lifetime.start.p0",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 4,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEEC2ERKS4_",
+          "@llvm.memset.p0.i64"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp8vector_tI5OwnerED2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  },
+  {
+    "vector": "legacy",
+    "owner": "opaque",
+    "cold_ms": [
+      2484.502,
+      2483.702,
+      2517.92
+    ],
+    "edit_ms": [
+      76.894,
+      71.397,
+      88.149
+    ],
+    "execution_ms": [
+      12.649319,
+      12.61803,
+      12.515517,
+      12.59137,
+      12.835348,
+      12.74602,
+      12.604374,
+      12.642336,
+      12.711926,
+      12.658687,
+      12.574849,
+      12.751451,
+      12.684695,
+      12.608883,
+      12.627187
+    ],
+    "recompiled": [
+      "owner.o"
+    ],
+    "operations": {
+      "count": {
+        "ir_instructions": 8,
+        "ir_callees": [],
+        "native": [
+          "mov    0x8(%rdi),%rax",
+          "sub    (%rdi),%rax",
+          "sar    $0x4,%rax",
+          "ret"
+        ]
+      },
+      "checked_read": {
+        "ir_instructions": 31,
+        "ir_callees": [
+          "@_ZNK4scpp8vector_tI5OwnerE18throw_bounds_errorEl",
+          "@llvm.experimental.noalias.scope.decl",
+          "@llvm.trap"
+        ]
+      },
+      "add": {
+        "ir_instructions": 36,
+        "ir_callees": [
+          "@_ZN4scpp16iteration_detail8preserveESt16initializer_listIPNS0_9observersEE",
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEE21__push_back_slow_pathIRKS1_EEPS1_OT_",
+          "@llvm.lifetime.end.p0",
+          "@llvm.lifetime.start.p0",
+          "@llvm.trap"
+        ]
+      },
+      "copy_vector": {
+        "ir_instructions": 4,
+        "ir_callees": [
+          "@_ZNSt3__16vectorI5OwnerNS_9allocatorIS1_EEEC2ERKS4_",
+          "@llvm.memset.p0.i64"
+        ]
+      },
+      "drop_vector": {
+        "ir_instructions": 2,
+        "ir_callees": [
+          "@_ZN4scpp8vector_tI5OwnerED2Ev"
+        ]
+      },
+      "copy_owner": {
+        "ir_instructions": 17,
+        "ir_callees": [
+          "@llvm.trap"
+        ]
+      },
+      "drop_owner": {
+        "ir_instructions": 24,
+        "ir_callees": [
+          "%11",
+          "%19"
+        ]
+      }
+    }
+  }
+]

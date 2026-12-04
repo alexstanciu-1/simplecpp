@@ -79,6 +79,7 @@ $applicationHash = \Scpp\Api\concreteApplication('collections/hash', ['k' => new
     'enable_keyed_input' => '', 'enable_shared_lookup' => '', 'enable_owner_presence' => '', 'enable_append' => '', 'append' => '', 'limit_method' => 'iteration_limit', 'next_method' => 'iteration_next', 'next_key_method' => 'iteration_next_key', 'current_value_method' => 'iteration_current_value',
 ], 'scpp');
 $source = file_get_contents(__DIR__ . '/fixtures/concrete_probe.cpp');
+$source = str_replace('@hash_base@', \Scpp\Api\concreteApplicationBase('collections/hash'), $source);
 $source = str_replace(['@pair@', '@storage_member@', '@declaration@', '@implementation@', '@hash@'], [$pair['declaration'], $parts['storage_member'], $parts['output_declaration'] . $parts['declaration'],
     $parts['storage'] . 'namespace detail { struct vector_access {' . $parts['access'] . '}; }' . $parts['definition'] . $parts['output_definition'], $hash['storage'] . $applicationHash], $source);
 file_put_contents($argv[1], $source);

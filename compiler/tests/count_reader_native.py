@@ -52,7 +52,7 @@ with TemporaryDirectory(prefix='scpp-private-count-') as directory:
         ('reader', reader, b'1717222220' + cleanup),
     ]
     revisions(work, 'php', dict(main=main, reader=reader, other=other), edits[:1] if quick else edits)
-    units = '\n'.join(p.read_text() for p in (work/'php-out/units').glob('*.cpp'))
+    units = '\n'.join(p.read_text() for p in (work/'php-out/units').rglob('*.cpp'))
     for symbol, operation in (('width', '.size()'), ('keys', '.size()'), ('first', '.at('), ('lookup', '.at(')):
         assert symbol + '_collection_reader(var_' in units
         body = re.search(symbol + r'_collection_reader\(const [^;{]+\)\s*\{([^}]+)', units)
@@ -60,8 +60,8 @@ with TemporaryDirectory(prefix='scpp-private-count-') as directory:
     for symbol in ('marked', 'textKeys', 'textValues', 'textElements'):
         assert symbol + '_collection_reader' not in units
     for local in ('savedKeys', 'savedValues', 'savedElements'):
-        assert 'const auto& var_' + local + '_' not in units
-        assert ' var_' + local + '_' in units
+        assert 'const auto& var_' + local not in units
+        assert ' var_' + local in units
     assert '&width_' in units and '&width_collection_reader' not in units
 
 keyed_reader = """
@@ -85,7 +85,7 @@ with TemporaryDirectory(prefix='scpp-keyed-reader-') as directory:
              ('reader', writer, b'2222:22:M2:98'),
              ('reader', None, None), ('reader', keyed_reader, expected)]
     revisions(work, 'php', dict(main=keyed_main, reader=keyed_reader), edits[:1] if quick else edits)
-    units = '\n'.join(p.read_text() for p in (work/'php-out/units').glob('*.cpp'))
+    units = '\n'.join(p.read_text() for p in (work/'php-out/units').rglob('*.cpp'))
     for symbol in ('element', 'byKey'):
         assert units.count(symbol + '_collection_reader(var_') == (4 if symbol == 'element' else 2), units
         assert re.search(symbol + r'_collection_reader\(const [^;{]+\)\s*\{\s*return [^;]+\.at\(', units)
@@ -301,7 +301,7 @@ with TemporaryDirectory(prefix='scpp-named-reader-') as directory:
                    forward_reader=forward_reader + query_reader + snapshot_reader + scalar_reader, driver=key_driver)
     revisions(work, 'php', sources, edits[:1] if quick else edits)
     out = work/'php-out'
-    units = '\n'.join(p.read_text() for p in (out/'units').glob('*.cpp'))
+    units = '\n'.join(p.read_text() for p in (out/'units').rglob('*.cpp'))
     assert 'convertedKeyAt_collection_reader(var_' not in units
     for symbol in ('convertedLocal', 'otherLocal', 'indirectLocal'):
         assert re.search(symbol + r'_collection_reader\(const [^;{]+\)\s*\{\s*return ' + symbol + r'_\(', units)
@@ -312,7 +312,7 @@ with TemporaryDirectory(prefix='scpp-named-reader-') as directory:
     assert 'innerCount_collection_reader(var_items' in units
     assert 'innerCount_collection_reader(var_readPack' in units
     assert 'innerVector_collection_reader(var_readPack' in units
-    assert units.count('const auto& var_snapshot_') == 4
+    assert units.count('const auto& var_snapshot') == 4
     for symbol in ('vecEmpty', 'hashEmpty', 'hasKey', 'localAt', 'localLookup'):
         assert not re.search(symbol + r'_collection_reader\(const [^;{]+\)\s*\{\s*return ' + symbol + r'_\(', units)
         assert symbol + '_collection_reader(var_' in units

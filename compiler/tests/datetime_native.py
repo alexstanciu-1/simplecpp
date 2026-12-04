@@ -159,7 +159,7 @@ return 0;
     finally:
         proc.stdin.close()
         proc.wait()
-    unit = next((work/'clock-out/units').glob('*.cpp'))
+    unit = next((work/'clock-out/units').rglob('*.cpp'))
     deps = subprocess.check_output([*flags, '-MM', unit], text=True)
     assert 'scpp/datetime/monotonic_nanos.hpp' in deps
     for unrelated in ['scpp/datetime.hpp', 'scpp/string/', 'scpp/carriers.hpp', 'scpp/php/', 'datetime_native.hpp']:

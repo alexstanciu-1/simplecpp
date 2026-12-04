@@ -20,6 +20,16 @@ $q->x = 9;
 $copy[0] = $q; // $points still contains x = 7.
 ```
 
+The generated application vector inherits checked slot access from the shared typed
+base. Its traversal functions read the slot on an lvalue and copy it before advancing.
+Application vectors and hashes use the same typed iteration output to construct,
+replace and destroy the copied value during ordinary and suspended traversal.
+
+For a project vector of class handles, the concrete vector header directly includes
+the complete handle and the common storage implementation. This permits copying,
+traversal and destruction without including the class payload layout. Hashes of
+class handles with runtime scalar keys use the same publication rule.
+
 ## Ownership and preparation
 
 Type arguments resolve through the ordinary application lookup and stable symbol
@@ -56,8 +66,8 @@ Separately compiled specialization bodies are a future build optimization.
 The generated implementation reuses the runtime's untyped buffer helper source and
 concrete lifetime recipe. Application code does not include a private runtime header.
 Capacity is raw storage: growth never invokes an element's user constructor. Copying
-uses ordinary copies, and all native recipe assertions remain in place. No C++
-templates, source-template parsing or compiler-generated templates are introduced.
+uses ordinary copies, and all native recipe assertions remain in place. Each nominal application vector uses a thin wrapper over the shared C++
+application vector template. The compiler selects the slot type from prepared facts.
 
 ## Boundaries and proofs
 

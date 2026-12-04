@@ -1,4 +1,5 @@
 """Compare guarded intersection arguments and their lifetime barriers with fresh builds."""
+import re
 import argparse
 from pathlib import Path
 import tempfile
@@ -67,12 +68,12 @@ def prove(work, flavor):
          '{echo "caught";}echo inspect(new Leaf());return 8;',b'caught5'), ('cap',None,None), ('cap',interface(),b'caught5'),
     ])
     output = work / (flavor + '-out')
-    generated = '\n'.join(p.read_text() for p in (output/'units').glob('*.hpp'))
+    generated = '\n'.join(p.read_text() for p in (output/'units').rglob('*.hpp'))
     assert generated.count('Readable*>(source.view)') == 1, flavor
-    units = '\n'.join(p.read_text() for p in (output/'units').glob('*.cpp'))
-    adapter = next(p.stem for p in (output/'units').glob('*.hpp')
+    units = '\n'.join(p.read_text() for p in (output/'units').rglob('*.cpp'))
+    adapter = next(re.search(r'(scpp_adapter_\w+)\(', p.read_text())[1] for p in (output/'units').rglob('*.hpp')
                    if 'Readable*>(source.view)' in p.read_text())
-    assert units.count('scpp_adapter_'+adapter+'(') == 1, flavor
+    assert units.count(adapter+'(') == 1, flavor
     assert units.count('auto* scpp_guard_') == 1, flavor
 
 

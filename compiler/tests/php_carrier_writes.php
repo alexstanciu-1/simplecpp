@@ -55,8 +55,8 @@ $n &= 7; echo "|", $n + 0;
 return 8;
 SCPP;
 $cpp = $compile($source);
-foreach (['compound_previous = (var_i_0).value();', 'replace_(var_i_0)', '& slot) { auto payload = (slot).value();',
-	'compound_previous = (var_s_0).value();', 'static_cast<scpp::float64>((var_big_'] as $fragment) {
+foreach (['compound_previous = (var_i).value();', 'replace_(var_i)', '& slot) { auto payload = (slot).value();',
+	'compound_previous = (var_s).value();', 'static_cast<scpp::float64>((var_big'] as $fragment) {
 	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing checked write: ' . $fragment);
 }
 $cpp = "int check_writes();\n" . str_replace('::App::scpp_entry_body,', '::check_writes,', $cpp) . <<<'CPP'

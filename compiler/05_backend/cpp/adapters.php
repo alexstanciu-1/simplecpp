@@ -127,7 +127,7 @@ final class Cpp_Adapters
 	public function call(cpp_inline_adapter $request, array $arguments /** list<string> */): string
 	{
 		if (count($arguments) !== count($request->parameters)) throw new \LogicException('Adapter argument count mismatch');
-		$key = hash('sha256', $this->root . "\0" . $request->key());
+		$key = Cpp_Emitter::qualified_path($request->key());
 		if (isset($this->requests[$key]) && ($this->definition($key, $this->requests[$key]) !== $this->definition($key, $request)
 			|| $this->requests[$key]->headers !== $request->headers)) {
 			throw new \LogicException('Conflicting concrete adapter pattern expansion');
@@ -152,11 +152,11 @@ final class Cpp_Adapters
 		$files = [];
 		ksort($this->requests, \SORT_STRING);
 		foreach ($this->requests as $key => $request) {
-			$guard = 'SCPP_INLINE_ADAPTER_' . strtoupper($key);
+			$guard = 'SCPP_INLINE_ADAPTER_' . Cpp_Emitter::qualified_path($this->root) . '_' . $key;
 			$includes = $request->requires_rtti
 				? "#if !defined(__GXX_RTTI) && !defined(_CPPRTTI)\n#error \"Simple C++ checked downcasts require native RTTI\"\n#endif\n" : '';
 			foreach ($request->headers as $header) $includes .= '#include <' . $header . ">\n";
-			$files['units/' . $key . '.hpp'] = "// Concrete inline adapter; include after its complete type dependencies.\n#ifndef $guard\n#define $guard\n"
+			$files['units/adapter_' . $key . '.hpp'] = "// Concrete inline adapter; include after its complete type dependencies.\n#ifndef $guard\n#define $guard\n"
 				. $includes . Cpp_Emitter::namespace_body($this->root, $this->definition($key, $request)) . "#endif\n";
 		}
 		return $files;

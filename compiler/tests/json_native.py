@@ -190,7 +190,7 @@ return 0;""")
         assert 'error' not in result, result
         baseline = artifacts(out)
         units = b'\n'.join(v for k, v in baseline.items() if k.suffix == '.cpp')
-        assert b'((var_diag_' in units and b'.checked_ref()).byte_offset' in units
+        assert b'((var_diag' in units and b'.checked_ref()).byte_offset' in units
         assert b'.checked_ref()).version = 8LL;' in units
         assert b'.checked_ref()).version = replacePacket_' in units
         assert b'auto receiver_owner_guard = ' in units and b'auto& compound_target = (*receiver_owner_guard).version;' in units
@@ -201,7 +201,7 @@ return 0;""")
                 assert b'[&]' not in line and b'.value()' not in line, line
         assert b'.pin()).data).at(' in units
         assert units.count(b'method_receiver.resize(') == 4
-        assert b'::scpp::json::document_root((var_checked_' in units
+        assert b'::scpp::json::document_root((var_checked' in units
         assert units.count(b'Packet::encode(::scpp::Encoder& out) const') == 1
         assert b'encode_record(' not in units and b'encode_owned_record(' not in units
         assert b'Packet::decode(::scpp::Decoder& d)' in units

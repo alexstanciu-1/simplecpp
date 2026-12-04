@@ -38,9 +38,9 @@ echo $xs[0], $xs[1];
 return 8;
 SCPP);
 // A named call may stage its owning string, but the result and the slot must both stay references.
-foreach (['::scpp::nullable_int64& relay_(', '() -> scpp::nullable_int64&', 'return var_slot_1;',
-	'clear_position_(var_p_0);', 'const ::scpp::vector_int64 &var_view_0', 'observe_(var_xs_2, var_xs_2)',
-	'bump_(var_xs_2.iteration_reference(', 'scpp::string{"xx", 2}, var_count_3)'] as $fragment) {
+foreach (['::scpp::nullable_int64& relay_(', '() -> scpp::nullable_int64&', 'return var_slot;',
+	'clear_position_(var_p);', 'const ::scpp::vector_int64 &var_view', 'observe_(var_xs, var_xs)',
+	'bump_(var_xs.iteration_reference(', 'scpp::string{"xx", 2}, var_count)'] as $fragment) {
 	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing reference lowering: ' . $fragment);
 }
 $invalid = [

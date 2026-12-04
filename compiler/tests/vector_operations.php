@@ -101,8 +101,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$source = $function('float', 'huge', 'return 1e100;') . $decl('nullable<int>', 'item', 'null')
 			. $decl('vector<int>', 'values', '[]') . $v . '[] = 7;' . $v . "[] = $rhs; return 91;";
 		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		$cpp = preg_replace('/(\t\(var_values_1\)\.append\([^\n]+\n)(\treturn )/',
-			"\ttry {\n$1\t} catch (const $error&) { return var_values_1.size() == 1 && var_values_1.at(scpp::int64{0}) == 7 ? 8 : 92; }\n$2",
+		$cpp = preg_replace('/(\t\(var_values\)\.append\([^\n]+\n)(\treturn )/',
+			"\ttry {\n$1\t} catch (const $error&) { return var_values.size() == 1 && var_values.at(scpp::int64{0}) == 7 ? 8 : 92; }\n$2",
 			$cpp, 1, $matches);
 		verify($matches === 1, 'Missing final append for failure observation');
 		$fixtures[$flavor->name . '-append-atomic-' . $case] = ['cpp' => "#include <stdexcept>\n" . $cpp, 'stdout_hex' => ''];
@@ -125,9 +125,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $decl('bool', 'flag', 'true') . $v . '[] = 0;' . $v . "[$i] = $x;" . $v . "[0] = 9.75;" . $v . "[$i] = $b;"
 		. 'echo ' . $v . '[0]; return 8;';
 	$cpp = (new Cpp_Emitter())->emit($prepare($forms));
-	verify(str_contains($cpp, 'var_values_0.set(var_i_1, var_x_2);'), 'Exact native locals need a direct call');
-	verify(preg_match('/var_values_0\.set\(0(L{0,2}), 9\1\);/', $cpp) === 1, 'Expected exact typed, folded literals');
-	verify(str_contains($cpp, 'var_values_0.set(var_i_1, static_cast<scpp::int64>(var_flag_3));'), 'Strict overload requires bool conversion');
+	verify(str_contains($cpp, 'var_values.set(var_i, var_x);'), 'Exact native locals need a direct call');
+	verify(preg_match('/var_values\.set\(0(L{0,2}), 9\1\);/', $cpp) === 1, 'Expected exact typed, folded literals');
+	verify(str_contains($cpp, 'var_values.set(var_i, static_cast<scpp::int64>(var_flag));'), 'Strict overload requires bool conversion');
 	verify(str_contains($fixtures[$flavor->name . '-replace']['cpp'], 'scpp::checked_float64_to_int64(rhs_('),
 		'Unknown float must use the checked helper directly');
 	$fixtures[$flavor->name . '-native-arguments'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('1')];
@@ -135,8 +135,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$forms = $decl('vector<int>', 'values', '[]') . $decl('int', 'i', '0') . $decl('int', 'x', '8')
 		. $v . "[] = $x; " . $v . "[] = $x <=> $i; echo " . $v . "[$i], " . $v . "[$i + 1]; return 8;";
 	$cpp = (new Cpp_Emitter())->emit($prepare($forms));
-	verify(str_contains($cpp, '.append(var_x_2)') && str_contains($cpp, '.at(var_i_1)')
-		&& str_contains($cpp, '.append(static_cast<scpp::int64>(((var_x_2 > var_i_1)) - ((var_x_2 < var_i_1))))'),
+	verify(str_contains($cpp, '.append(var_x)') && str_contains($cpp, '.at(var_i)')
+		&& str_contains($cpp, '.append(static_cast<scpp::int64>(((var_x > var_i)) - ((var_x < var_i))))'),
 		'Read and append must reuse exact argument representations');
 	$fixtures[$flavor->name . '-read-append-arguments'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('81')];
 
@@ -148,14 +148,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. $function('float', 'rhs', 'return ' . $rhs . ';') . $decl('vector<int>', 'values', '[]')
 			. ($size === 0 ? '' : $v . '[] = 7;' . $v . '[] = 8;') . $v . '[' . $key . '] = rhs(); return 91;';
 		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		$unchanged = 'var_values_0.size() == ' . $size;
+		$unchanged = 'var_values.size() == ' . $size;
 		if ($size > 0) {
-			$unchanged .= ' && var_values_0.at(scpp::int64{0}) == 7 && var_values_0.at(scpp::int64{1}) == 8';
+			$unchanged .= ' && var_values.at(scpp::int64{0}) == 7 && var_values.at(scpp::int64{1}) == 8';
 		}
 		$reason = $rhs === '1e100' ? 'integer_cast_out_of_range' : 'sequence_index_out_of_range';
 		$catch = "\t} catch (const std::out_of_range& error) {\n"
 			. "\t\treturn std::string_view(error.what()) == \"$reason\" && $unchanged ? 8 : 92;\n\t}\n";
-		$cpp = preg_replace('/(\tvar_values_0\.set\([^\n]+\n)/', "\ttry {\n$1" . $catch, $cpp, 1, $matches);
+		$cpp = preg_replace('/(\tvar_values\.set\([^\n]+\n)/', "\ttry {\n$1" . $catch, $cpp, 1, $matches);
 		verify($matches === 1, 'Missing vector replacement for failure observation');
 		$fixtures[$flavor->name . '-replace-' . $case] = ['cpp' => "#include <stdexcept>\n#include <string_view>\n" . $cpp,
 			'stdout_hex' => ''];

@@ -172,7 +172,7 @@ def prove(work, flavor, memcheck):
             build(baseline, work / f'build-fresh-{flavor}-{revision}', b'')
             if revision == 0:
                 generated = b'\n'.join(artifacts(out).values())
-                assert b'bool is_empty() const noexcept { return ptr == nullptr; }' in generated
+                assert b'application_weak<owner_Parent,' in generated
                 assert b').is_empty()' in generated
                 native_lifetime(out, work / ('heap-' + flavor), memcheck)
         resident.stdin.close()

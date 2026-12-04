@@ -21,8 +21,8 @@ if __name__ == '__main__':
             ('scanner', scanner, b'1-1'),
         ], unaffected_source='main.phs')
         for revision, moved in enumerate([True, False, True]):
-            units = (work / f'php-fresh-{revision}' / 'units').glob('*.cpp')
+            units = (work / f'php-fresh-{revision}' / 'units').rglob('*.cpp')
             body, = [code for unit in units if '.tokens = ' in (code := unit.read_text())]
-            assert ('.tokens = std::move(var_items_' in body) == moved
-            assert ('.source = std::move(var_text_' in body) == moved
+            assert ('.tokens = std::move(var_items' in body) == moved
+            assert ('.source = std::move(var_text' in body) == moved
             assert ('#include <utility>' in body) == ('std::move(' in body)

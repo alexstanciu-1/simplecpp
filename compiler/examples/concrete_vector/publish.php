@@ -5,7 +5,6 @@ declare(strict_types=1);
 use scpp\compiler\{application_vector_type, type_int64};
 use Scpp\Api\ConcreteType;
 use function Scpp\Api\concreteApplication;
-use function Scpp\Api\concreteSupport;
 
 require_once __DIR__ . '/../../boot.php';
 
@@ -52,5 +51,5 @@ foreach (preg_split('/(@ELEMENT@|@VECTOR@)/', $body, flags: PREG_SPLIT_DELIM_CAP
 	echo '    $body .= ', $value, ";\n";
 }
 echo '    return $body;', "\n}\n";
-$support = ($values['mt_segments'] === '1' ? "namespace scpp::mt { struct job; }\n" : '') . concreteSupport($recipe);
+$support = ($values['mt_segments'] === '1' ? "namespace scpp::mt { struct job; }\n" : '') . "#include \"support_vector.hpp\"\n";
 echo 'function vector_support(): string { return ', $literal($support), "; }\n";

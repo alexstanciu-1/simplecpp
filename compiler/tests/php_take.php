@@ -141,7 +141,7 @@ echo $next;
 return 8;
 SCPP;
 $cpp = $compile($source);
-foreach (['.emplace(source.value())', 'source.has_value()', 'source.error()', 'var_previous_', 'scpp::result_int64{var_diagnostic_', ' = source.value();'] as $fragment) {
+foreach (['.emplace(source.value())', 'source.has_value()', 'source.error()', 'var_previous', 'scpp::result_int64{var_diagnostic', ' = source.value();'] as $fragment) {
 	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing take lowering: ' . $fragment);
 }
 $cpp = "#include <stdexcept>\n#include <string_view>\nint verify_take();\n" . str_replace('::App::scpp_entry_body,', '::verify_take,', $cpp) . <<<'CPP'

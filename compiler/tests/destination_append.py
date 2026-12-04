@@ -1,6 +1,5 @@
 """Exercise selected and ordinary users of the same application vector through real publication and Ninja."""
 from source_suffix import source_suffix
-import hashlib
 import json
 import re
 import shutil
@@ -75,7 +74,8 @@ def prove(work, flavor, library, *, quick=False):
         helpers = [p for p, text in current.items() if p.suffix == '.hpp' and b'static void append(' in text and b'struct destination_' in text]
         assert len(helpers) == bool(expected_users), (flavor, selection, helpers, report)
         relative = lambda n: f'{app.name}/{n}.{source_suffix(flavor)}'
-        unit = lambda n: 'units/' + hashlib.sha256(relative(n).encode()).hexdigest() + '.cpp'
+        published = json.loads((output / 'manifest.json').read_text())['sources']
+        unit = lambda n: published[relative(n)]
         for name in names:
             assert (b'::append(' in current[Path(unit(name))] and b'destination_' in current[Path(unit(name))]) == (name in expected_users)
         rebuilt = incremental_native_build(output, work / ('native-' + flavor), 'clang++', library, expected, cxx_flags=('-stdlib=libc++',) if quick else ())

@@ -48,9 +48,9 @@ return 8;
 SCPP;
 $program = (new Source_Frontend())->prepare(new source_file('mixed_peers', $source, flavor::php), new entry_target(31));
 $cpp = (new Cpp_Emitter())->emit($program);
-foreach (['(var_i_0).has_value() ? ((var_f_1).has_value() && (static_cast<scpp::float64>((var_i_0).value()) == (var_f_1).value()))',
-	'(!(var_f_0).has_value() && !(var_i_1).has_value())',
-	'const auto binary_left = var_i_0; const auto binary_right = replace_(var_i_0);'] as $fragment) {
+foreach (['(var_i).has_value() ? ((var_f).has_value() && (static_cast<scpp::float64>((var_i).value()) == (var_f).value()))',
+	'(!(var_f).has_value() && !(var_i).has_value())',
+	'const auto binary_left = var_i; const auto binary_right = replace_(var_i);'] as $fragment) {
 	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing lowered comparison: ' . $fragment);
 }
 file_put_contents($argv[1], json_encode(['php' => ['cpp' => $cpp,

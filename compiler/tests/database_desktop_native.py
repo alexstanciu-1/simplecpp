@@ -31,9 +31,9 @@ def compile_app(work, module, text, clang, negatives=()):
         if module == 'mysqli':
             units = b'\n'.join(data for path, data in expected.items() if path.suffix == '.cpp')
             slice_calls = [line for line in units.splitlines() if b'::scpp::mysqli_api::execute_id_slice(' in line]
-            assert slice_calls and all(b', var_ids_' in line for line in slice_calls), 'Expected directly borrowed ID local'
-            assert b'::scpp::mysqli_api::bind_param((*(var_select_' in units
-            assert b').pin()), scpp::string{"i", 1}, var_id_' in units
+            assert slice_calls and all(b', var_ids' in line for line in slice_calls), 'Expected directly borrowed ID local'
+            assert b'::scpp::mysqli_api::bind_param((*(var_select' in units
+            assert b').pin()), scpp::string{"i", 1}, var_id' in units
         for source, diagnostic in negatives:
             main.write_text(source)
             result = invoke(compiler)

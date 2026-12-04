@@ -179,7 +179,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$session = $compiler->frontend($directory, $session);
 		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Value change did not invalidate reader');
 		verify($caller->main()->body()->statements[0]->values[0]->constant() === 888, 'Stale constant value');
-		verify(str_contains((new Cpp_Emitter())->emit(new prepared_entry($caller, $target)), 'var_x_0 += 888LL;'),
+		verify(str_contains((new Cpp_Emitter())->emit(new prepared_entry($caller, $target)), 'var_x += 888LL;'),
 			'Compound retained the previous imported constant');
 		file_put_contents($lib, $const('VALUE', 'bool', 'false'));
 		$session = $compiler->frontend($directory, $session);
@@ -199,7 +199,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$recovered = (new Cpp_Emitter())->emit(new prepared_entry($caller, $target));
 		$fresh = $compiler->frontend($directory);
 		Incremental_Preparation::prepare($fresh, $target);
-		verify(str_contains($recovered, 'var_x_0 += 88LL;') && $recovered === (new Cpp_Emitter())->emit(
+		verify(str_contains($recovered, 'var_x += 88LL;') && $recovered === (new Cpp_Emitter())->emit(
 			new prepared_entry($fresh->entry->entry->ast, $target)), 'Recovered constant compound differs from fresh output');
 		file_put_contents($lib, $const('VALUE', 'int', '88') . $const('OTHER', 'int', '999'));
 		$session = $compiler->frontend($directory, $session);

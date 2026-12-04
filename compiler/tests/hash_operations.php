@@ -138,7 +138,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$effects = $function('string', 'key', 'echo "K"; return "01";') . $function('int', 'rhs', 'echo "R"; return 7;')
 		. $decl('hash<int,string>', 'values', '[]') . $v . '[key()] = rhs(); echo ' . $v . '["01"]; return 8;';
 	$cpp = (new Cpp_Emitter())->emit($prepare($effects));
-	verify(str_contains($cpp, 'var_values_0.set(key_(), rhs_());'), 'Expected a direct hash call with both producers');
+	verify(str_contains($cpp, 'var_values.set(key_(), rhs_());'), 'Expected a direct hash call with both producers');
 	$fixtures[$flavor->name . '-effectful-arguments'] = ['cpp' => $cpp, 'stdout_hex' => array_map('bin2hex', ['KR7', 'RK7'])];
 
 	$k = $var('key');
@@ -146,7 +146,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$forms = $decl('hash<int,string>', 'values', '[]') . $decl('string', 'key', '"key"') . $decl('int', 'item', '2')
 		. $v . "[$k] = $item; echo " . $v . "[$k]; return 8;";
 	$cpp = (new Cpp_Emitter())->emit($prepare($forms));
-	verify(str_contains($cpp, 'var_values_0.set_stable(var_key_1, var_item_2);') && str_contains($cpp, 'var_values_0.at(var_key_1)'),
+	verify(str_contains($cpp, 'var_values.set_stable(var_key, var_item);') && str_contains($cpp, 'var_values.at(var_key)'),
 		'Hash read and write must pass exact arguments directly');
 	$fixtures[$flavor->name . '-exact-locals'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('2')];
 
@@ -156,8 +156,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $v . "[] = $k / $item;" . $h . "[$k % $item] = $k / $item; echo "
 		. $v . '[0], ' . $h . "[$k % $item]; return 8;";
 	$cpp = (new Cpp_Emitter())->emit($prepare($checked));
-	$division = 'scpp::int64_divide(var_key_2, var_item_3)';
-	$remainder = 'scpp::int64_remainder(var_key_2, var_item_3)';
+	$division = 'scpp::int64_divide(var_key, var_item)';
+	$remainder = 'scpp::int64_remainder(var_key, var_item)';
 	verify(str_contains($cpp, '#include <scpp/arithmetic.hpp>') && str_contains($cpp, ".append($division)")
 		&& str_contains($cpp, ".set($remainder, $division);")
 		&& str_contains($cpp, ".at($remainder)"), 'Collection arguments should use the exact checked helper result');
@@ -173,8 +173,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	// Test-only exception observation verifies conversion failure leaves the hash empty; source catch is deferred.
 	$atomic = (new Cpp_Emitter())->emit($prepare($function('float', 'huge', 'return 1e100;')
 		. $decl('hash<int,int>', 'values', '[]') . "$v" . '[0] = huge(); return 8;'));
-	$atomic = preg_replace('/(\tvar_values_0\.set\([^\n]+\n)/',
-		"\ttry {\n$1\t} catch (const std::out_of_range&) { return var_values_0.size() == 0 ? 8 : 91; }\n\treturn 92;\n", $atomic, 1, $count);
+	$atomic = preg_replace('/(\tvar_values\.set\([^\n]+\n)/',
+		"\ttry {\n$1\t} catch (const std::out_of_range&) { return var_values.size() == 0 ? 8 : 91; }\n\treturn 92;\n", $atomic, 1, $count);
 	verify($count === 1, 'Missing keyed write for atomicity observation');
 	$fixtures[$flavor->name . '-conversion-atomicity'] = ['cpp' => "#include <stdexcept>\n" . $atomic, 'stdout_hex' => ''];
 
@@ -184,7 +184,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. $v . '[0] = 7;' . $operation . 'return 91;';
 		$cpp = (new Cpp_Emitter())->emit($prepare($source));
 		$cpp = preg_replace('/^(\t[^\n]*(?:huge_\(\)|echo_int\()[^\n]*\n)(\treturn )/m',
-			"\ttry {\n$1\t} catch (const std::out_of_range&) { return var_values_0.size() == 1 && var_values_0.at(scpp::int64{0}) == 7 ? 8 : 92; }\n$2",
+			"\ttry {\n$1\t} catch (const std::out_of_range&) { return var_values.size() == 1 && var_values.at(scpp::int64{0}) == 7 ? 8 : 92; }\n$2",
 			$cpp, 1, $matches);
 		verify($matches === 1, 'Missing final hash operation for failure observation');
 		$fixtures[$flavor->name . '-atomic-' . $case] = ['cpp' => "#include <stdexcept>\n" . $cpp, 'stdout_hex' => ''];
@@ -290,7 +290,7 @@ $models = 'struct Row { public int $id; } function one():hash<Row,string> { $a h
 $program = (new Program_Frontend())->prepare_sources('entry',
 	['entry' => new source_file('model_hashes.phs', $models, flavor::php)], new entry_target(31));
 $standalone = (new Cpp_Emitter())->emit($program->entry);
-verify(substr_count($standalone, 'class hash_storage {') === 1 && !preg_match('/^#include "[a-f0-9]{64}\.hpp"/m', $standalone),
+verify(substr_count($standalone, 'class hash_storage {') === 1 && !preg_match('/^#include "(?:support_|scpp_hash_|field_|complete_)[^"]+\.hpp"/m', $standalone),
 	'Standalone application hashes must embed their shared support once and resolve every generated include');
 $fixtures['standalone-model-hashes'] = ['cpp' => $standalone, 'stdout_hex' => ''];
 if (isset($argv[1])) {

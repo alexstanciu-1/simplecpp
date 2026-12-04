@@ -41,10 +41,10 @@ def prove(work, flavor, *, quick=False):
                                   (7, True, False), (8, False, False), (11, True, True)]
     for revision, left, right in demands:
         units = work / f'{flavor}-fresh-{revision}' / 'units'
-        cpp = ''.join(p.read_text() for p in units.glob('*.cpp'))
-        headers = ''.join(p.read_text() for p in units.glob('*.hpp'))
+        cpp = ''.join(p.read_text() for p in units.rglob('*.cpp'))
+        headers = ''.join(p.read_text() for p in units.rglob('*.hpp'))
         for name, active in [('Left', left), ('Right', right)]:
-            native = f'called_{len(name)}_{name}_4_Base_read('
+            native = f'called_{name}_m_Base_m_read('
             assert (native in cpp) == active and (native in headers) == active, (revision, name, active)
 
     if quick:
@@ -84,11 +84,11 @@ def forwarding(work, flavor):
         (9, ('Right',), ('Right',)), (10, ('Left', 'Right'), ('Left', 'Right')),
     ]:
         units = work / f'{flavor}-fresh-{revision}' / 'units'
-        cpp = ''.join(p.read_text() for p in units.glob('*.cpp'))
+        cpp = ''.join(p.read_text() for p in units.rglob('*.cpp'))
         for owner, method, wanted in [('Middle', 'hop', hops), ('Base', 'step', steps), ('Base', 'tag', steps)]:
             for called in ('Left', 'Right', 'Middle', 'Base'):
-                prefix = 'method_' if called == owner else f'called_{len(called)}_{called}_'
-                symbol = f'{prefix}{len(owner)}_{owner}_{method}('
+                prefix = 'method_' if called == owner else f'called_{called}_m_'
+                symbol = f'{prefix}{owner}_m_{method}('
                 assert (symbol in cpp) == (called in wanted), (flavor, revision, symbol)
 
 

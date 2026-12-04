@@ -169,4 +169,34 @@ if (isset($argv[1])) {
 		file_put_contents($dest, $text);
 	}
 }
+// Distinct source scopes may use the same record name and a spelling also used by a generated owner.
+$scoped = ['main' => new source_file('main', 'return \\Billing\\total() + \\Archive\\total();', flavor::php)];
+foreach (['Billing' => 3, 'Archive' => 5] as $scope => $value) {
+	$source = 'class Product { public int $value = ' . $value . '; public function price():int { return $this->value; } } struct owner_Product { public int $extra = 1; }'
+		. ' function products(): vector<Product> { $items vector<Product> = []; $items[] = new Product(); return $items; }';
+	$scoped[$scope] = new source_file($scope, wrap(flavor::php, $scope, $source), flavor::php);
+	$scoped[$scope . '_total'] = new source_file($scope . '_total', wrap(flavor::php, $scope,
+		'function total(): int { $x owner_Product; $items = products(); return $items[0]->price() + $x->extra - 1; }'), flavor::php);
+}
+verify(\scpp\compiler\Cpp_Identifier::artifact_key('A::B::vector_Product')
+	!== \scpp\compiler\Cpp_Identifier::artifact_key('A_ns_B::vector_Product'), 'Literal separator collided with a nested scope');
+$scoped_output = Cpp_Program::emit((new Program_Frontend())->prepare_sources('main', $scoped, new entry_target(31)));
+$paths = \scpp\compiler\Cpp_Artifact_Names::paths($scoped_output, []);
+foreach (['Billing', 'Archive'] as $scope) {
+	$unit = $scoped_output->source_units[$scope];
+	verify($paths[$unit] === "units/$scope/$scope.cpp", 'Source directory lost namespace');
+	verify($paths['units/handle_' . $scope . '_ns_Product.hpp'] === "units/$scope/_support/handle_Product.hpp", 'Typed header location');
+	verify(str_contains($scoped_output->files[$unit], 'method_Product_price([[maybe_unused]] Product&'), 'Direct method lost its native scope');
+	$header = $scoped_output->files['units/handle_' . $scope . '_ns_Product.hpp'];
+	verify(str_contains($header, "namespace $scope {\nstruct Product;\nstruct owner_Product "), 'Scoped owner declaration');
+	$vector = $scoped_output->files['units/' . $scope . '_ns_vector_Product.hpp'];
+	verify(str_contains($vector, 'class vector_Product final') && !str_contains($vector, 'access_vector_Product'), 'Thin scoped vector');
+}
+if (isset($argv[1])) {
+	foreach ($scoped_output->files as $path => $text) {
+		$dest = $argv[1] . '/scoped/' . $path;
+		if (!is_dir(dirname($dest))) mkdir(dirname($dest), 0777, true);
+		file_put_contents($dest, $text);
+	}
+}
 echo "Namespace identity, lookup, duplicates, flavor normalization and incremental watches passed\n";

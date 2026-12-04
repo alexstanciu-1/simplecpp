@@ -12,7 +12,7 @@ final class Vector_Demand {
     }
 
     public function render(string $root): string {
-        $guard = "SCPP_CONCRETE_" . strtoupper($this->key);
+        $guard = "SCPP_CONCRETE_" . $root . "_" . $this->key;
         $text = "// Concrete application collection; include after complete element declarations.\n#ifndef " .
             $guard . "\n#define " . $guard . "\n";
         foreach (explode("\n", $this->headers) as $header) {
@@ -36,7 +36,7 @@ for ($i = 2; $i < count($args); $i++) {
     if ($action === "publish") {
         $files hash<string,string> = [];
         foreach ($requests as $demand) {
-            $path = "units/" . $demand->key . ".hpp";
+            $path = "units/support/" . $demand->key . ".hpp";
             if (!hash_contains($files, $path)) $files[$path] = $demand->render($root);
         }
         echo count($files), "\n";

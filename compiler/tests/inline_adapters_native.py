@@ -72,7 +72,8 @@ def prove(work, flavor, libraries):
             assert artifacts(output) == artifacts(fresh_output), revision
             adapters = adapter_files(output)
             assert len(adapters) == count, (revision, adapters.keys())
-            assert all(b'template<' not in text and b'application_view<' not in text for text in artifacts(output).values())
+            assert all(b'application_view<' not in text for text in artifacts(output).values())
+            assert all(b'template<' not in text for text in adapters.values())
             for removed in old_adapters.keys() - adapters.keys():
                 assert not (output / removed).exists(), removed
             if revision == 1:
@@ -215,7 +216,8 @@ def standalone(work, flavor, libraries):
     result = subprocess.run(['php', ROOT / 'compiler/main.php', 'cpp', flavor, source, facts, cpp], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     text = cpp.read_text()
-    assert '// Concrete inline adapter;' in text and 'template<' not in text and 'application_view<' not in text
+    assert '// Concrete inline adapter;' in text and 'application_view<' not in text
+    assert 'template<' not in text.split('// Concrete inline adapter;', 1)[1]
     for cc, library in libraries.items():
         binary = work / (flavor + '-standalone-' + cc)
         result = subprocess.run([cc, '-std=c++23', '-Wall', '-Wextra', '-Werror', '-I',

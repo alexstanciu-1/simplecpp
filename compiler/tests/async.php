@@ -1094,7 +1094,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				}
 			}
 			$tasks = array_filter($files, static fn(string $text): bool => str_contains($text, 'struct promise_type final'));
-			$group = 'units/' . hash('sha256', 'async:grouped-methods') . '.cpp';
+			$group = 'units/async_methods.cpp';
 			$grouped = $project->session()->group_async_methods;
 			verify(isset($files[$group]) === ($grouped && $tasks !== []), 'Grouped unit demand differs');
 			foreach ($tasks as $task) verify(str_contains($task, '#include <scpp/async/frame.hpp>') !== $grouped, 'Task linkage differs');

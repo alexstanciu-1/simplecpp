@@ -160,8 +160,9 @@ CPP;
 			$cases[] = "    case $i:\n        " . implode("\n        ", $body) . "\n        break;";
 			$arguments[] = $take;
 		}
+		$factory = $this->source_owner($record) ? $record->cpp_type() . '::scpp_escape_make_data' : 'scpp_escape_from_data';
 		$lines = [...$locals, ...Record_Field_Loop::emit($lookup, $cases), ...$finish,
-			'return scpp_escape_from_data(' . implode(', ', $arguments) . ');'];
+			'return ' . $factory . '(' . implode(', ', $arguments) . ');'];
 		$method = self::decode_method($record);
 		$code = "$name {$name}::{$method}(::scpp::Decoder& d) {\n    " . implode("\n    ", $lines) . "\n}\n";
 		if (!$this->record_demand($record->declaration, dependency_use::record_json_decode)) return $code;

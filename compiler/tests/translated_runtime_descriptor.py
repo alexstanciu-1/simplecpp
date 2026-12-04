@@ -62,7 +62,7 @@ $contract = new Return_Syntax("publication", "{name}", "", "", 0);
 $contract->required_parameters = {count};
 $contract->parameter_type = "{param}";
 $descriptor = new Runtime_Descriptor($contract, {json.dumps(symbol)});
-check_descriptor($descriptor, 'scpp::string{{"abc", 3}}', "[[maybe_unused]] ::scpp::string var_s_0", {offset});
+check_descriptor($descriptor, 'scpp::string{{"abc", 3}}', "[[maybe_unused]] ::scpp::string var_s", {offset});
 return 8;
 ''')
     generated = work/'generated'

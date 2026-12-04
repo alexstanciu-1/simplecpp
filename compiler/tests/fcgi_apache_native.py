@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-fcgi-') as directory:
     try:
         assert 'error' not in invoke(proc)
         assert all('fcgi' not in item for item in json.loads((out/'manifest.json').read_text())['link_inputs'])
-        assert all('fcgi' not in unit.read_text() for unit in (out/'units').glob('*.cpp'))
+        assert all('fcgi' not in unit.read_text() for unit in (out/'units').rglob('*.cpp'))
         manifest.write_text('{"general_api":true}')
         entry.write_text('fcgi_listen("/unused",32); return 0;')
         assert 'requires module runtime-fcgi' in invoke(proc).get('error', '')

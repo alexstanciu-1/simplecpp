@@ -75,11 +75,11 @@ def prove(work, flavor, libraries, quick=False):
     for label in ('Hash', 'Mixed', 'Dynamic'):
         for mode in ('move', 'copy'):
             function = code.split(mode + label + '_(', 1)[1].split('\n}', 1)[0]
-            rhs = 'std::move(var_input_0)' if mode == 'move' else 'var_input_0'
+            rhs = 'std::move(var_input)' if mode == 'move' else 'var_input'
             assert f'.items = {rhs};' in function, function
     for label in ('IntOwners', 'TextOwners'):
         function = code.split('move' + label + '_(', 1)[1].split('\n}', 1)[0]
-        assert '.items = std::move(var_input_0);' in function, function
+        assert '.items = std::move(var_input);' in function, function
     if quick:
         measure(out, work / "native", expected.encode())
         return

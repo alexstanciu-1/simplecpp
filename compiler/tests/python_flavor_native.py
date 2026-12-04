@@ -1225,7 +1225,7 @@ return 8
         units = json.loads((bundle/'manifest.json').read_text())['sources']
         main_unit, = (unit for path, unit in units.items() if Path(path).name == 'main.py')
         assignment, = (line for line in (bundle/main_unit).read_text().splitlines() if 'mask_()' in line)
-        assert 'var_small_' in assignment and ' | mask_()' in assignment, assignment
+        assert 'var_small' in assignment and ' | mask_()' in assignment, assignment
         assert ('scpp::checked_int64_to_uint8(' in assignment) == checked, assignment
 
     valid = provider('int', '8')

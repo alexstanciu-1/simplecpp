@@ -25,7 +25,7 @@ function text_size(?string $s, int &$calls): int { $calls++; return $s === null 
 function position(): result_or_false<int> { echo "P"; return strpos("abc", "a"); }
 SCPP;
 $native = '';
-$fragments = ['scpp::mixed::from_integer((var_v_0).value())', 'scpp::dynamic::from_integer((var_v_0).value())'];
+$fragments = ['scpp::mixed::from_integer((var_v).value())', 'scpp::dynamic::from_integer((var_v).value())'];
 foreach (['mixed', 'dynamic'] as $box) {
 	$functions .= str_replace('BOX', $box, <<<'SCPP'
 function produce_BOX(BOX &$v, int &$reads): BOX { $reads++; return $v; }
@@ -69,8 +69,8 @@ SCPP;
     try { App::extract_(wrong, out); return 87; }
     catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "boxed_scalar_kind" || out != 23) return 88; }
 CPP;
-	$fragments[] = 'scpp::boxed_mixed_assignment_int64((var_v_0).value())';
-	$fragments[] = 'scpp::boxed_mixed_typed_destination_int64((var_v_0).value())';
+	$fragments[] = 'scpp::boxed_mixed_assignment_int64((var_v).value())';
+	$fragments[] = 'scpp::boxed_mixed_typed_destination_int64((var_v).value())';
 }
 if (type_registry::specialize('result', type_dynamic::instance()) !== null) {
 	$functions .= 'function dynamic_read(result<dynamic> &$v): int { return $v; }';

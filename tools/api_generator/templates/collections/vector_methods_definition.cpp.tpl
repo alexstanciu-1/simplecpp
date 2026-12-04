@@ -1,8 +1,3 @@
-@inline@@n@::~@n@() = default;
-@inline@@n@::@n@(const @n@&) = default;
-@inline@@n@::@n@(@n@&&) noexcept = default;
-@inline@@n@& @n@::operator=(const @n@&) = default;
-@inline@@n@& @n@::operator=(@n@&&) noexcept = default;
 @inline@@count@ @n@::size() const { return static_cast<@count@>(storage_.size()); }
 @inline@bool_t @n@::empty() const noexcept { return storage_.size() == 0; }
 @inline@void @n@::clear() noexcept { storage_.clear(); }

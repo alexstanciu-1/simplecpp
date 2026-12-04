@@ -31,7 +31,12 @@ final readonly class cpp_concrete_type implements \Scpp\Api\ConcreteType, \Scpp\
 	public function cppType(string $namespace): string
 	{
 		if (str_starts_with($this->type->cpp_type(), 'scpp::')) return '::' . $this->type->cpp_type();
-		return ($namespace === $this->root ? '' : '::' . ($this->root === '' ? '' : $this->root . '::')) . $this->type->cpp_type();
+		$name = $this->type->cpp_type();
+		if ($namespace === $this->root) return $name;
+		[$scope, $local] = Cpp_Identifier::split($name);
+		$prefix = $this->root === '' ? '' : $this->root . '::';
+		if ($scope !== '' && $namespace === $prefix . $scope) return $local;
+		return '::' . $prefix . $name;
 	}
 
 	/** @return string[] Runtime declaration dependencies; application dependencies use the existing declaration planner. */
@@ -67,7 +72,7 @@ final class Cpp_Concrete_Collections
 	private readonly string $root;
 
 	/** CONSTRUCTOR */
-	public function __construct(string $root)
+	public function __construct(string $root, private readonly bool $project = false)
 	{
 		$this->root = $root;
 	}
@@ -89,9 +94,10 @@ final class Cpp_Concrete_Collections
 	{
 		$this->request($type);
 		$name = $type->cpp_type();
-		$helper = 'destination_' . $name;
-		$key = hash('sha256', $this->root . "\0" . $name);
-		$path = 'units/' . hash('sha256', 'destination:' . $key) . '.hpp';
+		[$scope, $local] = Cpp_Identifier::split($name);
+		$helper = 'destination_' . $local;
+		$key = Cpp_Identifier::artifact_key($name);
+		$path = 'units/' . 'destination_' . $key . '.hpp';
 		if (!isset($this->operation_headers[$path])) {
 			$params = [];
 			$names = [];
@@ -102,17 +108,17 @@ final class Cpp_Concrete_Collections
 			$text = $type->destination_append_definition(['@helper@' => $helper, '@vector@' => $name,
 				'@element@' => $type->write_type()->cpp_type(), '@parameters@' => implode(', ', $params), '@inputs@' => implode(', ', $names)]);
 			$this->operation_headers[$path] = "#pragma once\n#include \"" . $key . ".hpp\"\n"
-				. Cpp_Emitter::namespace_body($this->root, $text);
+				. Cpp_Emitter::namespace_body($this->root, Cpp_Emitter::namespace_body($scope, $text));
 		}
-		return $helper . '::append(' . implode(', ', [$receiver, ...$inputs]) . ')';
+		return ($scope === '' ? '' : $scope . '::') . $helper . '::append(' . implode(', ', [$receiver, ...$inputs]) . ')';
 	}
 
 	/** Publish the concrete PHP probe only for a caller that uses this application collection. */
 	public function request_indexed_isset(application_indexed_presence_type $provider): void
 	{
 		$this->request($provider);
-		$key = hash('sha256', $this->root . "\0" . $provider->cpp_type());
-		$path = 'units/' . hash('sha256', 'php-isset:' . $key) . '.hpp';
+		$key = Cpp_Identifier::artifact_key($provider->cpp_type());
+		$path = 'units/' . 'isset_' . $key . '.hpp';
 		if (isset($this->operation_headers[$path])) return;
 		$body = \Scpp\Api\template('collections/php_hash_isset', [
 			'hash' => (new cpp_concrete_type($provider, $this->root))->cppType('scpp::php'),
@@ -125,10 +131,16 @@ final class Cpp_Concrete_Collections
 	/** Signatures may precede concrete definitions, including methods on their own element type. */
 	public function forwards(): string
 	{
-		$lines = [];
-		foreach ($this->types as $name => $_) $lines[$name] = 'class ' . $name . ";\n";
-		ksort($lines, \SORT_STRING);
-		return implode('', $lines);
+		$groups = [];
+		$names = array_keys($this->types);
+		sort($names, \SORT_STRING);
+		foreach ($names as $name) {
+			[$scope, $local] = Cpp_Identifier::split($name);
+			$groups[$scope][] = "class $local;\n";
+		}
+		$text = '';
+		foreach ($groups as $scope => $declarations) $text .= Cpp_Emitter::namespace_body($scope, implode('', $declarations));
+		return $text;
 	}
 
 	/** @return \Generator<type_definition> Existing declaration planning supplies complete element types first. */
@@ -142,8 +154,9 @@ final class Cpp_Concrete_Collections
 	{
 		$files = [];
 		foreach ($this->types as $name => $type) {
-			$key = hash('sha256', $this->root . "\0" . $name);
-			$guard = 'SCPP_CONCRETE_' . strtoupper($key);
+			[$scope, $local] = Cpp_Identifier::split($name);
+			$key = Cpp_Identifier::artifact_key($name);
+			$guard = 'SCPP_CONCRETE_' . Cpp_Emitter::qualified_path($this->root) . '_' . $key;
 			$arguments = [];
 			$includes = $type->cpp_headers();
 			$forwards = '';
@@ -152,26 +165,29 @@ final class Cpp_Concrete_Collections
 				$arguments[$parameter] = new cpp_concrete_type($argument, $this->root);
 				$includes = array_merge($includes, $argument->cpp_headers());
 			}
-			$values = ['n' => $name, 'inline' => 'inline '] + $type->recipe_arguments();
-			$body = \Scpp\Api\concreteApplication($type::concrete_recipe(), $arguments, $values, $this->root);
+			$values = ['n' => $local, 'inline' => 'inline '] + $type->recipe_arguments();
+			$body = \Scpp\Api\concreteApplication($type::concrete_recipe(), $arguments, $values, implode('::', array_filter([$this->root, $scope], 'strlen')));
 			$header = "// Concrete application collection; include after complete element declarations.\n#ifndef $guard\n#define $guard\n";
 			foreach (array_unique($includes) as $include) $header .= '#include <' . $include . ">\n";
 			if (($values['mt_segments'] ?? '') === '1') $header .= "namespace scpp::mt { struct job; }\n";
 			$recipe = $type::concrete_recipe();
-			if (\Scpp\Api\concreteRecipe($recipe)->support !== []) {
-				$support = hash('sha256', "collection-support\0" . $recipe) . '.hpp';
+			if (\Scpp\Api\concreteRecipe($recipe)->support !== [] || isset(\Scpp\Api\concreteRecipe($recipe)->application_base)) {
+				$support = 'support_' . basename($recipe) . '.hpp';
 				$files['units/' . $support] ??= "#pragma once\n" . \Scpp\Api\concreteSupport($recipe);
 				$header .= '#include "' . $support . "\"\n";
 			} else {
 				$header .= \Scpp\Api\concreteSupport($recipe);
 			}
 			foreach ($type->concrete_types() as $argument) {
+				if ($this->project && $argument instanceof record_handle_definition && $argument->payload->declaration->kind === record_kind::class_type) {
+					$header .= '#include "' . Cpp_Emitter::handle_header_name($argument->payload) . "\"\n";
+				}
 				if ($argument instanceof application_collection_type) {
-					$dependency = hash('sha256', $this->root . "\0" . $argument->cpp_type());
+					$dependency = Cpp_Identifier::artifact_key($argument->cpp_type());
 					$header .= '#include "' . $dependency . '.hpp"' . "\n";
 				}
 			}
-			$files['units/' . $key . '.hpp'] = $header . Cpp_Emitter::namespace_body($this->root, $forwards . $body) . "\n#endif\n";
+			$files['units/' . $key . '.hpp'] = $header . Cpp_Emitter::namespace_body($this->root, $forwards . Cpp_Emitter::namespace_body($scope, $body)) . "\n#endif\n";
 		}
 		return $files + $this->operation_headers;
 	}

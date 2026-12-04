@@ -93,8 +93,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $decl('joined', 'bool', "($a || $b) && $c")
 		. 'echo (int)' . $var('ok') . ', (int)' . $var('negated') . ', (int)' . $var('joined') . '; return 8;';
 	$cpp = (new Cpp_Emitter())->emit($prepare($grouping));
-	foreach (['!(var_a_0 != 0) || (var_a_0 != 0 && var_b_1 != 0)', '!(var_a_0 != 0 || var_b_1 != 0)',
-		'(var_a_0 != 0 || var_b_1 != 0) && var_c_2 != 0'] as $expression_cpp) {
+	foreach (['!(var_a != 0) || (var_a != 0 && var_b != 0)', '!(var_a != 0 || var_b != 0)',
+		'(var_a != 0 || var_b != 0) && var_c != 0'] as $expression_cpp) {
 		verify(str_contains($cpp, ' = ' . $expression_cpp . ';'), 'Incorrect logical grouping: ' . $expression_cpp);
 	}
 	$fixtures[$flavor->name . '_grouping'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('100')];

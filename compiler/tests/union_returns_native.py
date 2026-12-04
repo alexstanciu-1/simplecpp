@@ -58,7 +58,7 @@ def prove(work, flavor):
     ])
     for rev, native in [(0,'Node'),(8,'Middle'),(10,'Node')]:
         units = work/f'{flavor}-fresh-{rev}'/'units'
-        assert any('owner_'+native+' readDecl_' in p.read_text() for p in units.glob('*.cpp'))
+        assert any('owner_'+native+' readDecl_' in p.read_text() for p in units.rglob('*.cpp'))
 
 
 def static_returns(work, flavor):
@@ -111,16 +111,16 @@ def static_returns(work, flavor):
     ])
     for rev, retained in ((20,True),(22,False),(23,True)):
         units = work/f'{flavor}-fresh-{rev}'/'units'
-        emitted = ''.join(p.read_text() for p in units.glob('*.cpp'))
-        assert ('called_7_Sibling_12_RecordSyntax_read' in emitted) == retained
-        assert 'called_7_Derived_12_RecordSyntax_read' in emitted
+        emitted = ''.join(p.read_text() for p in units.rglob('*.cpp'))
+        assert ('called_Sibling_m_RecordSyntax_m_read' in emitted) == retained
+        assert 'called_Derived_m_RecordSyntax_m_read' in emitted
     for rev, owner in ((0,'Node'),(6,'Middle'),(12,'Node')):
         out = work/f'{flavor}-fresh-{rev}'
         units = json.loads((out/'manifest.json').read_text())['sources']
         provider = out/units[f'{flavor}/factory.{source_suffix(flavor)}']
         caller = out/units[f'{flavor}/main.{source_suffix(flavor)}']
         header = provider.with_suffix('.hpp')
-        signature = f'owner_{owner} method_12_RecordSyntax_read('
+        signature = f'owner_{owner} method_RecordSyntax_m_read('
         assert signature in provider.read_text() and signature in header.read_text()
         assert header.name in caller.read_text()
 

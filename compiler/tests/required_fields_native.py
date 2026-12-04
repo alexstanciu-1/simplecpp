@@ -77,7 +77,7 @@ def prove(work, flavor, quick=False):
     revisions(work, flavor, sources, [edits[i] for i in selected], unaffected_source='idle.' + source_suffix(flavor))
     for original, checked in [(0, False), (15, True), (17, False)]:
         revision = selected.index(original)
-        units = (work / f'{flavor}-fresh-{revision}' / 'units').iterdir()
+        units = (artifact for artifact in (work / f'{flavor}-fresh-{revision}' / 'units').rglob('*') if artifact.is_file())
         emitted = '\n'.join(unit.read_text() for unit in units)
         assert ('value_(owner_Node::require(' in emitted) == checked, (flavor, revision)
 

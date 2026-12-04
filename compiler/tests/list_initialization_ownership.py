@@ -44,7 +44,7 @@ def expression(fixture):
 
 def prove(out, runtime, fixtures, cxx, sanitize):
     out.mkdir(parents=True, exist_ok=True)
-    text = expression(fixtures['php-strings']).replace('var_text_0', 'source')
+    text = expression(fixtures['php-strings']).replace('var_text', 'source')
     tests = ''
     for count in (1, 3, 511, 512, 513):
         expr = expression(fixtures['php-count-' + str(count)])
@@ -142,7 +142,7 @@ int main() {
       assert(success);
     }
 '''.replace('HEAP', heap)
-    string_heap = expression(fixtures['php-string-source-129']).replace('var_text_0', 'source')
+    string_heap = expression(fixtures['php-string-source-129']).replace('var_text', 'source')
     extra += r'''
     {
       scpp::string source{"long heap-backed source bytes for throwing copies", 48};
