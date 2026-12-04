@@ -122,6 +122,24 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return $alternate === null ? "($both_values && $payloads_equal)" : "(($both_values && $payloads_equal) || $alternate)";
 	}
 
+	/** Select a single-evaluation comparison only for exact scalar peers with no conversion or competing effects. */
+	private function nullable_comparison_method(ast_binary_expression $expr): ?string
+	{
+		$comparison = $expr->peer_equality;
+		if ($this->family !== 'nullable' || $comparison?->execution !== $this->payload_type || $comparison->observation !== null
+			|| $comparison->left_conversion !== value_conversion::identity || $comparison->right_conversion !== value_conversion::identity) return null;
+		[$carrier, $peer] = $expr->left->type_def() === $this ? [$expr->left, $expr->right] : [$expr->right, $expr->left];
+		if ($peer->type_def() !== $this->payload_type) return null;
+		if ($this->payload_type === type_bool::instance())
+			return $peer instanceof ast_keyword_expression && in_array($peer->word, ['true', 'false'], true) ? 'equals_bool' : null;
+		if (!($this instanceof type_nullable_int64 || $this instanceof type_nullable_float64)) return null;
+		if ($peer instanceof ast_integer_expression || $peer instanceof ast_float_expression) return 'equals_number';
+		if ($peer instanceof ast_name_expression && $peer->local_binding() !== null
+			&& $carrier instanceof ast_field_expression && $carrier->receiver instanceof ast_name_expression
+			&& $carrier->receiver->local_binding() !== null) return 'equals_number';
+		return null;
+	}
+
 	/** Compare prepared carrier states before reading any payload. */
 	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
 		bool $bare_comparison = false): string
@@ -131,7 +149,13 @@ abstract class carrier_type_definition extends type_definition implements presen
 			return $bool->lower_cpp_binary($expr->operator, $left, $right, $bool);
 		}
 		if ($expr->peer_equality !== null) {
-			$equal = $this->lower_peer_equality($expr, $left, $right);
+			$method = $this->nullable_comparison_method($expr);
+			if ($method !== null) {
+				[$carrier, $peer] = $expr->left->type_def() === $this ? [$left, $right] : [$right, $left];
+				$equal = "($carrier).{$method}($peer)";
+			} else {
+				$equal = $this->lower_peer_equality($expr, $left, $right);
+			}
 			return $expr->operator !== $expr->peer_equality->operator ? '!' . $equal : $equal;
 		}
 		$carrier_first = $expr->left->type_def() === $this;
@@ -147,7 +171,8 @@ abstract class carrier_type_definition extends type_definition implements presen
 	/** Two local reads need no snapshots. Stage effectful pairs before inspecting either state. */
 	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
 	{
-		return ($expr->peer_equality?->observation !== null && ($expr->left instanceof ast_keyword_expression || $expr->right instanceof ast_keyword_expression))
+		return $this->nullable_comparison_method($expr) !== null
+			|| ($expr->peer_equality?->observation !== null && ($expr->left instanceof ast_keyword_expression || $expr->right instanceof ast_keyword_expression))
 			|| $expr->peer_equality === null
 			|| (!($expr->left instanceof ast_string_expression) && !($expr->right instanceof ast_string_expression)
 				&& self::stable_cpp_operand($expr->left) && self::stable_cpp_operand($expr->right));

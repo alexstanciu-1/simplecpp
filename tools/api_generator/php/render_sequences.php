@@ -632,6 +632,8 @@ function renderCarrier(array $plan, array $c): array {
     $d .= "const $p& $n::checked_ref() const { if (!storage_) { $missingRead } return storage_->content.checked_ref(); }\n";
     $d .= "$p& $n::checked_ref() { if (!storage_) { $missingWrite } return storage_->content.checked_ref(); }\n";
     if($nullable) {
+        if ($p === 'bool_t') $class .= "    bool_t equals_bool(bool_t literal) const { return has_value() && value() == literal; }\n";
+        if (in_array($p, ['int64', 'float64'], true)) $class .= "    bool_t equals_number($p peer) const { return has_value() && value() == peer; }\n";
         $class .= "    explicit $n(null_t) noexcept;\n";
         $d .= "$n::$n(null_t) noexcept {}\n";
     }

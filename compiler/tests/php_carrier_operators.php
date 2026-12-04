@@ -18,7 +18,11 @@ $b result_or_bool<bool> = true_sentinel;
 $f ?float = 3.0;
 $byte byte = 7;
 $n ?string = null;
+$absent ?float = null;
+$absent_i ?int = null;
 $empty ?bool = null;
+$yes ?bool = true;
+$no ?bool = false;
 $miss result_or_false<int> = false_sentinel;
 $false_text result_or_bool<string> = false_sentinel;
 $true_int result_or_bool<int> = true_sentinel;
@@ -32,6 +36,10 @@ foreach ([
 	'$i >= $j' => 1, '$j <=> $f' => -1, '$s <=> "a\0c"' => -1,
 	'$i === $s' => 0, '$s === $b' => 0, '$b === $true_int' => 1, '$true_int !== $b' => 0,
 	'$miss === $false_text' => 1, '$false_text === $miss' => 1, '$b === true' => 1,
+	'$empty === false' => 0, 'true !== $empty' => 1, '$no === false' => 1, 'true === $no' => 0,
+	'$i === 7' => 1, '8 !== $i' => 1, '3.0 === $f' => 1, '$f != 3.0' => 0,
+	'0.0 === $absent' => 0, '$absent_i !== 0' => 1, '$i === 7.0' => 0, '$i == 7.0' => 1,
+	'$yes === true' => 1, 'false !== $yes' => 1,
 	'$empty === $n' => 1, '$n !== $empty' => 0, '$miss === false' => 1, 'true !== $miss' => 1,
 	'!$b' => 0, '$miss && skipped()' => 0, '$b || skipped()' => 1, '($b xor $empty)' => 1,
 	'$empty ? 1 : 2' => 2, 'isset($b)' => 1, '$i ?? 9' => 7,
@@ -47,6 +55,17 @@ return 8;
 SCPP;
 $cpp = $compile($source);
 $fixtures = ['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex(implode('|', $expected) . "|a\0b!R1fallback")]];
+$numeric = <<<'SCPP'
+function number(): ?float { echo "N"; return 0.0; }
+data class Line { public ?int $position; }
+$line Line = {position:7};
+$position = 7;
+echo (int)(number() === 0.0), (int)($position === $line->position), (int)($line->position !== $position);
+return 8;
+SCPP;
+$numeric_cpp = $compile($numeric);
+if (substr_count($numeric_cpp, '.equals_number(') !== 3) throw new RuntimeException('Expected three exact numeric comparisons');
+$fixtures['numeric'] = ['cpp' => $numeric_cpp, 'stdout_hex' => bin2hex('N110')];
 // Value-only operators must reach checked extraction on missing input.
 foreach (['arithmetic' => '$m + 2', 'bitwise' => '~$m', 'ordering' => '$m < 1', 'spaceship' => '$m <=> 2.0'] as $case => $expr) {
 	$fixtures[$case] = ['cpp' => $compile('$m result_or_bool<int> = true_sentinel; return (int)(' . $expr . ');'),

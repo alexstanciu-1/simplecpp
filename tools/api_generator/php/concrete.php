@@ -57,6 +57,8 @@ function concreteTemplate(string $name, array $types, array $values, string $nam
         $values['iteration_item'] = $application ? 'scpp_escape_read_slot(position)' : $values['access'] . '::read(*this)[static_cast<std::size_t>(position)]';
     }
     $result = [];
+    $sharedVector = $application && ($recipe->application_base ?? '') === 'vector';
+    $sharedTraversal = $sharedVector && $values['limit_method'] === 'iteration_limit' && $values['next_method'] === 'iteration_next';
     foreach (object(at($recipe, 'fragments')) as $section => $fragments) {
         $result[$section] = '';
         foreach (listValue($fragments) as $fragment) {
@@ -69,6 +71,21 @@ function concreteTemplate(string $name, array $types, array $values, string $nam
                 $fragment = at($fragment, 'template');
             }
             if ($application && in_array($fragment, $recipe->inherited_fragments ?? [], true)) continue;
+            if ($sharedVector) {
+                $shared = match ($fragment) {
+                    'collections/vector_capacity_declaration' => ['capacity', 'resize', 'compact'],
+                    'collections/vector_reserve_declaration' => ['reserve'],
+                    'collections/vector_capacity_definition', 'collections/vector_reserve_definition' => [],
+                    'collections/vector_traversal_declaration' => $sharedTraversal ? ['iteration_limit', 'iteration_next'] : null,
+                    'collections/vector_iteration', 'collections/vector_output_declaration', 'collections/vector_output_iteration' =>
+                        $sharedTraversal ? [] : null,
+                    default => null,
+                };
+                if ($shared !== null) {
+                    foreach ($shared as $method) $result[$section] .= "    using application_vector::$method;\n";
+                    continue;
+                }
+            }
             if ($application && $fragment === 'core/iteration_output') continue;
             if ($application && in_array($fragment, ['collections/vector_iteration_output','collections/hash_iteration_output'], true)) {
                 $slot = $values[$recipe->application_base === 'vector' ? 'e' : 'v'];
@@ -184,6 +201,17 @@ function concreteApplicationBase(string $name): string {
     $values['declarations'] = template("collections/{$methods}_declaration", $values);
     $methods = $family . '_methods_definition';
     $values['definitions'] = template("collections/$methods", $values);
+    if ($family === 'vector') {
+        $values += ['qual' => 'const ', 'ref' => '&', 'buffer' => '::scpp::detail',
+            'next_method' => 'iteration_next', 'limit_method' => 'iteration_limit',
+            'iteration_item' => 'scpp_escape_read_slot(position)', 'shared_declarations' => ''];
+        foreach (['capacity', 'reserve', 'traversal', 'output'] as $group) {
+            $values['shared_declarations'] .= template("collections/vector_{$group}_declaration", $values);
+        }
+        foreach (['capacity_definition', 'reserve_definition', 'iteration', 'output_iteration'] as $part) {
+            $values['definitions'] .= template("collections/vector_$part", $values);
+        }
+    }
     $guard = 'SCPP_APPLICATION_' . strtoupper($family) . '_BASE';
     $output = "#ifndef SCPP_APPLICATION_ITERATION_OUTPUT\n#define SCPP_APPLICATION_ITERATION_OUTPUT\nnamespace scpp::detail {\n"
         . "template<class Slot> struct iteration_output {\n    using value_type = Slot;\n" . template('core/iteration_output') . "}\n#endif\n";

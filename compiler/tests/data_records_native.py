@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from collection_goal_native import revisions
 
 records = """
-data struct Packet {public vector<int> $data; public int $version=1;}
+data struct Packet {public vector<int> $data; public int $version=1;public ?int $count;public ?float $weight;public ?string $label;}
 data class Box {public Packet $contents;}
 data class User {
     public int $number;
@@ -30,12 +30,13 @@ $n=0;$u User = {b:bump($n),a:bump($n)};echo $u->number;
 try {$u={a:0};} catch(Exception $e) {echo $u->number;}
 $n=0;$pair Extended = {b:bump($n),a:bump($n)};echo $pair->a,$pair->b,$pair->extra;
 $envelope Envelope = {marker:{value:7}};echo $envelope->marker->value;
+echo (int)($p->count === null),(int)($p->weight === null),(int)($p->label === null);
 return 8;
 """
 
 
 def php(work, quick):
-    expected = b'818C21C21216M7'
+    expected = b'818C21C21216M7111'
     edits = [(None, None, expected),
              ('records', records.replace('$version=1', '$version=4'), expected.replace(b'818', b'848')),
              ('records', records.replace('data struct Packet', 'struct Packet'), 'keyed destination'),
@@ -55,6 +56,9 @@ def php(work, quick):
                       ('records', records.replace('int $a,int $b', 'int $first,int $b').replace('if ($a', 'if ($first').replace('=$a*', '=$first*'), 'Unknown named argument: a'),
                       ('records', None, None), ('records', records, expected)])
     revisions(work, 'php', dict(main=caller, records=records), edits)
+    emitted = next((work / 'php-out/units').rglob('main.cpp')).read_text()
+    for carrier in ('nullable_int64', 'nullable_float64', 'nullable_string'):
+        assert f'scpp::{carrier}{{}}' in emitted and f'scpp::{carrier} data_default_' not in emitted
 
 
 def other(work, flavor):

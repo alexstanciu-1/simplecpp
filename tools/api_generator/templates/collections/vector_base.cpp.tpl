@@ -2,6 +2,8 @@ template<@params@>
 class application_vector {
 protected:
     vector_storage storage_{vector_element_layout<Slot>};
+    using iteration_output = ::scpp::detail::iteration_output<Slot>;
+@shared_declarations@
 public:
     const Slot& scpp_escape_read_slot(Count index) const & {
         return *reinterpret_cast<const Slot*>(storage_.slot(static_cast<unsigned long long>(index), sizeof(Slot)));

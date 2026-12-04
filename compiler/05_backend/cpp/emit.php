@@ -1247,6 +1247,38 @@ CPP;
 		return [$text, count($this->async_steps) === $start ? [] : array_splice($this->async_steps, $start)];
 	}
 
+	/**
+	 * Construct one string snapshot. Inner scopes release a call's arguments or a
+	 * concatenation's operands before its sibling runs. Empty string construction
+	 * and moving a returned string into its destination are both nonthrowing.
+	 * @param ast_global_declaration[] $globals
+	 * @param ast_function_declaration[] $declarations
+	 * @param bool[] $headers
+	 * @param list<string> $steps
+	 */
+	private function append_string_operand(ast_expression $value, string $slot, int $depth, array &$globals,
+		array &$declarations, array &$headers, array &$steps): void
+	{
+		$inner = [];
+		if (self::string_concat($value)) {
+			$left = 'concat_left_' . $depth;
+			$right = 'concat_right_' . $depth;
+			$this->append_string_operand($value->left, $left, $depth + 1, $globals, $declarations, $headers, $inner);
+			$this->append_string_operand($value->right, $right, $depth + 1, $globals, $declarations, $headers, $inner);
+			$this->binary_operands($value, $left, $right, $headers);
+			$text = $value->execution_type()->lower_prepared_binary($value, $left, $right);
+		} else {
+			$text = $this->value($value, $globals, $declarations, $headers, statement_setup: $inner);
+			if (!$inner) {
+				$steps[] = "const auto $slot = $text;";
+				return;
+			}
+		}
+		$steps[] = $value->type_def()->cpp_type() . " {$slot}{};";
+		$inner[] = "$slot = $text;";
+		$steps[] = self::string_append_block($inner);
+	}
+
 	/** Keep staged values in the full expression's scope on success and exception. */
 	private function async_statement(string $statement): string
 	{
@@ -1767,7 +1799,15 @@ CPP;
 						: $this->value($statement->receiver, $global_references, $declarations, $required_headers);
 				}
 				$before = $this->suspensions;
-				[$value, $rhs_steps] = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+				$scoped_concat = !$this->async_body && $root === null && $statement->receiver instanceof ast_name_expression
+					&& $statement->receiver->local_binding() !== null && self::string_concat($statement->value);
+				if ($scoped_concat) {
+					$rhs_steps = [];
+					$this->append_string_operand($statement->value, 'append_text', 0, $global_references, $declarations, $required_headers, $rhs_steps);
+					$value = 'static_cast<' . $statement->value->type_def()->cpp_type() . '&&>(append_text)';
+				} else {
+					[$value, $rhs_steps] = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+				}
 				if ($root === null && $before !== $this->suspensions) {
 					$steps[] = 'auto&& write_target = ' . $receiver . ';';
 					$receiver = 'write_target';
@@ -1784,7 +1824,12 @@ CPP;
 				}
 				$append = $boxed_path ? $type->lower_cpp_path_store($receiver, $parent_keys, null, $value)
 					: $type->lower_cpp_append_value($receiver, $value) . ';';
-				$lines[] = $this->async_statement($steps === [] ? $append : '{ ' . implode(' ', $steps) . ' ' . $append . ' }');
+				if ($scoped_concat) {
+					$steps[] = $append;
+					$lines[] = "\t" . str_replace("\n", "\n\t", self::string_append_block($steps));
+				} else {
+					$lines[] = $this->async_statement($steps === [] ? $append : '{ ' . implode(' ', $steps) . ' ' . $append . ' }');
+				}
 			}
 			elseif ($statement instanceof ast_assignment_statement && $statement->operator === binary_operator::coalesce) {
 				$lines[] = $this->conditional_assignment($statement, $global_references, $declarations, $required_headers);
@@ -4147,6 +4192,12 @@ CPP;
 		foreach ($parameters as $index => $parameter) {
 			if ($parameter instanceof ast_instance_field && !isset($operands[$index])) {
 				$type = $parameter->type_def();
+				// An absent runtime carrier has no payload to construct, retain or destroy.
+				if ($parameter->initializer === null && (($type instanceof default_reset_type && $type->cpp_trivial_value())
+					|| $type instanceof type_nullable_int64 || $type instanceof type_nullable_float64 || $type instanceof type_nullable_string)) {
+					$direct_arguments[$index] = $type->cpp_type() . '{}';
+					continue;
+				}
 				$default = $parameter->initializer === null ? '{}' : $this->declaration_initialization($type, $parameter->initializer, $parameter->conversion, $required_headers);
 				$temp = 'data_default_' . $this->call_token($value->start) . '_' . $index;
 				$argument_steps[$index][] = $type->cpp_type() . " $temp = $default;";
@@ -4819,6 +4870,20 @@ CPP;
 	private static function dynamic_field_key(string $name): string
 	{
 		return 'scpp::boxed_key(scpp::string{' . Cpp_String_Literals::bytes($name) . '})';
+	}
+
+	/** Lower exact string concatenation into nested scopes at a synchronous statement boundary. */
+	private static function string_concat(ast_expression $value): bool
+	{
+		return $value instanceof ast_binary_expression && $value->operator === binary_operator::concatenate
+			&& $value->execution_type() instanceof type_string && $value->left_conversion === value_conversion::identity
+			&& $value->right_conversion === value_conversion::identity;
+	}
+
+	/** @param list<string> $statements */
+	private static function string_append_block(array $statements): string
+	{
+		return "{\n\t" . str_replace("\n", "\n\t", implode("\n", $statements)) . "\n}";
 	}
 
 	/** @param list<string> $steps @param ?list<string> $statement_setup */
