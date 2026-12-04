@@ -1,0 +1,38 @@
+// Botanical Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function botanical_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 5, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 11 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function botanical_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 9564;
+    if ($day === 1 || $day === 2) { return $base + 450; }
+    if ($request->leadDays >= 36 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 455; }
+    return $base;
+}
+
+function botanical_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 140; }
+    if ($request->channel === "wholesale") { return 225; }
+    return 140;
+}
+
+function botanical_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 6) { return 3; }
+    if ($day === 1 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function botanical_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = botanical_marina_allocation($request, $day);
+    $nightly = botanical_marina_rate($request, $day);
+    $fee = botanical_marina_service($request, $night);
+    $minimum = botanical_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

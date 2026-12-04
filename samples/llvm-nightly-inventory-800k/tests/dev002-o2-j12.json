@@ -1,0 +1,685 @@
+{
+  "host": "dev002",
+  "native_jobs": 12,
+  "optimization": "-O2",
+  "runs": [
+    [
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "llvm",
+        "edit": "cold",
+        "publish_ms": 1609.590157866478,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 1590.3528556227684,
+        "link_ms": 124.57602471113205,
+        "wall_ms": 3444.365121424198,
+        "changed_outputs": 457,
+        "prepared": 2253,
+        "emit_ms": 192.910978,
+        "prepare_ms": 379.993391,
+        "frontend_ms": 897.484568,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 457,
+        "batch_ms": 20.20695060491562,
+        "object_count": 457
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "cpp",
+        "edit": "cold",
+        "publish_ms": 1618.318811058998,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 2289,
+        "link_ms": 126,
+        "wall_ms": 4041.8482273817062,
+        "changed_outputs": 933,
+        "prepared": 2253,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "emitted": 457,
+        "batch_ms": 2.4406015872955322,
+        "object_count": 458
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "llvm",
+        "edit": "large",
+        "publish_ms": 61.37382984161377,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 44.169455766677856,
+        "link_ms": 128.62462550401688,
+        "wall_ms": 364.8202493786812,
+        "changed_outputs": 5,
+        "prepared": 30,
+        "emit_ms": 3.76292,
+        "prepare_ms": 13.407724,
+        "frontend_ms": 34.940724,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 11,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/reconciliation.phs",
+          "nightly-inventory/settlement.phs"
+        ]
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "cpp",
+        "edit": "large",
+        "publish_ms": 59.08551067113876,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 272,
+        "link_ms": 106,
+        "wall_ms": 446.5557038784027,
+        "changed_outputs": 5,
+        "prepared": 30,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "emitted": 11,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/settlement.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/reconciliation.phs"
+        ]
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "llvm",
+        "edit": "cold",
+        "publish_ms": 1584.565244615078,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 1657.2223082184792,
+        "link_ms": 123.6768290400505,
+        "wall_ms": 3506.451725959778,
+        "changed_outputs": 457,
+        "prepared": 2253,
+        "emit_ms": 190.39164,
+        "prepare_ms": 358.999822,
+        "frontend_ms": 869.434286,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 457,
+        "batch_ms": 16.76926761865616,
+        "object_count": 457
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "cpp",
+        "edit": "cold",
+        "publish_ms": 1761.9992271065712,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 2343,
+        "link_ms": 122,
+        "wall_ms": 4237.167827785015,
+        "changed_outputs": 933,
+        "prepared": null,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "batch_ms": 2.502046525478363,
+        "object_count": 458
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "llvm",
+        "edit": "large",
+        "publish_ms": 1044.1764295101166,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 45.75910419225693,
+        "link_ms": 128.56457382440567,
+        "wall_ms": 1335.7698619365692,
+        "changed_outputs": 5,
+        "prepared": 23,
+        "emit_ms": 3.537196,
+        "prepare_ms": 58.057443,
+        "frontend_ms": 885.45479,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 5,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/reconciliation.phs",
+          "nightly-inventory/settlement.phs"
+        ]
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "cpp",
+        "edit": "large",
+        "publish_ms": 1675.022430717945,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 279,
+        "link_ms": 117,
+        "wall_ms": 2082.4333280324936,
+        "changed_outputs": 5,
+        "prepared": null,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/settlement.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/reconciliation.phs"
+        ]
+      }
+    ],
+    [
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "llvm",
+        "edit": "cold",
+        "publish_ms": 1528.3463969826698,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 1630.3438693284988,
+        "link_ms": 131.88061863183975,
+        "wall_ms": 3412.941224873066,
+        "changed_outputs": 457,
+        "prepared": 2253,
+        "emit_ms": 182.810105,
+        "prepare_ms": 356.120318,
+        "frontend_ms": 848.637804,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 457,
+        "batch_ms": 16.63105934858322,
+        "object_count": 457
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "cpp",
+        "edit": "cold",
+        "publish_ms": 1665.8563241362572,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 2251,
+        "link_ms": 112,
+        "wall_ms": 4038.410469889641,
+        "changed_outputs": 933,
+        "prepared": 2253,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "emitted": 457,
+        "batch_ms": 2.449147403240204,
+        "object_count": 458
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "llvm",
+        "edit": "large",
+        "publish_ms": 63.60567361116409,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 44.22721266746521,
+        "link_ms": 133.52905958890915,
+        "wall_ms": 366.13719910383224,
+        "changed_outputs": 5,
+        "prepared": 30,
+        "emit_ms": 3.852187,
+        "prepare_ms": 14.089393,
+        "frontend_ms": 36.239039,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 11,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/reconciliation.phs",
+          "nightly-inventory/settlement.phs"
+        ]
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "cpp",
+        "edit": "large",
+        "publish_ms": 59.16755646467209,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 275,
+        "link_ms": 115,
+        "wall_ms": 458.39688181877136,
+        "changed_outputs": 5,
+        "prepared": 30,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "emitted": 11,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/settlement.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/reconciliation.phs"
+        ]
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "llvm",
+        "edit": "cold",
+        "publish_ms": 1562.1175169944763,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 1663.6970937252045,
+        "link_ms": 127.96575576066971,
+        "wall_ms": 3473.1855541467667,
+        "changed_outputs": 457,
+        "prepared": 2253,
+        "emit_ms": 185.81883,
+        "prepare_ms": 352.731749,
+        "frontend_ms": 863.794516,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 457,
+        "batch_ms": 20.17691731452942,
+        "object_count": 457
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "cpp",
+        "edit": "cold",
+        "publish_ms": 1672.9595735669136,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 2279,
+        "link_ms": 113,
+        "wall_ms": 4075.038582086563,
+        "changed_outputs": 933,
+        "prepared": null,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "batch_ms": 2.5111064314842224,
+        "object_count": 458
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "llvm",
+        "edit": "large",
+        "publish_ms": 1038.5250225663185,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 47.01942950487137,
+        "link_ms": 143.42590421438217,
+        "wall_ms": 1350.0112369656563,
+        "changed_outputs": 5,
+        "prepared": 23,
+        "emit_ms": 3.645049,
+        "prepare_ms": 49.88489,
+        "frontend_ms": 886.780077,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 5,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/reconciliation.phs",
+          "nightly-inventory/settlement.phs"
+        ]
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "cpp",
+        "edit": "large",
+        "publish_ms": 1656.5194875001907,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 286,
+        "link_ms": 117,
+        "wall_ms": 2070.0952485203743,
+        "changed_outputs": 5,
+        "prepared": null,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/settlement.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/reconciliation.phs"
+        ]
+      }
+    ],
+    [
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "llvm",
+        "edit": "cold",
+        "publish_ms": 1601.505607366562,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 1615.95369130373,
+        "link_ms": 128.2813847064972,
+        "wall_ms": 3469.2308977246284,
+        "changed_outputs": 457,
+        "prepared": 2253,
+        "emit_ms": 191.986229,
+        "prepare_ms": 364.665806,
+        "frontend_ms": 902.582733,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 457,
+        "batch_ms": 20.636215806007385,
+        "object_count": 457
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "cpp",
+        "edit": "cold",
+        "publish_ms": 1672.952838242054,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 2304,
+        "link_ms": 111,
+        "wall_ms": 4096.192732453346,
+        "changed_outputs": 933,
+        "prepared": 2253,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "emitted": 457,
+        "batch_ms": 2.8811022639274597,
+        "object_count": 458
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "llvm",
+        "edit": "large",
+        "publish_ms": 61.417512595653534,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 44.513002038002014,
+        "link_ms": 125.9598433971405,
+        "wall_ms": 358.89046639204025,
+        "changed_outputs": 5,
+        "prepared": 30,
+        "emit_ms": 3.74179,
+        "prepare_ms": 13.371647,
+        "frontend_ms": 34.827691,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 11,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/reconciliation.phs",
+          "nightly-inventory/settlement.phs"
+        ]
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "resident",
+        "backend": "cpp",
+        "edit": "large",
+        "publish_ms": 58.87428671121597,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 278,
+        "link_ms": 110,
+        "wall_ms": 457.15294778347015,
+        "changed_outputs": 5,
+        "prepared": 30,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "emitted": 11,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/settlement.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/reconciliation.phs"
+        ]
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "llvm",
+        "edit": "cold",
+        "publish_ms": 1551.6278818249702,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 1605.173721909523,
+        "link_ms": 126.63129717111588,
+        "wall_ms": 3407.0455878973007,
+        "changed_outputs": 457,
+        "prepared": 2253,
+        "emit_ms": 192.793873,
+        "prepare_ms": 361.334043,
+        "frontend_ms": 842.54443,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 457,
+        "batch_ms": 20.183086395263672,
+        "object_count": 457
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "cpp",
+        "edit": "cold",
+        "publish_ms": 1682.992361485958,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 2328,
+        "link_ms": 114,
+        "wall_ms": 4136.434346437454,
+        "changed_outputs": 933,
+        "prepared": null,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "batch_ms": 2.460092306137085,
+        "object_count": 458
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "llvm",
+        "edit": "large",
+        "publish_ms": 1019.4697007536888,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 43.622590601444244,
+        "link_ms": 127.542145550251,
+        "wall_ms": 1306.588038802147,
+        "changed_outputs": 5,
+        "prepared": 23,
+        "emit_ms": 3.550181,
+        "prepare_ms": 50.445121,
+        "frontend_ms": 865.811088,
+        "units": 457,
+        "bodies": 2253,
+        "emitted": 5,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/reconciliation.phs",
+          "nightly-inventory/settlement.phs"
+        ]
+      },
+      {
+        "source_bytes": 800169,
+        "mode": "restart",
+        "backend": "cpp",
+        "edit": "large",
+        "publish_ms": 1698.6953541636467,
+        "jobs": 12,
+        "compile_flags": [
+          "-O2"
+        ],
+        "linked": true,
+        "native_compile_ms": 275,
+        "link_ms": 116,
+        "wall_ms": 2099.8367071151733,
+        "changed_outputs": 5,
+        "prepared": null,
+        "emit_ms": null,
+        "prepare_ms": null,
+        "frontend_ms": null,
+        "object_count": 5,
+        "objects": [
+          "nightly-inventory/contract_terms.phs",
+          "nightly-inventory/pricing.phs",
+          "nightly-inventory/settlement.phs",
+          "nightly-inventory/inventory.phs",
+          "nightly-inventory/reconciliation.phs"
+        ]
+      }
+    ]
+  ],
+  "separate_resident_profile_ms": [
+    {
+      "edit": "cold",
+      "parse": 552.6414630000004,
+      "scan": 252.1203540000001,
+      "units": 457,
+      "prep": 393.859042,
+      "emit": 269.389213,
+      ".bc": 1430.9,
+      ".split.o": 1864.3,
+      ".o": 2386.1,
+      "Total Frontend": 4737.557999999997,
+      "Total Backend": 11448.113999999987,
+      "Total Optimizer": 5520.595000000007
+    },
+    {
+      "edit": "large",
+      "parse": 6.083553000000165,
+      "scan": 1.62820499999998,
+      "units": 5,
+      "prep": 13.639159,
+      "emit": 15.276681,
+      ".bc": 210.8,
+      ".split.o": 100.5,
+      ".o": 292.7,
+      "Total Frontend": 935.1930000000001,
+      "Total Backend": 225.20800000000003,
+      "Total Optimizer": 134.255
+    }
+  ]
+}

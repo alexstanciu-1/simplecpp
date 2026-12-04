@@ -1,0 +1,96 @@
+function lakeside_area(): Area {
+    $area Area;
+    $area->name = "Lakeside";
+    $area->peakSeasonSupplementCents = 854;
+    $area->shoulderSeasonSupplementCents = 455;
+    return $area;
+}
+
+function lakeside_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Lakeside Terrace";
+    $hotel->baseNightlyCents = 9408;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 258;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 73;
+    return $hotel;
+}
+
+function lakeside_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Lakeside Lodge";
+    $hotel->baseNightlyCents = 9483;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 270;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 211;
+    return $hotel;
+}
+
+function lakeside_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Lakeside Inn";
+    $hotel->baseNightlyCents = 9558;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 282;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 177;
+    return $hotel;
+}
+
+function lakeside_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Lakeside Suites";
+    $hotel->baseNightlyCents = 9633;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 294;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 146;
+    return $hotel;
+}
+
+function lakeside_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Lakeside House";
+    $hotel->baseNightlyCents = 9708;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 306;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 115;
+    return $hotel;
+}
+
+function lakeside_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Lakeside Retreat";
+    $hotel->baseNightlyCents = 9783;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 318;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 86;
+    return $hotel;
+}
+
+function lakeside_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = lakeside_area();
+    $best = consider_hotel($stay, $area, lakeside_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, lakeside_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, lakeside_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, lakeside_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, lakeside_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, lakeside_retreat_hotel(), $best);
+    return $best;
+}

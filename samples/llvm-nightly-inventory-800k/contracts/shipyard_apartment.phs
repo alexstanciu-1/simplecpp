@@ -1,0 +1,38 @@
+// Shipyard Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function shipyard_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 5, 5);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 14 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function shipyard_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 18398;
+    if ($request->nights >= 7) { return $base - 790; }
+    if ($request->leadDays >= 39 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 710; }
+    return $base;
+}
+
+function shipyard_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 100 + 950; }
+    if ($request->channel === "wholesale") { return 185; }
+    return 100;
+}
+
+function shipyard_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 12) { return 5; }
+    if ($day === 3 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function shipyard_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = shipyard_apartment_allocation($request, $day);
+    $nightly = shipyard_apartment_rate($request, $day);
+    $fee = shipyard_apartment_service($request, $night);
+    $minimum = shipyard_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

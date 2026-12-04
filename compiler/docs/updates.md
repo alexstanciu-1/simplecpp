@@ -103,3 +103,7 @@ optimizer/codegen are parts of LLVM work, and link measures command duration.
 
 PHP fixture generation and assertions took 125.38 ms across all update cases,
 including incremental edits. This is not an isolated preparation-stage timing.
+
+## LLVM Stage 4 coverage
+
+The framed LLVM emitter lowers discarded int64 updates on ordinary local variables and directly writable instance fields. It selects the prepared slot once, loads its value, adds or subtracts one and stores the result in that slot. Prefix and postfix statements have the same observable effect when their result is discarded. Indexed integer collection updates use the same arithmetic operation and retain their checked collection write-back. Stage 4 exercises local loop counters and shared inventory fields across source files. [Package reservation sample](../../samples/llvm-package-reservations-3200k/README.md)

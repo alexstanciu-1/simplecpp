@@ -1,0 +1,34 @@
+{
+    "generated": true,
+    "modules": {
+        "hotel-quotes": {
+            "airport.phs": "php",
+            "arguments.phs": "php",
+            "beach.phs": "php",
+            "booking.phs": "php",
+            "catalog.phs": "php",
+            "fees.phs": "php",
+            "garden.phs": "php",
+            "harbor.phs": "php",
+            "hill.phs": "php",
+            "hotel.phs": "php",
+            "lakeside.phs": "php",
+            "main.phs": "php",
+            "marina.phs": "php",
+            "market.phs": "php",
+            "old_town.phs": "php",
+            "orchard.phs": "php",
+            "park.phs": "php",
+            "provider_a.phs": "php",
+            "provider_b.phs": "php",
+            "provider_c.phs": "php",
+            "quayside.phs": "php",
+            "report.phs": "php",
+            "riverside.phs": "php",
+            "square.phs": "php",
+            "station.phs": "php",
+            "tariff.phs": "php",
+            "village.phs": "php"
+        }
+    }
+}

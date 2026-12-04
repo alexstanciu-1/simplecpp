@@ -1,0 +1,48 @@
+// Lookups return a detached snapshot. An unknown code has no booked value.
+function find_confirmation(BookingLedger $ledger, string $code): ?Confirmation {
+    if (!$ledger->confirmed->has($code)) { return null; }
+    $snapshot = new Confirmation();
+    $snapshot->booking = $ledger->confirmed[$code];
+    return $snapshot;
+}
+function occupancy(BookingLedger $ledger, int $night): int {
+    $occupied int = 0;
+    foreach ($ledger->confirmed as $code => $booking) {
+        if (includes_night($booking->stay, $night) === 0) { continue; }
+        $occupied = $occupied + 1;
+    }
+    return $occupied;
+}
+function report_inventory(InventoryCalendar $calendar, BookingLedger $ledger): void {
+    foreach ($calendar->remaining as $night => $free) {
+        echo $night, "=", $free, "/", occupancy($ledger, $night), " ";
+    }
+    echo "\n";
+}
+
+function decision_text(BookingDecision $result): string {
+    switch ($result->code) {
+        case DecisionCode::Confirmed: return "confirmed";
+        case DecisionCode::InvalidDates: return "invalid dates";
+        case DecisionCode::NotOffered: return "not offered";
+        case DecisionCode::SoldOut: return "sold out";
+        case DecisionCode::MinimumStay: return "minimum stay";
+    }
+    return "unknown decision";
+}
+// Return the first inconsistent night. A clean ledger has no such night.
+function first_discrepancy(InventoryCalendar $calendar, BookingLedger $ledger): int {
+    foreach ($calendar->remaining as $night => $left) {
+        $terms = $calendar->terms["$night"];
+        if ($left + occupancy($ledger, $night) !== $terms->capacity) { return $night; }
+    }
+    return -1;
+}
+function confirmation_count(BookingLedger $ledger): int {
+    $count int = 0;
+    foreach ($ledger->confirmed as $code => $booking) {
+        if ($code === "") { break; }
+        if ($booking->bookedPrice > 0) { $count = $count + 1; }
+    }
+    return $count;
+}

@@ -1,0 +1,38 @@
+// Valley Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function valley_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 5, 2, 4);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 13 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function valley_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 16071;
+    if ($request->nights >= 7) { return $base - 530; }
+    if ($request->leadDays >= 42 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 645; }
+    return $base;
+}
+
+function valley_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 150 + 950; }
+    if ($request->channel === "wholesale") { return 235; }
+    return 150;
+}
+
+function valley_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 5; }
+    if ($day === 4 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function valley_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = valley_apartment_allocation($request, $day);
+    $nightly = valley_apartment_rate($request, $day);
+    $fee = valley_apartment_service($request, $night);
+    $minimum = valley_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

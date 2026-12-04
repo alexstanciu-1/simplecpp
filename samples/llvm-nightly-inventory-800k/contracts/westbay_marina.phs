@@ -1,0 +1,38 @@
+// Westbay Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function westbay_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 5, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 13 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function westbay_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 13144;
+    if ($day === 1 || $day === 2) { return $base + 850; }
+    if ($request->leadDays >= 40 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 555; }
+    return $base;
+}
+
+function westbay_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 160; }
+    if ($request->channel === "wholesale") { return 245; }
+    return 160;
+}
+
+function westbay_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 3; }
+    if ($day === 0 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function westbay_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = westbay_marina_allocation($request, $day);
+    $nightly = westbay_marina_rate($request, $day);
+    $fee = westbay_marina_service($request, $night);
+    $minimum = westbay_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

@@ -1,0 +1,38 @@
+// Courthouse Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function courthouse_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 6, 1, 5);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 12 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function courthouse_station_rate(SalesRequest $request, int $day): int {
+    $base int = 18146;
+    if ($request->leadDays <= 3) { return $base + 250; }
+    if ($request->leadDays >= 39 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 670; }
+    return $base;
+}
+
+function courthouse_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 240 + 120; }
+    if ($request->channel === "wholesale") { return 325; }
+    return 240;
+}
+
+function courthouse_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 13) { return 3; }
+    if ($day === 2 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function courthouse_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = courthouse_station_allocation($request, $day);
+    $nightly = courthouse_station_rate($request, $day);
+    $fee = courthouse_station_service($request, $night);
+    $minimum = courthouse_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

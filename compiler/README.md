@@ -46,6 +46,10 @@ for current gaps and the proposed mixed/dynamic direction.
 See the [compact development catalog](../specs/planning/compiler_catalog.md) for the
 feature checklist mined from my-try, current bounded support and proposed next slices.
 
+## Resident LLVM quote workload
+
+The [Stage 1 sample](../samples/llvm-hotel-quotes-50k/README.md) includes the source inventory, edit matrix and reproduction commands. To subscribe to module changes after an editor save, run `php compiler/main.php llvm watch APP FACTS IR_DIRECTORY` with stdin open. Each output line identifies the process, observed revision, latest successful IR revision, modules and prepared bodies. Send `rescan` to confirm all selected source bytes and `stop` to exit. Use `llvm resident` with the same arguments and send `build` for explicitly requested builds. The native driver consumes the reported module map.
+
 ## LLVM scalar entry and string operations
 
 The single-file LLVM command accepts a prepared entry returning an integer literal directly or through one int64 local initialized with that literal, on a target with 32-bit signed native int. Use the Clang target that produced the native facts. This first module leaves target selection to the native driver.
@@ -91,6 +95,12 @@ The [int parameter example](examples/llvm/cross_file_parameter) passes `17` as L
 The `compiler_llvm_cross_file_signature` test adds a required second int while the resident caller still supplies one. Preparation diagnoses the call and preserves the published modules, objects, and executable. After the call is fixed, preparation reuses the provider body, both modules are rendered and compiled for the changed signature, and Ninja links once.
 
 The [string return example](examples/llvm/cross_file_string) echoes a heap-backed local returned by a provider. The caller passes its runtime frame. The runtime executes the provider body in a separate frame, copies the selected string into the caller frame while the local is live, and destroys the provider frame. The returned pointer stays valid through echo. Run `ctest --preset default -R '^compiler_llvm_cross_file_string$' -V` for exact output bytes and resident rebuild counts.
+
+The [by-value string parameter example](examples/llvm/cross_file_string_parameter) calls `append_suffix($original)` and echoes the original followed by the returned string. For this single-parameter ABI, the caller lends the argument to the runtime bridge for the duration of the call. The bridge copy-constructs a mutable parameter and copies the selected result into the caller frame before destroying the parameter. The `compiler_llvm_cross_file_string_parameter` test checks the exact bytes before and after a provider-only suffix edit.
+
+The [mutable string reference example](examples/llvm/cross_file_string_reference) passes the original string slot to `append_suffix(string &$text): void`. The callee appends in place and the caller echoes the changed bytes. The runtime keeps the slot owned by the caller and gives the callee a separate frame for temporaries. Run `ctest --preset default -R '^compiler_llvm_cross_file_string_reference$' -V` for the binary output and rebuild counts.
+
+The `compiler_llvm_cross_file_string_mode` test changes only `string $text` to `string &$text` on a string-returning provider. Preparation revisits the unchanged caller to check that its argument can bind to a writable reference. For this local argument, both modes pass the same slot address to the same external symbol. Both units render again, but the caller IR stays byte-identical. Only the provider object recompiles before linking.
 
 ## Persistent app-local frontend
 

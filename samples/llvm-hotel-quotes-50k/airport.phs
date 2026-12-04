@@ -1,0 +1,96 @@
+function airport_area(): Area {
+    $area Area;
+    $area->name = "Airport";
+    $area->peakSeasonSupplementCents = 769;
+    $area->shoulderSeasonSupplementCents = 355;
+    return $area;
+}
+
+function airport_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Airport Terrace";
+    $hotel->baseNightlyCents = 12789;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 213;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 166;
+    return $hotel;
+}
+
+function airport_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Airport Lodge";
+    $hotel->baseNightlyCents = 12864;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 225;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 134;
+    return $hotel;
+}
+
+function airport_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Airport Inn";
+    $hotel->baseNightlyCents = 12939;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 237;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 100;
+    return $hotel;
+}
+
+function airport_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Airport Suites";
+    $hotel->baseNightlyCents = 13014;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 249;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 69;
+    return $hotel;
+}
+
+function airport_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Airport House";
+    $hotel->baseNightlyCents = 13089;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 261;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 207;
+    return $hotel;
+}
+
+function airport_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Airport Retreat";
+    $hotel->baseNightlyCents = 13164;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 273;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 177;
+    return $hotel;
+}
+
+function airport_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = airport_area();
+    $best = consider_hotel($stay, $area, airport_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, airport_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, airport_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, airport_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, airport_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, airport_retreat_hotel(), $best);
+    return $best;
+}

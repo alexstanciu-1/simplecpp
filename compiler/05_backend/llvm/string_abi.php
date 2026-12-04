@@ -14,7 +14,28 @@ final class Llvm_String_Abi
 			$formatter = type_registry::resolve($name)?->native_string_formatter();
 			if ($formatter !== null) yield $formatter;
 		}
-		foreach (Llvm_String_Publication::KEYS as $key) {
+		foreach (array_keys(type_registry::INTEGER_OWNER_HEADERS) as $name) {
+			$payload = type_registry::resolve($name);
+			foreach (['shared', 'unique'] as $family) {
+				$owner = integer_owner_type::resolve($family, $payload);
+				foreach (['make', 'get', 'set'] as $op) yield $owner->operation($op);
+				if ($family === 'unique') yield $owner->operation('move');
+			}
+		}
+		foreach (self::indexed_collections() as $collection) {
+			foreach (['has', 'remove'] as $name) yield $collection->runtime_method($name);
+		}
+		foreach (['file_get_contents', 'file_put_contents', 'copy', 'rename', 'unlink', 'mkdir', 'rmdir', 'scandir',
+			'touch', 'file_exists', 'is_file', 'is_dir', 'is_link', 'basename', 'dirname', 'realpath', 'filesize', 'filemtime'] as $name) {
+			$binding = runtime_functions::resolve('php:func:' . $name);
+			if ($binding instanceof runtime_function) yield $binding;
+		}
+		foreach (['basename', 'copy', 'dirname', 'exists', 'get', 'is_dir', 'is_file', 'is_link', 'mkdir', 'mtime',
+			'put', 'realpath', 'remove', 'rename', 'rmdir', 'scan', 'size', 'touch'] as $name) {
+			$binding = runtime_functions::resolve('general:func:fs_' . $name);
+			if ($binding instanceof runtime_function) yield $binding;
+		}
+		foreach ([...Llvm_String_Publication::KEYS, 'general:func:cli_arguments', 'php:func:cli_argc', 'general:func:cli_argument_count'] as $key) {
 			$binding = runtime_functions::resolve($key);
 			if ($binding instanceof runtime_function) yield $binding;
 			elseif ($binding instanceof runtime_overloads) {
@@ -22,6 +43,20 @@ final class Llvm_String_Abi
 					foreach (is_array($variants) ? $variants : [$variants] as $variant) yield $variant;
 				}
 			}
+		}
+	}
+
+	/** Published collection identities supported by LLVM's concrete indexed operations. */
+	public static function indexed_collections(): \Generator
+	{
+		$int = type_int64::instance();
+		$string = type_string::instance();
+		$u32 = type_registry::resolve('uint32');
+		foreach ([['vector', $int, null], ['hash', $int, $int], ['hash', $int, $string], ['hash', $string, $int],
+			['hash', $int, $u32]] as [$family, $element, $key]) {
+			if ($family === 'hash' && $key === null) continue;
+			$type = type_registry::specialize($family, $element, $key);
+			if ($type !== null) yield $type;
 		}
 	}
 

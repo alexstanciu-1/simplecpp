@@ -1,0 +1,38 @@
+// Cathedral Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function cathedral_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 5, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 12 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function cathedral_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 9448;
+    if ($request->nights >= 7) { return $base - 410; }
+    if ($request->leadDays >= 37 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 460; }
+    return $base;
+}
+
+function cathedral_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 140 + 950; }
+    if ($request->channel === "wholesale") { return 225; }
+    return 140;
+}
+
+function cathedral_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 7) { return 5; }
+    if ($day === 2 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function cathedral_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = cathedral_apartment_allocation($request, $day);
+    $nightly = cathedral_apartment_rate($request, $day);
+    $fee = cathedral_apartment_service($request, $night);
+    $minimum = cathedral_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

@@ -1,0 +1,22 @@
+$p = new Probe();
+$p->calendar->rooms[3] = 4;
+receiver($p)->calendar->rooms[key_once($p)]--;
+if ($p->receiverReads !== 1 || $p->keyReads !== 1 || $p->calendar->rooms[3] !== 3) { return 1; }
+$note Entry;
+$note->value = "A\0B";
+$p->calendar->notes[] = $note;
+$snapshot = $p->calendar;
+$p->calendar->rooms[3]++;
+$note->value = "modified";
+$p->calendar->notes[0] = $note;
+if ($snapshot->rooms[3] !== 3 || $snapshot->notes[0]->value !== "A\0B") { return 2; }
+$items hash<Entry,string> = [];
+$items["removed"] = $note;
+$items["skip"] = $note;
+$items["first"] = $snapshot->notes[0];
+$items["stop"] = $note;
+$items->remove("removed");
+$again = $items;
+echo visit($items, 0), "/", visit($again, 1);
+if ($items->has("first") || !$again->has("appended")) { return 3; }
+return 0;

@@ -1,0 +1,38 @@
+// Square Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function square_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 11, 5, 6);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 12 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function square_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 15597;
+    if ($day < 2) { return $base + 450; }
+    if ($request->leadDays >= 41 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 640; }
+    return $base;
+}
+
+function square_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 130; }
+    if ($request->channel === "wholesale") { return 215; }
+    return 130;
+}
+
+function square_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 7) { return 4; }
+    if ($day === 3 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function square_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = square_retreat_allocation($request, $day);
+    $nightly = square_retreat_rate($request, $day);
+    $fee = square_retreat_service($request, $night);
+    $minimum = square_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

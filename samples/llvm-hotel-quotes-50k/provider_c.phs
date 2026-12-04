@@ -1,0 +1,5 @@
+// The independent supplier publishes a flat nightly rate with no membership discount.
+function quote_c(Stay $stay): int {
+    $nightly int = 8000;
+    return $nightly * $stay->nights;
+}

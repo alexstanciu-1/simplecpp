@@ -1,0 +1,38 @@
+// Station Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function station_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 7, 5, 6);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 15 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function station_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 12133;
+    if ($request->nights >= 7) { return $base - 710; }
+    if ($request->leadDays >= 36 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 535; }
+    return $base;
+}
+
+function station_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 110 + 950; }
+    if ($request->channel === "wholesale") { return 195; }
+    return 110;
+}
+
+function station_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 13) { return 5; }
+    if ($day === 3 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function station_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = station_apartment_allocation($request, $day);
+    $nightly = station_apartment_rate($request, $day);
+    $fee = station_apartment_service($request, $night);
+    $minimum = station_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

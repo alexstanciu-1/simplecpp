@@ -1,0 +1,3 @@
+function append_suffix(string &$text): void {
+    $text .= ":old";
+}

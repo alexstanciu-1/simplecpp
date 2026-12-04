@@ -1,0 +1,38 @@
+// Quayside Conference publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function quayside_conference_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 1, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays >= 21 && $request->channel === "corporate") { return $allotment + 4; }
+    if ($request->leadDays <= 13 && $day === 5) { return $allotment - 1; }
+    return $allotment;
+}
+
+function quayside_conference_rate(SalesRequest $request, int $day): int {
+    $base int = 12660;
+    if ($day >= 3 && $day <= 5) { return $base + 850; }
+    if ($request->leadDays >= 42 && $request->nights >= 5) { return $base - 230; }
+    if ($request->party > 2) { return $base + 525; }
+    return $base;
+}
+
+function quayside_conference_service(SalesRequest $request, int $night): int {
+    if ($request->nights > 3) { return 120 + 300; }
+    if ($request->channel === "wholesale") { return 205; }
+    return 120;
+}
+
+function quayside_conference_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 11) { return 5; }
+    if ($day === 1 && $request->party >= 4) { return 4; }
+    return 2;
+}
+
+function quayside_conference_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = quayside_conference_allocation($request, $day);
+    $nightly = quayside_conference_rate($request, $day);
+    $fee = quayside_conference_service($request, $night);
+    $minimum = quayside_conference_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

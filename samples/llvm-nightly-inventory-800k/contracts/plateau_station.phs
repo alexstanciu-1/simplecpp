@@ -1,0 +1,38 @@
+// Plateau Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function plateau_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 2, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 12 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function plateau_station_rate(SalesRequest $request, int $day): int {
+    $base int = 19220;
+    if ($request->leadDays <= 3) { return $base + 370; }
+    if ($request->leadDays >= 37 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 700; }
+    return $base;
+}
+
+function plateau_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 120 + 120; }
+    if ($request->channel === "wholesale") { return 205; }
+    return 120;
+}
+
+function plateau_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 10) { return 3; }
+    if ($day === 1 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function plateau_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = plateau_station_allocation($request, $day);
+    $nightly = plateau_station_rate($request, $day);
+    $fee = plateau_station_service($request, $night);
+    $minimum = plateau_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

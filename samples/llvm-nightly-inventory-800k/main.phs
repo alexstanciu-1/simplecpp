@@ -1,0 +1,39 @@
+$args = cli_arguments();
+if (count($args) > 1) {
+    $request SalesRequest;
+    $request->property = "airport_business";
+    if ($args[1] === "batch" && count($args) === 2) { return batch_contract($request, new WeeklyRate(), 200); }
+    if ($args[1] !== "quote" || count($args) !== 3) { echo "usage: batch | quote property\n"; return 2; }
+    $request->property = $args[2];
+    if (quote_contract($request, new WeeklyRate()) >= 0) { return 3; }
+    return 0;
+}
+$policy = new NightlyRate();
+$calendar = new InventoryCalendar();
+offer_night($calendar, 0, 1);
+offer_night($calendar, 1, 1);
+offer_night($calendar, 2, 1);
+offer_night($calendar, 3, 0);
+$ledger = new BookingLedger();
+echo decision_text(book_or_amend($policy, $calendar, $ledger, "R1", stay_dates(0, 2))), "\n";
+report_inventory($calendar, $ledger);
+echo decision_text(book_or_amend($policy, $calendar, $ledger, "R2", stay_dates(1, 3))), "\n";
+echo "Sunday ", $calendar->remaining[2], "\n";
+report_inventory($calendar, $ledger);
+echo decision_text(book_or_amend($policy, $calendar, $ledger, "R1", stay_dates(1, 3))), "\n";
+report_inventory($calendar, $ledger);
+echo decision_text(book_or_amend($policy, $calendar, $ledger, "R1", stay_dates(1, 4))), "\n";
+$record = find_confirmation($ledger, "R1");
+if ($record === null) { return 1; }
+$booked = $record->booking;
+echo "booked ", $booked->stay->arrival, " ", $booked->stay->departure, " ", $booked->bookedPrice, "\n";
+$terms CancellationTerms;
+print_receipt(settle_cancellation($calendar, $ledger, "R1", $terms, 2));
+print_receipt(settle_cancellation($calendar, $ledger, "R1", $terms, 2));
+foreach ($calendar->offeredNights as $night) { echo $calendar->remaining[$night], "\n"; }
+$absent = find_confirmation($ledger, "R1");
+if ($absent !== null || count($ledger->confirmed) !== 0) { return 2; }
+echo decision_text(book_or_amend($policy, $calendar, $ledger, "R3", stay_dates(4, 5))), "\n";
+$week = stay_dates(0, 7);
+echo "rates ", price_stay($policy, $week, 9500), " ", price_stay(new WeeklyRate(), $week, 9500), " ", price_stay(new PackageRate(), $week, 9500), "\n";
+return 0;

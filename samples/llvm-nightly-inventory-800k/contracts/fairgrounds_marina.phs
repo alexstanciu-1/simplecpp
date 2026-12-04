@@ -1,0 +1,38 @@
+// Fairgrounds Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function fairgrounds_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 4, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 15 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function fairgrounds_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 10280;
+    if ($day === 1 || $day === 2) { return $base + 530; }
+    if ($request->leadDays >= 40 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 475; }
+    return $base;
+}
+
+function fairgrounds_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 180; }
+    if ($request->channel === "wholesale") { return 265; }
+    return 180;
+}
+
+function fairgrounds_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 10) { return 3; }
+    if ($day === 5 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function fairgrounds_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = fairgrounds_marina_allocation($request, $day);
+    $nightly = fairgrounds_marina_rate($request, $day);
+    $fee = fairgrounds_marina_service($request, $night);
+    $minimum = fairgrounds_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

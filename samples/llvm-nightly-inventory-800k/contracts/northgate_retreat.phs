@@ -1,0 +1,38 @@
+// Northgate Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function northgate_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 9, 4, 4);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 10 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function northgate_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 10943;
+    if ($day < 2) { return $base + 550; }
+    if ($request->leadDays >= 39 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 510; }
+    return $base;
+}
+
+function northgate_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 230; }
+    if ($request->channel === "wholesale") { return 315; }
+    return 230;
+}
+
+function northgate_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 4; }
+    if ($day === 5 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function northgate_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = northgate_retreat_allocation($request, $day);
+    $nightly = northgate_retreat_rate($request, $day);
+    $fee = northgate_retreat_service($request, $night);
+    $minimum = northgate_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

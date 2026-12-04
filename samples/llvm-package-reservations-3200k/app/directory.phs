@@ -1,0 +1,44 @@
+function operator_count(): int { return 937; }
+function published_fare(int $operator, int $month, int $product): int {
+    if ($operator < 24) { return region_0_fare($operator, $month, $product); }
+    if ($operator < 48) { return region_1_fare($operator, $month, $product); }
+    if ($operator < 72) { return region_2_fare($operator, $month, $product); }
+    if ($operator < 96) { return region_3_fare($operator, $month, $product); }
+    if ($operator < 120) { return region_4_fare($operator, $month, $product); }
+    if ($operator < 144) { return region_5_fare($operator, $month, $product); }
+    if ($operator < 168) { return region_6_fare($operator, $month, $product); }
+    if ($operator < 192) { return region_7_fare($operator, $month, $product); }
+    if ($operator < 216) { return region_8_fare($operator, $month, $product); }
+    if ($operator < 240) { return region_9_fare($operator, $month, $product); }
+    if ($operator < 264) { return region_10_fare($operator, $month, $product); }
+    if ($operator < 288) { return region_11_fare($operator, $month, $product); }
+    if ($operator < 312) { return region_12_fare($operator, $month, $product); }
+    if ($operator < 336) { return region_13_fare($operator, $month, $product); }
+    if ($operator < 360) { return region_14_fare($operator, $month, $product); }
+    if ($operator < 384) { return region_15_fare($operator, $month, $product); }
+    if ($operator < 408) { return region_16_fare($operator, $month, $product); }
+    if ($operator < 432) { return region_17_fare($operator, $month, $product); }
+    if ($operator < 456) { return region_18_fare($operator, $month, $product); }
+    if ($operator < 480) { return region_19_fare($operator, $month, $product); }
+    if ($operator < 504) { return region_20_fare($operator, $month, $product); }
+    if ($operator < 528) { return region_21_fare($operator, $month, $product); }
+    if ($operator < 552) { return region_22_fare($operator, $month, $product); }
+    if ($operator < 576) { return region_23_fare($operator, $month, $product); }
+    if ($operator < 600) { return region_24_fare($operator, $month, $product); }
+    if ($operator < 624) { return region_25_fare($operator, $month, $product); }
+    if ($operator < 648) { return region_26_fare($operator, $month, $product); }
+    if ($operator < 672) { return region_27_fare($operator, $month, $product); }
+    if ($operator < 696) { return region_28_fare($operator, $month, $product); }
+    if ($operator < 720) { return region_29_fare($operator, $month, $product); }
+    if ($operator < 744) { return region_30_fare($operator, $month, $product); }
+    if ($operator < 768) { return region_31_fare($operator, $month, $product); }
+    if ($operator < 792) { return region_32_fare($operator, $month, $product); }
+    if ($operator < 816) { return region_33_fare($operator, $month, $product); }
+    if ($operator < 840) { return region_34_fare($operator, $month, $product); }
+    if ($operator < 864) { return region_35_fare($operator, $month, $product); }
+    if ($operator < 888) { return region_36_fare($operator, $month, $product); }
+    if ($operator < 912) { return region_37_fare($operator, $month, $product); }
+    if ($operator < 936) { return region_38_fare($operator, $month, $product); }
+    if ($operator < 960) { return region_39_fare($operator, $month, $product); }
+    return -1;
+}

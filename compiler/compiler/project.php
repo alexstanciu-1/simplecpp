@@ -19,7 +19,7 @@ final class Project_Compiler
 	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
 	 * @param array<string,array> $provider_sites */
 	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null,
-		array $provider_sites /** array<string,array> */ = []): compilation_session
+		array $provider_sites /** array<string,array> */ = [], bool $rescan = false, bool $confirm_recent = false): compilation_session
 	{
 		$candidate = (new Module_Loader($this->runtime))->load($path, $output_directory);
 		$candidate->entry->expressions?->restore_sites($provider_sites);
@@ -35,7 +35,7 @@ final class Project_Compiler
 				}
 			}
 		}
-		$result = (new Incremental_Frontend())->collect($candidate, $selection_changed ? null : $previous);
+		$result = (new Incremental_Frontend())->collect($candidate, $selection_changed ? null : $previous, $rescan, $confirm_recent);
 		if ($selection_changed) $previous->is_current = false;
 		return $result;
 	}

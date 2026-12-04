@@ -1,0 +1,38 @@
+// Valley Conference publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function valley_conference_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 5, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays >= 21 && $request->channel === "corporate") { return $allotment + 4; }
+    if ($request->leadDays <= 13 && $day === 5) { return $allotment - 1; }
+    return $allotment;
+}
+
+function valley_conference_rate(SalesRequest $request, int $day): int {
+    $base int = 16956;
+    if ($day >= 3 && $day <= 5) { return $base + 710; }
+    if ($request->leadDays >= 42 && $request->nights >= 5) { return $base - 230; }
+    if ($request->party > 2) { return $base + 645; }
+    return $base;
+}
+
+function valley_conference_service(SalesRequest $request, int $night): int {
+    if ($request->nights > 3) { return 180 + 300; }
+    if ($request->channel === "wholesale") { return 265; }
+    return 180;
+}
+
+function valley_conference_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 5; }
+    if ($day === 4 && $request->party >= 4) { return 4; }
+    return 2;
+}
+
+function valley_conference_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = valley_conference_allocation($request, $day);
+    $nightly = valley_conference_rate($request, $day);
+    $fee = valley_conference_service($request, $night);
+    $minimum = valley_conference_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

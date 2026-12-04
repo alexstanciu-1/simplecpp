@@ -168,3 +168,7 @@ of `/proc/self/exe`. This produces absolute strings that remain usable from
 another working directory and follow the package when it is moved as a unit.
 A custom C++ build can define `SCPP_SOURCE_ROOT_FROM_EXE` as a string literal
 for its installation layout. The default places the executable at the source root.
+
+## Resident LLVM object compilation
+
+The LLVM native driver accepts `--resident --project APP --facts FACTS` to run a PHP publisher and bounded LLVM worker pool in one build session. The default pool uses up to two thirds of the available CPUs, accounting for affinity and the cgroup v2 CPU limit. Pass `--jobs` to set the limit explicitly. Workers retain the host target machine between requests. The driver reports the logical units affected, the number of physical objects compiled, elapsed native compilation and link time, and peak concurrent compilations. The Stage 4 walkthrough includes a runnable command, partition eligibility, restart behavior and an edit-by-edit measurement. [Stage 4 resident build](../../samples/llvm-package-reservations-3200k/README.md#resident-llvm-build)

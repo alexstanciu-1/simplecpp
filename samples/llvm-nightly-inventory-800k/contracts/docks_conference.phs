@@ -1,0 +1,38 @@
+// Docks Conference publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function docks_conference_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 4, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays >= 21 && $request->channel === "corporate") { return $allotment + 4; }
+    if ($request->leadDays <= 13 && $day === 5) { return $allotment - 1; }
+    return $allotment;
+}
+
+function docks_conference_rate(SalesRequest $request, int $day): int {
+    $base int = 10512;
+    if ($day >= 3 && $day <= 5) { return $base + 610; }
+    if ($request->leadDays >= 38 && $request->nights >= 5) { return $base - 230; }
+    if ($request->party > 2) { return $base + 465; }
+    return $base;
+}
+
+function docks_conference_service(SalesRequest $request, int $night): int {
+    if ($request->nights > 3) { return 180 + 300; }
+    if ($request->channel === "wholesale") { return 265; }
+    return 180;
+}
+
+function docks_conference_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 5; }
+    if ($day === 3 && $request->party >= 4) { return 4; }
+    return 2;
+}
+
+function docks_conference_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = docks_conference_allocation($request, $day);
+    $nightly = docks_conference_rate($request, $day);
+    $fee = docks_conference_service($request, $night);
+    $minimum = docks_conference_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

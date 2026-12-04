@@ -147,6 +147,10 @@ final class source_unit
 	public change_status $status = change_status::none;
 	/** Filesystem timestamp in seconds. */
 	public int $mtime /** int64 */ = 0;
+	/** Resident filesystem identity and whether a second-resolution change time still needs byte confirmation. */
+	public int $inode = 0;
+	public int $ctime = 0;
+	public bool $confirm_content = false;
 	/** File size in bytes. */
 	public int $size /** uint64 */ = 0;
 	/**

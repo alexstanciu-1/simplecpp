@@ -1,0 +1,38 @@
+// Grove Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function grove_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 1, 5);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 14 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function grove_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 14102;
+    if ($request->nights >= 7) { return $base - 310; }
+    if ($request->leadDays >= 39 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 590; }
+    return $base;
+}
+
+function grove_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 220 + 950; }
+    if ($request->channel === "wholesale") { return 305; }
+    return 220;
+}
+
+function grove_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 6) { return 5; }
+    if ($day === 0 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function grove_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = grove_apartment_allocation($request, $day);
+    $nightly = grove_apartment_rate($request, $day);
+    $fee = grove_apartment_service($request, $night);
+    $minimum = grove_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

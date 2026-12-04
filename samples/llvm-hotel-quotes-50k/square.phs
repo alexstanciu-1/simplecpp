@@ -1,0 +1,96 @@
+function square_area(): Area {
+    $area Area;
+    $area->name = "Square";
+    $area->peakSeasonSupplementCents = 837;
+    $area->shoulderSeasonSupplementCents = 435;
+    return $area;
+}
+
+function square_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Square Terrace";
+    $hotel->baseNightlyCents = 9281;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 249;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 203;
+    return $hotel;
+}
+
+function square_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Square Lodge";
+    $hotel->baseNightlyCents = 9356;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 261;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 169;
+    return $hotel;
+}
+
+function square_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Square Inn";
+    $hotel->baseNightlyCents = 9431;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 273;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 133;
+    return $hotel;
+}
+
+function square_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Square Suites";
+    $hotel->baseNightlyCents = 9506;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 285;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 100;
+    return $hotel;
+}
+
+function square_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Square House";
+    $hotel->baseNightlyCents = 9581;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 297;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 67;
+    return $hotel;
+}
+
+function square_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Square Retreat";
+    $hotel->baseNightlyCents = 9656;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 309;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 206;
+    return $hotel;
+}
+
+function square_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = square_area();
+    $best = consider_hotel($stay, $area, square_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, square_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, square_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, square_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, square_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, square_retreat_hotel(), $best);
+    return $best;
+}

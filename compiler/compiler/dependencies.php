@@ -79,6 +79,18 @@ final class Dependency_Watches
 	}
 
 	/** METHODS */
+	/** Persist logical symbol subscriptions, including watches on names that currently have no declaration. */
+	public function source_dependencies(scope $scope): array
+	{
+		$result = [];
+		foreach ($scope->entries() as $key => $entry) {
+			if (!$this->observers->offsetExists($entry)) continue;
+			foreach ($this->observers[$entry] as $source => $watchers) $result[$source][] = $key;
+		}
+		foreach ($result as &$keys) sort($keys, SORT_STRING);
+		return $result;
+	}
+
 	/** Register the caller's demand without inspecting or preparing foreign syntax. */
 	public function static_call(ast_function_body $caller, symbol_entry $method, symbol_entry $called): called_method_instance
 	{

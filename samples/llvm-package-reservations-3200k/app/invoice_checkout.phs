@@ -1,0 +1,14 @@
+function invoice_checkout(): int {
+    $desk = new PackageDesk();
+    $desk->seats = 1;
+    $desk->rooms = 1;
+    if (reserve_package($desk, "R1", package_quote(0, 1, 0, 2)) <= 0) { return 1; }
+    $invoice = invoice_from_booking($desk, "R1");
+    $change InvoiceQuantityChange;
+    $change->expected = 1;
+    $change->replacement = 2;
+    echo "applied ", apply_quantity_change($invoice, $change), " stale ", apply_quantity_change($invoice, $change), "\n";
+    print_invoice($invoice);
+    echo "booking refund ", cancel_package($desk, "R1"), "\n";
+    return 0;
+}

@@ -65,11 +65,16 @@ final class Compiler_Cli
 			fwrite(\STDERR, self::usage());
 			return 2;
 		}
+		if ($command === 'llvm' && in_array($arguments[2], ['resident', 'watch'], true)) {
+			require_once __DIR__ . '/llvm.php';
+			try { return Llvm_Host::run($arguments[2], $arguments[3], $arguments[4], $arguments[5]); }
+			catch (\RuntimeException $error) { fwrite(STDERR, $error->getMessage() . "\n"); return 1; }
+		}
 		if ($command === 'llvm' && $arguments[2] === 'project') {
 			try {
 				$output = $arguments[5];
 				if (!str_ends_with($output, '.ll')) {
-					$project = new Llvm_Project($arguments[3], Native_Target::load($arguments[4]), $output);
+					$project = new Llvm_Project($arguments[3], Native_Target::load($arguments[4]), $output, $arguments[4]);
 					fwrite(\STDOUT, json_encode($project->run(), \JSON_THROW_ON_ERROR) . "\n");
 					return 0;
 				}
@@ -143,6 +148,7 @@ final class Compiler_Cli
 			. "       php main.php frontend <app-dir> [status|stop]\n"
 			. "       php main.php prepare <flavor> <file> <native-facts.json>\n"
 			. "       php main.php cpp <flavor> <file> <native-facts.json> <output.cpp>\n"
+			. "       php main.php llvm <resident|watch> <module> <native-facts.json> <module-dir>\n"
 			. "       php main.php llvm project <module> <native-facts.json> <module-dir|output.ll>\n"
 			. "       php main.php llvm <flavor> <file> <native-facts.json> <output.ll>\n"
 			. "       php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--optimize-function=NAME ...]\n"

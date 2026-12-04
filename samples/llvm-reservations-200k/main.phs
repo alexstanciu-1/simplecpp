@@ -1,0 +1,51 @@
+$args = cli_arguments();
+$supplier string = "harbor";
+$roomCode string = "harbor-double";
+$commands vector<string> = ["quote", "book", "book", "change", "cancel", "book"];
+if (count($args) > 1) {
+    if (count($args) < 4) { echo "usage: reservations supplier room command...\n"; return 2; }
+    $supplier = $args[1];
+    $roomCode = $args[2];
+    $commands = [];
+    $i int = 3;
+    while ($i < count($args)) { $commands[] = $args[$i]; $i = $i + 1; }
+}
+$rooms = available_rooms($supplier);
+$stay Stay;
+$stay->nights = 2;
+$stay->roomCode = $roomCode;
+$quote = book_room($rooms, $stay);
+if ($quote->stay->roomCode === "") { echo "unknown room\n"; return 2; }
+$inventory = new Inventory();
+$inventory->remaining = opening_stock($rooms, $roomCode);
+$desk = new RefundDesk();
+$book hash<Reservation,string> = [];
+$serial int = 0;
+$active string = "";
+foreach ($commands as $command) {
+    if ($command === "quote") {
+        echo "quote ", invoice_total($quote), "\n";
+    } else if ($command === "invoice") {
+        foreach (invoice_lines($quote->price) as $line) { echo $line->description, " ", $line->amount, "\n"; }
+    } else if ($command === "book") {
+        if ($inventory->reserve() === 0) { echo "sold out\n"; continue; }
+        $serial = $serial + 1;
+        $active = "R$serial";
+        $book = register_booking($book, $active, $quote);
+        echo "booked ", $active, "\n";
+    } else if ($command === "change") {
+        if ($active === "") { echo "no active reservation\n"; continue; }
+        $original = $book[$active];
+        $amended = $original->stay;
+        $amended->nights = $amended->nights + 1;
+        $changed = book_room($rooms, $amended);
+        $book[$active] = $changed;
+        echo "changed ", invoice_total($changed), "\n";
+    } else if ($command === "cancel") {
+        if ($active === "") { echo "no active reservation\n"; continue; }
+        echo "refund ", cancel_booking($book, $active, $inventory, $desk), "\n";
+        $active = "";
+    } else { echo "unknown command\n"; return 2; }
+}
+echo "available ", $inventory->remaining, "\n";
+return 0;

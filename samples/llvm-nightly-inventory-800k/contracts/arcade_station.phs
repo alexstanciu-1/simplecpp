@@ -1,0 +1,38 @@
+// Arcade Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function arcade_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 4, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 14 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function arcade_station_rate(SalesRequest $request, int $day): int {
+    $base int = 14208;
+    if ($request->leadDays <= 3) { return $base + 430; }
+    if ($request->leadDays >= 41 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 560; }
+    return $base;
+}
+
+function arcade_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 200 + 120; }
+    if ($request->channel === "wholesale") { return 285; }
+    return 200;
+}
+
+function arcade_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 9) { return 3; }
+    if ($day === 1 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function arcade_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = arcade_station_allocation($request, $day);
+    $nightly = arcade_station_rate($request, $day);
+    $fee = arcade_station_service($request, $night);
+    $minimum = arcade_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

@@ -114,9 +114,30 @@ The table inventories the proposed source subset. Introduce each row when its pr
 
 For increment 2, the presence of a user argument is sufficient. Reading its text through the existing PHP argument API would introduce an owned collection. If named options become necessary, inventory the source operation and its lifetime contract first. Literal echo can use a pointer and a byte count; integer echo can reuse the runtime formatter. Preserve write failures and ordered effects. The class increment requires compiler-private object representation, lifetime and dispatch even with this small external I/O surface. Prove these with local aliases and cross-file calls before scaling the class workload. [Executable arguments](../runtime_api_summary.md) · [Echo](../../compiler/docs/output_slice.md) · [Class representation](../../compiler/docs/classes.md) · [Virtual methods](../../compiler/docs/virtual_methods.md)
 
-For each increment, compile through normal preparation, verify emitted LLVM modules, link, and run. Keep one coordinator resident for an unchanged build, an affecting edit, and failure/repair. Record prepared bodies, rendered modules, compiled objects, links and exact observable output. Compare the repaired result with a fresh LLVM build. A small equivalent C++ fixture can resolve a semantic question cheaply. The 5 MB target requires a successful native LLVM build and run.
+For each increment, compile through normal preparation, verify emitted LLVM modules, link, and run. Keep one coordinator resident for an unchanged build, an affecting edit, and failure/repair. Record prepared bodies, rendered modules, compiled objects, links and exact observable output. Compare the repaired result with a fresh LLVM build. A small equivalent C++ fixture can resolve a semantic question cheaply.
 
-Scale only after the small graph passes. Suggested checkpoints are roughly 50 kB, 500 kB and 5,000,000 bytes of manifest-selected Simple C++ source including comments. Report bytes, comment bytes, files and dependency fan-out. Grow executable offer/rule bodies across multiple providers and keep their results reachable from the entry. Run full-size builds, edit matrices and sustained measurements on dev002. These are proposed gates; no LLVM workload has passed them yet.
+### Five sample projects
+
+Use decimal sizes for planning. Count the bytes of manifest-selected Simple C++ source, including comments. Report the actual byte count, comment bytes, source units and dependency fan-out for each project. Generated LLVM IR, objects, manifests and build scripts are separate artifacts.
+
+| Stage | Project | Source target |
+| --- | --- | ---: |
+| 1 | Sample project 1 | 50 KB (50,000 bytes) |
+| 2 | Sample project 2 | 200 KB (200,000 bytes) |
+| 3 | Sample project 3 | 800 KB (800,000 bytes) |
+| 4 | Sample project 4 | 3.2 MB (3,200,000 bytes) |
+| 5 | Sample project 5 | 12.8 MB (12,800,000 bytes) |
+
+### Stage 1 proposal and checklist
+
+The [Stage 1 backlog](llvm_stage_1_backlog.md) gives the implementation order, feature probes, runnable quote oracle and resident edit matrix for the 50 KB project.
+
+1. **Observable program.** Build a PHP-flavor hotel quote CLI. Each provider publishes a quote in integer cents. A run with no user arguments prints the standard quotes in a fixed order. With one user argument it prints the discounted quotes. Use hand-calculated expected bytes and exit status for a small catalog before growing it.
+2. **Dependency graph.** Start with `main → provider A → shared tariff`, `main → provider B → shared tariff`, and `main → independent provider C`. For example, start A at 12,000 cents, B at 9,000 and C at 8,000. A shared 500-cent discount produces 11,500, 8,500 and 8,000. Editing it to 600 changes exactly two prices. A change to the shared function body should require one new object and one link. Its two direct callers are observable consumers for a later signature edit.
+3. **Stage 1 scope.** Use functions, variables and typed constants. The initial fixture uses free functions. The expanded booking sample adds property-only classes and structs and reads and publishes filesystem batches. Include shared and unique ownership, weak observation, vectors, and hashes with string, uint32 and int64 keys. The key list constrains keys only. Use braced if/elseif/else and while loops in the quote calculation. Use a named tariff constant from two provider units so its value edit can be compared with the shared function body edit.
+4. **Capabilities to prove before scaling.** Start with a three-file function call. Add checked price arithmetic, comparisons, short-circuit predicates, early return, and loop continue/break. Traverse offer IDs in vector order, probe the hash before a checked read, and distinguish a missing tariff from a valid zero discount. Exercise by-value and by-reference collection arguments in a small fixture. Select a concrete ownership payload that can be used without declaring an application class. Prove unique transfer, shared alias lifetime, successful weak lock and expiration after the last strong owner leaves scope. Check source admission, C++ behavior and LLVM behavior for that payload and for uint32 hash keys. General source-level unique ownership and uint32 hash keys need explicit design/publication work where the existing contracts do not admit them. [Ownership contract](../ownership_slice.md) · [Hash keys](../../compiler/docs/hash_keys.md)
+5. **Grow real code to 50 KB.** Add provider families, offer-specific price functions and distinct rule bodies, keeping each reachable from the entry. Preserve one independent family and at least one shared rule with known direct callers. Keep an inventory of source keys and dependency edges so the test can identify the exact unaffected objects.
+6. **Acceptance.** In one resident session, record cold build, no-op, leaf body edit, shared body edit, whitespace edit, and an incompatible shared signature followed by repair. Record bodies prepared/reused, IR modules rendered/changed, objects compiled and links. Verify exact output after each successful revision. Check the last executable on failure and compare repaired IR and behavior to a fresh build. Record cold and warm timings separately. Use local checks for the small examples and dev002 for the full edit matrix and sustained measurements.
 
 ## First acceptance run
 

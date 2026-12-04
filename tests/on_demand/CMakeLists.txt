@@ -1,4 +1,10 @@
 # Register exhaustive proofs only in builds that explicitly request them.
+if(TARGET scpp_filesystem AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT ownership_error)
+  add_test(NAME compiler_llvm_hotel_incremental_full COMMAND ${Python3_EXECUTABLE} -B
+    ${PROJECT_SOURCE_DIR}/samples/llvm-hotel-quotes-50k/tests/incremental.py
+    --build ${CMAKE_BINARY_DIR} --php ${PHP_EXECUTABLE} --clang ${CMAKE_CXX_COMPILER})
+  set_tests_properties(compiler_llvm_hotel_incremental_full PROPERTIES LABELS on_demand ENVIRONMENT "XDEBUG_MODE=off" TIMEOUT 600)
+endif()
 foreach(mode IN ITEMS disk resident)
   set(provider_args)
   if(mode STREQUAL "resident")

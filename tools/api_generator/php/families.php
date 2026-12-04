@@ -873,7 +873,7 @@ function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void 
     literals($m, ['source_type' => 'hash', 'binding' => 'ordered_typed_swiss', 'construction' => 'empty', 'count_type' => 'int64', 'key_policy' => 'strict', 'read' => 'value_copy', 'optional_lookup' => 'nullable', 'append' => 'max_live_nonnegative_plus_one']);
     $keys = names(at($m, 'key_types'), 'Duplicate hash key type');
     $values = names(at($m, 'value_types'), 'Duplicate hash value type');
-    requireThat($keys === ['int64', 'string'] && !array_diff($values, ['uint8', 'int64', 'string', 'vector_string']), 'Unsupported hash type policy');
+    requireThat(!array_diff($keys, ['uint32', 'int64', 'string']) && !array_diff(['int64', 'string'], $keys) && !array_diff($values, ['uint8', 'int64', 'string', 'vector_string']), 'Unsupported hash type policy');
     $initialization = $m->initialization ?? null;
     $callables = [];
     if ($initialization !== null) {
@@ -1035,7 +1035,7 @@ function prepareOwnership(mixed $metadata, mixed $publication, array $facts, arr
     if($m === null) {
         return;
     }
-    fields($m, ['binding', 'families', 'default', 'construction', 'access', 'empty_access', 'weak_access', 'payload', 'value', 'const_pointee']);
+    fields($m, ['binding', 'families', 'default', 'construction', 'access', 'empty_access', 'weak_access', 'payload', 'integer_payloads', 'value', 'const_pointee']);
     literals($m, ['binding' => 'std_smart_pointer_inline', 'default' => 'empty', 'construction' => 'explicit_factory', 'access' => 'checked_borrow', 'empty_access' => 'throw_runtime_error', 'weak_access' => 'explicit_lock', 'payload' => 'registered_record']);
     requireThat(names(at($m, 'families'), 'Ownership: duplicate family') === ['shared', 'unique', 'weak'], 'Ownership: unsupported families');
     if(property_exists($m, 'value')) {
@@ -1049,7 +1049,7 @@ function prepareOwnership(mixed $metadata, mixed $publication, array $facts, arr
         return;
     }
     $p = $publication->ownership;
-    fields($p, ['header', 'records']);
+    fields($p, ['header', 'records', 'integer_payloads']);
     $header = headerPath(at($p, 'header'), true);
     checkHeader($plan, $header);
     requireThat(hasValue($plan, 'bool_t'), 'Ownership: bool_t must be published');
@@ -1063,7 +1063,7 @@ function prepareOwnership(mixed $metadata, mixed $publication, array $facts, arr
     }
     if (isset($plan['json'])) $used[] = 'json';
     $records = [];
-    foreach(listValue(at($p, 'records')) as $r) {
+    foreach(listValue($p->records ?? []) as $r) {
         fields($r, ['name', 'header', 'constructors', 'families', 'const_families']);
         $name = textValue(at($r, 'name'));
         requireThat(recordIdentifier($name) && !in_array($name, $used, true), 'Ownership: invalid or conflicting record name');
@@ -1142,6 +1142,22 @@ function prepareOwnership(mixed $metadata, mixed $publication, array $facts, arr
         }
         unset($f);
         $records[] = ['name' => $name, 'header' => $rh, 'constructors' => $constructors, 'families' => $families];
+    }
+    if (isset($p->integer_payloads)) {
+        requireThat(($m->integer_payloads ?? null) === 'published_integer_widths' && $p->integer_payloads === 'published', 'Ownership: expected published integer payloads');
+        foreach ($plan['types'] as $type) {
+            $name = $type['name'];
+            $families = [];
+            foreach (['shared', 'unique', 'weak'] as $family) {
+                $identity = $family . '_' . $name;
+                requireThat(!in_array($identity, $used, true), 'Ownership: conflicting integer specialization');
+                $used[] = $identity;
+                $families[] = ['name' => $identity, 'family' => $family, 'pointee' => 'mutable',
+                    'qualification_constructors' => [], 'default' => 'empty', 'move' => 'transfer_source_empty',
+                    'copy' => $family === 'unique' ? 'deleted' : 'retain_identity'] + $facts['ownership'][$family];
+            }
+            $records[] = ['name' => $name, 'integer' => true, 'constructors' => [[$name]], 'families' => $families];
+        }
     }
     requireThat($records !== [], 'Ownership: empty record publication');
     usort($records, fn(array $a, array $b):int => strcmp($a['name'], $b['name']));

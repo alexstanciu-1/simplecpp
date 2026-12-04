@@ -796,6 +796,7 @@
     "empty_access": "throw_runtime_error",
     "weak_access": "explicit_lock",
     "payload": "registered_record",
+    "integer_payloads": "published_integer_widths",
     "value": {
       "binding": "inline_record",
       "construction": "explicit",
@@ -826,6 +827,7 @@
     "binding": "ordered_typed_swiss",
     "construction": "empty",
     "key_types": [
+      "uint32",
       "int64",
       "string"
     ],
@@ -837,6 +839,11 @@
     ],
     "count_type": "int64",
     "key_contracts": {
+      "uint32": {
+        "hash": "::scpp::detail::hash_integer(@key@)",
+        "equal": "@left@ == @right@",
+        "nonthrowing": true
+      },
       "int64": {
         "hash": "::scpp::detail::hash_integer(@key@)",
         "equal": "@left@ == @right@",

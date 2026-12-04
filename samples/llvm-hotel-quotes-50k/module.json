@@ -1,0 +1,42 @@
+{
+  "name": "hotel-quotes",
+  "general_api": true,
+  "entry": "main.phs",
+  "dependencies": {
+    "runtime": {
+      "modules": [
+        "numeric",
+        "filesystem"
+      ]
+    }
+  },
+  "sources": {
+    "airport.phs": "php",
+    "beach.phs": "php",
+    "catalog.phs": "php",
+    "fees.phs": "php",
+    "garden.phs": "php",
+    "harbor.phs": "php",
+    "hill.phs": "php",
+    "lakeside.phs": "php",
+    "main.phs": "php",
+    "marina.phs": "php",
+    "market.phs": "php",
+    "old_town.phs": "php",
+    "orchard.phs": "php",
+    "park.phs": "php",
+    "provider_a.phs": "php",
+    "provider_b.phs": "php",
+    "provider_c.phs": "php",
+    "quayside.phs": "php",
+    "riverside.phs": "php",
+    "square.phs": "php",
+    "station.phs": "php",
+    "tariff.phs": "php",
+    "village.phs": "php",
+    "booking.phs": "php",
+    "report.phs": "php",
+    "arguments.phs": "php",
+    "hotel.phs": "php"
+  }
+}

@@ -1,0 +1,38 @@
+// Bridge Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function bridge_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 9, 5, 4);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 15 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function bridge_station_rate(SalesRequest $request, int $day): int {
+    $base int = 14387;
+    if ($request->leadDays <= 3) { return $base + 450; }
+    if ($request->leadDays >= 42 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 565; }
+    return $base;
+}
+
+function bridge_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 210 + 120; }
+    if ($request->channel === "wholesale") { return 295; }
+    return 210;
+}
+
+function bridge_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 10) { return 3; }
+    if ($day === 2 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function bridge_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = bridge_station_allocation($request, $day);
+    $nightly = bridge_station_rate($request, $day);
+    $fee = bridge_station_service($request, $night);
+    $minimum = bridge_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

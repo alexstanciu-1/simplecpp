@@ -1,0 +1,18 @@
+function reserve_package(PackageDesk $desk, string $code, PackageQuote $quote): int {
+    if ($desk->confirmed->has($code)) { return -1; }
+    if ($quote->rail < 0 || $desk->seats <= 0 || $desk->rooms <= 0) { return 0; }
+    $sold SoldPackage;
+    $sold->quote = $quote;
+    $desk->confirmed[$code] = $sold;
+    $desk->seats--;
+    $desk->rooms--;
+    return booked_total($quote);
+}
+function cancel_package(PackageDesk $desk, string $code): int {
+    if (!$desk->confirmed->has($code)) { return 0; }
+    $sold = $desk->confirmed[$code];
+    $desk->confirmed->remove($code);
+    $desk->rooms++;
+    $desk->seats++;
+    return booked_total($sold->quote);
+}

@@ -1,0 +1,38 @@
+// Quay Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function quay_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 4, 5);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 12 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function quay_station_rate(SalesRequest $request, int $day): int {
+    $base int = 15998;
+    if ($request->leadDays <= 3) { return $base + 630; }
+    if ($request->leadDays >= 35 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 610; }
+    return $base;
+}
+
+function quay_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 120 + 120; }
+    if ($request->channel === "wholesale") { return 205; }
+    return 120;
+}
+
+function quay_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 10) { return 3; }
+    if ($day === 4 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function quay_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = quay_station_allocation($request, $day);
+    $nightly = quay_station_rate($request, $day);
+    $fee = quay_station_service($request, $night);
+    $minimum = quay_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

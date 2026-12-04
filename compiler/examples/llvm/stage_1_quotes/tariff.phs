@@ -1,0 +1,9 @@
+function discounted(int $cents, int $argc): int {
+    if ($argc > 1) {
+        // A discount cannot reduce a nightly quote below zero.
+        $discount int = 500;
+        if ($cents <= $discount) { return 0; }
+        return $cents - $discount;
+    }
+    return $cents;
+}

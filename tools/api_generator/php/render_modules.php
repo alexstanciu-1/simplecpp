@@ -160,7 +160,8 @@ function renderOwnership(array $plan, array &$files): void {
     $d = "// Generated ownership definitions.\n" . includeHeader($o['header']) . includeHeader('ownership_semantics.hpp') . "namespace scpp {\n";
     foreach($o['records'] as $r) {
         $record = $r['name'];
-        $d .= "static_assert(std::is_class_v<$record> && std::is_nothrow_destructible_v<$record>);\n";
+        $requirement = isset($r['integer']) ? 'is_integral_v' : 'is_class_v';
+        $d .= "static_assert(std::{$requirement}<$record> && std::is_nothrow_destructible_v<$record>);\n";
         foreach($r['families'] as $s) {
             $h .= "class {$s['name']};\n";
         }
@@ -210,6 +211,14 @@ function renderOwnership(array $plan, array &$files): void {
             else {
                 $h .= "    bool_t has_value() const noexcept;\n    explicit operator bool() const noexcept;\n    $t& operator*() const;\n    $t* operator->() const;\n";
                 $d .= template('ownership/owner_access_definition', $vars);
+                if (isset($r['integer'])) {
+                    $h .= "    $t get() const;\n    void set($t value);\n";
+                    $d .= "$t $n::get() const { return **this; }\nvoid $n::set($t value) { **this = value; }\n";
+                    if ($family === 'unique') {
+                        $h .= "    static $n take($n& owner) noexcept;\n";
+                        $d .= "$n $n::take($n& owner) noexcept { return std::move(owner); }\n";
+                    }
+                }
                 foreach($r['constructors'] as $args) {
                     $params = constructorArguments($args, false);
                     $values = constructorArguments($args, true);

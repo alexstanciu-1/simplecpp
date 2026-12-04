@@ -1,0 +1,38 @@
+// Highlands Heritage publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function highlands_heritage_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 7, 2, 6);
+    if ($allotment === 0) { return 0; }
+    if ($day === 4 && $request->party > 2) { return 0; }
+    if ($request->leadDays <= 11 && $day === 4) { return $allotment - 1; }
+    return $allotment;
+}
+
+function highlands_heritage_rate(SalesRequest $request, int $day): int {
+    $base int = 10933;
+    if ($day === 5 || $day === 6) { return $base - 630; }
+    if ($request->leadDays >= 42 && $request->nights >= 4) { return $base - 220; }
+    if ($request->party > 2) { return $base + 485; }
+    return $base;
+}
+
+function highlands_heritage_service(SalesRequest $request, int $night): int {
+    if ($request->channel === "direct") { return 0; }
+    if ($request->channel === "wholesale") { return 295; }
+    return 210;
+}
+
+function highlands_heritage_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 12) { return 4; }
+    if ($day === 0 && $request->party >= 3) { return 3; }
+    return 1;
+}
+
+function highlands_heritage_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = highlands_heritage_allocation($request, $day);
+    $nightly = highlands_heritage_rate($request, $day);
+    $fee = highlands_heritage_service($request, $night);
+    $minimum = highlands_heritage_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

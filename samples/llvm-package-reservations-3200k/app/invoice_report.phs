@@ -1,0 +1,12 @@
+function invoice_amount(PackageInvoiceItem $item): int {
+    return $item->quantity * $item->unitPrice;
+}
+function print_invoice(PackageInvoice $invoice): void {
+    echo "invoice ", $invoice->confirmation, "\n";
+    $total int = 0;
+    foreach ($invoice->items as $item) {
+        echo $item->description, " x", $item->quantity, " ", invoice_amount($item), "\n";
+        $total = $total + invoice_amount($item);
+    }
+    echo "total ", $total, "\n";
+}

@@ -1,0 +1,34 @@
+$original Reservation;
+$extended = extend_stay($original);
+if ($original->stay->nights !== 1 || $extended->stay->nights !== 3) { return 1; }
+$extended->stay = $original->stay;
+$extended->stay->roomCode = "Double";
+$terms Terms;
+if ($terms->policy !== Policy::Deposit || refund($terms) !== 40) { return 2; }
+$terms->policy = Policy::Flexible;
+if (refund($terms) !== 100) { return 3; }
+$items vector<Reservation> = [$original];
+$updated = revise_manifest($items);
+$copy = $updated[0];
+$copy->stay->nights = 7;
+if ($items[0]->stay->nights !== 1 || $updated[0]->stay->nights !== 6) { return 4; }
+$items[] = $updated[0];
+if (find_booking($items) !== 6) { return 5; }
+$items[1] = $copy;
+if (find_booking($items) !== 0) { return 6; }
+$book hash<Reservation,string> = [];
+$book["R"] = $original;
+$ledger = record_confirmation($book, $copy);
+$detached = $ledger["R\0A"];
+$detached->stay->nights = 9;
+if (count($book) !== 1 || count($ledger) !== 2 || $ledger["R\0A"]->stay->nights !== 7) { return 7; }
+$ledger["R\0A"] = $detached;
+if ($ledger["R\0A"]->stay->nights !== 9 || $ledger["R"]->stay->nights !== 1) { return 8; }
+$args = cli_arguments();
+if (count($args) === 2) {
+    if ($args[1] === "missing-key") { echo $ledger["R\0B"]->stay->nights; }
+    if ($args[1] === "invalid-index") { echo $items[2]->stay->nights; }
+    return 10;
+}
+echo $original->stay->roomCode, "/", $extended->stay->roomCode;
+return 0;

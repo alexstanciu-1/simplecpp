@@ -1,0 +1,38 @@
+// Hilltop Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function hilltop_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 2, 5);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 13 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function hilltop_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 16850;
+    if ($day < 2) { return $base + 590; }
+    if ($request->leadDays >= 40 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 675; }
+    return $base;
+}
+
+function hilltop_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 200; }
+    if ($request->channel === "wholesale") { return 285; }
+    return 200;
+}
+
+function hilltop_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 5) { return 4; }
+    if ($day === 3 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function hilltop_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = hilltop_retreat_allocation($request, $day);
+    $nightly = hilltop_retreat_rate($request, $day);
+    $fee = hilltop_retreat_service($request, $night);
+    $minimum = hilltop_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

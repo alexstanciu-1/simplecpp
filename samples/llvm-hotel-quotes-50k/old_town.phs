@@ -1,0 +1,96 @@
+function old_town_area(): Area {
+    $area Area;
+    $area->name = "Old Town";
+    $area->peakSeasonSupplementCents = 684;
+    $area->shoulderSeasonSupplementCents = 255;
+    return $area;
+}
+
+function old_town_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Old Town Terrace";
+    $hotel->baseNightlyCents = 12154;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 168;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 118;
+    return $hotel;
+}
+
+function old_town_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Old Town Lodge";
+    $hotel->baseNightlyCents = 12229;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 180;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 87;
+    return $hotel;
+}
+
+function old_town_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Old Town Inn";
+    $hotel->baseNightlyCents = 12304;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 192;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 54;
+    return $hotel;
+}
+
+function old_town_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Old Town Suites";
+    $hotel->baseNightlyCents = 12379;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 204;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 194;
+    return $hotel;
+}
+
+function old_town_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Old Town House";
+    $hotel->baseNightlyCents = 12454;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 216;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 163;
+    return $hotel;
+}
+
+function old_town_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Old Town Retreat";
+    $hotel->baseNightlyCents = 12529;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 228;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 134;
+    return $hotel;
+}
+
+function old_town_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = old_town_area();
+    $best = consider_hotel($stay, $area, old_town_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, old_town_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, old_town_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, old_town_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, old_town_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, old_town_retreat_hotel(), $best);
+    return $best;
+}

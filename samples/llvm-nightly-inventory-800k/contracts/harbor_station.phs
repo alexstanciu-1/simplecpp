@@ -1,0 +1,38 @@
+// Harbor Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function harbor_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 7, 1, 6);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 15 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function harbor_station_rate(SalesRequest $request, int $day): int {
+    $base int = 15461;
+    if ($request->leadDays <= 3) { return $base + 570; }
+    if ($request->leadDays >= 40 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 595; }
+    return $base;
+}
+
+function harbor_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 270 + 120; }
+    if ($request->channel === "wholesale") { return 355; }
+    return 270;
+}
+
+function harbor_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 7) { return 3; }
+    if ($day === 1 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function harbor_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = harbor_station_allocation($request, $day);
+    $nightly = harbor_station_rate($request, $day);
+    $fee = harbor_station_service($request, $night);
+    $minimum = harbor_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

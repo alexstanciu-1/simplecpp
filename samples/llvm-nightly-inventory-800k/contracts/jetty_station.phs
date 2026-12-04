@@ -1,0 +1,38 @@
+// Jetty Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function jetty_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 9, 3, 4);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 11 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function jetty_station_rate(SalesRequest $request, int $day): int {
+    $base int = 15819;
+    if ($request->leadDays <= 3) { return $base + 610; }
+    if ($request->leadDays >= 42 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 605; }
+    return $base;
+}
+
+function jetty_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 110 + 120; }
+    if ($request->channel === "wholesale") { return 195; }
+    return 110;
+}
+
+function jetty_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 9) { return 3; }
+    if ($day === 3 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function jetty_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = jetty_station_allocation($request, $day);
+    $nightly = jetty_station_rate($request, $day);
+    $fee = jetty_station_service($request, $night);
+    $minimum = jetty_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

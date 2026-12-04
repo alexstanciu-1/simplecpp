@@ -1,0 +1,38 @@
+// Cathedral Business publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function cathedral_business_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 6, 3, 5);
+    if ($allotment === 0) { return 0; }
+    if ($day >= 2 && $day <= 4 && $request->channel === "corporate") { return $allotment + 2; }
+    if ($request->leadDays <= 12 && $day === 0) { return $allotment - 1; }
+    return $allotment;
+}
+
+function cathedral_business_rate(SalesRequest $request, int $day): int {
+    $base int = 8858;
+    if ($day === 0 || $day === 1) { return $base - 290; }
+    if ($request->leadDays >= 37 && $request->nights >= 4) { return $base - 180; }
+    if ($request->party > 2) { return $base + 460; }
+    return $base;
+}
+
+function cathedral_business_service(SalesRequest $request, int $night): int {
+    if ($request->channel === "corporate") { return 0; }
+    if ($request->channel === "wholesale") { return 205; }
+    return 120;
+}
+
+function cathedral_business_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 7) { return 3; }
+    if ($day === 2 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function cathedral_business_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = cathedral_business_allocation($request, $day);
+    $nightly = cathedral_business_rate($request, $day);
+    $fee = cathedral_business_service($request, $night);
+    $minimum = cathedral_business_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

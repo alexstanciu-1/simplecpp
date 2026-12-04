@@ -1,0 +1,44 @@
+struct Area {
+    public string $name;
+    public int $peakSeasonSupplementCents;
+    public int $shoulderSeasonSupplementCents;
+}
+
+struct Hotel {
+    public string $name;
+    public int $baseNightlyCents;
+    public int $peakSeasonPremiumCents;
+    public int $shoulderSeasonPremiumCents;
+    public int $longStayMinimumNights;
+    public int $longStayDiscountCents;
+    public int $shoulderPromotionNights;
+    public int $shoulderPromotionDiscountCents;
+}
+
+struct HotelOffer {
+    public string $areaName;
+    public string $hotelName;
+    public int $nightlyCents;
+}
+
+function consider_hotel(Stay $stay, Area $area, Hotel $hotel, shared<HotelOffer> $best): shared<HotelOffer> {
+    $nightly int = $hotel->baseNightlyCents;
+    if ($stay->season === 2) {
+        $nightly = $nightly + $area->peakSeasonSupplementCents + $hotel->peakSeasonPremiumCents;
+    } elseif ($stay->season === 1) {
+        $nightly = $nightly + $area->shoulderSeasonSupplementCents + $hotel->shoulderSeasonPremiumCents;
+    }
+    if ($stay->nights >= $hotel->longStayMinimumNights) {
+        $nightly = $nightly - $hotel->longStayDiscountCents;
+    }
+    if ($stay->season === 1 && $stay->nights === $hotel->shoulderPromotionNights) {
+        $nightly = $nightly - $hotel->shoulderPromotionDiscountCents;
+    }
+    if ($best === null || $nightly < $best->nightlyCents) {
+        $best = new HotelOffer();
+        $best->areaName = $area->name;
+        $best->hotelName = $hotel->name;
+        $best->nightlyCents = $nightly;
+    }
+    return $best;
+}

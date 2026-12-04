@@ -1,0 +1,96 @@
+function market_area(): Area {
+    $area Area;
+    $area->name = "Market";
+    $area->peakSeasonSupplementCents = 701;
+    $area->shoulderSeasonSupplementCents = 275;
+    return $area;
+}
+
+function market_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Market Terrace";
+    $hotel->baseNightlyCents = 12281;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 177;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 105;
+    return $hotel;
+}
+
+function market_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Market Lodge";
+    $hotel->baseNightlyCents = 12356;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 189;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 72;
+    return $hotel;
+}
+
+function market_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Market Inn";
+    $hotel->baseNightlyCents = 12431;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 201;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 207;
+    return $hotel;
+}
+
+function market_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Market Suites";
+    $hotel->baseNightlyCents = 12506;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 213;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 175;
+    return $hotel;
+}
+
+function market_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Market House";
+    $hotel->baseNightlyCents = 12581;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 225;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 142;
+    return $hotel;
+}
+
+function market_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Market Retreat";
+    $hotel->baseNightlyCents = 12656;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 237;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 111;
+    return $hotel;
+}
+
+function market_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = market_area();
+    $best = consider_hotel($stay, $area, market_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, market_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, market_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, market_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, market_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, market_retreat_hotel(), $best);
+    return $best;
+}

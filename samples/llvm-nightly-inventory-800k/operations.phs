@@ -1,0 +1,46 @@
+function quote_contract(SalesRequest $request, RatePolicy $policy): int {
+    $calendar = new InventoryCalendar();
+    load_contract($calendar, $request);
+    $ledger = new BookingLedger();
+    $requested = stay_dates(0, $request->nights);
+    $outcome = book_or_amend($policy, $calendar, $ledger, "Q", $requested);
+    echo decision_text($outcome), " ", $outcome->amount, "\n";
+    return first_discrepancy($calendar, $ledger);
+}
+// Each cycle books two overlapping stays, moves the first and cancels both.
+// Totals include each accepted revision; reconciliation also checks capacity
+// on every sold night after the amendment and again after both cancellations.
+function batch_contract(SalesRequest $request, RatePolicy $policy, int $cycles): int {
+    $calendar = new InventoryCalendar();
+    load_contract($calendar, $request);
+    $ledger = new BookingLedger();
+    $terms CancellationTerms;
+    $retained int = 0;
+    $refunded int = 0;
+    $gross int = 0;
+    $amended int = 0;
+    $completed int = 0;
+    $i int = 0;
+    while ($i < $cycles) {
+        $one = book_or_amend($policy, $calendar, $ledger, "A", stay_dates(0, 7));
+        $two = book_or_amend($policy, $calendar, $ledger, "B", stay_dates(2, 9));
+        if ($one->code !== DecisionCode::Confirmed || $two->code !== DecisionCode::Confirmed) { return 1; }
+        $gross = $gross + $one->amount + $two->amount;
+        $change = book_or_amend($policy, $calendar, $ledger, "A", stay_dates(1, 9));
+        if ($change->code !== DecisionCode::Confirmed || confirmation_count($ledger) !== 2) { return 2; }
+        $amended = $amended + $change->amount;
+        if (first_discrepancy($calendar, $ledger) >= 0) { return 3; }
+        $first = settle_cancellation($calendar, $ledger, "A", $terms, 2);
+        $second = settle_cancellation($calendar, $ledger, "B", $terms, 14);
+        if ($first->reason !== "late" || $second->reason !== "free") { return 4; }
+        $retained = $retained + $first->retained + $second->retained;
+        $refunded = $refunded + $first->refunded + $second->refunded;
+        if (first_discrepancy($calendar, $ledger) >= 0 || count($ledger->confirmed) !== 0) { return 5; }
+        $completed = $completed + 2;
+        $i = $i + 1;
+    }
+    echo "bookings ", $completed, " amended ", $i, " cancelled ", $completed, " active ", count($ledger->confirmed), "\n";
+    echo "retained ", $retained, " refunded ", $refunded, "\n";
+    echo "gross ", $gross, " amended value ", $amended, " free Friday ", $calendar->remaining[0], "\n";
+    return 0;
+}

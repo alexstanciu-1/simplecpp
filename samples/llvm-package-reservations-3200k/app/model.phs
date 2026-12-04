@@ -1,0 +1,12 @@
+struct PackageQuote {
+    public int $rail = 0;
+    public int $hotel = 0;
+}
+struct SoldPackage {
+    public PackageQuote $quote;
+}
+class PackageDesk {
+    public int $seats = 0;
+    public int $rooms = 0;
+    public hash<SoldPackage,string> $confirmed;
+}

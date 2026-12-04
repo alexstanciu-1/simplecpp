@@ -3,6 +3,7 @@
   "structural_encoder": true,
   "structural_decoder": true,
   "async_frames": true,
+  "ownership": {"header": "scpp/integer_owners.hpp", "integer_payloads": "published"},
   "mt_segments": true,
   "modules": ["numeric"],
   "boxed": {"query_builder": {
@@ -855,6 +856,10 @@
   },
   "hashes": {
     "specializations": [
+      {
+        "value": "int64",
+        "key": "uint32"
+      },
       {
         "value": "uint8",
         "key": "int64"

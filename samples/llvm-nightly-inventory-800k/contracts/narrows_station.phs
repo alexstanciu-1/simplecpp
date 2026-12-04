@@ -1,0 +1,38 @@
+// Narrows Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function narrows_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 1, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 14 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function narrows_station_rate(SalesRequest $request, int $day): int {
+    $base int = 16356;
+    if ($request->leadDays <= 3) { return $base + 670; }
+    if ($request->leadDays >= 37 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 620; }
+    return $base;
+}
+
+function narrows_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 140 + 120; }
+    if ($request->channel === "wholesale") { return 225; }
+    return 140;
+}
+
+function narrows_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 12) { return 3; }
+    if ($day === 6 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function narrows_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = narrows_station_allocation($request, $day);
+    $nightly = narrows_station_rate($request, $day);
+    $fee = narrows_station_service($request, $night);
+    $minimum = narrows_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

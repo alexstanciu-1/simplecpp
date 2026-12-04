@@ -16,6 +16,27 @@ extern "C" void* scpp_llvm_call_string(llvm_string_frame* caller,
     return caller->own(*body(&callee));
 }
 
+// A mutable reference borrows the caller's slot. The result is a separate owned value.
+extern "C" void* scpp_llvm_call_string_with_reference(llvm_string_frame* caller,
+    const scpp::string* (*body)(llvm_string_frame*, scpp::string*), scpp::string* argument) {
+    llvm_string_frame callee;
+    return caller->own(*body(&callee, argument));
+}
+
+// The private body receives a mutable value copy. Its return may alias that
+// parameter, so publish the result while the parameter and frame are both live.
+extern "C" void* scpp_llvm_call_string_with_value(llvm_string_frame* caller,
+    const scpp::string* (*body)(llvm_string_frame*, scpp::string*), const scpp::string* argument) {
+    scpp::string parameter(*argument);
+    return scpp_llvm_call_string_with_reference(caller, body, &parameter);
+}
+
+// Callee temporaries belong to this frame. The mutable argument stays in its caller's slot.
+extern "C" void scpp_llvm_call_string_ref(void (*body)(llvm_string_frame*, scpp::string*), scpp::string* argument) {
+    llvm_string_frame callee;
+    body(&callee, argument);
+}
+
 extern "C" uint64_t scpp_llvm_mark(llvm_string_frame* frame) {
     return frame->values.size();
 }
@@ -44,4 +65,14 @@ extern "C" void* scpp_llvm_string_byte(llvm_string_frame* f, const scpp::string*
 }
 extern "C" void scpp_llvm_set_string_byte(scpp::string* s, const int64_t* i, const uint8_t* v) {
     s->set_byte(*i, *v);
+}
+
+extern "C" void scpp_llvm_call_void(void (*body)(llvm_string_frame*, void*), void* args) {
+    llvm_string_frame callee;
+    body(&callee, args);
+}
+
+extern "C" int64_t scpp_llvm_call_int(int64_t (*body)(llvm_string_frame*, void*), void* args) {
+    llvm_string_frame frame;
+    return body(&frame, args);
 }

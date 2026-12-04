@@ -1,0 +1,30 @@
+function stay_dates(int $arrival, int $departure): Stay {
+    $stay Stay;
+    $stay->arrival = $arrival;
+    $stay->departure = $departure;
+    return $stay;
+}
+function book_or_amend(RatePolicy $policy, InventoryCalendar $calendar, BookingLedger $ledger, string $code, Stay $requested): BookingDecision {
+    $held Stay;
+    if ($ledger->confirmed->has($code)) {
+        $prior = $ledger->confirmed[$code];
+        $held = $prior->stay;
+    }
+    $status = availability($calendar, $held, $requested);
+    if ($status->code !== DecisionCode::Confirmed) { return $status; }
+    $booking Booking;
+    $booking->stay = $requested;
+    $booking->bookedPrice = price_calendar($policy, $calendar, $requested);
+    transfer_nights($calendar, $held, $requested);
+    $ledger->confirmed[$code] = $booking;
+    $status->amount = $booking->bookedPrice;
+    return $status;
+}
+function cancel(InventoryCalendar $calendar, BookingLedger $ledger, string $code): string {
+    if (!$ledger->confirmed->has($code)) { return "absent"; }
+    $prior = $ledger->confirmed[$code];
+    $empty Stay;
+    transfer_nights($calendar, $prior->stay, $empty);
+    $ledger->confirmed->remove($code);
+    return "cancelled";
+}

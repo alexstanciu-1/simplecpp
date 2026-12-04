@@ -1,0 +1,36 @@
+struct Reservation { public Stay $stay; }
+function extend_stay(Reservation $booking): Reservation {
+    $booking->stay->nights = 3;
+    $booking->stay->roomCode = "Suite";
+    return $booking;
+}
+function refund(Terms $terms): int {
+    switch ($terms->policy) {
+        case Policy::Flexible: return 100;
+        case Policy::Deposit: break;
+    }
+    return 40;
+}
+
+function revise_manifest(vector<Reservation> $bookings): vector<Reservation> {
+    $changed = $bookings[0];
+    $changed->stay->nights = 6;
+    $bookings[0] = $changed;
+    return $bookings;
+}
+
+function record_confirmation(hash<Reservation,string> $book, Reservation $r): hash<Reservation,string> {
+    $book["R\0A"] = $r;
+    return $book;
+}
+
+function find_booking(vector<Reservation> &$bookings): int {
+    foreach ($bookings as $entry) {
+        $room = $entry->stay->roomCode;
+        $room .= ": confirmation for an extended reservation with late departure";
+        if ($entry->stay->nights < 3) { continue; }
+        if ($entry->stay->nights === 6) { return $entry->stay->nights; }
+        break;
+    }
+    return 0;
+}

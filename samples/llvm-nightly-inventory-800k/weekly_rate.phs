@@ -1,0 +1,6 @@
+class WeeklyRate implements RatePolicy {
+    #[\Override] public function charge(int $nights, int $nightly): int {
+        if ($nights >= 7) { return ($nights - 1) * $nightly; }
+        return $nights * $nightly;
+    }
+}

@@ -21,6 +21,15 @@ final class Generation_Cleanup
 		self::release_history($session);
 	}
 
+	/** Published disk IR covers deferred bodies. Keep their preparation queue for a later semantic rebuild. */
+	public static function cached(compilation_session $session): void
+	{
+		if (!$session->is_current || $session->scope === null || $session->preparation_work->emission_sources() !== []) {
+			throw new \LogicException('Cached generation requires published IR');
+		}
+		self::release_history($session);
+	}
+
 	/** After frontend publication and stopped jobs, keep current facts, watches and retry queues intact. */
 	public static function failed(compilation_session $session): void
 	{

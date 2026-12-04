@@ -1,0 +1,38 @@
+// Airport Heritage publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function airport_heritage_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 5, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day === 4 && $request->party > 2) { return 0; }
+    if ($request->leadDays <= 10 && $day === 4) { return $allotment - 1; }
+    return $allotment;
+}
+
+function airport_heritage_rate(SalesRequest $request, int $day): int {
+    $base int = 9680;
+    if ($day === 5 || $day === 6) { return $base - 490; }
+    if ($request->leadDays >= 35 && $request->nights >= 4) { return $base - 220; }
+    if ($request->party > 2) { return $base + 450; }
+    return $base;
+}
+
+function airport_heritage_service(SalesRequest $request, int $night): int {
+    if ($request->channel === "direct") { return 0; }
+    if ($request->channel === "wholesale") { return 225; }
+    return 140;
+}
+
+function airport_heritage_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 5) { return 4; }
+    if ($day === 0 && $request->party >= 3) { return 3; }
+    return 1;
+}
+
+function airport_heritage_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = airport_heritage_allocation($request, $day);
+    $nightly = airport_heritage_rate($request, $day);
+    $fee = airport_heritage_service($request, $night);
+    $minimum = airport_heritage_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

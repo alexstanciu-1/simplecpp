@@ -1,0 +1,15 @@
+function price_request(string $request, QuoteSheet $sheet): int {
+    $stay Stay;
+    if ($request === "discounted") {
+        $stay->member = 1;
+    } else if ($request === "weekend") {
+        $stay->nights = 2;
+        $stay->season = 1;
+    } else if ($request !== "standard") {
+        return 2;
+    }
+    $sheet->a = quote_a($stay);
+    $sheet->b = quote_b($stay);
+    $sheet->c = quote_c($stay);
+    return 0;
+}

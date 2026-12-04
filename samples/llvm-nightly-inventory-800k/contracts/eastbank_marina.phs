@@ -1,0 +1,38 @@
+// Eastbank Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function eastbank_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 11, 3, 6);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 14 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function eastbank_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 10101;
+    if ($day === 1 || $day === 2) { return $base + 510; }
+    if ($request->leadDays >= 39 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 470; }
+    return $base;
+}
+
+function eastbank_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 170; }
+    if ($request->channel === "wholesale") { return 255; }
+    return 170;
+}
+
+function eastbank_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 9) { return 3; }
+    if ($day === 4 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function eastbank_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = eastbank_marina_allocation($request, $day);
+    $nightly = eastbank_marina_rate($request, $day);
+    $fee = eastbank_marina_service($request, $night);
+    $minimum = eastbank_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

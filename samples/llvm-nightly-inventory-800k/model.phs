@@ -1,0 +1,42 @@
+struct NightlyStock {
+    public int $night = 0;
+    public int $capacity = 0;
+    public int $nightly = 9500;
+    public int $minimumNights = 1;
+    public int $service = 0;
+}
+class InventoryCalendar {
+    public hash<int,int> $remaining;
+    public vector<int> $offeredNights;
+    public hash<NightlyStock,string> $terms;
+}
+struct Stay {
+    public int $arrival = 0;
+    public int $departure = 0;
+}
+struct Booking {
+    public Stay $stay;
+    public int $bookedPrice = 0;
+}
+class BookingLedger {
+    public hash<Booking,string> $confirmed;
+}
+class Confirmation { public Booking $booking; }
+enum DecisionCode: int {
+    case Confirmed = 1;
+    case InvalidDates = 2;
+    case SoldOut = 3;
+    case NotOffered = 4;
+    case MinimumStay = 5;
+}
+struct BookingDecision {
+    public DecisionCode $code = DecisionCode::Confirmed;
+    public int $amount = 0;
+}
+struct SalesRequest {
+    public string $property = "";
+    public string $channel = "direct";
+    public int $party = 2;
+    public int $leadDays = 30;
+    public int $nights = 7;
+}

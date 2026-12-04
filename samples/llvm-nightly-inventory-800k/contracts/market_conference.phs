@@ -1,0 +1,38 @@
+// Market Conference publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function market_conference_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 2, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays >= 21 && $request->channel === "corporate") { return $allotment + 4; }
+    if ($request->leadDays <= 15 && $day === 5) { return $allotment - 1; }
+    return $allotment;
+}
+
+function market_conference_rate(SalesRequest $request, int $day): int {
+    $base int = 11944;
+    if ($day >= 3 && $day <= 5) { return $base + 770; }
+    if ($request->leadDays >= 38 && $request->nights >= 5) { return $base - 230; }
+    if ($request->party > 2) { return $base + 505; }
+    return $base;
+}
+
+function market_conference_service(SalesRequest $request, int $night): int {
+    if ($request->nights > 3) { return 260 + 300; }
+    if ($request->channel === "wholesale") { return 345; }
+    return 260;
+}
+
+function market_conference_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 7) { return 5; }
+    if ($day === 4 && $request->party >= 4) { return 4; }
+    return 2;
+}
+
+function market_conference_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = market_conference_allocation($request, $day);
+    $nightly = market_conference_rate($request, $day);
+    $fee = market_conference_service($request, $night);
+    $minimum = market_conference_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

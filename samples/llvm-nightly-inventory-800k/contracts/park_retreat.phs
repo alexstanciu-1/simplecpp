@@ -1,0 +1,38 @@
+// Park Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function park_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 11, 1, 6);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 12 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function park_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 11301;
+    if ($day < 2) { return $base + 590; }
+    if ($request->leadDays >= 41 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 520; }
+    return $base;
+}
+
+function park_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 250; }
+    if ($request->channel === "wholesale") { return 335; }
+    return 250;
+}
+
+function park_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 10) { return 4; }
+    if ($day === 0 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function park_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = park_retreat_allocation($request, $day);
+    $nightly = park_retreat_rate($request, $day);
+    $fee = park_retreat_service($request, $night);
+    $minimum = park_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

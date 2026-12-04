@@ -1,0 +1,3 @@
+function quote_text(QuoteSheet $sheet): string {
+    return "A " . (string)$sheet->a . "\nB " . (string)$sheet->b . "\nC " . (string)$sheet->c . "\n";
+}

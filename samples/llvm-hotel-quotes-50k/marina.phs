@@ -1,0 +1,96 @@
+function marina_area(): Area {
+    $area Area;
+    $area->name = "Marina";
+    $area->peakSeasonSupplementCents = 735;
+    $area->shoulderSeasonSupplementCents = 315;
+    return $area;
+}
+
+function marina_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Marina Terrace";
+    $hotel->baseNightlyCents = 12535;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 195;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 94;
+    return $hotel;
+}
+
+function marina_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Marina Lodge";
+    $hotel->baseNightlyCents = 12610;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 207;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 61;
+    return $hotel;
+}
+
+function marina_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Marina Inn";
+    $hotel->baseNightlyCents = 12685;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 219;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 196;
+    return $hotel;
+}
+
+function marina_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Marina Suites";
+    $hotel->baseNightlyCents = 12760;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 231;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 164;
+    return $hotel;
+}
+
+function marina_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Marina House";
+    $hotel->baseNightlyCents = 12835;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 243;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 131;
+    return $hotel;
+}
+
+function marina_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Marina Retreat";
+    $hotel->baseNightlyCents = 12910;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 255;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 100;
+    return $hotel;
+}
+
+function marina_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = marina_area();
+    $best = consider_hotel($stay, $area, marina_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, marina_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, marina_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, marina_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, marina_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, marina_retreat_hotel(), $best);
+    return $best;
+}

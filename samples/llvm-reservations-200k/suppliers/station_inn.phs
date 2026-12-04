@@ -1,0 +1,82 @@
+// Published room allocations and nightly tariffs for Station Inn.
+function station_inn_rooms(): vector<RoomType> {
+    $rooms vector<RoomType> = [];
+
+    $single RoomType;
+    $single->code = "single";
+    $single->tariff = Tariff::Inn;
+    $single->available = 5;
+    $single->nightly = 9215;
+    $single->service = 80;
+    $single->nightlyDiscount = 240;
+    $single->discountAfter = 7;
+    $single->policy = CancellationPolicy::Flexible;
+    $rooms[] = $single;
+
+    $twin RoomType;
+    $twin->code = "twin";
+    $twin->tariff = Tariff::Inn;
+    $twin->available = 4;
+    $twin->nightly = 9580;
+    $twin->service = 130;
+    $twin->nightlyDiscount = 320;
+    $twin->discountAfter = 8;
+    $twin->policy = CancellationPolicy::Flexible;
+    $rooms[] = $twin;
+
+    $double RoomType;
+    $double->code = "double";
+    $double->tariff = Tariff::Inn;
+    $double->available = 3;
+    $double->nightly = 9945;
+    $double->service = 180;
+    $double->nightlyDiscount = 400;
+    $double->discountAfter = 9;
+    $double->policy = CancellationPolicy::Flexible;
+    $rooms[] = $double;
+
+    $attic RoomType;
+    $attic->code = "attic";
+    $attic->tariff = Tariff::Inn;
+    $attic->available = 6;
+    $attic->nightly = 10310;
+    $attic->service = 80;
+    $attic->nightlyDiscount = 80;
+    $attic->discountAfter = 7;
+    $attic->policy = CancellationPolicy::Deposit;
+    $rooms[] = $attic;
+
+    $courtyard RoomType;
+    $courtyard->code = "courtyard";
+    $courtyard->tariff = Tariff::Inn;
+    $courtyard->available = 5;
+    $courtyard->nightly = 10675;
+    $courtyard->service = 130;
+    $courtyard->nightlyDiscount = 160;
+    $courtyard->discountAfter = 8;
+    $courtyard->policy = CancellationPolicy::Flexible;
+    $rooms[] = $courtyard;
+
+    $family RoomType;
+    $family->code = "family";
+    $family->tariff = Tariff::Inn;
+    $family->available = 4;
+    $family->nightly = 11040;
+    $family->service = 180;
+    $family->nightlyDiscount = 240;
+    $family->discountAfter = 9;
+    $family->policy = CancellationPolicy::Flexible;
+    $rooms[] = $family;
+
+    $studio RoomType;
+    $studio->code = "studio";
+    $studio->tariff = Tariff::Inn;
+    $studio->available = 3;
+    $studio->nightly = 11405;
+    $studio->service = 80;
+    $studio->nightlyDiscount = 320;
+    $studio->discountAfter = 7;
+    $studio->policy = CancellationPolicy::Flexible;
+    $rooms[] = $studio;
+    return $rooms;
+}

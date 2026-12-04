@@ -23,6 +23,21 @@ execute_process(COMMAND ${PHP_EXECUTABLE} -r "exit(PHP_VERSION_ID >= 80500 && PH
 if(NOT php_supported EQUAL 0)
   message(FATAL_ERROR "v0.2 tools require 64-bit PHP 8.5+; set PHP_EXECUTABLE to a supported PHP binary")
 endif()
+# The native resident driver can use LLVM 18 directly when its development SDK is installed.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64)$")
+  find_program(SCPP_LLVM_CONFIG llvm-config-18)
+  if(SCPP_LLVM_CONFIG)
+    execute_process(COMMAND ${SCPP_LLVM_CONFIG} --includedir OUTPUT_VARIABLE llvm_include OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND ${SCPP_LLVM_CONFIG} --libdir OUTPUT_VARIABLE llvm_libdir OUTPUT_STRIP_TRAILING_WHITESPACE)
+    find_library(SCPP_LLVM_LIBRARY NAMES LLVM-18 HINTS "${llvm_libdir}")
+    if(SCPP_LLVM_LIBRARY AND EXISTS "${llvm_include}/llvm-c/Transforms/PassBuilder.h")
+      add_executable(scpp_llvm_worker compiler/tools/llvm/worker.cpp)
+      target_include_directories(scpp_llvm_worker PRIVATE "${llvm_include}")
+      target_link_libraries(scpp_llvm_worker PRIVATE "${SCPP_LLVM_LIBRARY}")
+    endif()
+  endif()
+endif()
+
 set(php_generator_source ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/generate.php)
 # Track PHP renderers and both template languages recursively across the owning-area folders.
 file(GLOB_RECURSE generator_sources CONFIGURE_DEPENDS
@@ -111,6 +126,10 @@ list(APPEND runtime_outputs
   ${runtime_generated}/src/runtime.cpp
   ${runtime_generated}/prepared.json
   ${runtime_generated}/inventory.json)
+string(JSON ownership_header ERROR_VARIABLE ownership_error GET "${runtime_profile}" ownership header)
+if(NOT ownership_error)
+  list(APPEND runtime_outputs ${runtime_generated}/public/${ownership_header} ${runtime_generated}/src/ownership.cpp)
+endif()
 string(JSON hash_publication_type ERROR_VARIABLE hash_publication_error TYPE "${runtime_profile}" hashes)
 if(hash_publication_type STREQUAL "OBJECT")
   list(APPEND runtime_outputs ${runtime_generated}/src/hash.cpp)
@@ -184,6 +203,9 @@ if(mt_segments)
   target_sources(scpp_runtime PRIVATE runtime/src/mt/segments.cpp)
   target_link_libraries(scpp_runtime PUBLIC Threads::Threads)
 endif()
+if(NOT ownership_error)
+  target_sources(scpp_runtime PRIVATE ${runtime_generated}/src/ownership.cpp)
+endif()
 if(hash_publication_type STREQUAL "OBJECT")
   target_sources(scpp_runtime PRIVATE ${runtime_generated}/src/hash.cpp)
 endif()
@@ -211,15 +233,18 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
     VERBATIM)
   if("${runtime_generated}/public/scpp/string.hpp" IN_LIST runtime_outputs)
     set(llvm_string_bridges ${CMAKE_CURRENT_BINARY_DIR}/llvm/string_bridges.cpp)
-    add_custom_command(OUTPUT ${llvm_string_bridges}
+    if(SCPP_ENABLE_FILESYSTEM)
+      set(llvm_filesystem_bridges ${CMAKE_CURRENT_BINARY_DIR}/llvm/filesystem_bridges.cpp)
+    endif()
+    add_custom_command(OUTPUT ${llvm_string_bridges} ${llvm_filesystem_bridges}
       COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/llvm/string_bridges.php
-        ${llvm_string_bridges} ${llvm_string_bridges}.d
+        ${llvm_string_bridges} ${llvm_string_bridges}.d ${llvm_filesystem_bridges}
       DEPFILE ${llvm_string_bridges}.d
       DEPENDS scpp_compiler_publication scpp_runtime_publication ${runtime_generated}/prepared.json
         ${compiler_generated}/types/registry.php compiler/tools/llvm/string_bridges.php
         compiler/05_backend/llvm/string_abi.php compiler/types/runtime.php
       VERBATIM)
-    target_sources(scpp_runtime PRIVATE ${llvm_string_bridges} runtime/src/output/string_frame.cpp)
+    target_sources(scpp_runtime PRIVATE ${llvm_string_bridges} runtime/src/output/string_frame.cpp runtime/src/output/llvm_record.cpp)
     target_include_directories(scpp_runtime PRIVATE runtime/src/output)
   endif()
   add_dependencies(scpp_runtime scpp_compiler_publication)
@@ -278,7 +303,7 @@ if(SCPP_ENABLE_REGEX)
 endif()
 
 if(SCPP_ENABLE_FILESYSTEM)
-  add_library(scpp_filesystem STATIC runtime/src/filesystem/filesystem.cpp)
+  add_library(scpp_filesystem STATIC runtime/src/filesystem/filesystem.cpp ${llvm_filesystem_bridges})
   if(TARGET scpp_compiler_publication)
     add_dependencies(scpp_filesystem scpp_compiler_publication)
   endif()
@@ -286,7 +311,7 @@ if(SCPP_ENABLE_FILESYSTEM)
     target_sources(scpp_filesystem PRIVATE runtime/src/filesystem/file_lock.cpp)
   endif()
   target_link_libraries(scpp_filesystem PUBLIC scpp_runtime)
-  target_include_directories(scpp_filesystem PRIVATE ${runtime_generated}/private runtime/src/sequence)
+  target_include_directories(scpp_filesystem PRIVATE runtime/src/output ${runtime_generated}/private runtime/src/sequence)
 endif()
 
 foreach(family IN ITEMS io process curl mysqli ui webview fcgi)
@@ -414,6 +439,9 @@ if(BUILD_TESTING)
   add_test(NAME entry_runtime COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/entry_runtime.py)
   add_test(NAME output_runtime COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/output_runtime.py)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_test(NAME compiler_llvm_package_reservations_smoke COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/samples/llvm-package-reservations-3200k/tests/incremental.py
+      --smoke --php ${PHP_EXECUTABLE} --build ${CMAKE_CURRENT_BINARY_DIR})
     add_test(NAME compiler_llvm_entry COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_entry.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
     add_test(NAME compiler_llvm_cross_file COMMAND ${Python3_EXECUTABLE} -B
@@ -424,6 +452,24 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> signature)
     add_test(NAME compiler_llvm_cross_file_string COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> string)
+    add_test(NAME compiler_llvm_cross_file_string_parameter COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> string-parameter)
+    add_test(NAME compiler_llvm_cross_file_string_reference COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> string-reference)
+    add_test(NAME compiler_llvm_cross_file_string_mode COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> string-mode)
+    add_test(NAME compiler_llvm_cross_file_literal_reference COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> string-literal-reference)
+    if(TARGET scpp_filesystem)
+      add_test(NAME compiler_llvm_record_filesystem COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_record_filesystem.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER}
+        ${native_facts} $<TARGET_FILE:scpp_filesystem> $<TARGET_FILE:scpp_runtime>)
+    endif()
+    if(NOT ownership_error)
+      add_test(NAME compiler_llvm_quote_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_quote_edits.py ${CMAKE_CURRENT_SOURCE_DIR}/compiler/examples/llvm/stage_1_quotes
+        --php ${PHP_EXECUTABLE} --clang ${CMAKE_CXX_COMPILER} --build ${CMAKE_CURRENT_BINARY_DIR} --smoke)
+    endif()
     add_test(NAME compiler_llvm_string_library COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_string_library.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
   endif()
@@ -453,6 +499,11 @@ if(BUILD_TESTING)
   add_test(NAME compiler_python_frontend COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/python_frontend.php)
   set_tests_properties(compiler_python_frontend PROPERTIES TIMEOUT 120 ENVIRONMENT "XDEBUG_MODE=off")
   add_test(NAME compiler_frontend COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/frontend.php)
+  find_program(SCPP_LLVM_TEST_DRIVER clang++-18)
+  if(TARGET scpp_llvm_worker AND SCPP_LLVM_TEST_DRIVER)
+    add_test(NAME compiler_llvm_native_resident COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_native_resident.py $<TARGET_FILE:scpp_llvm_worker>)
+  endif()
   add_test(NAME compiler_native_build COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/native_build.py --quick)
   set_tests_properties(compiler_native_build PROPERTIES TIMEOUT 300 ENVIRONMENT "XDEBUG_MODE=off")
   if(UNIX)

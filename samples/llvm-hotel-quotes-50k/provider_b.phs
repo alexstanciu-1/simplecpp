@@ -1,0 +1,12 @@
+function quote_b(Stay $stay): int {
+    $best shared<HotelOffer>;
+    $best = garden_offer($stay, $best);
+    $best = riverside_offer($stay, $best);
+    $best = hill_offer($stay, $best);
+    $best = square_offer($stay, $best);
+    $best = lakeside_offer($stay, $best);
+    $best = park_offer($stay, $best);
+    $best = village_offer($stay, $best);
+    $best = orchard_offer($stay, $best);
+    return discounted($best->nightlyCents * $stay->nights + STANDARD_FEE, $stay->member);
+}

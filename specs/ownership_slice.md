@@ -1,8 +1,18 @@
 # Concrete ownership and inline values
 
 Doc Status: normative
-Scope: native runtime/API generation for registered concrete records. No source
-language admission or compiler adaptation is implemented by this slice.
+Scope: concrete native owners for registered records and published integer widths. The integer source contract follows below.
+
+## Primitive integer owners
+
+A publication selecting `ownership.integer_payloads = "published"` supplies shared, unique and weak storage for every published integer width. Source module availability applies to the payload type. `int` retains its existing int64 identity. Application code can own a primitive directly.
+
+- `make_shared(n)` and `make_unique(n)` allocate one integer initialized from the value of `n`. Its resolved type selects the width. A typed handle local declared without an initializer starts empty.
+- A strong owner's `get()` reads the integer and `set(n)` writes it through the checked handle. Access to an empty owner raises `ownership_empty_access`. Presence tests the handle, including when its value is zero.
+- Shared copies observe the same integer. `weak(owner)` observes a shared allocation and `lock(observer)` returns a strong handle, empty after expiry. Dropping the last strong owner ends the payload lifetime. Dropping the last weak observer releases any retained control allocation.
+- Transfer a named unique handle with `move(owner)`. By-value calls, assignments and returns consume the resulting value. The source becomes empty immediately. A plain copy from a named unique handle fails preparation. A mutable-reference argument aliases the existing slot.
+
+The concrete public header declares checked operations and has no template parameters in its API. Native definitions use the same smart-pointer lifetime machinery and verified layouts as record owners. [Object presence and ownership](type_use_modifiers.md)
 
 ## Owners and publication
 

@@ -1,0 +1,38 @@
+// Gateway Villas publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function gateway_villas_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 5, 5);
+    if ($allotment === 0) { return 0; }
+    if ($day === 0 && $request->nights < 3) { return 0; }
+    if ($request->leadDays <= 15 && $day === 0) { return $allotment - 1; }
+    return $allotment;
+}
+
+function gateway_villas_rate(SalesRequest $request, int $day): int {
+    $base int = 18978;
+    if ($request->party > 2) { return $base + 370; }
+    if ($request->leadDays >= 42 && $request->nights >= 7) { return $base - 250; }
+    if ($request->party > 2) { return $base + 685; }
+    return $base;
+}
+
+function gateway_villas_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 100 + 1100; }
+    if ($request->channel === "wholesale") { return 185; }
+    return 100;
+}
+
+function gateway_villas_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 7) { return 4; }
+    if ($day === 5 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function gateway_villas_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = gateway_villas_allocation($request, $day);
+    $nightly = gateway_villas_rate($request, $day);
+    $fee = gateway_villas_service($request, $night);
+    $minimum = gateway_villas_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

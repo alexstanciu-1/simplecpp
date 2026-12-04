@@ -1,0 +1,14 @@
+{
+    "generated": true,
+    "modules": {
+        "stage_1_quotes": {
+            "catalog.phs": "php",
+            "fees.phs": "php",
+            "main.phs": "php",
+            "provider_a.phs": "php",
+            "provider_b.phs": "php",
+            "provider_c.phs": "php",
+            "tariff.phs": "php"
+        }
+    }
+}

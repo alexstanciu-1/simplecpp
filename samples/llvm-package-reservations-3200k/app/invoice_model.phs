@@ -1,0 +1,9 @@
+struct PackageInvoiceItem {
+    public string $description = "";
+    public int $quantity = 1;
+    public int $unitPrice = 0;
+}
+class PackageInvoice {
+    public string $confirmation = "";
+    public vector<PackageInvoiceItem> $items;
+}

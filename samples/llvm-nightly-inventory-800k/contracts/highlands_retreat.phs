@@ -1,0 +1,38 @@
+// Highlands Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function highlands_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 4, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 11 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function highlands_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 10048;
+    if ($day < 2) { return $base + 450; }
+    if ($request->leadDays >= 42 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 485; }
+    return $base;
+}
+
+function highlands_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 180; }
+    if ($request->channel === "wholesale") { return 265; }
+    return 180;
+}
+
+function highlands_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 12) { return 4; }
+    if ($day === 0 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function highlands_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = highlands_retreat_allocation($request, $day);
+    $nightly = highlands_retreat_rate($request, $day);
+    $fee = highlands_retreat_service($request, $night);
+    $minimum = highlands_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

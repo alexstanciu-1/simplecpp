@@ -11,7 +11,7 @@ final class Incremental_Preparation
 	 *
 	 * @return mixed[]
 	 */
-	public static function prepare(compilation_session $session, entry_target $target): array /** array{prepared:uint32,reused:uint32} */
+	public static function prepare(compilation_session $session, entry_target $target, ?\Closure $on_body = null, ?array $required_units = null): array /** array{prepared:uint32,reused:uint32} */
 	{
 		$symbols = $session->scope ?? throw new \LogicException('Frontend publication is required');
 		if (!$session->is_current) {
@@ -54,8 +54,9 @@ final class Incremental_Preparation
 				$work->enqueue($session->entry_key(), $main->body());
 			}
 		}
-		foreach ($work->pending() as $bodies)
+		foreach ($work->pending() as $source => $bodies)
 		{
+			if ($required_units !== null && !isset($required_units[$source])) continue;
 			foreach ($bodies as $body)
 			{
 				/** @var ast_function_body $body */
@@ -65,6 +66,7 @@ final class Incremental_Preparation
 				try {
 					(new Preparation())->function_body($body, $symbols, $exit, $session->dependency_watches);
 					$report['prepared']++;
+					if ($on_body !== null) $on_body($source, $function);
 				}
 				catch (diagnostic $error) {
 					$errors[] = $error;
@@ -83,7 +85,7 @@ final class Incremental_Preparation
 		}
 		$session->dependency_watches->validate_reference_calls();
 		foreach ($work->emission_sources() as $key => $_) {
-			if (isset($files[$key])) {
+			if (isset($files[$key]) && ($required_units === null || isset($required_units[$key]))) {
 				$files[$key]->settle_preparation();
 			}
 		}

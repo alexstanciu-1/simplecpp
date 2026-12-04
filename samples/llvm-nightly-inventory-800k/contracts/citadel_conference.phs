@@ -1,0 +1,38 @@
+// Citadel Conference publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function citadel_conference_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 9, 5, 4);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays >= 21 && $request->channel === "corporate") { return $allotment + 4; }
+    if ($request->leadDays <= 10 && $day === 5) { return $allotment - 1; }
+    return $allotment;
+}
+
+function citadel_conference_rate(SalesRequest $request, int $day): int {
+    $base int = 14271;
+    if ($day >= 3 && $day <= 5) { return $base + 410; }
+    if ($request->leadDays >= 35 && $request->nights >= 5) { return $base - 230; }
+    if ($request->party > 2) { return $base + 570; }
+    return $base;
+}
+
+function citadel_conference_service(SalesRequest $request, int $night): int {
+    if ($request->nights > 3) { return 210 + 300; }
+    if ($request->channel === "wholesale") { return 295; }
+    return 210;
+}
+
+function citadel_conference_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 11) { return 5; }
+    if ($day === 3 && $request->party >= 4) { return 4; }
+    return 2;
+}
+
+function citadel_conference_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = citadel_conference_allocation($request, $day);
+    $nightly = citadel_conference_rate($request, $day);
+    $fee = citadel_conference_service($request, $night);
+    $minimum = citadel_conference_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

@@ -1,0 +1,23 @@
+function invoice_lines(PriceBreakdown $price): vector<ChargeLine> {
+    $night ChargeLine;
+    $night->description = "Accommodation";
+    $night->amount = $price->room;
+    $fee ChargeLine;
+    $fee->description = "Service";
+    $fee->amount = $price->service;
+    $lines vector<ChargeLine> = [$night, $fee];
+    if ($price->extras > 0) {
+        $package ChargeLine;
+        $package->description = "Package";
+        $package->amount = $price->extras;
+        $lines[] = $package;
+    }
+    return $lines;
+}
+function invoice_total(Reservation $reservation): int {
+    $total int = 0;
+    foreach (invoice_lines($reservation->price) as $line) {
+        $total = $total + $line->amount;
+    }
+    return $total;
+}

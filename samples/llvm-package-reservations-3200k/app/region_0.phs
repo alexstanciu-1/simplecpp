@@ -1,0 +1,27 @@
+function region_0_fare(int $operator, int $month, int $product): int {
+    if ($operator === 0) { return operator_0_fare($month, $product); }
+    if ($operator === 1) { return operator_1_fare($month, $product); }
+    if ($operator === 2) { return operator_2_fare($month, $product); }
+    if ($operator === 3) { return operator_3_fare($month, $product); }
+    if ($operator === 4) { return operator_4_fare($month, $product); }
+    if ($operator === 5) { return operator_5_fare($month, $product); }
+    if ($operator === 6) { return operator_6_fare($month, $product); }
+    if ($operator === 7) { return operator_7_fare($month, $product); }
+    if ($operator === 8) { return operator_8_fare($month, $product); }
+    if ($operator === 9) { return operator_9_fare($month, $product); }
+    if ($operator === 10) { return operator_10_fare($month, $product); }
+    if ($operator === 11) { return operator_11_fare($month, $product); }
+    if ($operator === 12) { return operator_12_fare($month, $product); }
+    if ($operator === 13) { return operator_13_fare($month, $product); }
+    if ($operator === 14) { return operator_14_fare($month, $product); }
+    if ($operator === 15) { return operator_15_fare($month, $product); }
+    if ($operator === 16) { return operator_16_fare($month, $product); }
+    if ($operator === 17) { return operator_17_fare($month, $product); }
+    if ($operator === 18) { return operator_18_fare($month, $product); }
+    if ($operator === 19) { return operator_19_fare($month, $product); }
+    if ($operator === 20) { return operator_20_fare($month, $product); }
+    if ($operator === 21) { return operator_21_fare($month, $product); }
+    if ($operator === 22) { return operator_22_fare($month, $product); }
+    if ($operator === 23) { return operator_23_fare($month, $product); }
+    return -1;
+}

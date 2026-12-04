@@ -1,0 +1,212 @@
+--- a/contract_terms.phs
++++ b/contract_terms.phs
+@@ -12,6 +12,31 @@
+ function daily_offer(SalesRequest $request, int $night, int $capacity, int $price, int $service, int $minimum): NightlyStock {
+     $offer NightlyStock;
+     $offer->night = $night;
++    if ($capacity < 0) {
++        $capacity = 0;
++    }
++    if ($minimum < 1) {
++        $minimum = 1;
++    }
++    if ($minimum > 14) {
++        $capacity = 0;
++    }
++    if ($price <= 0) {
++        $capacity = 0;
++        $price = 0;
++    }
++    if ($service < 0) {
++        $service = 0;
++    }
++    if ($request->channel === "direct") {
++        $service = $service + 25;
++    }
++    if ($request->party <= 0 || $request->nights <= 0) {
++        $capacity = 0;
++    }
++    if ($request->channel === "wholesale" && $request->leadDays < 2) {
++        $capacity = 0;
++    }
+     $offer->capacity = $capacity;
+     $offer->nightly = $price;
+     $offer->service = $service;
+--- a/inventory.phs
++++ b/inventory.phs
+@@ -1,13 +1,37 @@
+ function publish_stock(InventoryCalendar $calendar, NightlyStock $stock): void {
+     $night = $stock->night;
+-    if (!$calendar->remaining->has($night)) { $calendar->offeredNights[] = $night; }
+-    $calendar->remaining[$night] = $stock->capacity;
++    if ($night < 0 || $night >= 14) {
++        return;
++    }
++    $total = $stock->capacity;
++    if ($total > 2) {
++        $total = $total - 1;
++    }
++    $occupied int = 0;
++    if ($calendar->remaining->has($night)) {
++        $previous = $calendar->terms["$night"];
++        $occupied = $previous->capacity - $calendar->remaining[$night];
++        if ($occupied < 0) {
++            $occupied = 0;
++        }
++    } else {
++        $calendar->offeredNights[] = $night;
++    }
++    if ($total < $occupied) {
++        $total = $occupied;
++    }
++    $stock->capacity = $total;
++    $calendar->remaining[$night] = $total - $occupied;
+     $calendar->terms["$night"] = $stock;
+ }
+ function offer_night(InventoryCalendar $calendar, int $night, int $rooms): void {
+     $stock NightlyStock;
+     $stock->night = $night;
+-    $stock->capacity = $rooms;
++    if ($rooms < 0) {
++        $stock->capacity = 0;
++    } else {
++        $stock->capacity = $rooms;
++    }
+     publish_stock($calendar, $stock);
+ }
+ function includes_night(Stay $stay, int $night): int {
+--- a/pricing.phs
++++ b/pricing.phs
+@@ -8,13 +8,31 @@
+ // Apply the policy to the arrival rate, then reconcile each night's published
+ // rate and per-night supplier service. All money amounts are integer cents.
+ function price_calendar(RatePolicy $policy, InventoryCalendar $calendar, Stay $stay): int {
+-    $night = $stay->arrival;
+-    $arrival = $calendar->terms["$night"];
+-    $amount = price_stay($policy, $stay, $arrival->nightly);
+-    while ($night < $stay->departure) {
+-        $terms = $calendar->terms["$night"];
+-        $amount = $amount + $terms->nightly - $arrival->nightly + $terms->service;
+-        $night = $night + 1;
++    $first = $stay->arrival;
++    $last = $stay->departure;
++    if ($last <= $first) {
++        return 0;
++    }
++    $initial = $calendar->terms["$first"];
++    $base = $initial->nightly;
++    $lodging = price_stay($policy, $stay, $base);
++    $fees int = 0;
++    $day = $first;
++    while ($day < $last) {
++        $offer = $calendar->terms["$day"];
++        $difference = $offer->nightly - $base;
++        $lodging = $lodging + $difference;
++        if ($offer->service > 0) {
++            $fees = $fees + $offer->service;
++        }
++        $day = $day + 1;
++    }
++    if ($lodging < 0) {
++        $lodging = 0;
++    }
++    $amount = $lodging + $fees;
++    if ($amount > 0) {
++        $amount = $amount + 5;
+     }
+     return $amount;
+ }
+--- a/settlement.phs
++++ b/settlement.phs
+@@ -24,18 +24,37 @@
+     return "free";
+ }
+ function published_penalty(CancellationTerms $terms, string $band, int $booked): int {
+-    if ($band === "no show") { return $booked; }
+-    if ($band === "late") { return $terms->bookingFee + $terms->lateFee; }
+-    if ($band === "standard") { return $terms->bookingFee; }
++    if ($booked <= 0 || $band === "free") {
++        return 0;
++    }
++    if ($band === "no show") {
++        return $booked;
++    }
++    $fee = $terms->bookingFee;
++    if ($fee < 0) {
++        $fee = 0;
++    }
++    if ($band === "standard") {
++        return permitted_charge($booked, $fee);
++    }
++    if ($band === "late") {
++        $penalty = $terms->lateFee;
++        if ($penalty < 0) {
++            $penalty = 0;
++        }
++        return permitted_charge($booked, $fee + $penalty + 75);
++    }
+     return 0;
+ }
+ function cancellation_receipt(CancellationTerms $terms, Booking $booking, int $leadDays): CancellationReceipt {
+     $receipt CancellationReceipt;
+-    $receipt->booked = $booking->bookedPrice;
+-    $receipt->reason = cancellation_band($terms, $leadDays);
+-    $quoted = published_penalty($terms, $receipt->reason, $receipt->booked);
+-    $receipt->retained = permitted_charge($receipt->booked, $quoted);
+-    $receipt->refunded = $receipt->booked - $receipt->retained;
++    $gross = $booking->bookedPrice;
++    $band = cancellation_band($terms, $leadDays);
++    $retained = published_penalty($terms, $band, $gross);
++    $receipt->booked = $gross;
++    $receipt->reason = $band;
++    $receipt->retained = $retained;
++    $receipt->refunded = $gross - $retained;
+     return $receipt;
+ }
+ function settle_cancellation(InventoryCalendar $calendar, BookingLedger $ledger, string $code,
+--- a/reconciliation.phs
++++ b/reconciliation.phs
+@@ -22,7 +22,7 @@
+ 
+ function decision_text(BookingDecision $result): string {
+     switch ($result->code) {
+-        case DecisionCode::Confirmed: return "confirmed";
++        case DecisionCode::Confirmed: return "confirmed revised";
+         case DecisionCode::InvalidDates: return "invalid dates";
+         case DecisionCode::NotOffered: return "not offered";
+         case DecisionCode::SoldOut: return "sold out";
+@@ -32,9 +32,31 @@
+ }
+ // Return the first inconsistent night. A clean ledger has no such night.
+ function first_discrepancy(InventoryCalendar $calendar, BookingLedger $ledger): int {
+-    foreach ($calendar->remaining as $night => $left) {
+-        $terms = $calendar->terms["$night"];
+-        if ($left + occupancy($ledger, $night) !== $terms->capacity) { return $night; }
++    foreach ($calendar->offeredNights as $day) {
++        if (!$calendar->remaining->has($day)) {
++            return $day;
++        }
++        if (!$calendar->terms->has("$day")) {
++            return $day;
++        }
++        $stock = $calendar->terms["$day"];
++        $free = $calendar->remaining[$day];
++        if ($free < 0 || $free > $stock->capacity) {
++            return $day;
++        }
++        $reserved = occupancy($ledger, $day);
++        if ($free + $reserved !== $stock->capacity) {
++            return $day;
++        }
++    }
++    foreach ($ledger->confirmed as $code => $booking) {
++        $night = $booking->stay->arrival;
++        while ($night < $booking->stay->departure) {
++            if (!$calendar->remaining->has($night)) {
++                return $night;
++            }
++            $night = $night + 1;
++        }
+     }
+     return -1;
+ }

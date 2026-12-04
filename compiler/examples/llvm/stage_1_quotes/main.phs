@@ -1,0 +1,19 @@
+$argc int = cli_argc();
+$offers vector<int> = [];
+$offers[] = quote_a($argc);
+$offers[] = quote_b($argc);
+$offers[] = 0;
+$preview int = preview_adjustment($offers, quote_c());
+if ($offers[2] !== 0) { return 1; }
+set_last_offer($offers, confirm_offer($preview));
+$labels hash<string,int> = [0 => "A", 1 => "B", 2 => "C"];
+$i int = 0;
+// Preserve catalog order even when a supplier has no display label.
+while (true) {
+    if ($i >= count($offers)) { break; }
+    $slot int = $i;
+    $i = $i + 1;
+    if (!$labels->has($slot)) { continue; }
+    echo $labels[$slot], " ", $offers[$slot], "\n";
+}
+return 0;

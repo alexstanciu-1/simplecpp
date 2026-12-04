@@ -1,0 +1,38 @@
+// Esplanade Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function esplanade_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 4, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 12 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function esplanade_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 13744;
+    if ($request->nights >= 7) { return $base - 270; }
+    if ($request->leadDays >= 37 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 580; }
+    return $base;
+}
+
+function esplanade_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 200 + 950; }
+    if ($request->channel === "wholesale") { return 285; }
+    return 200;
+}
+
+function esplanade_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 13) { return 5; }
+    if ($day === 5 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function esplanade_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = esplanade_apartment_allocation($request, $day);
+    $nightly = esplanade_apartment_rate($request, $day);
+    $fee = esplanade_apartment_service($request, $night);
+    $minimum = esplanade_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

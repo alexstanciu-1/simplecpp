@@ -1,0 +1,82 @@
+// Published room allocations and nightly tariffs for Fairgrounds Retreat.
+function fairgrounds_retreat_rooms(): vector<RoomType> {
+    $rooms vector<RoomType> = [];
+
+    $studio RoomType;
+    $studio->code = "studio";
+    $studio->tariff = Tariff::Retreat;
+    $studio->available = 4;
+    $studio->nightly = 11075;
+    $studio->service = 220;
+    $studio->nightlyDiscount = 80;
+    $studio->discountAfter = 4;
+    $studio->policy = CancellationPolicy::Flexible;
+    $rooms[] = $studio;
+
+    $terrace RoomType;
+    $terrace->code = "terrace";
+    $terrace->tariff = Tariff::Retreat;
+    $terrace->available = 3;
+    $terrace->nightly = 11440;
+    $terrace->service = 270;
+    $terrace->nightlyDiscount = 160;
+    $terrace->discountAfter = 5;
+    $terrace->policy = CancellationPolicy::Flexible;
+    $rooms[] = $terrace;
+
+    $twin RoomType;
+    $twin->code = "twin";
+    $twin->tariff = Tariff::Retreat;
+    $twin->available = 2;
+    $twin->nightly = 11805;
+    $twin->service = 320;
+    $twin->nightlyDiscount = 240;
+    $twin->discountAfter = 6;
+    $twin->policy = CancellationPolicy::Flexible;
+    $rooms[] = $twin;
+
+    $queen RoomType;
+    $queen->code = "queen";
+    $queen->tariff = Tariff::Retreat;
+    $queen->available = 5;
+    $queen->nightly = 12170;
+    $queen->service = 220;
+    $queen->nightlyDiscount = 320;
+    $queen->discountAfter = 4;
+    $queen->policy = CancellationPolicy::Deposit;
+    $rooms[] = $queen;
+
+    $suite RoomType;
+    $suite->code = "suite";
+    $suite->tariff = Tariff::Retreat;
+    $suite->available = 4;
+    $suite->nightly = 12535;
+    $suite->service = 270;
+    $suite->nightlyDiscount = 400;
+    $suite->discountAfter = 5;
+    $suite->policy = CancellationPolicy::Flexible;
+    $rooms[] = $suite;
+
+    $cottage RoomType;
+    $cottage->code = "cottage";
+    $cottage->tariff = Tariff::Retreat;
+    $cottage->available = 3;
+    $cottage->nightly = 12900;
+    $cottage->service = 320;
+    $cottage->nightlyDiscount = 80;
+    $cottage->discountAfter = 6;
+    $cottage->policy = CancellationPolicy::Flexible;
+    $rooms[] = $cottage;
+
+    $veranda RoomType;
+    $veranda->code = "veranda";
+    $veranda->tariff = Tariff::Retreat;
+    $veranda->available = 2;
+    $veranda->nightly = 13265;
+    $veranda->service = 220;
+    $veranda->nightlyDiscount = 160;
+    $veranda->discountAfter = 4;
+    $veranda->policy = CancellationPolicy::Flexible;
+    $rooms[] = $veranda;
+    return $rooms;
+}

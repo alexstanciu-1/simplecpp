@@ -1,0 +1,38 @@
+// Oldtown Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function oldtown_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 5, 5);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 13 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function oldtown_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 18514;
+    if ($day === 1 || $day === 2) { return $base + 830; }
+    if ($request->leadDays >= 38 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 705; }
+    return $base;
+}
+
+function oldtown_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 100; }
+    if ($request->channel === "wholesale") { return 185; }
+    return 100;
+}
+
+function oldtown_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 11) { return 3; }
+    if ($day === 2 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function oldtown_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = oldtown_marina_allocation($request, $day);
+    $nightly = oldtown_marina_rate($request, $day);
+    $fee = oldtown_marina_service($request, $night);
+    $minimum = oldtown_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

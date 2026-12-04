@@ -1,0 +1,38 @@
+// Plaza Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function plaza_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 6, 3, 5);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 10 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function plaza_station_rate(SalesRequest $request, int $day): int {
+    $base int = 16714;
+    if ($request->leadDays <= 3) { return $base + 710; }
+    if ($request->leadDays >= 39 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 630; }
+    return $base;
+}
+
+function plaza_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 160 + 120; }
+    if ($request->channel === "wholesale") { return 245; }
+    return 160;
+}
+
+function plaza_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 5) { return 3; }
+    if ($day === 1 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function plaza_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = plaza_station_allocation($request, $day);
+    $nightly = plaza_station_rate($request, $day);
+    $fee = plaza_station_service($request, $night);
+    $minimum = plaza_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

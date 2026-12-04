@@ -1,0 +1,38 @@
+// Gateway Heritage publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function gateway_heritage_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 7, 2, 6);
+    if ($allotment === 0) { return 0; }
+    if ($day === 4 && $request->party > 2) { return 0; }
+    if ($request->leadDays <= 15 && $day === 4) { return $allotment - 1; }
+    return $allotment;
+}
+
+function gateway_heritage_rate(SalesRequest $request, int $day): int {
+    $base int = 18093;
+    if ($day === 5 || $day === 6) { return $base - 810; }
+    if ($request->leadDays >= 42 && $request->nights >= 4) { return $base - 220; }
+    if ($request->party > 2) { return $base + 685; }
+    return $base;
+}
+
+function gateway_heritage_service(SalesRequest $request, int $night): int {
+    if ($request->channel === "direct") { return 0; }
+    if ($request->channel === "wholesale") { return 335; }
+    return 250;
+}
+
+function gateway_heritage_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 7) { return 4; }
+    if ($day === 5 && $request->party >= 3) { return 3; }
+    return 1;
+}
+
+function gateway_heritage_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = gateway_heritage_allocation($request, $day);
+    $nightly = gateway_heritage_rate($request, $day);
+    $fee = gateway_heritage_service($request, $night);
+    $minimum = gateway_heritage_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

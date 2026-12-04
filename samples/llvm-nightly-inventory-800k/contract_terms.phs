@@ -1,0 +1,28 @@
+// Service days zero and one are Friday and Saturday. The CLI works in day
+// offsets from Friday, and every calendar uses a half-open departure date.
+function weekday_number(int $night): int {
+    $day = $night;
+    while ($day >= 7) { $day = $day - 7; }
+    return $day;
+}
+function saleable_stock(SalesRequest $request, int $capacity, int $releaseDays, int $maxParty): int {
+    if ($request->party > $maxParty || $request->leadDays < $releaseDays) { return 0; }
+    return $capacity;
+}
+function daily_offer(SalesRequest $request, int $night, int $capacity, int $price, int $service, int $minimum): NightlyStock {
+    $offer NightlyStock;
+    $offer->night = $night;
+    $offer->capacity = $capacity;
+    $offer->nightly = $price;
+    $offer->service = $service;
+    $offer->minimumNights = $minimum;
+    return $offer;
+}
+function load_contract(InventoryCalendar $calendar, SalesRequest $request): void {
+    $night int = 0;
+    while ($night < 14) {
+        $stock = contract_stock($request, $night);
+        if ($stock->night >= 0) { publish_stock($calendar, $stock); }
+        $night = $night + 1;
+    }
+}

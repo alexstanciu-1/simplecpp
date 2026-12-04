@@ -1248,8 +1248,8 @@ final class Preparation
 					'Unknown or unsupported type: ' . $declaration->type_reference?->spelling());
 			}
 		}
-		if ($declaration->initializer instanceof ast_struct_default && $type instanceof fixed_array_type) {
-			if ($declaration->initializer->arguments !== []) throw new diagnostic($source, $declaration->byte_start(), 'Fixed arrays take no constructor arguments');
+		if ($declaration->initializer instanceof ast_struct_default && ($type instanceof fixed_array_type || $type instanceof integer_owner_type)) {
+			if ($declaration->initializer->arguments !== []) throw new diagnostic($source, $declaration->byte_start(), $type instanceof fixed_array_type ? 'Fixed arrays take no constructor arguments' : 'Default integer owner construction takes no arguments');
 			$this->expression_visits++;
 			$declaration->initializer->settle_construction($type, []);
 		}
@@ -2178,6 +2178,11 @@ final class Preparation
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Python identity requires two shared handles or a literal None on the right');
 				}
 				$syntax->settle_binary(type_bool::instance(), $left);
+				return;
+			}
+			if ($left instanceof integer_owner_type || $right instanceof integer_owner_type) {
+				$owner = $left instanceof integer_owner_type ? $left : $right;
+				$owner->prepare_binary($syntax);
 				return;
 			}
 			if ($left instanceof shared_record_type_definition || $right instanceof shared_record_type_definition) {
@@ -3377,6 +3382,24 @@ final class Preparation
 				}
 				$this->async_producer($producer, $initializing, dependency_use::async_wait, $call);
 				$call->settle_blocking_wait($producer);
+				return;
+			}
+			if ($class === null && in_array($builtin, ['make_shared', 'make_unique', 'move'], true)) {
+				$argument = $call->arguments[0] ?? null;
+				if (count($call->arguments) !== 1) throw new diagnostic($call->source(), $call->byte_start(), "$builtin requires one argument");
+				$this->value($argument, $initializing);
+				$type = $argument->type_def();
+				if ($builtin === 'move') {
+					if (!$type instanceof integer_owner_type || $type->family !== 'unique' || !$argument instanceof ast_name_expression) {
+						throw new diagnostic($call->source(), $call->byte_start(), 'move() requires a named unique owner');
+					}
+					$binding = $type->operation('move');
+				} else {
+					$owner = integer_owner_type::resolve($builtin === 'make_shared' ? 'shared' : 'unique', $type);
+					if ($owner === null) throw new diagnostic($call->source(), $call->byte_start(), "$builtin requires a published primitive integer");
+					$binding = $owner->operation('make');
+				}
+				$this->runtime_call($call, $binding, $argument);
 				return;
 			}
 			if ($builtin === 'enum_from_value' || $builtin === 'enum_try_from_value') {

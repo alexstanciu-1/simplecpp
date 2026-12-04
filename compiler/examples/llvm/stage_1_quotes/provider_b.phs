@@ -1,0 +1,3 @@
+function quote_b(int $argc): int {
+    return discounted(8900 + STANDARD_FEE, $argc);
+}

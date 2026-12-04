@@ -1,0 +1,6 @@
+struct Stay {
+    public string $roomCode = "A\0B";
+    public int $nights = 1;
+}
+enum Policy: int { case Flexible = 1; case Deposit = 2; }
+struct Terms { public Policy $policy = Policy::Deposit; }

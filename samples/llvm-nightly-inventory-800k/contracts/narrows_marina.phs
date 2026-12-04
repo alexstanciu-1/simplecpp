@@ -1,0 +1,38 @@
+// Narrows Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function narrows_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 9, 3, 4);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 14 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function narrows_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 15471;
+    if ($day === 1 || $day === 2) { return $base + 490; }
+    if ($request->leadDays >= 37 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 620; }
+    return $base;
+}
+
+function narrows_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 110; }
+    if ($request->channel === "wholesale") { return 195; }
+    return 110;
+}
+
+function narrows_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 12) { return 3; }
+    if ($day === 6 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function narrows_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = narrows_marina_allocation($request, $day);
+    $nightly = narrows_marina_rate($request, $day);
+    $fee = narrows_marina_service($request, $night);
+    $minimum = narrows_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

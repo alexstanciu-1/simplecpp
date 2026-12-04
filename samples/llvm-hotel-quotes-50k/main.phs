@@ -1,0 +1,37 @@
+if (!is_dir("requests")) {
+    $sheet = new QuoteSheet();
+    if (price_request(requested_rate(), $sheet) !== 0) { return 2; }
+    echo quote_text($sheet);
+    return 0;
+}
+
+// Publish a batch only after every regular input file has produced a quote.
+$listing result_or_false<vector<string>> = scandir("requests");
+if (!isset($listing) || file_exists("reports") || !mkdir("reports.pending")) { return 1; }
+$names vector<string> = $listing;
+$created vector<string> = [];
+$status int = 0;
+$i int = 0;
+while ($i < count($names)) {
+    $name string = $names[$i];
+    $i = $i + 1;
+    $source string = "requests/" . $name;
+    if (!is_file($source)) { continue; }
+    $bytes result_or_false<string> = file_get_contents($source);
+    if (!isset($bytes)) { $status = 1; break; }
+    $report = new QuoteSheet();
+    $status = price_request(trim($bytes), $report);
+    if ($status !== 0) { break; }
+    $dest string = "reports.pending/" . $name;
+    $created[] = $dest;
+    if (!isset(file_put_contents($dest, quote_text($report)))) { $status = 1; break; }
+}
+if ($status === 0 && rename("reports.pending", "reports")) { return 0; }
+$i = 0;
+while ($i < count($created)) {
+    unlink($created[$i]);
+    $i = $i + 1;
+}
+rmdir("reports.pending");
+if ($status === 0) { return 1; }
+return $status;

@@ -1,0 +1,38 @@
+// Station Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function station_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 6, 4, 5);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 15 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function station_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 11838;
+    if ($day < 2) { return $base + 650; }
+    if ($request->leadDays >= 36 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 535; }
+    return $base;
+}
+
+function station_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 100; }
+    if ($request->channel === "wholesale") { return 185; }
+    return 100;
+}
+
+function station_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 13) { return 4; }
+    if ($day === 3 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function station_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = station_retreat_allocation($request, $day);
+    $nightly = station_retreat_rate($request, $day);
+    $fee = station_retreat_service($request, $night);
+    $minimum = station_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

@@ -1,0 +1,6 @@
+function requested_rate(): string {
+    $args vector<string> = cli_arguments();
+    if (count($args) === 1) { return "standard"; }
+    if (count($args) === 2) { return $args[1]; }
+    return "";
+}

@@ -1,0 +1,12 @@
+function quote_a(Stay $stay): int {
+    $best shared<HotelOffer>;
+    $best = harbor_offer($stay, $best);
+    $best = beach_offer($stay, $best);
+    $best = old_town_offer($stay, $best);
+    $best = market_offer($stay, $best);
+    $best = quayside_offer($stay, $best);
+    $best = marina_offer($stay, $best);
+    $best = station_offer($stay, $best);
+    $best = airport_offer($stay, $best);
+    return discounted($best->nightlyCents * $stay->nights + STANDARD_FEE, $stay->member);
+}

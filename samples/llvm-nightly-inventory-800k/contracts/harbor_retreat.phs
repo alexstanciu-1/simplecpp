@@ -1,0 +1,38 @@
+// Harbor Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function harbor_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 1, 5);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 15 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function harbor_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 13986;
+    if ($day < 2) { return $base + 270; }
+    if ($request->leadDays >= 40 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 595; }
+    return $base;
+}
+
+function harbor_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 220; }
+    if ($request->channel === "wholesale") { return 305; }
+    return 220;
+}
+
+function harbor_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 7) { return 4; }
+    if ($day === 1 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function harbor_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = harbor_retreat_allocation($request, $day);
+    $nightly = harbor_retreat_rate($request, $day);
+    $fee = harbor_retreat_service($request, $night);
+    $minimum = harbor_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

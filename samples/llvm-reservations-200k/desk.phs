@@ -1,0 +1,44 @@
+function book_room(vector<RoomType> $rooms, Stay $stay): Reservation {
+    $booking Reservation;
+    foreach ($rooms as $room) {
+        if ($room->code !== $stay->roomCode) { continue; }
+        $booking->stay = $stay;
+        $booking->price->room = $room->nightly * $stay->nights;
+        if ($stay->nights >= $room->discountAfter) {
+            $booking->price->room = $booking->price->room - $room->nightlyDiscount * $stay->nights;
+        }
+        $booking->price->service = $room->service;
+        $booking->price->extras = package_charge($room, $stay);
+        $booking->policy = $room->policy;
+        break;
+    }
+    return $booking;
+}
+
+function register_booking(hash<Reservation,string> $book, string $code, Reservation $booking): hash<Reservation,string> {
+    $book[$code] = $booking;
+    return $book;
+}
+
+function cancel_booking(hash<Reservation,string> &$book, string $code, Inventory $inventory, RefundDesk $desk): int {
+    $booking = $book[$code];
+    switch ($booking->status) {
+        case ReservationStatus::Cancelled: return 0;
+        case ReservationStatus::Confirmed:
+            $booking->status = ReservationStatus::Cancelled;
+            $book[$code] = $booking;
+            $inventory->release();
+            return $desk->refund($booking);
+    }
+    return 0;
+}
+
+
+// Opening stock is the allocation for the selected category. Each invocation
+// starts an independent booking session against that supplier's published stock.
+function opening_stock(vector<RoomType> $rooms, string $code): int {
+    foreach ($rooms as $room) {
+        if ($room->code === $code) { return $room->available; }
+    }
+    return 0;
+}

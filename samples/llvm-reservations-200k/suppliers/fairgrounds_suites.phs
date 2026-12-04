@@ -1,0 +1,82 @@
+// Published room allocations and nightly tariffs for Fairgrounds Suites.
+function fairgrounds_suites_rooms(): vector<RoomType> {
+    $rooms vector<RoomType> = [];
+
+    $studio RoomType;
+    $studio->code = "studio";
+    $studio->tariff = Tariff::Suites;
+    $studio->available = 3;
+    $studio->nightly = 12875;
+    $studio->service = 250;
+    $studio->nightlyDiscount = 80;
+    $studio->discountAfter = 3;
+    $studio->policy = CancellationPolicy::Flexible;
+    $rooms[] = $studio;
+
+    $executive RoomType;
+    $executive->code = "executive";
+    $executive->tariff = Tariff::Suites;
+    $executive->available = 2;
+    $executive->nightly = 13240;
+    $executive->service = 300;
+    $executive->nightlyDiscount = 160;
+    $executive->discountAfter = 4;
+    $executive->policy = CancellationPolicy::Flexible;
+    $rooms[] = $executive;
+
+    $corner RoomType;
+    $corner->code = "corner";
+    $corner->tariff = Tariff::Suites;
+    $corner->available = 1;
+    $corner->nightly = 13605;
+    $corner->service = 350;
+    $corner->nightlyDiscount = 240;
+    $corner->discountAfter = 5;
+    $corner->policy = CancellationPolicy::Flexible;
+    $rooms[] = $corner;
+
+    $accessible RoomType;
+    $accessible->code = "accessible";
+    $accessible->tariff = Tariff::Suites;
+    $accessible->available = 4;
+    $accessible->nightly = 13970;
+    $accessible->service = 250;
+    $accessible->nightlyDiscount = 320;
+    $accessible->discountAfter = 3;
+    $accessible->policy = CancellationPolicy::Deposit;
+    $rooms[] = $accessible;
+
+    $family RoomType;
+    $family->code = "family";
+    $family->tariff = Tariff::Suites;
+    $family->available = 3;
+    $family->nightly = 14335;
+    $family->service = 300;
+    $family->nightlyDiscount = 400;
+    $family->discountAfter = 4;
+    $family->policy = CancellationPolicy::Flexible;
+    $rooms[] = $family;
+
+    $penthouse RoomType;
+    $penthouse->code = "penthouse";
+    $penthouse->tariff = Tariff::Suites;
+    $penthouse->available = 2;
+    $penthouse->nightly = 14700;
+    $penthouse->service = 350;
+    $penthouse->nightlyDiscount = 80;
+    $penthouse->discountAfter = 5;
+    $penthouse->policy = CancellationPolicy::Flexible;
+    $rooms[] = $penthouse;
+
+    $apartment RoomType;
+    $apartment->code = "apartment";
+    $apartment->tariff = Tariff::Suites;
+    $apartment->available = 1;
+    $apartment->nightly = 15065;
+    $apartment->service = 250;
+    $apartment->nightlyDiscount = 160;
+    $apartment->discountAfter = 3;
+    $apartment->policy = CancellationPolicy::Flexible;
+    $rooms[] = $apartment;
+    return $rooms;
+}

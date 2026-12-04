@@ -1,0 +1,38 @@
+// Docks Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function docks_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 5, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 13 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function docks_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 9332;
+    if ($day < 2) { return $base + 370; }
+    if ($request->leadDays >= 38 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 465; }
+    return $base;
+}
+
+function docks_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 140; }
+    if ($request->channel === "wholesale") { return 225; }
+    return 140;
+}
+
+function docks_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 4; }
+    if ($day === 3 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function docks_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = docks_retreat_allocation($request, $day);
+    $nightly = docks_retreat_rate($request, $day);
+    $fee = docks_retreat_service($request, $night);
+    $minimum = docks_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

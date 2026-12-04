@@ -1,0 +1,38 @@
+// Lakeside Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function lakeside_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 7, 2, 6);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 14 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function lakeside_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 10585;
+    if ($day < 2) { return $base + 510; }
+    if ($request->leadDays >= 37 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 500; }
+    return $base;
+}
+
+function lakeside_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 210; }
+    if ($request->channel === "wholesale") { return 295; }
+    return 210;
+}
+
+function lakeside_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 6) { return 4; }
+    if ($day === 3 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function lakeside_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = lakeside_retreat_allocation($request, $day);
+    $nightly = lakeside_retreat_rate($request, $day);
+    $fee = lakeside_retreat_service($request, $night);
+    $minimum = lakeside_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

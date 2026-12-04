@@ -1,0 +1,38 @@
+// Quayside Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function quayside_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 5, 3, 4);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 13 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function quayside_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 11775;
+    if ($request->nights >= 7) { return $base - 670; }
+    if ($request->leadDays >= 42 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 525; }
+    return $base;
+}
+
+function quayside_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 270 + 950; }
+    if ($request->channel === "wholesale") { return 355; }
+    return 270;
+}
+
+function quayside_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 11) { return 5; }
+    if ($day === 1 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function quayside_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = quayside_apartment_allocation($request, $day);
+    $nightly = quayside_apartment_rate($request, $day);
+    $fee = quayside_apartment_service($request, $night);
+    $minimum = quayside_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

@@ -1,0 +1,21 @@
+class Inventory {
+    public int $remaining = 1;
+    public function reserve(): int {
+        if ($this->remaining === 0) { return 0; }
+        $this->remaining = $this->remaining - 1;
+        return 1;
+    }
+    public function release(): int {
+        $this->remaining = $this->remaining + 1;
+        return $this->remaining;
+    }
+}
+class RefundDesk {
+    public function refund(Reservation $booking): int {
+        switch ($booking->policy) {
+            case CancellationPolicy::Flexible: return invoice_total($booking);
+            case CancellationPolicy::Deposit: return $booking->price->room;
+        }
+        return 0;
+    }
+}

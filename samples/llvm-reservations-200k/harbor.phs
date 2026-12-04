@@ -1,0 +1,15 @@
+function harbor_rooms(): vector<RoomType> {
+    $rooms vector<RoomType> = [];
+    $suite RoomType;
+    $suite->code = "harbor-suite";
+    $suite->nightly = 14500;
+    $suite->service = 300;
+    $rooms[] = $suite;
+    $double RoomType;
+    $double->code = "harbor-double";
+    $double->nightly = 9800;
+    $double->service = 250;
+    $double->policy = CancellationPolicy::Deposit;
+    $rooms[] = $double;
+    return $rooms;
+}

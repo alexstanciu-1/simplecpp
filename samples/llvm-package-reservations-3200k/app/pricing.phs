@@ -1,0 +1,9 @@
+function package_quote(int $operator, int $month, int $product, int $nights): PackageQuote {
+    $quote PackageQuote;
+    $quote->rail = published_fare($operator, $month, $product);
+    $quote->hotel = hotel_charge($nights);
+    return $quote;
+}
+function booked_total(PackageQuote $quote): int {
+    return $quote->rail + $quote->hotel;
+}

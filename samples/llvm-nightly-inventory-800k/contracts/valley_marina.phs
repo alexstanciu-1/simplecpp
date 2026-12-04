@@ -1,0 +1,38 @@
+// Valley Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function valley_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 6, 3, 5);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 13 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function valley_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 16366;
+    if ($day === 1 || $day === 2) { return $base + 590; }
+    if ($request->leadDays >= 42 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 645; }
+    return $base;
+}
+
+function valley_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 160; }
+    if ($request->channel === "wholesale") { return 245; }
+    return 160;
+}
+
+function valley_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 3; }
+    if ($day === 4 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function valley_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = valley_marina_allocation($request, $day);
+    $nightly = valley_marina_rate($request, $day);
+    $fee = valley_marina_service($request, $night);
+    $minimum = valley_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

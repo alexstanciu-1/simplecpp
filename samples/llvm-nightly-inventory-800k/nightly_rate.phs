@@ -1,0 +1,5 @@
+class NightlyRate implements RatePolicy {
+    #[\Override] public function charge(int $nights, int $nightly): int {
+        return $nights * $nightly;
+    }
+}

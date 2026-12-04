@@ -1,0 +1,38 @@
+// Beachfront Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function beachfront_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 2, 5);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 11 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function beachfront_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 17082;
+    if ($day === 1 || $day === 2) { return $base + 670; }
+    if ($request->leadDays >= 38 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 665; }
+    return $base;
+}
+
+function beachfront_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 200; }
+    if ($request->channel === "wholesale") { return 285; }
+    return 200;
+}
+
+function beachfront_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 12) { return 3; }
+    if ($day === 1 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function beachfront_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = beachfront_marina_allocation($request, $day);
+    $nightly = beachfront_marina_rate($request, $day);
+    $fee = beachfront_marina_service($request, $night);
+    $minimum = beachfront_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

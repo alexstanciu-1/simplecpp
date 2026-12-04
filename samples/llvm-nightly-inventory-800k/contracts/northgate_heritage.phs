@@ -1,0 +1,38 @@
+// Northgate Heritage publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function northgate_heritage_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 2, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day === 4 && $request->party > 2) { return 0; }
+    if ($request->leadDays <= 10 && $day === 4) { return $allotment - 1; }
+    return $allotment;
+}
+
+function northgate_heritage_rate(SalesRequest $request, int $day): int {
+    $base int = 11828;
+    if ($day === 5 || $day === 6) { return $base - 730; }
+    if ($request->leadDays >= 39 && $request->nights >= 4) { return $base - 220; }
+    if ($request->party > 2) { return $base + 510; }
+    return $base;
+}
+
+function northgate_heritage_service(SalesRequest $request, int $night): int {
+    if ($request->channel === "direct") { return 0; }
+    if ($request->channel === "wholesale") { return 345; }
+    return 260;
+}
+
+function northgate_heritage_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 4; }
+    if ($day === 5 && $request->party >= 3) { return 3; }
+    return 1;
+}
+
+function northgate_heritage_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = northgate_heritage_allocation($request, $day);
+    $nightly = northgate_heritage_rate($request, $day);
+    $fee = northgate_heritage_service($request, $night);
+    $minimum = northgate_heritage_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

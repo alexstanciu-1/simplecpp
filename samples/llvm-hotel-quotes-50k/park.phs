@@ -1,0 +1,96 @@
+function park_area(): Area {
+    $area Area;
+    $area->name = "Park";
+    $area->peakSeasonSupplementCents = 871;
+    $area->shoulderSeasonSupplementCents = 475;
+    return $area;
+}
+
+function park_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Park Terrace";
+    $hotel->baseNightlyCents = 9535;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 267;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 135;
+    return $hotel;
+}
+
+function park_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Park Lodge";
+    $hotel->baseNightlyCents = 9610;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 279;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 99;
+    return $hotel;
+}
+
+function park_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Park Inn";
+    $hotel->baseNightlyCents = 9685;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 291;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 61;
+    return $hotel;
+}
+
+function park_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Park Suites";
+    $hotel->baseNightlyCents = 9760;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 303;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 197;
+    return $hotel;
+}
+
+function park_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Park House";
+    $hotel->baseNightlyCents = 9835;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 315;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 162;
+    return $hotel;
+}
+
+function park_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Park Retreat";
+    $hotel->baseNightlyCents = 9910;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 327;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 129;
+    return $hotel;
+}
+
+function park_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = park_area();
+    $best = consider_hotel($stay, $area, park_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, park_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, park_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, park_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, park_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, park_retreat_hotel(), $best);
+    return $best;
+}

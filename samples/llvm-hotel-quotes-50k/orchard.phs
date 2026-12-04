@@ -1,0 +1,96 @@
+function orchard_area(): Area {
+    $area Area;
+    $area->name = "Orchard";
+    $area->peakSeasonSupplementCents = 905;
+    $area->shoulderSeasonSupplementCents = 515;
+    return $area;
+}
+
+function orchard_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Orchard Terrace";
+    $hotel->baseNightlyCents = 9789;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 285;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 127;
+    return $hotel;
+}
+
+function orchard_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Orchard Lodge";
+    $hotel->baseNightlyCents = 9864;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 297;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 94;
+    return $hotel;
+}
+
+function orchard_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Orchard Inn";
+    $hotel->baseNightlyCents = 9939;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 309;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 59;
+    return $hotel;
+}
+
+function orchard_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Orchard Suites";
+    $hotel->baseNightlyCents = 10014;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 321;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 199;
+    return $hotel;
+}
+
+function orchard_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Orchard House";
+    $hotel->baseNightlyCents = 10089;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 333;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 168;
+    return $hotel;
+}
+
+function orchard_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Orchard Retreat";
+    $hotel->baseNightlyCents = 10164;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 345;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 139;
+    return $hotel;
+}
+
+function orchard_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = orchard_area();
+    $best = consider_hotel($stay, $area, orchard_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, orchard_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, orchard_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, orchard_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, orchard_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, orchard_retreat_hotel(), $best);
+    return $best;
+}

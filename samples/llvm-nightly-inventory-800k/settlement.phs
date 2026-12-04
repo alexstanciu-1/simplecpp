@@ -1,0 +1,55 @@
+// The cancellation terms are captured at sale. Lead time is measured in whole
+// nights before arrival; amounts are integer cents, including the booking fee.
+struct CancellationTerms {
+    public int $freeUntil = 14;
+    public int $lateWindow = 3;
+    public int $bookingFee = 250;
+    public int $lateFee = 1250;
+}
+struct CancellationReceipt {
+    public int $booked = 0;
+    public int $retained = 0;
+    public int $refunded = 0;
+    public string $reason = "";
+}
+function permitted_charge(int $booked, int $charge): int {
+    if ($charge <= 0) { return 0; }
+    if ($charge > $booked) { return $booked; }
+    return $charge;
+}
+function cancellation_band(CancellationTerms $terms, int $leadDays): string {
+    if ($leadDays < 0) { return "no show"; }
+    if ($leadDays < $terms->lateWindow) { return "late"; }
+    if ($leadDays < $terms->freeUntil) { return "standard"; }
+    return "free";
+}
+function published_penalty(CancellationTerms $terms, string $band, int $booked): int {
+    if ($band === "no show") { return $booked; }
+    if ($band === "late") { return $terms->bookingFee + $terms->lateFee; }
+    if ($band === "standard") { return $terms->bookingFee; }
+    return 0;
+}
+function cancellation_receipt(CancellationTerms $terms, Booking $booking, int $leadDays): CancellationReceipt {
+    $receipt CancellationReceipt;
+    $receipt->booked = $booking->bookedPrice;
+    $receipt->reason = cancellation_band($terms, $leadDays);
+    $quoted = published_penalty($terms, $receipt->reason, $receipt->booked);
+    $receipt->retained = permitted_charge($receipt->booked, $quoted);
+    $receipt->refunded = $receipt->booked - $receipt->retained;
+    return $receipt;
+}
+function settle_cancellation(InventoryCalendar $calendar, BookingLedger $ledger, string $code,
+                             CancellationTerms $terms, int $leadDays): CancellationReceipt {
+    $snapshot = find_confirmation($ledger, $code);
+    if ($snapshot === null) {
+        $absent CancellationReceipt;
+        $absent->reason = "absent";
+        return $absent;
+    }
+    $receipt = cancellation_receipt($terms, $snapshot->booking, $leadDays);
+    cancel($calendar, $ledger, $code);
+    return $receipt;
+}
+function print_receipt(CancellationReceipt $receipt): void {
+    echo $receipt->reason, " retained ", $receipt->retained, " refunded ", $receipt->refunded, "\n";
+}

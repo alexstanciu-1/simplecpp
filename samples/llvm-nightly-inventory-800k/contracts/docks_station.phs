@@ -1,0 +1,38 @@
+// Docks Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function docks_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 5, 5, 4);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 13 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function docks_station_rate(SalesRequest $request, int $day): int {
+    $base int = 10807;
+    if ($request->leadDays <= 3) { return $base + 670; }
+    if ($request->leadDays >= 38 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 465; }
+    return $base;
+}
+
+function docks_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 190 + 120; }
+    if ($request->channel === "wholesale") { return 275; }
+    return 190;
+}
+
+function docks_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 3; }
+    if ($day === 3 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function docks_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = docks_station_allocation($request, $day);
+    $nightly = docks_station_rate($request, $day);
+    $fee = docks_station_service($request, $night);
+    $minimum = docks_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

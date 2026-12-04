@@ -1,0 +1,38 @@
+// Ferry Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function ferry_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 4, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 13 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function ferry_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 13628;
+    if ($day < 2) { return $base + 850; }
+    if ($request->leadDays >= 38 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 585; }
+    return $base;
+}
+
+function ferry_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 200; }
+    if ($request->channel === "wholesale") { return 285; }
+    return 200;
+}
+
+function ferry_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 5) { return 4; }
+    if ($day === 6 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function ferry_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = ferry_retreat_allocation($request, $day);
+    $nightly = ferry_retreat_rate($request, $day);
+    $fee = ferry_retreat_service($request, $night);
+    $minimum = ferry_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

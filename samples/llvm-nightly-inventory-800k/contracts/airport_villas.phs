@@ -1,0 +1,38 @@
+// Airport Villas publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function airport_villas_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 11, 3, 6);
+    if ($allotment === 0) { return 0; }
+    if ($day === 0 && $request->nights < 3) { return 0; }
+    if ($request->leadDays <= 10 && $day === 0) { return $allotment - 1; }
+    return $allotment;
+}
+
+function airport_villas_rate(SalesRequest $request, int $day): int {
+    $base int = 10565;
+    if ($request->party > 2) { return $base + 670; }
+    if ($request->leadDays >= 35 && $request->nights >= 7) { return $base - 250; }
+    if ($request->party > 2) { return $base + 450; }
+    return $base;
+}
+
+function airport_villas_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 170 + 1100; }
+    if ($request->channel === "wholesale") { return 255; }
+    return 170;
+}
+
+function airport_villas_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 5) { return 4; }
+    if ($day === 0 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function airport_villas_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = airport_villas_allocation($request, $day);
+    $nightly = airport_villas_rate($request, $day);
+    $fee = airport_villas_service($request, $night);
+    $minimum = airport_villas_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

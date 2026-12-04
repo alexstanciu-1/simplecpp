@@ -1,0 +1,4 @@
+function region_39_fare(int $operator, int $month, int $product): int {
+    if ($operator === 936) { return operator_936_fare($month, $product); }
+    return -1;
+}

@@ -1,0 +1,38 @@
+// Citadel Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function citadel_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 5, 1, 4);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 10 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function citadel_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 13091;
+    if ($day < 2) { return $base + 790; }
+    if ($request->leadDays >= 35 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 570; }
+    return $base;
+}
+
+function citadel_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 170; }
+    if ($request->channel === "wholesale") { return 255; }
+    return 170;
+}
+
+function citadel_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 11) { return 4; }
+    if ($day === 3 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function citadel_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = citadel_retreat_allocation($request, $day);
+    $nightly = citadel_retreat_rate($request, $day);
+    $fee = citadel_retreat_service($request, $night);
+    $minimum = citadel_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

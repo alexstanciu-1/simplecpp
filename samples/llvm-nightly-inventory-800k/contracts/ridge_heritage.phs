@@ -1,0 +1,38 @@
+// Ridge Heritage publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function ridge_heritage_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 5, 2, 4);
+    if ($allotment === 0) { return 0; }
+    if ($day === 4 && $request->party > 2) { return 0; }
+    if ($request->leadDays <= 11 && $day === 4) { return $allotment - 1; }
+    return $allotment;
+}
+
+function ridge_heritage_rate(SalesRequest $request, int $day): int {
+    $base int = 16303;
+    if ($day === 5 || $day === 6) { return $base - 610; }
+    if ($request->leadDays >= 40 && $request->nights >= 4) { return $base - 220; }
+    if ($request->party > 2) { return $base + 635; }
+    return $base;
+}
+
+function ridge_heritage_service(SalesRequest $request, int $night): int {
+    if ($request->channel === "direct") { return 0; }
+    if ($request->channel === "wholesale") { return 235; }
+    return 150;
+}
+
+function ridge_heritage_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 6) { return 4; }
+    if ($day === 2 && $request->party >= 3) { return 3; }
+    return 1;
+}
+
+function ridge_heritage_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = ridge_heritage_allocation($request, $day);
+    $nightly = ridge_heritage_rate($request, $day);
+    $fee = ridge_heritage_service($request, $night);
+    $minimum = ridge_heritage_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

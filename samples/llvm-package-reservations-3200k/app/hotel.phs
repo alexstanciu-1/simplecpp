@@ -1,0 +1,3 @@
+function hotel_charge(int $nights): int {
+    return $nights * 8200;
+}

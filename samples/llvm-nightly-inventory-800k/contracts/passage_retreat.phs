@@ -1,0 +1,38 @@
+// Passage Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function passage_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 2, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 11 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function passage_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 18640;
+    if ($day < 2) { return $base + 790; }
+    if ($request->leadDays >= 42 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 725; }
+    return $base;
+}
+
+function passage_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 120; }
+    if ($request->channel === "wholesale") { return 205; }
+    return 120;
+}
+
+function passage_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 6) { return 4; }
+    if ($day === 6 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function passage_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = passage_retreat_allocation($request, $day);
+    $nightly = passage_retreat_rate($request, $day);
+    $fee = passage_retreat_service($request, $night);
+    $minimum = passage_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

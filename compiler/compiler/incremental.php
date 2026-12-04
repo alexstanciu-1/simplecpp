@@ -10,7 +10,7 @@ namespace scpp\compiler;
 final class Incremental_Frontend
 {
 	/** A null previous generation is the normal first/full frontend build: every source is added. */
-	public function collect(compilation_session $candidate, ?compilation_session $previous = null): compilation_session
+	public function collect(compilation_session $candidate, ?compilation_session $previous = null, bool $rescan = false, bool $confirm_recent = false, ?\Closure $collect_source = null): compilation_session
 	{
 		if (($candidate === $previous) || ($candidate->scope !== null) || ($candidate->previous !== null)) {
 			throw new \LogicException('Incremental frontend requires a fresh candidate session');
@@ -49,17 +49,24 @@ final class Incremental_Frontend
 				$stat = self::stat($path);
 				$unit->mtime = $stat['mtime'];
 				$unit->size = $stat['size'];
+				$unit->inode = $stat['ino'];
+				$unit->ctime = $stat['ctime'];
+				$unit->confirm_content = $confirm_recent && Project_Changes::needs_confirmation($unit->ctime, time());
 				$prior = $old[$path] ?? null;
 				unset($old[$path]);
 				$unit->status = $prior === null ? change_status::added : change_status::changed;
 				if (($prior !== null) && ($prior->ast !== null) && ($prior->mtime === $unit->mtime)
+					&& $prior->inode === $unit->inode && $prior->ctime === $unit->ctime
 					&& ($prior->size === $unit->size) && ($prior->flavor === $unit->flavor)
-					&& ($prior->module->name === $unit->module->name) && ($prior->module->type === $unit->module->type)) {
+					&& ($prior->module->name === $unit->module->name) && ($prior->module->type === $unit->module->type)
+					&& ((!$rescan && !$prior->confirm_content) || file_get_contents($path) === $prior->ast->source()->content)) {
 					$unit->status = change_status::none;
 					$unit->ast = $prior->ast;
 				}
 				else {
-					$unit->ast = $frontend->collect(Program_Loader::load($unit), availability: $candidate->type_availability);
+					$source = Program_Loader::load($unit);
+					$unit->ast = $collect_source === null ? $frontend->collect($source, availability: $candidate->type_availability)
+						: $collect_source($candidate->source_key($unit), $source, $frontend);
 					$changed[$candidate->source_key($unit)] = $unit->ast;
 					if ($prior?->ast !== null) {
 						$retired[] = $prior->ast;
@@ -82,7 +89,7 @@ final class Incremental_Frontend
 			clearstatcache();
 			foreach ($units as $unit) {
 				$stat = self::stat($unit->module->root . '/' . $unit->path);
-				if (($stat['mtime'] !== $unit->mtime) || ($stat['size'] !== $unit->size)) {
+				if ($stat['mtime'] !== $unit->mtime || $stat['size'] !== $unit->size || $stat['ino'] !== $unit->inode || $stat['ctime'] !== $unit->ctime) {
 					throw new \RuntimeException('Source changed during frontend collection: ' . $unit->path);
 				}
 			}
@@ -143,12 +150,12 @@ final class Incremental_Frontend
 	}
 
 	/** @return mixed[] */
-	private static function stat(string $path): array /** array{mtime:int64,size:uint64} */
+	private static function stat(string $path): array /** array<string|int,int> */
 	{
 		$stat = @stat($path);
 		if ($stat === false) {
 			throw new \RuntimeException('Cannot stat frontend source: ' . $path);
 		}
-		return ['mtime' => $stat['mtime'], 'size' => $stat['size']];
+		return $stat;
 	}
 }

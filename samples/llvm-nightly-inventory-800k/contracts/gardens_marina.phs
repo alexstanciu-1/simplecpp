@@ -1,0 +1,38 @@
+// Gardens Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function gardens_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 5, 5, 4);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 10 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function gardens_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 10459;
+    if ($day === 1 || $day === 2) { return $base + 550; }
+    if ($request->leadDays >= 41 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 480; }
+    return $base;
+}
+
+function gardens_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 190; }
+    if ($request->channel === "wholesale") { return 275; }
+    return 190;
+}
+
+function gardens_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 11) { return 3; }
+    if ($day === 6 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function gardens_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = gardens_marina_allocation($request, $day);
+    $nightly = gardens_marina_rate($request, $day);
+    $fee = gardens_marina_service($request, $night);
+    $minimum = gardens_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

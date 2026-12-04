@@ -39,10 +39,23 @@ function string_bridges(runtime_function $binding, array &$includes, array &$fun
 }
 
 $functions = $includes = $types = [];
-foreach (Llvm_String_Abi::bindings() as $binding) string_bridges($binding, $includes, $functions, $types);
+$filesystem = [];
+foreach (Llvm_String_Abi::bindings() as $binding) {
+	if ($binding->required_module === 'runtime-filesystem') string_bridges($binding, $includes, $filesystem, $types);
+	else string_bridges($binding, $includes, $functions, $types);
+}
 // Scalar and byte operations use the same published type spelling and conversion policy as the C++ backend.
 foreach ([type_string::instance(), type_int64::instance(), type_uint8::instance(), type_float64::instance(),
 	type_bool::instance(), type_null::instance()] as $type) $types[$type->name] = $type;
+foreach (array_keys(type_registry::INTEGER_OWNER_HEADERS) as $name) {
+	$payload = type_registry::resolve($name);
+	$weak = integer_owner_type::resolve('weak', $payload);
+	$types[$weak->name] = $weak;
+	$shared = integer_owner_type::resolve('shared', $payload)->cpp_type();
+	$cpp = $weak->cpp_type();
+	$functions[] = "extern \"C\" void* scpp_llvm_weak_$name(llvm_string_frame* frame, const $shared* v) { return frame->own($cpp(*v)); }\n";
+	$functions[] = "extern \"C\" void* scpp_llvm_lock_$name(llvm_string_frame* frame, const $cpp* v) { return frame->own(v->lock()); }\n";
+}
 $adapters = new Cpp_Adapters('');
 $site = (new Source_Frontend())->collect(new source_file('string-abi.phs', '$v int=0; return $v;', flavor::php));
 [$local, $return] = $site->main()->body()->statements;
@@ -54,8 +67,20 @@ foreach ($types as $name => $type) {
 	$local->settle_type($type, null);
 	$read->reset_preparation();
 	$read->settle_local($local);
-	$functions["copy_$id"] = "extern \"C\" void* scpp_llvm_copy_$id(llvm_string_frame* frame, const $cpp* v) { return frame->own(*v); }\n";
-	$functions["store_$id"] = "extern \"C\" void scpp_llvm_store_$id($cpp* d, const $cpp* v) { *d = *v; }\n";
+	if ($type instanceof integer_owner_type || $type === type_string::instance()) {
+		$select = $type instanceof integer_owner_type && $type->family === 'unique' ? 'std::move(*body(&callee, args))' : '*body(&callee, args)';
+		$functions[] = "extern \"C\" void* scpp_llvm_call_result_$id(llvm_string_frame* frame, $cpp* (*body)(llvm_string_frame*, void*), void* args) { llvm_string_frame callee; return frame->own($select); }\n";
+		if ($type instanceof integer_owner_type) $functions[] = "extern \"C\" void* scpp_llvm_empty_$id(llvm_string_frame* frame) { return frame->own($cpp{}); }\n";
+	}
+	if ($type === type_string::instance() || $type instanceof integer_owner_type || $type instanceof vector_type_definition || $type instanceof hash_type_definition) {
+		$functions["take_$id"] = "extern \"C\" void* scpp_llvm_take_$id(llvm_string_frame* frame, $cpp* v) { return frame->own(std::move(*v)); }\n";
+	}
+	if ($type instanceof integer_owner_type && $type->family === 'unique') {
+		$functions["store_$id"] = "extern \"C\" void scpp_llvm_store_$id($cpp* d, $cpp* v) { *d = std::move(*v); }\n";
+	} else {
+		$functions["copy_$id"] = "extern \"C\" void* scpp_llvm_copy_$id(llvm_string_frame* frame, const $cpp* v) { return frame->own(*v); }\n";
+		$functions["store_$id"] = "extern \"C\" void scpp_llvm_store_$id($cpp* d, const $cpp* v) { *d = *v; }\n";
+	}
 	if ($type instanceof hash_type_definition || $type instanceof vector_type_definition || $type instanceof boxed_type_definition) {
 		$expr = $type->lower_cpp_empty();
 		$functions[] = "extern \"C\" void* scpp_llvm_empty_$id(llvm_string_frame* frame) { return frame->own($cpp($expr)); }\n";
@@ -73,9 +98,28 @@ foreach ($types as $name => $type) {
 					. "* k, const $cpp* v) { $expr; }\n";
 			}
 		}
-		if ($type instanceof hash_type_definition) {
+		if ($type instanceof hash_type_definition || $type instanceof vector_type_definition) {
+			$functions[] = "extern \"C\" void scpp_llvm_record_add_$id(void* owner) { llvm_record_add_collection(owner, llvm_collection_field(std::in_place_type<$cpp>)); }\n";
 			$element = $type->write_type()->cpp_type();
-			$key = $type->key_type->cpp_type();
+			$key_type = $type instanceof hash_type_definition ? $type->key_type : type_int64::instance();
+			$key = $key_type->cpp_type();
+			if ($type instanceof hash_type_definition) {
+				$functions[] = "extern \"C\" int64_t scpp_llvm_limit_$id(const $cpp* d) { return d->iteration_limit(); }\n";
+				$functions[] = "extern \"C\" void* scpp_llvm_next_key_$id(llvm_string_frame* frame, const $cpp* d, int64_t* pos, int64_t limit) { $key key{}; if (!d->iteration_next_key(*pos, limit, key)) return nullptr; return frame->own(std::move(key)); }\n";
+				$functions[] = "extern \"C\" void* scpp_llvm_current_$id(llvm_string_frame* frame, const $cpp* d, const int64_t* pos) { return frame->own(d->iteration_current_value(*pos)); }\n";
+			}
+			$key_read = clone $read;
+			$key_read->reset_preparation();
+			$key_local = clone $local;
+			$key_local->reset_preparation();
+			$key_local->settle_type($key_type, null);
+			$key_read->settle_local($key_local);
+			$expr = $type->lower_cpp_index($key_read, '(*d)', '(*k)');
+			$functions[] = "extern \"C\" void* scpp_llvm_get_$id(llvm_string_frame* frame, const $cpp* d, const $key* k) { return frame->own($expr); }\n";
+			foreach ([collection_cardinality::count, collection_cardinality::empty] as $op) {
+				$expr = $type->lower_cpp_cardinality($op, '(*d)');
+				$functions[] = "extern \"C\" void* scpp_llvm_cardinality_{$op->name}_$id(llvm_string_frame* frame, const $cpp* d) { return frame->own($expr); }\n";
+			}
 			$expr = $type->lower_cpp_write('(*d)', '(*k)', '(*v)');
 			$functions[] = "extern \"C\" void scpp_llvm_set_$id($cpp* d, const $key* k, const $element* v) { $expr; }\n";
 		}
@@ -152,8 +196,9 @@ foreach ([binary_operator::add, binary_operator::concatenate, binary_operator::e
 	$expr = $string->lower_cpp_binary($operator, '(*a)', '(*b)', $string);
 	$functions[] = "extern \"C\" void* scpp_llvm_str_{$operator->name}(llvm_string_frame* frame, const scpp::string* a, const scpp::string* b) { return frame->own($expr); }\n";
 }
-$text = "#include \"string_frame.hpp\"\n";
+$text = "#include \"string_frame.hpp\"\n#include \"llvm_collection_field.hpp\"\n";
 foreach (array_keys($includes) as $header) $text .= "#include <$header>\n";
+if (isset($argv[3])) Cpp_Publication::write($argv[3], $text . implode('', $filesystem));
 Cpp_Publication::write($argv[1], $text . implode('', $adapters->files()) . implode('', $functions));
 
 // Changes to any loaded compiler recipe must regenerate the runtime bridge, even

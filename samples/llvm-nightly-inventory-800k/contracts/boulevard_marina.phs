@@ -1,0 +1,38 @@
+// Boulevard Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function boulevard_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 5, 5, 4);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 14 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function boulevard_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 17619;
+    if ($day === 1 || $day === 2) { return $base + 730; }
+    if ($request->leadDays >= 41 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 680; }
+    return $base;
+}
+
+function boulevard_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 230; }
+    if ($request->channel === "wholesale") { return 315; }
+    return 230;
+}
+
+function boulevard_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 6) { return 3; }
+    if ($day === 4 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function boulevard_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = boulevard_marina_allocation($request, $day);
+    $nightly = boulevard_marina_rate($request, $day);
+    $fee = boulevard_marina_service($request, $night);
+    $minimum = boulevard_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

@@ -1,0 +1,31 @@
+function set_last_offer(vector<int> &$offers, int $cents): int {
+    $offers[2] = $cents;
+    return count($offers);
+}
+
+function preview_adjustment(vector<int> $offers, int $cents): int {
+    $offers[2] = $cents;
+    return $offers[2];
+}
+
+function accept_offer(unique<int> $amount): int {
+    return $amount->get();
+}
+
+function confirm_offer(int $cents): int {
+    $published shared<int> = make_shared(0);
+    $supplier shared<int> = $published;
+    $watch weak<int> = weak($published);
+    $supplier->set($cents);
+    $published = null;
+    $quote shared<int> = lock($watch);
+    if (!isset($quote)) { return 0; }
+    $confirmed unique<int> = make_unique($quote->get());
+    $quote = null;
+    $supplier = null;
+    $expired shared<int> = lock($watch);
+    if (isset($expired)) { return 0; }
+    $result int = accept_offer(move($confirmed));
+    if (isset($confirmed)) { return 0; }
+    return $result;
+}

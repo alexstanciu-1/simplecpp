@@ -1,0 +1,75 @@
+// Published advance fares for rail concession 564, by departure month (integer cents).
+function operator_564_advance(int $month): int {
+    if ($month === 1) { return 3021; } // January
+    if ($month === 2) { return 3074; } // February
+    if ($month === 3) { return 3127; } // March
+    if ($month === 4) { return 3180; } // April
+    if ($month === 5) { return 3233; } // May
+    if ($month === 6) { return 3286; } // June
+    if ($month === 7) { return 3339; } // July
+    if ($month === 8) { return 3392; } // August
+    if ($month === 9) { return 3445; } // September
+    if ($month === 10) { return 3498; } // October
+    if ($month === 11) { return 3551; } // November
+    if ($month === 12) { return 3604; } // December
+    return -1;
+}
+
+// Published standard fares for rail concession 564, by departure month (integer cents).
+function operator_564_standard(int $month): int {
+    if ($month === 1) { return 3532; } // January
+    if ($month === 2) { return 3585; } // February
+    if ($month === 3) { return 3638; } // March
+    if ($month === 4) { return 3691; } // April
+    if ($month === 5) { return 3744; } // May
+    if ($month === 6) { return 3797; } // June
+    if ($month === 7) { return 3850; } // July
+    if ($month === 8) { return 3903; } // August
+    if ($month === 9) { return 3956; } // September
+    if ($month === 10) { return 4009; } // October
+    if ($month === 11) { return 4062; } // November
+    if ($month === 12) { return 4115; } // December
+    return -1;
+}
+
+// Published flexible fares for rail concession 564, by departure month (integer cents).
+function operator_564_flexible(int $month): int {
+    if ($month === 1) { return 4043; } // January
+    if ($month === 2) { return 4096; } // February
+    if ($month === 3) { return 4149; } // March
+    if ($month === 4) { return 4202; } // April
+    if ($month === 5) { return 4255; } // May
+    if ($month === 6) { return 4308; } // June
+    if ($month === 7) { return 4361; } // July
+    if ($month === 8) { return 4414; } // August
+    if ($month === 9) { return 4467; } // September
+    if ($month === 10) { return 4520; } // October
+    if ($month === 11) { return 4573; } // November
+    if ($month === 12) { return 4626; } // December
+    return -1;
+}
+
+// Published sleeper fares for rail concession 564, by departure month (integer cents).
+function operator_564_sleeper(int $month): int {
+    if ($month === 1) { return 4554; } // January
+    if ($month === 2) { return 4607; } // February
+    if ($month === 3) { return 4660; } // March
+    if ($month === 4) { return 4713; } // April
+    if ($month === 5) { return 4766; } // May
+    if ($month === 6) { return 4819; } // June
+    if ($month === 7) { return 4872; } // July
+    if ($month === 8) { return 4925; } // August
+    if ($month === 9) { return 4978; } // September
+    if ($month === 10) { return 5031; } // October
+    if ($month === 11) { return 5084; } // November
+    if ($month === 12) { return 5137; } // December
+    return -1;
+}
+
+function operator_564_fare(int $month, int $product): int {
+    if ($product === 0) { return operator_564_advance($month); }
+    if ($product === 1) { return operator_564_standard($month); }
+    if ($product === 2) { return operator_564_flexible($month); }
+    if ($product === 3) { return operator_564_sleeper($month); }
+    return -1;
+}

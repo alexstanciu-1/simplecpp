@@ -1,0 +1,38 @@
+// Promenade Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function promenade_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 5, 5);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 10 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function promenade_station_rate(SalesRequest $request, int $day): int {
+    $base int = 18862;
+    if ($request->leadDays <= 3) { return $base + 330; }
+    if ($request->leadDays >= 35 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 690; }
+    return $base;
+}
+
+function promenade_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 100 + 120; }
+    if ($request->channel === "wholesale") { return 185; }
+    return 100;
+}
+
+function promenade_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 3; }
+    if ($day === 6 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function promenade_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = promenade_station_allocation($request, $day);
+    $nightly = promenade_station_rate($request, $day);
+    $fee = promenade_station_service($request, $night);
+    $minimum = promenade_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

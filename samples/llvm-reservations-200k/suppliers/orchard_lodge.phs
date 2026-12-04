@@ -1,0 +1,82 @@
+// Published room allocations and nightly tariffs for Orchard Lodge.
+function orchard_lodge_rooms(): vector<RoomType> {
+    $rooms vector<RoomType> = [];
+
+    $single RoomType;
+    $single->code = "single";
+    $single->tariff = Tariff::Lodge;
+    $single->available = 4;
+    $single->nightly = 9535;
+    $single->service = 110;
+    $single->nightlyDiscount = 320;
+    $single->discountAfter = 4;
+    $single->policy = CancellationPolicy::Flexible;
+    $rooms[] = $single;
+
+    $double RoomType;
+    $double->code = "double";
+    $double->tariff = Tariff::Lodge;
+    $double->available = 3;
+    $double->nightly = 9900;
+    $double->service = 160;
+    $double->nightlyDiscount = 400;
+    $double->discountAfter = 5;
+    $double->policy = CancellationPolicy::Flexible;
+    $rooms[] = $double;
+
+    $family RoomType;
+    $family->code = "family";
+    $family->tariff = Tariff::Lodge;
+    $family->available = 2;
+    $family->nightly = 10265;
+    $family->service = 210;
+    $family->nightlyDiscount = 80;
+    $family->discountAfter = 6;
+    $family->policy = CancellationPolicy::Flexible;
+    $rooms[] = $family;
+
+    $cabin RoomType;
+    $cabin->code = "cabin";
+    $cabin->tariff = Tariff::Lodge;
+    $cabin->available = 5;
+    $cabin->nightly = 10630;
+    $cabin->service = 110;
+    $cabin->nightlyDiscount = 160;
+    $cabin->discountAfter = 4;
+    $cabin->policy = CancellationPolicy::Deposit;
+    $rooms[] = $cabin;
+
+    $loft RoomType;
+    $loft->code = "loft";
+    $loft->tariff = Tariff::Lodge;
+    $loft->available = 4;
+    $loft->nightly = 10995;
+    $loft->service = 160;
+    $loft->nightlyDiscount = 240;
+    $loft->discountAfter = 5;
+    $loft->policy = CancellationPolicy::Flexible;
+    $rooms[] = $loft;
+
+    $garden RoomType;
+    $garden->code = "garden";
+    $garden->tariff = Tariff::Lodge;
+    $garden->available = 3;
+    $garden->nightly = 11360;
+    $garden->service = 210;
+    $garden->nightlyDiscount = 320;
+    $garden->discountAfter = 6;
+    $garden->policy = CancellationPolicy::Flexible;
+    $rooms[] = $garden;
+
+    $terrace RoomType;
+    $terrace->code = "terrace";
+    $terrace->tariff = Tariff::Lodge;
+    $terrace->available = 2;
+    $terrace->nightly = 11725;
+    $terrace->service = 110;
+    $terrace->nightlyDiscount = 400;
+    $terrace->discountAfter = 4;
+    $terrace->policy = CancellationPolicy::Flexible;
+    $rooms[] = $terrace;
+    return $rooms;
+}

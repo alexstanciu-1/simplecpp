@@ -1,0 +1,96 @@
+function village_area(): Area {
+    $area Area;
+    $area->name = "Village";
+    $area->peakSeasonSupplementCents = 888;
+    $area->shoulderSeasonSupplementCents = 495;
+    return $area;
+}
+
+function village_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Village Terrace";
+    $hotel->baseNightlyCents = 9662;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 276;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 67;
+    return $hotel;
+}
+
+function village_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Village Lodge";
+    $hotel->baseNightlyCents = 9737;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 288;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 204;
+    return $hotel;
+}
+
+function village_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Village Inn";
+    $hotel->baseNightlyCents = 9812;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 300;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 169;
+    return $hotel;
+}
+
+function village_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Village Suites";
+    $hotel->baseNightlyCents = 9887;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 312;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 138;
+    return $hotel;
+}
+
+function village_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Village House";
+    $hotel->baseNightlyCents = 9962;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 324;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 106;
+    return $hotel;
+}
+
+function village_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Village Retreat";
+    $hotel->baseNightlyCents = 10037;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 336;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 77;
+    return $hotel;
+}
+
+function village_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = village_area();
+    $best = consider_hotel($stay, $area, village_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, village_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, village_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, village_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, village_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, village_retreat_hotel(), $best);
+    return $best;
+}

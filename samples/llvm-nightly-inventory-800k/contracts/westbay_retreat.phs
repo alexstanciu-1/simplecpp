@@ -1,0 +1,38 @@
+// Westbay Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function westbay_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 3, 5);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 13 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function westbay_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 12554;
+    if ($day < 2) { return $base + 730; }
+    if ($request->leadDays >= 40 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 555; }
+    return $base;
+}
+
+function westbay_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 140; }
+    if ($request->channel === "wholesale") { return 225; }
+    return 140;
+}
+
+function westbay_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 4; }
+    if ($day === 0 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function westbay_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = westbay_retreat_allocation($request, $day);
+    $nightly = westbay_retreat_rate($request, $day);
+    $fee = westbay_retreat_service($request, $night);
+    $minimum = westbay_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

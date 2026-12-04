@@ -1,0 +1,39 @@
+struct Entry { public string $value = ""; }
+struct Calendar {
+    public hash<int,int> $rooms;
+    public vector<Entry> $notes;
+}
+class Probe {
+    public Calendar $calendar;
+    public int $receiverReads = 0;
+    public int $keyReads = 0;
+}
+function receiver(Probe $probe): Probe {
+    $probe->receiverReads = $probe->receiverReads + 1;
+    return $probe;
+}
+function key_once(Probe $probe): int {
+    $probe->keyReads = $probe->keyReads + 1;
+    return 3;
+}
+function increment_missing(hash<int,int> &$stock): int {
+    $stock[99]++;
+    return count($stock);
+}
+function visit(hash<Entry,string> &$items, int $stop): string {
+    $text string = "";
+    foreach ($items as $code => $entry) {
+        $held = $entry->value;
+        $held .= " a long enough value to require heap storage";
+        if ($code === "skip") { continue; }
+        if ($code === "stop") {
+            if ($stop === 1) { return $text; }
+            break;
+        }
+        $text .= $code;
+        $text .= $entry->value;
+        $items->remove($code);
+        $items["appended"] = $entry;
+    }
+    return $text;
+}

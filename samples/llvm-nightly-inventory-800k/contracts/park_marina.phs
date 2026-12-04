@@ -1,0 +1,38 @@
+// Park Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function park_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 5, 3, 4);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 12 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function park_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 11891;
+    if ($day === 1 || $day === 2) { return $base + 710; }
+    if ($request->leadDays >= 41 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 520; }
+    return $base;
+}
+
+function park_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 270; }
+    if ($request->channel === "wholesale") { return 355; }
+    return 270;
+}
+
+function park_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 10) { return 3; }
+    if ($day === 0 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function park_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = park_marina_allocation($request, $day);
+    $nightly = park_marina_rate($request, $day);
+    $fee = park_marina_service($request, $night);
+    $minimum = park_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

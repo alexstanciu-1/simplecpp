@@ -1,0 +1,36 @@
+function publish_rate(hash<int,uint32> &$rates, int $supplier): int {
+    $code uint32 = $supplier;
+    $rates[$code] = 0;
+    $rates[$code] = 8000;
+    return count($rates);
+}
+
+function lookup_adjustment(hash<int,string> $adjustments): int {
+    if ($adjustments->has("weekend")) {
+        $amount int = $adjustments["weekend"];
+        $adjustments->remove("weekend");
+        return $amount;
+    }
+    return 125;
+}
+
+function quote_c(): int {
+    $rates hash<int,uint32> = [];
+    $code uint32 = 3000000001;
+    publish_rate($rates, 3000000001);
+    $adjustments hash<int,string> = ["weekend" => 0];
+    $adjust int = lookup_adjustment($adjustments);
+    if (!$adjustments->has("weekend")) { return 0; }
+    $adjustments->remove("weekend");
+    $offsets hash<int,int> = [];
+    $prior int = 0 - 1;
+    $offsets[$prior] = 100;
+    $offsets[$prior] = $adjust;
+    if ($rates->has($code) && $offsets->has($prior)) {
+        $total int = $rates[$code] + $offsets[$prior];
+        $rates->remove($code);
+        $offsets->remove($prior);
+        return $total;
+    }
+    return 0;
+}

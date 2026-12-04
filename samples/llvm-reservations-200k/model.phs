@@ -1,0 +1,33 @@
+enum ReservationStatus: int { case Confirmed = 1; case Cancelled = 2; }
+enum CancellationPolicy: int { case Flexible = 1; case Deposit = 2; }
+
+enum Tariff: int { case RoomOnly = 0; case Lodge = 1; case Inn = 2; case Suites = 3; case Retreat = 4; }
+struct Stay {
+    public int $nights = 1;
+    public string $roomCode = "";
+}
+struct PriceBreakdown {
+    public int $extras = 0;
+    public int $room = 0;
+    public int $service = 0;
+}
+struct RoomType {
+    public Tariff $tariff = Tariff::RoomOnly;
+    public int $available = 1;
+    public int $discountAfter = 7;
+    public int $nightlyDiscount = 0;
+    public string $code = "";
+    public int $nightly = 0;
+    public int $service = 0;
+    public CancellationPolicy $policy = CancellationPolicy::Flexible;
+}
+struct Reservation {
+    public Stay $stay;
+    public PriceBreakdown $price;
+    public ReservationStatus $status = ReservationStatus::Confirmed;
+    public CancellationPolicy $policy = CancellationPolicy::Flexible;
+}
+struct ChargeLine {
+    public string $description = "";
+    public int $amount = 0;
+}

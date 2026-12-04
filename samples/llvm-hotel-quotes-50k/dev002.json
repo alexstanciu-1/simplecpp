@@ -1,0 +1,576 @@
+{
+  "host": "dev002.travelfuse.ro",
+  "sample_source_bytes": 56707,
+  "source_units": 27,
+  "reuse_rule": "For successful revisions, reused bodies are the cold body inventory minus the prepared bodies.",
+  "builds": [
+    {
+      "edit": "cold",
+      "revision": 1,
+      "pid": 2430094,
+      "observed": 1,
+      "published": 1,
+      "prepared": [
+        "hotel-quotes/airport.phs#airport_area",
+        "hotel-quotes/airport.phs#airport_house_hotel",
+        "hotel-quotes/airport.phs#airport_inn_hotel",
+        "hotel-quotes/airport.phs#airport_lodge_hotel",
+        "hotel-quotes/airport.phs#airport_offer",
+        "hotel-quotes/airport.phs#airport_retreat_hotel",
+        "hotel-quotes/airport.phs#airport_suites_hotel",
+        "hotel-quotes/airport.phs#airport_terrace_hotel",
+        "hotel-quotes/arguments.phs#requested_rate",
+        "hotel-quotes/beach.phs#beach_area",
+        "hotel-quotes/beach.phs#beach_house_hotel",
+        "hotel-quotes/beach.phs#beach_inn_hotel",
+        "hotel-quotes/beach.phs#beach_lodge_hotel",
+        "hotel-quotes/beach.phs#beach_offer",
+        "hotel-quotes/beach.phs#beach_retreat_hotel",
+        "hotel-quotes/beach.phs#beach_suites_hotel",
+        "hotel-quotes/beach.phs#beach_terrace_hotel",
+        "hotel-quotes/catalog.phs#price_request",
+        "hotel-quotes/garden.phs#garden_area",
+        "hotel-quotes/garden.phs#garden_house_hotel",
+        "hotel-quotes/garden.phs#garden_inn_hotel",
+        "hotel-quotes/garden.phs#garden_lodge_hotel",
+        "hotel-quotes/garden.phs#garden_offer",
+        "hotel-quotes/garden.phs#garden_retreat_hotel",
+        "hotel-quotes/garden.phs#garden_suites_hotel",
+        "hotel-quotes/garden.phs#garden_terrace_hotel",
+        "hotel-quotes/harbor.phs#harbor_area",
+        "hotel-quotes/harbor.phs#harbor_house_hotel",
+        "hotel-quotes/harbor.phs#harbor_inn_hotel",
+        "hotel-quotes/harbor.phs#harbor_lodge_hotel",
+        "hotel-quotes/harbor.phs#harbor_offer",
+        "hotel-quotes/harbor.phs#harbor_retreat_hotel",
+        "hotel-quotes/harbor.phs#harbor_suites_hotel",
+        "hotel-quotes/harbor.phs#harbor_terrace_hotel",
+        "hotel-quotes/hill.phs#hill_area",
+        "hotel-quotes/hill.phs#hill_house_hotel",
+        "hotel-quotes/hill.phs#hill_inn_hotel",
+        "hotel-quotes/hill.phs#hill_lodge_hotel",
+        "hotel-quotes/hill.phs#hill_offer",
+        "hotel-quotes/hill.phs#hill_retreat_hotel",
+        "hotel-quotes/hill.phs#hill_suites_hotel",
+        "hotel-quotes/hill.phs#hill_terrace_hotel",
+        "hotel-quotes/hotel.phs#consider_hotel",
+        "hotel-quotes/lakeside.phs#lakeside_area",
+        "hotel-quotes/lakeside.phs#lakeside_house_hotel",
+        "hotel-quotes/lakeside.phs#lakeside_inn_hotel",
+        "hotel-quotes/lakeside.phs#lakeside_lodge_hotel",
+        "hotel-quotes/lakeside.phs#lakeside_offer",
+        "hotel-quotes/lakeside.phs#lakeside_retreat_hotel",
+        "hotel-quotes/lakeside.phs#lakeside_suites_hotel",
+        "hotel-quotes/lakeside.phs#lakeside_terrace_hotel",
+        "hotel-quotes/main.phs#main",
+        "hotel-quotes/marina.phs#marina_area",
+        "hotel-quotes/marina.phs#marina_house_hotel",
+        "hotel-quotes/marina.phs#marina_inn_hotel",
+        "hotel-quotes/marina.phs#marina_lodge_hotel",
+        "hotel-quotes/marina.phs#marina_offer",
+        "hotel-quotes/marina.phs#marina_retreat_hotel",
+        "hotel-quotes/marina.phs#marina_suites_hotel",
+        "hotel-quotes/marina.phs#marina_terrace_hotel",
+        "hotel-quotes/market.phs#market_area",
+        "hotel-quotes/market.phs#market_house_hotel",
+        "hotel-quotes/market.phs#market_inn_hotel",
+        "hotel-quotes/market.phs#market_lodge_hotel",
+        "hotel-quotes/market.phs#market_offer",
+        "hotel-quotes/market.phs#market_retreat_hotel",
+        "hotel-quotes/market.phs#market_suites_hotel",
+        "hotel-quotes/market.phs#market_terrace_hotel",
+        "hotel-quotes/old_town.phs#old_town_area",
+        "hotel-quotes/old_town.phs#old_town_house_hotel",
+        "hotel-quotes/old_town.phs#old_town_inn_hotel",
+        "hotel-quotes/old_town.phs#old_town_lodge_hotel",
+        "hotel-quotes/old_town.phs#old_town_offer",
+        "hotel-quotes/old_town.phs#old_town_retreat_hotel",
+        "hotel-quotes/old_town.phs#old_town_suites_hotel",
+        "hotel-quotes/old_town.phs#old_town_terrace_hotel",
+        "hotel-quotes/orchard.phs#orchard_area",
+        "hotel-quotes/orchard.phs#orchard_house_hotel",
+        "hotel-quotes/orchard.phs#orchard_inn_hotel",
+        "hotel-quotes/orchard.phs#orchard_lodge_hotel",
+        "hotel-quotes/orchard.phs#orchard_offer",
+        "hotel-quotes/orchard.phs#orchard_retreat_hotel",
+        "hotel-quotes/orchard.phs#orchard_suites_hotel",
+        "hotel-quotes/orchard.phs#orchard_terrace_hotel",
+        "hotel-quotes/park.phs#park_area",
+        "hotel-quotes/park.phs#park_house_hotel",
+        "hotel-quotes/park.phs#park_inn_hotel",
+        "hotel-quotes/park.phs#park_lodge_hotel",
+        "hotel-quotes/park.phs#park_offer",
+        "hotel-quotes/park.phs#park_retreat_hotel",
+        "hotel-quotes/park.phs#park_suites_hotel",
+        "hotel-quotes/park.phs#park_terrace_hotel",
+        "hotel-quotes/provider_a.phs#quote_a",
+        "hotel-quotes/provider_b.phs#quote_b",
+        "hotel-quotes/provider_c.phs#quote_c",
+        "hotel-quotes/quayside.phs#quayside_area",
+        "hotel-quotes/quayside.phs#quayside_house_hotel",
+        "hotel-quotes/quayside.phs#quayside_inn_hotel",
+        "hotel-quotes/quayside.phs#quayside_lodge_hotel",
+        "hotel-quotes/quayside.phs#quayside_offer",
+        "hotel-quotes/quayside.phs#quayside_retreat_hotel",
+        "hotel-quotes/quayside.phs#quayside_suites_hotel",
+        "hotel-quotes/quayside.phs#quayside_terrace_hotel",
+        "hotel-quotes/report.phs#quote_text",
+        "hotel-quotes/riverside.phs#riverside_area",
+        "hotel-quotes/riverside.phs#riverside_house_hotel",
+        "hotel-quotes/riverside.phs#riverside_inn_hotel",
+        "hotel-quotes/riverside.phs#riverside_lodge_hotel",
+        "hotel-quotes/riverside.phs#riverside_offer",
+        "hotel-quotes/riverside.phs#riverside_retreat_hotel",
+        "hotel-quotes/riverside.phs#riverside_suites_hotel",
+        "hotel-quotes/riverside.phs#riverside_terrace_hotel",
+        "hotel-quotes/square.phs#square_area",
+        "hotel-quotes/square.phs#square_house_hotel",
+        "hotel-quotes/square.phs#square_inn_hotel",
+        "hotel-quotes/square.phs#square_lodge_hotel",
+        "hotel-quotes/square.phs#square_offer",
+        "hotel-quotes/square.phs#square_retreat_hotel",
+        "hotel-quotes/square.phs#square_suites_hotel",
+        "hotel-quotes/square.phs#square_terrace_hotel",
+        "hotel-quotes/station.phs#station_area",
+        "hotel-quotes/station.phs#station_house_hotel",
+        "hotel-quotes/station.phs#station_inn_hotel",
+        "hotel-quotes/station.phs#station_lodge_hotel",
+        "hotel-quotes/station.phs#station_offer",
+        "hotel-quotes/station.phs#station_retreat_hotel",
+        "hotel-quotes/station.phs#station_suites_hotel",
+        "hotel-quotes/station.phs#station_terrace_hotel",
+        "hotel-quotes/tariff.phs#discounted",
+        "hotel-quotes/village.phs#village_area",
+        "hotel-quotes/village.phs#village_house_hotel",
+        "hotel-quotes/village.phs#village_inn_hotel",
+        "hotel-quotes/village.phs#village_lodge_hotel",
+        "hotel-quotes/village.phs#village_offer",
+        "hotel-quotes/village.phs#village_retreat_hotel",
+        "hotel-quotes/village.phs#village_suites_hotel",
+        "hotel-quotes/village.phs#village_terrace_hotel"
+      ],
+      "rendered": [
+        "airport",
+        "arguments",
+        "beach",
+        "booking",
+        "catalog",
+        "fees",
+        "garden",
+        "harbor",
+        "hill",
+        "hotel",
+        "lakeside",
+        "main",
+        "marina",
+        "market",
+        "old_town",
+        "orchard",
+        "park",
+        "provider_a",
+        "provider_b",
+        "provider_c",
+        "quayside",
+        "report",
+        "riverside",
+        "square",
+        "station",
+        "tariff",
+        "village"
+      ],
+      "changed": [
+        "airport",
+        "arguments",
+        "beach",
+        "booking",
+        "catalog",
+        "fees",
+        "garden",
+        "harbor",
+        "hill",
+        "hotel",
+        "lakeside",
+        "main",
+        "marina",
+        "market",
+        "old_town",
+        "orchard",
+        "park",
+        "provider_a",
+        "provider_b",
+        "provider_c",
+        "quayside",
+        "report",
+        "riverside",
+        "square",
+        "station",
+        "tariff",
+        "village"
+      ],
+      "objects": [
+        "airport",
+        "arguments",
+        "beach",
+        "booking",
+        "catalog",
+        "fees",
+        "garden",
+        "harbor",
+        "hill",
+        "hotel",
+        "lakeside",
+        "main",
+        "marina",
+        "market",
+        "old_town",
+        "orchard",
+        "park",
+        "provider_a",
+        "provider_b",
+        "provider_c",
+        "quayside",
+        "report",
+        "riverside",
+        "square",
+        "station",
+        "tariff",
+        "village"
+      ],
+      "links": 1,
+      "elapsed_ms": 254.34,
+      "stdout_hex": [
+        "412031323030300a4220393030300a4320383030300a",
+        "412031313530300a4220383530300a4320383030300a"
+      ],
+      "exit": 0
+    },
+    {
+      "edit": "unchanged",
+      "revision": 2,
+      "pid": 2430094,
+      "observed": 1,
+      "published": 1,
+      "prepared": [],
+      "rendered": [],
+      "changed": [],
+      "objects": [],
+      "links": 0,
+      "elapsed_ms": 4.47,
+      "stdout_hex": [
+        "412031323030300a4220393030300a4320383030300a",
+        "412031313530300a4220383530300a4320383030300a"
+      ],
+      "exit": 0
+    },
+    {
+      "edit": "shared-body",
+      "revision": 3,
+      "pid": 2430094,
+      "observed": 2,
+      "published": 2,
+      "prepared": [
+        "hotel-quotes/tariff.phs#discounted"
+      ],
+      "rendered": [
+        "tariff"
+      ],
+      "changed": [
+        "tariff"
+      ],
+      "objects": [
+        "tariff"
+      ],
+      "links": 1,
+      "elapsed_ms": 81.9,
+      "stdout_hex": [
+        "412031323030300a4220393030300a4320383030300a",
+        "412031313430300a4220383430300a4320383030300a"
+      ],
+      "exit": 0
+    },
+    {
+      "edit": "whitespace",
+      "revision": 4,
+      "pid": 2430094,
+      "observed": 3,
+      "published": 3,
+      "prepared": [
+        "hotel-quotes/tariff.phs#discounted"
+      ],
+      "rendered": [
+        "tariff"
+      ],
+      "changed": [],
+      "objects": [],
+      "links": 0,
+      "elapsed_ms": 5.19,
+      "stdout_hex": [
+        "412031323030300a4220393030300a4320383030300a",
+        "412031313430300a4220383430300a4320383030300a"
+      ],
+      "exit": 0
+    },
+    {
+      "edit": "independent-body",
+      "revision": 5,
+      "pid": 2430094,
+      "observed": 4,
+      "published": 4,
+      "prepared": [
+        "hotel-quotes/provider_c.phs#quote_c"
+      ],
+      "rendered": [
+        "provider_c"
+      ],
+      "changed": [
+        "provider_c"
+      ],
+      "objects": [
+        "provider_c"
+      ],
+      "links": 1,
+      "elapsed_ms": 87.56,
+      "stdout_hex": [
+        "412031323030300a4220393030300a4320383130300a",
+        "412031313430300a4220383430300a4320383130300a"
+      ],
+      "exit": 0
+    },
+    {
+      "edit": "constant",
+      "revision": 6,
+      "pid": 2430094,
+      "observed": 5,
+      "published": 5,
+      "prepared": [
+        "hotel-quotes/provider_a.phs#quote_a",
+        "hotel-quotes/provider_b.phs#quote_b"
+      ],
+      "rendered": [
+        "fees",
+        "provider_a",
+        "provider_b"
+      ],
+      "changed": [
+        "provider_a",
+        "provider_b"
+      ],
+      "objects": [
+        "provider_a",
+        "provider_b"
+      ],
+      "links": 1,
+      "elapsed_ms": 87.96,
+      "stdout_hex": [
+        "412031323030350a4220393030350a4320383130300a",
+        "412031313430350a4220383430350a4320383130300a"
+      ],
+      "exit": 0
+    },
+    {
+      "edit": "garden-terrace-premium",
+      "revision": 7,
+      "pid": 2430094,
+      "observed": 6,
+      "published": 6,
+      "prepared": [
+        "hotel-quotes/garden.phs#garden_area",
+        "hotel-quotes/garden.phs#garden_house_hotel",
+        "hotel-quotes/garden.phs#garden_inn_hotel",
+        "hotel-quotes/garden.phs#garden_lodge_hotel",
+        "hotel-quotes/garden.phs#garden_offer",
+        "hotel-quotes/garden.phs#garden_retreat_hotel",
+        "hotel-quotes/garden.phs#garden_suites_hotel",
+        "hotel-quotes/garden.phs#garden_terrace_hotel"
+      ],
+      "rendered": [
+        "garden"
+      ],
+      "changed": [
+        "garden"
+      ],
+      "objects": [
+        "garden"
+      ],
+      "links": 1,
+      "elapsed_ms": 94.88,
+      "stdout_hex": [
+        "412031323030350a4220393030350a4320383130300a",
+        "412031313430350a4220383430350a4320383130300a"
+      ],
+      "exit": 0
+    },
+    {
+      "edit": "restore-garden-premium",
+      "revision": 8,
+      "pid": 2430094,
+      "observed": 7,
+      "published": 7,
+      "prepared": [
+        "hotel-quotes/garden.phs#garden_area",
+        "hotel-quotes/garden.phs#garden_house_hotel",
+        "hotel-quotes/garden.phs#garden_inn_hotel",
+        "hotel-quotes/garden.phs#garden_lodge_hotel",
+        "hotel-quotes/garden.phs#garden_offer",
+        "hotel-quotes/garden.phs#garden_retreat_hotel",
+        "hotel-quotes/garden.phs#garden_suites_hotel",
+        "hotel-quotes/garden.phs#garden_terrace_hotel"
+      ],
+      "rendered": [
+        "garden"
+      ],
+      "changed": [
+        "garden"
+      ],
+      "objects": [
+        "garden"
+      ],
+      "links": 1,
+      "elapsed_ms": 93.28,
+      "stdout_hex": [
+        "412031323030350a4220393030350a4320383130300a",
+        "412031313430350a4220383430350a4320383130300a"
+      ],
+      "exit": 0
+    },
+    {
+      "edit": "record-layout",
+      "revision": 9,
+      "pid": 2430094,
+      "observed": 8,
+      "published": 8,
+      "prepared": [
+        "hotel-quotes/airport.phs#airport_offer",
+        "hotel-quotes/beach.phs#beach_offer",
+        "hotel-quotes/catalog.phs#price_request",
+        "hotel-quotes/garden.phs#garden_offer",
+        "hotel-quotes/harbor.phs#harbor_offer",
+        "hotel-quotes/hill.phs#hill_offer",
+        "hotel-quotes/hotel.phs#consider_hotel",
+        "hotel-quotes/lakeside.phs#lakeside_offer",
+        "hotel-quotes/main.phs#main",
+        "hotel-quotes/marina.phs#marina_offer",
+        "hotel-quotes/market.phs#market_offer",
+        "hotel-quotes/old_town.phs#old_town_offer",
+        "hotel-quotes/orchard.phs#orchard_offer",
+        "hotel-quotes/park.phs#park_offer",
+        "hotel-quotes/provider_a.phs#quote_a",
+        "hotel-quotes/provider_b.phs#quote_b",
+        "hotel-quotes/provider_c.phs#quote_c",
+        "hotel-quotes/quayside.phs#quayside_offer",
+        "hotel-quotes/report.phs#quote_text",
+        "hotel-quotes/riverside.phs#riverside_offer",
+        "hotel-quotes/square.phs#square_offer",
+        "hotel-quotes/station.phs#station_offer",
+        "hotel-quotes/village.phs#village_offer"
+      ],
+      "rendered": [
+        "airport",
+        "beach",
+        "booking",
+        "catalog",
+        "garden",
+        "harbor",
+        "hill",
+        "hotel",
+        "lakeside",
+        "main",
+        "marina",
+        "market",
+        "old_town",
+        "orchard",
+        "park",
+        "provider_a",
+        "provider_b",
+        "provider_c",
+        "quayside",
+        "report",
+        "riverside",
+        "square",
+        "station",
+        "village"
+      ],
+      "changed": [
+        "booking"
+      ],
+      "objects": [
+        "booking"
+      ],
+      "links": 1,
+      "elapsed_ms": 108.45,
+      "stdout_hex": [
+        "412031323030350a4220393030350a4320383130300a",
+        "412031313430350a4220383430350a4320383130300a"
+      ],
+      "exit": 0
+    },
+    {
+      "edit": "invalid-signature",
+      "revision": 10,
+      "runnable": 9,
+      "prepared_before_error": [
+        "hotel-quotes/tariff.phs#discounted"
+      ],
+      "objects": [],
+      "links": 0,
+      "diagnostic": "/tmp/tmpv3qi6bgw/app/provider_a.phs:11:12: Argument count mismatch for function: discounted\n/tmp/tmpv3qi6bgw/app/provider_b.phs:11:12: Argument count mismatch for function: discounted",
+      "observed": 9,
+      "published": 8,
+      "last_executable": "af8c3c18ac0ddff42e5652621cca0cfac58e2781bea54a09c7a2f667e155bfbf",
+      "stdout_hex": [
+        "412031323030350a4220393030350a4320383130300a",
+        "412031313430350a4220383430350a4320383130300a"
+      ]
+    },
+    {
+      "edit": "repair",
+      "revision": 11,
+      "pid": 2430094,
+      "observed": 10,
+      "published": 10,
+      "prepared": [
+        "hotel-quotes/provider_a.phs#quote_a",
+        "hotel-quotes/provider_b.phs#quote_b"
+      ],
+      "rendered": [
+        "provider_a",
+        "provider_b",
+        "tariff"
+      ],
+      "changed": [
+        "provider_a",
+        "provider_b",
+        "tariff"
+      ],
+      "objects": [
+        "provider_a",
+        "provider_b",
+        "tariff"
+      ],
+      "links": 1,
+      "elapsed_ms": 91.39,
+      "stdout_hex": [
+        "412031323030350a4220393030350a4320383130300a",
+        "412031313430350a4220383430350a4320383130300a"
+      ],
+      "exit": 0
+    },
+    {
+      "fresh_ir_matches": 27,
+      "cpp_parity": true
+    },
+    {
+      "edit": "observed-atomic-save-and-rescan",
+      "pid": 2430389,
+      "atomic_revision": 2,
+      "revision": 3,
+      "published": 3,
+      "stdout_hex": [
+        "412031323030350a4220393030350a4320383130300a",
+        "412031313335350a4220383335350a4320383130300a"
+      ]
+    }
+  ],
+  "comments_bytes": 217,
+  "cross_unit_edges": 67
+}

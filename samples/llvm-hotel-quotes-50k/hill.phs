@@ -1,0 +1,96 @@
+function hill_area(): Area {
+    $area Area;
+    $area->name = "Hill";
+    $area->peakSeasonSupplementCents = 820;
+    $area->shoulderSeasonSupplementCents = 415;
+    return $area;
+}
+
+function hill_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Hill Terrace";
+    $hotel->baseNightlyCents = 9154;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 240;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 58;
+    return $hotel;
+}
+
+function hill_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Hill Lodge";
+    $hotel->baseNightlyCents = 9229;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 252;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 192;
+    return $hotel;
+}
+
+function hill_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Hill Inn";
+    $hotel->baseNightlyCents = 9304;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 264;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 154;
+    return $hotel;
+}
+
+function hill_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Hill Suites";
+    $hotel->baseNightlyCents = 9379;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 276;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 119;
+    return $hotel;
+}
+
+function hill_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Hill House";
+    $hotel->baseNightlyCents = 9454;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 288;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 84;
+    return $hotel;
+}
+
+function hill_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Hill Retreat";
+    $hotel->baseNightlyCents = 9529;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 300;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 51;
+    return $hotel;
+}
+
+function hill_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = hill_area();
+    $best = consider_hotel($stay, $area, hill_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, hill_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, hill_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, hill_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, hill_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, hill_retreat_hotel(), $best);
+    return $best;
+}

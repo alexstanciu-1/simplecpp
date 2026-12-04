@@ -1,0 +1,27 @@
+function region_33_fare(int $operator, int $month, int $product): int {
+    if ($operator === 792) { return operator_792_fare($month, $product); }
+    if ($operator === 793) { return operator_793_fare($month, $product); }
+    if ($operator === 794) { return operator_794_fare($month, $product); }
+    if ($operator === 795) { return operator_795_fare($month, $product); }
+    if ($operator === 796) { return operator_796_fare($month, $product); }
+    if ($operator === 797) { return operator_797_fare($month, $product); }
+    if ($operator === 798) { return operator_798_fare($month, $product); }
+    if ($operator === 799) { return operator_799_fare($month, $product); }
+    if ($operator === 800) { return operator_800_fare($month, $product); }
+    if ($operator === 801) { return operator_801_fare($month, $product); }
+    if ($operator === 802) { return operator_802_fare($month, $product); }
+    if ($operator === 803) { return operator_803_fare($month, $product); }
+    if ($operator === 804) { return operator_804_fare($month, $product); }
+    if ($operator === 805) { return operator_805_fare($month, $product); }
+    if ($operator === 806) { return operator_806_fare($month, $product); }
+    if ($operator === 807) { return operator_807_fare($month, $product); }
+    if ($operator === 808) { return operator_808_fare($month, $product); }
+    if ($operator === 809) { return operator_809_fare($month, $product); }
+    if ($operator === 810) { return operator_810_fare($month, $product); }
+    if ($operator === 811) { return operator_811_fare($month, $product); }
+    if ($operator === 812) { return operator_812_fare($month, $product); }
+    if ($operator === 813) { return operator_813_fare($month, $product); }
+    if ($operator === 814) { return operator_814_fare($month, $product); }
+    if ($operator === 815) { return operator_815_fare($month, $product); }
+    return -1;
+}

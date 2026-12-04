@@ -1,0 +1,20 @@
+interface RatePolicy {
+    public function charge(int $nights, int $nightly): int;
+}
+function price_stay(RatePolicy $policy, Stay $stay, int $nightly): int {
+    return $policy->charge($stay->departure - $stay->arrival, $nightly);
+}
+
+// Apply the policy to the arrival rate, then reconcile each night's published
+// rate and per-night supplier service. All money amounts are integer cents.
+function price_calendar(RatePolicy $policy, InventoryCalendar $calendar, Stay $stay): int {
+    $night = $stay->arrival;
+    $arrival = $calendar->terms["$night"];
+    $amount = price_stay($policy, $stay, $arrival->nightly);
+    while ($night < $stay->departure) {
+        $terms = $calendar->terms["$night"];
+        $amount = $amount + $terms->nightly - $arrival->nightly + $terms->service;
+        $night = $night + 1;
+    }
+    return $amount;
+}

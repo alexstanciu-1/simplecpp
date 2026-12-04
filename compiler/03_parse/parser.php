@@ -1763,9 +1763,16 @@ final class Parser
 	/** Read the field or method after a consumed instance access operator. */
 	private function instance_member(ast_expression $receiver): ast_field_expression|ast_call_expression
 	{
-		$name = $this->cursor->name($this->cursor->keyword('data') ? token_kind::keyword : token_kind::identifier);
+		$name = $this->instance_member_name();
 		return $this->cursor->is(token_kind::lparen) ? $this->call_arguments($receiver->start, $name, token_kind::member, $receiver)
 			: new ast_field_expression($receiver, $name, $this->cursor->position());
+	}
+
+	private function instance_member_name(): string
+	{
+		$keyword = $this->cursor->keyword('data') || ($this->cursor->next_is(token_kind::lparen)
+			&& ($this->cursor->keyword('get') || $this->cursor->keyword('set')));
+		return $this->cursor->name($keyword ? token_kind::keyword : token_kind::identifier);
 	}
 
 	/** Read one index on the selected receiver. */
@@ -1833,7 +1840,7 @@ final class Parser
 			if ($this->cursor->tokens->source->flavor !== flavor::php && $this->cursor->is(token_kind::dot)) {
 				if ($stop_before_items && $this->python_items_suffix_ahead()) break;
 				$this->cursor->take(token_kind::dot, '.');
-				$name = $this->cursor->name($this->cursor->keyword('data') ? token_kind::keyword : token_kind::identifier);
+				$name = $this->instance_member_name();
 				$value = ($flavor === flavor::js || $flavor === flavor::python) && !$this->cursor->is(token_kind::lparen)
 					? new ast_field_expression($value, $name, $this->cursor->position())
 					: $this->call_arguments($value->start, $name, token_kind::dot, $value);
@@ -2316,6 +2323,11 @@ final class Parser
 			$target = new ast_type_reference($at, $this->cursor->position(), $name);
 			$end = $this->cursor->take(token_kind::rparen, ')') + 1;
 			return new ast_object_access_expression($start, $end, $operand, $target, false);
+		}
+		if ($this->cursor->keyword('move') && $this->cursor->next_is(token_kind::lparen)) {
+			$start = $this->cursor->position();
+			$this->cursor->take_keyword('move');
+			return $this->call_arguments($start, 'move', null, null);
 		}
 		if ($this->cursor->keyword('weak') || $this->cursor->keyword('lock')) {
 			$start = $this->cursor->position();

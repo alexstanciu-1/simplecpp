@@ -1,0 +1,38 @@
+// Valley Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function valley_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 1, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 13 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function valley_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 15776;
+    if ($day < 2) { return $base + 470; }
+    if ($request->leadDays >= 42 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 645; }
+    return $base;
+}
+
+function valley_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 140; }
+    if ($request->channel === "wholesale") { return 225; }
+    return 140;
+}
+
+function valley_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 4; }
+    if ($day === 4 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function valley_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = valley_retreat_allocation($request, $day);
+    $nightly = valley_retreat_rate($request, $day);
+    $fee = valley_retreat_service($request, $night);
+    $minimum = valley_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

@@ -1,0 +1,15 @@
+function invoice_item(string $description, int $unitPrice): PackageInvoiceItem {
+    $item PackageInvoiceItem;
+    $item->description = $description;
+    $item->unitPrice = $unitPrice;
+    return $item;
+}
+function invoice_from_booking(PackageDesk $desk, string $code): PackageInvoice {
+    $invoice = new PackageInvoice();
+    if (!$desk->confirmed->has($code)) { return $invoice; }
+    $sold = $desk->confirmed[$code];
+    $invoice->confirmation = $code;
+    $invoice->items[] = invoice_item("rail", $sold->quote->rail);
+    $invoice->items[] = invoice_item("hotel package", $sold->quote->hotel);
+    return $invoice;
+}

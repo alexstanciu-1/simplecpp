@@ -1,0 +1,96 @@
+function quayside_area(): Area {
+    $area Area;
+    $area->name = "Quayside";
+    $area->peakSeasonSupplementCents = 718;
+    $area->shoulderSeasonSupplementCents = 295;
+    return $area;
+}
+
+function quayside_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Quayside Terrace";
+    $hotel->baseNightlyCents = 12408;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 186;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 184;
+    return $hotel;
+}
+
+function quayside_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Quayside Lodge";
+    $hotel->baseNightlyCents = 12483;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 198;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 153;
+    return $hotel;
+}
+
+function quayside_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Quayside Inn";
+    $hotel->baseNightlyCents = 12558;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 210;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 120;
+    return $hotel;
+}
+
+function quayside_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Quayside Suites";
+    $hotel->baseNightlyCents = 12633;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 222;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 90;
+    return $hotel;
+}
+
+function quayside_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Quayside House";
+    $hotel->baseNightlyCents = 12708;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 234;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 59;
+    return $hotel;
+}
+
+function quayside_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Quayside Retreat";
+    $hotel->baseNightlyCents = 12783;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 246;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 200;
+    return $hotel;
+}
+
+function quayside_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = quayside_area();
+    $best = consider_hotel($stay, $area, quayside_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, quayside_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, quayside_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, quayside_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, quayside_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, quayside_retreat_hotel(), $best);
+    return $best;
+}

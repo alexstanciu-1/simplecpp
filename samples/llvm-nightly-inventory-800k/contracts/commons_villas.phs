@@ -1,0 +1,38 @@
+// Commons Villas publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function commons_villas_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 4, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day === 0 && $request->nights < 3) { return 0; }
+    if ($request->leadDays <= 15 && $day === 0) { return $allotment - 1; }
+    return $allotment;
+}
+
+function commons_villas_rate(SalesRequest $request, int $day): int {
+    $base int = 17904;
+    if ($request->party > 2) { return $base + 250; }
+    if ($request->leadDays >= 36 && $request->nights >= 7) { return $base - 250; }
+    if ($request->party > 2) { return $base + 655; }
+    return $base;
+}
+
+function commons_villas_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 220 + 1100; }
+    if ($request->channel === "wholesale") { return 305; }
+    return 220;
+}
+
+function commons_villas_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 10) { return 4; }
+    if ($day === 6 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function commons_villas_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = commons_villas_allocation($request, $day);
+    $nightly = commons_villas_rate($request, $day);
+    $fee = commons_villas_service($request, $night);
+    $minimum = commons_villas_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

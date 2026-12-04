@@ -1,0 +1,35 @@
+$args = cli_arguments();
+if (count($args) === 2 && $args[1] === "audit") {
+    $operator int = 0;
+    while ($operator < operator_count()) {
+        $total int = 0;
+        $month int = 1;
+        while ($month <= 12) {
+            $product int = 0;
+            while ($product < 4) {
+                $total = $total + published_fare($operator, $month, $product);
+                $product++;
+            }
+            $month++;
+        }
+        echo $operator, " ", $total, "\n";
+        $operator++;
+    }
+    return 0;
+}
+if (count($args) === 2 && $args[1] === "invoice") { return invoice_checkout(); }
+if (count($args) !== 1) { echo "usage: audit | invoice\n"; return 2; }
+$desk = new PackageDesk();
+$desk->seats = 1;
+$quote = package_quote(0, 1, 0, 2);
+echo "hotel unavailable ", reserve_package($desk, "A", $quote), " seats ", $desk->seats, "\n";
+$desk->rooms = 1;
+echo "book ", reserve_package($desk, "A", $quote), "\n";
+echo "duplicate ", reserve_package($desk, "A", $quote), "\n";
+$desk->rooms = 1;
+echo "rail unavailable ", reserve_package($desk, "B", $quote), " rooms ", $desk->rooms, "\n";
+$quote->rail = 1;
+echo "refund ", cancel_package($desk, "A"), " again ", cancel_package($desk, "A"), "\n";
+echo "rebook ", reserve_package($desk, "B", package_quote(0, 1, 0, 2)), "\n";
+echo "inventory ", $desk->seats, " ", $desk->rooms, " active ", count($desk->confirmed), "\n";
+return 0;

@@ -1,0 +1,22 @@
+// Package charges are quoted per stay, in cents. The supplier owns the nightly
+// discount and inventory count; this schedule owns the included services.
+function package_charge(RoomType $room, Stay $stay): int {
+    switch ($room->tariff) {
+        case Tariff::RoomOnly: return 0;
+        case Tariff::Lodge:
+            // A linen exchange is included on short stays.
+            if ($stay->nights > 4) { return 600; }
+            return 0;
+        case Tariff::Inn:
+            // Breakfast is billed per room-night.
+            return 450 * $stay->nights;
+        case Tariff::Suites:
+            // Cleaning is charged once. Weekly bookings include it.
+            if ($stay->nights < 7) { return 1800; }
+            return 0;
+        case Tariff::Retreat:
+            // Arrival transfer plus board on each subsequent night.
+            return 1200 + 700 * ($stay->nights - 1);
+    }
+    return 0;
+}

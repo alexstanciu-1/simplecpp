@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as temporary:
     assert ir.stat().st_mtime_ns == stamp
     original = ir.read_bytes()
     for program, diagnostic in [
-        ("while (true) { break; } return 5;", "Unsupported LLVM string statement"),
+        ("for (;;) { break; } return 5;", "Unsupported LLVM string statement"),
         ("return 2147483648;", "outside native int"),
     ]:
         source.write_text(program)

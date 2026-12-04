@@ -2996,7 +2996,8 @@ CPP;
 		}
 		if ($value instanceof ast_ownership_expression) {
 			$type = $value->type_def();
-			$declarations[$type->name] = $type;
+			if ($type instanceof integer_owner_type) $required_headers[$type->cpp_headers()[0]] = true;
+			else $declarations[$type->name] = $type;
 			$operand = $this->value($value->operand, $global_references, $declarations, $required_headers);
 			return $value->lock ? '(' . $operand . ').lock()' : $type->cpp_type() . '(' . $operand . ')';
 		}

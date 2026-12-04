@@ -73,6 +73,7 @@ require_once __DIR__ . '/types/callback.php';
 require_once __DIR__ . '/types/runtime.php';
 require_once __DIR__ . '/types/generator.php';
 require_once __DIR__ . '/types/struct.php';
+require_once __DIR__ . '/types/integer_owner.php';
 require_once __DIR__ . '/types/exception.php';
 require_once __DIR__ . '/types/enum.php';
 require_once __DIR__ . '/types/vector.php';
@@ -131,6 +132,8 @@ require_once __DIR__ . '/05_backend/cpp/publication.php';
 require_once __DIR__ . '/05_backend/llvm/string_abi.php';
 require_once __DIR__ . '/05_backend/llvm/string_body.php';
 require_once __DIR__ . '/05_backend/llvm/entry.php';
+require_once __DIR__ . '/05_backend/llvm/records.php';
+require_once __DIR__ . '/05_backend/llvm/state.php';
 require_once __DIR__ . '/05_backend/llvm/project.php';
 require_once __DIR__ . '/06_native/target.php';
 

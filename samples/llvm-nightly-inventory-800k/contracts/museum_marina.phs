@@ -1,0 +1,38 @@
+// Museum Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function museum_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 5, 3, 4);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 10 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function museum_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 19051;
+    if ($day === 1 || $day === 2) { return $base + 270; }
+    if ($request->leadDays >= 41 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 720; }
+    return $base;
+}
+
+function museum_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 130; }
+    if ($request->channel === "wholesale") { return 215; }
+    return 130;
+}
+
+function museum_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 5) { return 3; }
+    if ($day === 5 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function museum_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = museum_marina_allocation($request, $day);
+    $nightly = museum_marina_rate($request, $day);
+    $fee = museum_marina_service($request, $night);
+    $minimum = museum_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

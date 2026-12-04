@@ -1,0 +1,38 @@
+// Orchard Retreat publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function orchard_retreat_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 5, 5);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays < 5 && $day < 2) { return 0; }
+    if ($request->leadDays <= 11 && $day === 1) { return $allotment - 1; }
+    return $allotment;
+}
+
+function orchard_retreat_rate(SalesRequest $request, int $day): int {
+    $base int = 11122;
+    if ($day < 2) { return $base + 570; }
+    if ($request->leadDays >= 40 && $request->nights >= 5) { return $base - 190; }
+    if ($request->party > 2) { return $base + 515; }
+    return $base;
+}
+
+function orchard_retreat_service(SalesRequest $request, int $night): int {
+    if ($request->nights >= 7) { return 240; }
+    if ($request->channel === "wholesale") { return 325; }
+    return 240;
+}
+
+function orchard_retreat_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 9) { return 4; }
+    if ($day === 6 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function orchard_retreat_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = orchard_retreat_allocation($request, $day);
+    $nightly = orchard_retreat_rate($request, $day);
+    $fee = orchard_retreat_service($request, $night);
+    $minimum = orchard_retreat_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

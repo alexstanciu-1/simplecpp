@@ -1,0 +1,96 @@
+function harbor_area(): Area {
+    $area Area;
+    $area->name = "Harbor";
+    $area->peakSeasonSupplementCents = 650;
+    $area->shoulderSeasonSupplementCents = 215;
+    return $area;
+}
+
+function harbor_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Harbor Terrace";
+    $hotel->baseNightlyCents = 11900;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 150;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 50;
+    return $hotel;
+}
+
+function harbor_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Harbor Lodge";
+    $hotel->baseNightlyCents = 11975;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 162;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 187;
+    return $hotel;
+}
+
+function harbor_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Harbor Inn";
+    $hotel->baseNightlyCents = 12050;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 174;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 152;
+    return $hotel;
+}
+
+function harbor_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Harbor Suites";
+    $hotel->baseNightlyCents = 12125;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 186;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 120;
+    return $hotel;
+}
+
+function harbor_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Harbor House";
+    $hotel->baseNightlyCents = 12200;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 198;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 87;
+    return $hotel;
+}
+
+function harbor_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Harbor Retreat";
+    $hotel->baseNightlyCents = 12275;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 210;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 56;
+    return $hotel;
+}
+
+function harbor_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = harbor_area();
+    $best = consider_hotel($stay, $area, harbor_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, harbor_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, harbor_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, harbor_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, harbor_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, harbor_retreat_hotel(), $best);
+    return $best;
+}

@@ -1,0 +1,14 @@
+// Plan a quantity change against the row the caller originally read.
+struct InvoiceQuantityChange {
+    public int $row = 0;
+    public int $expected = 0;
+    public int $replacement = 0;
+}
+function apply_quantity_change(PackageInvoice $invoice, InvoiceQuantityChange $change): int {
+    if ($change->row < 0 || $change->row >= count($invoice->items) || $change->replacement < 1) { return 0; }
+    $item = $invoice->items[$change->row];
+    if ($item->quantity !== $change->expected) { return 0; }
+    $item->quantity = $change->replacement;
+    $invoice->items[$change->row] = $item;
+    return 1;
+}

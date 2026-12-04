@@ -1,0 +1,96 @@
+function beach_area(): Area {
+    $area Area;
+    $area->name = "Beach";
+    $area->peakSeasonSupplementCents = 667;
+    $area->shoulderSeasonSupplementCents = 235;
+    return $area;
+}
+
+function beach_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Beach Terrace";
+    $hotel->baseNightlyCents = 12027;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 159;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 175;
+    return $hotel;
+}
+
+function beach_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Beach Lodge";
+    $hotel->baseNightlyCents = 12102;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 171;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 141;
+    return $hotel;
+}
+
+function beach_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Beach Inn";
+    $hotel->baseNightlyCents = 12177;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 183;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 105;
+    return $hotel;
+}
+
+function beach_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Beach Suites";
+    $hotel->baseNightlyCents = 12252;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 195;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 72;
+    return $hotel;
+}
+
+function beach_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Beach House";
+    $hotel->baseNightlyCents = 12327;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 207;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 208;
+    return $hotel;
+}
+
+function beach_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Beach Retreat";
+    $hotel->baseNightlyCents = 12402;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 219;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 176;
+    return $hotel;
+}
+
+function beach_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = beach_area();
+    $best = consider_hotel($stay, $area, beach_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, beach_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, beach_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, beach_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, beach_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, beach_retreat_hotel(), $best);
+    return $best;
+}

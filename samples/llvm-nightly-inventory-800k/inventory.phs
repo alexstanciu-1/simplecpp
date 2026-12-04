@@ -1,0 +1,46 @@
+function publish_stock(InventoryCalendar $calendar, NightlyStock $stock): void {
+    $night = $stock->night;
+    if (!$calendar->remaining->has($night)) { $calendar->offeredNights[] = $night; }
+    $calendar->remaining[$night] = $stock->capacity;
+    $calendar->terms["$night"] = $stock;
+}
+function offer_night(InventoryCalendar $calendar, int $night, int $rooms): void {
+    $stock NightlyStock;
+    $stock->night = $night;
+    $stock->capacity = $rooms;
+    publish_stock($calendar, $stock);
+}
+function includes_night(Stay $stay, int $night): int {
+    if ($night >= $stay->arrival && $night < $stay->departure) { return 1; }
+    return 0;
+}
+// Validate the incoming nights before changing either the calendar or the ledger.
+// The active reservation already owns any night in the intersection of the stays.
+function availability(InventoryCalendar $calendar, Stay $held, Stay $requested): BookingDecision {
+    $answer BookingDecision;
+    if ($requested->departure <= $requested->arrival) { $answer->code = DecisionCode::InvalidDates; return $answer; }
+    $night = $requested->arrival;
+    while ($night < $requested->departure) {
+        if (!$calendar->remaining->has($night)) { $answer->code = DecisionCode::NotOffered; return $answer; }
+        if (includes_night($held, $night) === 0 && $calendar->remaining[$night] === 0) { $answer->code = DecisionCode::SoldOut; return $answer; }
+        $terms = $calendar->terms["$night"];
+        if ($requested->departure - $requested->arrival < $terms->minimumNights) {
+            $answer->code = DecisionCode::MinimumStay;
+            return $answer;
+        }
+        $night = $night + 1;
+    }
+    return $answer;
+}
+function transfer_nights(InventoryCalendar $calendar, Stay $held, Stay $requested): void {
+    $night = $held->arrival;
+    while ($night < $held->departure) {
+        if (includes_night($requested, $night) === 0) { $calendar->remaining[$night]++; }
+        $night = $night + 1;
+    }
+    $night = $requested->arrival;
+    while ($night < $requested->departure) {
+        if (includes_night($held, $night) === 0) { $calendar->remaining[$night]--; }
+        $night = $night + 1;
+    }
+}

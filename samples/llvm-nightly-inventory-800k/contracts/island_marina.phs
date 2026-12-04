@@ -1,0 +1,38 @@
+// Island Marina publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function island_marina_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 7, 2, 6);
+    if ($allotment === 0) { return 0; }
+    if ($day === 2 && $request->channel === "wholesale") { return $allotment - 2; }
+    if ($request->leadDays <= 12 && $day === 3) { return $allotment - 1; }
+    return $allotment;
+}
+
+function island_marina_rate(SalesRequest $request, int $day): int {
+    $base int = 10817;
+    if ($day === 1 || $day === 2) { return $base + 590; }
+    if ($request->leadDays >= 35 && $request->nights >= 7) { return $base - 210; }
+    if ($request->party > 2) { return $base + 490; }
+    return $base;
+}
+
+function island_marina_service(SalesRequest $request, int $night): int {
+    if ($request->party > 2) { return 2 * 210; }
+    if ($request->channel === "wholesale") { return 295; }
+    return 210;
+}
+
+function island_marina_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 13) { return 3; }
+    if ($day === 1 && $request->party >= 4) { return 2; }
+    return 2;
+}
+
+function island_marina_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = island_marina_allocation($request, $day);
+    $nightly = island_marina_rate($request, $day);
+    $fee = island_marina_service($request, $night);
+    $minimum = island_marina_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

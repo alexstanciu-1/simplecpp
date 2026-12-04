@@ -1,0 +1,96 @@
+function riverside_area(): Area {
+    $area Area;
+    $area->name = "Riverside";
+    $area->peakSeasonSupplementCents = 803;
+    $area->shoulderSeasonSupplementCents = 395;
+    return $area;
+}
+
+function riverside_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Riverside Terrace";
+    $hotel->baseNightlyCents = 9027;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 231;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 195;
+    return $hotel;
+}
+
+function riverside_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Riverside Lodge";
+    $hotel->baseNightlyCents = 9102;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 243;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 164;
+    return $hotel;
+}
+
+function riverside_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Riverside Inn";
+    $hotel->baseNightlyCents = 9177;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 255;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 131;
+    return $hotel;
+}
+
+function riverside_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Riverside Suites";
+    $hotel->baseNightlyCents = 9252;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 267;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 101;
+    return $hotel;
+}
+
+function riverside_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Riverside House";
+    $hotel->baseNightlyCents = 9327;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 279;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 70;
+    return $hotel;
+}
+
+function riverside_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Riverside Retreat";
+    $hotel->baseNightlyCents = 9402;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 291;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 212;
+    return $hotel;
+}
+
+function riverside_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = riverside_area();
+    $best = consider_hotel($stay, $area, riverside_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, riverside_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, riverside_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, riverside_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, riverside_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, riverside_retreat_hotel(), $best);
+    return $best;
+}

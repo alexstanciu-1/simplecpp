@@ -1,0 +1,38 @@
+// Island Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function island_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 6, 1, 5);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 12 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function island_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 10522;
+    if ($request->nights >= 7) { return $base - 530; }
+    if ($request->leadDays >= 35 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 490; }
+    return $base;
+}
+
+function island_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 200 + 950; }
+    if ($request->channel === "wholesale") { return 285; }
+    return 200;
+}
+
+function island_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 13) { return 5; }
+    if ($day === 1 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function island_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = island_apartment_allocation($request, $day);
+    $nightly = island_apartment_rate($request, $day);
+    $fee = island_apartment_service($request, $night);
+    $minimum = island_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

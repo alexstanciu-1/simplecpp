@@ -1,0 +1,38 @@
+// Theatre Station publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function theatre_station_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 5, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day < 2 && $request->channel === "direct") { return $allotment + 1; }
+    if ($request->leadDays <= 10 && $day === 6) { return $allotment - 1; }
+    return $allotment;
+}
+
+function theatre_station_rate(SalesRequest $request, int $day): int {
+    $base int = 13492;
+    if ($request->leadDays <= 3) { return $base + 350; }
+    if ($request->leadDays >= 37 && $request->nights >= 6) { return $base - 240; }
+    if ($request->party > 2) { return $base + 540; }
+    return $base;
+}
+
+function theatre_station_service(SalesRequest $request, int $night): int {
+    if ($request->leadDays < 3) { return 160 + 120; }
+    if ($request->channel === "wholesale") { return 245; }
+    return 160;
+}
+
+function theatre_station_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 5) { return 3; }
+    if ($day === 4 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function theatre_station_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = theatre_station_allocation($request, $day);
+    $nightly = theatre_station_rate($request, $day);
+    $fee = theatre_station_service($request, $night);
+    $minimum = theatre_station_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

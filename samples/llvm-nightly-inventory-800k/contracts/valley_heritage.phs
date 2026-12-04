@@ -1,0 +1,38 @@
+// Valley Heritage publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function valley_heritage_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 7, 4, 6);
+    if ($allotment === 0) { return 0; }
+    if ($day === 4 && $request->party > 2) { return 0; }
+    if ($request->leadDays <= 13 && $day === 4) { return $allotment - 1; }
+    return $allotment;
+}
+
+function valley_heritage_rate(SalesRequest $request, int $day): int {
+    $base int = 16661;
+    if ($day === 5 || $day === 6) { return $base - 650; }
+    if ($request->leadDays >= 42 && $request->nights >= 4) { return $base - 220; }
+    if ($request->party > 2) { return $base + 645; }
+    return $base;
+}
+
+function valley_heritage_service(SalesRequest $request, int $night): int {
+    if ($request->channel === "direct") { return 0; }
+    if ($request->channel === "wholesale") { return 255; }
+    return 170;
+}
+
+function valley_heritage_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 8) { return 4; }
+    if ($day === 4 && $request->party >= 3) { return 3; }
+    return 1;
+}
+
+function valley_heritage_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = valley_heritage_allocation($request, $day);
+    $nightly = valley_heritage_rate($request, $day);
+    $fee = valley_heritage_service($request, $night);
+    $minimum = valley_heritage_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

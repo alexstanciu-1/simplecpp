@@ -1,0 +1,96 @@
+function garden_area(): Area {
+    $area Area;
+    $area->name = "Garden";
+    $area->peakSeasonSupplementCents = 786;
+    $area->shoulderSeasonSupplementCents = 375;
+    return $area;
+}
+
+function garden_terrace_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Garden Terrace";
+    $hotel->baseNightlyCents = 8900;
+    $hotel->peakSeasonPremiumCents = 0;
+    $hotel->shoulderSeasonPremiumCents = 0;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 222;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 208;
+    return $hotel;
+}
+
+function garden_lodge_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Garden Lodge";
+    $hotel->baseNightlyCents = 8975;
+    $hotel->peakSeasonPremiumCents = 45;
+    $hotel->shoulderSeasonPremiumCents = 8;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 234;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 174;
+    return $hotel;
+}
+
+function garden_inn_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Garden Inn";
+    $hotel->baseNightlyCents = 9050;
+    $hotel->peakSeasonPremiumCents = 90;
+    $hotel->shoulderSeasonPremiumCents = 16;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 246;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 138;
+    return $hotel;
+}
+
+function garden_suites_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Garden Suites";
+    $hotel->baseNightlyCents = 9125;
+    $hotel->peakSeasonPremiumCents = 135;
+    $hotel->shoulderSeasonPremiumCents = 24;
+    $hotel->longStayMinimumNights = 5;
+    $hotel->longStayDiscountCents = 258;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 105;
+    return $hotel;
+}
+
+function garden_house_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Garden House";
+    $hotel->baseNightlyCents = 9200;
+    $hotel->peakSeasonPremiumCents = 180;
+    $hotel->shoulderSeasonPremiumCents = 32;
+    $hotel->longStayMinimumNights = 6;
+    $hotel->longStayDiscountCents = 270;
+    $hotel->shoulderPromotionNights = 4;
+    $hotel->shoulderPromotionDiscountCents = 71;
+    return $hotel;
+}
+
+function garden_retreat_hotel(): Hotel {
+    $hotel Hotel;
+    $hotel->name = "Garden Retreat";
+    $hotel->baseNightlyCents = 9275;
+    $hotel->peakSeasonPremiumCents = 225;
+    $hotel->shoulderSeasonPremiumCents = 40;
+    $hotel->longStayMinimumNights = 7;
+    $hotel->longStayDiscountCents = 282;
+    $hotel->shoulderPromotionNights = 3;
+    $hotel->shoulderPromotionDiscountCents = 210;
+    return $hotel;
+}
+
+function garden_offer(Stay $stay, shared<HotelOffer> $best): shared<HotelOffer> {
+    $area Area = garden_area();
+    $best = consider_hotel($stay, $area, garden_terrace_hotel(), $best);
+    $best = consider_hotel($stay, $area, garden_lodge_hotel(), $best);
+    $best = consider_hotel($stay, $area, garden_inn_hotel(), $best);
+    $best = consider_hotel($stay, $area, garden_suites_hotel(), $best);
+    $best = consider_hotel($stay, $area, garden_house_hotel(), $best);
+    $best = consider_hotel($stay, $area, garden_retreat_hotel(), $best);
+    return $best;
+}

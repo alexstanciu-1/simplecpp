@@ -1,0 +1,4 @@
+$original string = "0123456789abcdef0123456789abcdef\0A";
+$result string = append_suffix($original);
+echo $original, $result;
+return 0;

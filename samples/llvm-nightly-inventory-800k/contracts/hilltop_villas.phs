@@ -1,0 +1,38 @@
+// Hilltop Villas publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function hilltop_villas_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 8, 3, 3);
+    if ($allotment === 0) { return 0; }
+    if ($day === 0 && $request->nights < 3) { return 0; }
+    if ($request->leadDays <= 13 && $day === 0) { return $allotment - 1; }
+    return $allotment;
+}
+
+function hilltop_villas_rate(SalesRequest $request, int $day): int {
+    $base int = 18620;
+    if ($request->party > 2) { return $base + 330; }
+    if ($request->leadDays >= 40 && $request->nights >= 7) { return $base - 250; }
+    if ($request->party > 2) { return $base + 675; }
+    return $base;
+}
+
+function hilltop_villas_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 260 + 1100; }
+    if ($request->channel === "wholesale") { return 345; }
+    return 260;
+}
+
+function hilltop_villas_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 5) { return 4; }
+    if ($day === 3 && $request->party >= 4) { return 3; }
+    return 2;
+}
+
+function hilltop_villas_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = hilltop_villas_allocation($request, $day);
+    $nightly = hilltop_villas_rate($request, $day);
+    $fee = hilltop_villas_service($request, $night);
+    $minimum = hilltop_villas_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

@@ -1,0 +1,38 @@
+// Ferry Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function ferry_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 9, 5, 4);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 13 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function ferry_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 13923;
+    if ($request->nights >= 7) { return $base - 290; }
+    if ($request->leadDays >= 38 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 585; }
+    return $base;
+}
+
+function ferry_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 210 + 950; }
+    if ($request->channel === "wholesale") { return 295; }
+    return 210;
+}
+
+function ferry_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 5) { return 5; }
+    if ($day === 6 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function ferry_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = ferry_apartment_allocation($request, $day);
+    $nightly = ferry_apartment_rate($request, $day);
+    $fee = ferry_apartment_service($request, $night);
+    $minimum = ferry_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

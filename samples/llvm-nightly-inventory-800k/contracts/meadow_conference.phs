@@ -1,0 +1,38 @@
+// Meadow Conference publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function meadow_conference_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 10, 4, 5);
+    if ($allotment === 0) { return 0; }
+    if ($request->leadDays >= 21 && $request->channel === "corporate") { return $allotment + 4; }
+    if ($request->leadDays <= 13 && $day === 5) { return $allotment - 1; }
+    return $allotment;
+}
+
+function meadow_conference_rate(SalesRequest $request, int $day): int {
+    $base int = 15882;
+    if ($day >= 3 && $day <= 5) { return $base + 590; }
+    if ($request->leadDays >= 36 && $request->nights >= 5) { return $base - 230; }
+    if ($request->party > 2) { return $base + 615; }
+    return $base;
+}
+
+function meadow_conference_service(SalesRequest $request, int $night): int {
+    if ($request->nights > 3) { return 120 + 300; }
+    if ($request->channel === "wholesale") { return 205; }
+    return 120;
+}
+
+function meadow_conference_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 11) { return 5; }
+    if ($day === 5 && $request->party >= 4) { return 4; }
+    return 2;
+}
+
+function meadow_conference_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = meadow_conference_allocation($request, $day);
+    $nightly = meadow_conference_rate($request, $day);
+    $fee = meadow_conference_service($request, $night);
+    $minimum = meadow_conference_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

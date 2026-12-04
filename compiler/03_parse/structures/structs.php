@@ -431,6 +431,10 @@ final class ast_ownership_expression extends ast_expression
 	public function prepare(): void
 	{
 		$type = $this->operand->type_def();
+		if ($type instanceof integer_owner_type && $type->family === ($this->lock ? 'weak' : 'shared')) {
+			$this->settle_value(integer_owner_type::resolve($this->lock ? 'shared' : 'weak', $type->payload), null);
+			return;
+		}
 		if ($this->lock ? !($type instanceof weak_record_type_definition) : !($type instanceof shared_record_type_definition)) {
 			throw new diagnostic($this->source(), $this->byte_start(), $this->lock ? 'lock() requires weak<T>' : 'weak() requires shared<T>');
 		}

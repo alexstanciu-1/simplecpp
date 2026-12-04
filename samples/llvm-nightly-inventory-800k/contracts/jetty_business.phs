@@ -1,0 +1,38 @@
+// Jetty Business publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function jetty_business_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 11, 2, 6);
+    if ($allotment === 0) { return 0; }
+    if ($day >= 2 && $day <= 4 && $request->channel === "corporate") { return $allotment + 2; }
+    if ($request->leadDays <= 11 && $day === 0) { return $allotment - 1; }
+    return $allotment;
+}
+
+function jetty_business_rate(SalesRequest $request, int $day): int {
+    $base int = 14049;
+    if ($day === 0 || $day === 1) { return $base - 250; }
+    if ($request->leadDays >= 42 && $request->nights >= 4) { return $base - 180; }
+    if ($request->party > 2) { return $base + 605; }
+    return $base;
+}
+
+function jetty_business_service(SalesRequest $request, int $night): int {
+    if ($request->channel === "corporate") { return 0; }
+    if ($request->channel === "wholesale") { return 315; }
+    return 230;
+}
+
+function jetty_business_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 9) { return 3; }
+    if ($day === 3 && $request->party >= 3) { return 2; }
+    return 1;
+}
+
+function jetty_business_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = jetty_business_allocation($request, $day);
+    $nightly = jetty_business_rate($request, $day);
+    $fee = jetty_business_service($request, $night);
+    $minimum = jetty_business_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}

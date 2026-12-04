@@ -13,6 +13,16 @@ if sys.argv[5:] == ["string"]:
     before, after = r"\0A", r"\0BC"
     prefix = b"0123456789abcdef" * 2
     initial, edited = (0, prefix + b"\0A"), (0, prefix + b"\0BC")
+elif sys.argv[5:] in (["string-parameter"], ["string-mode"], ["string-literal-reference"]):
+    fixture, provider = "cross_file_string_parameter", "message"
+    before, after = '":old"', '":edited"'
+    message = b"0123456789abcdef" * 2 + b"\0A"
+    initial, edited = (0, message + message + b":old"), (0, message + message + b":edited")
+elif sys.argv[5:] == ["string-reference"]:
+    fixture, provider = "cross_file_string_reference", "message"
+    before, after = '":old"', '":edited"'
+    message = b"0123456789abcdef" * 2 + b"\0A"
+    initial, edited = (0, message + b":old"), (0, message + b":edited")
 elif sys.argv[5:] in (["parameter"], ["signature"]):
     fixture, provider = "cross_file_parameter", "price"
     before, after = "return $amount;", "return 5;"
@@ -38,6 +48,11 @@ with tempfile.TemporaryDirectory() as temporary:
     shutil.copytree(compiler / "examples/llvm" / fixture, app)
     source = app / f"{provider}.phs"
     original = source.read_text()
+    if sys.argv[5:] == ["string-literal-reference"]:
+        main = app / "main.phs"
+        local_call = main.read_text()
+        literal = r'"0123456789abcdef0123456789abcdef\0A"'
+        main.write_text(local_call.replace("append_suffix($original)", f"append_suffix({literal})"))
     with subprocess.Popen([php, "-r", driver, compiler / "boot.php", app, facts, work / "ir"],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as resident:
         def request():
@@ -70,21 +85,43 @@ with tempfile.TemporaryDirectory() as temporary:
                   f"links={int(bool(objects))} exit={status} stdout={stdout.hex()}")
             return modules
 
+        def snapshot(modules):
+            products = [*modules.values(), work / "main.o", work / f"{provider}.o", work / "app-bin"]
+            return [(p.read_bytes(), p.stat().st_mtime_ns) for p in products]
+
         try:
             modules = verify(2, units, units, initial)
             verify(0, [], [], initial)
-            if sys.argv[5:] == ["signature"]:
+            if sys.argv[5:] == ["string-mode"]:
+                caller_ir = modules["main"].read_bytes()
+                caller_stamp = (work / "main.o").stat().st_mtime_ns
+                source.write_text(original.replace("string $text", "string &$text"))
+                by_reference = (0, (message + b":old") * 2)
+                verify(2, units, [provider], by_reference)
+                assert modules["main"].read_bytes() == caller_ir
+                assert (work / "main.o").stat().st_mtime_ns == caller_stamp
+                verify(0, [], [], by_reference)
+            elif sys.argv[5:] == ["string-literal-reference"]:
+                good = snapshot(modules)
+                source.write_text(original.replace("string $text", "string &$text"))
+                error = request()["error"]
+                print(error)
+                assert "main.phs:2:32: Reference argument requires stable variable storage: a named local or parameter" in error, error
+                assert snapshot(modules) == good
+                previous = subprocess.run([work / "app-bin"], capture_output=True)
+                assert (previous.returncode, previous.stdout, previous.stderr) == (*initial, b"")
+                main.write_text(local_call)
+                repaired = (0, (message + b":old") * 2)
+                verify(1, units, units, repaired)
+                verify(0, [], [], repaired)
+            elif sys.argv[5:] == ["signature"]:
                 main = app / "main.phs"
-                # Save both content and timestamps before the invalid generation.
-                products = [*modules.values(), work / "main.o", work / "price.o", work / "app-bin"]
-                def snapshot():
-                    return [(p.read_bytes(), p.stat().st_mtime_ns) for p in products]
-                good = snapshot()
+                good = snapshot(modules)
                 source.write_text(original.replace("int $amount)", "int $amount, int $fee)"))
                 error = request()["error"]
                 print(error)
                 assert "main.phs" in error and "Argument count mismatch for function: price" in error, error
-                assert snapshot() == good
+                assert snapshot(modules) == good
                 previous = subprocess.run([work / "app-bin"], capture_output=True)
                 assert (previous.returncode, previous.stdout, previous.stderr) == (17, b"", b"")
                 main.write_text("return price(17, 3);\n")

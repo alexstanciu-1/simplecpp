@@ -1,0 +1,38 @@
+// Gardens Apartment publishes net rates in cents and daily room allotments.
+// Sale restrictions apply before publishing stock to the reservation calendar.
+function gardens_apartment_allocation(SalesRequest $request, int $day): int {
+    $allotment = saleable_stock($request, 4, 4, 3);
+    if ($allotment === 0) { return 0; }
+    if ($request->party > 3 && $day === 1) { return $allotment - 1; }
+    if ($request->leadDays <= 10 && $day === 2) { return $allotment - 1; }
+    return $allotment;
+}
+
+function gardens_apartment_rate(SalesRequest $request, int $day): int {
+    $base int = 10164;
+    if ($request->nights >= 7) { return $base - 490; }
+    if ($request->leadDays >= 41 && $request->nights >= 6) { return $base - 200; }
+    if ($request->party > 2) { return $base + 480; }
+    return $base;
+}
+
+function gardens_apartment_service(SalesRequest $request, int $night): int {
+    if ($night === 0) { return 180 + 950; }
+    if ($request->channel === "wholesale") { return 265; }
+    return 180;
+}
+
+function gardens_apartment_minimum(SalesRequest $request, int $day): int {
+    if ($request->channel === "wholesale" && $request->leadDays <= 11) { return 5; }
+    if ($day === 6 && $request->party >= 3) { return 4; }
+    return 1;
+}
+
+function gardens_apartment_offer(SalesRequest $request, int $night): NightlyStock {
+    $day = weekday_number($night);
+    $rooms = gardens_apartment_allocation($request, $day);
+    $nightly = gardens_apartment_rate($request, $day);
+    $fee = gardens_apartment_service($request, $night);
+    $minimum = gardens_apartment_minimum($request, $day);
+    return daily_offer($request, $night, $rooms, $nightly, $fee, $minimum);
+}
