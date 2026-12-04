@@ -28,9 +28,24 @@ The explicit toolchain file is a JSON object, for example:
 `qualification` inside the native directory). Executable names are resolved through
 PATH in PHP, without invoking `which` or compiler version commands. Relative flag
 operands, executable paths and cache paths are interpreted from the native directory.
-Unknown configuration fields reject. This first host targets the existing Linux
-Clang/GCC toolchain; it does not provide platform/toolchain autodetection or PCH
-orchestration. Explicit PCH options reject. Existing panel/PCH launchers are unchanged.
+Unknown configuration fields reject. The host targets the configured Linux Clang/GCC toolchain. The ordinary build
+reuses a matching published bundle, Ninja objects and qualification state across PHP
+invocations. Keep the generated and native directories between builds. A source
+change on the one-shot CLI still runs full semantic preparation.
+
+The C++ emitter can split a secondary unit with at least four concrete function
+definitions into four translation units sharing a private declaration header.
+Units with global storage definitions or generator bodies stay whole. Eligible
+units of at least 256 KiB of generated C++ split immediately. From 128 KiB up
+to this threshold, the first build records the whole unit's digest. A later
+change to its emitted bytes promotes it. The manifest retains the assignment
+of surviving signatures to objects across edits and restarts. Below 128 KiB,
+ordinary source-unit compilation applies.
+
+The native host builds a private PCH for each split unit when using a named
+Clang driver. Ninja tracks header dependencies and compiler flags. Other
+drivers compile the same parts with ordinary includes. Explicit PCH flags
+remain reserved for the build host.
 
 Input paths support spaces, Unicode, dollar signs and colons. Quote, backslash and
 pipe characters in native graph input paths reject in this slice; the current

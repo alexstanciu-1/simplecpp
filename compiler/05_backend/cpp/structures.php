@@ -25,9 +25,12 @@ final readonly class cpp_program_output
 
 	/** @var string[][] Native owning source -> requested adapter header paths; retained text lives in files. */
 	public array $source_adapters /** array<string,list<string>> */;
+	/** @var array[] Logical sources eligible for promotion or already assigned to native parts. */
+	public array $partitions /** array<string,array> */;
 
 	/** CONSTRUCTOR */
 	/**
+	 * @param array[] $partitions
 	 * @param string[][] $source_adapters
 	 * @param string[] $source_units
 	 * @param string[] $files
@@ -36,7 +39,7 @@ final readonly class cpp_program_output
 	 * @param string[] $link_inputs
 	 */
 	public function __construct(string $entry_path, array $source_units /** array<string,string> */,
-		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public bool $reflection = false)
+		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public bool $reflection = false, array $partitions /** array<string,array> */ = [])
 	{
 		$this->source_root = $source_root;
 		$this->entry_path = $entry_path;
@@ -48,6 +51,7 @@ final readonly class cpp_program_output
 		$this->source_units = $source_units;
 		$this->files = $files;
 		$this->source_adapters = $source_adapters;
+		$this->partitions = $partitions;
 	}
 
 	/** METHODS */

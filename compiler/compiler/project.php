@@ -117,7 +117,8 @@ final class Project_Compiler
 		$target = Native_Target::load($facts);
 		$read_started = time();
 		$program = (new Program_Frontend())->prepare($session, $target);
-		$output = Cpp_Program::emit($program, destination_plans: Destination_Plan::select($program, $optimize_functions));
+		$output = Cpp_Program::emit($program, destination_plans: Destination_Plan::select($program, $optimize_functions),
+			prior_partitions: ($previous instanceof cpp_bundle_snapshot ? $previous->manifest : $previous)['partitions'] ?? []);
 		$inputs = [$facts];
 		foreach ($session->modules as $module) {
 			if ($module->manifest !== null) {

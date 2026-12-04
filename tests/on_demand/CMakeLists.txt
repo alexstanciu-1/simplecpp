@@ -79,6 +79,10 @@ add_test(NAME compiler_arithmetic_argument_order_full COMMAND ${Python3_EXECUTAB
   ${PROJECT_SOURCE_DIR}/compiler/tests/arithmetic_argument_order.py --cxx ${CMAKE_CXX_COMPILER})
 set_tests_properties(compiler_last_use_transfer_full compiler_arithmetic_argument_order_full PROPERTIES LABELS on_demand)
 
+add_test(NAME compiler_cpp_partitions_native COMMAND ${Python3_EXECUTABLE} -B
+  ${PROJECT_SOURCE_DIR}/compiler/tests/cpp_partitions.py --native)
+set_tests_properties(compiler_cpp_partitions_native PROPERTIES LABELS on_demand)
+
 add_test(NAME compiler_native_build_full COMMAND ${Python3_EXECUTABLE} -B
   ${PROJECT_SOURCE_DIR}/compiler/tests/native_build.py)
 set_tests_properties(compiler_native_build_full PROPERTIES LABELS on_demand ENVIRONMENT "XDEBUG_MODE=off")

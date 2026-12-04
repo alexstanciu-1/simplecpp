@@ -426,6 +426,8 @@ if(BUILD_TESTING)
   add_test(NAME compiler_python_frontend COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/python_frontend.php)
   set_tests_properties(compiler_python_frontend PROPERTIES TIMEOUT 120 ENVIRONMENT "XDEBUG_MODE=off")
   add_test(NAME compiler_frontend COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/frontend.php)
+  add_test(NAME compiler_cpp_partitions COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/cpp_partitions.py)
   add_test(NAME compiler_native_build COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/native_build.py --quick)
   set_tests_properties(compiler_native_build PROPERTIES TIMEOUT 300 ENVIRONMENT "XDEBUG_MODE=off")
   if(UNIX)

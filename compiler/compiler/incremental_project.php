@@ -71,7 +71,9 @@ final class Incremental_Project
 		foreach ($plans + $this->destination_plans as $path => $_) {
 			if (($plans[$path] ?? []) !== ($this->destination_plans[$path] ?? [])) $changed[$path] = true;
 		}
-		$output = Cpp_Program::emit($program, $this->output, $changed, $plans);
+		$prior_partitions = $this->output === null ? Cpp_Bundle::with_reader($this->directory,
+			fn(bool $present): array => $present ? Cpp_Bundle::read($this->directory)['partitions'] ?? [] : []) : [];
+		$output = Cpp_Program::emit($program, $this->output, $changed, $plans, $prior_partitions);
 		$inputs = array_map(static fn(ast_file_node $file): string => $file->source()->path, $files);
 		Cpp_Bundle::write($this->directory, $output, array_values($inputs));
 		if ($session->previous === null) $this->provider_sites = $session->entry->expressions?->saved_sites() ?? [];

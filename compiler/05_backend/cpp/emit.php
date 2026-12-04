@@ -26,9 +26,15 @@ final class Cpp_Emitter
 	use Cpp_Generator;
 
 	/** PROPERTIES */
+	/** @var string[] Ordered definitions for source units eligible for private native partitions. */
+	public array $partition_definitions /** array<int,string> */ = [];
+	/** @var string[] Native signatures indexed by their position among definitions. */
+	public array $partition_keys /** array<int,string> */ = [];
 	/** Native non-owning; null keeps standalone single-file emission self-contained. */
 	private readonly ?Cpp_Headers $headers;
 	private readonly string $root;
+	/** Origin for call temporaries. Earlier edits in a file must not rename a sibling's call operands. */
+	private int $call_origin /** uint32 */ = 0;
 	/** Set while lowering a function that calls a generated flavor adapter. */
 	private ?string $adapter_flavor = null;
 	/** Initializer expressions cannot use imports declared inside the constructor body. */
@@ -86,6 +92,13 @@ final class Cpp_Emitter
 	}
 
 	/** METHODS */
+	/** Imported default expressions may have token positions preceding the active body. */
+	private function call_token(int $token /** uint32 */): string
+	{
+		$relative = $token - $this->call_origin;
+		return $relative < 0 ? 'prior' . (-$relative) : (string) $relative;
+	}
+
 	/** Route prepared conversions through private adapter demand without changing ordinary type-owned lowering. */
 	private function conversion(type_definition $type, int $conversion /** uint16 */, string $value,
 		?ast_expression $syntax = null, ?type_definition $source_type = null): string
@@ -798,6 +811,8 @@ CPP;
 	/** Assemble local definitions and deterministic forward declarations without a shared naming registry. */
 	private function unit(?prepared_entry $entry, ast_file_node $file, string $entry_name): string
 	{
+		$this->partition_keys = [];
+		$this->partition_definitions = [];
 		$this->enum_helpers = [];
 		$this->inline_adapters = new Cpp_Adapters($this->root);
 		$this->concrete_collections = new Cpp_Concrete_Collections($this->root);
@@ -805,9 +820,12 @@ CPP;
 		$this->uses_source_path = false;
 		$declarations = [];
 		$definitions = [];
+		$keys = [];
+		$eligible = $entry === null && $this->headers !== null;
 		$global_references = [];
 		$required_headers = [];
 		foreach ($file->globals() as $global) {
+			$eligible = false;
 			$type = $global->type_def();
 			$initializer = $global->initializer === null ? '{}' : $this->declaration_initialization($type, $global->initializer, $global->initialization(), $required_headers);
 			$qualifier = $global->initializer === null || $global->initializer instanceof ast_string_expression ? '' : 'constinit ';
@@ -869,13 +887,16 @@ CPP;
 			}
 			$this->adapter_flavor = null;
 			if ($function->return_type_def() instanceof generator_type_definition) {
+				$eligible = false;
 				$definitions[] = $this->generator_definition($function->return_type_def(), $declarations, $global_references, $required_headers);
 				$unit_flavor ??= $this->adapter_flavor;
 				continue;
 			}
 			if ($function->is_async) $this->require_task($function->return_type_def(), $required_headers);
 			$this->async_body = $function->is_async;
+			$this->call_origin = $function->start;
 			$lines = $this->statements($function->body(), $declarations, $global_references, $required_headers);
+			$this->call_origin = 0;
 			$this->async_body = false;
 			if ($function->is_constructor() || $function->is_destructor() || $function->has_virtual_dispatch()) array_unshift($lines, "\t[[maybe_unused]] auto& scpp_self = *this;");
 			if ($function->is_async) {
@@ -907,6 +928,7 @@ CPP;
 				$signature = $function->parent->definition->cpp_type() . '::' . $name . '(scpp_escape_parameter_refs, ' . implode(', ', $refs) . ')';
 			}
 			$body_text = $this->local_imports() . implode("\n", $lines);
+			$keys[count($definitions)] = $signature;
 			$definitions[] = $signature . $base_initializer . "\n{\n" . $body_text . "\n}\n";
 			$reader_input = $function->private_reader_input();
 			if ($reader_input !== null) {
@@ -1047,6 +1069,10 @@ CPP;
 			$header .= '#include "' . $include . "\"\n";
 		}
 		$imports = $unit_flavor !== null && $this->root !== '' ? self::imports($unit_flavor) : '';
+		if ($eligible && count($keys) >= 4) {
+			$this->partition_definitions = $definitions;
+			$this->partition_keys = $keys;
+		}
 		$adapter_files = $this->adapter_files();
 		if ($adapter_files === []) {
 			return $header . self::namespace_body($this->root, $imports . $owner_types . $layouts . $owner_methods . $intersections . $prototypes . implode("\n", $definitions));
@@ -3673,7 +3699,7 @@ CPP;
 					foreach ($capture_indices as $index) {
 						if ($index === $inline_index) break;
 						$operand = $arguments[$index];
-						$arguments[$index] = 'argument_' . $value->start . '_' . $index;
+						$arguments[$index] = 'argument_' . $this->call_token($value->start) . '_' . $index;
 						$steps[] = 'const auto ' . $arguments[$index] . ' = ' . $operand . ';';
 					}
 				}
@@ -3962,7 +3988,8 @@ CPP;
 		$before = $this->suspensions;
 		$suspending = $value instanceof ast_data_construction ? $value->parent->suspends : ($value instanceof ast_call_expression && $value->suspending_operands);
 		// An immediately invoked result shares its factory's start token in the coroutine frame.
-		$call_position = $suspending ? $value->start . '_' . $value->end : $value->start;
+		$call_position = $this->call_token($value->start);
+		if ($suspending) $call_position .= '_' . $this->call_token($value->end);
 		$suffix = $suspending ? '_' . $call_position : '';
 		$receiver_reorderable = true;
 		$method = $runtime ? $function->receiver_method : $function instanceof ast_function_declaration && $value instanceof ast_call_expression && $function->has_receiver() && !$function->is_constructor();
@@ -4030,7 +4057,7 @@ CPP;
 			if ($parameter instanceof ast_instance_field && !isset($operands[$index])) {
 				$type = $parameter->type_def();
 				$default = $parameter->initializer === null ? '{}' : $this->declaration_initialization($type, $parameter->initializer, $parameter->conversion, $required_headers);
-				$temp = 'data_default_' . $value->start . '_' . $index;
+				$temp = 'data_default_' . $this->call_token($value->start) . '_' . $index;
 				$argument_steps[$index][] = $type->cpp_type() . " $temp = $default;";
 				$constructed_arguments[$index] = true;
 				$direct_arguments[$index] = 'static_cast<' . $type->cpp_type() . "&&>($temp)";

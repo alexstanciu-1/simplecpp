@@ -97,7 +97,7 @@ final class Native_Build
 		$link_flags = self::strings($config['link_flags'] ?? [], 'link_flags');
 		foreach ($flags as $flag) {
 			if (($flag === '-include-pch') || str_starts_with($flag, '-include-pch=') || ($flag === '-fpch-preprocess')) {
-				throw new \RuntimeException('PCH orchestration is deferred in the PHP native-build entry point');
+				throw new \RuntimeException('Remove explicit PCH flags when using compiler-managed private headers');
 			}
 		}
 		$jobs = $config['jobs'] ?? 4;
@@ -116,7 +116,18 @@ final class Native_Build
 			if (isset($manifest['source_root'])) {
 				$flags[] = '-DSCPP_SOURCE_ROOT_FROM_EXE=' . Cpp_String_Literals::bytes(Program_Loader::displacement($directory, $manifest['source_root']));
 			}
-			return self::build($units, $libraries, $flags, $link_flags, $config, $directory, $jobs, $publish_only);
+			$preambles = [];
+			foreach ($manifest['partitions'] ?? [] as $source => $partition) {
+				if (!isset($partition['header'])) continue;
+				$header = $partition['header'];
+				if (!in_array($header, $manifest['headers'], true)) throw new \RuntimeException('Unknown partition header');
+				foreach ([$manifest['sources'][$source], ...$partition['files']] as $path) {
+					if ($path !== $header && in_array($path, $manifest['translation_units'], true)) {
+						$preambles[$bundle . '/' . $path] = $bundle . '/' . $header;
+					}
+				}
+			}
+			return self::build($units, $libraries, $flags, $link_flags, $config, $directory, $jobs, $publish_only, $preambles);
 		}
 		finally {
 			chdir($previous);
@@ -125,6 +136,7 @@ final class Native_Build
 
 	/**
 	 * Resolve and use the same command context for cache lookup, probe and compilation. Publish only protected graphs.
+	 * @param string[] $preambles
 	 * @param string[] $units
 	 * @param string[] $libraries
 	 * @param string[] $flags
@@ -134,7 +146,7 @@ final class Native_Build
 	 */
 	private static function build(array $units /** list<string> */, array $libraries /** list<string> */,
 		array $flags /** list<string> */, array $link_flags /** list<string> */, array $config /** array<string,mixed> */,
-		string $directory, int $jobs /** uint32 */, bool $publish_only): array /** array<string,mixed> */
+		string $directory, int $jobs /** uint32 */, bool $publish_only, array $preambles /** array<string,string> */): array /** array<string,mixed> */
 	{
 		$cxx = self::executable(self::string($config['cxx'] ?? null, 'cxx'));
 		$ninja = self::executable(self::string($config['ninja'] ?? 'ninja', 'ninja'));
@@ -157,10 +169,29 @@ final class Native_Build
 			'  command = ' . self::shell([$cxx, ...$flags]) . ' -MD -MF $out.d -c $in -o $out',
 			'  depfile = $out.d', '  deps = gcc', 'rule link',
 			'  command = ' . self::shell([$cxx, ...$flags]) . ' $in ' . self::shell($link_flags) . ' -o $out'];
+		$pch_files = [];
+		if ($preambles !== [] && preg_match('/^clang(?:\+\+)?(?:-[0-9.]+)?$/D', basename($cxx))) {
+			$command = self::shell([$cxx, ...$flags]);
+			array_push($lines, 'rule precompile', '  command = ' . $command . ' -MD -MF $out.d -x c++-header $in -o $out',
+				'  depfile = $out.d', '  deps = gcc', 'rule compile_part',
+				'  command = ' . $command . ' -include-pch $pch -MD -MF $out.d -c $in -o $out',
+				'  depfile = $out.d', '  deps = gcc');
+			foreach (array_unique($preambles) as $header) {
+				$name = 'preamble-' . hash('sha256', $header) . '.pch';
+				$pch_files[$header] = $name;
+				$lines[] = 'build ' . $name . ': precompile ' . self::ninja_path($header) . ' | ' . self::CONTEXT_STAMP;
+			}
+		}
 		$objects = [];
 		foreach (array_unique($units) as $unit) {
 			$obj = 'unit-' . hash('sha256', $unit) . '.o';
 			$objects[] = $obj;
+			$pch = $pch_files[$preambles[$unit] ?? ''] ?? null;
+			if ($pch !== null) {
+				$lines[] = 'build ' . $obj . ': compile_part ' . self::ninja_path($unit) . ' | ' . $pch . ' ' . self::CONTEXT_STAMP;
+				$lines[] = '  pch = ' . $pch;
+				continue;
+			}
 			$lines[] = 'build ' . $obj . ': compile ' . self::ninja_path($unit) . ' | ' . self::CONTEXT_STAMP;
 		}
 		$lines[] = 'build program: link ' . implode(' ', $objects)

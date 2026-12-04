@@ -303,6 +303,7 @@ final class Cpp_Bundle
 		}
 		$data = ['format' => self::FORMAT, 'entry' => $output->entry_path,
 			'sources' => (object) $output->source_units, 'translation_units' => $output->translation_units(), 'headers' => $output->headers()];
+		if ($output->partitions !== []) $data['partitions'] = $output->partitions;
 		if ($output->source_root) $data['source_root'] = $output->source_root;
 		if ($output->link_inputs !== []) {
 			$data['link_inputs'] = $output->link_inputs;
@@ -321,7 +322,7 @@ final class Cpp_Bundle
 			}
 			if ($state !== null) {
 				$artifacts = [];
-				foreach (array_keys($output->files) as $path) {
+				foreach (array_merge($data['translation_units'], $data['headers']) as $path) {
 					$target = $directory . '/' . $path;
 					clearstatcache(true, $target);
 					$stat = @stat($staged[$target] ?? $target);
