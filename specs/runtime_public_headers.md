@@ -221,3 +221,27 @@ sorts the granted logical endpoints and walks the live bitmap once up to the
 last endpoint. Workers receive physical bounds and borrow keys and values
 directly from storage. Pool state, synchronization and failure handling live
 in the runtime source.
+
+## Generated application vectors and hashes
+
+The collection recipes import installed `scpp/` contracts. Generated application
+support headers contain the typed operations needed to construct, read, move and
+destroy application values. A dedicated placement argument allows construction
+in a supplied slot without publishing the standard allocation header. The
+compiled runtime owns allocation, hash bucket management, rehashing and exception
+construction. Native callers observe the same exception types and messages.
+
+The default `collection_public_boundary` test renders both application support
+headers and compiles them in isolation with Clang. It also checks the vector
+descriptor, cursor and typed hash storage. The dependency list from `-M` may
+contain installed collection contracts and the toolchain's include closure for
+the existing scalar ABI (`<stddef.h>` and `<stdint.h>`). The test disables
+standard C++ include directories and uses no PCH.
+
+This check covers the collection path. Separate public contracts still expose
+library types, including structural encoding (`std::string_view`), decoding
+(`std::span`), the position index's direct-address table (`std::vector`),
+coroutines, and explicit native catches of `scpp::ValueError`. Moving those
+boundaries requires replacing or preserving the corresponding caller-facing
+operations. Application code that merely uses a collection no longer has to
+include the native exception class.

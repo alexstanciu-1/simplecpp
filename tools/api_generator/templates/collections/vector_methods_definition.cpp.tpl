@@ -2,7 +2,7 @@
 @inline@bool_t @n@::empty() const noexcept { return storage_.size() == 0; }
 @inline@void @n@::clear() noexcept { storage_.clear(); }
 @inline@void @n@::append(@e@ value) {
-    ::new (storage_.fresh_slot(sizeof(@e@))) @e@(static_cast<@e@&&>(value));
+    ::new (::scpp::detail::collection_slot{storage_.fresh_slot(sizeof(@e@))}) @e@(static_cast<@e@&&>(value));
     storage_.finish_append();
 }
 @inline@@e@ @n@::at(@count@ index) const {

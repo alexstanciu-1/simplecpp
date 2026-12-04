@@ -164,7 +164,7 @@ final class Cpp_Concrete_Collections
 			foreach (array_unique($includes) as $include) $header .= '#include <' . $include . ">\n";
 			if (($values['mt_segments'] ?? '') === '1') $header .= "namespace scpp::mt { struct job; }\n";
 			$recipe = $type::concrete_recipe();
-			if (\Scpp\Api\concreteRecipe($recipe)->support !== [] || isset(\Scpp\Api\concreteRecipe($recipe)->application_base)) {
+			if (isset(\Scpp\Api\concreteRecipe($recipe)->application_base)) {
 				$support = 'support_' . basename($recipe) . '.hpp';
 				$files['units/' . $support] ??= "#pragma once\n" . \Scpp\Api\concreteSupport($recipe);
 				$header .= '#include "' . $support . "\"\n";

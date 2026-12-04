@@ -1,5 +1,5 @@
 #pragma once
-#include <stddef.h>
+#include "shared_vector_storage.hpp"
 #include <cstddef>
 #include <stdint.h>
 #include <new>
@@ -7,9 +7,7 @@
 
 namespace scpp::detail {
 // Shared untyped allocation mechanics; concrete generated code owns every element lifetime.
-inline size_t vector_capacity_limit(size_t element_size) noexcept {
-    return static_cast<size_t>(PTRDIFF_MAX) / element_size;
-}
+
 inline size_t vector_growth(size_t capacity, size_t required, size_t element_size) {
     const auto limit = vector_capacity_limit(element_size);
     if (required > limit) throw std::length_error("vector_too_large");

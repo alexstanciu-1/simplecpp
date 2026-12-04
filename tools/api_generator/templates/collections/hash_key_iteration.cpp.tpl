@@ -1,5 +1,5 @@
 @inline@bool_t @n@::@next_key_method@(@count@& position, @count@ limit, @k@& key) const {
-    if (position < 0 || limit < 0) throw std::out_of_range("iteration_bounds");
+    if (position < 0 || limit < 0) ::scpp::detail::collection_bounds("iteration_bounds");
     auto selected_position = position;
     const auto* selected = storage_ ? storage_->iteration_select(selected_position, limit) : nullptr;
     if (!selected) { position = selected_position; return false; }

@@ -14,7 +14,7 @@ final readonly class HashProbeType implements \Scpp\Api\ConcreteType, \Scpp\Api\
     public function headers(): array { return []; }
     public function supports(string $requirement): ?bool { return null; }
 }
-$text = "#pragma once\n#include \"concrete_index_impl.hpp\"\n#include <new>\n#include <stdexcept>\n#include <string>\n";
+$text = "#pragma once\n#include \"concrete_index_impl.hpp\"\n#include \"../sequence/collection_errors.hpp\"\n#include <new>\n#include <stdexcept>\n#include <string>\n";
 foreach (['IntegerTable' => ['std::int64_t', '::scpp::detail::hash_integer(key)'],
     'CollisionTable' => ['std::int64_t', '7'], 'StringTable' => ['std::string', '::scpp::detail::hash_integer(key)']] as $name => [$value, $hash]) {
     $parts = \Scpp\Api\concreteTemplate('collections/hash', ['k' => new HashProbeType('std::int64_t', $hash), 'v' => new HashProbeType($value)], [

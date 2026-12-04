@@ -3,6 +3,8 @@
 #include "vector_element_layout.hpp"
 #include "shared_vector_storage_impl.hpp"
 #include "concrete_index_impl.hpp"
+#include "collection_errors.hpp"
+namespace scpp::detail { void collection_value_error(const char* message) { throw ValueError(message); } }
 #include <cassert>
 #include <cstdint>
 @hash_base@

@@ -843,7 +843,7 @@
         "nonthrowing": true
       },
       "string": {
-        "hash": "::scpp::detail::hash_string_bytes(@key@.data(), static_cast<std::size_t>(@key@.size()))",
+        "hash": "::scpp::detail::hash_string_bytes(@key@.data(), static_cast<::size_t>(@key@.size()))",
         "equal": "::scpp::detail::hash_string_equal(@left@, @right@)",
         "nonthrowing": true
       }

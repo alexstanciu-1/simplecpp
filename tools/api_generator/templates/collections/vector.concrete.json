@@ -33,6 +33,5 @@
   "application_base": "vector",
   "inherited_fragments": ["collections/vector_access", "core/lifecycle_declaration", "collections/vector_methods_declaration", "collections/vector_lifecycle", "collections/vector_methods_definition", "collections/vector_storage_member", "collections/vector_storage"],
   "application": "collections/vector_application",
-  "includes": ["scpp/detail/vector_application_storage.hpp"],
-  "support": []
+  "includes": ["scpp/detail/vector_application_storage.hpp"]
 }

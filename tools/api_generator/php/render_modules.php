@@ -11,10 +11,13 @@ function renderHashes(array $plan, array &$files, array &$groups): void {
     $files['public/scpp/php/hash_isset.hpp'] = BANNER . "#pragma once\n" . includeHeader($hashes['header']) . $issetHeader;
     $files['src/hash.cpp'] = BANNER . includeHeader($hashes['header']) . includeHeader('concrete_index_impl.hpp')
         . includeHeader('new') . includeHeader('cstring') . includeHeader('scalar_semantics.hpp') . $d;
+    $base = __DIR__ . '/../../../runtime/src/hash/';
+    foreach (['concrete_index', 'hash_storage'] as $header) {
+        $files["public/scpp/detail/$header.hpp"] = BANNER . readFile($base . $header . '.hpp');
+    }
     $keys = positionIndexKeys($plan);
     if ($keys !== []) {
-        $base = __DIR__ . '/../../../runtime/src/hash/';
-        $files['public/scpp/position_index.hpp'] = BANNER . concreteEmbeddedSupport('hash/concrete_index.hpp')
+        $files['public/scpp/position_index.hpp'] = BANNER . includeHeader('scpp/detail/concrete_index.hpp')
             . str_replace('scpp/carriers.hpp', $plan['carriers_header'], readFile($base . 'position_index.hpp'));
         $files['src/hash.cpp'] .= includeHeader('scpp/position_index.hpp') . readFile($base . 'position_index_impl.hpp');
         foreach ($keys as $key) {

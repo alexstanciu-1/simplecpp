@@ -215,3 +215,49 @@ graph held one shared vector-support PCH with 150 consumers. No unit required
 private partitions in this export. The normal suite passed 754/755 with the
 existing launcher help-text failure. The persistent acceptance audit is
 experiments/vector_storage/owner_shapes/billing_business.py.
+
+## Vector and hash runtime boundary on dev002, 2026-12-04
+
+For billing-small at `-O2 -j10`, Ninja recorded 233 application objects, including
+150 compiled with the shared vector PCH. We matched `ninja -t commands` to
+`ninja -t deps` and included the PCH dependencies for each object that used it.
+
+| Ninja dependency measurement | Previous lowering | Runtime boundary |
+| --- | ---: | ---: |
+| Distinct libc++ headers across application objects | 250 | 4 |
+| Distinct libc++ headers in the PCH | 248 | 4 |
+| Objects depending on each of stdexcept, new, type_traits and utility | 160 | 0 |
+| Objects depending on cstring | 18 | 0 |
+
+The four remaining libc++ files are the scalar ABI wrappers `stddef.h` (231
+objects) and `stdint.h` (232), plus `__config` and `__config_site` (232 each).
+
+Three paired trials alternated the order of the previous and current lowering.
+Each cold application build reused the generated Simple C++ model and prebuilt
+runtime. Each edit changed ten exception messages per file, with ten lines
+removed and twenty added. The restart run reapplied the same edit after a
+resident reversal. All times below are median elapsed milliseconds. The native
+phase includes the link.
+
+| Build | Previous end-to-end | Current end-to-end | Previous native | Current native | Previous link | Current link |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold application | 7,808 | 7,431 | 5,904 | 5,508 | 117 | 111 |
+| Resident five-file edit | 1,043 | 1,029 | 871 | 852 | 115 | 111 |
+| Resident reversal | 1,012 | 1,008 | 859 | 852 | 107 | 109 |
+| Five-file edit after restart | 2,767 | 2,749 | 862 | 842 | 117 | 107 |
+| No-op | 101 | 99 | 9 | 7 | 0 | 0 |
+
+Cold compilation improved by 377 ms (4.8%). Resident edit ranges overlapped
+at 1.034–1.049 s previously and 1.006–1.051 s with the new boundary.
+Every edit compiled exactly the objects for `carrier_manifest.cpp`,
+`contract_calendar.cpp`, `milestone_billing.cpp`, `remittance.cpp` and
+`returns.cpp`, then linked once. The other 228 objects and the PCH were reused.
+Ninja recorded zero actions on the no-op. The linked runtime archive retained
+its SHA-256, device, inode, size, mtime and ctime throughout each trial. Every
+executable passed the billing workflow and the edit-marker check.
+
+In a separate private hash implementation edit, Ninja rebuilt one runtime
+object, updated the archive and relinked billing in 117 ms. All 233 application
+objects and the PCH were reused. The dev002 default suite passed 755 of 756
+tests with the existing launcher help-text failure. All 33 boxed-publication
+cases passed.

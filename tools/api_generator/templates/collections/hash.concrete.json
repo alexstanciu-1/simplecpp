@@ -42,6 +42,5 @@
   "application_base": "hash",
   "inherited_fragments": ["core/lifecycle_declaration", "collections/hash_value_methods_declaration", "collections/hash_methods_definition", "core/concrete_owner_lifecycle"],
   "application": "collections/hash_application",
-  "support": ["hash/concrete_index.hpp", "hash/hash_storage.hpp"],
-  "includes": ["new", "stdexcept", "cstring"]
+  "includes": ["scpp/detail/hash_storage.hpp"]
 }

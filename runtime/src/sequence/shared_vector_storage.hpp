@@ -6,6 +6,8 @@
 
 namespace scpp::detail {
 
+inline size_t vector_capacity_limit(size_t width) noexcept { return static_cast<size_t>(PTRDIFF_MAX) / width; }
+
 struct vector_cursor_access;
 
 // Immutable, static lifetime. A null callback selects the trivial byte operation.

@@ -39,7 +39,7 @@ list(APPEND generator_sources ${php_generator_source}
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/shared_vector_storage.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/vector_element_layout.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/trivial_append_cursor.hpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/vector_buffer.hpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/collection_operations.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/json/record_output.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/structure/record_fields.hpp)
 set(api_tooling ${CMAKE_CURRENT_BINARY_DIR}/scpp-api-tooling)
@@ -113,7 +113,12 @@ list(APPEND runtime_outputs
   ${runtime_generated}/inventory.json)
 string(JSON hash_publication_type ERROR_VARIABLE hash_publication_error TYPE "${runtime_profile}" hashes)
 if(hash_publication_type STREQUAL "OBJECT")
-  list(APPEND runtime_outputs ${runtime_generated}/src/hash.cpp)
+  list(APPEND runtime_outputs ${runtime_generated}/src/hash.cpp
+    ${runtime_generated}/public/scpp/detail/concrete_index.hpp
+    ${runtime_generated}/public/scpp/detail/hash_storage.hpp)
+endif()
+if(hash_publication_type STREQUAL "OBJECT" OR vector_publication_type STREQUAL "OBJECT")
+  list(APPEND runtime_outputs ${runtime_generated}/public/scpp/detail/collection_operations.hpp)
 endif()
 if("${runtime_generated}/public/scpp/php/http_build_query.hpp" IN_LIST runtime_outputs)
   set(query_builder_source ${runtime_generated}/src/http_build_query.cpp)
@@ -231,7 +236,7 @@ endif()
 # Private storage shared by generated boxed APIs and module implementations.
 add_library(scpp_packed_objects OBJECT runtime/src/hash/packed_key.cpp)
 target_compile_features(scpp_packed_objects PRIVATE cxx_std_23)
-add_library(scpp_packed_storage STATIC $<TARGET_OBJECTS:scpp_packed_objects>)
+add_library(scpp_packed_storage STATIC $<TARGET_OBJECTS:scpp_packed_objects> runtime/src/hash/standalone_storage.cpp)
 target_compile_features(scpp_packed_storage PUBLIC cxx_std_23)
 add_library(scpp_boxed_objects OBJECT runtime/src/boxed/boxed_value.cpp runtime/src/boxed/boxed_conversion.cpp)
 target_include_directories(scpp_boxed_objects PRIVATE runtime/src/hash)
@@ -1442,6 +1447,12 @@ if(BUILD_TESTING)
     -DMETADATA=${runtime_metadata} -DPUBLICATION=${numeric_proof_publication}
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/generation-proof
     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime_generation.cmake)
+  if(hash_publication_type STREQUAL "OBJECT" AND vector_publication_type STREQUAL "OBJECT")
+    add_test(NAME collection_public_boundary COMMAND ${CMAKE_COMMAND}
+      -DCXX=${CMAKE_CXX_COMPILER} "-DCXX_FLAGS=${CMAKE_CXX_FLAGS}"
+      -DPHP=${PHP_EXECUTABLE} -DGENERATED=${runtime_generated} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/collection-public-proof
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/collection_public_boundary.cmake)
+  endif()
   add_test(NAME runtime_public_boundary COMMAND ${CMAKE_COMMAND}
     -DCXX=${CMAKE_CXX_COMPILER} "-DCXX_FLAGS=${CMAKE_CXX_FLAGS}"
     -DGENERATED=${numeric_proof_generated} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/public-proof

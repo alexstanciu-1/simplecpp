@@ -17,7 +17,7 @@
       "src/runtime.cpp": "f17de5fbb6a6a51319164f3b2f890515a120842b0c3fc7164f3b7aa490e3153e"
     },
     "G1-configured_alias": {
-      "inventory.json": "2ffb11a2aa02519528e9177dcd0fb94dea4ab55028413d5f90fae0ac1dc9707a",
+      "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
       "prepared.json": "f39ac3317b5b40b3806b6786cbfdda9f8d8774bdb278b69862b958b5a91c4fde",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
@@ -25,9 +25,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "bfa37624994a95ce4590a8a5926d29447669743dd181ef3fab89b41f4f191e3c",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "adeb04d7504345ca48a4d87a90ef7bb19fa70374b08e87ddb7ee21d7947c89e1",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -43,10 +44,10 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
-      "src/runtime.cpp": "887e5ff2d108273e3fe41b5e8af6dd4a3d0323bce6ed246b1d29a7ac6ce95301"
+      "src/runtime.cpp": "6f3403f89b6bfc81ce671cdea23a49b952f0136cce430f5561927bee54b1bb01"
     },
     "G1-custom_headers": {
-      "inventory.json": "a85ffc39df95b519959b03c75c53570f431baacbcae194833ccff66f401c39a1",
+      "inventory.json": "8a4b9f3d688dc455cd749953ea591e3a3b27de243a3e36b7dc27242fb7bcb8ff",
       "prepared.json": "b32ca9a39a72a7393ac874eeda0d739d6b01729de243546f113f5176cfa339b9",
       "private/output_provider.hpp": "762da968af570239d76062db20e8a2eaafe2dc1aa2b555048f4eb4e56e33c9d5",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
@@ -59,9 +60,10 @@
       "public/scpp/custom/short_names.hpp": "a39b955ba19a471a836e001faf2e03ec29df807258dbbd93ad2062f2a8cf9cbb",
       "public/scpp/custom/string.hpp": "12babf7eea4d82ebf94871b86441f6e0575bdc0a7df3ecdb46179eb7707b7fa3",
       "public/scpp/custom/vectors.hpp": "6a60e5753e7590e369b769752b33ea766a8094c9092c8acb9e8e602b5bfca50a",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "0e9d5152433f6cee98d6580ec147d4c7aaff4215b2ecb6ec221ee48733c41de4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -72,10 +74,10 @@
       "public/scpp/string.hpp": "79ab392f93c5a615c3a968f0363eac475b4ebab00d30fccb9e3322adca61ddcd",
       "public/scpp/to_string.hpp": "fd72201d032855965967c969789af946c661cd650035c44f240d6d78a62a3dc0",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
-      "src/runtime.cpp": "593866e26ab5ce4fb6a39a3b2f3238cb3c27b2330eba11cb05c676dcef01c043"
+      "src/runtime.cpp": "12fcdb8071f2dee6557d5865549b23a8ab4504a71d33b4a5da1b1a153de616b4"
     },
     "G1-default": {
-      "inventory.json": "2ffb11a2aa02519528e9177dcd0fb94dea4ab55028413d5f90fae0ac1dc9707a",
+      "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
       "prepared.json": "f05e86d44e613de2fcf0dda28cbe0cc68cee42722cdfe3d38e7a5904340491d5",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
@@ -83,9 +85,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "bfa37624994a95ce4590a8a5926d29447669743dd181ef3fab89b41f4f191e3c",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -101,10 +104,10 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
-      "src/runtime.cpp": "887e5ff2d108273e3fe41b5e8af6dd4a3d0323bce6ed246b1d29a7ac6ce95301"
+      "src/runtime.cpp": "6f3403f89b6bfc81ce671cdea23a49b952f0136cce430f5561927bee54b1bb01"
     },
     "G1-explicit_carriers": {
-      "inventory.json": "2ffb11a2aa02519528e9177dcd0fb94dea4ab55028413d5f90fae0ac1dc9707a",
+      "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
       "prepared.json": "f6c63033ee4a84de4a043e8d36adf2be921e3ca4ebdd8da1a9d10ca30389f6e2",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
@@ -112,9 +115,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "eadab282f8eb3261ca90c1cddf5cd70395b4802f5c72c0f7b431547f35e85dc9",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -130,7 +134,7 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
-      "src/runtime.cpp": "887e5ff2d108273e3fe41b5e8af6dd4a3d0323bce6ed246b1d29a7ac6ce95301"
+      "src/runtime.cpp": "6f3403f89b6bfc81ce671cdea23a49b952f0136cce430f5561927bee54b1bb01"
     },
     "G1-native_one_way": {
       "inventory.json": "3a25f844363454df3c87e25ea9412a1b8e7d771fd516802553421449a9d79be3",
@@ -319,15 +323,16 @@
       "src/runtime.cpp": "a44ee8c059c26f0ace704e4d061a02c050ca6a81e6daae4dbb9ac8f494b17f40"
     },
     "G1-vector_casts": {
-      "inventory.json": "1e016f87bdaa0177b37bb4b89d61404f8ef441d6292932c9f2275432d0a38b5b",
+      "inventory.json": "059de986976f4039d6dc59c58b00b0213494184393732fc763549d24129650da",
       "prepared.json": "bf81181eed56b75683d4ce6a82ffaec3e01c3c96e5ebc96877bc59743cd990eb",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -343,10 +348,10 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "7fbbf0cfcca305ff08a1f27419f2650f966b2ac7fe52e22b4eeee0a676b7d631",
-      "src/runtime.cpp": "ac4747e717ee14cee01b102bd23e0276656d262026cd9a023de8e72212f713ab"
+      "src/runtime.cpp": "8cbd77604ffbcbf241464ce96e53cf9c0ae0ebda015d459b7aaa526efb53968d"
     },
     "all-carrier-payloads": {
-      "inventory.json": "2ffb11a2aa02519528e9177dcd0fb94dea4ab55028413d5f90fae0ac1dc9707a",
+      "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
       "prepared.json": "0dc2953b89d8ac9b8f9b95fc21f13712e7beeb329ec7c1ef7a9b7ef5f746b2da",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "8cf21ad951fefe09db4a9e9a63fac7bf231fb69ce1da543e6c213bc1df8a9f91",
@@ -354,9 +359,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "bfa37624994a95ce4590a8a5926d29447669743dd181ef3fab89b41f4f191e3c",
       "public/scpp/conversions.hpp": "2ca03c8da97cc8cb8bcacfa6f0a7c9e696669881917e33d9b4c74848a4a16f3c",
       "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -372,10 +378,10 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "ddda64a3662a7dca5a8f1f50d08d59770ff61a13b037f205f47c201ee4b9d503",
-      "src/runtime.cpp": "c40d4ccbbf4367e2e49da23bb3ab5051312badf657b00f6ecbe18023c0eb87bd"
+      "src/runtime.cpp": "2cdbfa0309e795ecf201f71d6c84bf6bd0f44e38e39c2a0a28247220dc4ec013"
     },
     "all-explicit-carrier-payloads": {
-      "inventory.json": "2ffb11a2aa02519528e9177dcd0fb94dea4ab55028413d5f90fae0ac1dc9707a",
+      "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
       "prepared.json": "adaf6340361b6cb9e7182fe00fba5f4217c9ccf9d8b8864544b744599d563537",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "8cf21ad951fefe09db4a9e9a63fac7bf231fb69ce1da543e6c213bc1df8a9f91",
@@ -383,9 +389,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "eadab282f8eb3261ca90c1cddf5cd70395b4802f5c72c0f7b431547f35e85dc9",
       "public/scpp/conversions.hpp": "2ca03c8da97cc8cb8bcacfa6f0a7c9e696669881917e33d9b4c74848a4a16f3c",
       "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -401,10 +408,10 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "ddda64a3662a7dca5a8f1f50d08d59770ff61a13b037f205f47c201ee4b9d503",
-      "src/runtime.cpp": "c40d4ccbbf4367e2e49da23bb3ab5051312badf657b00f6ecbe18023c0eb87bd"
+      "src/runtime.cpp": "2cdbfa0309e795ecf201f71d6c84bf6bd0f44e38e39c2a0a28247220dc4ec013"
     },
     "all-families-composed": {
-      "inventory.json": "7eb06ece81a06528ecfe44b734d2428fe2f1eecdcca9bf0abf3e8bc90376c5ac",
+      "inventory.json": "f779a8aa907d79bab18f8954378a067dd9bf8c5b9dbd351ee645562d50390a72",
       "prepared.json": "01ba86370cb040df8884f1c9da80d493e4b54536179b3492931e605b27a28c7e",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
@@ -412,9 +419,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "bfa37624994a95ce4590a8a5926d29447669743dd181ef3fab89b41f4f191e3c",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -432,7 +440,7 @@
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
       "src/ownership.cpp": "adf3b51669f00d6419f22c26bdb47acb09289ba3d96c987a9b360d59891ca293",
-      "src/runtime.cpp": "887e5ff2d108273e3fe41b5e8af6dd4a3d0323bce6ed246b1d29a7ac6ce95301"
+      "src/runtime.cpp": "6f3403f89b6bfc81ce671cdea23a49b952f0136cce430f5561927bee54b1bb01"
     },
     "all-text-casts": {
       "inventory.json": "5694f82d8893550be44e733fd433b9d3908561d94703d5dc273fdbab70ed29e7",
@@ -457,15 +465,16 @@
       "src/runtime.cpp": "f00e10ad03a191cd37b48caea595f11bb1f061139fa4110703110af100401e3e"
     },
     "all-vector-casts": {
-      "inventory.json": "1e016f87bdaa0177b37bb4b89d61404f8ef441d6292932c9f2275432d0a38b5b",
+      "inventory.json": "059de986976f4039d6dc59c58b00b0213494184393732fc763549d24129650da",
       "prepared.json": "a95994d4d3dfc5b0e8c1aa7fb3283c6bcd6ab37f1b39331371018294e4d5a69e",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "8cf21ad951fefe09db4a9e9a63fac7bf231fb69ce1da543e6c213bc1df8a9f91",
       "public/scpp/conversions.hpp": "eb4a539b0d1cb0c678c98536f41f9c6a689095078facc43d8755ca5048211c9f",
       "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -481,18 +490,19 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "e71ef4753b42b45eba9e61d49481422c3710b364d81906d05f5b0f8031220cdf",
-      "src/runtime.cpp": "94f7eed24c3fab097cd57a3778f5fefb3d18477026b293b6e094573c2f5b3ee4"
+      "src/runtime.cpp": "6b440dd82322c22d3476199a8013ddd707120d1d4a6683e9cd937dedc55b8636"
     },
     "all-vector-casts-reordered": {
-      "inventory.json": "1e016f87bdaa0177b37bb4b89d61404f8ef441d6292932c9f2275432d0a38b5b",
+      "inventory.json": "059de986976f4039d6dc59c58b00b0213494184393732fc763549d24129650da",
       "prepared.json": "a95994d4d3dfc5b0e8c1aa7fb3283c6bcd6ab37f1b39331371018294e4d5a69e",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "8cf21ad951fefe09db4a9e9a63fac7bf231fb69ce1da543e6c213bc1df8a9f91",
       "public/scpp/conversions.hpp": "eb4a539b0d1cb0c678c98536f41f9c6a689095078facc43d8755ca5048211c9f",
       "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -508,18 +518,19 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "e71ef4753b42b45eba9e61d49481422c3710b364d81906d05f5b0f8031220cdf",
-      "src/runtime.cpp": "94f7eed24c3fab097cd57a3778f5fefb3d18477026b293b6e094573c2f5b3ee4"
+      "src/runtime.cpp": "6b440dd82322c22d3476199a8013ddd707120d1d4a6683e9cd937dedc55b8636"
     },
     "all-vector-elements": {
-      "inventory.json": "1e016f87bdaa0177b37bb4b89d61404f8ef441d6292932c9f2275432d0a38b5b",
+      "inventory.json": "059de986976f4039d6dc59c58b00b0213494184393732fc763549d24129650da",
       "prepared.json": "26d155ee8ba3e1e866b5ab48066e5907e65575db4f285c3341bff08f249b2894",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "8cf21ad951fefe09db4a9e9a63fac7bf231fb69ce1da543e6c213bc1df8a9f91",
       "public/scpp/conversions.hpp": "eb4a539b0d1cb0c678c98536f41f9c6a689095078facc43d8755ca5048211c9f",
       "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -535,10 +546,10 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "1db8bec612933097742c26600599a5da3d51593e343af55cd6c6e2b44824f8da",
-      "src/runtime.cpp": "9591f15084f30dc45610f4c677c3959aa4a5f1dd09ecbfdef6315e18601614a0"
+      "src/runtime.cpp": "a0ed6da730340a57c39e0dcd5241d296d0b739565260398f23241722434bd9fb"
     },
     "carrier-order": {
-      "inventory.json": "2ffb11a2aa02519528e9177dcd0fb94dea4ab55028413d5f90fae0ac1dc9707a",
+      "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
       "prepared.json": "f05e86d44e613de2fcf0dda28cbe0cc68cee42722cdfe3d38e7a5904340491d5",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
@@ -546,9 +557,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "bfa37624994a95ce4590a8a5926d29447669743dd181ef3fab89b41f4f191e3c",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -564,7 +576,7 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
-      "src/runtime.cpp": "887e5ff2d108273e3fe41b5e8af6dd4a3d0323bce6ed246b1d29a7ac6ce95301"
+      "src/runtime.cpp": "6f3403f89b6bfc81ce671cdea23a49b952f0136cce430f5561927bee54b1bb01"
     },
     "const-only-no-mutable-field": {
       "inventory.json": "547cbacf0275f6d538448f3fa619d6085da99ea0e1b21390ce199d73a8d2dff0",
@@ -584,15 +596,16 @@
       "src/runtime.cpp": "d93917c64ceaf5141a8e7096084b1ed21cb9968866970663460e3fab74c12bef"
     },
     "core-vectors": {
-      "inventory.json": "1e016f87bdaa0177b37bb4b89d61404f8ef441d6292932c9f2275432d0a38b5b",
+      "inventory.json": "059de986976f4039d6dc59c58b00b0213494184393732fc763549d24129650da",
       "prepared.json": "bbfd61a944de81c1c12ab6c348b5ae244f2de92033308b0134b63d0b6bd948e9",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -608,10 +621,10 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "390b40189b2e084f4f0f03c13c7fff9fe15e379206f3f06cb2876911e31dab1e",
-      "src/runtime.cpp": "264e62c264655ffa3ab1532e13cbad7ac0d330b686909164194e82eaeb84bc6b"
+      "src/runtime.cpp": "13b7eda9cd20d8a3c8e75cc9a90cbb2721680681de0463585bb37bab05e273f9"
     },
     "default-carriers": {
-      "inventory.json": "2ffb11a2aa02519528e9177dcd0fb94dea4ab55028413d5f90fae0ac1dc9707a",
+      "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
       "prepared.json": "f05e86d44e613de2fcf0dda28cbe0cc68cee42722cdfe3d38e7a5904340491d5",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
@@ -619,9 +632,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "bfa37624994a95ce4590a8a5926d29447669743dd181ef3fab89b41f4f191e3c",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -637,7 +651,7 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
-      "src/runtime.cpp": "887e5ff2d108273e3fe41b5e8af6dd4a3d0323bce6ed246b1d29a7ac6ce95301"
+      "src/runtime.cpp": "6f3403f89b6bfc81ce671cdea23a49b952f0136cce430f5561927bee54b1bb01"
     },
     "default-value": {
       "inventory.json": "547cbacf0275f6d538448f3fa619d6085da99ea0e1b21390ce199d73a8d2dff0",
@@ -657,7 +671,7 @@
       "src/runtime.cpp": "d93917c64ceaf5141a8e7096084b1ed21cb9968866970663460e3fab74c12bef"
     },
     "explicit-carriers": {
-      "inventory.json": "2ffb11a2aa02519528e9177dcd0fb94dea4ab55028413d5f90fae0ac1dc9707a",
+      "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
       "prepared.json": "f6c63033ee4a84de4a043e8d36adf2be921e3ca4ebdd8da1a9d10ca30389f6e2",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
@@ -665,9 +679,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "eadab282f8eb3261ca90c1cddf5cd70395b4802f5c72c0f7b431547f35e85dc9",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -683,7 +698,7 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
-      "src/runtime.cpp": "887e5ff2d108273e3fe41b5e8af6dd4a3d0323bce6ed246b1d29a7ac6ce95301"
+      "src/runtime.cpp": "6f3403f89b6bfc81ce671cdea23a49b952f0136cce430f5561927bee54b1bb01"
     },
     "legacy-owner-dot-component": {
       "inventory.json": "590fe3ab8f03349150619a8d10fcc51d12fc27aecaec28ad2f1718c7c13005e4",
@@ -785,16 +800,17 @@
       "src/runtime.cpp": "150a44c4bd800e3863a7bfc76e94010362be9072de624300925470fad171af98"
     },
     "only-nullable": {
-      "inventory.json": "308f4329770ce32ac5b34fd2d704cdb4b5ea3ad95001e3eba0d3b6e301f97b20",
+      "inventory.json": "5b772da0c415407adca0ebb5d3d8d74171357c3f2c41ea5cee94504b829a50f5",
       "prepared.json": "10abea4f82f9d16dea770de7c80a0c3860fb809a97ecc843472ef06839382f50",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "8cf21ad951fefe09db4a9e9a63fac7bf231fb69ce1da543e6c213bc1df8a9f91",
       "public/scpp/carriers.hpp": "55c0ef97085fdd576cf04bd0de52b59eab907458f8c8d6a4dd2f2bde258f7c63",
       "public/scpp/conversions.hpp": "2ca03c8da97cc8cb8bcacfa6f0a7c9e696669881917e33d9b4c74848a4a16f3c",
       "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -810,19 +826,20 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "ddda64a3662a7dca5a8f1f50d08d59770ff61a13b037f205f47c201ee4b9d503",
-      "src/runtime.cpp": "affa40138298b47177fee2d2a49eb0cd66dfba15f15c0c6f36e77743dc9b2e01"
+      "src/runtime.cpp": "23fb4f59a271a683e7c811b3871f1f0f2807c7774e98345f16fc7422c52e98e3"
     },
     "only-result": {
-      "inventory.json": "308f4329770ce32ac5b34fd2d704cdb4b5ea3ad95001e3eba0d3b6e301f97b20",
+      "inventory.json": "5b772da0c415407adca0ebb5d3d8d74171357c3f2c41ea5cee94504b829a50f5",
       "prepared.json": "0efcb4752a34c89c4012ba48f7d2fad859f4e02724fe4d0cad36bce66cab56ec",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "8cf21ad951fefe09db4a9e9a63fac7bf231fb69ce1da543e6c213bc1df8a9f91",
       "public/scpp/carriers.hpp": "825acfcd3c35c1f2e21c63f322553bc8a02eef916478380e4ff80e0bb9221477",
       "public/scpp/conversions.hpp": "2ca03c8da97cc8cb8bcacfa6f0a7c9e696669881917e33d9b4c74848a4a16f3c",
       "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "c3a1cb3b0680ffb23f09daea18ce1b2b542593edd01a254e13855144a1ebfacc",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -838,19 +855,20 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "ddda64a3662a7dca5a8f1f50d08d59770ff61a13b037f205f47c201ee4b9d503",
-      "src/runtime.cpp": "a8fcd077594080c6eab0a2b5fcf589b510f2ab62d6a64df3a56f1cf27eebd017"
+      "src/runtime.cpp": "fb578474c42f28f3f9df45754d8e1917af5b8397d4fed55f86238c2c344e3d46"
     },
     "only-result_or_bool": {
-      "inventory.json": "308f4329770ce32ac5b34fd2d704cdb4b5ea3ad95001e3eba0d3b6e301f97b20",
+      "inventory.json": "5b772da0c415407adca0ebb5d3d8d74171357c3f2c41ea5cee94504b829a50f5",
       "prepared.json": "a5e8c69ad0d2bf99bbaf87401e46053c8453c3c4fbde8bcc444891bc7dbb51ac",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "8cf21ad951fefe09db4a9e9a63fac7bf231fb69ce1da543e6c213bc1df8a9f91",
       "public/scpp/carriers.hpp": "06d446640d47ac36a152ce7c162cf9242a5d82cc78ac931001baff006f74c04b",
       "public/scpp/conversions.hpp": "2ca03c8da97cc8cb8bcacfa6f0a7c9e696669881917e33d9b4c74848a4a16f3c",
       "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -866,10 +884,10 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "ddda64a3662a7dca5a8f1f50d08d59770ff61a13b037f205f47c201ee4b9d503",
-      "src/runtime.cpp": "f106d32277fb0643e4129ba7793c87a02cea938e5b96a532008af203d08317e8"
+      "src/runtime.cpp": "c8563500612d9dc69e28607e81981dd1bf661147245aefdbc6dfae22360f44ed"
     },
     "only-result_or_false": {
-      "inventory.json": "2ffb11a2aa02519528e9177dcd0fb94dea4ab55028413d5f90fae0ac1dc9707a",
+      "inventory.json": "ad6499cc73b6c2067912d147be6a897532c0ff1a403ebb9fb4bcdebb44250fbd",
       "prepared.json": "8ecee95e2c00f0e6a347f2fbb9185b6275b96e24c81a659c42aba16278538e61",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "8cf21ad951fefe09db4a9e9a63fac7bf231fb69ce1da543e6c213bc1df8a9f91",
@@ -877,9 +895,10 @@
       "public/scpp/carriers/result_or_false_int64.hpp": "bfa37624994a95ce4590a8a5926d29447669743dd181ef3fab89b41f4f191e3c",
       "public/scpp/conversions.hpp": "2ca03c8da97cc8cb8bcacfa6f0a7c9e696669881917e33d9b4c74848a4a16f3c",
       "public/scpp/core/scalars.hpp": "0caf7b4dcc8855c2abec876616fffc8930fc6a06bf40101f12c2020660e841af",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -895,7 +914,7 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "ddda64a3662a7dca5a8f1f50d08d59770ff61a13b037f205f47c201ee4b9d503",
-      "src/runtime.cpp": "3264cff1d754a94fb723c8b6d33a1e4e51c9ab183327f0ec037aaf70e8974161"
+      "src/runtime.cpp": "41591a5dde22c16b16a600c32e1234ccef7d3252f8373c9bcebab1165c5e6ccf"
     },
     "ordered-constructor-arguments": {
       "inventory.json": "547cbacf0275f6d538448f3fa619d6085da99ea0e1b21390ce199d73a8d2dff0",
@@ -2376,15 +2395,16 @@
       "src/runtime.cpp": "72ecb2babb70fd5f3e45b173b9dc90368b0cbd81e83a00fc57d7ccf63b93b6e9"
     },
     "unpublished-carriers": {
-      "inventory.json": "1e016f87bdaa0177b37bb4b89d61404f8ef441d6292932c9f2275432d0a38b5b",
+      "inventory.json": "059de986976f4039d6dc59c58b00b0213494184393732fc763549d24129650da",
       "prepared.json": "ea2359a4da7390d3fa7721711ef8754f138c8a086772a3db9d828c42e719adca",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -2400,7 +2420,7 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
-      "src/runtime.cpp": "8a3ce19e3bc229bd813e4d7406b798bbd06df0f81d9ffcd667f2fa87c639704b"
+      "src/runtime.cpp": "5a66ccbf10b90a1845ba6b5ef76e27ab4d8974ae8f7c83154b67b65380e9fb45"
     },
     "unpublished-string": {
       "inventory.json": "3a25f844363454df3c87e25ea9412a1b8e7d771fd516802553421449a9d79be3",
@@ -2475,15 +2495,16 @@
       "src/runtime.cpp": "d93917c64ceaf5141a8e7096084b1ed21cb9968866970663460e3fab74c12bef"
     },
     "vector-order": {
-      "inventory.json": "1e016f87bdaa0177b37bb4b89d61404f8ef441d6292932c9f2275432d0a38b5b",
+      "inventory.json": "059de986976f4039d6dc59c58b00b0213494184393732fc763549d24129650da",
       "prepared.json": "ea2359a4da7390d3fa7721711ef8754f138c8a086772a3db9d828c42e719adca",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -2499,18 +2520,19 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
-      "src/runtime.cpp": "8a3ce19e3bc229bd813e4d7406b798bbd06df0f81d9ffcd667f2fa87c639704b"
+      "src/runtime.cpp": "5a66ccbf10b90a1845ba6b5ef76e27ab4d8974ae8f7c83154b67b65380e9fb45"
     },
     "vectors": {
-      "inventory.json": "1e016f87bdaa0177b37bb4b89d61404f8ef441d6292932c9f2275432d0a38b5b",
+      "inventory.json": "059de986976f4039d6dc59c58b00b0213494184393732fc763549d24129650da",
       "prepared.json": "ea2359a4da7390d3fa7721711ef8754f138c8a086772a3db9d828c42e719adca",
       "private/output_provider.hpp": "bda2098b4ca9d4513130d14ddb5fd4704d5098b4fe233b10a229bc2e2d9fcd13",
       "public/scpp/arithmetic.hpp": "70191335c317f0ada121365505ce1dfc45fdd7a358a4c604687c196bc3eb2df6",
       "public/scpp/conversions.hpp": "33d8ff816aac7a0f1086ed72ebfc3cc790e1f10279b9c4f1f352c068f3c94a39",
       "public/scpp/core/scalars.hpp": "ff3db9e75ad01ab1b0e88dd18f6c15a8d2c400fc7c1a0ca602679577743648ff",
-      "public/scpp/detail/shared_vector_storage.hpp": "86a7fe4140203ef216fafd206ec33bad3f5d73e85b6edc5423e924e6c3cc0138",
-      "public/scpp/detail/trivial_append_cursor.hpp": "83146db3eb2b6975c81083b6cd11b1496e14aa3dac9b53b8abcd93f33e66136b",
-      "public/scpp/detail/vector_application_storage.hpp": "06e752578ffd698585267cac4e368e296445e6dec675b522c4f1d113be46275e",
+      "public/scpp/detail/collection_operations.hpp": "86072d91374a02e3d820b687e4394ee3ddf819f53088d23b5e68d04bd702ed84",
+      "public/scpp/detail/shared_vector_storage.hpp": "0fec31b64b10727b64e253d1ed67b1b58ddd5310669b0fa5145ebdb63fb24d25",
+      "public/scpp/detail/trivial_append_cursor.hpp": "0af3bbfde99c669622e15165551fee9e1b1fcf4132d96c6fd6f361d408a38c3f",
+      "public/scpp/detail/vector_application_storage.hpp": "c6ab1b59e55ad3d6d63489c4f58b979f965b38cb958d52fb8fbde2bcf398fbbf",
       "public/scpp/entry.hpp": "d30114f3c74a558b59ca0a14029124be01874807caac64044b646dca0029a3be",
       "public/scpp/exception.hpp": "d59cce4595e203b898c1ca2757aa7ac45141250d0a232f327334602a122b60d4",
       "public/scpp/fixed_array.hpp": "fe019f9ec506dc84f6fa10967f8811da4c67543ae8ad8480a0e64ee29e458a3f",
@@ -2526,7 +2548,7 @@
       "public/scpp/to_string.hpp": "6238e1533d593108d09dc8c8149a6db5c47760ddcd61a781345ee3be34e26f75",
       "public/scpp/value_error.hpp": "bb3c86ca220e2cf5cefc56cfdd20d99ff1d6699625ddfbea819de37f8422422b",
       "public/scpp/vectors.hpp": "9af12616f9f3a05c3c2988e6312c6f4e22e39258020ccff2733dab0e20041e6b",
-      "src/runtime.cpp": "8a3ce19e3bc229bd813e4d7406b798bbd06df0f81d9ffcd667f2fa87c639704b"
+      "src/runtime.cpp": "5a66ccbf10b90a1845ba6b5ef76e27ab4d8974ae8f7c83154b67b65380e9fb45"
     }
   },
   "reference": "Reviewed PHP generator contract; canonical uint8/byte alias, native string counts and publication v2; x86_64 Clang/libc++"

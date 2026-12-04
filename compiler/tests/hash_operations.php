@@ -290,7 +290,7 @@ $models = 'struct Row { public int $id; } function one():hash<Row,string> { $a h
 $program = (new Program_Frontend())->prepare_sources('entry',
 	['entry' => new source_file('model_hashes.phs', $models, flavor::php)], new entry_target(31));
 $standalone = (new Cpp_Emitter())->emit($program->entry);
-verify(substr_count($standalone, 'class hash_storage {') === 1 && !preg_match('/^#include "(?:support_|scpp_hash_|field_|complete_)[^"]+\.hpp"/m', $standalone),
+verify(str_contains($standalone, 'scpp/detail/hash_storage.hpp') && !str_contains($standalone, 'class hash_storage {') && !preg_match('/^#include "(?:support_|scpp_hash_|field_|complete_)[^"]+\.hpp"/m', $standalone),
 	'Standalone application hashes must embed their shared support once and resolve every generated include');
 $fixtures['standalone-model-hashes'] = ['cpp' => $standalone, 'stdout_hex' => ''];
 if (isset($argv[1])) {

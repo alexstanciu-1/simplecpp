@@ -1,4 +1,5 @@
 #pragma once
+#include "../sequence/collection_operations.hpp"
 #include "hash_storage.hpp"
 #include "hash_index.hpp"
 #include "packed_key.hpp"
