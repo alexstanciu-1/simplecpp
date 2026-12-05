@@ -11,9 +11,9 @@ final readonly class Abi_Slot
 	public bool $indirect;
 
 	/** Classify the private plain-record ABI independently of memory layout. */
-	public function __construct(public Plain_Layout|Owner_Layout|String_Layout|null $layout, bool $reference = false, public bool $snapshot = false)
+	public function __construct(public Plain_Layout|Owner_Layout|Native_Layout|null $layout, bool $reference = false, public bool $snapshot = false)
 	{
-		$this->indirect = !$reference && $layout !== null && $layout->bytes > 16;
+		$this->indirect = !$reference && $layout !== null && ($layout instanceof Native_Layout || ($layout instanceof Plain_Layout && $layout->address_only) || $layout->bytes > 16);
 		$this->kind = $reference || $this->indirect ? Plan_Kind::address : ($layout ? Plan_Kind::record : Plan_Kind::integer);
 		$this->type = $this->indirect ? "ptr byval($layout->type) align 8" : ($reference ? 'ptr' : ($layout?->type ?? $this->kind->value));
 	}
@@ -47,7 +47,7 @@ final readonly class Function_Abi
 	public function check_return(Plan_Value $value): void
 	{
 		$layout = $this->result->layout;
-		if ($value->layout !== $layout || $value->kind !== (($layout instanceof String_Layout || ($layout instanceof Plain_Layout && $layout->address_only)) ? Plan_Kind::address : ($layout ? Plan_Kind::record : Plan_Kind::integer))) throw new \LogicException('LLVM ABI return mismatch');
+		if ($value->layout !== $layout || $value->kind !== (($layout instanceof Native_Layout || ($layout instanceof Plain_Layout && $layout->address_only)) ? Plan_Kind::address : ($layout ? Plan_Kind::record : Plan_Kind::integer))) throw new \LogicException('LLVM ABI return mismatch');
 	}
 
 	/** Bind a definition or call to the same formal transport list. @param list<Plan_Value> $values */
@@ -70,6 +70,8 @@ final class Llvm_Contracts
 	/** PROPERTIES */
 	/** @var array<int,Plain_Layout> */
 	private array $layouts = [];
+	/** @var array<int,true> Record layouts currently being expanded. */
+	private array $expanding = [];
 	/** @var array<string,Owner_Layout> Canonical handle identities. */
 	private array $owners = [];
 	/** @var array<int,Function_Abi> */
@@ -89,9 +91,15 @@ final class Llvm_Contracts
 	}
 
 	/** Keep opaque owner identity independent of embedded payload layouts. */
-	public function layout(type_definition $type): Plain_Layout|Owner_Layout|String_Layout|null
+	public function layout(type_definition $type): Plain_Layout|Owner_Layout|Native_Layout|null
 	{
 		if ($type === type_string::instance()) return $this->layouts[spl_object_id($type)] ??= new String_Layout();
+		if (($prefix = Native_Layout::carrier($type)) !== null) return $this->layouts[spl_object_id($type)] ??= new Native_Layout($prefix, 8);
+		if (Native_Layout::record_map($type) || ($type instanceof application_collection_type && Native_Layout::vector($type) === 'vector_record')) {
+			$record = $type->write_type();
+			return $this->layouts[spl_object_id($type)] ??= new Record_Collection($this->layout($record), $record->declaration, $type instanceof hash_type_definition);
+		}
+		if (($prefix = Native_Layout::collection($type)) !== null) return $this->layouts[spl_object_id($type)] ??= new Native_Layout($prefix, $type instanceof hash_type_definition ? 8 : 24);
 		if ($type instanceof integer_owner_type && $type->payload === type_int64::instance()) {
 			return $this->owners[$type->name] ??= new Owner_Layout($type->family);
 		}
@@ -100,7 +108,15 @@ final class Llvm_Contracts
 			return $this->owners['shared:' . $type->payload->declaration->symbol_key()] ??= new Owner_Layout('shared');
 		}
 		if (!$type instanceof record_type_definition) return null;
-		return $this->layouts[spl_object_id($type)] ??= new Plain_Layout($type->declaration, $this->inputs, $this);
+		$id = spl_object_id($type);
+		if (isset($this->layouts[$id])) return $this->layouts[$id];
+		if (isset($this->expanding[$id])) Function_Plan::unsupported($type->declaration);
+		$this->expanding[$id] = true;
+		try {
+			return $this->layouts[$id] = new Plain_Layout($type->declaration, $this->inputs, $this);
+		} finally {
+			unset($this->expanding[$id]);
+		}
 	}
 
 	private function slot(type_definition $type, bool $reference = false): Abi_Slot
@@ -122,7 +138,7 @@ final class Llvm_Contracts
 			if ((!self::word($parameter->type_def()) && !$this->layout($parameter->type_def())) || $parameter->mode === passing_mode::readonly_reference
 				|| ($parameter->default_value !== null && !$parameter->default_value instanceof ast_integer_expression)) Function_Plan::unsupported($parameter);
 			$layout = $this->layout($parameter->type_def());
-			$parameters[] = ($layout instanceof Owner_Layout || $layout instanceof String_Layout || $layout?->members) && $parameter->mode === passing_mode::value
+			$parameters[] = ($layout instanceof Owner_Layout || $layout instanceof Native_Layout || $layout?->members) && $parameter->mode === passing_mode::value
 				? new Abi_Slot($layout, true, true) : $this->slot($parameter->type_def(), $parameter->mode === passing_mode::reference);
 			$modes .= $parameter->mode === passing_mode::value ? 'v' : 'r';
 		}

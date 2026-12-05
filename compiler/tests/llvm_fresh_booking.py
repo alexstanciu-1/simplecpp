@@ -21,6 +21,22 @@ with tempfile.TemporaryDirectory() as scratch:
               ("rules",rules,b""),(None,None,b"")],restart_before=(2,),
               rebuilt={1:["booking","rules"],2:["booking","rules"],3:[]})
 
+with tempfile.TemporaryDirectory() as scratch:
+    provider = r"""
+struct Stay { public string $code="long-enough-for-heap-storage\0X"; public int $nights=2; }
+struct Price { public int $room = 3; }
+struct Booking { public Stay $stay; public Price $price; }
+function make_booking(): Booking { $b Booking; return $b; }
+function revise(Booking $b): Booking { $b->stay->code="new"; $b->price->room=6; return $b; }
+"""
+    entry = r"""
+$b = make_booking(); $copy=revise($b); $p=new Booking();
+$p->stay=$b->stay; $copy->stay=$p->stay; echo $b->stay->code,$copy->stay->code;
+return $copy->price->room+$p->stay->nights;
+"""
+    parts = b"long-enough-for-heap-storage\0X" * 2
+    revisions(Path(scratch), "php", dict(provider=provider, main=entry), [(None,None,parts)])
+
 if os.environ.get("SCPP_BOOKING_MATRIX"):
     order=rules.replace("public int $price = 0; public int $quantity = 1;",
                         "public int $quantity = 1; public int $price = 0;")

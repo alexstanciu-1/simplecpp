@@ -17,7 +17,7 @@ final class Llvm_Backend
 			default => throw new \RuntimeException('Unknown SCPP_LLVM_BACKEND. Choose llvm_try1 or fresh.'),
 		};
 		if ($selected) {
-			foreach (['layout', 'strings', 'record_values', 'bindings', 'instructions', 'abi', 'lifetime', 'owners', 'handles', 'plan', 'expressions', 'calls', 'control', 'verify', 'inline_owner', 'writer', 'module'] as $file) {
+			foreach (['layout', 'native_layout', 'strings', 'vectors', 'record_values', 'record_collection', 'bindings', 'instructions', 'abi', 'lifetime', 'owners', 'handles', 'plan', 'expressions', 'calls', 'control', 'verify', 'inline_owner', 'writer', 'module'] as $file) {
 				require_once __DIR__ . '/../llvm/' . $file . '.php';
 			}
 		}

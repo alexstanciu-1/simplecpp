@@ -20,6 +20,8 @@ final class Function_Plan
 	public readonly Llvm_Lifetime $life;
 	/** @var array<string,string> Binary output constants. */
 	public array $literals = [];
+	/** @var array<string,Record_Collection> Concrete descriptors instantiated by this body. */
+	public array $vectors = [];
 	public ?Plan_Value $receiver = null;
 
 	/** CONSTRUCTOR */
@@ -63,7 +65,7 @@ final class Function_Plan
 	}
 
 	/** Reuse bounded immutable scalar register spellings without holding layouts or AST nodes. */
-	public function temporary(Plan_Kind $kind, Plain_Layout|Owner_Layout|String_Layout|null $layout = null): Plan_Value
+	public function temporary(Plan_Kind $kind, Plain_Layout|Owner_Layout|Native_Layout|null $layout = null): Plan_Value
 	{
 		static $scalars = [];
 		$id = $this->next++;
@@ -96,6 +98,6 @@ final class Function_Plan
 	/** STATIC METHODS */
 	public static function unsupported(ast_node $node): never
 	{
-		throw new \RuntimeException('Fresh LLVM does not support ' . $node::class . ' at offset ' . $node->start);
+		throw new diagnostic($node->source(), $node->byte_start(), 'Fresh LLVM does not support ' . $node::class);
 	}
 }

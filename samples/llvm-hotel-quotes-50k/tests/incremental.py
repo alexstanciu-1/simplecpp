@@ -14,6 +14,8 @@ sample = Path(__file__).resolve().parents[1]
 root = sample.parents[1]
 sys.path.insert(0, str(root / "compiler/tools/llvm"))
 from native_build import build, digest
+sys.path.insert(0, str(root / "compiler/tests"))
+from quote_layout import stay_layout_objects
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--php", default="php")
@@ -172,7 +174,7 @@ def suite(work, mode):
             ("symbols", "changed", ["hotel-quotes/fees.phs#const:STANDARD_FEE"]), ("bodies", "changed", [])])
         booking = app / "booking.phs"
         rewrite(booking, "public int $season", 'public string $currency = "USD";\n    public int $season')
-        verify("record layout", ["booking"], delta=[("symbols", "added", ["hotel-quotes/booking.phs#class:Stay::$currency"])])
+        verify("record layout", stay_layout_objects(), delta=[("symbols", "added", ["hotel-quotes/booking.phs#class:Stay::$currency"])])
         rewrite(fee, "= 117;", "= 100;")
         rewrite(supplier, "= 8214;", "= 8100;")
         fee_delta, price = 0, 8100

@@ -1,0 +1,644 @@
+[
+  {
+    "edit": "cold",
+    "elapsed_ms": 312.41,
+    "objects": [
+      "airport",
+      "arguments",
+      "beach",
+      "booking",
+      "catalog",
+      "fees",
+      "garden",
+      "harbor",
+      "hill",
+      "hotel",
+      "lakeside",
+      "main",
+      "marina",
+      "market",
+      "old_town",
+      "orchard",
+      "park",
+      "provider_a",
+      "provider_b",
+      "provider_c",
+      "quayside",
+      "report",
+      "riverside",
+      "square",
+      "station",
+      "tariff",
+      "village"
+    ],
+    "links": 1
+  },
+  {
+    "edit": "unchanged",
+    "elapsed_ms": 5.86,
+    "objects": [],
+    "links": 0
+  },
+  {
+    "edit": "shared-body",
+    "elapsed_ms": 119.89,
+    "objects": [
+      "tariff"
+    ],
+    "links": 1
+  },
+  {
+    "edit": "whitespace",
+    "elapsed_ms": 7.64,
+    "objects": [],
+    "links": 0
+  },
+  {
+    "edit": "independent-body",
+    "elapsed_ms": 138.79,
+    "objects": [
+      "provider_c"
+    ],
+    "links": 1
+  },
+  {
+    "edit": "constant",
+    "elapsed_ms": 139.65,
+    "objects": [
+      "provider_a",
+      "provider_b"
+    ],
+    "links": 1
+  },
+  {
+    "edit": "garden-terrace-premium",
+    "elapsed_ms": 150.62,
+    "objects": [
+      "garden"
+    ],
+    "links": 1
+  },
+  {
+    "edit": "restore-garden-premium",
+    "elapsed_ms": 155.38,
+    "objects": [
+      "garden"
+    ],
+    "links": 1
+  },
+  {
+    "edit": "record-layout",
+    "elapsed_ms": 203.47,
+    "objects": [
+      "airport",
+      "beach",
+      "booking",
+      "catalog",
+      "garden",
+      "harbor",
+      "hill",
+      "hotel",
+      "lakeside",
+      "marina",
+      "market",
+      "old_town",
+      "orchard",
+      "park",
+      "provider_a",
+      "provider_b",
+      "provider_c",
+      "quayside",
+      "riverside",
+      "square",
+      "station",
+      "village"
+    ],
+    "links": 1
+  },
+  {
+    "edit": "invalid-signature",
+    "objects": [],
+    "links": 0
+  },
+  {
+    "edit": "repair",
+    "elapsed_ms": 146.22,
+    "objects": [
+      "provider_a",
+      "provider_b",
+      "tariff"
+    ],
+    "links": 1
+  },
+  {
+    "fresh_ir_matches": 27,
+    "cpp_parity": true
+  },
+  {
+    "edit": "observed-atomic-save-and-rescan"
+  },
+  {
+    "mode": "resident",
+    "edit": "cold",
+    "prepared": 137,
+    "objects": 27,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "unchanged",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "same-size editor save",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "whitespace",
+    "prepared": 1,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "add unit and declaration",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "add consumer dependency",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "used provider body",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "repair signature",
+    "prepared": 1,
+    "objects": 2,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "repair duplicate",
+    "prepared": 1,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "move declaration",
+    "prepared": 2,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "remove consumer dependency",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "remove last unit",
+    "prepared": 0,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "constant fan-out",
+    "prepared": 2,
+    "objects": 2,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "record layout",
+    "prepared": 23,
+    "objects": 22,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "batched independent edits",
+    "prepared": 3,
+    "objects": 3,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "target fingerprint",
+    "prepared": 137,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "restore API visibility",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "entry selection",
+    "prepared": 137,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "add symbol within unit",
+    "prepared": 2,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "remove symbol within unit",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "restore valid syntax",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "warm before damage",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "corrupt IR",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "missing IR",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "corrupt object",
+    "prepared": 0,
+    "objects": 1,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "missing object",
+    "prepared": 0,
+    "objects": 1,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "missing executable",
+    "prepared": 0,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "corrupt executable",
+    "prepared": 0,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "restore compile flags",
+    "prepared": 0,
+    "objects": 27,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "restore link flags",
+    "prepared": 0,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "restore library inputs",
+    "prepared": 0,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "recover failed link",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "recover damaged JSON",
+    "prepared": 137,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "resident",
+    "edit": "recover native JSON",
+    "prepared": 0,
+    "objects": 27,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "adopt foreign checkpoint",
+    "prepared": 0,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "resident",
+    "edit": "resume after recovery",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "cold",
+    "prepared": 137,
+    "objects": 27,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "unchanged",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "same-size editor save",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "whitespace",
+    "prepared": 1,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "add unit and declaration",
+    "prepared": 138,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "add consumer dependency",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "used provider body",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "repair signature",
+    "prepared": 138,
+    "objects": 2,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "repair duplicate",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "move declaration",
+    "prepared": 138,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "remove consumer dependency",
+    "prepared": 1,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "remove last unit",
+    "prepared": 137,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "constant fan-out",
+    "prepared": 137,
+    "objects": 2,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "record layout",
+    "prepared": 137,
+    "objects": 22,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "batched independent edits",
+    "prepared": 137,
+    "objects": 3,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "target fingerprint",
+    "prepared": 137,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "restore API visibility",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "entry selection",
+    "prepared": 137,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "add symbol within unit",
+    "prepared": 138,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "remove symbol within unit",
+    "prepared": 137,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "restore valid syntax",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "warm before damage",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "corrupt IR",
+    "prepared": 1,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "missing IR",
+    "prepared": 1,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "corrupt object",
+    "prepared": 0,
+    "objects": 1,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "missing object",
+    "prepared": 0,
+    "objects": 1,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "missing executable",
+    "prepared": 0,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "corrupt executable",
+    "prepared": 0,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "restore compile flags",
+    "prepared": 0,
+    "objects": 27,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "restore link flags",
+    "prepared": 0,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "restore library inputs",
+    "prepared": 0,
+    "objects": 0,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "recover failed link",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "recover damaged JSON",
+    "prepared": 137,
+    "objects": 0,
+    "links": 0
+  },
+  {
+    "mode": "restart",
+    "edit": "recover native JSON",
+    "prepared": 0,
+    "objects": 27,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "adopt foreign checkpoint",
+    "prepared": 0,
+    "objects": 1,
+    "links": 1
+  },
+  {
+    "mode": "restart",
+    "edit": "resume after recovery",
+    "prepared": 0,
+    "objects": 0,
+    "links": 0
+  }
+]

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 require_once __DIR__ . '/../../boot.php';
+require_once __DIR__ . '/../../05_backend/llvm/native_layout.php';
 require_once __DIR__ . '/../../05_backend/llvm/bindings.php';
 
 /** Collect resolved overloads; each arity calls the runtime's actual C++ adapter with its published defaults.
@@ -39,10 +40,10 @@ function string_bridges(runtime_function $binding, array &$includes, array &$fun
 		}
 		$expression = $symbol . '(' . implode(', ', $args) . ')';
 		if (Fresh_Binding::accepts($binding, $arity)) {
-			$fresh_params = $result === type_string::instance() ? ['void* out'] : [];
+			$fresh_params = Native_Layout::managed($result) ? ['void* out'] : [];
 			$fresh_args = [];
 			foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) {
-				$indirect = $type === type_string::instance() || $binding->is_reference($i);
+				$indirect = Native_Layout::managed($type) || $binding->is_reference($i);
 				$fresh_params[] = $indirect ? $type->cpp_type() . "* a$i" : "int64_t v$i";
 				$fresh_args[] = $indirect ? "*a$i" : ($type === type_bool::instance() ? "(v$i != 0)" : "v$i");
 			}
@@ -52,7 +53,7 @@ function string_bridges(runtime_function $binding, array &$includes, array &$fun
 			$name_fresh = 'fresh_' . Fresh_Binding::name($binding, $arity);
 			$word = $result === type_int64::instance() || $result === type_bool::instance();
 			$return_fresh = $word ? 'int64_t' : 'void';
-			if ($result === type_string::instance()) $fresh_expr = "new (out) scpp::string($fresh_expr)";
+			if (Native_Layout::managed($result)) $fresh_expr = "new (out) " . $result->cpp_type() . "($fresh_expr)";
 			elseif ($word) $fresh_expr = "return $fresh_expr";
 			$functions[$name_fresh] = "extern \"C\" $return_fresh $name_fresh(" . implode(', ', $fresh_params) . ") { $fresh_expr; }\n";
 		}
@@ -641,6 +642,52 @@ foreach ($types as $type) {
 		$expr = $type->lower_cpp_binary($operator, $small ? '(*a)' : 'a', $small ? '(*b)' : 'b', $type);
 		$functions[] = "extern \"C\" void* $name(llvm_string_frame* frame, $signature) { return frame->own(static_cast<" . $result->cpp_type() . ">($expr)); }\n";
 	}
+}
+foreach ($types as $carrier) {
+	$prefix = Native_Layout::carrier($carrier);
+	if ($prefix === null) continue;
+	$cpp = $carrier->cpp_type();
+	$short = substr($cpp, strrpos($cpp, ':') + 1);
+	$payload = $carrier->payload_type;
+	$read = $carrier->lower_cpp_extract('(*src)');
+	$present = $carrier->lower_cpp_presence('(*src)');
+	$get = $payload === type_int64::instance() ? "int64_t fresh_{$prefix}_get(const $cpp* src) { return $read; }"
+		: "void fresh_{$prefix}_get(void* dst, const $cpp* src) { new (dst) " . $payload->cpp_type() . "($read); }";
+	$functions[] = "static_assert(sizeof($cpp) == 8 && alignof($cpp) <= 8);\n"
+		. "extern \"C\" void fresh_{$prefix}_default(void* dst) noexcept { new (dst) $cpp(); }\n"
+		. "extern \"C\" void fresh_{$prefix}_copy(void* dst, const $cpp* src) { new (dst) $cpp(*src); }\n"
+		. "extern \"C\" void fresh_{$prefix}_replace($cpp* dst, $cpp* src) noexcept { *dst = static_cast<$cpp&&>(*src); }\n"
+		. "extern \"C\" void fresh_{$prefix}_return(void* dst, $cpp* src) noexcept { new (dst) $cpp(static_cast<$cpp&&>(*src)); src->~$short(); }\n"
+		. "extern \"C\" void fresh_{$prefix}_drop($cpp* src) noexcept { src->~$short(); }\n"
+		. "extern \"C\" bool fresh_{$prefix}_present(const $cpp* src) { return $present; }\n"
+		. "extern \"C\" $get\n";
+}
+foreach (Llvm_String_Abi::indexed_collections() as $vector) {
+	$prefix = Native_Layout::vector($vector);
+	if ($prefix === null) continue;
+	$cpp = $vector->cpp_type();
+	$functions[] = "static_assert(sizeof($cpp) == 24 && alignof($cpp) <= 8);\n"
+		. "extern \"C\" void fresh_{$prefix}_default(void* dst) noexcept { new (dst) $cpp(); }\n"
+		. "extern \"C\" void fresh_{$prefix}_copy(void* dst, const $cpp* src) { new (dst) $cpp(*src); }\n"
+		. "extern \"C\" void fresh_{$prefix}_replace($cpp* dst, $cpp* src) noexcept { *dst = static_cast<$cpp&&>(*src); }\n"
+		. "extern \"C\" void fresh_{$prefix}_return(void* dst, $cpp* src) noexcept { new (dst) $cpp(static_cast<$cpp&&>(*src)); src->~$prefix(); }\n"
+		. "extern \"C\" void fresh_{$prefix}_drop($cpp* src) noexcept { src->~$prefix(); }\n";
+	$text_element = $vector->write_type() === type_string::instance();
+	$input = $text_element ? 'const scpp::string* value' : 'int64_t value';
+	$value = $text_element ? '*value' : 'value';
+	$read = $vector->lower_cpp_element_read('(*src)', 'i');
+	$get = $text_element ? "void fresh_{$prefix}_at(void* dst, const $cpp* src, int64_t i) { new (dst) scpp::string($read); }"
+		: "int64_t fresh_{$prefix}_at(const $cpp* src, int64_t i) { return $read; }";
+	$append = $vector->lower_cpp_append_value('(*dst)', $value);
+	$set = $vector->lower_cpp_write('(*dst)', 'i', $value);
+	$element = $vector->write_type()->cpp_type();
+	$functions[] = "extern \"C\" bool fresh_{$prefix}_next(const $cpp* src, int64_t* pos, int64_t limit, $element* v) { return src->iteration_next(*pos, limit, *v); }\n"
+		. "extern \"C\" bool fresh_{$prefix}_key_next(const $cpp* src, int64_t* pos, int64_t limit, int64_t* key, $element* v) { return src->iteration_next(*pos, limit, *key, *v); }\n";
+	$functions[] = "extern \"C\" $get\n"
+		. "extern \"C\" void fresh_{$prefix}_append($cpp* dst, $input) { $append; }\n"
+		. "extern \"C\" void fresh_{$prefix}_set($cpp* dst, int64_t i, $input) { $set; }\n"
+		. "extern \"C\" int64_t fresh_{$prefix}_size(const $cpp* src) { return src->size(); }\n"
+		. "extern \"C\" int64_t fresh_{$prefix}_empty(const $cpp* src) { return src->empty(); }\n";
 }
 $string = type_string::instance();
 foreach ([binary_operator::add, binary_operator::concatenate, binary_operator::equal, binary_operator::not_equal,

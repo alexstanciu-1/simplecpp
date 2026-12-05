@@ -6,6 +6,8 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../middleware/ownership.php';
 require_once __DIR__ . '/../middleware/conditional.php';
 require_once __DIR__ . '/../middleware/switch.php';
+require_once __DIR__ . '/../middleware/iteration.php';
+require_once __DIR__ . '/../cpp_via_middleware/iteration.php';
 require_once __DIR__ . '/../cpp_via_middleware/conditional.php';
 require_once __DIR__ . '/../cpp_via_middleware/ownership.php';
 
@@ -28,6 +30,7 @@ final class Cpp_Exit
 final class Cpp_Emitter
 {
 	use Cpp_Conditional;
+	use Cpp_Iteration;
 
 	use Cpp_Record_Decoder;
 	use Cpp_Record_Encoder;
@@ -1297,6 +1300,10 @@ CPP;
 				}
 				array_push($lines, ...$this->loop_body_lines($statement, $declarations, $global_references, $required_headers, $function, $resume));
 				$lines[] = '} }';
+			}
+			elseif ($statement instanceof ast_foreach_statement && Cpp_Ownership::enabled() && $resume === null && !$this->async_body
+				&& Iteration_Walk::supports($statement) && $statement->source_value->type_def()->iteration_output_type() === null) {
+				$this->middleware_iteration($statement, $lines, $declarations, $global_references, $required_headers, $function);
 			}
 			elseif ($statement instanceof ast_foreach_statement) {
 				$source_type = $statement->source_value->type_def();

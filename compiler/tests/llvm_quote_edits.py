@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import time
 
+from quote_layout import stay_layout_objects
+
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser()
 parser.add_argument("sample", type=Path)
@@ -158,7 +160,7 @@ with tempfile.TemporaryDirectory() as temp:
                     verify("restore-garden-premium", ["garden"])
                     booking = app / "booking.phs"
                     edit(booking, "public int $season = 0;", "public string $currency = \"USD\";\n    public int $season = 0;")
-                    verify("record-layout", ["booking"])
+                    verify("record-layout", stay_layout_objects())
                 previous = sha(exe)
                 parameter = "$member" if batch else "$argc"
                 edit(tariff, f"int {parameter})", f"int {parameter}, int $extra)")

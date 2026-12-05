@@ -17,11 +17,20 @@ final class Llvm_Writer
 			$text .= "  %ok = icmp ne i64 %ready, 0\n  br i1 %ok, label %body, label %members\nbody:\n";
 			$text .= "  call i64 @$method->name(ptr %self)\n  br label %members\nmembers:\n";
 		}
+		return $text . $this->drop_members($layout, '%self') . "  ret void\n}\n";
+	}
+
+	/** Destroy the embedded leaves of each record in reverse declaration order. */
+	private function drop_members(Plain_Layout $layout, string $address): string
+	{
+		$text = '';
 		foreach (array_reverse($layout->members, true) as $i => $member) {
-			$text .= "  %m$i = getelementptr $layout->type, ptr %self, i32 0, i32 $i\n";
-			$text .= $this->native(new Plan_Native($member->drop, [new Plan_Value(Plan_Kind::address, "%m$i")]), '');
+			$field = $address . '_m' . $i;
+			$text .= "  $field = getelementptr $layout->type, ptr $address, i32 0, i32 $i\n";
+			$text .= $member instanceof Plain_Layout ? $this->drop_members($member, $field)
+				: $this->native(new Plan_Native($member->drop, [new Plan_Value(Plan_Kind::address, $field)]), '');
 		}
-		return $text . "  ret void\n}\n";
+		return $text;
 	}
 
 	/** Render each named instruction with transport spelling from its signature. */
@@ -34,6 +43,20 @@ final class Llvm_Writer
 		if ($plan->life->unwind) {
 			$personality = ' personality ptr @__gxx_personality_v0';
 			$this->imports['personality'] = "declare i32 @__gxx_personality_v0(...)\n";
+		}
+		foreach ($plan->vectors as $id => $vector) {
+			if (isset($this->imports[$id])) continue;
+			if ($vector->keyed) {
+				foreach (['copy' => 'ptr, ptr, ptr', 'relocate' => 'ptr, ptr, ptr, i64, ptr', 'drop' => 'ptr, ptr', 'construct' => 'ptr, ptr, ptr, ptr'] as $name => $args) {
+					$this->imports['fresh_entry_' . $name] = "declare void @fresh_entry_$name($args)\n";
+				}
+				$this->imports['fresh_entry_hash'] = "declare i64 @fresh_entry_hash(ptr)\n";
+			}
+			foreach (['copy', 'move', 'drop', 'shift'] as $name) {
+				$args = in_array($name, ['drop', 'shift'], true) ? 'ptr, i64, ptr' : 'ptr, ptr, i64, ptr';
+				$this->imports['fresh_elements_' . $name] = "declare void @fresh_elements_$name($args)\n";
+			}
+			$this->imports[$id] = $vector->definition();
 		}
 		foreach ($plan->literals as $name => $bytes) {
 			$escaped = $bytes === '' ? '' : '\\' . implode('\\', str_split(bin2hex($bytes), 2));
@@ -64,8 +87,8 @@ final class Llvm_Writer
 					. "$s->opcode i64 {$s->left->name}, {$s->right->name}\n",
 				Plan_Call::class => $this->call($s, $edge),
 				Plan_Native::class => $this->native($s, $edge),
-				Plan_Return::class => $s->value->layout instanceof String_Layout
-					? $this->native(new Plan_Native('string_return', [new Plan_Value(Plan_Kind::address, '%out'), $s->value]), '') . "  ret void\n"
+				Plan_Return::class => $s->value->layout instanceof Native_Layout
+					? $this->native(new Plan_Native($s->value->layout->prefix . '_return', [new Plan_Value(Plan_Kind::address, '%out'), $s->value]), '') . "  ret void\n"
 					: ($s->value->kind === Plan_Kind::address ? "  ret void\n" : ($abi->result->indirect
 					? "  store {$abi->result->layout->type} {$s->value->name}, ptr %out, align 8\n  ret void\n"
 					: "  ret $abi->returns {$s->value->name}\n")),

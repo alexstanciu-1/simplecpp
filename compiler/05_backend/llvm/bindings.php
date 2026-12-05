@@ -11,20 +11,19 @@ final class Fresh_Binding
 	{
 		if ($arity < $binding->required_parameters || $arity > count($binding->parameters)) return false;
 		$int = type_int64::instance();
-		$text = type_string::instance();
 		foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) {
 			if ($type === type_bool::instance() && !$binding->is_reference($i)) continue;
-			if ($type !== $int && $type !== $text) return false;
+			if ($type !== $int && !Native_Layout::managed($type)) return false;
 		}
 		$result = $binding->return_type_def();
-		return $result === $int || $result === type_bool::instance() || $result === $text || $result instanceof type_void;
+		return $result === $int || $result === type_bool::instance() || Native_Layout::managed($result) || $result instanceof type_void;
 	}
 
 	/** Encode the native transport so the plan verifier can check the operands. */
 	public static function name(runtime_function $binding, int $arity): string
 	{
-		$types = $binding->return_type_def() === type_string::instance() ? 'a' : '';
-		foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) $types .= $type === type_string::instance() || $binding->is_reference($i) ? 'a' : 'i';
+		$types = Native_Layout::managed($binding->return_type_def()) ? 'a' : '';
+		foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) $types .= Native_Layout::managed($type) || $binding->is_reference($i) ? 'a' : 'i';
 		$result = in_array($binding->return_type_def(), [type_int64::instance(), type_bool::instance()], true) ? 'i' : 'v';
 		return 'binding_' . $types . '_' . $result . '_' . Llvm_String_Abi::symbol($binding, $arity);
 	}
@@ -40,22 +39,23 @@ final class Fresh_Binding
 		foreach ($inputs as $i => $input) {
 			$slot = $site->named->slots[$i] ?? $i;
 			$type = $binding->parameters[$slot];
-			if ($input->type_def() !== $type) Function_Plan::unsupported($input);
-			if ($binding->is_reference($slot)) {
-				if (!$input instanceof ast_name_expression) Function_Plan::unsupported($input);
+			$conversion = $site->conversion($i);
+			if ($conversion === value_conversion::identity && $input->type_def() !== $type) Function_Plan::unsupported($input);
+			if ($binding->is_reference($slot) || ($slot === 0 && $binding->receiver_method && $input instanceof ast_name_expression)) {
+				if (!$input instanceof ast_name_expression || $conversion !== value_conversion::identity) Function_Plan::unsupported($input);
 				$args[$slot] = $plan->address($input->local_binding());
-			} elseif ($type === type_string::instance() && $input instanceof ast_name_expression && $i === $arity - 1) {
+			} elseif ($conversion === value_conversion::identity && Native_Layout::managed($type) && $input instanceof ast_name_expression && $i === $arity - 1) {
 				$args[$slot] = $plan->address($input->local_binding());
 			} else {
-				$args[$slot] = $expressions->operand($input);
-				if ($type === type_string::instance()) $plan->life->own($args[$slot], $plan);
+				$args[$slot] = $expressions->converted($input, $conversion, $expressions->layout($type));
+				if (Native_Layout::managed($type)) $plan->life->own($args[$slot], $plan);
 			}
 		}
 		ksort($args);
 		$result = null;
 		$type = $binding->return_type_def();
-		if ($type === type_string::instance()) {
-			$value = Llvm_Strings::slot($plan, $expressions->layout($type));
+		if (Native_Layout::managed($type)) {
+			$value = $expressions->layout($type)->slot($plan);
 			array_unshift($args, $value);
 		} elseif (Llvm_Contracts::word($type)) $value = $result = $plan->temporary(Plan_Kind::integer);
 		else $value = new Plan_Value(Plan_Kind::integer, '0');

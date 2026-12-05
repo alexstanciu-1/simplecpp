@@ -42,9 +42,12 @@ final class Llvm_Expressions implements Ownership_Backend
 	}
 
 	/** Honor prepared empty and required-owner conversions at every transport boundary. */
-	public function converted(ast_expression $source, int $conversion, Plain_Layout|Owner_Layout|String_Layout|null $layout, bool $initialize = false): Plan_Value
+	public function converted(ast_expression $source, int $conversion, Plain_Layout|Owner_Layout|Native_Layout|null $layout, bool $initialize = false): Plan_Value
 	{
 		if ($conversion === value_conversion::identity) return $this->operand($source, $initialize);
+		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && Native_Layout::carrier($source->type_def()) !== null) {
+			return $this->inspect_carrier($source, false);
+		}
 		if (!$layout instanceof Owner_Layout) Function_Plan::unsupported($source);
 		if ($conversion === value_conversion::empty_owner && $source instanceof ast_keyword_expression) return new Plan_Value(Plan_Kind::record, 'null', $layout);
 		if ($conversion !== value_conversion::require_owner) Function_Plan::unsupported($source);
@@ -53,7 +56,25 @@ final class Llvm_Expressions implements Ownership_Backend
 		return $value;
 	}
 
-	public function layout(type_definition $type): Plain_Layout|Owner_Layout|String_Layout|null
+	/** Observe one carrier. An owned temporary remains live until a checked extraction completes. */
+	public function inspect_carrier(ast_expression $source, bool $presence): Plan_Value
+	{
+		$depth = count($this->plan->life->live);
+		if ($source instanceof ast_name_expression && $source->local_binding() !== null) $slot = $this->plan->address($source->local_binding());
+		else {
+			$slot = $this->operand($source);
+			$this->plan->life->own($slot, $this->plan);
+		}
+		$type = $source->type_def();
+		$layout = $presence ? null : $this->contracts->layout($type->payload_type);
+		$result = $layout instanceof Native_Layout ? $layout->slot($this->plan) : $this->plan->temporary($presence ? Plan_Kind::predicate : Plan_Kind::integer);
+		$name = $slot->layout->prefix . ($presence ? '_present' : '_get');
+		$this->plan->life->invoke($this->plan, $layout === null ? new Plan_Native($name, [$slot], $result) : new Plan_Native($name, [$result, $slot]));
+		$this->plan->life->close($this->plan, $depth);
+		return $result;
+	}
+
+	public function layout(type_definition $type): Plain_Layout|Owner_Layout|Native_Layout|null
 	{
 		return $this->contracts->layout($type);
 	}
@@ -64,8 +85,21 @@ final class Llvm_Expressions implements Ownership_Backend
 		$type = $expression->type_def();
 		$layout = $type === type_int64::instance() ? null : $this->contracts->layout($type);
 		if (!$type instanceof type_void && $layout === null && !Llvm_Contracts::word($type)) Function_Plan::unsupported($expression);
+		if ($expression instanceof ast_index_expression && (Native_Layout::collection($expression->receiver->type_def()) !== null)) {
+			return Llvm_Vectors::read($this->plan, $this, $expression->receiver, $expression->index);
+		}
+		if ($expression instanceof ast_call_expression && $expression->cardinality !== null && Native_Layout::collection($expression->arguments[0]->type_def()) !== null) {
+			return Llvm_Vectors::read($this->plan, $this, $expression->arguments[0], null, $expression->cardinality);
+		}
+		if ($layout instanceof Native_Layout && !$layout instanceof String_Layout && ($expression instanceof ast_collection_expression || $expression instanceof ast_struct_default)) {
+			return Llvm_Vectors::literal($this->plan, $this, $expression, $layout);
+		}
 		if ($layout instanceof String_Layout && !$expression instanceof ast_call_expression) return Llvm_Strings::make($this->plan, $this, $expression, $layout);
 		if ($expression instanceof ast_ownership_expression && $layout instanceof Owner_Layout) return Llvm_Handles::observe($this->plan, $this, $expression, $layout);
+		if ($expression instanceof ast_call_expression && ($binding = $expression->runtime_binding()) !== null && $binding->receiver_method
+			&& ($binding->parameters[0] instanceof hash_type_definition && Native_Layout::collection($binding->parameters[0]) !== null) && in_array($binding->name(), ['has', 'remove'], true)) {
+			return Llvm_Vectors::probe($this->plan, $this, $expression, $binding->name());
+		}
 		if ($expression instanceof ast_call_expression && ($binding = $expression->runtime_binding()) !== null && Fresh_Binding::accepts($binding, count($expression->runtime_operands()))) {
 			return Fresh_Binding::invoke($this->plan, $this, $expression);
 		}
@@ -80,6 +114,12 @@ final class Llvm_Expressions implements Ownership_Backend
 			if ($layout instanceof Plain_Layout && $layout->address_only) {
 				$slot = Record_Values::slot($this->plan, $layout);
 				Record_Values::initialize($this->plan, $slot);
+				if ($layout->has_initializers) {
+					$depth = count($this->plan->life->live);
+					$this->plan->life->own($slot, $this->plan);
+					Record_Values::literals($this->plan, $slot);
+					$this->plan->life->close($this->plan, $depth, false);
+				}
 				return $slot;
 			}
 			$defaults = $layout->defaults();
@@ -139,8 +179,9 @@ final class Llvm_Expressions implements Ownership_Backend
 	private function receiver(ast_expression $expression, bool $pin): Plan_Value
 	{
 		if ($expression instanceof ast_this_expression) return $this->plan->receiver;
-		if (!$expression instanceof ast_name_expression) Function_Plan::unsupported($expression);
-		$slot = $this->plan->address($expression->local_binding());
+		if ($expression instanceof ast_field_expression && !$expression->is_dynamic_key()) $slot = $this->projection($expression, $pin);
+		elseif ($expression instanceof ast_name_expression) $slot = $this->plan->address($expression->local_binding());
+		else Function_Plan::unsupported($expression);
 		if (!$slot->layout instanceof Owner_Layout) return $slot;
 		if (!$expression->type_def() instanceof shared_record_type_definition) Function_Plan::unsupported($expression);
 		$value = $pin ? Llvm_Owners::copy($this->plan, $slot) : $this->plan->read($slot);

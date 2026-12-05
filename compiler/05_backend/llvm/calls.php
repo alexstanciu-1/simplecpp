@@ -18,7 +18,7 @@ final class Llvm_Calls
 		if ($kind === Plan_Kind::address) $plan->slots[] = $value;
 		$plan->life->invoke($plan, new Plan_Call($value, $abi, array_values($args)));
 		$plan->life->close($plan, $depth);
-		return $kind === Plan_Kind::address && !$initialize && !$layout instanceof String_Layout && !($layout instanceof Plain_Layout && $layout->address_only) ? $plan->read($value) : $value;
+		return $kind === Plan_Kind::address && !$initialize && !$layout instanceof Native_Layout && !($layout instanceof Plain_Layout && $layout->address_only) ? $plan->read($value) : $value;
 	}
 
 	/** Stage written operands before entering a function or allocating its receiver. @return list<Plan_Value> */
@@ -32,7 +32,7 @@ final class Llvm_Calls
 			$conversion = isset($expression->arguments[$i]) ? $expression->conversion($i) : $parameter->default_conversion();
 			$slot = $expression->named->slots[$i] ?? $i;
 			if (!$abi->parameters[$slot]->snapshot && $conversion !== value_conversion::identity) Function_Plan::unsupported($argument);
-			if ($abi->parameters[$slot]->snapshot && $abi->parameters[$slot]->layout instanceof String_Layout) {
+			if ($abi->parameters[$slot]->snapshot && $abi->parameters[$slot]->layout instanceof Native_Layout) {
 				$args[$slot] = $expressions->operand($argument);
 				$plan->life->own($args[$slot], $plan);
 			} elseif ($abi->parameters[$slot]->snapshot) {

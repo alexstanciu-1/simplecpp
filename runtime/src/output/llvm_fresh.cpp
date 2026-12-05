@@ -60,6 +60,7 @@ bool fresh_present(Cell* c) noexcept { return c && c->count; }
 static_assert(sizeof(scpp::string) == 24 && alignof(scpp::string) <= 8);
 void fresh_string_default(void* dest) noexcept { new (dest) scpp::string(); }
 void fresh_string_init(void* dest, const char* text, int64_t n) { new (dest) scpp::string(text, n); }
+void fresh_string_assign_bytes(scpp::string* dest, const char* text, int64_t n) { *dest = scpp::string(text, n); }
 void fresh_string_copy(void* dest, const scpp::string* src) { new (dest) scpp::string(*src); }
 void fresh_string_return(void* dest, scpp::string* src) noexcept {
     new (dest) scpp::string(static_cast<scpp::string&&>(*src));

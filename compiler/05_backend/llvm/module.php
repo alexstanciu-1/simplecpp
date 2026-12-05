@@ -35,8 +35,9 @@ final class Llvm_Fresh_Module
 		if ($entry !== null) {
 			$text .= self::render($module, new Function_Plan($contracts->signature(null), null, $entry, $contracts), $dump);
 			// Preserve the existing checked exit and exception boundary without a value frame.
+			$cli = Cpp_Entry_Binding::ARGUMENTS;
+			$text .= $cli ? "declare i32 @scpp_llvm_run_entry_args(ptr, i32, ptr)\n" : "declare i32 @scpp_llvm_run_entry(ptr)\n";
 			$text .= <<<'IR'
-declare i32 @scpp_llvm_run_entry(ptr)
 declare i32 @scpp_llvm_exit_int(ptr)
 define internal i32 @scalar_exit() {
   %value = call i64 @scalar_entry()
@@ -52,12 +53,9 @@ overflow:
   %checked = call i32 @scpp_llvm_exit_int(ptr %address)
   ret i32 %checked
 }
-define i32 @main() {
-  %result = call i32 @scpp_llvm_run_entry(ptr @scalar_exit)
-  ret i32 %result
-}
-
 IR;
+			$boundary = $cli ? 'scpp_llvm_run_entry_args(ptr @scalar_exit, i32 %argc, ptr %argv)' : 'scpp_llvm_run_entry(ptr @scalar_exit)';
+			$text .= "\ndefine i32 @main(i32 %argc, ptr %argv) {\n  %result = call i32 @$boundary\n  ret i32 %result\n}\n";
 		}
 		return "; scpp LLVM fresh\n" . implode('', array_diff_key($module->imports, $defined)) . $text;
 	}

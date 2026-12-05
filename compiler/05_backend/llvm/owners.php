@@ -38,9 +38,9 @@ final class Llvm_Owners
 	/** Snapshot before any later operand can replace the original slot. */
 	public static function copy(Function_Plan $plan, Plan_Value $slot): Plan_Value
 	{
-		if ($slot->layout instanceof String_Layout) {
-			$dest = Llvm_Strings::slot($plan, $slot->layout);
-			$plan->life->invoke($plan, new Plan_Native('string_copy', [$dest, $slot]));
+		if ($slot->layout instanceof Native_Layout) {
+			$dest = $slot->layout->slot($plan);
+			$plan->life->invoke($plan, new Plan_Native($slot->layout->prefix . '_copy', [$dest, $slot]));
 			return $dest;
 		}
 		if ($slot->layout instanceof Plain_Layout && $slot->layout->address_only) {
@@ -66,9 +66,9 @@ final class Llvm_Owners
 	public static function replace(Function_Plan $plan, Plan_Value $slot, Plan_Value $value): void
 	{
 		$depth = count($plan->life->live);
-		if ($slot->layout instanceof String_Layout) {
-			$plan->steps[] = new Plan_Native('string_replace', [$slot, $value]);
-			$plan->steps[] = new Plan_Native('string_drop', [$value]);
+		if ($slot->layout instanceof Native_Layout) {
+			$plan->steps[] = new Plan_Native($slot->layout->prefix . '_replace', [$slot, $value]);
+			$plan->steps[] = new Plan_Native($slot->layout->drop, [$value]);
 			return;
 		}
 		if ($slot->layout instanceof Plain_Layout && $slot->layout->address_only) {
@@ -104,16 +104,19 @@ final class Llvm_Owners
 		$value = $plan->temporary(Plan_Kind::record, $contracts->layout($type));
 		$args = [new Plan_Value(Plan_Kind::integer, (string)$layout->bytes),
 			new Plan_Value(Plan_Kind::address, $callback ? '@' . $callback : 'null'),
-			new Plan_Value(Plan_Kind::integer, $ctor ? '0' : '1')];
+			new Plan_Value(Plan_Kind::integer, $ctor || $layout->has_initializers ? '0' : '1')];
 		$plan->life->invoke($plan, new Plan_Native(!$callback && !$ctor ? 'trivial_alloc' : 'alloc', $args, $value));
 		$root = $plan->temporary(Plan_Kind::address, $layout);
 		$plan->steps[] = new Plan_Native('payload', [$value], $root);
 		if ($layout->address_only) Record_Values::initialize($plan, $root);
 		else $plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::record, $layout->defaults(), $layout), $root);
-		if ($ctor !== null) {
+		if ($ctor !== null || $layout->has_initializers) {
 			self::stage($plan, $value);
-			$arguments[] = $root;
-			$plan->life->invoke($plan, new Plan_Call($plan->temporary(Plan_Kind::integer), $abi, $arguments));
+			Record_Values::literals($plan, $root);
+			if ($ctor !== null) {
+				$arguments[] = $root;
+				$plan->life->invoke($plan, new Plan_Call($plan->temporary(Plan_Kind::integer), $abi, $arguments));
+			}
 			$plan->steps[] = new Plan_Native('complete', [$value]);
 			array_pop($plan->life->live);
 			$plan->life->close($plan, $depth);

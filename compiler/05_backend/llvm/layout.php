@@ -12,7 +12,10 @@ final readonly class Plain_Layout
 	public string $type;
 	public int $bytes;
 	public bool $address_only;
-	/** @var array<int,Owner_Layout|String_Layout> Owned fields by offset. */
+	public bool $has_initializers;
+	/** @var array<int,string> Nonempty string initializers, in declaration order. */
+	public array $strings;
+	/** @var array<int,Owner_Layout|Native_Layout|Plain_Layout> Owned fields by offset. */
 	public array $members;
 
 	/** CONSTRUCTOR */
@@ -21,15 +24,30 @@ final readonly class Plain_Layout
 	{
 		if ($record->definition->base() !== null
 			|| ($record->kind === record_kind::structure && $record->methods) || $record->trait_hooks || $record->interface_references || $record->static_properties
-			|| $record->constants || $record->data_constructor !== null || !$record->fields) Function_Plan::unsupported($record);
-		$fields = $members = $types = [];
-		$string_fields = 0;
+			|| $record->constants || $record->data_constructor !== null) Function_Plan::unsupported($record);
+		$fields = $members = $types = $strings = [];
+		$extra_bytes = 0;
+		$aggregate = $nested_initializers = false;
 		foreach ($record->fields as $field) {
-			if ($field->type_def() === type_string::instance() && $field->initializer === null) {
+			$type = $field->type_def();
+			$collection = Native_Layout::collection($type) !== null;
+			if (($collection && $field->initializer === null)
+				|| ($type === type_string::instance() && ($field->initializer === null || $field->initializer instanceof ast_string_expression))) {
+				if ($field->initializer !== null && $field->initializer->bytes() !== '') $strings[count($fields)] = $field->initializer->bytes();
 				$member = $members[count($fields)] = $contracts->layout($field->type_def());
 				$types[] = $member->type;
 				$fields[$field->short_name] = 0;
-				++$string_fields;
+				$aggregate = true;
+				$extra_bytes += $member->bytes - 8;
+				continue;
+			}
+			if ($field->type_def() instanceof record_type_definition && $field->initializer === null) {
+				$member = $members[count($fields)] = $contracts->layout($field->type_def());
+				$types[] = $member->type;
+				$fields[$field->short_name] = 0;
+				$extra_bytes += $member->bytes - 8;
+				$aggregate = true;
+				$nested_initializers = $nested_initializers || $member->has_initializers;
 				continue;
 			}
 			if ($field->type_def() instanceof shared_record_type_definition && $field->initializer === null) {
@@ -49,11 +67,13 @@ final readonly class Plain_Layout
 				default => Function_Plan::unsupported($field),
 			};
 		}
+		$this->strings = $strings;
 		$this->members = $members;
 		$this->fields = $fields;
-		$this->address_only = $string_fields !== 0;
-		$this->bytes = count($fields) * 8 + $string_fields * (String_Layout::SIZE - 8);
-		$this->type = '{ ' . implode(', ', $types) . ' }';
+		$this->address_only = $aggregate;
+		$this->has_initializers = (bool)$strings || $nested_initializers;
+		$this->bytes = max(1, count($fields)) * 8 + $extra_bytes;
+		$this->type = '{ ' . implode(', ', $types ?: ['i64']) . ' }';
 		$inputs->layouts[$record->symbol_key()] = true;
 	}
 
@@ -61,6 +81,7 @@ final readonly class Plain_Layout
 	/** Build the aggregate once with the correct empty handle representation. */
 	public function defaults(): string
 	{
+		if (!$this->fields) return 'zeroinitializer';
 		$defaults = [];
 		foreach (array_values($this->fields) as $i => $n) $defaults[] = isset($this->members[$i]) ? 'ptr null' : "i64 $n";
 		return '{ ' . implode(', ', $defaults) . ' }';

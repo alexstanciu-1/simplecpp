@@ -76,7 +76,7 @@ final class Llvm_Verify
 			foreach ($actions as $action) {
 				self::native($action);
 				$name = $action->arguments[0]->name;
-				if (!in_array($action->name, ['drop', 'weak_drop', 'string_drop'], true) || isset($seen[$name])) self::invalid('unwind cleanup');
+				if ($action->name !== ($action->arguments[0]->layout->drop ?? null) || isset($seen[$name])) self::invalid('unwind cleanup');
 				$seen[$name] = true;
 			}
 		}
@@ -86,12 +86,30 @@ final class Llvm_Verify
 	/** Check private runtime transport and distinguish slots from loaded handles. */
 	private static function native(Plan_Native $step): void
 	{
-		$signature = match ($step->name) {
+		$strings = str_starts_with($step->name, 'vector_string_');
+		$operation = preg_replace('/^vector_(?:int64|string)_/', 'vector_', $step->name);
+		$operation = preg_replace('/^false_(?:int64|string|vector_int64|vector_string)_/', 'carrier_', $operation);
+		$signature = match ($operation) {
+			'carrier_copy', 'carrier_return', 'carrier_replace' => 'aa:', 'carrier_default', 'carrier_drop' => 'a:', 'carrier_present' => 'a:b',
+			'carrier_get' => $step->name === 'false_int64_get' ? 'a:i' : 'aa:',
+			'hash_int64_int64_has', 'hash_int64_int64_remove', 'hash_int64_int64_at' => 'ai:i', 'hash_int64_int64_slot' => 'ai:a',
+			'hash_int64_int64_set' => 'aii:', 'hash_int64_int64_size', 'hash_int64_int64_empty', 'hash_int64_int64_limit' => 'a:i',
+			'hash_int64_int64_next' => 'aaia:b', 'hash_int64_int64_key_next' => 'aaiaa:b',
+			'hash_int64_int64_default', 'hash_int64_int64_drop' => 'a:', 'hash_int64_int64_return', 'hash_int64_int64_copy', 'hash_int64_int64_replace' => 'aa:',
+			'hash_record_next' => 'aaiaa:b', 'hash_record_limit', 'hash_record_size', 'hash_record_empty' => 'a:i', 'hash_record_has', 'hash_record_remove' => 'aa:i', 'hash_record_set' => 'aaa:', 'hash_record_at' => 'aa:a', 'hash_record_drop' => 'a:',
+			'hash_record_init', 'hash_record_copy', 'hash_record_replace', 'hash_record_return' => 'aa:',
+			'vector_record_init', 'vector_record_copy', 'vector_record_return', 'vector_record_replace', 'vector_record_append' => 'aa:',
+			'vector_record_drop' => 'a:', 'vector_record_size', 'vector_record_empty' => 'a:i',
+			'vector_record_at' => 'aii:a', 'vector_record_advance' => 'aaia:b',
+			'vector_next' => 'aaia:b', 'vector_key_next' => 'aaiaa:b',
+			'vector_set' => $strings ? 'aia:' : 'aii:', 'vector_append' => $strings ? 'aa:' : 'ai:',
+			'vector_at' => $strings ? 'aai:' : 'ai:i', 'vector_size', 'vector_empty' => 'a:i',
+			'vector_copy', 'vector_return', 'vector_replace' => 'aa:', 'vector_default', 'vector_drop' => 'a:',
 			'trivial_alloc', 'alloc' => 'iai:o', 'integer' => 'i:o', 'require', 'payload' => 'o:a',
 			'complete', 'retain', 'weak_retain' => 'o:', 'drop', 'weak_drop' => 'a:',
 			'lock', 'weak' => 'o:o', 'present' => 'o:b', 'divide', 'remainder', 'shift_left', 'shift_right' => 'ii:i',
 			'string_copy', 'string_append', 'string_return', 'string_replace' => 'aa:',
-			'string_equal' => 'aa:b', 'string_init' => 'aai:', 'string_drop', 'string_default', 'string_print' => 'a:', 'bytes' => 'ai:', 'print' => 'i:', default => preg_match('/^binding_([ai]*)_([iv])_scpp_llvm_/', $step->name, $m) ? $m[1] . ':' . ($m[2] === 'v' ? '' : 'i') : self::invalid('native operation'),
+			'string_equal' => 'aa:b', 'string_init', 'string_assign_bytes' => 'aai:', 'string_drop', 'string_default', 'string_print' => 'a:', 'bytes' => 'ai:', 'print' => 'i:', default => preg_match('/^binding_([ai]*)_([iv])_scpp_llvm_/', $step->name, $m) ? $m[1] . ':' . ($m[2] === 'v' ? '' : 'i') : self::invalid('native operation'),
 		};
 		$kind = static fn(Plan_Value $v): string => match ($v->kind) {
 			Plan_Kind::record => $v->layout instanceof Owner_Layout ? 'o' : 'r',

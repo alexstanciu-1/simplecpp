@@ -51,7 +51,11 @@ final class Llvm_Control
 			$this->plan->steps[] = new Plan_Branch($test, $yes, $no);
 			return;
 		}
-		if ($expression instanceof ast_isset_expression) Function_Plan::unsupported($expression);
+		if ($expression instanceof ast_isset_expression) {
+			if (Native_Layout::carrier($owner->type_def()) === null) Function_Plan::unsupported($expression);
+			$this->plan->steps[] = new Plan_Branch($this->expressions->inspect_carrier($owner, true), $yes, $no);
+			return;
+		}
 		if (!$expression instanceof ast_binary_expression || $expression->type_def() === type_int64::instance()) {
 			if ($expression->type_def() !== type_bool::instance() && $expression->type_def() !== type_int64::instance()) Function_Plan::unsupported($expression);
 			$value = $this->expressions->operand($expression);
@@ -92,7 +96,7 @@ final class Llvm_Control
 				$this->plan->steps[] = new Plan_Return($value);
 				return true;
 			}
-			if ($s::class === ast_local_declaration::class && (Llvm_Contracts::word($s->type_def()) || $s->type_def() === type_string::instance() || $s->type_def() instanceof record_handle_definition || $s->type_def() instanceof integer_owner_type || $s->type_def() instanceof record_type_definition)) {
+			if ($s::class === ast_local_declaration::class && (Llvm_Contracts::word($s->type_def()) || Native_Layout::managed($s->type_def()) || Native_Layout::collection($s->type_def()) !== null || $s->type_def() instanceof record_handle_definition || $s->type_def() instanceof integer_owner_type || $s->type_def() instanceof record_type_definition)) {
 				// A fresh indirect result already has a unique destination. Bind it as the local.
 				$input = $this->expressions->converted($s->initializer, $s->initialization(), $this->expressions->layout($s->type_def()), true);
 				if ($input->kind === Plan_Kind::address) $this->plan->bind($s, $input);
@@ -104,7 +108,7 @@ final class Llvm_Control
 				};
 				$slot = $this->plan->address($s->local_def());
 				if ($op === 'string_append' && !$s->simple_compound_rhs() && !$s->value instanceof ast_string_expression) {
-					$copy = Llvm_Strings::slot($this->plan, $slot->layout);
+					$copy = $slot->layout->slot($this->plan);
 					$this->plan->life->invoke($this->plan, new Plan_Native('string_copy', [$copy, $slot]));
 					$depth = count($this->plan->life->live);
 					$this->plan->life->own($copy, $this->plan);
@@ -132,8 +136,29 @@ final class Llvm_Control
 				$this->plan->life->close($this->plan, $capture, false);
 				Llvm_Owners::replace($this->plan, $slot, $value);
 				$this->plan->life->close($this->plan, $depth);
+			} elseif (($s instanceof ast_append_statement || $s instanceof ast_index_assignment) && ($s->receiver instanceof ast_name_expression || $s->receiver instanceof ast_field_expression)
+				&& (Native_Layout::collection($s->receiver->type_def()) !== null) && $s->conversion() === value_conversion::identity) {
+				$depth = count($this->plan->life->live);
+				$target = $s->receiver instanceof ast_field_expression ? $this->expressions->projection($s->receiver, true) : $this->plan->address($s->receiver->local_binding());
+				Llvm_Vectors::write($this->plan, $this->expressions, $s->receiver->type_def(), $target,
+					$s->value, $s instanceof ast_index_assignment ? $s->index : null);
+				$this->plan->life->close($this->plan, $depth);
 			} elseif ($s instanceof ast_call_statement) {
 				$this->discard($s->value);
+			} elseif ($s instanceof ast_index_update && Native_Layout::collection($s->target->receiver->type_def()) === 'hash_int64_int64') {
+				$depth = count($this->plan->life->live);
+				$receiver = $s->target->receiver;
+				if ($receiver instanceof ast_name_expression) $base = $this->plan->address($receiver->local_binding());
+				elseif ($receiver instanceof ast_field_expression) $base = $this->expressions->projection($receiver, true);
+				else Function_Plan::unsupported($receiver);
+				$key = $this->expressions->operand($s->target->index);
+				$slot = $this->plan->temporary(Plan_Kind::address);
+				$this->plan->life->invoke($this->plan, new Plan_Native('hash_int64_int64_slot', [$base, $key], $slot));
+				$next = $this->plan->temporary(Plan_Kind::integer);
+				$op = $s->operator === update_operator::increment ? 'add' : 'sub';
+				$this->plan->steps[] = new Plan_Binary($next, $op, $this->plan->read($slot), new Plan_Value(Plan_Kind::integer, '1'));
+				$this->plan->steps[] = new Plan_Store($next, $slot);
+				$this->plan->life->close($this->plan, $depth);
 			} elseif ($s::class === ast_update_statement::class) {
 				$address = $this->plan->address($s->local_def());
 				$prior = $this->plan->read($address);
@@ -143,6 +168,8 @@ final class Llvm_Control
 				$this->plan->steps[] = new Plan_Store($value, $address);
 			} elseif ($s instanceof ast_switch_statement) {
 				if ($this->dispatch($s)) return true;
+			} elseif ($s instanceof ast_foreach_statement && Iteration_Walk::supports($s) && in_array(Native_Layout::collection($s->source_value->type_def()), ['vector_record', 'vector_int64', 'vector_string', 'hash_int64_int64', 'hash_record'], true)) {
+				$this->iteration($s);
 			} elseif ($s instanceof ast_loop_statement) {
 				$this->loop($s);
 			} elseif ($s instanceof ast_loop_transfer && isset($this->loops[spl_object_id($s->target)])) {
@@ -202,6 +229,81 @@ final class Llvm_Control
 		return $terminated;
 	}
 
+	/** Keep the initial limit stable while a borrowed source may shrink or grow in the loop. */
+	private function iteration(ast_foreach_statement $loop): void
+	{
+		$id = $this->plan->label_id();
+		$base = count($this->plan->life->live);
+		$prefix = Native_Layout::collection($loop->source_value->type_def());
+		$select = function(ast_expression $source): Plan_Value {
+			if ($source instanceof ast_name_expression && $source->local_binding() !== null) return $this->plan->address($source->local_binding());
+			if ($source instanceof ast_field_expression && !$source->is_dynamic_key()) return $this->expressions->projection($source, true);
+			$value = $this->expressions->operand($source);
+			$this->plan->life->own($value, $this->plan);
+			return $value;
+		};
+		$bind = function(ast_local_binding $binding, bool $declare): Plan_Value {
+			if (!$declare) return $this->plan->address($binding);
+			$layout = $this->expressions->layout($binding->type_def());
+			if ($layout instanceof Native_Layout) {
+				$slot = $layout->slot($this->plan);
+				$this->plan->steps[] = new Plan_Native($layout->prefix . '_default', [$slot]);
+				$this->plan->bind($binding, $slot);
+			} elseif ($layout instanceof Plain_Layout) {
+				$slot = Record_Values::slot($this->plan, $layout);
+				Record_Values::initialize($this->plan, $slot);
+				$this->plan->bind($binding, $slot);
+				Record_Values::literals($this->plan, $slot);
+			} else $this->plan->initialize($binding, new Plan_Value(Plan_Kind::integer, '0'));
+			return $this->plan->address($binding);
+		};
+		$advance = function(Plan_Value $source, ?Plan_Value $key, Plan_Value $value) use ($id, $loop, $prefix): void {
+			$position = $this->plan->temporary(Plan_Kind::address);
+			$this->plan->slots[] = $position;
+			$this->plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::integer, '0'), $position);
+			$limit = $this->plan->temporary(Plan_Kind::integer);
+			$this->plan->life->invoke($this->plan, new Plan_Native($prefix . ($loop->source_value->type_def() instanceof hash_type_definition ? '_limit' : '_size'), [$source], $limit));
+			$this->loops[spl_object_id($loop)] = ["advance$id", "done$id", count($this->plan->life->live)];
+			$this->plan->steps[] = new Plan_Jump("advance$id");
+			$this->plan->steps[] = new Plan_Label("advance$id");
+			$test = $this->plan->temporary(Plan_Kind::predicate);
+			$args = [$source, $position, $limit];
+			if ($source->layout instanceof Record_Collection && $source->layout->keyed) {
+				$selected = Record_Values::slot($this->plan, $source->layout->element);
+				$args[] = $key ?? new Plan_Value(Plan_Kind::address, 'null');
+				$args[] = $selected;
+				$operation = 'hash_record_next';
+			} elseif ($source->layout instanceof Record_Collection) {
+				if ($key === null) {
+					$key = $this->plan->temporary(Plan_Kind::address);
+					$this->plan->slots[] = $key;
+				}
+				$args[] = $key;
+				$operation = 'vector_record_advance';
+			} else {
+				if ($key !== null) $args[] = $key;
+				$args[] = $value;
+				$operation = $prefix . ($key === null ? '_next' : '_key_next');
+			}
+			$this->plan->life->invoke($this->plan, new Plan_Native($operation, $args, $test));
+			$this->plan->steps[] = new Plan_Branch($test, "body$id", "done$id");
+			$this->plan->steps[] = new Plan_Label("body$id");
+			if (isset($selected)) {
+				Llvm_Owners::replace($this->plan, $value, $selected->layout->address_only ? $selected : $this->plan->read($selected));
+			} elseif ($source->layout instanceof Record_Collection) {
+				$item = Llvm_Vectors::element($this->plan, $source, $this->plan->read($key));
+				Llvm_Owners::replace($this->plan, $value, Llvm_Owners::copy($this->plan, $item));
+			}
+		};
+		Iteration_Walk::emit($loop, $select, $bind, $advance, fn(ast_block $body): bool => $this->block($body->statements),
+			function(bool $ended) use ($id, $loop, $base): void {
+				if (!$ended) $this->plan->steps[] = new Plan_Jump("advance$id");
+				unset($this->loops[spl_object_id($loop)]);
+				$this->plan->steps[] = new Plan_Label("done$id");
+				$this->plan->life->close($this->plan, $base);
+			});
+	}
+
 	/** Scope header declarations across iterations and bypass the else suite on break. */
 	private function loop(ast_loop_statement $loop): void
 	{
@@ -241,7 +343,7 @@ final class Llvm_Control
 	private function discard(ast_expression $expression): void
 	{
 		$value = $this->expressions->operand($expression);
-		if ($value->layout instanceof String_Layout) $this->plan->steps[] = new Plan_Native('string_drop', [$value]);
+		if ($value->layout instanceof Native_Layout) $this->plan->steps[] = new Plan_Native($value->layout->drop, [$value]);
 		elseif ($value->layout instanceof Owner_Layout || $value->layout?->members) {
 			$depth = count($this->plan->life->live);
 			Llvm_Owners::stage($this->plan, $value);

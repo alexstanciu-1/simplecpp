@@ -18,9 +18,25 @@ final class Record_Values
 	{
 		foreach (array_values($root->layout->fields) as $index => $initial) {
 			$field = self::field($plan, $root, $index);
-			if ($field->layout instanceof String_Layout) $plan->steps[] = new Plan_Native('string_default', [$field]);
+			if ($field->layout instanceof Plain_Layout) self::initialize($plan, $field);
+			elseif ($field->layout instanceof Record_Collection) Llvm_Vectors::initialize($plan, $field);
+			elseif ($field->layout instanceof Native_Layout) $plan->steps[] = new Plan_Native($field->layout->prefix . '_default', [$field]);
 			elseif ($field->layout instanceof Owner_Layout) $plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::record, 'null', $field->layout), $field);
 			else $plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::integer, (string)$initial), $field);
+		}
+	}
+
+	/** Install literal values after all fields have valid empty states and the caller has armed cleanup. */
+	public static function literals(Function_Plan $plan, Plan_Value $root): void
+	{
+		foreach ($root->layout->members as $i => $member) {
+			if ($member instanceof Plain_Layout && $member->has_initializers) self::literals($plan, self::field($plan, $root, $i));
+			if (!isset($root->layout->strings[$i])) continue;
+			$bytes = $root->layout->strings[$i];
+			$name = 'bytes_' . hash('sha256', $bytes);
+			$plan->literals[$name] = $bytes;
+			$plan->life->invoke($plan, new Plan_Native('string_assign_bytes', [self::field($plan, $root, $i),
+				new Plan_Value(Plan_Kind::address, '@' . $name), new Plan_Value(Plan_Kind::integer, (string)strlen($bytes))]));
 		}
 	}
 
@@ -31,8 +47,9 @@ final class Record_Values
 		for ($i = 0, $count = count($source->layout->fields); $i < $count; ++$i) {
 			$from = self::field($plan, $source, $i);
 			$to = self::field($plan, $dest, $i);
-			if ($from->layout instanceof String_Layout) {
-				$call = new Plan_Native($move ? 'string_return' : 'string_copy', [$to, $from]);
+			if ($from->layout instanceof Plain_Layout) self::transfer($plan, $to, $from, $move);
+			elseif ($from->layout instanceof Native_Layout) {
+				$call = new Plan_Native($from->layout->prefix . ($move ? '_return' : '_copy'), [$to, $from]);
 				if ($move) $plan->steps[] = $call;
 				else $plan->life->invoke($plan, $call);
 			} else {

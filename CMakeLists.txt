@@ -261,7 +261,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
         ${compiler_generated}/types/registry.php compiler/tools/llvm/string_bridges.php
         compiler/05_backend/llvm_try1/string_abi.php compiler/05_backend/llvm/bindings.php compiler/types/runtime.php
       VERBATIM)
-    target_sources(scpp_runtime PRIVATE ${llvm_string_bridges} runtime/src/output/string_frame.cpp runtime/src/output/llvm_fresh.cpp runtime/src/output/llvm_record.cpp runtime/src/output/llvm_weak_hash.cpp runtime/src/output/llvm_nested_collections.cpp runtime/src/output/llvm_callable.cpp runtime/src/output/llvm_generator.cpp)
+    target_sources(scpp_runtime PRIVATE ${llvm_string_bridges} runtime/src/output/string_frame.cpp runtime/src/output/llvm_fresh.cpp runtime/src/output/llvm_fresh_elements.cpp runtime/src/output/llvm_record.cpp runtime/src/output/llvm_weak_hash.cpp runtime/src/output/llvm_nested_collections.cpp runtime/src/output/llvm_callable.cpp runtime/src/output/llvm_generator.cpp)
     if("${runtime_generated}/public/scpp/decoder.hpp" IN_LIST runtime_outputs)
       target_sources(scpp_runtime PRIVATE runtime/src/output/llvm_decoding.cpp)
     endif()
@@ -722,6 +722,10 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_strings.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_flow COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_flow.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fresh_vectors COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_vectors.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fresh_collection_fields COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_collection_fields.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_scalar COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_scalar.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_cleanup_loop COMMAND ${Python3_EXECUTABLE} -B

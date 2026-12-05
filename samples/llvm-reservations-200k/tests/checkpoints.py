@@ -184,6 +184,10 @@ def matrix(app, work, mode, size):
                         "supplier": {"reservations/harbor.phs"}, "refund": {"reservations/inventory.phs"},
                         "layout": {"reservations/model.phs"},
                         "signature-fixed": {"reservations/desk.phs", "reservations/inventory.phs"}}.get(edit)
+            if edit == "layout" and os.environ.get("SCPP_LLVM_BACKEND") == "fresh":
+                # These units embed Stay directly or through Reservation and its collection operations.
+                expected = {"reservations/" + name + ".phs" for name in
+                            ("model", "desk", "tariff", "inventory", "main", "invoice")}
             if edit == "enum":
                 expected = {unit for unit in report["modules"] if "CancellationPolicy::Deposit" in
                             (app/unit.partition("/")[2]).read_text()}
