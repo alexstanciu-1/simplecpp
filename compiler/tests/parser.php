@@ -134,4 +134,14 @@ foreach (['', "\xff"] as $host_suffix) {
 			'Unmatched header parenthesis reports column 6 regardless of host suffix');
 	}
 }
+
+$qualified = $frontend->parse(new source_file('selector', 'return Shop\Customer::{Address, Address.{City.Name},};', flavor::php));
+$selector = $qualified->main()->body()->statements[0]->value;
+check($selector instanceof \scpp\compiler\ast_field_selector && $selector->name === 'Shop\Customer', 'Qualified selector');
+$occurrences = [];
+foreach ($selector->fields as [$token, $parent, $explicit]) {
+	$occurrences[] = [$qualified->tokens->text_at($token), $parent, $explicit];
+}
+check($occurrences === [['Address', -1, true], ['Address', -1, false], ['City', 1, false], ['Name', 2, true]],
+	'Selector retains explicit leaves, repeated prefixes and grouped path parents');
 echo "Parser checks passed\n";
