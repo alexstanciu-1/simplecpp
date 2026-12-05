@@ -1,8 +1,13 @@
 """Read-only vector/hash borrows, alias visibility, and incremental signature changes."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work):
@@ -56,7 +61,18 @@ def prove(work):
                   ('size', size.replace('&$v', '&$v = null'), 'Reference parameter defaults'),
                   ('size', 'class Reader { public virtual ' + size.replace('vector<int>', 'int') + ' }', 'Const method references require a borrowable collection'),
                   ('size', size, 'exact storage type'), ('main', body, b'')])
-    revisions(work, 'php', {'main': body, 'size': size}, edits)
+    # Each successful C++ revision also performs fresh emission and builds the binary.
+    # The full oracle took 7.62 s in isolation on dev002. The default C++ run retains
+    # aliased writes, signature rejection and repair. LLVM exercises the full matrix.
+    if '--quick' in sys.argv:
+        edits = [edits[i] for i in (0, 1, 2, 4, 5, len(edits) - 1)]
+    restored = len(edits) - 1
+    updated = size.replace('return count($v);', 'echo "S";return count($v);')
+    if '--quick' not in sys.argv:
+        edits.extend([('size', updated, b'SSS'), (None, None, b'SSS')])
+    revisions(work, 'php', {'main': body, 'size': size}, edits,
+              **({'restart_before': (restored, restored + 1), 'rebuilt': {restored: [], restored + 1: ['size'], restored + 2: []}}
+                 if llvm else {}))
 
 
 if __name__ == '__main__':

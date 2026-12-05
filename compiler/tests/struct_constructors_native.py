@@ -188,11 +188,9 @@ def prove(work, flavor, memcheck):
         resident.stdin.close()
 
 
-def record_arguments(work, flavor):
+def record_arguments(work, flavor, *, llvm=False):
     app = work / ('record-args-' + flavor)
-    app.mkdir()
     model, segment, entry = [app / (name + '.' + source_suffix(flavor)) for name in ('point', 'segment', 'main')]
-    (app / 'module.json').write_text(json.dumps({'entry': entry.name}))
     var = '$' if flavor == 'php' else ''
     member = '.' if flavor == 'js' else '->'
     def typed(name, typ):
@@ -219,27 +217,39 @@ def record_arguments(work, flavor):
         src += ('echo ' + receiver + member + 'first' + member + 'x,' + receiver + member + 'last' + member
                 + 'x; if (' + start + member + 'child !== ' + receiver + member + 'first' + member + 'child) {return 1;}')
     src += 'return 8;'
-    entry.write_text(src)
-    segment.write_text(record)
     # These parameters occur only in signatures, including mutually referring and self-taking constructors.
-    (app/'edges.phs').write_text('struct Left { public function __construct(Right $r) {} } '
+    edges = ('struct Left { public function __construct(Right $r) {} } '
         'struct Right { public function __construct(Left $l) {} } '
         'struct Same { public function __construct(Same $s) {} } '
         'function copySame(Same $s):Same { $v Same($s); return $v; } '
         'function ownSame(Same $s):shared<Same> { return new Same($s); }')
     out = work / ('record-out-' + flavor)
+    edits = [
+        (model, point, None, b'34747'),
+        (model, point.replace('=3;', '=5;' + field('label','string') + ';'), None, b'56767'),
+        (segment, record.replace(sig, sig.replace('Point', 'Missing', 1)), 'parameter type: Missing', None),
+        (segment, record, None, b'56767'),
+        (model, point.split('struct Point')[0], 'Point', None),
+        (model, point, None, b'34747'),
+        (entry, local('other','Cell') + ';' + src.replace(args, '(' + var + 'other,' + end + ')', 1),
+         'conversion from Cell to Point', None),
+        (entry, src, None, b'34747'),
+    ]
+    if llvm:
+        from llvm_writable_revisions import revisions
+        sources = {'main': src, 'point': point, 'segment': record}
+        changes = [(path.stem, text, error or expected) for path, text, error, expected in edits]
+        changes.append((None, None, b'34747'))
+        revisions(work, flavor, sources, changes, support_sources={'edges.phs': edges},
+                  restart_before=(3, 5), rebuilt={8: []})
+        return
+    app.mkdir()
+    (app / 'module.json').write_text(json.dumps({'entry': entry.name}))
+    entry.write_text(src)
+    segment.write_text(record)
+    (app/'edges.phs').write_text(edges)
     with service(app, out) as resident:
-        for rev, (path, text, error, expected) in enumerate([
-            (model, point, None, b'34747'),
-            (model, point.replace('=3;', '=5;' + field('label','string') + ';'), None, b'56767'),
-            (segment, record.replace(sig, sig.replace('Point', 'Missing', 1)), 'parameter type: Missing', None),
-            (segment, record, None, b'56767'),
-            (model, point.split('struct Point')[0], 'Point', None),
-            (model, point, None, b'34747'),
-            (entry, local('other','Cell') + ';' + src.replace(args, '(' + var + 'other,' + end + ')', 1),
-             'conversion from Cell to Point', None),
-            (entry, src, None, b'34747'),
-        ]):
+        for rev, (path, text, error, expected) in enumerate(edits):
             path.write_text(text)
             os.utime(path, (1991000000 + rev,) * 2)
             before = artifacts(out)

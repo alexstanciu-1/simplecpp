@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Publish newline-delimited build reports from one retained coordinator. Watch mode polls the selected project. */
 final class Llvm_Host
 {
+	/** Observe edits and report each accepted publication or diagnostic until the input stream closes. */
 	public static function run(string $mode, string $app, string $facts, string $out): int
 	{
 		$project = new Llvm_Project($app, Native_Target::load($facts), $out, $facts);

@@ -5,7 +5,11 @@ import tempfile
 from pathlib import Path
 
 from app_namespace_native import artifacts
-from collection_goal_native import revisions
+import sys
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from parent_methods_native import syntax
 
 
@@ -41,6 +45,8 @@ def prove(work, flavor):
         ('plain', klass('Plain'), 'must implement abstract method: step'),
         ('plain', plain, b'759'),
     ], unaffected_source='right.' + source_suffix(flavor), unaffected_revisions={1, 5, 6})
+    if '--llvm' in sys.argv:
+        return
     for revision in (0, 7, 10):
         files = artifacts(work / f'{flavor}-fresh-{revision}')
         assert sum(code.count(b'scpp_virtual_step() = 0;') for code in files.values()) == 1

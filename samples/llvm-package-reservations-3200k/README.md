@@ -135,3 +135,68 @@ Run the repeatable edit sequence on dev002 from the repository root. The baselin
 python3 samples/llvm-package-reservations-3200k/tests/native_performance.py \
     --build build/clang --mode adaptive --jobs 8 --output /tmp/stage4-adaptive.json
 ```
+
+## LLVM execution and ownership layout
+
+Run `python3 tests/execution.py /tmp/stage4-execution --jobs 8` from this
+sample directory on dev002 with the runtime built. The harness copies the
+full project into a new directory and adds two benchmark-only CLI branches.
+One exits after argument parsing. The other performs 30,000 booking cycles
+in one process, updating an invoice quantity and cancelling each booking.
+It verifies the accumulated price, line value and final inventory. The audit
+checks every one of the 937 annual supplier totals independently.
+
+Clang 18.1.3, -O2, eight compile jobs, filesystem-enabled runtime. The
+table shows median process milliseconds across nine measured executions per
+case and backend, after one warm-up, with randomized execution order.
+Startup is measured separately and is included in both scenario times.
+
+| Workload | Previous LLVM | Updated LLVM | Time saved | Clang C++ |
+| --- | ---: | ---: | ---: | ---: |
+| 30,000 booking cycles | 140.427 | 112.514 | 19.9% | 11.184 |
+| Full supplier audit | 22.371 | 19.937 | 10.9% | 2.362 |
+| Startup | 1.159 | 1.161 | within noise | 1.130 |
+
+Three changes were tested separately. The following times come from
+successive paired runs and have independent baselines.
+
+| Increment | Booking before → after, ms | Reason |
+| --- | ---: | --- |
+| Read a collection field on a named owner with a stable key | 142.36 → 139.23 | The model accessor still checks the owner. Effectful keys and writes keep their receiver pin. |
+| Keep the original frame slot for a newly constructed record local | 136.08 → 130.43 | The constructor publishes the parent first. Release nested construction temporaries above it and keep the parent at its original address. |
+| Eight stable 32-byte value slots in the private runtime frame | 129.02 → 110.20 | Small values can use frame storage. Oversized, over-aligned and overflow values use the heap. All values share the existing reverse-order cleanup. |
+
+In invoice_from_booking the body went from six class-owner copy calls to
+three. The two desk reads and the fresh invoice local account for the
+difference. The two append pins, assignment pin and checked field accessors
+remain. The return bridge still copies the result to the caller before
+destroying the callee frame. Transferring frame-owned results gave mixed
+timings (109.26 → 109.77 ms in the direct pair) and was deferred.
+Four 24-byte slots took 120.64 ms against 110.39 ms for eight 32-byte
+slots in the same multi-arm trial. Eight slots increase stack usage in
+each framed call; deeply recursive workloads were outside this benchmark.
+
+Separate untimed interposed malloc/calloc/realloc counts during booking
+fell from 7,110,077 to 4,080,060. C++ made 60,036 requests. The audit
+counts were 387,016, 252,065 and 2, respectively. These count process-wide
+allocation requests, including startup. Remaining allocation and frame
+bookkeeping costs warrant profiling.
+
+The full unmodified sample selected 3,205,624 bytes and 988 units. The usual
+five-file edit compiled five objects and linked once in both process modes.
+One paired build sequence gave 700 → 717 ms resident and 853 → 861 ms
+after restart. The layout edit compiled one object and preserved all 937
+supplier objects. The updated build took 567 ms resident and 10.08 s after
+restart for that edit. No-ops compiled zero objects and skipped linking.
+Broken signatures preserved the last executable. Repair and layout changes
+matched fresh IR.
+
+The generated application ABI remains compatible. Relinking 988 original
+application objects against the updated archive compiled zero objects and
+produced identical booking, invoice, audit and invalid-command results. The
+next build also skipped linking. The runtime itself is rebuilt because its
+private C++ frame layout changed. Application IR uses opaque frame pointers,
+the emitter fingerprint tracks lowering changes, and archive content
+participates in the link key. The cache format remains at version 1.
+
+[Raw execution timings and rebuild results](tests/dev002-execution.json.gz)

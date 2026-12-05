@@ -6,8 +6,9 @@ namespace scpp\compiler;
 /** Disk identities contain only logical keys, content hashes and plain JSON values. */
 final class Llvm_State
 {
-	private const int VERSION = 1;
+	private const int VERSION = 6;
 
+	/** Read a validated publication from the selected cache version. @return array<string,mixed>|null */
 	public static function load(string $directory): ?array
 	{
 		$text = @file_get_contents($directory . '/llvm-state.json');
@@ -18,6 +19,7 @@ final class Llvm_State
 		return $state;
 	}
 
+	/** Persist the accepted publication. @param array<string,mixed> $state */
 	public static function save(string $directory, array $state): void
 	{
 		$state['version'] = self::VERSION;
@@ -43,7 +45,7 @@ final class Llvm_State
 			if (!str_starts_with($name, 'host/') && $name !== 'main.php') $inputs[$name] = Project_Changes::digest($path);
 		}
 		ksort($inputs);
-		return $id = self::digest([PHP_VERSION, $inputs]);
+		return $id = self::digest([PHP_VERSION, $inputs, Llvm_Quantity_Plan::mode(), Llvm_String_Body::scalar_mode(), Llvm_String_Body::cleanup_mode()]);
 	}
 
 	/** The entry selection and actual module visibility are compiler inputs independent of source bytes. */
@@ -58,7 +60,10 @@ final class Llvm_State
 			$session->group_async_methods, $session->entry->expressions?->fingerprint]);
 	}
 
-	/** An identical disk snapshot needs no syntax trees. Validate membership, flavors, bytes and all live IR. */
+	/** An identical disk snapshot needs no syntax trees. Validate membership, flavors, bytes and all live IR.
+	 * @param array<string,mixed> $state
+	 * @return array<string,mixed>|null
+	 */
 	public static function unchanged(compilation_session $candidate, array $state, string $directory): ?array
 	{
 		$modules = [];
@@ -68,26 +73,37 @@ final class Llvm_State
 			$file = $state['files'][$key] ?? null;
 			if ($file === null || $file['flavor'] !== $unit->flavor->value ||
 				Project_Changes::digest($unit->module->root . '/' . $unit->path) !== $file['bytes']) return null;
+			$modules[$key] = '';
+		}
+		// The provider fingerprint covers the executable and declared inputs. Its generated
+		// units have no source on disk, but their published IR must still be intact.
+		foreach ($state['companions'] as $key) {
+			if (isset($modules[$key]) || !isset($state['files'][$key])) return null;
+			$modules[$key] = '';
+		}
+		if (count($modules) !== count($state['files'])) return null;
+		foreach (array_keys($modules) as $key) {
 			$path = $directory . '/' . hash('sha256', $key) . '.ll';
 			if (!is_file($path) || hash_file('sha256', $path) !== $state['ir'][$key]) return null;
 			$modules[$key] = $path;
-			$count += count($file['bodies']);
+			$count += count($state['files'][$key]['bodies']);
 		}
-		if (count($modules) !== count($state['files'])) return null;
 		$empty = self::diff([], []);
 		return ['prepared' => 0, 'reused' => $count, 'rendered' => [], 'modules' => $modules,
 			'changes' => ['files' => $empty, 'symbols' => $empty, 'bodies' => $empty],
 			'state_id' => $state['id'], 'resumed' => true, 'parsed' => false];
 	}
 
-	/** Keep contract and body identities separate. The surrounding source covers imports and namespace bindings. */
+	/** Keep contract and body identities separate. The surrounding source covers imports and namespace bindings. @return array<string,mixed> */
 	public static function inventory(ast_file_node $file): array
 	{
 		$source = $file->source();
 		$text = $source->content;
+		$static_methods = false;
 		$symbols = $bodies = $ranges = $declarations = [];
 		$scalar_unit = $source->flavor === flavor::php && $file->trait_context === null;
 		foreach ($file->declaration_nodes as $decl) {
+			if ($decl instanceof ast_function_declaration && $decl->is_static) $static_methods = true;
 			$key = $decl->symbol_key();
 			$scalar_unit = $scalar_unit && $decl instanceof ast_function_declaration && $decl->parent === $file
 				&& !$decl->is_implicit_entry && !$decl->is_async && !$decl->returns_reference && $decl->return_type_reference?->name === 'int'
@@ -130,12 +146,18 @@ final class Llvm_State
 		krsort($ranges);
 		foreach ($ranges as $start => $end) $text = substr_replace($text, '{}', $start, $end - $start);
 		return ['bytes' => hash('sha256', $source->content), 'flavor' => $source->flavor->value,
-			'declarations' => $scalar_unit && $ranges && preg_match('//u', $text) === 1 ? $text : null,
+			'static_methods' => $static_methods, 'declarations' => $scalar_unit && $ranges && preg_match('//u', $text) === 1 ? $text : null,
 			'context' => hash('sha256', $text), 'environment' => hash('sha256', trim($environment)), 'symbols' => $symbols, 'bodies' => $bodies];
 	}
 
 	/** Body-only edits cannot change foreign IR. For literal constants and explicit signatures, follow
-	 * the saved symbol watches. Rebuild the graph for changes to lookup, layout or source membership. */
+	 * the saved symbol watches. Rebuild the graph for changes to lookup, layout or source membership.
+	 * @param array<string,mixed> $old
+	 * @param array<string,array<string,mixed>> $files
+	 * @param array<string,array<string,list<string>>> $changes
+	 * @param array<string,bool> $repair
+	 * @return array<string,bool>|null
+	 */
 	public static function required(array $old, array $files, array $changes, array $repair): ?array
 	{
 		$delta = $changes['files'];
@@ -169,6 +191,11 @@ final class Llvm_State
 		return $required;
 	}
 
+	/** Compare identities by key.
+	 * @param array<string,mixed> $old
+	 * @param array<string,mixed> $new
+	 * @return array<string,list<string>>
+	 */
 	public static function diff(array $old, array $new): array
 	{
 		$changed = [];

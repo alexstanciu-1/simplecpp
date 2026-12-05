@@ -1,10 +1,15 @@
 """Trace selection, suspension, failure and destination identity across expression contexts."""
 import argparse
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 
 CALLABLES = """
@@ -82,6 +87,9 @@ def empty_callable(work, case):
     $empty function<int(int)>; $holder->ops["run"]=$empty;
     return $holder->ops["run"](arg());
     """
+    if llvm:
+        guard(work, 'php', case, source, 'std::exception', expected_stdout=b'I')
+        return
     guard(work, 'php', case, source, expected_stdout=b'I',
           exception_type='std::bad_function_call', exception_header='functional')
 
@@ -421,6 +429,6 @@ CASES.update(suspended_owner=suspended_owner, terminal_void=terminal_void, mixed
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('case', choices=CASES)
-    case = parser.parse_args().case
+    case = sys.argv[2] if llvm else parser.parse_args().case
     with TemporaryDirectory(prefix='expression-access-') as directory:
         CASES[case](Path(directory), case)

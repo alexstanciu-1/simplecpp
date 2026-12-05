@@ -1,9 +1,21 @@
 """Compare a bounded native closure dependency lifecycle with retained production compilation."""
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 
 from translated_preparation_recovery import ROOT, artifacts, fresh_build, invoke, measure, service, source_edit
+
+
+def llvm_verify(work):
+    from llvm_writable_revisions import revisions
+
+    example = ROOT / 'compiler/examples/closure_dependencies'
+    sources = {'main': (example / 'proof.phs').read_text(), 'graph': (example / 'graph.phs').read_text()}
+    diagnostic = b'Recursive reference return is unsupported: closure'
+    edits = [(None, None, diagnostic), ('main', sources['main'].replace('echo $error->detail;', 'echo "cycle:",$error->detail;'),
+                                        b'cycle:' + diagnostic), (None, None, b'cycle:' + diagnostic)]
+    revisions(work, 'php', sources, edits, restart_before=(1,), rebuilt={1: ['main'], 2: []})
 
 
 def verify(work):
@@ -58,4 +70,7 @@ def verify(work):
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-closure-edges-') as temp:
-        verify(Path(temp))
+        if '--llvm' in sys.argv:
+            llvm_verify(Path(temp))
+        else:
+            verify(Path(temp))

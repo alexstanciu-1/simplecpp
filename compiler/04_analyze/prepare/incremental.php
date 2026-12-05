@@ -9,6 +9,7 @@ final class Incremental_Preparation
 	/**
 	 * Validate the published generation, then rebuild dirty body caches and report reuse.
 	 *
+	 * @param array<string,bool>|null $required_units
 	 * @return mixed[]
 	 */
 	public static function prepare(compilation_session $session, entry_target $target, ?\Closure $on_body = null, ?array $required_units = null): array /** array{prepared:uint32,reused:uint32} */

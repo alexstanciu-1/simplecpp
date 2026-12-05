@@ -3,12 +3,16 @@ from source_suffix import source_suffix
 import json
 import subprocess
 import argparse
+import sys
 import tempfile
 from pathlib import Path
 
 from app_namespace_native import artifacts, invoke, service, write_build
 from application_vectors_native import measure
-from collection_goal_native import revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from extends_native import source_edit
 from extends_regressions import forms
 from structs_native import build
@@ -155,10 +159,27 @@ def named_extents(work, flavor, quick=False):
         ('sizes', None, 'requires a namespace integer constant'),
         ('sizes', sources['sizes'], b'00'),
     ]
+    if '--llvm' in sys.argv:
+        changed = local_size.replace('return count(', 'return 1+count(')
+        edits.extend([('local_size', changed, b'01'), ('local_size', local_size, b'00'),
+                      ('units', units(2), b'44')])
+        target = f'{v}box{access}packet{access}bytes'
+        tick = ('int tick()' if flavor == 'cpp' else 'function tick():int') + '{echo "R";return 7;}'
+        for index in ['-1', '4', '4294967296', '9223372036854775807', '(-9223372036854775807-1)']:
+            write = f'{target}[{index}]=tick();'
+            edits.append(('main', tick + local('box', 'Envelope') + write + 'return 8;',
+                          (1, b'', b'sequence_index_out_of_range\n')))
+        revisions(work, flavor, sources, edits, rebuilt={1: [], 9: ['local_size'], 10: ['local_size'],
+                                                        **{i: ['main'] for i in range(12, 17)}})
+        return
     revisions(work, flavor, sources, [edits[i] for i in (0, 2, 3, 5)] if quick else edits)
 
 
 if __name__ == '__main__':
+    if '--llvm' in sys.argv:
+        with tempfile.TemporaryDirectory() as work:
+            named_extents(Path(work), sys.argv[2])
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quick", action="store_true")
     quick = parser.parse_args().quick

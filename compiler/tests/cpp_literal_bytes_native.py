@@ -2,9 +2,14 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 HERE = Path(__file__).resolve().parent
 EMITTER = HERE.parent / 'examples' / 'cpp_literal_bytes' / 'emitter.phs'
@@ -23,8 +28,8 @@ foreach (json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERRO
     return entry + 'return 8;', oracle
 
 
-def round_trip(work, samples):
-    result = subprocess.run([work / 'php-native-2/program'], capture_output=True, check=False)
+def round_trip(work, executable, samples):
+    result = subprocess.run([executable], capture_output=True, check=False)
     assert result.returncode == 8, result
     spellings = result.stdout.splitlines()
     assert len(spellings) == len(samples)
@@ -53,6 +58,8 @@ if __name__ == '__main__':
         work = Path(directory)
         revisions(work, 'php', {'emitter': EMITTER.read_text(), 'main': initial},
                   [(None, None, initial_output), (None, None, initial_output),
-                   ('main', updated, updated_output), ('main', initial, initial_output)],
-                  unaffected_source='emitter.phs')
-        round_trip(work, extended)
+                   ('main', updated, updated_output), ('main', initial, initial_output)]
+                  + ([('main', updated, updated_output)] if llvm else []),
+                  **({'restart_before': (2,), 'rebuilt': {1: [], 2: ['main'], 3: ['main'], 4: ['main']}}
+                     if llvm else {'unaffected_source': 'emitter.phs'}))
+        round_trip(work, work / ('php-native/program' if llvm else 'php-native-2/program'), extended)

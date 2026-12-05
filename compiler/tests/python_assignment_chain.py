@@ -1,8 +1,12 @@
 """Original-RHS chain writes, tested through the Python frontend and native runtime."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 helper = """class Failure(Exception):
     pass

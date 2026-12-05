@@ -1,10 +1,14 @@
 """One trait binds an ancestor instance call independently in two consumer classes."""
 from source_suffix import source_suffix
 import argparse
+import sys
 import tempfile
 from pathlib import Path
 
-from collection_goal_native import revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from parent_methods_native import syntax
 
 
@@ -39,10 +43,17 @@ def prove(work, flavor):
         ('right_base', base('RightBase', 40), origin),
         ('right', right, b'11,41'),
     ]
-    revisions(work, flavor, sources, edits, unaffected_source='left.' + source_suffix(flavor))
+    if '--llvm' in sys.argv:
+        revisions(work, flavor, sources, edits, rebuilt={1: [], 2: ['right_base']})
+    else:
+        revisions(work, flavor, sources, edits, unaffected_source='left.' + source_suffix(flavor))
 
 
 if __name__ == '__main__':
+    if '--llvm' in sys.argv:
+        with tempfile.TemporaryDirectory(prefix='scpp-llvm-trait-parent-') as tmp:
+            prove(Path(tmp), sys.argv[2])
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()

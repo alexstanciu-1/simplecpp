@@ -3,7 +3,13 @@ import argparse
 import tempfile
 from pathlib import Path
 
-from collection_goal_native import revisions
+import sys
+
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from interfaces_native import forms
 
 
@@ -59,6 +65,8 @@ def prove(work, flavor):
         ('hash',keyed_provider,b'3412X02'),
     ])
 
+    if llvm:
+        return
     units = (work/(flavor+'-out')/'units')
     headers = ''.join(p.read_text() for p in units.glob('*.hpp'))
     bodies = ''.join(p.read_text() for p in units.glob('*.cpp'))
@@ -68,11 +76,12 @@ def prove(work, flavor):
 
 
 if __name__ == '__main__':
+    llvm_flavors = (sys.argv.pop(1),) if llvm else ()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args([] if llvm else None)
     with tempfile.TemporaryDirectory(prefix='scpp-bootstrap-property-collection-') as tmp:
         work = args.output or Path(tmp)
         work.mkdir(exist_ok=True)
-        for flavor in ('php','cpp','js'):
+        for flavor in llvm_flavors or ('php','cpp','js'):
             prove(work,flavor)

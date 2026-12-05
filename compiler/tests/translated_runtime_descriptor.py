@@ -3,9 +3,10 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
-from translated_preparation_recovery import TRANSLATION, ROOT, artifacts, fresh_build, function_text, invoke, measure, service, source_edit
+from translated_preparation_recovery import llvm_translation, TRANSLATION, ROOT, artifacts, fresh_build, function_text, invoke, measure, service, source_edit
 
 
 def check(work):
@@ -65,11 +66,15 @@ $descriptor = new Runtime_Descriptor($contract, {json.dumps(symbol)});
 check_descriptor($descriptor, 'scpp::string{{"abc", 3}}', "[[maybe_unused]] ::scpp::string var_s_0", {offset});
 return 8;
 ''')
-    generated = work/'generated'
-    report = fresh_build(translated, generated)
-    assert 'error' not in report, report
-    measure(generated, work/'native', builtin + source + restored)
-    translated_run = subprocess.run([work/'native/program'], capture_output=True)
+    if '--llvm' in sys.argv:
+        executable = llvm_translation(work, translated, builtin + source + restored)
+    else:
+        generated = work/'generated'
+        report = fresh_build(translated, generated)
+        assert 'error' not in report, report
+        measure(generated, work/'native', builtin + source + restored)
+        executable = work/'native/program'
+    translated_run = subprocess.run([executable], capture_output=True)
     assert translated_run.returncode == 8 and not translated_run.stderr
     bodies = translated_run.stdout
     assert bodies == builtin + source + restored

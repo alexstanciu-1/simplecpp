@@ -1,0 +1,28 @@
+{
+  "blocks": 1,
+  "phis": 2,
+  "calls": {
+    "@scpp_llvm_mark": 18,
+    "@scpp_ret_PackageQuote_int64_value_int64_value_int64_value_int64_value_66756e633a7061636b6167655f71756f7465": 1,
+    "@scpp_llvm_take_inline_record": 2,
+    "@scpp_llvm_release": 20,
+    "@scpp_llvm_copy_class_record": 5,
+    "@scpp_llvm_literal_string": 3,
+    "@scpp_llvm_copy_string": 3,
+    "@scpp_llvm_copy_inline_record": 2,
+    "@scpp_llvm_stage_inline_record": 2,
+    "@scpp_fn_PackageDesk_value_string_value_PackageQuote_value_66756e633a726573657276655f7061636b616765": 1,
+    "@scpp_llvm_literal_int": 6,
+    "@scpp_ret_PackageInvoice_PackageDesk_value_string_value_66756e633a696e766f6963655f66726f6d5f626f6f6b696e67": 1,
+    "@scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765": 1,
+    "@scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765_field_6578706563746564": 1,
+    "@scpp_llvm_store_int64": 2,
+    "@scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765_field_7265706c6163656d656e74": 1,
+    "@scpp_fn_PackageInvoice_value_InvoiceQuantityChange_value_66756e633a6170706c795f7175616e746974795f6368616e6765": 1,
+    "@scpp_record_636c6173733a5061636b616765496e766f696365_field_6974656d73": 1,
+    "@scpp_llvm_get_vector_inline_record": 1,
+    "@scpp_record_636c6173733a5061636b616765496e766f6963654974656d_field_756e69745072696365": 1,
+    "@scpp_record_636c6173733a5061636b616765496e766f6963654974656d_field_7175616e74697479": 1,
+    "@scpp_fn_PackageDesk_value_string_value_66756e633a63616e63656c5f7061636b616765": 1
+  }
+}

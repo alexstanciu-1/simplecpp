@@ -3,7 +3,12 @@ import argparse
 from pathlib import Path
 import tempfile
 
-from collection_goal_native import revisions
+import sys
+
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from interfaces_native import forms
 
 
@@ -70,6 +75,8 @@ def prove(work, flavor):
         ('main',main.replace('new Derived()', 'null'),'Argument must belong'),('main',dispatch,b'2434'),
         ('main','echo intersectionRead(new FieldExpr());'+dispatch,b'42434'),
     ])
+    if '--llvm' in sys.argv:
+        return
     files = list((work/(flavor+'-out')/'units').iterdir())
     emitted = '\n'.join(p.read_text() for p in files)
     for arms in ('FieldExpr|NameExpr','LiteralExpr|NameExpr'):

@@ -1,10 +1,15 @@
 """Inherited interface dispatch, original diamond identity, and incremental contract recovery."""
 from source_suffix import source_suffix
 import argparse
+import sys
 from pathlib import Path
 import tempfile
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from interfaces_native import forms
 
 
@@ -25,7 +30,8 @@ def prove(work, flavor):
     api += s['function']('asRoot','Root',[('x','Both')],'return '+s['v']+'x;')
     main = s['infer']('x','new Leaf()')+'echo rootRead(asRoot('+s['v']+'x)),childRead('+s['v']+'x);return 8;'
     idle = interface('IdleContract')+implementation('Idle',evaluate('override','3',default='2'),interfaces=('IdleContract',))
-    revisions(work,flavor,dict(root=root,left=left,right=right,both=both,leaf=leaf,api=api,main=main,idle=idle),[
+    sources = dict(root=root,left=left,right=right,both=both,leaf=leaf,api=api,main=main,idle=idle)
+    edits = [
         (None,None,b'1111'),(None,None,b'1111'),('root',interface('Root',default='2'),b'1212'),
         ('root',None,'interface'),(None,None,'interface'),('root',root,b'1111'),
         ('left',derived('Left',['Both']),'Recursive interface inheritance'),('left',left,b'1111'),
@@ -39,10 +45,22 @@ def prove(work, flavor):
         ('right',interface('Right',default='7'),'Ambiguous inherited interface method'),
         ('both',derived('Both',['Left','Right'],signature('8')),b'1118'),
         ('right',right,b'1118'),('both',both,b'1111'),
-    ],unaffected_source='idle.'+source_suffix(flavor))
+    ]
+    if llvm:
+        # All 21 revisions took 3.05–3.06 seconds per flavor in isolation. Keep the diamond edits in the default suite.
+        full = sys.argv[2].endswith('-full')
+        selected = edits if full else [edits[i] for i in (0, 1, 2, 3, 5, 8, 9, 12, 13, 14, 15, 16)]
+        revisions(work, flavor, sources, selected, unaffected_source='idle.'+source_suffix(flavor),
+                  restart_before=(5, 12, 18) if full else (4, 7), rebuilt={1: []})
+        return
+    revisions(work, flavor, sources, edits, unaffected_source='idle.'+source_suffix(flavor))
 
 
 if __name__ == '__main__':
+    if llvm:
+        with tempfile.TemporaryDirectory() as work:
+            prove(Path(work), sys.argv[2].split('-')[0])
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()

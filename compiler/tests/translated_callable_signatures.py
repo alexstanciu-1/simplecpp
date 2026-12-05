@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from translated_preparation_recovery import ROOT, fresh_build, measure
@@ -35,7 +36,17 @@ def verify(work):
             main.append(f'$sig->input($type_{key}, {json.dumps(mode)});')
         main.append('record($cache, $sig, $live);')
     main.extend(['check_lifetime($cache);', 'return 8;'])
-    (app/'main.phs').write_text('\n'.join(main))
+    entry = '\n'.join(main)
+    if '--llvm' in sys.argv:
+        from llvm_writable_revisions import revisions
+        sources = {name: (app / f'{name}.phs').read_text() for name in ('index', 'verify')}
+        expected = ''.join(f'{group}\n' for group in GROUPS).encode()
+        sources['main'] = entry
+        edits = [(None, None, expected), ('main', entry.replace('return 8;', 'echo "verified";return 8;'),
+                                            expected + b'verified'), (None, None, expected + b'verified')]
+        revisions(work, 'php', sources, edits, restart_before=(1,), rebuilt={1: ['main'], 2: []})
+        return
+    (app/'main.phs').write_text(entry)
     generated = work/'generated'
     result = fresh_build(app, generated)
     assert 'error' not in result, result

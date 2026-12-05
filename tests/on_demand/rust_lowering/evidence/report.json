@@ -1,0 +1,87 @@
+{
+  "rustc": "rustc 1.80.1 (3f5fd8dd4 2024-08-06)\nbinary: rustc\ncommit-hash: 3f5fd8dd41153bc5fdca9427e9e05be2c767ba23\ncommit-date: 2024-08-06\nhost: x86_64-unknown-linux-gnu\nrelease: 1.80.1\nLLVM version: 18.1.7\n",
+  "opt": "Ubuntu LLVM version 18.1.3\n  Optimized build.\n  Default target: x86_64-pc-linux-gnu\n  Host CPU: znver3\n",
+  "flags": [
+    "--edition=2021",
+    "-Copt-level=2",
+    "-Ccodegen-units=1",
+    "-Clto=off",
+    "-Cpanic=unwind"
+  ],
+  "inputs": {
+    "expected.txt": "5fac1ea21b35278d7e85e3ce014a1b22d64f7df36832485713e8a8f5a0e0b420",
+    "allocations.rs": "23e10f264027b46ccd3a0eba50382a9891faac44026004c7b2e98970761bc10e",
+    "caller.rs": "535bae6f253709077b16dcd25fce3e1b0433dff1725befb09bd77d8d0b285845",
+    "invalid_borrow.rs": "2edf1e291b284285413fdf5f9b5360c18f7dd04d2a022ae6a7f4309f41bedefa",
+    "opaque.rs": "3c2763d3e5b1c09638f5002de9edaaf7df5ba1794ea9223b0be59300da4723ca",
+    "provider.rs": "abb58bbc6077c67fa32034d3f8dbe4ed85a2f9ceef0234e47b56295daae8e63d"
+  },
+  "runs": [
+    "unity.before",
+    "caller.before",
+    "layout.before",
+    "imported.before",
+    "unity.after",
+    "caller.after",
+    "layout.after",
+    "imported.after"
+  ],
+  "reuse": {
+    "before": {
+      "symbols.o": "4cb9b4a63596198d8a964b8f62d35166f65acfc6e7c3a78a018871b626fdfa09",
+      "caller.caller.7e924a1765d9f1c3-cgu.0.rcgu.o": "608c612665fc6ee9cae88360132c6cb9d61449f4f88396cc7dc8fd34d14596b8",
+      "caller.eexinws60vvt9bqylqhn7q83x.rcgu.o": "fb817292e3824a7ebdff4145b98148b6935fd822c57473fb9d312bfae2cd2686"
+    },
+    "after": {
+      "symbols.o": "4cb9b4a63596198d8a964b8f62d35166f65acfc6e7c3a78a018871b626fdfa09",
+      "caller.caller.7e924a1765d9f1c3-cgu.0.rcgu.o": "bea20044e7a7eba46f79e7501b7ab187606cb2b1227858c029c52af0333112ff",
+      "caller.eexinws60vvt9bqylqhn7q83x.rcgu.o": "fb817292e3824a7ebdff4145b98148b6935fd822c57473fb9d312bfae2cd2686"
+    }
+  },
+  "allocations": [
+    "clone invalid 0",
+    "clone stale 1",
+    "clone success 1",
+    "borrow invalid 0",
+    "borrow stale 0",
+    "borrow success 0"
+  ],
+  "body_edit": {
+    "external": {
+      "initial": {
+        "ir": "define dso_local noundef i64 @dynamic_path(i64 noundef %x, i64 noundef %replacement) unnamed_addr #1 {\nstart:\n  %row = alloca [8 x i8], align 8\n  %_6 = alloca [24 x i8], align 8\n  %c = alloca [24 x i8], align 8\n  %0 = tail call { i64, i64 } @pair_step(i64 noundef %x, i64 noundef %replacement)\n  %p.0 = extractvalue { i64, i64 } %0, 0\n  %p.1 = extractvalue { i64, i64 } %0, 1\n  call void @llvm.lifetime.start.p0(i64 24, ptr nonnull %_6)\n  store i64 0, ptr %_6, align 8\n  %1 = getelementptr inbounds i8, ptr %_6, i64 8\n  store i64 %p.0, ptr %1, align 8\n  %2 = getelementptr inbounds i8, ptr %_6, i64 16\n  store i64 %p.1, ptr %2, align 8\n  call void @change_step(ptr noalias nocapture noundef nonnull sret([24 x i8]) align 8 dereferenceable(24) %c, ptr noalias nocapture noundef nonnull align 8 dereferenceable(24) %_6)\n  call void @llvm.lifetime.end.p0(i64 24, ptr nonnull %_6)\n  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %row)\n  store i64 %x, ptr %row, align 8\n  %_10 = call noundef i64 @checked_quantity(ptr noalias noundef nonnull align 8 %row, i64 noundef 1, ptr noalias nocapture noundef nonnull align 8 dereferenceable(24) %c)\n  %3 = icmp eq i64 %_10, 1\n  %4 = load i64, ptr %row, align 8\n  %_0.sroa.0.0 = select i1 %3, i64 %4, i64 -1\n  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %row)\n  ret i64 %_0.sroa.0.0\n}",
+        "object": "31d8553d5d90c25e2160654da6a006113b390fedd099f880b2f992fdc4986b5c"
+      },
+      "edit": {
+        "ir": "define dso_local noundef i64 @dynamic_path(i64 noundef %x, i64 noundef %replacement) unnamed_addr #1 {\nstart:\n  %row = alloca [8 x i8], align 8\n  %_6 = alloca [24 x i8], align 8\n  %c = alloca [24 x i8], align 8\n  %0 = tail call { i64, i64 } @pair_step(i64 noundef %x, i64 noundef %replacement)\n  %p.0 = extractvalue { i64, i64 } %0, 0\n  %p.1 = extractvalue { i64, i64 } %0, 1\n  call void @llvm.lifetime.start.p0(i64 24, ptr nonnull %_6)\n  store i64 0, ptr %_6, align 8\n  %1 = getelementptr inbounds i8, ptr %_6, i64 8\n  store i64 %p.0, ptr %1, align 8\n  %2 = getelementptr inbounds i8, ptr %_6, i64 16\n  store i64 %p.1, ptr %2, align 8\n  call void @change_step(ptr noalias nocapture noundef nonnull sret([24 x i8]) align 8 dereferenceable(24) %c, ptr noalias nocapture noundef nonnull align 8 dereferenceable(24) %_6)\n  call void @llvm.lifetime.end.p0(i64 24, ptr nonnull %_6)\n  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %row)\n  store i64 %x, ptr %row, align 8\n  %_10 = call noundef i64 @checked_quantity(ptr noalias noundef nonnull align 8 %row, i64 noundef 1, ptr noalias nocapture noundef nonnull align 8 dereferenceable(24) %c)\n  %3 = icmp eq i64 %_10, 1\n  %4 = load i64, ptr %row, align 8\n  %_0.sroa.0.0 = select i1 %3, i64 %4, i64 -1\n  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %row)\n  ret i64 %_0.sroa.0.0\n}",
+        "object": "31d8553d5d90c25e2160654da6a006113b390fedd099f880b2f992fdc4986b5c"
+      },
+      "repeat": {
+        "ir": "define dso_local noundef i64 @dynamic_path(i64 noundef %x, i64 noundef %replacement) unnamed_addr #1 {\nstart:\n  %row = alloca [8 x i8], align 8\n  %_6 = alloca [24 x i8], align 8\n  %c = alloca [24 x i8], align 8\n  %0 = tail call { i64, i64 } @pair_step(i64 noundef %x, i64 noundef %replacement)\n  %p.0 = extractvalue { i64, i64 } %0, 0\n  %p.1 = extractvalue { i64, i64 } %0, 1\n  call void @llvm.lifetime.start.p0(i64 24, ptr nonnull %_6)\n  store i64 0, ptr %_6, align 8\n  %1 = getelementptr inbounds i8, ptr %_6, i64 8\n  store i64 %p.0, ptr %1, align 8\n  %2 = getelementptr inbounds i8, ptr %_6, i64 16\n  store i64 %p.1, ptr %2, align 8\n  call void @change_step(ptr noalias nocapture noundef nonnull sret([24 x i8]) align 8 dereferenceable(24) %c, ptr noalias nocapture noundef nonnull align 8 dereferenceable(24) %_6)\n  call void @llvm.lifetime.end.p0(i64 24, ptr nonnull %_6)\n  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %row)\n  store i64 %x, ptr %row, align 8\n  %_10 = call noundef i64 @checked_quantity(ptr noalias noundef nonnull align 8 %row, i64 noundef 1, ptr noalias nocapture noundef nonnull align 8 dereferenceable(24) %c)\n  %3 = icmp eq i64 %_10, 1\n  %4 = load i64, ptr %row, align 8\n  %_0.sroa.0.0 = select i1 %3, i64 %4, i64 -1\n  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %row)\n  ret i64 %_0.sroa.0.0\n}",
+        "object": "31d8553d5d90c25e2160654da6a006113b390fedd099f880b2f992fdc4986b5c"
+      },
+      "fresh": {
+        "ir": "define dso_local noundef i64 @dynamic_path(i64 noundef %x, i64 noundef %replacement) unnamed_addr #1 {\nstart:\n  %row = alloca [8 x i8], align 8\n  %_6 = alloca [24 x i8], align 8\n  %c = alloca [24 x i8], align 8\n  %0 = tail call { i64, i64 } @pair_step(i64 noundef %x, i64 noundef %replacement)\n  %p.0 = extractvalue { i64, i64 } %0, 0\n  %p.1 = extractvalue { i64, i64 } %0, 1\n  call void @llvm.lifetime.start.p0(i64 24, ptr nonnull %_6)\n  store i64 0, ptr %_6, align 8\n  %1 = getelementptr inbounds i8, ptr %_6, i64 8\n  store i64 %p.0, ptr %1, align 8\n  %2 = getelementptr inbounds i8, ptr %_6, i64 16\n  store i64 %p.1, ptr %2, align 8\n  call void @change_step(ptr noalias nocapture noundef nonnull sret([24 x i8]) align 8 dereferenceable(24) %c, ptr noalias nocapture noundef nonnull align 8 dereferenceable(24) %_6)\n  call void @llvm.lifetime.end.p0(i64 24, ptr nonnull %_6)\n  call void @llvm.lifetime.start.p0(i64 8, ptr nonnull %row)\n  store i64 %x, ptr %row, align 8\n  %_10 = call noundef i64 @checked_quantity(ptr noalias noundef nonnull align 8 %row, i64 noundef 1, ptr noalias nocapture noundef nonnull align 8 dereferenceable(24) %c)\n  %3 = icmp eq i64 %_10, 1\n  %4 = load i64, ptr %row, align 8\n  %_0.sroa.0.0 = select i1 %3, i64 %4, i64 -1\n  call void @llvm.lifetime.end.p0(i64 8, ptr nonnull %row)\n  ret i64 %_0.sroa.0.0\n}",
+        "object": "31d8553d5d90c25e2160654da6a006113b390fedd099f880b2f992fdc4986b5c"
+      }
+    },
+    "imported": {
+      "initial": {
+        "ir": "define dso_local noundef i64 @dynamic_path(i64 noundef %x, i64 noundef %replacement) unnamed_addr #6 {\nbb3.i:\n  %_8.i = icmp slt i64 %replacement, 1\n  %spec.select = select i1 %_8.i, i64 -1, i64 %replacement\n  ret i64 %spec.select\n}",
+        "object": "b10507f3cd9ec0443c59aadc1dd4cc066e935a267871453bb6e8af92be5bb22c"
+      },
+      "edit": {
+        "ir": "define dso_local noundef i64 @dynamic_path(i64 noundef %x, i64 noundef %replacement) unnamed_addr #6 {\nbb3.i:\n  %_8.i = icmp slt i64 %replacement, 9\n  %spec.select = select i1 %_8.i, i64 -1, i64 %replacement\n  ret i64 %spec.select\n}",
+        "object": "64b3a59156b313bad1db98bde71dde62d5eda9188ffc1e2478e78d72bb45c3c8"
+      },
+      "repeat": {
+        "ir": "define dso_local noundef i64 @dynamic_path(i64 noundef %x, i64 noundef %replacement) unnamed_addr #6 {\nbb3.i:\n  %_8.i = icmp slt i64 %replacement, 9\n  %spec.select = select i1 %_8.i, i64 -1, i64 %replacement\n  ret i64 %spec.select\n}",
+        "object": "64b3a59156b313bad1db98bde71dde62d5eda9188ffc1e2478e78d72bb45c3c8"
+      },
+      "fresh": {
+        "ir": "define dso_local noundef i64 @dynamic_path(i64 noundef %x, i64 noundef %replacement) unnamed_addr #6 {\nbb3.i:\n  %_8.i = icmp slt i64 %replacement, 9\n  %spec.select = select i1 %_8.i, i64 -1, i64 %replacement\n  ret i64 %spec.select\n}",
+        "object": "64b3a59156b313bad1db98bde71dde62d5eda9188ffc1e2478e78d72bb45c3c8"
+      }
+    }
+  }
+}

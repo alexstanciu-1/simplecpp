@@ -1,10 +1,15 @@
 """Directional shared-value slots through class/interface views and resident/fresh recovery."""
 import argparse
+import sys
 import tempfile
 from pathlib import Path
 
 from application_vectors_native import measure
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from interfaces_native import forms
 
 
@@ -81,11 +86,24 @@ def prove(work, flavor):
         ('other', interface.replace('Factory', 'DogFactory').replace('Animal', 'Leaf'), 'match exactly'),
         ('other', interface.replace('Factory', 'DogFactory').replace('Animal', 'Dog'), normal),
     ]
+    if llvm:
+        # The full 27-revision sequence took 3.27–3.34 s per flavor in isolation on dev002.
+        # Keep variance, ordinary-to-interface dispatch and failed repair in the default subset.
+        full = sys.argv[2].endswith('-full')
+        selected = changes if full else [changes[i] for i in (0, 1, 2, 3, 5, 6, 13, 14, 15, 16, 17, 18, 19, 20)]
+        selected.append((None, None, normal))
+        revisions(work, flavor, sources, selected, restart_before=(5, 15, 20) if full else (4, 7, 13),
+                  rebuilt={1: [], len(selected)-1: []})
+        return
     revisions(work, flavor, sources, changes)
     measure(work / f'{flavor}-fresh-{len(changes)-1}', work / f'{flavor}-fresh-native', normal)
 
 
 if __name__ == '__main__':
+    if llvm:
+        with tempfile.TemporaryDirectory() as work:
+            prove(Path(work), sys.argv[2].split('-')[0])
+        sys.exit(0)
     parser = argparse.ArgumentParser()
     parser.add_argument('--work', type=Path)
     args = parser.parse_args()

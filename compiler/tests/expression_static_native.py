@@ -1,9 +1,13 @@
 """Declared-type static selection, qualifier lifetime and incremental/fresh equivalence."""
 import argparse
+import sys
 import tempfile
 from pathlib import Path
 
-from collection_goal_native import guard, revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 from protected_static_native import sources
 
 
@@ -110,7 +114,7 @@ def donor_declared_qualifier(work, flavor):
 
 
 
-def data_members(work, flavor):
+def data_members(work, flavor, quick=False):
     work.mkdir(exist_ok=True)
     _, (s, klass, _, _, sep) = sources(flavor)
     v, access = s['v'], s['access']
@@ -145,6 +149,11 @@ def data_members(work, flavor):
     # Each P is one factory call. Its last owner must be gone before rhs checks the weak observer.
     updates = s['infer']('box','new Box()') + empty + f'{target}+=rhs({v}box);++{target};{target}--;--{local}{name};'
     updates += f'for ({s["infer"]("i","0")}{v}i<1;{target}++) {{{v}i++;}} echo Base{sep}{name},Other{sep}{name};return 8;'
+    # The full revisions and four failing executables take over four seconds in isolation.
+    if quick:
+        revisions(work, flavor, src, [(None, None, b'PRP5P2551'), ('main', updates, b'PRPPP61'),
+                                      ('child', klass('Child', '', 'Other'), b'PRPPP16')])
+        return
     revisions(work, flavor, src, [
         (None, None, b'PRP5P2551'), (None, None, b'PRP5P2551'),
         ('child', klass('Child', '', 'Other'), b'PRP5P4515'),
@@ -178,18 +187,31 @@ def data_members(work, flavor):
     retry = f'if ({retry_flag}==5) {{return 7+Base{sep}{name};}}{retry_flag}=5;'
     defs = src['base']+src['other']+child+box
     rhs_marker = s['function']('unexpected', 'int', [], 'echo "rhs";return 9;')
-    guard(work, flavor, 'write-qualifier-failure', defs+rhs_marker+retry+absent+fail_target+'=unexpected();return 8;',
-          'ownership_empty_access', retry_entry=True)
-    guard(work, flavor, 'compound-qualifier-failure', defs+rhs_marker+retry+absent+fail_target+'+=unexpected();return 8;',
-          'ownership_empty_access', retry_entry=True)
-    guard(work, flavor, 'compound-divide-failure', defs+retry+empty+f'{local}{name}/=0;return 8;',
-          'division_by_zero', retry_entry=True)
     fail_rhs = s['function']('failRhs', 'int', [], absent+'return '+fail_target+';')
-    guard(work, flavor, 'write-rhs-failure', defs+fail_rhs+retry+empty+f'{local}{name}=failRhs();return 8;',
-          'ownership_empty_access', retry_entry=True)
+    for label, functions, setup, operation, error in [
+        ('write-qualifier-failure', rhs_marker, absent, fail_target+'=unexpected();', 'ownership_empty_access'),
+        ('compound-qualifier-failure', rhs_marker, absent, fail_target+'+=unexpected();', 'ownership_empty_access'),
+        ('compound-divide-failure', '', empty, f'{local}{name}/=0;', 'division_by_zero'),
+        ('write-rhs-failure', fail_rhs, empty, f'{local}{name}=failRhs();', 'ownership_empty_access'),
+    ]:
+        if '--llvm' in sys.argv:
+            probe = defs+functions+setup+f'try {{{operation}}} finally {{echo Base{sep}{name};}} return 8;'
+            guard(work, flavor, label, probe, error, expected_stdout=b'1')
+        else:
+            guard(work, flavor, label, defs+functions+retry+setup+operation+'return 8;', error, retry_entry=True)
 
 
 if __name__ == '__main__':
+    if '--llvm' in sys.argv:
+        with tempfile.TemporaryDirectory(prefix='scpp-llvm-expression-static-') as tmp:
+            mode, flavor = sys.argv[2].split('-')
+            if mode in ('data', 'data_full'):
+                data_members(Path(tmp), flavor, quick=(mode == 'data'))
+            else:
+                # Full call and qualifier-failure checks took just over three seconds in isolation.
+                prove(Path(tmp), flavor, quick=(mode == 'calls'))
+                donor_declared_qualifier(Path(tmp) / 'donor', flavor)
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--quick', action='store_true')

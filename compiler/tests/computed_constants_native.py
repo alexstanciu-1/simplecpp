@@ -1,8 +1,13 @@
 """Compare resident and fresh compilation across transitive constant edits and cycles."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import sys
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work):
@@ -29,7 +34,7 @@ def prove(work):
         ('units', base.replace('OTHER = 2', 'OTHER = 3'), b'24'),
         ('units', base.replace('const int OTHER = 2;', ''), 'Unknown namespace integer constant'),
         ('units', base, b'16'),
-    ])
+    ], **({'restart_before': (6, 8), 'rebuilt': {1: [], 2: ['main'], 6: ['main'], 7: [], 8: ['main']}} if llvm else {}))
 
 
 if __name__ == '__main__':

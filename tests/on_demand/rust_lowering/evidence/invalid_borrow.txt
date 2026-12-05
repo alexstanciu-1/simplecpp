@@ -1,0 +1,13 @@
+error[E0502]: cannot borrow `*owner` as mutable because it is also borrowed as immutable
+ --> invalid_borrow.rs:6:17
+  |
+5 |     let selected = owner.as_ref().unwrap();
+  |                    ----- immutable borrow occurs here
+6 |     let extra = replace_owner(owner, false).unwrap();
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+7 |     selected.0 + extra
+  |     -------- immutable borrow later used here
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0502`.

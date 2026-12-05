@@ -174,11 +174,7 @@ final class Cpp_Emitter
 	{
 		/** @var membership_type $type */
 		$type = $value->execution_type();
-		$literal = $value->left instanceof ast_integer_expression || $value->left instanceof ast_float_expression
-			|| $value->left instanceof ast_keyword_expression;
-		$local_pair = $value->left instanceof ast_name_expression && $value->left->local_binding() !== null
-			&& $value->right instanceof ast_name_expression && $value->right->local_binding() !== null;
-		$capture = !$key_captured && !$literal && !$local_pair;
+		$capture = !$key_captured && $value->stages_membership_key();
 		$key = $capture ? 'membership_key' : $left;
 		$test = $type->lower_cpp_membership($value->left, $key, $right, $required_headers);
 		if ($value->operator === binary_operator::key_not_in) $test = '!(' . $test . ')';
@@ -3750,12 +3746,7 @@ CPP;
 		}
 		if ($declaration instanceof php_source_path) {
 			$this->uses_source_path = true;
-			$path = $value->source()->path;
-			$root = $this->headers?->source_root;
-			if (str_starts_with($path, '/')) {
-				$path = $root ? Program_Loader::displacement($root, $path) : basename($path);
-			}
-			if ($declaration === php_source_path::directory) $path = dirname($path);
+			$path = $declaration->relative_path($value->source()->path, $this->headers?->source_root);
 			return '::scpp::php::source_path(SCPP_SOURCE_ROOT_FROM_EXE "/" ' . Cpp_String_Literals::bytes($path) . ')';
 		}
 		if ($declaration instanceof runtime_integer_constant) {
@@ -3968,19 +3959,10 @@ CPP;
 		if (!$runtime && $value instanceof ast_call_expression && $value->expression_qualified()) {
 			$name = $this->qualified_operand($value->receiver, $name, $steps, $global_references, $declarations, $required_headers);
 		}
-		if ($callback && $value->qualifier === call_qualifier::stored_value) {
+		if ($callback && self::snapshot_callable($value, $function)) {
 			$selected = 'selected_callable_' . $call_position;
 			$steps[] = 'const auto ' . $selected . ' = ' . $name . ';';
 			$name = $selected;
-		} elseif ($callback && $value->callable_binding()->type_def() instanceof owned_callable_type) {
-			foreach ($operands as $index => $argument) {
-				if ($argument instanceof ast_name_expression || self::inert_literal_argument($argument, $parameters[$index] ?? $pack->write_type(), $value->conversion($index))) continue;
-				// An argument can replace the slot through a closure that borrows it.
-				$selected = 'selected_callable_' . $call_position;
-				$steps[] = 'const auto ' . $selected . ' = ' . $name . ';';
-				$name = $selected;
-				break;
-			}
 		}
 		if ($runtime && $function->free_receiver && $value->receiver?->member_borrow !== null) {
 			$place = $this->retained_place($operands[0], $global_references, $declarations, $required_headers, $steps, owner_name: 'receiver_owner' . $suffix);
@@ -4696,7 +4678,7 @@ CPP;
 	}
 
 	/** Standalone inspection uses the same publication plan, embedding each generated header once. @param string[] $files */
-	private static function inline_headers(string $text, array $files /** array<string,string> */): string
+	public static function inline_headers(string $text, array $files /** array<string,string> */): string
 	{
 		$seen = [];
 		$expand = static function (string $body) use (&$expand, &$seen, $files): string {
@@ -4770,11 +4752,6 @@ CPP;
 	{
 		if ($function->has_receiver() && $function->parent instanceof ast_enum_declaration) $visit($function->parent->type_definition());
 		$type = $function->return_type_def();
-		if ($type instanceof generator_type_definition) {
-			foreach ([$type->iteration_value_type(), $type->iteration_key_type()] as $output) {
-				if ($output instanceof record_handle_definition || $output instanceof record_type_definition || $output instanceof enum_type_definition) $visit($output);
-			}
-		}
 		self::visit_signature_type_dependencies($type, $visit);
 		foreach ($function->parameters as $parameter) {
 			self::visit_signature_type_dependencies($parameter->type_def(), $visit);
@@ -4784,6 +4761,12 @@ CPP;
 	/** Visit concrete and nominal dependencies at their position in the signature. @param \Closure(type_definition):void $visit */
 	private static function visit_signature_type_dependencies(type_definition $type, \Closure $visit): void
 	{
+		if ($type instanceof generator_type_definition) {
+			self::visit_signature_type_dependencies($type->iteration_value_type(), $visit);
+			$key = $type->iteration_key_type();
+			if ($key !== null) self::visit_signature_type_dependencies($key, $visit);
+			return;
+		}
 		if ($type instanceof class_union_type_definition) {
 			$visit($type->base);
 			return;
@@ -4825,8 +4808,24 @@ CPP;
 		return $value instanceof ast_integer_expression || $value instanceof ast_float_expression || $value instanceof ast_keyword_expression;
 	}
 
+	/** Select an owned callback before any argument that can replace its storage. */
+	public static function snapshot_callable(ast_call_expression $call, callback_type_definition $signature): bool
+	{
+		if ($call->qualifier === call_qualifier::stored_value) return true;
+		if (!$call->callable_binding()?->type_def() instanceof owned_callable_type) return false;
+		foreach ($call->arguments as $position => $argument) {
+			if ($argument instanceof ast_name_expression) continue;
+			$slot = $call->named->slots[$position] ?? $position;
+			$tail = $signature->variadic_slot;
+			$type = $tail !== null && !($call->unpacked ?? false) && $position >= $tail
+				? $signature->inputs[$tail]->write_type() : $signature->inputs[$slot];
+			if (!self::inert_literal_argument($argument, $type, $call->conversion($position))) return true;
+		}
+		return false;
+	}
+
 	/** Literal initialization cannot observe a sibling when the prepared scalar conversion cannot fail. */
-	private static function inert_literal_argument(ast_expression $argument, type_definition $type, int $conversion): bool
+	public static function inert_literal_argument(ast_expression $argument, type_definition $type, int $conversion): bool
 	{
 		// An owning conversion can allocate, and a lambda can snapshot a sibling's mutable storage.
 		if ($type instanceof owned_callable_type) return false;

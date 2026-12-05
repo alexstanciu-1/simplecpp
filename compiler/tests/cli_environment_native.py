@@ -11,6 +11,7 @@ from app_namespace_native import service, invoke
 
 root = Path(__file__).resolve().parents[2]
 clang = sys.argv[1]
+llvm = sys.argv[2:3] == ["--llvm"]
 public = root / 'runtime/generated/public'
 
 
@@ -21,6 +22,12 @@ def project(work, source, *, general=False, helper=None, flavor="php"):
     (app/f'main.{source_suffix(flavor)}').write_text(source)
     if helper:
         (app/'helper.phs').write_text(helper)
+    if llvm:
+        php, facts, archive = sys.argv[3:]
+        result = subprocess.run([sys.executable, root/'compiler/tools/llvm/native_build.py', out, work/'native',
+                                 archive, '--project', app, '--facts', facts, '--php', php, '--clang', clang],
+                                capture_output=True, text=True)
+        return (json.loads(result.stdout) if result.returncode == 0 else {'error': result.stderr}), out
     proc = service(app, out)
     try:
         response = invoke(proc)
@@ -33,6 +40,8 @@ def project(work, source, *, general=False, helper=None, flavor="php"):
 def build(work, source, **kwargs):
     response, out = project(work, source, **kwargs)
     assert 'error' not in response, response
+    if llvm:
+        return Path(response['executable'])
     bundle = json.loads((out/'manifest.json').read_text())
     exe = work/'program'
     assert all('libscpp_process' not in path for path in bundle['link_inputs'])
@@ -78,7 +87,8 @@ return 0;
         assert 'Unknown' in response.get('error',''), response
     probe = build(work/'count', 'return cli_argc();')
     assert subprocess.run([probe,'a']).returncode == 2
-    unit, = (work/'count/out/units').glob('*.cpp')
-    deps = subprocess.check_output([clang,'-std=c++23','-stdlib=libc++','-I',public,'-M',unit], text=True)
-    assert '/cli/argument_count.hpp' in deps
-    assert all(h not in deps for h in ['/vectors.hpp','/mixed.hpp','/carriers.hpp','/process/']), deps
+    if not llvm:
+        unit, = (work/'count/out/units').glob('*.cpp')
+        deps = subprocess.check_output([clang,'-std=c++23','-stdlib=libc++','-I',public,'-M',unit], text=True)
+        assert '/cli/argument_count.hpp' in deps
+        assert all(h not in deps for h in ['/vectors.hpp','/mixed.hpp','/carriers.hpp','/process/']), deps

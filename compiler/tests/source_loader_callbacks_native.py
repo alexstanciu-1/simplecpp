@@ -6,7 +6,13 @@ import tempfile
 
 from app_namespace_native import artifacts
 from classes_native import fixture
-from collection_goal_native import revisions
+import sys
+
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work, flavor):
@@ -53,22 +59,25 @@ def prove(work, flavor):
         ('memory', None, 'Callback requires a source free function or static method'),
         ('memory', memory, b'disk-updated:memory'),
     ], unaffected_source=f'main.{source_suffix(flavor)}', unaffected_revisions={2})
+    if llvm:
+        return
     generated = b'\n'.join(artifacts(work / f'{flavor}-out').values())
     assert b'(*var_load_' in generated and b'&loadDisk_' in generated and b'&loadSnapshot_' in generated
     assert b'std::function' not in generated and b'#include <functional>' not in generated
 
 
-def main():
+def main(llvm_flavors=()):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
     parser.add_argument("--quick", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args([] if llvm else None)
     with tempfile.TemporaryDirectory(prefix='scpp-source-loader-callbacks-') as temporary:
         root = (args.output or Path(temporary)).resolve()
         root.mkdir(parents=True, exist_ok=True)
-        for flavor in (('php',) if args.quick else ('php', 'cpp', 'js')):
+        for flavor in llvm_flavors or (('php',) if args.quick else ('php', 'cpp', 'js')):
             prove(root / flavor, flavor)
 
 
 if __name__ == '__main__':
-    main()
+    llvm_flavors = (sys.argv.pop(1),) if llvm else ()
+    main(llvm_flavors)

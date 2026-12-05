@@ -3,7 +3,11 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+llvm = "--llvm" in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 
 INDEX = """
@@ -40,7 +44,7 @@ return 8;
 """
 
 if __name__ == "__main__":
-    case = sys.argv[1]
+    case = sys.argv[2] if llvm else sys.argv[1]
     with TemporaryDirectory(prefix="scpp-vector-coalesce-") as directory:
         work = Path(directory)
         if case == "replace":

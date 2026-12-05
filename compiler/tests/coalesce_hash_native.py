@@ -1,8 +1,13 @@
 """Conditional PHP hash insertion uses a saved key and the current local hash."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+llvm = "--llvm" in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 MAIN = """

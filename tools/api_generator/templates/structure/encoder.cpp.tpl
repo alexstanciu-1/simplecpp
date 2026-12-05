@@ -31,17 +31,20 @@ public:
 @declarations@
     // Shared subobjects can recur on separate branches. Only an active ancestor is a cycle.
     void owned(const void* value, visit emit) {
-        if (!value) { write_null(); return; }
+        owned(value, value, emit);
+    }
+    void owned(const void* identity, const void* context, visit emit) {
+        if (!identity) { write_null(); return; }
         for (auto p = active; p; p = p->parent)
-            if (p->identity == value) { recursion(); return; }
-        frame current{value, active};
+            if (p->identity == identity) { recursion(); return; }
+        frame current{identity, active};
         struct restore {
             const frame*& slot;
             const frame* previous;
             ~restore() { slot = previous; }
         } guard{active, active};
         active = &current;
-        emit(value, *this);
+        emit(context, *this);
     }
 protected:
     Encoder() = default;

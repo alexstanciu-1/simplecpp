@@ -2,6 +2,7 @@
 from source_suffix import source_suffix
 import json
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from app_namespace_native import artifacts, invoke, service
@@ -52,12 +53,26 @@ def prove(work, flavor, libraries, *, quick=False):
     expected=b'HKHFRowned\0value'
     app,out=work/flavor,work/(flavor+'-out');sources = {'box':box,'api':api,'main':main,'idle':fn('idle','int',[],'return 1;')}
     if quick:
-        from collection_goal_native import revisions
-        revisions(work, flavor, sources, [
+        if '--llvm' in sys.argv:
+            from llvm_writable_revisions import revisions
+        else:
+            from collection_goal_native import revisions
+        edits = [
             (None, None, expected),
             ('api', fn('query','int',[('h','hash<int,string>'),('key','string')],'return 7;')+api[api.index('}')+1:], 'carrier'),
             ('api', api.replace(f'hash_find({v}h,{v}key)',f'hash_find({v}h,"missing")',1), expected.replace(b'HF',b'HM')),
-        ])
+        ]
+        if '--llvm' in sys.argv:
+            edits.extend([
+                ('main', 'emptyFailure();return 8;', (1, b'', b'ownership_empty_access\n')),
+                ('main', 'keyFailure();return 8;', (1, b'HB', b'division_by_zero\n')),
+                ('main', 'readFailure();return 8;', (1, b'H', b'hash_missing_key\n')),
+                ('main', main, expected.replace(b'HF', b'HM')),
+                (None, None, expected.replace(b'HF', b'HM')),
+            ])
+            revisions(work, flavor, sources, edits, rebuilt={3: ['main'], 4: ['main'], 5: ['main'], 6: ['main'], 7: []})
+        else:
+            revisions(work, flavor, sources, edits)
         return
     write_app(app, flavor, sources)
     # A valid changed signature forces the existing caller's isset to be checked again.
@@ -121,6 +136,9 @@ def prove(work, flavor, libraries, *, quick=False):
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-hash-find-') as temporary:
         work=Path(temporary)
+        if '--llvm' in sys.argv:
+            prove(work, sys.argv[2], {}, quick=True)
+            sys.exit(0)
         import argparse
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--quick', action='store_true')

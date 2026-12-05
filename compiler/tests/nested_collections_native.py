@@ -3,6 +3,8 @@ import argparse
 import json
 import os
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 from classes_native import fixture
 from collection_goal_native import revisions
@@ -77,6 +79,25 @@ def sanitize(output, destination, expected, static_abi=False):
 
 
 def main():
+    if '--llvm' in sys.argv:
+        from llvm_writable_revisions import revisions as llvm_revisions
+        flavor = sys.argv[2]
+        src = sources(flavor)
+        expected = b'7:9:7:1;1' * 8
+        changed = src['api'].replace('=7;', '=6;')
+        assert changed != src['api']
+        with tempfile.TemporaryDirectory() as work:
+            llvm_revisions(Path(work), flavor, src, [(None, None, expected), (None, None, expected),
+                ('api', changed, (b'6:9:6:1;1' + b'7:9:7:1;1') * 4), ('api', src['api'], expected),
+                ('point', src['point'].replace('=7', '=8'), (b'7:9:7:1;1' + b'8:9:8:1;1') * 4),
+                ('point', None, None), (None, None, None), ('point', src['point'], expected),
+                ('point', src['point'].replace('int', 'string'), None), ('point', src['point'], expected),
+                ('bad', fixture(flavor)['record']('Recursive', fixture(flavor)['field'](
+                    'children', 'vector<hash<vector<Recursive>,string>>')), None), ('bad', None, expected),
+                ('api', src['api'].replace('vector<vector<vector<Point>>>', 'vector<vector<Point>>'), None),
+                ('api', src['api'], expected)],
+                rebuilt={1: [], 2: ['api'], 3: ['api']})
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--sanitize', action='store_true')

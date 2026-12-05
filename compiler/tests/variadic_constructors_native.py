@@ -1,8 +1,12 @@
 """Variadic construction preserves ordered operands, private packs and default construction."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+if "--llvm" in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 base = '''

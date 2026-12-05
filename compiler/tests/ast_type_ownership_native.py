@@ -3,8 +3,13 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 COMPILER = Path(__file__).resolve().parents[1]
 OLD = '/* παλιά */\n$slot hash<int, vector<string>> = []; return 8;'
@@ -250,4 +255,8 @@ if __name__ == '__main__':
         'main': ENTRY,
     }
     with tempfile.TemporaryDirectory(prefix='scpp-type-reference-ownership-') as directory:
-        revisions(Path(directory), 'php', files, [(None, None, b'type reference ownership')])
+        expected = b'type reference ownership'
+        edits = [(None, None, expected)]
+        if llvm:
+            edits.extend([(None, None, expected), ('main', ENTRY.replace('type reference ownership', 'updated type reference ownership'), b'updated ' + expected)])
+        revisions(Path(directory), 'php', files, edits, **({'restart_before': (2,), 'rebuilt': {1: [], 2: ['main']}} if llvm else {}))

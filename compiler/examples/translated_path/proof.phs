@@ -218,4 +218,13 @@ try {
 assert_translation($compiler->compile($definition, $fixed) === $restored && $compiler->declaration() !== $before_removal,
 	"Same-byte restoration reused the withdrawn declaration");
 save_generated("restored.cpp", $restored);
+assert_translation(host_cpp_binary64(host_parse_decimal("1.5")) === "0x1.8000000000000p0", "decimal round trip");
+assert_translation(host_decimal_literal("-0.0") === "-0x0.0000000000000p-1022", "negative zero");
+$range_message string = "";
+try {
+	host_parse_decimal("1e9999");
+} catch (Exception $range_failure) {
+	$range_message = $range_failure->get_message();
+}
+assert_translation($range_message === "Floating literal is outside float64 finite range", "decimal overflow");
 return 0;

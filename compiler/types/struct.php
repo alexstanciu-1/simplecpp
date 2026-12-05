@@ -640,17 +640,10 @@ final class record_type_definition extends type_definition implements dependency
 		return true;
 	}
 
-	/** Snapshot a field value before overwriting storage that might own its containing allocation. */
 	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		$value = parent::lower_scalar_conversion($conversion, $value, $syntax, $source_type);
-		if ($syntax instanceof ast_field_expression && ($syntax->parent instanceof ast_field_assignment
-			|| $syntax->parent instanceof ast_assignment_statement || $syntax->parent instanceof ast_condition_assignment)) {
-			for ($field = $syntax; $field instanceof ast_field_expression; $field = $field->receiver) {
-				if ($field->receiver->type_def() instanceof shared_record_type_definition) return $this->cpp_type() . '(' . $value . ')';
-			}
-		}
-		return $value;
+		return self::needs_assignment_snapshot($syntax) ? $this->cpp_type() . '(' . $value . ')' : $value;
 	}
 
 	/** Emission demand belongs to live source watches, including standalone preparation. */
@@ -677,6 +670,17 @@ final class record_type_definition extends type_definition implements dependency
 	}
 
 	/** STATIC METHODS */
+	/** Snapshot a field value before overwriting storage that might own its containing allocation. */
+	public static function needs_assignment_snapshot(?ast_expression $syntax): bool
+	{
+		if (!$syntax instanceof ast_field_expression || !($syntax->parent instanceof ast_field_assignment
+			|| $syntax->parent instanceof ast_assignment_statement || $syntax->parent instanceof ast_condition_assignment)) return false;
+		for ($field = $syntax; $field instanceof ast_field_expression; $field = $field->receiver) {
+			if ($field->receiver->type_def() instanceof shared_record_type_definition) return true;
+		}
+		return false;
+	}
+
 	/** Prepare each nested layout dependency in storage order, with the caller's active cycle path. @param bool[] $active */
 	private static function prepare_collection_records(application_collection_type $type, scope $symbols,
 		array &$active /** array<string,bool> */, ?preparation_work $work): void

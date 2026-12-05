@@ -4,7 +4,11 @@ import argparse
 import tempfile
 from pathlib import Path
 
-from collection_goal_native import revisions
+import sys
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from protected_static_native import sources
 
 

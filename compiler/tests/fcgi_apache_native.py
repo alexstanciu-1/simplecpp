@@ -11,7 +11,7 @@ import time
 from app_namespace_native import invoke, service
 
 root = Path(__file__).resolve().parents[2]
-clang, apache, module_dir = sys.argv[1:]
+clang, apache, module_dir, *llvm = sys.argv[1:]
 with tempfile.TemporaryDirectory(prefix='scpp-fcgi-') as directory:
     work = Path(directory)
     app, out = work/'app', work/'out'
@@ -32,8 +32,13 @@ with tempfile.TemporaryDirectory(prefix='scpp-fcgi-') as directory:
         result = invoke(proc)
         assert 'error' not in result, result
         bundle = json.loads((out/'manifest.json').read_text())
-        subprocess.run([clang, '-std=c++23', '-stdlib=libc++', '-I', root/'runtime/generated/public',
-                        *(out/u for u in bundle['translation_units']), *bundle['link_inputs'], '-o', work/'server'], check=True)
+        sources = [out/u for u in bundle['translation_units']]
+        if llvm:
+            php, facts = llvm
+            emitted = subprocess.check_output([php, root/'compiler/main.php', 'llvm', 'project', app, facts, work/'ir'])
+            sources = list(json.loads(emitted)['modules'].values())
+        subprocess.run([clang, '-std=c++23', '-stdlib=libc++', *(['-O2'] if llvm else []), '-I', root/'runtime/generated/public',
+                        *sources, *bundle['link_inputs'], '-o', work/'server'], check=True)
     finally:
         proc.stdin.close()
         proc.wait()

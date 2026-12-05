@@ -67,8 +67,12 @@ final class Compiler_Cli
 		}
 		if ($command === 'llvm' && in_array($arguments[2], ['resident', 'watch'], true)) {
 			require_once __DIR__ . '/llvm.php';
-			try { return Llvm_Host::run($arguments[2], $arguments[3], $arguments[4], $arguments[5]); }
-			catch (\RuntimeException $error) { fwrite(STDERR, $error->getMessage() . "\n"); return 1; }
+			try {
+				return Llvm_Host::run($arguments[2], $arguments[3], $arguments[4], $arguments[5]);
+			} catch (\RuntimeException $error) {
+				fwrite(STDERR, $error->getMessage() . "\n");
+				return 1;
+			}
 		}
 		if ($command === 'llvm' && $arguments[2] === 'project') {
 			try {

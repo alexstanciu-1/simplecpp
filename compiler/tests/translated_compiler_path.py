@@ -9,7 +9,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-ADAPTER, PHP, CXX, LINKER, FILESYSTEM, RUNTIME = sys.argv[1:]
+ADAPTER, PHP, CXX, LINKER, FILESYSTEM, RUNTIME, *options = sys.argv[1:]
+assert options in ([], ["--llvm"])
 FACTS = Path(RUNTIME).parent / 'native-layout/facts.json'
 EXAMPLE = ROOT / 'compiler/examples/translated_path'
 ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
@@ -50,9 +51,15 @@ with tempfile.TemporaryDirectory(prefix='scpp-translated-path-') as temporary:
     (translator / 'module.json').write_text(json.dumps({'general_api': True, 'dependencies': {
         'compiler-private-frontend': {'path': ADAPTER}, 'runtime': {'modules': ['filesystem']}}}))
     host_bundle, executable = work / 'translator-cpp', work / 'translated-compiler'
-    project(translator, host_bundle)
     numeric_links = json.loads((Path(ADAPTER)/'module.json').read_text())['artifacts']
-    build_bundle(host_bundle, [FILESYSTEM, RUNTIME, *numeric_links], executable)
+    if options:
+        report = run(sys.executable, ROOT/'compiler/tools/llvm/native_build.py', work/'ir', work/'native',
+                     FILESYSTEM, *numeric_links, RUNTIME, '--project', translator, '--facts', FACTS,
+                     '--php', PHP, '--clang', CXX, '--compile-flag=-O2', f'--link-flag=--ld-path={LINKER}')
+        executable = Path(json.loads(report.stdout)['executable'])
+    else:
+        project(translator, host_bundle)
+        build_bundle(host_bundle, [FILESYSTEM, RUNTIME, *numeric_links], executable)
 
     definition = b'function answer_2() : int {\n  return 8;\n}\n'
     updated = b'function answer_2() : int {\n  return 9;\n}\n'

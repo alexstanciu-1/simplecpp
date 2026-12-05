@@ -185,6 +185,15 @@ class ast_binary_expression extends ast_expression
 	}
 
 	/** METHODS */
+	/** Membership snapshots the needle before a receiver expression that could affect its value. */
+	public function stages_membership_key(): bool
+	{
+		if ($this->left instanceof ast_integer_expression || $this->left instanceof ast_float_expression
+			|| $this->left instanceof ast_keyword_expression) return false;
+		return !($this->left instanceof ast_name_expression && $this->left->local_binding() !== null
+			&& $this->right instanceof ast_name_expression && $this->right->local_binding() !== null);
+	}
+
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
 	public function settle_binary(type_definition $result, ?type_definition $execution = null,
 		int $left /** uint16 */ = value_conversion::identity, int $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null): void

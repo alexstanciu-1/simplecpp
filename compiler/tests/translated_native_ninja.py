@@ -12,8 +12,8 @@ from translated_native_driver import build_driver
 from translated_vector_recipe import ROOT, source_edit
 
 
-def verify(work, cxx, linker):
-    driver = build_driver(work, cxx, linker)
+def verify(work, cxx, linker, llvm=False):
+    driver = build_driver(work, cxx, linker, llvm)
     app, bundle, native = work/'app', work/'generated', work/'native objects'
     app.mkdir()
     (app/'module.json').write_text('{}')
@@ -79,4 +79,4 @@ def verify(work, cxx, linker):
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-ninja-driver-') as tmp:
-        verify(Path(tmp), *sys.argv[1:])
+        verify(Path(tmp), *sys.argv[1:3], llvm='--llvm' in sys.argv)

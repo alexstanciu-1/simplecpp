@@ -71,7 +71,7 @@ final class Dependency_Watches
 	private ?Called_Methods $called_method_cache = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(public readonly ?mt_worker_roots $mt = null)
+	public function __construct(public ?mt_worker_roots $mt = null)
 	{
 		$this->observers = new \SplObjectStorage();
 		$this->targets = new \SplObjectStorage();
@@ -79,7 +79,7 @@ final class Dependency_Watches
 	}
 
 	/** METHODS */
-	/** Persist logical symbol subscriptions, including watches on names that currently have no declaration. */
+	/** Persist logical symbol subscriptions, including watches on names that currently have no declaration. @return array<string,list<string>> */
 	public function source_dependencies(scope $scope): array
 	{
 		$result = [];
@@ -215,6 +215,7 @@ final class Dependency_Watches
 	/** Remove all subscriptions and any queued notification before rebuilding or abandoning a watcher. */
 	public function forget(dependency_watcher $watcher): void
 	{
+		if ($watcher instanceof ast_function_body) $this->mt?->forget($watcher);
 		unset($this->reference_callers[spl_object_id($watcher)], $this->callable_sites[spl_object_id($watcher)]);
 		if ($this->closure_edges !== null) unset($this->closure_edges[$watcher]);
 		$cache = $this->called_method_cache;

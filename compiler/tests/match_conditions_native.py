@@ -3,6 +3,7 @@ from source_suffix import source_suffix
 import json
 import subprocess
 import tempfile
+import sys
 from pathlib import Path
 
 from classes_native import fixture
@@ -49,12 +50,22 @@ def prove(work, flavor, libraries, *, quick=False):
     app,out=work/flavor,work/(flavor+'-out')
     sources = {'predicates':predicates,'api':api,'limits':const('LIMIT',10),'main':main,'idle':fn('idle','int',[],'return 1;')}
     if quick:
-        from collection_goal_native import revisions
-        revisions(work, flavor, sources, [
+        if '--llvm' in sys.argv:
+            from llvm_writable_revisions import revisions
+        else:
+            from collection_goal_native import revisions
+        edits = [
             (None, None, expected),
             ('api', api.replace('default=>result("D",3)', 'default=>"bad"',1), 'result types'),
             ('api', api.replace('result("Y",2)','result("Y",9)'), expected.replace(b'Y2',b'Y9')),
-        ])
+        ]
+        if '--llvm' in sys.argv:
+            edits.extend([
+                ('main', 'conditionFailure();return 8;', (1, b'E', b'division_by_zero\n')),
+                ('main', 'resultFailure();return 8;', (1, b'PR', b'division_by_zero\n')),
+                ('main', 'defaultFailure();return 8;', (1, b'M', b'integer_cast_out_of_range\n')),
+            ])
+        revisions(work, flavor, sources, edits)
         return
     write_app(app, flavor, sources)
     resident=service(app,out)
@@ -122,6 +133,9 @@ def prove(work, flavor, libraries, *, quick=False):
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-match-conditions-') as temporary:
         work=Path(temporary)
+        if '--llvm' in sys.argv:
+            prove(work, sys.argv[2], {}, quick=True)
+            sys.exit(0)
         import argparse
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--quick', action='store_true')

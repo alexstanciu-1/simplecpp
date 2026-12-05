@@ -3,10 +3,10 @@
 Doc Status: supporting
 
 `hash<Value,Key>` accepts application structs and bare classes as values, with the
-currently published strict `int`/`int64` and `string` key identities. Empty and populated typed locals,
+published strict scalar key identities, including `int`/`int64`, `string` and the numeric module’s `uint32`. Shared owners can also serve as identity keys under the [hash key contract](hash_keys.md). Empty and populated typed locals,
 keyed writes, checked value-copy reads, local copies and by-value function/method
 parameters/returns use the existing collection and call protocols in all flavors.
-There is no key coercion, application-defined key, or new conversion matrix.
+Preparation requires the declared key type at each access.
 
 ```php
 struct Point { public int $x = 7; }
@@ -52,9 +52,7 @@ Key/value argument arrays exist only transiently during lowering, not on AST occ
 
 ## Boundaries and verification
 
-Nested collection values,
-explicit shared/weak value spellings, enum values and application-defined keys remain
-separate slices. `hash_contains(collection, key)` is supported through the generated key-presence
+Nested collection values and additional value families have separate publication rules. `hash_contains(collection, key)` is supported through the generated key-presence
 capability and existing native member binding. It needs no nullable payload carrier.
 `hash_get_or_null(h, key)` returns a copied shared handle for class values. Its empty
 result covers both missing keys and stored empty handles. The concrete recipe emits

@@ -79,8 +79,8 @@ abstract class vector_type_definition extends type_definition implements readonl
 		}
 		$output = $slot ?? $element->cpp_type();
 		$next = $this->lower_cpp_iteration_next('sequence', 'item', null);
-		return '([&]() { const auto& sequence = ' . $receiver . '; ' . $output . ' item{}; '
+		return '([&](const ' . $this->cpp_type() . '& sequence) { ' . $output . ' item{}; '
 			. $this->lower_cpp_iteration_storage(false) . $this->lower_cpp_iteration_initialize('sequence')
-			. ' while (' . $next . ') { if (' . $match . ') return true; } return false; }())';
+			. ' while (' . $next . ') { if (' . $match . ') return true; } return false; }(' . $receiver . '))';
 	}
 }

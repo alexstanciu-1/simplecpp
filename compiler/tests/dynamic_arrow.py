@@ -4,7 +4,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from classes_native import fixture
-from collection_goal_native import guard, revisions
+if sys.argv[1] == "--llvm":
+    from llvm_writable_revisions import guard, revisions
+    case, flavor = sys.argv[2].rsplit("-", 1)
+else:
+    from collection_goal_native import guard, revisions
+    case, flavor = sys.argv[1:3]
 from populated_vectors_native import declaration
 
 
@@ -352,4 +357,4 @@ with TemporaryDirectory(prefix='dynamic-arrow-') as tmp:
      'computed_deep': computed_deep, 'computed_deep_missing': computed_deep_missing,
      'computed_static': computed_static, 'computed_static_limits': computed_static_limits, 'computed_field_store': computed_field_store, 'computed_field_mutation': computed_field_mutation,
      'computed_field_readonly': computed_field_readonly, 'computed_field_missing': computed_field_missing,
-     'exercise': exercise}[sys.argv[1]](Path(tmp), sys.argv[2])
+     'exercise': exercise}[case](Path(tmp), flavor)

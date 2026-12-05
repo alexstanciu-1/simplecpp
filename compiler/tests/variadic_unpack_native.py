@@ -1,8 +1,12 @@
 """Unpacking binds an owned vector after the fixed prefix, including indirect calls."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+if "--llvm" in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 target = '''

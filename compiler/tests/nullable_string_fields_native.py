@@ -2,7 +2,13 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+import sys
+
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work):
@@ -35,13 +41,17 @@ def prove(work):
     broken = fields.replace('?string $text = "seed"', 'int $text = 42')
     repaired = fields.replace('"seed"', '"repaired"')
     diagnostic = 'Unsupported explicit conversion from int64 to string'
+    layout = repaired.replace('{', '{ public ?int $revision = 17;', 1)
     revisions(work, 'php', dict(main=main, fields=fields, observe=observe), [
         (None, None, expected),
         (None, None, expected),
         ('fields', broken, diagnostic),
         (None, None, diagnostic),
         ('fields', repaired, expected.replace(b'seed', b'repaired')),
-    ], unaffected_source='observe.phs', unaffected_revisions={4})
+        ('fields', layout, expected.replace(b'seed', b'repaired')),
+        (None, None, expected.replace(b'seed', b'repaired')),
+    ], **({'restart_before': (4, 6), 'rebuilt': {1: [], 4: ['fields'], 5: ['fields'], 6: []}} if llvm else
+          {'unaffected_source': 'observe.phs', 'unaffected_revisions': {4, 5}}))
 
 
 if __name__ == '__main__':

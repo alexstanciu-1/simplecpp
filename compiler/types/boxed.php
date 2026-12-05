@@ -282,7 +282,8 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 			$other = $expr->left->type_def() === $this ? $expr->right : $expr->left;
 			if ($other->type_def() === type_null::instance() && $other instanceof ast_keyword_expression) {
 				$operand = $expr->left->type_def() === $this ? $left : $right;
-				return '((' . $operand . ').kind() ' . ($expr->operator === binary_operator::identical ? '==' : '!=') . ' scpp::boxed_kind::null)';
+				$null = $expr->left->type_def() === $this ? $right : $left;
+				return '(static_cast<void>(' . $null . '), (' . $operand . ').kind() ' . ($expr->operator === binary_operator::identical ? '==' : '!=') . ' scpp::boxed_kind::null)';
 			}
 		}
 		return 'scpp::boxed_' . $expr->operator->name . '_' . $expr->left->type_def()->name . '_'
@@ -290,6 +291,12 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	}
 
 	abstract protected function boxed_result(binary_operator $operator): ?type_definition;
+	/** Runtime operator dispatch uses the flavor selected by the source publication. */
+	public function operator_mask(ast_node $site): int /** uint8 */
+	{
+		return $this->flavor_mask($site);
+	}
+
 	abstract protected function flavor_mask(ast_node $site): int /** uint8 */;
 
 	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void

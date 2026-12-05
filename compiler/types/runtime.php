@@ -34,7 +34,7 @@ readonly class runtime_function implements callable_signature
 	 * @param array<class-string,bool> $retained_slot_types Eligible exact types in a variadic tail retained by the receiver.
 	 * @param string[] $php_argument_labels Diagnostic labels for slots with a published PHP admission policy.
 	 */
-	public function __construct(string $name, array $parameters /** list<type_definition> */, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, public ?string $required_module = null, public ?string $full_arity_argument = null, public ?array $parameter_names /** list<string>|null */ = null, public bool $exact_arguments = false, public bool $free_receiver = false, public bool $fresh_owner = false, public array $retained_slot_types /** array<class-string,bool> */ = [], public array $php_argument_labels /** list<string> */ = [], public int $php_exact_inputs /** uint32 */ = 0)
+	public function __construct(string $name, array $parameters /** list<type_definition> */, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, public ?string $required_module = null, public ?string $full_arity_argument = null, public ?array $parameter_names /** list<string>|null */ = null, public bool $exact_arguments = false, public bool $free_receiver = false, public bool $fresh_owner = false, public array $retained_slot_types /** array<class-string,bool> */ = [], public array $php_argument_labels /** list<string> */ = [], public int $php_exact_inputs /** uint32 */ = 0, public ?string $llvm_frame_symbol = null)
 	{
 		$this->retains_receiver = $retains_receiver;
 		$this->type_qualified = $type_qualified;
@@ -262,6 +262,19 @@ final readonly class regex_callback_overloads extends runtime_overloads
 		$result = $this->subjects[$subject::class] ?? throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported subject type for ' . $this->name);
 		return new regex_callback_function($this->name, $variant[0], $this->table, $variant[1][$subject::class], true, $variant[2], $this->allowed_flags, $subject, $result, $pattern);
 	}
+	/** Enumerate the same published capture rows, subjects and pattern types for native bridge generation. */
+	public function implementations(): \Generator
+	{
+		foreach ($this->rows as [$row, $headers, $flags]) {
+			foreach ($this->subjects as $class => $result) {
+				foreach ([type_string::instance(), ...$this->pattern_inputs] as $pattern) {
+					yield new regex_callback_function($this->name, $row, $this->table, $headers[$class], true,
+						$flags, $this->allowed_flags, $class::instance(), $result, $pattern);
+				}
+			}
+		}
+	}
+
 }
 
 /** Regex consumes owned-callable values synchronously. The concrete adapter borrows each callable for one native call. */
@@ -270,7 +283,7 @@ final readonly class regex_callback_function extends runtime_function
 	public owned_callable_type $callback;
 
 	/** Resolve the canonical capture callback and the ordered hash used by the array form. */
-	public function __construct(string $name, type_definition $input, private bool $table, string $header, bool $count_output = false, private ?int $capture_flags = null, private int $allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
+	public function __construct(string $name, type_definition $input, public bool $table, string $header, bool $count_output = false, public ?int $capture_flags = null, public int $allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
 	{
 		$string = type_string::instance();
 		$this->callback = callable_signature_index::element(new callback_type_definition($string, [$input]));

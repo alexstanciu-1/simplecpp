@@ -1,9 +1,10 @@
 """Verify direct producer selection and recovered wait-helper lowering against the PHP compiler."""
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 
-from translated_preparation_recovery import TRANSLATION, artifacts, fresh_build, function_text, invoke, measure, service, source_edit
+from translated_preparation_recovery import llvm_translation, TRANSLATION, artifacts, fresh_build, function_text, invoke, measure, service, source_edit
 
 
 def check(work):
@@ -48,6 +49,9 @@ def check(work):
     (translated/'main.phs').write_text('check_wait(); return 8;')
     shutil.copyfile(TRANSLATION, translated/'preparation.phs')
     shutil.copyfile(TRANSLATION.with_name('blocking_wait.phs'), translated/'wait.phs')
+    if '--llvm' in sys.argv:
+        llvm_translation(work, translated, first + second)
+        return
     generated = work/'generated'
     result = fresh_build(translated, generated)
     assert 'error' not in result, result

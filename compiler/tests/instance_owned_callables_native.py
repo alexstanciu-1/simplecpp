@@ -1,9 +1,14 @@
 """Owned callable method contracts, interface and base dispatch, and escaping snapshots."""
 import argparse
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work, quick=False):
@@ -58,6 +63,6 @@ def prove(work, quick=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args([] if llvm else None)
     with TemporaryDirectory(prefix='scpp-instance-owned-callables-') as directory:
         prove(Path(directory), args.quick)

@@ -1,10 +1,15 @@
 """Mutable callable inputs retain exact caller storage through native and incremental builds."""
 import argparse
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from classes_native import fixture
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def typed(work, flavor):
@@ -75,6 +80,14 @@ def owned(work, quick=False):
 
 
 if __name__ == '__main__':
+    if llvm:
+        case = sys.argv.pop(1)
+        with TemporaryDirectory() as work:
+            if case == 'owned':
+                owned(Path(work))
+            else:
+                typed(Path(work), case)
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true')
     args = parser.parse_args()

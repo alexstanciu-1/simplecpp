@@ -1,0 +1,16 @@
+scalar 7
+dynamic 8 -1
+invoice 0 2 99 1
+invoice 0 2 99 1
+invoice 0 2 99 1
+invoice 0 2 99 1
+invoice 1 3 99 1
+invoice 0 3 99 1
+empty 0
+note 82 x
+guard 1 213
+guard -7 213
+owner 9 5 0
+owner -9 5 0
+owner -8 0 0
+opaque 6

@@ -2,8 +2,13 @@
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 HERE = Path(__file__).resolve().parent
 EXAMPLE = HERE.parent / 'examples' / 'duplicate_links'
@@ -36,7 +41,7 @@ def main():
             ('candidate', None, 'candidate_declaration'),
             ('candidate', candidate(local), expected[local]),
             ('candidate', candidate(parameter), expected[parameter]),
-        ], unaffected_source='idle.phs')
+        ], **({'restart_before': (2, 6), 'rebuilt': {1: [], 2: ['candidate'], 6: ['candidate'], 7: ['candidate']}} if llvm else {'unaffected_source': 'idle.phs'}))
 
 
 if __name__ == '__main__':

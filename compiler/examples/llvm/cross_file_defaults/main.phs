@@ -1,0 +1,2 @@
+echo (int)price(amount: 2);
+return 0;

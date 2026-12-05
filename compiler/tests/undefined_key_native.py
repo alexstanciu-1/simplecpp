@@ -1,5 +1,6 @@
 """Contextual boxed presence and same-instance rebinding of an unchanged indexed comparison."""
 import argparse
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -9,7 +10,10 @@ from exceptions_native import fresh_build
 from extends_native import source_edit
 from parent_methods_native import write_app
 from classes_native import fixture
-from collection_goal_native import revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work, flavor):
@@ -57,15 +61,20 @@ def prove(work, flavor):
 
 def python_identity(work):
     app = work / 'python'
-    write_app(app, 'py', {'main': """m: mixed = make_mixed()
+    main = """m: mixed = make_mixed()
 d: dynamic = make_dynamic()
 if m["x"] is undefined and m["0"] is not undefined:
     if d["x"] is undefined and d["0"] is not undefined:
         return 8
 return 1
-"""})
+"""
     provider = ''.join(f'function make_{t}():{t} {{ $v {t}=[]; $v[0]=null; return $v; }}'
                        for t in ('mixed', 'dynamic'))
+    if '--llvm' in sys.argv:
+        revisions(work, 'py', {'main': main}, [(None, None, b''), (None, None, b'')],
+                  support_sources={'provider.phs': provider}, restart_before=(1,), rebuilt={1: []})
+        return
+    write_app(app, 'py', {'main': main})
     source_edit(app / 'provider.phs', provider)
     out = work / 'python-out'
     proc = service(app, out)

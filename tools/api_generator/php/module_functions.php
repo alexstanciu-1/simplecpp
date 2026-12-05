@@ -370,7 +370,7 @@ function renderRegexRuleInputs(array $module, array $plan, array &$files, string
 }
 
 /** Build PHP overload tables alongside ordinary module bindings from the same native signatures. */
-function compilerModuleFunctionCases(?array $runtime, array $runtimeTypes): array {
+function compilerModuleFunctionCases(?array $runtime, array $runtimeTypes, array &$llvmKeys): array {
     $runtimeCases = [];
     foreach (FUNCTION_MODULES as $family) {
         $overloads = [];
@@ -390,6 +390,7 @@ function compilerModuleFunctionCases(?array $runtime, array $runtimeTypes): arra
             $surface = $binding['flavor'] ?? $binding['surface'] ?? null;
             $name = $binding['overload'] ?? $name;
             $key = ($surface === null ? '' : $surface . ':') . 'func:' . $name;
+            $llvmKeys[] = $key;
             $policy = '';
             if (isset($binding['arguments'])) {
                 $references = [];

@@ -1,8 +1,12 @@
 """Receiver retention, pack ownership and exact variadic slots across method dispatch."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+if "--llvm" in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 api = 'interface Scorer {public function score(int $base,int ...$xs):int;}'

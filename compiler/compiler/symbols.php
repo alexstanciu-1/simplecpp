@@ -43,8 +43,9 @@ final class Symbol_Publication implements declaration_sink
 			throw new \LogicException('Symbols already published');
 		}
 		$complete = [];
-		foreach ($files as $file) {
+		foreach ($files as $key => $file) {
 			foreach ($file->published_declarations() as $declaration) {
+				if ($declaration instanceof ast_computed_integer_constant) $declaration->bind_source_key((string) $key);
 				$complete[spl_object_id($declaration)] = true;
 			}
 		}
@@ -111,8 +112,9 @@ final class Symbol_Publication implements declaration_sink
 				$keys[$node->symbol_key()] = true;
 			}
 		}
-		foreach ($files as $file) {
+		foreach ($files as $key => $file) {
 			foreach ($file->published_declarations() as $node) {
+				if ($node instanceof ast_computed_integer_constant) $node->bind_source_key((string) $key);
 				$collection->import($node);
 				$keys[$node->symbol_key()] = true;
 			}

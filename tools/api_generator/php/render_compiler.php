@@ -595,12 +595,14 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
     }
 
+    $llvmStringKeys = [];
     foreach ($runtime['boxed']['families'] ?? [] as $family) {
         if (!isset($runtime['boxed_dispatch'])) continue;
         $source = $family['name'];
         $header = providerHeader($runtime['submodules'], typeExport($runtime['submodules'], $source)['provider']);
         if ($source === 'mixed') {
             foreach ($runtime['mixed_predicates'] ?? [] as $name => $kind) {
+                $llvmStringKeys[] = "general:func:$name";
                 $runtimeCases[] = "\t\t\t'php:func:$name' => \$bindings[\$key] ??= new php_kind_predicate(value_kind::$kind),";
                 $function = "new runtime_function('$name', [type_mixed::instance()], type_bool::instance(), '::scpp::$name', '$header', const_reference_mask: 1";
                 $runtimeCases[] = "\t\t\t'general:func:$name' => \$bindings['mixed:$name'] ??= new runtime_overloads([1 => [type_mixed::class => $function, php_exact_inputs: 1)]]),";
@@ -625,7 +627,6 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
     }
 
-    $llvmStringKeys = [];
     foreach ($runtime['string_functions'] ?? [] as $name => $binding) {
         if (!isset($runtimeTypes[$binding['result']])) continue;
         $parameters = [];
@@ -747,7 +748,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
                 . implode(', ', $arguments) . "], type_$result::instance(), '$symbol', '{$op['header']}', const_reference_mask: $mask, required_module: 'runtime-datetime', $admission),";
         }
     }
-    array_push($runtimeCases, ...compilerModuleFunctionCases($runtime, $runtimeTypes));
+    array_push($runtimeCases, ...compilerModuleFunctionCases($runtime, $runtimeTypes, $llvmStringKeys));
     $mtResultBinding = '';
     if ($runtime['mt_segments'] ?? false) {
         $result = $runtime['mt_join_result'];
@@ -824,12 +825,13 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@cases@' => implode("\n", $cases), '@literal_cases@' => implode("\n", $literalCases),
     ]);
     // LLVM bridges and lowering use the same selected source binding keys.
+    foreach ($runtime['cli_helpers'] ?? [] as $operation) array_push($llvmStringKeys, ...$operation['keys']);
     foreach ($runtime['text_helpers'] ?? [] as $name => $_) $llvmStringKeys[] = "general:func:$name";
     foreach ($runtime['text_builders'] ?? [] as $type => $builder) {
         foreach ($builder['operations'] as $method => $_) $llvmStringKeys[] = "general:func:{$type}_$method";
     }
     foreach (['parse_str', 'http_build_query'] as $name) $llvmStringKeys[] = "php:func:$name";
-    $files['types/registry.php'] .= "\nfinal class Llvm_String_Publication { public const KEYS = " . var_export($llvmStringKeys, true) . "; }\n";
+    $files['types/registry.php'] .= "\nfinal class Llvm_String_Publication { public const KEYS = " . var_export(array_values(array_unique($llvmStringKeys)), true) . "; }\n";
     $files['bindings/entry.php'] = compilerEntryBinding($compiler, cliStartup($runtime ?? []));
     $files['inventory.json'] = encode(['generator' => 'scpp-compiler-lowering', 'version' => 58,
         'files' => array_keys($files)]) . "\n";

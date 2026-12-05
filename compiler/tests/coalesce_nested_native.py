@@ -1,12 +1,10 @@
 """Nested conditional stores probe and recheck the current path using saved keys."""
-import json
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from app_namespace_native import invoke, service
-from native_build import write_build
+from coalesce_path_build import build
 
 SOURCE = """
 function indexKey():int { echo "I"; return 0; }
@@ -115,23 +113,11 @@ DEEP_CASES = [
     (3, b"ABCDR", b"sequence_index_out_of_range\n"),
 ]
 
-source, cases = (DEEP_SOURCE, DEEP_CASES) if sys.argv[1:] == ["deep"] else (SOURCE, CASES)
+source, cases = (DEEP_SOURCE, DEEP_CASES) if "deep" in sys.argv[1:] else (SOURCE, CASES)
 
 with TemporaryDirectory(prefix="scpp-nested-coalesce-") as temp:
     work = Path(temp)
-    app, out = work / "app", work / "out"
-    app.mkdir()
-    (app / "module.json").write_text("{}")
-    (app / "main.phs").write_text(source)
-    proc = service(app, out)
-    try:
-        result = invoke(proc)
-        assert "error" not in result, result
-    finally:
-        proc.stdin.close()
-        proc.wait()
-    manifest = json.loads((out / "manifest.json").read_text())
-    subprocess.run(write_build(work, [out / file for file in manifest["translation_units"]]), cwd=work, check=True)
+    executable = build(work, source)
     for extra, trace, error in cases:
-        result = subprocess.run([work / "program", *(["x"] * extra)], capture_output=True)
+        result = subprocess.run([executable, *(["x"] * extra)], capture_output=True)
         assert (result.returncode, result.stdout, result.stderr) == (int(bool(error)), trace, error), result

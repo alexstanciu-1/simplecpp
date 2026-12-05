@@ -1,9 +1,14 @@
 """Compiler-shaped closed union: static parser, readonly syntax node and visitor in separate units."""
 import argparse
+import sys
 import tempfile
 from pathlib import Path
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from interfaces_native import forms
 
 
@@ -32,19 +37,26 @@ def pipeline(work, flavor):
     right = arm('TraitDecl','flags','7')
     src = dict(node=klass('Node',method('tag','return 0;',intent='virtual')), middle=klass('Middle','','Node'),
                left=left,right=right,parser=parser,holder=holder,visitor=visit,main=main)
-    revisions(work,flavor,src,[
+    edits = [
         (None,None,b'37'),(None,None,b'37'),
         ('left',arm('RecordDecl','code','5','Middle'),b'57'),
         ('right',arm('TraitDecl','flags','7','Middle'),b'57'),
         ('visitor',visit.replace('flags','code'),None),(None,None,None),('visitor',visit,b'57'),
         ('right',None,None),(None,None,None),('right',right,b'57'),('left',left,b'37'),
-    ])
+    ]
+    revisions(work, flavor, src, edits, **({'restart_before': (2, 4, 10)} if llvm else {}))
+    if llvm:
+        return
     for rev, owner in ((0,'Node'),(3,'Middle'),(9,'Node')):
         units = work/f'{flavor}-fresh-{rev}'/'units'
         assert any(f'owner_{owner} decl{{}};' in p.read_text() for p in units.glob('*.hpp'))
 
 
 if __name__ == '__main__':
+    if llvm:
+        with tempfile.TemporaryDirectory() as tmp:
+            pipeline(Path(tmp), sys.argv[2])
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()

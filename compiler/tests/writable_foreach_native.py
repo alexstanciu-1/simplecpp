@@ -2,7 +2,12 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+import sys
+
+if sys.argv[1:2] == ['--llvm']:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 provider = '''

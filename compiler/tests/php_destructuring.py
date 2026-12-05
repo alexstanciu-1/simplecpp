@@ -1,10 +1,16 @@
 """Flat destructuring through prepared index reads and ordered local writes."""
+import hashlib
+import json
 from pathlib import Path
 import re
 import sys
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 helper = 'function pair(int &$calls):vector<int> {$calls+=1;return [11,22,33];}'
 source = """
@@ -54,11 +60,49 @@ with TemporaryDirectory(prefix='php-destructure-') as tmp:
             ('main', source, b''),
         ]
     revisions(root, 'php', {'main': source, 'helper': helper}, edits)
-    cpp = '\n'.join(p.read_text() for p in (root/'php-out').rglob('*.cpp'))
-    assert re.search(r'const auto& (\w+) = var_input_\d+;\s+var_x_\d+ = \(\1\).at\(0L\);\s+\[\[maybe_unused\]\] scpp::int64 var_y_\d+ = \(\1\).at\(1L\);', cpp), cpp
-    assert re.search(r'const auto& \w+ = var_numbers_\d+;', cpp)
-    assert re.search(r'const auto& \w+ = \(var_row_\d+\)->values;', cpp)
-    assert len(re.findall(r'pair_\(var_n_\d+\)', cpp)) == 1
+    if '--quick' not in sys.argv:
+        cleanup = root / 'cleanup'
+        cleanup.mkdir()
+        owned = """
+class Tracked {
+    public int $id;
+    public function __destruct(){echo "D",$this->id;}
+}
+function pair():vector<Tracked> {
+    $a=new Tracked();$a->id=1;
+    $b=new Tracked();$b->id=2;
+    return [$a,$b];
+}
+[$first]=pair(); echo "A",$first->id;
+return 8;
+"""
+        short = owned.replace('[$first]=pair(); echo "A",$first->id;', """
+$first=new Tracked();$first->id=9;
+try {[$first,$second,$third]=pair();} finally {echo "F",$first->id;}
+""")
+        revisions(cleanup, 'php', {'main': owned}, [(None, None, b'D2A1D1')])
+        guard(root, 'php', 'owner-short', short, 'sequence_index_out_of_range', expected_stdout=b'D9D2F1D1')
+
+    if llvm:
+        field = root / 'field'
+        field.mkdir()
+        reader = 'function sum(Row &$row):int {[$x,$y]=$row->values; return $x+$y;}'
+        sources = {'reader': reader, 'model': 'class Row {public vector<int> $values;}',
+                   'main': '$row=new Row(); $row->values=[2,3]; echo sum($row); return 8;'}
+        revisions(field, 'php', sources, [(None, None, b'5'), ('reader', reader.replace('$x+$y', '$x*$y'), b'6')],
+                  rebuilt={1: ['reader']})
+        ir_dir = field / 'php-ir'
+        units = json.loads((ir_dir / 'llvm-state.json').read_bytes())['state']['ir']
+        [reader_key] = [key for key in units if Path(key).stem == 'reader']
+        body = (ir_dir / (hashlib.sha256(reader_key.encode()).hexdigest() + '.ll')).read_text()
+        assert 'call ptr @scpp_llvm_copy_vector' not in body and 'call void @scpp_llvm_release_slot' not in body, body
+
+    if not llvm:
+        cpp = '\n'.join(p.read_text() for p in (root/'php-out').rglob('*.cpp'))
+        assert re.search(r'const auto& (\w+) = var_input_\d+;\s+var_x_\d+ = \(\1\).at\(0L\);\s+\[\[maybe_unused\]\] scpp::int64 var_y_\d+ = \(\1\).at\(1L\);', cpp), cpp
+        assert re.search(r'const auto& \w+ = var_numbers_\d+;', cpp)
+        assert re.search(r'const auto& \w+ = \(var_row_\d+\)->values;', cpp)
+        assert len(re.findall(r'pair_\(var_n_\d+\)', cpp)) == 1
     if '--quick' not in sys.argv:
         for label, setup, error in [
             ('short', '$v vector<int>=[11];', 'sequence_index_out_of_range'),

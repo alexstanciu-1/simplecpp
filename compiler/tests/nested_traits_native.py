@@ -4,7 +4,11 @@ import argparse
 from pathlib import Path
 import tempfile
 
-from collection_goal_native import revisions
+import sys
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from parent_methods_native import syntax
 
 
@@ -41,7 +45,8 @@ def prove(work, flavor):
         ('unused', trait('Unused', 'use Unused;'), b'4'),
         ('host', klass('Host', 'use Both, Unused;'), 'Cyclic trait use: Unused'),
         ('host', host, b'4'),
-    ], unaffected_source='idle.' + source_suffix(flavor))
+    ], unaffected_source='idle.' + source_suffix(flavor),
+              **({'rebuilt': {1: [], 2: ['host']}, 'restart_before': (2,)} if '--llvm' in sys.argv else {}))
 
 
 if __name__ == '__main__':

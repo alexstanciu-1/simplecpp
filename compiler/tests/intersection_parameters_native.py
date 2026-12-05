@@ -3,7 +3,12 @@ import argparse
 from pathlib import Path
 import tempfile
 
-from collection_goal_native import revisions
+import sys
+
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from interfaces_native import forms
 
 

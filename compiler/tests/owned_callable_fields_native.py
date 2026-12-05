@@ -1,9 +1,14 @@
 """Owned callable instance fields select their target before argument evaluation."""
 import argparse
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 
 def prove(work, quick=False):
@@ -55,16 +60,33 @@ def prove(work, quick=False):
             }
             echo await invoke();return 8;
         """, b'5'),
+        ('main', """
+            async function change(Handler $h,bool $fail):int {
+                await async_sleep_ms(1);$h->run=fn($n)=>$n+20;echo "R";
+                if($fail){throw new Exception("stop");}return 2;
+            }
+            async function invoke():int {
+                $h=new Handler();$h->run=fn($n)=>$n+3;
+                echo ($h->run)(await change($h,false)),":",($h->run)(2);
+                try{echo ($h->run)(await change($h,true));}catch(Exception $e){echo $e->get_message();}
+                return 8;
+            }
+            return await invoke();
+        """, b'R5:22Rstop'),
     ])
-    guard(work, 'php', 'absent', payload + holder + """
+    absent = payload + holder + """
         function install(Handler $h):int {echo "A";$h->run=fn($n)=>$n;return 2;}
         $h=new Handler();($h->run)(install($h));return 8;
-    """, expected_stdout=b'A', exception_type='std::bad_function_call', exception_header='functional')
+    """
+    if llvm:
+        guard(work, 'php', 'absent', absent, 'std::exception', expected_stdout=b'A')
+    else:
+        guard(work, 'php', 'absent', absent, expected_stdout=b'A', exception_type='std::bad_function_call', exception_header='functional')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true')
-    args = parser.parse_args()
+    quick = False if llvm else parser.parse_args().quick
     with TemporaryDirectory(prefix='scpp-owned-callable-fields-') as directory:
-        prove(Path(directory), args.quick)
+        prove(Path(directory), quick)

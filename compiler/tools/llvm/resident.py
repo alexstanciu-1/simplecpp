@@ -129,7 +129,7 @@ def partition(text, key):
     for fn in definitions:
         if not PARAMS.fullmatch(fn[4]):
             return None
-        side = int(fn[3] in (hot, hot + b"_body"))
+        side = int(fn[3] in (hot, hot + b"_body", hot + b"_staged_body", hot + b"_expression"))
         groups[side].append(fn[0])
         if fn[1]:
             privates[side].add(fn[3])

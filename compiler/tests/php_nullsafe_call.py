@@ -3,7 +3,10 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+if sys.argv[1] == '--llvm':
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 
 def named(work):
@@ -603,6 +606,25 @@ def suspended(work):
     revisions(work, 'php', dict(main=main), [(None, None, b'9KM7')])
 
 
+def suspended_failure(work):
+    main = """
+        class Player {
+            public function score(int $n):int {echo "M";return $n;}
+            public function __destruct(){echo "D";}
+        }
+        class Holder {public ?Player $slot;}
+        async function fail(Holder $h):int {
+            await async_sleep_ms(1);$h->slot=null;echo "X";throw new Exception("stop");
+        }
+        async function run(Holder $h):void {
+            try {echo $h->slot?->score(await fail($h)) ?? 9;}
+            catch(Exception $e){echo "F";}
+        }
+        $h=new Holder();await run($h);$h->slot=new Player();await run($h);return 8;
+    """
+    revisions(work, 'php', dict(main=main), [(None, None, b'9XDF')])
+
+
 def indexed_callable(work, case):
     api = """
     class Selector {
@@ -663,7 +685,7 @@ def indexed_callable(work, case):
 
 
 with TemporaryDirectory(prefix='php-nullsafe-call-') as tmp:
-    case = sys.argv[1]
+    case = sys.argv[2] if sys.argv[1] == '--llvm' else sys.argv[1]
     if case in ('hash_vector', 'vector_hash', 'hash_vector_missing', 'vector_hash_missing'):
         repeated_index(Path(tmp), case)
     elif case.startswith('callable_field_'):
@@ -682,6 +704,6 @@ with TemporaryDirectory(prefix='php-nullsafe-call-') as tmp:
         {'terminal_index_call_admission': terminal_index_call_admission, 'index_ordinary_owner': index_ordinary_owner, 'repeated_index_owner': repeated_index_owner, 'enum_properties': enum_properties, 'enum_property_admission': enum_property_admission,
          'enum_selected_case': enum_selected_case, 'enum_method': enum_method, 'index_admission': index_admission, 'index_owner': index_owner, 'index_suspended': index_suspended, 'terminal_void': terminal_void, 'terminal_void_empty': terminal_void_empty,
          'terminal_void_suspended': terminal_void_suspended, 'mixed_chain': mixed_chain, 'mixed_failure': mixed_failure, 'mixed_suspended': mixed_suspended,
-         'chain': chain, 'named': named, 'lifetime': lifetime, 'suspended': suspended,
+         'chain': chain, 'named': named, 'lifetime': lifetime, 'suspended': suspended, 'suspended_failure': suspended_failure,
          'dispatch': dispatch, 'admission': admission, 'ordinary_suffix': ordinary_suffix,
          'empty_intermediate': empty_intermediate, 'suspended_suffix': suspended_suffix}[case](Path(tmp))

@@ -1,5 +1,6 @@
 // This object is linked only by programs that read PHP source locations.
 #include <scpp/string.hpp>
+#include "../output/string_frame.hpp"
 #include <filesystem>
 #include <system_error>
 
@@ -22,4 +23,13 @@ string source_path(const char* suffix)
     const auto& bytes = path.native();
     return string{bytes.data(), static_cast<int64>(bytes.size())};
 }
+}
+
+// Standalone IR uses the executable directory. Project links supply the displacement
+// to the source root in a separate object shared by all source-location reads.
+extern "C" const char scpp_llvm_source_root[] __attribute__((weak));
+extern "C" void* scpp_llvm_source_path(llvm_string_frame* frame, const char* path) {
+    std::filesystem::path suffix(scpp_llvm_source_root ? scpp_llvm_source_root : ".");
+    suffix /= path;
+    return frame->own(scpp::php::source_path(suffix.c_str()));
 }

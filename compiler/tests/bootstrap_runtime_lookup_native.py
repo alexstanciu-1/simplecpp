@@ -4,7 +4,13 @@ import argparse
 import tempfile
 from pathlib import Path
 
-from collection_goal_native import revisions
+import sys
+
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from object_access_native import syntax
 
 
@@ -97,13 +103,14 @@ def lazy_session(work, flavor):
 
 
 if __name__ == '__main__':
+    llvm_flavors = (sys.argv.pop(1),) if llvm else ()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quick", action="store_true")
-    quick = parser.parse_args().quick
+    quick = parser.parse_args([] if llvm else None).quick
     with tempfile.TemporaryDirectory(prefix='scpp-runtime-lookup-') as tmp:
-        for flavor in (('php',) if quick else ('php', 'cpp', 'js')):
+        for flavor in llvm_flavors or (('php',) if quick else ('php', 'cpp', 'js')):
             prove(Path(tmp), flavor, quick)
         lazy = Path(tmp) / "lazy"
         lazy.mkdir()
-        for flavor in (('php',) if quick else ('php', 'cpp', 'js')):
+        for flavor in llvm_flavors or (('php',) if quick else ('php', 'cpp', 'js')):
             lazy_session(lazy, flavor)

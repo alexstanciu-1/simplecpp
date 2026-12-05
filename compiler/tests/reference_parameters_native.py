@@ -2,7 +2,13 @@
 import argparse
 from pathlib import Path
 import tempfile
-from collection_goal_native import guard, revisions
+import sys
+
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 from strings_native import prove
 
 
@@ -285,6 +291,15 @@ def run(work, quick=False):
     prove_indexed_arguments(work / 'indexed-arguments')
 
 if __name__ == '__main__':
+    if llvm:
+        cases = {
+            'aliases': prove_local_aliases, 'returns': prove_reference_returns, 'forwarding': prove_forwarding,
+            'methods': prove_method_returns, 'override': prove_override_modes, 'indexed': prove_indexed_arguments,
+        }
+        case = sys.argv.pop(1)
+        with tempfile.TemporaryDirectory() as work:
+            cases[case](Path(work) / case)
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
     parser.add_argument("--quick", action="store_true")

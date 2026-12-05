@@ -4,10 +4,15 @@ import base64
 import json
 import re
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 from classes_native import fixture
-from collection_goal_native import revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 COMPILER = Path(__file__).resolve().parents[1]
 CORPUS = [b'', b'a', b'\n', b'a\nb\n', b'a\r\nb\rc', 'α\n🙂z'.encode(), b'a\0b\n\0', b'x' * 300 + b'\nend', b'a\n' * 40]
@@ -98,18 +103,27 @@ def sources(flavor):
 
 
 def main():
+    if '--llvm' in sys.argv:
+        with tempfile.TemporaryDirectory() as work:
+            prove(Path(work), [sys.argv[2]])
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
+    prove(args.output, ['php', 'cpp', 'js'])
+
+
+def prove(work, flavors):
     expected = oracle()
-    for flavor in ['php', 'cpp', 'js']:
+    for flavor in flavors:
         src = sources(flavor)
         edited = src['types'].replace(('$low+1,' if flavor == 'php' else 'low+1,'), ('$low+2,' if flavor == 'php' else 'low+2,'))
         assert edited != src['types']
-        revisions(args.output, flavor, src, [(None, None, expected), (None, None, expected),
+        revisions(work, flavor, src, [(None, None, expected), (None, None, expected),
             ('types', edited, oracle(1)), ('types', None, None), (None, None, None),
-            ('types', src['types'], expected), (None, None, expected)])
+            ('types', src['types'], expected), (None, None, expected)],
+            **({'restart_before': (2,), 'rebuilt': {1: [], 2: ['types'], 6: []}} if '--llvm' in sys.argv else {}))
 
 
 if __name__ == '__main__':

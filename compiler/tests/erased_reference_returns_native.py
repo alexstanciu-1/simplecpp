@@ -1,11 +1,15 @@
 """Reference-result origin survives erasure, replacement and signature edits."""
 import argparse
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from app_namespace_native import invoke, service
 from application_vectors_native import measure
-from collection_goal_native import revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work, quick=False):
@@ -86,13 +90,23 @@ def prove(work, quick=False):
 
 
 def mixed_consumers(work):
+    entry = ('function &pick(int &$x):int {$x+=1;return $x;}'
+             'echo cppUse(pick(...)),":",jsUse(pick(...));return 8;')
+    consumers = {'cppUse.cpp': 'int cppUse(callback<int&,int&> op) {int x=1;return op(x);}',
+                 'jsUse.js': 'function jsUse(op:callback<int&,int&>):int {let x=3;return op(x);}'}
+    if '--llvm' in sys.argv:
+        mixed = work / 'mixed'
+        mixed.mkdir()
+        revisions(mixed, 'php', {'main': entry}, [
+            (None, None, b'2:4'), ('main', entry.replace('+=1', '+=2'), b'3:5'), (None, None, b'3:5')
+        ], support_sources=consumers, rebuilt={1: ['main'], 2: []})
+        return
     app = work / 'mixed'
     app.mkdir()
     (app / 'module.json').write_text('{"entry":"main.phs"}')
-    (app / 'main.phs').write_text('function &pick(int &$x):int {$x+=1;return $x;}'
-                                  'echo cppUse(pick(...)),":",jsUse(pick(...));return 8;')
-    (app / 'cppUse.cpp').write_text('int cppUse(callback<int&,int&> op) {int x=1;return op(x);}')
-    (app / 'jsUse.js').write_text('function jsUse(op:callback<int&,int&>):int {let x=3;return op(x);}')
+    (app / 'main.phs').write_text(entry)
+    for name, source in consumers.items():
+        (app / name).write_text(source)
     out = work / 'mixed-out'
     proc = service(app, out)
     try:
@@ -105,6 +119,11 @@ def mixed_consumers(work):
 
 
 if __name__ == '__main__':
+    if '--llvm' in sys.argv:
+        with TemporaryDirectory(prefix='scpp-llvm-erased-refs-') as directory:
+            prove(Path(directory))
+            mixed_consumers(Path(directory))
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true')
     args = parser.parse_args()

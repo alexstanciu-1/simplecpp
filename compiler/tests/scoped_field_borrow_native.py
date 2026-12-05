@@ -1,8 +1,12 @@
 """Explicit field borrows, retained receivers, snapshot timing and preparation recovery."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+if "--llvm" in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 holder = """
 class Batch {
@@ -59,6 +63,22 @@ def prove(work):
               'stable variable storage'),
              ('main', 'function leak(int &$x):function<int()> {return function() use (&$x):int {return $x;};} '
                       '$h=new LastOwner();$f=leak($h->n);return 8;', 'borrowed environment'),
+             ('main', """
+                 function replace_owner(LastOwner &$h):LastOwner {$h=new LastOwner();return $h;}
+                 async function delay(LastOwner $next,bool $reject):int {
+                     await async_sleep_ms(1);echo "R";if($reject){throw new Exception("skip");}return 7;
+                 }
+                 async function check():int {
+                     $h=new LastOwner();
+                     try{fail($h->n,await delay(replace_owner($h),false));}
+                     catch(Exception $e){echo $e->get_message();}
+                     echo $h->n,":";
+                     try{fail($h->n,await delay(replace_owner($h),true));}
+                     catch(Exception $e){echo $e->get_message();}
+                     echo $h->n;return 8;
+                 }
+                 return await check();
+             """, b'RD7done0:RD0skip0D0'),
              ('main', main, trace)]
     revisions(work, 'php', dict(main=main, holder=holder, helpers=helpers), edits)
 

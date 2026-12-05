@@ -22,6 +22,15 @@ def build(bundle, exe, cxx, linker, links):
                     *links, '-o', exe], check=True)
 
 
+def build_llvm(work, tool, cxx, linker, archives=()):
+    build_dir = ROOT/'build/clang'
+    command = [sys.executable, ROOT/'compiler/tools/llvm/native_build.py', work/'ir', work/'native',
+               *archives, build_dir/'libscpp_runtime.a', '--project', tool, '--facts', build_dir/'native-layout/facts.json',
+               '--php', 'php', '--clang', cxx, '--jobs', '2', '--compile-flag=-O2', f'--link-flag=--ld-path={linker}']
+    report = json.loads(subprocess.check_output(command))
+    return Path(report['executable'])
+
+
 def fresh(app, out):
     result = fresh_build(app, out)
     assert 'error' not in result, result
@@ -51,7 +60,7 @@ def source(owner, active):
             f'return read_{owner}($rows); }}')
 
 
-def vector_bundles(work, cxx, linker):
+def vector_bundles(work, cxx, linker, llvm=False):
     fixture = ROOT/'compiler/examples/concrete_vector'
     tool = work/'tool'
     tool.mkdir()
@@ -59,10 +68,13 @@ def vector_bundles(work, cxx, linker):
     with (tool/'recipe.phs').open('wb') as output:
         subprocess.run(['php', fixture/'publish.php'], stdout=output, check=True)
     shutil.copyfile(fixture/'render.phs', tool/'main.phs')
-    bundle = work/'tool-out'
-    renderer = work/'native-renderer'
-    tool_manifest = fresh(tool, bundle)
-    build(bundle, renderer, cxx, linker, tool_manifest['link_inputs'])
+    if llvm:
+        renderer = build_llvm(work, tool, cxx, linker)
+    else:
+        bundle = work/'tool-out'
+        renderer = work/'native-renderer'
+        tool_manifest = fresh(tool, bundle)
+        build(bundle, renderer, cxx, linker, tool_manifest['link_inputs'])
 
     app, out = work/'app', work/'out'
     app.mkdir()
@@ -123,8 +135,8 @@ def vector_bundles(work, cxx, linker):
         assert process.wait() == 0
 
 
-def verify(work, cxx, linker):
-    for revision, (candidate, links, expected) in enumerate(vector_bundles(work, cxx, linker)):
+def verify(work, cxx, linker, llvm=False):
+    for revision, (candidate, links, expected) in enumerate(vector_bundles(work, cxx, linker, llvm)):
         exe = work/f'app-{revision}'
         build(candidate, exe, cxx, linker, links)
         run = subprocess.run([exe], capture_output=True)
@@ -133,4 +145,4 @@ def verify(work, cxx, linker):
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-vector-recipe-') as tmp:
-        verify(Path(tmp), *sys.argv[1:])
+        verify(Path(tmp), *sys.argv[1:3], llvm='--llvm' in sys.argv)

@@ -2,9 +2,14 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 HERE = Path(__file__).resolve().parent
 EXAMPLE = HERE.parent / 'examples' / 'global_declaration' / 'parser.phs'
@@ -48,6 +53,9 @@ if __name__ == '__main__':
                   {'parser': EXAMPLE.read_text(), 'main': inferred},
                   [(None, None, inferred_output), (None, None, inferred_output),
                    ('main', explicit, explicit_output),
-                   ('main', unresolved, unresolved_output),
-                   ('main', inferred, inferred_output)],
-                  unaffected_source='parser.phs')
+                   ('main', unresolved, unresolved_output)]
+                  # The C++ harness also emits a fresh build for each revision. Including
+                  # the reverse edit took 3.11 s in isolation; keep it in the full run.
+                  + ([] if '--quick' in sys.argv else [('main', inferred, inferred_output)]),
+                  **({'restart_before': (3,), 'rebuilt': {1: [], 2: ['main'], 3: ['main'], 4: ['main']}}
+                     if llvm else {'unaffected_source': 'parser.phs'}))

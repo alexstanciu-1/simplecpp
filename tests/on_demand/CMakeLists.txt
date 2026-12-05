@@ -1,4 +1,34 @@
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET scpp_compiler_binary64 AND TARGET scpp_io AND SCPP_LLVM_TEST_DRIVER AND SCPP_MOLD_LINKER)
+  add_test(NAME compiler_llvm_retained_edits_full COMMAND ${Python3_EXECUTABLE} -B
+    ${PROJECT_SOURCE_DIR}/compiler/tests/llvm_retained_edits.py ${SCPP_LLVM_TEST_DRIVER} ${SCPP_MOLD_LINKER}
+    ${decimal_adapter} $<TARGET_FILE:scpp_filesystem> $<TARGET_FILE:scpp_io> --full)
+  set_tests_properties(compiler_llvm_retained_edits_full PROPERTIES LABELS on_demand TIMEOUT 180)
+endif()
+if(TARGET scpp_native_frontend AND SCPP_LLVM_TEST_DRIVER AND SCPP_MOLD_LINKER)
+  add_test(NAME compiler_llvm_retained_service COMMAND ${Python3_EXECUTABLE} -B
+    ${PROJECT_SOURCE_DIR}/compiler/tests/llvm_retained_service.py ${CMAKE_BINARY_DIR}/native-frontend/app
+    ${native_facts} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${SCPP_MOLD_LINKER}
+    $<TARGET_FILE:scpp_filesystem> $<TARGET_FILE:scpp_json> $<TARGET_FILE:scpp_datetime> $<TARGET_FILE:scpp_runtime>)
+  set_tests_properties(compiler_llvm_retained_service PROPERTIES LABELS on_demand TIMEOUT 180)
+endif()
+if(TARGET scpp_compiler_binary64 AND SCPP_LLVM_TEST_DRIVER AND SCPP_MOLD_LINKER)
+  add_test(NAME compiler_llvm_translated_path COMMAND ${Python3_EXECUTABLE} -B
+    ${PROJECT_SOURCE_DIR}/compiler/tests/translated_compiler_path.py ${decimal_adapter}
+    ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${SCPP_MOLD_LINKER}
+    $<TARGET_FILE:scpp_filesystem> $<TARGET_FILE:scpp_runtime> --llvm)
+  set_tests_properties(compiler_llvm_translated_path PROPERTIES LABELS on_demand)
+endif()
+if(TARGET scpp_llvm_worker AND SCPP_LLVM_TEST_DRIVER)
+  add_test(NAME compiler_llvm_writable_foreach_full COMMAND ${Python3_EXECUTABLE} -B
+    ${PROJECT_SOURCE_DIR}/compiler/tests/writable_foreach_native.py --llvm full ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+  set_tests_properties(compiler_llvm_writable_foreach_full PROPERTIES LABELS on_demand)
+endif()
 # Register exhaustive proofs only in builds that explicitly request them.
+if(llvm_webview_bridges)
+  add_test(NAME compiler_llvm_webview_full COMMAND ${Python3_EXECUTABLE} -B
+    ${PROJECT_SOURCE_DIR}/compiler/tests/llvm_database_desktop.py webview-full ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} webkit2gtk-4.1,json-glib-1.0 $<TARGET_FILE:scpp_webview> $<TARGET_FILE:scpp_ui> $<TARGET_FILE:scpp_runtime>)
+  set_tests_properties(compiler_llvm_webview_full PROPERTIES LABELS on_demand TIMEOUT 100)
+endif()
 if(TARGET scpp_filesystem AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT ownership_error)
   add_test(NAME compiler_llvm_hotel_incremental_full COMMAND ${Python3_EXECUTABLE} -B
     ${PROJECT_SOURCE_DIR}/samples/llvm-hotel-quotes-50k/tests/incremental.py
@@ -201,3 +231,6 @@ if(SCPP_ENABLE_JSON)
     ${PROJECT_SOURCE_DIR}/compiler/tests/selector_writer_native.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
   set_tests_properties(compiler_selector_writer_hotel PROPERTIES LABELS on_demand)
 endif()
+
+add_test(NAME compiler_clean_native_full COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/compiler/tests/clean_native.py)
+set_tests_properties(compiler_clean_native_full PROPERTIES LABELS on_demand)

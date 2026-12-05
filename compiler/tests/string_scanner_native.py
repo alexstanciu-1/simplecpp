@@ -2,9 +2,13 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
-from collection_goal_native import revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 COMPILER = Path(__file__).resolve().parents[1]
 PREFIX = 'before π\n  '

@@ -3,7 +3,11 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+llvm = "--llvm" in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 HELPERS = """
 function keyName(string $s):string { echo "K", $s; return $s; }
@@ -39,7 +43,7 @@ echo (int)$blank["01"], count($blank);
 """
 
 if __name__ == "__main__":
-    case = sys.argv[1]
+    case = sys.argv[2] if llvm else sys.argv[1]
     with TemporaryDirectory(prefix="scpp-coalesce-boxed-") as directory:
         work = Path(directory)
         if case == "null_dynamic":

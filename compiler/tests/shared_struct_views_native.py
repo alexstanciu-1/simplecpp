@@ -2,10 +2,15 @@
 from source_suffix import source_suffix
 import argparse
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
-from collection_goal_native import guard, revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 from application_vectors_native import measure
 from object_access_native import syntax
 
@@ -53,9 +58,10 @@ def prove(work, flavor, memcheck):
         ('api',api+ref+unary('badBind','void','Leaf',f'bind({n});'),'Reference argument requires exact storage type'),
         ('api',api+fn('widen','vector<Node>',[('items','vector<Leaf>')],f'return {v}items;'),'Unsupported explicit conversion'),
         ('api',api,ok),
-    ], unaffected_source='idle.'+source_suffix(flavor))
+    ], **({'restart_before': (2, 13), 'rebuilt': {1: [], 13: []}} if llvm else {'unaffected_source': 'idle.'+source_suffix(flavor)}))
     # Run the recovered fresh bundle independently as well as comparing its emitted artifacts.
-    measure(work/f'{flavor}-fresh-13', work/f'{flavor}-fresh-native', ok)
+    if not llvm:
+        measure(work/f'{flavor}-fresh-13', work/f'{flavor}-fresh-native', ok)
     if memcheck:
         run = subprocess.run(['valgrind','--leak-check=full','--errors-for-leak-kinds=all','--error-exitcode=99',
                               work/f'{flavor}-fresh-native/program'], capture_output=True)
@@ -66,6 +72,10 @@ def prove(work, flavor, memcheck):
 
 
 if __name__ == '__main__':
+    if llvm:
+        with tempfile.TemporaryDirectory() as work:
+            prove(Path(work), sys.argv[2], False)
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--memcheck', action='store_true')

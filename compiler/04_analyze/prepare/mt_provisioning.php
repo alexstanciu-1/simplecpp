@@ -48,7 +48,7 @@ final class Mt_Provisioning
 					$with_index($launch->iteration, $bind);
 				} else $bind();
 				$prepare($launch->receiver, new callback_type_definition(type_int64::instance(), $inputs));
-				$dependencies->mt->workers[] = $launch->receiver;
+				$dependencies->mt->add($caller, $launch->receiver);
 				$launch->settle_mt('inline_job', type_int64::instance());
 				continue;
 			}
@@ -65,7 +65,7 @@ final class Mt_Provisioning
 				$conversions[] = value_conversion::identity;
 			}
 			$dependencies->watch_call($symbol, $caller);
-			$dependencies->mt->workers[] = $worker;
+			$dependencies->mt->add($caller, $symbol);
 			$launch->settle_function($symbol, $conversions);
 		}
 		if ($batch->suspending_operands) self::reject($batch, 'Await batch inputs before the parallel block');
@@ -118,9 +118,19 @@ final class Mt_Provisioning
 	}
 }
 
-/** Fresh preparation owns this list until the safety coordinator consumes it. */
+/** Live launch sites belong to the preparing body. Named targets follow symbol publication across edits. */
 final class mt_worker_roots
 {
-	/** @var (ast_function_declaration|ast_lambda_expression)[] Original declarations reached from launch sites. */
-	public array $workers /** list<ast_function_declaration|ast_lambda_expression> */ = [];
+	/** @var array<int,list<symbol_entry|ast_lambda_expression>> */
+	public array $workers /** array<uint32,list<symbol_entry|ast_lambda_expression>> */ = [];
+
+	public function add(ast_function_body $caller, symbol_entry|ast_lambda_expression $worker): void
+	{
+		$this->workers[spl_object_id($caller)][] = $worker;
+	}
+
+	public function forget(ast_function_body $caller): void
+	{
+		unset($this->workers[spl_object_id($caller)]);
+	}
 }

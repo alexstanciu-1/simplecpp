@@ -53,7 +53,7 @@ def compile_app(work, module, text, clang, negatives=()):
         compiler.wait()
 
 
-def database(work, clang):
+def database(work, clang, build=compile_app):
     sock = work/'db.sock'
     text = (fixtures/'mysqli.phs').read_text().replace('@SOCKET@', str(sock))
     text = (fixtures/'mysqli_batch.phs').read_text() + text
@@ -64,7 +64,7 @@ def database(work, clang):
     confined = '$r=$db->prepare("SELECT ?"); $s mysqli_stmt=$r; $id=1; '
     escaped = 'function leak(mysqli $db): mysqli_stmt {'+confined
     keep = 'function publish(mysqli_stmt $s): void {} '
-    compile_app(work,'mysqli',text,clang,[
+    build(work,'mysqli',text,clang,[
         (escaped+bind+'return $s;} return 0;', 'must stay confined'),
         (escaped+bind+'return $r;} return 0;', 'must stay confined'),
         (keep+'function use_local(mysqli $db): int {'+confined+'publish($r); '+bind+'return 0;} return 0;', 'must stay confined'),
@@ -95,7 +95,9 @@ def database(work, clang):
             subprocess.run([work/'run'],cwd=work,check=True,timeout=20)
             commands = (work/'commands.log').read_text().splitlines()
             markers = [i for i, line in enumerate(commands) if "VARIABLE_NAME='BYTES_RECEIVED'" in line]
-            assert len(markers) == 3 and markers[-1] == markers[0]+2, 'Expected zero commands between status probes'
+            assert len(markers) == 3 and markers[-1] == markers[0]+2, (
+                'Expected zero commands between status probes', markers,
+                commands[markers[0]:markers[-1]+1] if markers else commands[-12:])
         finally:
             if proc.poll() is None:
                 proc.terminate()

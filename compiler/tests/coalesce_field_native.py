@@ -1,8 +1,13 @@
 """PHP nullable instance field conditional assignment, ownership and retained edits."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+llvm = "--llvm" in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 MODEL = """

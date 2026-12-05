@@ -1,8 +1,12 @@
 """Direct PHP closure reference returns, caller storage, and incremental origin checks."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+if "--llvm" in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work):

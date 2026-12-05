@@ -3,7 +3,13 @@ from pathlib import Path
 import tempfile
 
 from classes_native import fixture
-from collection_goal_native import revisions
+import sys
+
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work, flavor):
@@ -36,6 +42,7 @@ def prove(work, flavor):
 
 
 if __name__ == '__main__':
+    llvm_flavors = (sys.argv.pop(1),) if llvm else ()
     with tempfile.TemporaryDirectory(prefix='scpp-name-binding-') as tmp:
-        for flavor in ('php', 'cpp', 'js'):
+        for flavor in llvm_flavors or ('php', 'cpp', 'js'):
             prove(Path(tmp), flavor)

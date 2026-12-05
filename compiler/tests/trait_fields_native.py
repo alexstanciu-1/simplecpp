@@ -4,7 +4,11 @@ import tempfile
 from pathlib import Path
 
 from classes_native import fixture
-from collection_goal_native import revisions
+import sys
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work, flavor):

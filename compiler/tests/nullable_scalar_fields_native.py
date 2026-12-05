@@ -2,7 +2,13 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+import sys
+
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 fields = """
@@ -46,10 +52,14 @@ if __name__ == '__main__':
         broken = fields.replace('?int $number;', '?bool $number;')
         repaired = fields.replace('$limit = 7', '$limit = 12')
         diagnostic = 'Cannot pass nullable<bool_t> to a parameter of type nullable<int64>'
+        layout = repaired.replace('{', '{ public ?int $revision = 17;', 1)
         revisions(Path(tmp), 'php', dict(fields=fields, observe=observe, main=main), [
             (None, None, expected),
             (None, None, expected),
             ('fields', broken, diagnostic),
             (None, None, diagnostic),
             ('fields', repaired, expected.replace(b'7;', b'12;', 1)),
-        ], unaffected_source='observe.phs', unaffected_revisions={4})
+            ('fields', layout, expected.replace(b'7;', b'12;', 1)),
+            (None, None, expected.replace(b'7;', b'12;', 1)),
+        ], **({'restart_before': (4, 6), 'rebuilt': {1: [], 4: ['fields'], 5: ['fields'], 6: []}} if llvm else
+              {'unaffected_source': 'observe.phs', 'unaffected_revisions': {4, 5}}))

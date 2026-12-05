@@ -3,7 +3,12 @@ import argparse
 from pathlib import Path
 import tempfile
 
-from collection_goal_native import revisions
+import sys
+
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from interfaces_native import forms
 
 
@@ -54,6 +59,8 @@ def prove(work, flavor):
         ('child',klass('DeepName','','Other'),'Argument must belong'),
         ('child',klass('DeepName','','FieldExpr'),b'18'),
     ])
+    if '--llvm' in sys.argv:
+        return
     for revision, owner in [(0,'Expr'),(10,'Middle'),(15,'Expr')]:
         units = (work/f'{flavor}-fresh-{revision}'/'units').iterdir()
         assert any(('::App::owner_'+owner+' target{};') in unit.read_text() for unit in units), (flavor,revision,owner)

@@ -5,7 +5,11 @@ import tempfile
 from pathlib import Path
 
 from app_namespace_native import artifacts
-from collection_goal_native import revisions
+import sys
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from parent_methods_native import syntax
 
 
@@ -57,7 +61,10 @@ def prove(work, flavor):
         ('extra', additional.replace(hook('unused', 'public'), ''), b'385'),
         ('base', base(static_idle), 'Trait hook requires a concrete instance method'),
         ('base', base(idle), ok),
-    ], unaffected_source='local.' + source_suffix(flavor))
+    ], unaffected_source='local.' + source_suffix(flavor),
+              **({'rebuilt': {1: [], 13: []}, 'restart_before': (13,)} if '--llvm' in sys.argv else {}))
+    if '--llvm' in sys.argv:
+        return
     assert artifacts(work / f'{flavor}-fresh-12') == artifacts(work / f'{flavor}-fresh-13'), 'Hooks changed native output'
 
 

@@ -18,6 +18,10 @@ elif sys.argv[5:] in (["string-parameter"], ["string-mode"], ["string-literal-re
     before, after = '":old"', '":edited"'
     message = b"0123456789abcdef" * 2 + b"\0A"
     initial, edited = (0, message + message + b":old"), (0, message + message + b":edited")
+elif sys.argv[5:] == ["defaults"]:
+    fixture, provider = "cross_file_defaults", "price"
+    before, after = "return $rate", "return 1.0 + $rate"
+    initial, edited = (0, b"3"), (0, b"4")
 elif sys.argv[5:] == ["string-reference"]:
     fixture, provider = "cross_file_string_reference", "message"
     before, after = '":old"', '":edited"'
@@ -133,6 +137,11 @@ with tempfile.TemporaryDirectory() as temporary:
                 verify(2, units, [provider], (3, b""))
             else:
                 recovered = initial
+                if fixture == "cross_file_defaults":
+                    source.write_text(original.replace("= 1.0", "= 2.0"))
+                    verify(2, units, ["main"], (0, b"4"))
+                    source.write_text(original)
+                    verify(2, units, ["main"], initial)
                 if fixture == "cross_file_parameter":
                     unchanged_ir = modules[provider].read_bytes()
                     unchanged_object = (work / "price.o").stat().st_mtime_ns

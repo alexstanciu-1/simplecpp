@@ -12,7 +12,7 @@ import time
 
 from app_namespace_native import service
 
-from translated_vector_recipe import ROOT, build, fresh, vector_bundles
+from translated_vector_recipe import ROOT, build, build_llvm, fresh, vector_bundles
 
 
 def wait_until(check, description):
@@ -73,13 +73,15 @@ def verify_publication(work, driver, cxx, flags):
     assert subprocess.check_output([*args, cxx, *flags], timeout=10) == b'2'
 
 
-def build_driver(work, cxx, linker):
+def build_driver(work, cxx, linker, llvm=False):
     tool = work/'driver'
     tool.mkdir()
     modules = ['filesystem', 'io', 'json', 'process', 'datetime']
     (tool/'module.json').write_text(json.dumps({'general_api': True, 'dependencies': {'runtime': {'modules': modules}}}))
     shutil.copyfile(ROOT/'compiler/examples/native_driver/main.phs', tool/'main.phs')
     shutil.copyfile(ROOT/'compiler/examples/native_driver/build_inputs.phs', tool/'build_inputs.phs')
+    if llvm:
+        return build_llvm(work, tool, cxx, linker, [ROOT/'build/clang'/f'libscpp_{name}.a' for name in modules])
     bundle = work/'driver-out'
     manifest = fresh(tool, bundle)
     driver = work/'driver-executable'
@@ -88,15 +90,19 @@ def build_driver(work, cxx, linker):
     return driver
 
 
-def verify(work, cxx, linker):
-    driver = build_driver(work, cxx, linker)
-    project = work/'vector with spaces'
-    project.mkdir()
-    with closing(vector_bundles(project, cxx, linker)) as snapshots:
-        source, links, expected = next(snapshots)
-    vector_manifest = json.loads((source/'manifest.json').read_text())
+def verify(work, cxx, linker, llvm=False):
+    driver = build_driver(work, cxx, linker, llvm)
     include = str(ROOT/'runtime/generated/public')
     flags = ['-std=c++23', '-stdlib=libc++', f'--ld-path={linker}', '-I', include]
+    # The combined LLVM command and concurrent-publisher runs took 3.09 s in isolation on dev002.
+    if '--publication' in sys.argv:
+        verify_publication(work, driver, cxx, flags)
+        return
+    project = work/'vector with spaces'
+    project.mkdir()
+    with closing(vector_bundles(project, cxx, linker, llvm)) as snapshots:
+        source, links, expected = next(snapshots)
+    vector_manifest = json.loads((source/'manifest.json').read_text())
     exe = work/'compiled vector'
     direct = work/'control'
     units = [source/u for u in vector_manifest['translation_units']]
@@ -107,7 +113,8 @@ def verify(work, cxx, linker):
     assert (reference.returncode, reference.stdout, reference.stderr) == (8, expected, b''), reference
     success = subprocess.run(command, capture_output=True, timeout=30)
     assert (success.returncode, success.stdout, success.stderr) == (8, expected, b''), success
-    verify_publication(work, driver, cxx, flags)
+    if not llvm:
+        verify_publication(work, driver, cxx, flags)
     saved = exe.read_bytes()
 
     # Introduce a deterministic native compile failure after a successful publication.
@@ -123,4 +130,4 @@ def verify(work, cxx, linker):
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-native-driver-') as tmp:
-        verify(Path(tmp), *sys.argv[1:])
+        verify(Path(tmp), *sys.argv[1:3], llvm='--llvm' in sys.argv)

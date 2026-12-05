@@ -26,8 +26,13 @@ with tempfile.TemporaryDirectory(prefix='scpp-file-lock-') as tmp:
         assert 'error' not in response, response
         bundle = json.loads((out/'manifest.json').read_text())
         exe = work/'lock'
+        units = [out/u for u in bundle['translation_units']]
+        if len(sys.argv) > 2:
+            php, facts = sys.argv[2:]
+            emitted = subprocess.check_output([php, root/'compiler/main.php', 'llvm', 'project', app, facts, work/'ir'])
+            units = list(json.loads(emitted)['modules'].values())
         subprocess.run([sys.argv[1], '-std=c++23', '-stdlib=libc++', '-I', root/'runtime/generated/public',
-                        *(out/u for u in bundle['translation_units']), *bundle['link_inputs'], '-o', exe], check=True)
+                        *units, *bundle['link_inputs'], '-o', exe], check=True)
         main.write_text('fs_lock_try(fs_lock_empty(), "path"); return 0;')
         assert 'requires stable variable storage' in invoke(compiler).get('error', '')
         main.write_text('class Holder { public readonly file_lock_handle $token; '
@@ -72,6 +77,8 @@ with tempfile.TemporaryDirectory(prefix='scpp-file-lock-') as tmp:
         attempt('writer', 3)
     assert path.stat().st_ino == inode and path.read_bytes() == b'persistent\0content'
 
+    if len(sys.argv) > 2:
+        sys.exit(0)  # The native fixture also checks the public C++ headers and direct C++ destruction.
     for name in ['file_lock_handle','result_file_lock_handle','lock_empty','lock_try','lock_release','lock_transfer']:
         header = '#include <scpp/filesystem/'+name+'.hpp>\n'
         flags = [sys.argv[1], '-std=c++23', '-stdlib=libc++', '-I', root/'runtime/generated/public', '-x', 'c++']

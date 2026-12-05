@@ -1,9 +1,14 @@
 """Compare guarded intersection arguments and their lifetime barriers with fresh builds."""
 import argparse
+import sys
 from pathlib import Path
 import tempfile
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from interfaces_native import forms
 from exceptions_native import catch
 
@@ -43,7 +48,7 @@ def prove(work, flavor):
     nested_guard = guarded(prefix + good_lambda + f'return {outer_v}callback({var}) + measure({var});')
     sources = dict(base=base, cap=interface(), leaf=leaf, api=measure+replace+original,
                    guard=positive, main=main, failure=klass('Failure','', 'Exception'))
-    revisions(work, flavor, sources, [
+    edits = [
         (None,None,b'70'), (None,None,b'70'), ('guard',negative,b'50'),
         ('leaf',implement('Leaf',base='Base',interfaces=()),b'00'), ('leaf',leaf,b'50'),
         ('guard',guarded('{'+prefix+use+'}'),b'50'),
@@ -65,7 +70,15 @@ def prove(work, flavor):
         ('guard',throwing,b'5'),
         ('main','try {echo inspect(new Base());}'+catch(flavor,'Failure','caught')+
          '{echo "caught";}echo inspect(new Leaf());return 8;',b'caught5'), ('cap',None,None), ('cap',interface(),b'caught5'),
-    ])
+    ]
+    restarts = (3, 4, 24)
+    # The full 27-revision LLVM matrix took 3.23 s in isolation on dev002.
+    if llvm and sys.argv[2].endswith('-quick'):
+        edits = [edits[index] for index in (0, 2, 3, 4, 7, 11)]
+        restarts = (2,)
+    revisions(work, flavor, sources, edits, **({'restart_before': restarts} if llvm else {}))
+    if llvm:
+        return
     output = work / (flavor + '-out')
     generated = '\n'.join(p.read_text() for p in (output/'units').glob('*.hpp'))
     assert generated.count('Readable*>(source.view)') == 1, flavor
@@ -77,6 +90,10 @@ def prove(work, flavor):
 
 
 if __name__ == '__main__':
+    if llvm:
+        with tempfile.TemporaryDirectory() as tmp:
+            prove(Path(tmp), sys.argv[2].removesuffix('-quick'))
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()

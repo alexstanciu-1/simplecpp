@@ -6,7 +6,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 emit = ['php', root/'tests/vector_storage/emit.php', root/'compiler']
-cxx, linker, archive = sys.argv[1:]
+
 
 
 def cases(php):
@@ -59,6 +59,27 @@ def cases(php):
     return '\n'.join(lines) + '\nreturn 0;'
 
 
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+    flavor = sys.argv[2]
+    base = cases(flavor == 'php')
+    manifest = {'module.json': '{"dependencies":{"runtime":{"modules":["numeric"]}}}'}
+    clear = '$ids0->clear();' if flavor == 'php' else 'ids0->clear();'
+    rejected = base.replace('index_strategy::hash);', 'index_strategy::hash);' + clear, 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        revisions(Path(tmp), flavor, {'main': base}, [(None, None, (0, b'', b'')),
+            ('main', base.replace('42,7', '42,42', 1), (1, b'', b'duplicate_index_id\n')),
+            ('main', base.replace(', 144);', ', 3);', 1), (1, b'', b'index_direct_budget_exceeded\n')),
+            ('main', base, (0, b'', b'')), ('main', rejected, 'stable ID storage'),
+            ('main', base, (0, b'', b'')), (None, None, (0, b'', b''))],
+            support_sources=manifest, rebuilt={1: ['main'], 2: ['main'], 3: ['main'], 5: [], 6: []})
+        ir = next((Path(tmp) / (flavor + '-ir')).glob('*.ll')).read_text()
+        for key in ('int64', 'int32', 'uint32'):
+            assert 'call i32 @scpp_llvm_find_position_' + key in ir
+        assert 'call ptr @scpp_llvm_find_' in ir  # The independently saved nullable remains observable.
+    sys.exit(0)
+
+cxx, linker, archive = sys.argv[1:]
 with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp)
     for ext in ('phs', 'cpp'):

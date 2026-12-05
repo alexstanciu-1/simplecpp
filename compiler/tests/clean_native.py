@@ -1,9 +1,13 @@
 """Whole-variable clean preserves copies, writes through references and recovers after type edits."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from application_vectors_native import measure
-from collection_goal_native import revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from entry_probe import raw_entry
 
 
@@ -79,7 +83,27 @@ def prove(work):
         return $values[0]===0 ? 8 : 2;
     """
     edits.extend([('main', alias_reset, b''), ('main', main, b'')])
+    nested = """
+        class Tracked {public function __destruct(){echo "D";}}
+        function makeRows():hash<vector<Tracked>,string> {
+            $row vector<Tracked>=[new Tracked()];return ["a"=>$row];
+        }
+        $rows=makeRows();$snapshot=$rows;$ref =& $rows;
+        clean($ref);echo count($rows),count($snapshot);
+        clean($snapshot);echo "end";return 8;
+    """
+    edits.append(('main', nested, b'01Dend'))
+    edits.append(('main', main, b''))
+    # Full C++ qualification builds fresh and incremental executables for each valid edit
+    # and checks the native boxed tags. It took 4.28 s in isolation on dev002.
+    if '--quick' in sys.argv:
+        revisions(work, 'php', {'main': main, 'provider': provider},
+                  [(None, None, b''), ('main', alias_reset, b''), ('main', nested, b'01Dend')])
+        return
     revisions(work, 'php', {'main': main, 'provider': provider}, edits)
+
+    if '--llvm' in sys.argv:
+        return
 
     # Observe the exact boxed tag through the native API.
     output = work / 'php-out'

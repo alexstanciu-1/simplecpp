@@ -2,6 +2,7 @@
 from source_suffix import source_suffix
 import json
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from app_namespace_native import artifacts, invoke, service
@@ -47,11 +48,23 @@ def prove(work,flavor,libraries, *, quick=False):
     app,out=work/flavor,work/(flavor+'-out');sources = {'api':api,'main':main,'idle':fn('idle','int',[],'return 1;')}
     wrong=api.replace(fallback,fn('fallback','string',[],'return "wrong";'))
     if quick:
-        from collection_goal_native import revisions
-        revisions(work, flavor, sources, [
+        llvm = '--llvm' in sys.argv
+        if llvm:
+            from llvm_writable_revisions import revisions
+        else:
+            from collection_goal_native import revisions
+        edits = [
             (None, None, expected), ('api', wrong, 'conversion'),
             ('api', api.replace('return 9;', 'return 7;', 1), expected.replace(b'9', b'7')),
-        ])
+        ]
+        if llvm:
+            edits.extend([
+                ('main', 'failed();return 8;', (1, b'D', b'division_by_zero\n')),
+                ('main', 'echo skipped(1e100);checked(1e100);return 8;', (1, b'0B', b'integer_cast_out_of_range\n')),
+                ('main', 'invalidation();return 8;', (1, b'I', b'integer_cast_out_of_range\n')),
+                ('main', main, expected.replace(b'9', b'7')),
+            ])
+        revisions(work, flavor, sources, edits, **({'rebuilt': {2: ['api'], 3: ['main']}, 'restart_before': (3,)} if llvm else {}))
         return
     write_app(app, flavor, sources)
     steps=[(None,None,None,expected),(None,None,None,expected),
@@ -114,6 +127,9 @@ def prove(work,flavor,libraries, *, quick=False):
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-coalesce-assignment-') as temporary:
         work=Path(temporary)
+        if '--llvm' in sys.argv:
+            prove(work, sys.argv[2], {}, quick=True)
+            sys.exit(0)
         import argparse
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--quick', action='store_true')

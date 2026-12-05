@@ -3,7 +3,11 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+llvm = "--llvm" in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 HASH = """
@@ -60,7 +64,7 @@ return 8;
 """
 
 if __name__ == "__main__":
-    if sys.argv[1] == "hash":
+    if (sys.argv[2] if llvm else sys.argv[1]) == "hash":
         model, main, expected = HASH, HASH_MAIN, b"0KD0N6E1R37D3N7"
         only_store = '$h = new Holder(0); $h->items["keep"] ??= 9; return 8;'
         present = b"D0"

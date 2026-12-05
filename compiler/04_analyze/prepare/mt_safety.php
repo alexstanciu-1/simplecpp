@@ -63,11 +63,13 @@ final class Mt_Rules
 /** Check each reachable body once, including mutually recursive direct helpers. */
 final class Mt_Safety
 {
-	/** Drain launch roots only after all bodies have settled. */
+	/** Validate every live launch after all reachable bodies have settled. */
 	public static function check(mt_worker_roots $roots): void
 	{
-		$pending = $roots->workers;
-		$roots->workers = [];
+		$pending = [];
+		foreach ($roots->workers as $workers) {
+			foreach ($workers as $worker) $pending[] = $worker instanceof symbol_entry ? $worker->declaration() : $worker;
+		}
 		$seen = [];
 		while ($pending !== []) {
 			$function = array_pop($pending);

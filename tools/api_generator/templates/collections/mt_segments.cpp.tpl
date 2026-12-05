@@ -14,7 +14,10 @@ struct job {
     // Both the scalar snapshot and grants live in the caller until join returns.
     template<size_t N, class Snapshot>
     job(const segment (&grants)[N], Snapshot& snapshot, int64_t (*worker)(const segment*, const void*))
-        : inputs(grants), count(N), context(&snapshot), run_values(worker) {}
+        : job(grants, N, &snapshot, worker) {}
+
+    job(const segment* grants, size_t size, const void* snapshot, int64_t (*worker)(const segment*, const void*))
+        : inputs(grants), count(size), context(snapshot), run_values(worker) {}
 
     void execute() { result = context ? run_values(inputs, context) : run(inputs); }
     int64_t result{};
@@ -44,6 +47,19 @@ struct job {
     static segment borrow_hash(Hash& hash, int64_t offset, int64_t length) {
         auto view = borrow_hash_read(hash, offset, length);
         view.read_only = false;
+        return view;
+    }
+    // LLVM keeps record values in stable slots indexed by a published scalar hash.
+    template<class MappedHash>
+    static segment borrow_mapped_hash(MappedHash& hash, int64_t offset, int64_t length, bool read_only) {
+        auto view = borrow_hash_read(hash.slots, offset, length);
+        view.read_only = read_only;
+        view.hash_owner = &hash;
+        view.field = [](const void* owner, int64_t position, bool key) {
+            const auto& mapped = *static_cast<const MappedHash*>(owner);
+            const void* field = mapped.slots.mt_field(position, key);
+            return key ? field : mapped.mt_value(*static_cast<const int64_t*>(field));
+        };
         return view;
     }
 private:

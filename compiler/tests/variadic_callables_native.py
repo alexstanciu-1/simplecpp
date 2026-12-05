@@ -1,8 +1,12 @@
 """Direct and indirect calls share a by-value tail and an exact source signature."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+if "--llvm" in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 target = 'function score(int $base,string ...$labels):int {echo $base;foreach ($labels as $s) {echo $s;}return count($labels);}'

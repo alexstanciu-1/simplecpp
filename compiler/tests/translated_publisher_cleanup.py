@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-php, cxx, linker, filesystem_archive, runtime_archive = sys.argv[1:]
+php, cxx, linker, filesystem_archive, runtime_archive = sys.argv[1:6]
 facts = Path(runtime_archive).parent / 'native-layout/facts.json'
 fixture = ROOT / 'compiler/examples/publisher_cleanup/proof.phs'
 
@@ -35,14 +35,18 @@ with tempfile.TemporaryDirectory(prefix='scpp-publisher-cleanup-') as directory:
     app.mkdir()
     (app / 'module.json').write_text('{"general_api":true,"dependencies":{"runtime":{"modules":["filesystem"]}}}')
     shutil.copyfile(fixture, app / 'main.phs')
-    run(php, ROOT / 'compiler/main.php', 'project', app, facts, compiled)
+    if '--llvm' in sys.argv:
+        from translated_vector_recipe import build_llvm
+        executable = build_llvm(work, app, cxx, linker, [filesystem_archive])
+    else:
+        run(php, ROOT / 'compiler/main.php', 'project', app, facts, compiled)
 
-    output = json.loads((compiled / 'manifest.json').read_text())
-    assert [Path(path).name for path in output['link_inputs']] == ['libscpp_filesystem.a', 'libscpp_runtime.a']
-    executable = work / 'publisher'
-    run(cxx, '-std=c++23', '-stdlib=libc++', '-O1', f'--ld-path={linker}',
-        '-I', ROOT / 'runtime/generated/public', *[compiled / unit for unit in output['translation_units']],
-        filesystem_archive, runtime_archive, '-o', executable)
+        output = json.loads((compiled / 'manifest.json').read_text())
+        assert [Path(path).name for path in output['link_inputs']] == ['libscpp_filesystem.a', 'libscpp_runtime.a']
+        executable = work / 'publisher'
+        run(cxx, '-std=c++23', '-stdlib=libc++', '-O1', f'--ld-path={linker}',
+            '-I', ROOT / 'runtime/generated/public', *[compiled / unit for unit in output['translation_units']],
+            filesystem_archive, runtime_archive, '-o', executable)
 
     bundle = work / 'bundle'
     (bundle / 'previous').mkdir(parents=True)

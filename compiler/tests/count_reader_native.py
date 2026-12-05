@@ -2,11 +2,16 @@
 import argparse
 import json
 import subprocess
+import sys
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 reader = """
 function width(vector<int> $items):int {return count($items);}
@@ -38,9 +43,8 @@ return 8;
 """
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--quick', action='store_true')
-quick = parser.parse_args().quick
-with TemporaryDirectory(prefix='scpp-private-count-') as directory:
-    work = Path(directory)
+quick = False if llvm else parser.parse_args().quick
+def private(work):
     cleanup = b'1D[1D]D1D2DD'
     edits = [
         (None, None, b'1717222220' + cleanup),
@@ -51,7 +55,10 @@ with TemporaryDirectory(prefix='scpp-private-count-') as directory:
         ('reader', None, None),
         ('reader', reader, b'1717222220' + cleanup),
     ]
-    revisions(work, 'php', dict(main=main, reader=reader, other=other), edits[:1] if quick else edits)
+    revisions(work, 'php', dict(main=main, reader=reader, other=other), edits[:1] if quick else edits,
+              **({'restart_before': (1,), 'rebuilt': {1: ['reader'], 2: ['reader']}} if llvm else {}))
+    if llvm:
+        return
     units = '\n'.join(p.read_text() for p in (work/'php-out/units').glob('*.cpp'))
     for symbol, operation in (('width', '.size()'), ('keys', '.size()'), ('first', '.at('), ('lookup', '.at(')):
         assert symbol + '_collection_reader(var_' in units
@@ -76,15 +83,17 @@ echo element($v),element(key:1,items:$v),":";
 echo element($v,change($v)),":",$v[1],$h[1];
 return 8;
 """
-with TemporaryDirectory(prefix='scpp-keyed-reader-') as directory:
-    work = Path(directory)
+def keyed(work):
     expected = b'6488:46:M6:98'
     writer = keyed_reader.replace('return $items[$key];', '$items[$key]=2;return $items[$key];')
     changed_call = keyed_main.replace('element($v,$key)', 'element($v,change($v))')
     edits = [(None, None, expected), ('main', changed_call, b'M6488:49:M9:98'), ('main', keyed_main, expected),
              ('reader', writer, b'2222:22:M2:98'),
              ('reader', None, None), ('reader', keyed_reader, expected)]
-    revisions(work, 'php', dict(main=keyed_main, reader=keyed_reader), edits[:1] if quick else edits)
+    revisions(work, 'php', dict(main=keyed_main, reader=keyed_reader), edits[:1] if quick else edits,
+              **({'restart_before': (1,), 'rebuilt': {1: ['main'], 2: ['main'], 3: ['reader']}} if llvm else {}))
+    if llvm:
+        return
     units = '\n'.join(p.read_text() for p in (work/'php-out/units').glob('*.cpp'))
     for symbol in ('element', 'byKey'):
         assert units.count(symbol + '_collection_reader(var_') == (4 if symbol == 'element' else 2), units
@@ -277,8 +286,7 @@ function orderedReads():int {
 }
 echo scalarReads(),"|",readonlyForwardReads(),"|",positionalKeyProbe(),"/",reversedKeyProbe(),"|",forwardReads(),":",namedReads(),":",defaultReads(),":";return orderedReads();
 """
-with TemporaryDirectory(prefix='scpp-named-reader-') as directory:
-    work = Path(directory)
+def named(work):
     expected = b'1111|5757|680/680|668857:24:5577:V5V9H7H9V5V9H7H9'
     forward_writer = forward_reader.replace('return $items[', '$items[0]=9;return $items[')
     forward_writer += query_writer + snapshot_writer
@@ -299,7 +307,10 @@ with TemporaryDirectory(prefix='scpp-named-reader-') as directory:
              ('forward', forward_calls, expected)]
     sources = dict(main=named_calls, reader=keyed_reader, forward=forward_calls, queries=query_calls,
                    forward_reader=forward_reader + query_reader + snapshot_reader + scalar_reader, driver=key_driver)
-    revisions(work, 'php', sources, edits[:1] if quick else edits)
+    revisions(work, 'php', sources, edits[:1] if quick else edits,
+              **({'restart_before': (1,), 'rebuilt': {1: ['forward_reader'], 2: ['forward_reader']}} if llvm else {}))
+    if llvm:
+        return
     out = work/'php-out'
     units = '\n'.join(p.read_text() for p in (out/'units').glob('*.cpp'))
     assert 'convertedKeyAt_collection_reader(var_' not in units
@@ -333,30 +344,41 @@ with TemporaryDirectory(prefix='scpp-named-reader-') as directory:
                             '-o', probe], check=True)
             subprocess.run([probe, state], check=True, stdout=subprocess.DEVNULL)
 
+cases = {'private': private, 'keyed': keyed, 'named': named}
+selected = sys.argv.pop(1) if llvm else None
+for name, case in cases.items():
+    if selected is None or selected == name:
+        with TemporaryDirectory(prefix=f'scpp-reader-{name}-') as directory:
+            case(Path(directory))
+
+# Ten independent native launches took 4.23 s in isolation on dev002.
+# Run each collection family separately while keeping every guard in the default suite.
+guard_cases = {
+    'vector': ('vector<int>', 'sequence_index_out_of_range', [
+        (reader, 'first', '', '$v'), (keyed_reader, 'element', '$key=1;', '$v,$key'),
+        (query_reader, 'localAt', '', '$v'),
+        (snapshot_reader, 'snapshotVectorPair', '$v[]=1;$writer vector<int>=[];', '$v,$writer'),
+        (snapshot_reader, 'snapshotFirst', '$writer vector<int>=[0];', '$v,$writer'),
+    ]),
+    'hash': ('hash<int,int>', 'hash_missing_key', [
+        (reader, 'lookup', '', '$v'), (keyed_reader, 'byKey', '$key=1;', '$v,$key'),
+        (query_reader, 'localLookup', '', '$v,0'),
+        (snapshot_reader, 'snapshotHashPair', '$v[3]=4;$writer hash<int,int>=[];', '$v,$writer,7'),
+        (snapshot_reader, 'snapshotLookup', '$writer hash<int,int>=[];', '$v,$writer,7'),
+    ]),
+}
 if not quick:
-    with TemporaryDirectory(prefix='scpp-index-failure-') as directory:
-        for function, collection, error in [('first', 'vector<int>', 'sequence_index_out_of_range'),
-                                            ('lookup', 'hash<int,int>', 'hash_missing_key')]:
-            guard(Path(directory), 'php', function, reader + f'$v {collection} = [];return {function}($v);',
-                  error, exception_type='std::out_of_range')
-        for function, collection, error in [('element', 'vector<int>', 'sequence_index_out_of_range'),
-                                            ('byKey', 'hash<int,int>', 'hash_missing_key')]:
-            guard(Path(directory), 'php', function, keyed_reader + f'$v {collection} = [];$key=1;return {function}($v,$key);',
-                  error, exception_type='std::out_of_range')
-        for function, collection, error, args in [('localAt', 'vector<int>', 'sequence_index_out_of_range', '$v'),
-                                                   ('localLookup', 'hash<int,int>', 'hash_missing_key', '$v,0')]:
-            guard(Path(directory), 'php', function, query_reader + f'$v {collection} = [];return {function}({args});',
-                  error, exception_type='std::out_of_range')
-        for function, collection, error, setup, args in [
-            ('snapshotVectorPair', 'vector<int>', 'sequence_index_out_of_range', '$v[]=1;$writer vector<int> = [];', '$v,$writer'),
-            ('snapshotHashPair', 'hash<int,int>', 'hash_missing_key', '$v[3]=4;$writer hash<int,int> = [];', '$v,$writer,7'),
-            ('snapshotFirst', 'vector<int>', 'sequence_index_out_of_range', '$writer vector<int> = [0];', '$v,$writer'),
-            ('snapshotLookup', 'hash<int,int>', 'hash_missing_key', '$writer hash<int,int> = [];', '$v,$writer,7'),
-        ]:
-            guard(Path(directory), 'php', function, snapshot_reader + f'$v {collection} = [];{setup}return {function}({args});',
-                  error, exception_type='std::out_of_range')
+    for family, (collection, error, checks) in guard_cases.items():
+        if llvm and selected != family:
+            continue
+        with TemporaryDirectory(prefix='scpp-index-failure-') as directory:
+            for provider, function, setup, args in checks:
+                entry = f'$v {collection}=[];{setup}return {function}({args});'
+                guard(Path(directory), 'php', function, provider + entry, error, exception_type='std::out_of_range')
+
+if not quick and (not llvm or selected in ('cpp', 'js')):
     from classes_native import fixture
-    for flavor in ('cpp', 'js'):
+    for flavor in ((selected,) if llvm else ('cpp', 'js')):
         forms = fixture(flavor)
         read = forms['function']('width', 'int', [('items', 'vector<int>')], 'return count(items);')
         read += forms['function']('first', 'int', [('items', 'vector<int>')], 'return items[0];')

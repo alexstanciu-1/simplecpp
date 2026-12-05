@@ -2,7 +2,16 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+import sys
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
+
+
+def run_group(group, *args):
+    if '--llvm' not in sys.argv or sys.argv[2] in ('all', group):
+        revisions(*args)
 
 
 provider = """
@@ -51,7 +60,7 @@ with TemporaryDirectory(prefix='scpp-scoped-element-borrows-') as work:
         ('provider', None, None),
         ('provider', provider, trace),
     ])
-    revisions(Path(work), 'php', dict(main=main, provider=provider), edits)
+    run_group('writes', Path(work), 'php', dict(main=main, provider=provider), edits)
 
 row_helpers = """
 function width(const vector<int> &$row):int {return count($row);}
@@ -68,7 +77,7 @@ return 8;
 """
 with TemporaryDirectory(prefix='scpp-readonly-element-borrows-') as work:
     shared = b'23;12;7:3'
-    revisions(Path(work), 'php', dict(main=rows, provider=row_helpers), [
+    run_group('writes', Path(work), 'php', dict(main=rows, provider=row_helpers), [
         (None, None, shared),
         ('provider', row_helpers.replace('const vector<int> &$view', 'vector<int> $view'), b'22;11;7:2'),
         ('provider', row_helpers.replace('$slot[]=8;', '$view[]=8;'), 'read-only reference'),
@@ -91,7 +100,7 @@ return 8;
 """
 with TemporaryDirectory(prefix='scpp-selected-record-field-') as work:
     visible = b'R1,12,2;R1,12,2'
-    revisions(Path(work), 'php', dict(main=field_writes, record=record), [
+    run_group('writes', Path(work), 'php', dict(main=field_writes, record=record), [
         (None, None, visible),
         ('record', record.replace('public int $x', 'public readonly int $x'), 'Cannot modify readonly property'),
         ('record', record.replace('public int $x', 'private int $x'), 'Cannot access private field'),
@@ -159,7 +168,7 @@ with TemporaryDirectory(prefix='scpp-selected-element-capture-') as work:
         ('record', None, None),
         ('record', record, trace),
     ]
-    revisions(Path(work), 'php', dict(main=capture_loop, record=record), edits)
+    run_group('captures', Path(work), 'php', dict(main=capture_loop, record=record), edits)
 
 nested_loop = """
 function invoke(callback<void> $op):void {$op();}
@@ -206,7 +215,7 @@ with TemporaryDirectory(prefix='scpp-nested-element-borrow-') as work:
         ('record', None, None),
         ('record', record, expected),
     ]
-    revisions(Path(work), 'php', dict(main=nested_loop, record=record), edits)
+    run_group('captures', Path(work), 'php', dict(main=nested_loop, record=record), edits)
 
 consumer = 'function applyTwice(callback_view<void> $op):void {applyOnce($op);applyOnce(action:$op);}'
 leaf = 'function applyOnce(callback_view<void> $action):void {$action();}'
@@ -243,7 +252,7 @@ with TemporaryDirectory(prefix='scpp-borrowed-callback-consumer-') as work:
              ('consumer', consumer.replace('callback_view<void>', 'callback<void>'), 'direct local invocation'),
              ('consumer', None, None),
              ('consumer', consumer, expected)]
-    revisions(Path(work), 'php', dict(main=view_loop, consumer=consumer, leaf=leaf), edits)
+    run_group('forward', Path(work), 'php', dict(main=view_loop, consumer=consumer, leaf=leaf), edits)
 
 conditional = 'function applyIf(bool $enabled,callback_view<void> $op):void {if ($enabled) {applyOnce($op);} else {}}'
 relay = 'function relay(bool $run,callback_view<void> $action):void {applyIf(op:$action,enabled:$run);}'
@@ -272,4 +281,4 @@ with TemporaryDirectory(prefix='scpp-conditional-view-') as work:
              ('consumer', conditional, expected),
              ('main', conditional_loop.replace('relay(false,$step)', 'relay(false,$clear)', 1), 'during writable foreach'),
              ('main', conditional_loop, expected)]
-    revisions(Path(work), 'php', dict(main=conditional_loop, consumer=conditional, relay=relay, leaf=leaf), edits)
+    run_group('forward', Path(work), 'php', dict(main=conditional_loop, consumer=conditional, relay=relay, leaf=leaf), edits)

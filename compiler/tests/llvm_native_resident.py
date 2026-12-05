@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix="native resident ") as directory:
         entry = ir / (sha256(b"main").hexdigest() + ".ll")
         entry.write_text(f"declare i64 @{symbol}()\ndefine i32 @main() {{\n"
                          f"  %v = call i64 @{symbol}()\n  %r = trunc i64 %v to i32\n  ret i32 %r\n}}\n")
-        state = dict(version=1, context="target", id=str(price), files={
+        state = dict(version=2, context="target", id=str(price), files={
             unit: dict(environment="", symbols={body:"int"}, bodies={body:str(price)}),
             "main":dict(environment="", symbols={}, bodies={})},
             ir={unit:sha256(source.read_bytes()).hexdigest(), "main":sha256(entry.read_bytes()).hexdigest()})

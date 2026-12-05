@@ -3,7 +3,11 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+llvm = sys.argv[1] == '--llvm'
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from indexed_dynamic_compound import MODEL, SETUP
 
 
@@ -87,8 +91,8 @@ def index_key(work):
         ('selector', choice('$s=new Selector(); return $s;'), absent),
         ('selector', choice('$s=new Selector(); $s->key=""; return $s;'), b'OPR|18/22/33|71/82/93|18/22/33'),
         ('selector', choice('$s=new Selector(); $s->key="0"; return $s;'), b'OPR|11/29/33|71/82/93|11/29/33'),
-    ])
+    ], **({'rebuilt': {i: ['selector'] for i in (1, 2, 3)}} if llvm else {}))
 
 
 with TemporaryDirectory(prefix='php-nullsafe-field-') as tmp:
-    {'reads': reads, 'admission': admission, 'nominal': nominal, 'index_key': index_key}[sys.argv[1]](Path(tmp))
+    {'reads': reads, 'admission': admission, 'nominal': nominal, 'index_key': index_key}[sys.argv[2] if llvm else sys.argv[1]](Path(tmp))

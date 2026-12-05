@@ -1,7 +1,9 @@
 #include "string_frame.hpp"
+#include "llvm_take_slot.hpp"
 #include <scpp/entry.hpp>
 #include <scpp/string/type.hpp>
 #include <cstdint>
+#include <mutex>
 
 extern "C" int scpp_llvm_string_scope(int (*body)(llvm_string_frame*)) {
     llvm_string_frame frame;
@@ -41,6 +43,11 @@ extern "C" uint64_t scpp_llvm_mark(llvm_string_frame* frame) {
     return frame->values.size();
 }
 
+// A destructuring receiver ends after its last read. Later destination locals keep their slots.
+extern "C" void scpp_llvm_release_slot(llvm_string_frame* frame, uint64_t index) {
+    frame->values[index].reset();
+}
+
 // A declaration can retain its final, freshly copied result as a local.
 extern "C" void scpp_llvm_release(llvm_string_frame* frame, uint64_t mark, uint32_t keep_last) {
     if (keep_last) {
@@ -72,7 +79,31 @@ extern "C" void scpp_llvm_call_void(void (*body)(llvm_string_frame*, void*), voi
     body(&callee, args);
 }
 
+// Preparation proves the result aliases a caller-owned reference argument.
+extern "C" void* scpp_llvm_call_reference(void* (*body)(llvm_string_frame*, void*), void* args) {
+    llvm_string_frame callee;
+    return body(&callee, args);
+}
+
 extern "C" int64_t scpp_llvm_call_int(int64_t (*body)(llvm_string_frame*, void*), void* args) {
     llvm_string_frame frame;
     return body(&frame, args);
+}
+
+extern "C" void* scpp_llvm_static_slot(void** slot, void* (*initialize)(llvm_string_frame*)) {
+    if (void* address = __atomic_load_n(slot, __ATOMIC_ACQUIRE)) return address;
+    static std::mutex lock;
+    static std::vector<std::unique_ptr<llvm_string_frame>> globals;
+    std::lock_guard guard(lock);
+    if (void* address = __atomic_load_n(slot, __ATOMIC_RELAXED)) return address;
+    auto frame = std::make_unique<llvm_string_frame>();
+    void* address = initialize(frame.get());
+    globals.emplace_back(std::move(frame));
+    __atomic_store_n(slot, address, __ATOMIC_RELEASE);
+    return address;
+}
+
+extern "C" void* scpp_llvm_take_address(llvm_take_output* slot) {
+    if (!slot->selected) throw std::logic_error("take_payload_uninitialized");
+    return slot->selected;
 }

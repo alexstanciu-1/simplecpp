@@ -4,7 +4,12 @@ from pathlib import Path
 import argparse
 import tempfile
 
-from collection_goal_native import revisions
+import sys
+
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from parent_methods_native import syntax
 
 
@@ -75,6 +80,8 @@ def prove(work, flavor, quick=False):
     ]
     selected = [0, 2, 4, 14, 15, 16, 17] if quick else list(range(len(edits)))
     revisions(work, flavor, sources, [edits[i] for i in selected], unaffected_source='idle.' + source_suffix(flavor))
+    if '--llvm' in sys.argv:
+        return
     for original, checked in [(0, False), (15, True), (17, False)]:
         revision = selected.index(original)
         units = (work / f'{flavor}-fresh-{revision}' / 'units').iterdir()

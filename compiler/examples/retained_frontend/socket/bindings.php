@@ -33,7 +33,7 @@ function private_frontend_binding(string $key): ?runtime_function
 			'host_exchange' => [[$string, $string], $string],
 		] as $name => [$parameters, $result]) {
 			$bindings['func:' . $name] = new runtime_function($name, $parameters, $result,
-				'::App::' . $name . '_', 'frontend_host.hpp');
+				'::App::' . $name . '_', 'frontend_host.hpp', llvm_frame_symbol: 'scpp_llvm_' . $name);
 		}
 	}
 	return $bindings[$key] ?? null;

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from app_namespace_native import artifacts, invoke, service
@@ -297,13 +298,31 @@ def prove(work):
     # Three frontend input sets and the specialization proof share one compiled driver.
     input_sets = []
     expected = bytearray()
-    for flavor in ('php', 'cpp', 'js'):
+    flavors = ('php', 'cpp', 'js')
+    if '--llvm' in sys.argv and '--full' not in sys.argv:
+        flavors = (sys.argv.pop(1),)
+        assert flavors[0] in ('php', 'cpp', 'js')
+    if '--full' in sys.argv:
+        sys.argv.remove('--full')
+    for flavor in flavors:
         directory = work / flavor
         directory.mkdir()
         inputs, output = host_oracle(directory, flavor)
         input_sets.append(inputs)
         expected.extend(output)
     expected.extend(call_oracle(work))
+    if '--llvm' in sys.argv:
+        from llvm_writable_revisions import revisions
+
+        app = work / 'llvm'
+        app.mkdir()
+        entry = driver(input_sets)
+        sources = {'preparation': TRANSLATION.read_text(), 'main': entry}
+        updated = entry.removesuffix('return 8;\n') + 'echo "repaired";return 8;\n'
+        edits = [(None, None, bytes(expected)), ('main', updated, bytes(expected) + b'repaired'),
+                 (None, None, bytes(expected) + b'repaired')]
+        revisions(app, 'php', sources, edits, restart_before=(1,), rebuilt={1: ['main'], 2: []})
+        return
     app, output = work / 'translated-input', work / 'translated-output'
     app.mkdir()
     (app / 'module.json').write_text('{}')
@@ -315,10 +334,26 @@ def prove(work):
     print(f'Recovery in three flavors, specialized methods and lexical call targets passed (Clang frontend {timing["frontend_ms"]:.1f} ms)', flush=True)
 
 
+def llvm_translation(work, translated, expected):
+    """Run the translated compiler fragment, change its entry and restore it after restart."""
+    from llvm_writable_revisions import revisions
+
+    directory = work/'llvm'
+    directory.mkdir()
+    sources = {path.stem: path.read_text() for path in translated.glob('*.phs')}
+    entry = sources['main']
+    assert 'return 8;' in entry
+    updated = entry.replace('return 8;', 'echo "edited";return 8;')
+    revisions(directory, 'php', sources, [(None, None, expected), ('main', updated, expected+b'edited'),
+              ('main', entry, expected), (None, None, expected)], restart_before=(2,),
+              rebuilt={1: ['main'], 2: ['main'], 3: []})
+    return directory/'php-native'/'program'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args([] if '--llvm' in sys.argv else None)
     with tempfile.TemporaryDirectory(prefix='scpp-translated-preparation-recovery-') as temporary:
         work = (args.output or Path(temporary)).resolve()
         work.mkdir(exist_ok=True)

@@ -1,0 +1,890 @@
+{
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/bin\n",
+  "opt": "Ubuntu LLVM version 18.1.3\n  Optimized build.\n  Default target: x86_64-pc-linux-gnu\n  Host CPU: znver3\n",
+  "flags": [
+    "-std=c++23",
+    "-stdlib=libc++",
+    "-O2",
+    "-fno-lto"
+  ],
+  "inputs": {
+    "cases.hpp": "c2a712a8e838e08622679731b53efb2abe7a5e26758f619755c039a1efbf2227",
+    "expected.txt": "5fac1ea21b35278d7e85e3ce014a1b22d64f7df36832485713e8a8f5a0e0b420",
+    "unity": "56159e29e0e95b28e994f9be10dae7282f7ce48c601be9316ffa2f0e9f501b41",
+    "caller": "450a56a01c909e166b5551b165bb9724de4e39ce408669de828a43d8c1d1e8b4",
+    "provider": "36b1f1f4e4520634df011d09c3852a598dc32ea5f489108edcb07771c10548a6",
+    "edited": "36b1f1f4e4520634df011d09c3852a598dc32ea5f489108edcb07771c10548a6",
+    "stage-provider": "350d7c050ea93e1d241a838a8dd4c98dc7afb812d83912129242d8a5e9742a1b",
+    "stage-caller": "80cd6c58e8f5304bdb9bf94488e4598f01f6fe51ae9623885387855c1db5a106"
+  },
+  "runs": [
+    "unity",
+    "unity.before",
+    "unity.after",
+    "split",
+    "split.before",
+    "split.after",
+    "layout-edit",
+    "layout-edit.before",
+    "layout-edit.after"
+  ],
+  "functions": {
+    "unity.before": {
+      "pair_step": {
+        "signature": "define dso_local { i64, i64 } @pair_step(i64 %0, i64 %1) #0 {",
+        "alloca": 2,
+        "invoke": 0,
+        "calls": []
+      },
+      "change_step": {
+        "signature": "define dso_local void @change_step(ptr dead_on_unwind noalias writable sret(%struct.InvoiceQuantityChange) align 8 %0, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %1) #0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "checked_quantity": {
+        "signature": "define dso_local i64 @checked_quantity(ptr noundef %0, i64 noundef %1, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %2) #0 {",
+        "alloca": 3,
+        "invoke": 0,
+        "calls": []
+      },
+      "apply_quantity_change": {
+        "signature": "define dso_local i64 @apply_quantity_change(ptr noundef nonnull align 8 dereferenceable(24) %0, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %1) #1 personality ptr @__gxx_personality_v0 {",
+        "alloca": 6,
+        "invoke": 2,
+        "calls": [
+          "_ZNKSt3__16vectorI4ItemNS_9allocatorIS1_EEE4sizeB8ne180100Ev",
+          "_ZNSt3__16vectorI4ItemNS_9allocatorIS1_EEE2atEm",
+          "_ZN4ItemC2ERKS_",
+          "_ZNSt3__16vectorI4ItemNS_9allocatorIS1_EEE2atEm",
+          "_ZN4ItemaSERKS_",
+          "_ZN4ItemD2Ev",
+          "_ZN4ItemD2Ev"
+        ]
+      },
+      "_Z9make_note21InvoiceQuantityChange": {
+        "signature": "define dso_local void @_Z9make_note21InvoiceQuantityChange(ptr dead_on_unwind noalias writable sret(%struct.Note) align 8 %0, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %1) #1 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEC2B8ne180100Emc"
+        ]
+      },
+      "_Z12consume_note4Note": {
+        "signature": "define dso_local noundef i64 @_Z12consume_note4Note(ptr noundef %0) #0 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEixB8ne180100Em",
+          "_ZNKSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE4sizeB8ne180100Ev"
+        ]
+      },
+      "consume_guard": {
+        "signature": "define dso_local i64 @consume_guard(ptr noundef %0, i1 noundef zeroext %1) #1 personality ptr @__gxx_personality_v0 {",
+        "alloca": 5,
+        "invoke": 1,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw",
+          "_ZN5GuardD1Ev",
+          "_ZN5GuardD1Ev"
+        ]
+      },
+      "_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl": {
+        "signature": "define dso_local noundef i64 @_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl(ptr noundef %0, i64 noundef %1) #1 {",
+        "alloca": 2,
+        "invoke": 0,
+        "calls": [
+          "_ZNKSt3__110shared_ptrI5GuardEcvbB8ne180100Ev",
+          "__cxa_allocate_exception",
+          "__cxa_throw",
+          "_ZNKSt3__110shared_ptrI5GuardEptB8ne180100Ev"
+        ]
+      },
+      "read_hidden": {
+        "signature": "define dso_local i64 @read_hidden(ptr noundef %0) #0 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": []
+      },
+      "scalar_path": {
+        "signature": "define dso_local i64 @scalar_path(i64 noundef %0) #0 {",
+        "alloca": 7,
+        "invoke": 0,
+        "calls": [
+          "pair_step",
+          "change_step",
+          "checked_quantity"
+        ]
+      },
+      "dynamic_path": {
+        "signature": "define dso_local i64 @dynamic_path(i64 noundef %0, i64 noundef %1) #0 {",
+        "alloca": 8,
+        "invoke": 0,
+        "calls": [
+          "pair_step",
+          "change_step",
+          "checked_quantity"
+        ]
+      },
+      "opaque_path": {
+        "signature": "define dso_local i64 @opaque_path(ptr noundef %0) #0 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "read_hidden"
+        ]
+      },
+      "guard_path": {
+        "signature": "define dso_local i64 @guard_path(i1 noundef zeroext %0) #1 personality ptr @__gxx_personality_v0 {",
+        "alloca": 8,
+        "invoke": 1,
+        "calls": [
+          "consume_guard",
+          "_ZN5GuardD1Ev",
+          "_ZN5GuardD1Ev",
+          "__cxa_begin_catch",
+          "__cxa_end_catch",
+          "_ZN5GuardD1Ev",
+          "_ZN5GuardD1Ev"
+        ]
+      },
+      "_Z10owner_pathRNSt3__110shared_ptrI5GuardEEb": {
+        "signature": "define dso_local noundef i64 @_Z10owner_pathRNSt3__110shared_ptrI5GuardEEb(ptr noundef nonnull align 8 dereferenceable(16) %0, i1 noundef zeroext %1) #1 personality ptr @__gxx_personality_v0 {",
+        "alloca": 7,
+        "invoke": 2,
+        "calls": [
+          "_ZNSt3__110shared_ptrI5GuardEC2B8ne180100ERKS2_",
+          "_Z13replace_ownerRNSt3__110shared_ptrI5GuardEEb",
+          "_ZNSt3__110shared_ptrI5GuardEC2B8ne180100EOS2_",
+          "_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev"
+        ]
+      }
+    },
+    "unity.after": {
+      "pair_step": {
+        "signature": "define dso_local { i64, i64 } @pair_step(i64 %0, i64 %1) local_unnamed_addr #0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "change_step": {
+        "signature": "define dso_local void @change_step(ptr dead_on_unwind noalias nocapture writable writeonly sret(%struct.InvoiceQuantityChange) align 8 %0, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %1) local_unnamed_addr #1 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "checked_quantity": {
+        "signature": "define dso_local noundef i64 @checked_quantity(ptr nocapture noundef %0, i64 noundef %1, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %2) local_unnamed_addr #1 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "apply_quantity_change": {
+        "signature": "define dso_local noundef i64 @apply_quantity_change(ptr noundef nonnull align 8 dereferenceable(24) %0, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 1,
+        "invoke": 3,
+        "calls": [
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE25__init_copy_ctor_externalEPKcm",
+          "_ZNKSt3__16vectorI4ItemNS_9allocatorIS1_EEE20__throw_out_of_rangeB8ne180100Ev",
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE17__assign_no_aliasILb1EEERS5_PKcm",
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE17__assign_no_aliasILb0EEERS5_PKcm",
+          "_ZdlPv",
+          "_ZdlPv"
+        ]
+      },
+      "_Z9make_note21InvoiceQuantityChange": {
+        "signature": "define dso_local void @_Z9make_note21InvoiceQuantityChange(ptr dead_on_unwind noalias nocapture writable writeonly sret(%struct.Note) align 8 %0, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": [
+          "_Znwm"
+        ]
+      },
+      "_Z12consume_note4Note": {
+        "signature": "define dso_local noundef i64 @_Z12consume_note4Note(ptr nocapture noundef %0) local_unnamed_addr #5 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "consume_guard": {
+        "signature": "define dso_local i64 @consume_guard(ptr nocapture noundef readonly %0, i1 noundef zeroext %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 0,
+        "invoke": 1,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw"
+        ]
+      },
+      "_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl": {
+        "signature": "define dso_local noundef i64 @_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl(ptr nocapture noundef readonly %0, i64 noundef %1) local_unnamed_addr #2 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw"
+        ]
+      },
+      "read_hidden": {
+        "signature": "define dso_local i64 @read_hidden(ptr nocapture noundef readonly %0) local_unnamed_addr #7 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "scalar_path": {
+        "signature": "define dso_local noundef i64 @scalar_path(i64 noundef %0) local_unnamed_addr #0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "dynamic_path": {
+        "signature": "define dso_local noundef i64 @dynamic_path(i64 noundef %0, i64 noundef %1) local_unnamed_addr #0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "opaque_path": {
+        "signature": "define dso_local i64 @opaque_path(ptr nocapture noundef readonly %0) local_unnamed_addr #7 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "guard_path": {
+        "signature": "define dso_local i64 @guard_path(i1 noundef zeroext %0) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 0,
+        "invoke": 1,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw",
+          "__cxa_begin_catch",
+          "__cxa_end_catch"
+        ]
+      },
+      "_Z10owner_pathRNSt3__110shared_ptrI5GuardEEb": {
+        "signature": "define dso_local noundef i64 @_Z10owner_pathRNSt3__110shared_ptrI5GuardEEb(ptr nocapture noundef nonnull align 8 dereferenceable(16) %0, i1 noundef zeroext %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 2,
+        "invoke": 2,
+        "calls": [
+          "_ZNSt3__119__shared_weak_count14__release_weakEv",
+          "__cxa_allocate_exception",
+          "__cxa_throw",
+          "__cxa_allocate_exception",
+          "__cxa_throw",
+          "_ZNSt3__119__shared_weak_count14__release_weakEv",
+          "_ZNSt3__119__shared_weak_count14__release_weakEv",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev"
+        ]
+      }
+    },
+    "caller.before": {
+      "scalar_path": {
+        "signature": "define dso_local i64 @scalar_path(i64 noundef %0) #0 {",
+        "alloca": 7,
+        "invoke": 0,
+        "calls": [
+          "pair_step",
+          "change_step",
+          "checked_quantity"
+        ]
+      },
+      "dynamic_path": {
+        "signature": "define dso_local i64 @dynamic_path(i64 noundef %0, i64 noundef %1) #0 {",
+        "alloca": 8,
+        "invoke": 0,
+        "calls": [
+          "pair_step",
+          "change_step",
+          "checked_quantity"
+        ]
+      },
+      "opaque_path": {
+        "signature": "define dso_local i64 @opaque_path(ptr noundef %0) #0 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "read_hidden"
+        ]
+      },
+      "guard_path": {
+        "signature": "define dso_local i64 @guard_path(i1 noundef zeroext %0) #0 personality ptr @__gxx_personality_v0 {",
+        "alloca": 8,
+        "invoke": 1,
+        "calls": [
+          "consume_guard",
+          "_ZN5GuardD1Ev",
+          "_ZN5GuardD1Ev",
+          "__cxa_begin_catch",
+          "__cxa_end_catch",
+          "_ZN5GuardD1Ev",
+          "_ZN5GuardD1Ev"
+        ]
+      },
+      "_Z10owner_pathRNSt3__110shared_ptrI5GuardEEb": {
+        "signature": "define dso_local noundef i64 @_Z10owner_pathRNSt3__110shared_ptrI5GuardEEb(ptr noundef nonnull align 8 dereferenceable(16) %0, i1 noundef zeroext %1) #0 personality ptr @__gxx_personality_v0 {",
+        "alloca": 7,
+        "invoke": 2,
+        "calls": [
+          "_ZNSt3__110shared_ptrI5GuardEC2B8ne180100ERKS2_",
+          "_Z13replace_ownerRNSt3__110shared_ptrI5GuardEEb",
+          "_ZNSt3__110shared_ptrI5GuardEC2B8ne180100EOS2_",
+          "_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev"
+        ]
+      }
+    },
+    "caller.after": {
+      "scalar_path": {
+        "signature": "define dso_local i64 @scalar_path(i64 noundef %0) local_unnamed_addr #0 {",
+        "alloca": 3,
+        "invoke": 0,
+        "calls": [
+          "pair_step",
+          "change_step",
+          "checked_quantity"
+        ]
+      },
+      "dynamic_path": {
+        "signature": "define dso_local i64 @dynamic_path(i64 noundef %0, i64 noundef %1) local_unnamed_addr #0 {",
+        "alloca": 3,
+        "invoke": 0,
+        "calls": [
+          "pair_step",
+          "change_step",
+          "checked_quantity"
+        ]
+      },
+      "opaque_path": {
+        "signature": "define dso_local i64 @opaque_path(ptr noundef %0) local_unnamed_addr #0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": [
+          "read_hidden"
+        ]
+      },
+      "guard_path": {
+        "signature": "define dso_local i64 @guard_path(i1 noundef zeroext %0) local_unnamed_addr #0 personality ptr @__gxx_personality_v0 {",
+        "alloca": 2,
+        "invoke": 1,
+        "calls": [
+          "consume_guard",
+          "_ZN5GuardD1Ev",
+          "_ZN5GuardD1Ev",
+          "__cxa_begin_catch",
+          "__cxa_end_catch",
+          "_ZN5GuardD1Ev",
+          "_ZN5GuardD1Ev"
+        ]
+      },
+      "_Z10owner_pathRNSt3__110shared_ptrI5GuardEEb": {
+        "signature": "define dso_local noundef i64 @_Z10owner_pathRNSt3__110shared_ptrI5GuardEEb(ptr noundef nonnull align 8 dereferenceable(16) %0, i1 noundef zeroext %1) local_unnamed_addr #0 personality ptr @__gxx_personality_v0 {",
+        "alloca": 2,
+        "invoke": 2,
+        "calls": [
+          "_Z13replace_ownerRNSt3__110shared_ptrI5GuardEEb",
+          "_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl",
+          "_ZNSt3__119__shared_weak_count14__release_weakEv",
+          "_ZNSt3__119__shared_weak_count14__release_weakEv",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev",
+          "_ZNSt3__110shared_ptrI5GuardED2B8ne180100Ev"
+        ]
+      }
+    },
+    "provider.before": {
+      "pair_step": {
+        "signature": "define dso_local { i64, i64 } @pair_step(i64 %0, i64 %1) #0 {",
+        "alloca": 2,
+        "invoke": 0,
+        "calls": []
+      },
+      "change_step": {
+        "signature": "define dso_local void @change_step(ptr dead_on_unwind noalias writable sret(%struct.InvoiceQuantityChange) align 8 %0, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %1) #0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "checked_quantity": {
+        "signature": "define dso_local i64 @checked_quantity(ptr noundef %0, i64 noundef %1, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %2) #0 {",
+        "alloca": 3,
+        "invoke": 0,
+        "calls": []
+      },
+      "apply_quantity_change": {
+        "signature": "define dso_local i64 @apply_quantity_change(ptr noundef nonnull align 8 dereferenceable(24) %0, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %1) #1 personality ptr @__gxx_personality_v0 {",
+        "alloca": 6,
+        "invoke": 2,
+        "calls": [
+          "_ZNKSt3__16vectorI4ItemNS_9allocatorIS1_EEE4sizeB8ne180100Ev",
+          "_ZNSt3__16vectorI4ItemNS_9allocatorIS1_EEE2atEm",
+          "_ZN4ItemC2ERKS_",
+          "_ZNSt3__16vectorI4ItemNS_9allocatorIS1_EEE2atEm",
+          "_ZN4ItemaSERKS_",
+          "_ZN4ItemD2Ev",
+          "_ZN4ItemD2Ev"
+        ]
+      },
+      "_Z9make_note21InvoiceQuantityChange": {
+        "signature": "define dso_local void @_Z9make_note21InvoiceQuantityChange(ptr dead_on_unwind noalias writable sret(%struct.Note) align 8 %0, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %1) #1 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEC2B8ne180100Emc"
+        ]
+      },
+      "_Z12consume_note4Note": {
+        "signature": "define dso_local noundef i64 @_Z12consume_note4Note(ptr noundef %0) #0 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEixB8ne180100Em",
+          "_ZNKSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE4sizeB8ne180100Ev"
+        ]
+      },
+      "consume_guard": {
+        "signature": "define dso_local i64 @consume_guard(ptr noundef %0, i1 noundef zeroext %1) #1 personality ptr @__gxx_personality_v0 {",
+        "alloca": 5,
+        "invoke": 1,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw",
+          "_ZN5GuardD1Ev",
+          "_ZN5GuardD1Ev"
+        ]
+      },
+      "_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl": {
+        "signature": "define dso_local noundef i64 @_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl(ptr noundef %0, i64 noundef %1) #1 {",
+        "alloca": 2,
+        "invoke": 0,
+        "calls": [
+          "_ZNKSt3__110shared_ptrI5GuardEcvbB8ne180100Ev",
+          "__cxa_allocate_exception",
+          "__cxa_throw",
+          "_ZNKSt3__110shared_ptrI5GuardEptB8ne180100Ev"
+        ]
+      },
+      "read_hidden": {
+        "signature": "define dso_local i64 @read_hidden(ptr noundef %0) #0 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": []
+      }
+    },
+    "provider.after": {
+      "pair_step": {
+        "signature": "define dso_local { i64, i64 } @pair_step(i64 %0, i64 %1) local_unnamed_addr #0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "change_step": {
+        "signature": "define dso_local void @change_step(ptr dead_on_unwind noalias nocapture writable writeonly sret(%struct.InvoiceQuantityChange) align 8 %0, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %1) local_unnamed_addr #1 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "checked_quantity": {
+        "signature": "define dso_local noundef i64 @checked_quantity(ptr nocapture noundef %0, i64 noundef %1, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %2) local_unnamed_addr #1 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "apply_quantity_change": {
+        "signature": "define dso_local noundef i64 @apply_quantity_change(ptr noundef nonnull align 8 dereferenceable(24) %0, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 1,
+        "invoke": 3,
+        "calls": [
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE25__init_copy_ctor_externalEPKcm",
+          "_ZNKSt3__16vectorI4ItemNS_9allocatorIS1_EEE20__throw_out_of_rangeB8ne180100Ev",
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE17__assign_no_aliasILb1EEERS5_PKcm",
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE17__assign_no_aliasILb0EEERS5_PKcm",
+          "_ZdlPv",
+          "_ZdlPv"
+        ]
+      },
+      "_Z9make_note21InvoiceQuantityChange": {
+        "signature": "define dso_local void @_Z9make_note21InvoiceQuantityChange(ptr dead_on_unwind noalias nocapture writable writeonly sret(%struct.Note) align 8 %0, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": [
+          "_Znwm"
+        ]
+      },
+      "_Z12consume_note4Note": {
+        "signature": "define dso_local noundef i64 @_Z12consume_note4Note(ptr nocapture noundef %0) local_unnamed_addr #5 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "consume_guard": {
+        "signature": "define dso_local i64 @consume_guard(ptr nocapture noundef readonly %0, i1 noundef zeroext %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 0,
+        "invoke": 1,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw"
+        ]
+      },
+      "_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl": {
+        "signature": "define dso_local noundef i64 @_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl(ptr nocapture noundef readonly %0, i64 noundef %1) local_unnamed_addr #2 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw"
+        ]
+      },
+      "read_hidden": {
+        "signature": "define dso_local i64 @read_hidden(ptr nocapture noundef readonly %0) local_unnamed_addr #7 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      }
+    },
+    "edited.before": {
+      "pair_step": {
+        "signature": "define dso_local { i64, i64 } @pair_step(i64 %0, i64 %1) #0 {",
+        "alloca": 2,
+        "invoke": 0,
+        "calls": []
+      },
+      "change_step": {
+        "signature": "define dso_local void @change_step(ptr dead_on_unwind noalias writable sret(%struct.InvoiceQuantityChange) align 8 %0, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %1) #0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "checked_quantity": {
+        "signature": "define dso_local i64 @checked_quantity(ptr noundef %0, i64 noundef %1, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %2) #0 {",
+        "alloca": 3,
+        "invoke": 0,
+        "calls": []
+      },
+      "apply_quantity_change": {
+        "signature": "define dso_local i64 @apply_quantity_change(ptr noundef nonnull align 8 dereferenceable(24) %0, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %1) #1 personality ptr @__gxx_personality_v0 {",
+        "alloca": 6,
+        "invoke": 2,
+        "calls": [
+          "_ZNKSt3__16vectorI4ItemNS_9allocatorIS1_EEE4sizeB8ne180100Ev",
+          "_ZNSt3__16vectorI4ItemNS_9allocatorIS1_EEE2atEm",
+          "_ZN4ItemC2ERKS_",
+          "_ZNSt3__16vectorI4ItemNS_9allocatorIS1_EEE2atEm",
+          "_ZN4ItemaSERKS_",
+          "_ZN4ItemD2Ev",
+          "_ZN4ItemD2Ev"
+        ]
+      },
+      "_Z9make_note21InvoiceQuantityChange": {
+        "signature": "define dso_local void @_Z9make_note21InvoiceQuantityChange(ptr dead_on_unwind noalias writable sret(%struct.Note) align 8 %0, ptr noundef byval(%struct.InvoiceQuantityChange) align 8 %1) #1 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEC2B8ne180100Emc"
+        ]
+      },
+      "_Z12consume_note4Note": {
+        "signature": "define dso_local noundef i64 @_Z12consume_note4Note(ptr noundef %0) #0 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEixB8ne180100Em",
+          "_ZNKSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE4sizeB8ne180100Ev"
+        ]
+      },
+      "consume_guard": {
+        "signature": "define dso_local i64 @consume_guard(ptr noundef %0, i1 noundef zeroext %1) #1 personality ptr @__gxx_personality_v0 {",
+        "alloca": 5,
+        "invoke": 1,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw",
+          "_ZN5GuardD1Ev",
+          "_ZN5GuardD1Ev"
+        ]
+      },
+      "_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl": {
+        "signature": "define dso_local noundef i64 @_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl(ptr noundef %0, i64 noundef %1) #1 {",
+        "alloca": 2,
+        "invoke": 0,
+        "calls": [
+          "_ZNKSt3__110shared_ptrI5GuardEcvbB8ne180100Ev",
+          "__cxa_allocate_exception",
+          "__cxa_throw",
+          "_ZNKSt3__110shared_ptrI5GuardEptB8ne180100Ev"
+        ]
+      },
+      "read_hidden": {
+        "signature": "define dso_local i64 @read_hidden(ptr noundef %0) #0 {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": []
+      }
+    },
+    "edited.after": {
+      "pair_step": {
+        "signature": "define dso_local { i64, i64 } @pair_step(i64 %0, i64 %1) local_unnamed_addr #0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "change_step": {
+        "signature": "define dso_local void @change_step(ptr dead_on_unwind noalias nocapture writable writeonly sret(%struct.InvoiceQuantityChange) align 8 %0, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %1) local_unnamed_addr #1 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "checked_quantity": {
+        "signature": "define dso_local noundef i64 @checked_quantity(ptr nocapture noundef %0, i64 noundef %1, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %2) local_unnamed_addr #1 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "apply_quantity_change": {
+        "signature": "define dso_local noundef i64 @apply_quantity_change(ptr noundef nonnull align 8 dereferenceable(24) %0, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 1,
+        "invoke": 3,
+        "calls": [
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE25__init_copy_ctor_externalEPKcm",
+          "_ZNKSt3__16vectorI4ItemNS_9allocatorIS1_EEE20__throw_out_of_rangeB8ne180100Ev",
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE17__assign_no_aliasILb1EEERS5_PKcm",
+          "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE17__assign_no_aliasILb0EEERS5_PKcm",
+          "_ZdlPv",
+          "_ZdlPv"
+        ]
+      },
+      "_Z9make_note21InvoiceQuantityChange": {
+        "signature": "define dso_local void @_Z9make_note21InvoiceQuantityChange(ptr dead_on_unwind noalias nocapture writable writeonly sret(%struct.Note) align 8 %0, ptr nocapture noundef readonly byval(%struct.InvoiceQuantityChange) align 8 %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": [
+          "_Znwm"
+        ]
+      },
+      "_Z12consume_note4Note": {
+        "signature": "define dso_local noundef i64 @_Z12consume_note4Note(ptr nocapture noundef %0) local_unnamed_addr #5 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      },
+      "consume_guard": {
+        "signature": "define dso_local i64 @consume_guard(ptr nocapture noundef readonly %0, i1 noundef zeroext %1) local_unnamed_addr #2 personality ptr @__gxx_personality_v0 {",
+        "alloca": 0,
+        "invoke": 1,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw"
+        ]
+      },
+      "_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl": {
+        "signature": "define dso_local noundef i64 @_Z13checked_ownerNSt3__110shared_ptrI5GuardEEl(ptr nocapture noundef readonly %0, i64 noundef %1) local_unnamed_addr #2 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": [
+          "__cxa_allocate_exception",
+          "__cxa_throw"
+        ]
+      },
+      "read_hidden": {
+        "signature": "define dso_local i64 @read_hidden(ptr nocapture noundef readonly %0) local_unnamed_addr #7 {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": []
+      }
+    },
+    "stage-provider.before": {
+      "_ZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeE": {
+        "signature": "define dso_local noundef i64 @_ZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeE(ptr noundef %0, ptr noundef byval(%\"struct.App::scpp_records::InvoiceQuantityChange\") align 8 %1) #0 personality ptr @__gxx_personality_v0 {",
+        "alloca": 10,
+        "invoke": 4,
+        "calls": [
+          "\"_ZZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeEENK3$_0clEv\"",
+          "_ZNK3App20owner_PackageInvoiceptEv",
+          "_ZNK3App76scpp_vector_49fdfda705b692b7a22e9d845b06e6b83c7b954cff85951e5dbe4feb5d829f002atEl",
+          "\"_ZZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeEENK3$_1clEv\"",
+          "_ZN3App20owner_PackageInvoiceC2ERKS0_",
+          "_ZNK3App20owner_PackageInvoiceptEv",
+          "_ZN3App12scpp_records18PackageInvoiceItemC2ERKS1_",
+          "_ZN3App76scpp_vector_49fdfda705b692b7a22e9d845b06e6b83c7b954cff85951e5dbe4feb5d829f003setElNS_12scpp_records18PackageInvoiceItemE",
+          "_ZN3App12scpp_records18PackageInvoiceItemD2Ev",
+          "_ZN3App20owner_PackageInvoiceD2Ev",
+          "_ZN3App12scpp_records18PackageInvoiceItemD2Ev",
+          "_ZN3App20owner_PackageInvoiceD2Ev",
+          "_ZN3App12scpp_records18PackageInvoiceItemD2Ev",
+          "_ZN3App12scpp_records18PackageInvoiceItemD2Ev"
+        ]
+      },
+      "\"_ZZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeEENK3$_0clEv\"": {
+        "signature": "define internal noundef zeroext i1 @\"_ZZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeEENK3$_0clEv\"(ptr noundef nonnull align 8 dereferenceable(16) %0) #2 align 2 {",
+        "alloca": 3,
+        "invoke": 0,
+        "calls": [
+          "_ZNK3App20owner_PackageInvoiceptEv",
+          "_ZNK3App76scpp_vector_49fdfda705b692b7a22e9d845b06e6b83c7b954cff85951e5dbe4feb5d829f004sizeEv"
+        ]
+      },
+      "\"_ZZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeEENK3$_1clEv\"": {
+        "signature": "define internal noundef zeroext i1 @\"_ZZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeEENK3$_1clEv\"(ptr noundef nonnull align 8 dereferenceable(16) %0) #3 align 2 {",
+        "alloca": 3,
+        "invoke": 0,
+        "calls": []
+      }
+    },
+    "stage-provider.after": {
+      "_ZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeE": {
+        "signature": "define dso_local noundef i64 @_ZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeE(ptr nocapture noundef readonly %0, ptr nocapture noundef readonly byval(%\"struct.App::scpp_records::InvoiceQuantityChange\") align 8 %1) local_unnamed_addr #0 personality ptr @__gxx_personality_v0 {",
+        "alloca": 3,
+        "invoke": 3,
+        "calls": [
+          "_ZN4scpp17throw_empty_ownerEv",
+          "_ZN4scpp6stringC1ERKS0_",
+          "_ZN4scpp17throw_empty_ownerEv",
+          "_ZN4scpp6stringC1ERKS0_",
+          "_ZN4scpp6detail14vector_storage10fail_indexEv",
+          "_ZN4scpp6stringaSEOS0_",
+          "_ZN4scpp6stringD1Ev",
+          "_ZN4scpp6stringD1Ev",
+          "_ZN3App20owner_PackageInvoiceD2Ev",
+          "_ZN4scpp6stringD1Ev",
+          "_ZN4scpp6stringD1Ev"
+        ]
+      }
+    },
+    "stage-caller.before": {},
+    "stage-caller.after": {},
+    "direct.before": {
+      "scpp_fn_PackageInvoice_value_InvoiceQuantityChange_value_66756e633a6170706c795f7175616e746974795f6368616e6765_body": {
+        "signature": "define internal i64 @scpp_fn_PackageInvoice_value_InvoiceQuantityChange_value_66756e633a6170706c795f7175616e746974795f6368616e6765_body(ptr %frame, ptr %args) {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": [
+          "scpp_llvm_take_class_record",
+          "scpp_llvm_take_inline_record",
+          "scpp_llvm_mark",
+          "scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765_field_726f77",
+          "scpp_llvm_mark",
+          "scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765_field_726f77",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_copy_class_record",
+          "scpp_record_636c6173733a5061636b616765496e766f696365_field_6974656d73",
+          "scpp_llvm_cardinality_count_vector_inline_record",
+          "scpp_llvm_release",
+          "scpp_llvm_literal_bool",
+          "scpp_llvm_truth_bool_t",
+          "scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765_field_7265706c6163656d656e74",
+          "scpp_llvm_literal_bool",
+          "scpp_llvm_truth_bool_t",
+          "scpp_llvm_release",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_copy_class_record",
+          "scpp_record_636c6173733a5061636b616765496e766f696365_field_6974656d73",
+          "scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765_field_726f77",
+          "scpp_llvm_get_vector_inline_record",
+          "scpp_llvm_take_inline_record",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_mark",
+          "scpp_record_636c6173733a5061636b616765496e766f6963654974656d_field_7175616e74697479",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765_field_6578706563746564",
+          "scpp_llvm_release",
+          "scpp_llvm_release",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765_field_7265706c6163656d656e74",
+          "scpp_record_636c6173733a5061636b616765496e766f6963654974656d_field_7175616e74697479",
+          "scpp_llvm_store_int64",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_copy_class_record",
+          "scpp_record_636c6173733a5061636b616765496e766f696365_field_6974656d73",
+          "scpp_record_636c6173733a496e766f6963655175616e746974794368616e6765_field_726f77",
+          "scpp_llvm_copy_int64",
+          "scpp_llvm_set_copy_arg_vector_inline_record",
+          "scpp_llvm_release"
+        ]
+      },
+      "scpp_fn_PackageInvoice_value_InvoiceQuantityChange_value_66756e633a6170706c795f7175616e746974795f6368616e6765": {
+        "signature": "define i64 @scpp_fn_PackageInvoice_value_InvoiceQuantityChange_value_66756e633a6170706c795f7175616e746974795f6368616e6765(ptr %arg0, ptr %arg1) {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "scpp_llvm_call_int"
+        ]
+      }
+    },
+    "direct.after": {
+      "scpp_fn_PackageInvoice_value_InvoiceQuantityChange_value_66756e633a6170706c795f7175616e746974795f6368616e6765_body": {
+        "signature": "define internal noundef i64 @scpp_fn_PackageInvoice_value_InvoiceQuantityChange_value_66756e633a6170706c795f7175616e746974795f6368616e6765_body(ptr %frame, ptr nocapture readonly %args) {",
+        "alloca": 0,
+        "invoke": 0,
+        "calls": [
+          "scpp_llvm_take_class_record",
+          "scpp_llvm_take_inline_record",
+          "scpp_llvm_mark",
+          "scpp_llvm_record_int",
+          "scpp_llvm_mark",
+          "scpp_llvm_record_int",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_copy_class_record",
+          "scpp_record_636c6173733a5061636b616765496e766f696365_field_6974656d73",
+          "scpp_llvm_cardinality_count_vector_inline_record",
+          "scpp_llvm_release",
+          "scpp_llvm_literal_bool",
+          "scpp_llvm_truth_bool_t",
+          "scpp_llvm_record_int",
+          "scpp_llvm_literal_bool",
+          "scpp_llvm_truth_bool_t",
+          "scpp_llvm_release",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_copy_class_record",
+          "scpp_record_636c6173733a5061636b616765496e766f696365_field_6974656d73",
+          "scpp_llvm_record_int",
+          "scpp_llvm_get_vector_inline_record",
+          "scpp_llvm_take_inline_record",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_mark",
+          "scpp_record_636c6173733a5061636b616765496e766f6963654974656d_field_7175616e74697479",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_record_int",
+          "scpp_llvm_release",
+          "scpp_llvm_release",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_record_int",
+          "scpp_record_636c6173733a5061636b616765496e766f6963654974656d_field_7175616e74697479",
+          "scpp_llvm_store_int64",
+          "scpp_llvm_release",
+          "scpp_llvm_mark",
+          "scpp_llvm_copy_class_record",
+          "scpp_record_636c6173733a5061636b616765496e766f696365_field_6974656d73",
+          "scpp_llvm_record_int",
+          "scpp_llvm_copy_int64",
+          "scpp_llvm_set_copy_arg_vector_inline_record",
+          "scpp_llvm_release"
+        ]
+      },
+      "scpp_fn_PackageInvoice_value_InvoiceQuantityChange_value_66756e633a6170706c795f7175616e746974795f6368616e6765": {
+        "signature": "define i64 @scpp_fn_PackageInvoice_value_InvoiceQuantityChange_value_66756e633a6170706c795f7175616e746974795f6368616e6765(ptr %arg0, ptr %arg1) local_unnamed_addr {",
+        "alloca": 1,
+        "invoke": 0,
+        "calls": [
+          "scpp_llvm_call_int"
+        ]
+      }
+    }
+  },
+  "reused_caller_sha256": "80203b9c906da1ae9524160485061296b631a6ec51d52edb9898624763ef9311"
+}

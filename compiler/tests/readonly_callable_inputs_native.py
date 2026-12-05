@@ -1,8 +1,13 @@
 """Collection borrows through local closures, function pointers and owned callables."""
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work, collection, setup, update, read, trace):
@@ -73,9 +78,12 @@ def signatures(work):
 
 
 if __name__ == '__main__':
-    with TemporaryDirectory(prefix='scpp-readonly-callable-signatures-') as directory:
-        signatures(Path(directory))
-    for case in [('vector<int>', '[1,2]', 'clean($writer);', 'count($view)', b'0001'),
-                 ('hash<int,string>', '["k"=>3]', '$writer["k"]=8;', '$view["k"]', b'8889')]:
-        with TemporaryDirectory(prefix='scpp-readonly-callables-') as directory:
-            prove(Path(directory), *case)
+    case = sys.argv.pop(1) if llvm else 'all'
+    if case in ('all', 'signatures'):
+        with TemporaryDirectory(prefix='scpp-readonly-callable-signatures-') as directory:
+            signatures(Path(directory))
+    for sample in [('vector<int>', '[1,2]', 'clean($writer);', 'count($view)', b'0001'),
+                   ('hash<int,string>', '["k"=>3]', '$writer["k"]=8;', '$view["k"]', b'8889')]:
+        if case in ('all', sample[0].split('<')[0]):
+            with TemporaryDirectory(prefix='scpp-readonly-callables-') as directory:
+                prove(Path(directory), *sample)

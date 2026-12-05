@@ -3,6 +3,7 @@ from source_suffix import source_suffix
 import json
 import subprocess
 import tempfile
+import sys
 from pathlib import Path
 
 from classes_native import fixture
@@ -57,12 +58,21 @@ def prove(work, flavor, libraries, *, quick=False):
     app,out=work/flavor,work/(flavor+'-out')
     sources = {'labels':labels,'types':enum+textenum,'holder':holder,'api':api,'main':main,'idle':fn('idle','int',[],'return 3;')}
     if quick:
-        from collection_goal_native import revisions
-        revisions(work, flavor, sources, [
+        if '--llvm' in sys.argv:
+            from llvm_writable_revisions import revisions
+        else:
+            from collection_goal_native import revisions
+        edits = [
             (None, None, expected),
             ('api', api.replace('default => 9','1 => 9'), 'Duplicate match label'),
             ('api', api.replace('1 => 8','1 => 6'), expected.replace(b'487',b'467')),
-        ])
+        ]
+        if '--llvm' in sys.argv:
+            edits.extend([
+                ('main', 'failure();return 8;', (1, b'', b'division_by_zero\n')),
+                ('main', 'subjectFailure();return 8;', (1, b'', b'division_by_zero\n')),
+            ])
+        revisions(work, flavor, sources, edits)
         return
     write_app(app, flavor, sources)
     result=fresh(app,out);assert 'error' not in result,result
@@ -135,6 +145,9 @@ def prove(work, flavor, libraries, *, quick=False):
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-match-') as temporary:
         work=Path(temporary)
+        if '--llvm' in sys.argv:
+            prove(work, sys.argv[2], {}, quick=True)
+            sys.exit(0)
         import argparse
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--quick', action='store_true')

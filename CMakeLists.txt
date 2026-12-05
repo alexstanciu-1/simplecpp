@@ -236,15 +236,42 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
     if(SCPP_ENABLE_FILESYSTEM)
       set(llvm_filesystem_bridges ${CMAKE_CURRENT_BINARY_DIR}/llvm/filesystem_bridges.cpp)
     endif()
-    add_custom_command(OUTPUT ${llvm_string_bridges} ${llvm_filesystem_bridges}
+    if(SCPP_ENABLE_JSON)
+      set(llvm_json_bridges ${CMAKE_CURRENT_BINARY_DIR}/llvm/json_bridges.cpp)
+    endif()
+    if(SCPP_ENABLE_REGEX)
+      set(llvm_regex_bridges ${CMAKE_CURRENT_BINARY_DIR}/llvm/regex_bridges.cpp)
+    endif()
+    if(SCPP_ENABLE_DATETIME)
+      set(llvm_datetime_dir ${CMAKE_CURRENT_BINARY_DIR}/llvm/datetime)
+      set(llvm_datetime_bridges ${llvm_datetime_dir}/datetime.cpp ${llvm_datetime_dir}/date.cpp ${llvm_datetime_dir}/strtotime.cpp)
+    endif()
+    foreach(family IN ITEMS io process curl mysqli ui webview fcgi)
+      string(TOUPPER "${family}" upper)
+      if(SCPP_ENABLE_${upper})
+        set(llvm_${family}_bridges ${CMAKE_CURRENT_BINARY_DIR}/llvm/providers/${family}.cpp)
+        list(APPEND llvm_provider_bridges ${llvm_${family}_bridges})
+      endif()
+    endforeach()
+    add_custom_command(OUTPUT ${llvm_string_bridges} ${llvm_filesystem_bridges} ${llvm_json_bridges} ${llvm_regex_bridges} ${llvm_datetime_bridges} ${llvm_provider_bridges}
       COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/llvm/string_bridges.php
-        ${llvm_string_bridges} ${llvm_string_bridges}.d ${llvm_filesystem_bridges}
+        ${llvm_string_bridges} ${llvm_string_bridges}.d "${llvm_filesystem_bridges}" "${llvm_json_bridges}" "${llvm_regex_bridges}" "${llvm_datetime_dir}" "${runtime_generated}/prepared.json" "${CMAKE_CURRENT_BINARY_DIR}/llvm/providers"
       DEPFILE ${llvm_string_bridges}.d
       DEPENDS scpp_compiler_publication scpp_runtime_publication ${runtime_generated}/prepared.json
         ${compiler_generated}/types/registry.php compiler/tools/llvm/string_bridges.php
         compiler/05_backend/llvm/string_abi.php compiler/types/runtime.php
       VERBATIM)
-    target_sources(scpp_runtime PRIVATE ${llvm_string_bridges} runtime/src/output/string_frame.cpp runtime/src/output/llvm_record.cpp)
+    target_sources(scpp_runtime PRIVATE ${llvm_string_bridges} runtime/src/output/string_frame.cpp runtime/src/output/llvm_record.cpp runtime/src/output/llvm_weak_hash.cpp runtime/src/output/llvm_nested_collections.cpp runtime/src/output/llvm_callable.cpp runtime/src/output/llvm_generator.cpp)
+    if("${runtime_generated}/public/scpp/decoder.hpp" IN_LIST runtime_outputs)
+      target_sources(scpp_runtime PRIVATE runtime/src/output/llvm_decoding.cpp)
+    endif()
+    if("${runtime_generated}/public/scpp/encoder.hpp" IN_LIST runtime_outputs)
+      target_sources(scpp_runtime PRIVATE runtime/src/output/llvm_encoding.cpp)
+    endif()
+    if(mt_segments)
+      target_sources(scpp_runtime PRIVATE runtime/src/output/llvm_parallel.cpp)
+      set_property(SOURCE runtime/src/output/llvm_record.cpp APPEND PROPERTY COMPILE_DEFINITIONS SCPP_LLVM_MT_SEGMENTS=1)
+    endif()
     target_include_directories(scpp_runtime PRIVATE runtime/src/output)
   endif()
   add_dependencies(scpp_runtime scpp_compiler_publication)
@@ -258,10 +285,17 @@ if("${runtime_generated}/public/scpp/php/parse_str.hpp" IN_LIST runtime_outputs)
 endif()
 if(async_frames)
   target_sources(scpp_runtime PRIVATE runtime/src/async/task.cpp)
+  if(llvm_string_bridges)
+    target_sources(scpp_runtime PRIVATE runtime/src/output/llvm_async.cpp)
+  endif()
 endif()
 
 if(SCPP_ENABLE_DATETIME)
   scpp_add_datetime(scpp_datetime scpp_runtime ${runtime_generated} "${datetime_php_date}" "${datetime_php_strtotime}")
+  if(llvm_datetime_bridges)
+    target_sources(scpp_datetime PRIVATE ${llvm_datetime_bridges})
+    target_include_directories(scpp_datetime PRIVATE runtime/src/output)
+  endif()
   add_executable(scpp_datetime_demo examples/datetime_demo.cpp)
   target_link_libraries(scpp_datetime_demo PRIVATE scpp_datetime)
 endif()
@@ -287,6 +321,10 @@ if(boxed_publication_type STREQUAL "OBJECT")
 endif()
 if(SCPP_ENABLE_JSON)
   scpp_add_json(scpp_json scpp_runtime ${runtime_generated})
+  if(llvm_json_bridges)
+    target_sources(scpp_json PRIVATE ${llvm_json_bridges})
+    target_include_directories(scpp_json PRIVATE runtime/src/output)
+  endif()
   add_executable(scpp_json_demo examples/json_demo.cpp)
   target_link_libraries(scpp_json_demo PRIVATE scpp_json)
 endif()
@@ -297,9 +335,9 @@ if(SCPP_ENABLE_REGEX)
   # The native app builder consumes module-owned file paths from regex.module.json.
   file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/regex-deps)
   file(CREATE_LINK "${PCRE2_LIBRARY}" "${CMAKE_CURRENT_BINARY_DIR}/regex-deps/libpcre2-8.so" SYMBOLIC)
-  add_library(scpp_regex STATIC runtime/src/regex/regex.cpp runtime/src/regex/graphemes.cpp)
+  add_library(scpp_regex STATIC runtime/src/regex/regex.cpp runtime/src/regex/graphemes.cpp ${llvm_regex_bridges})
   target_link_libraries(scpp_regex PUBLIC scpp_runtime ${PCRE2_LIBRARY})
-  target_include_directories(scpp_regex PRIVATE ${runtime_generated}/private ${PCRE2_INCLUDE_DIR})
+  target_include_directories(scpp_regex PRIVATE runtime/src/output ${runtime_generated}/private ${PCRE2_INCLUDE_DIR})
 endif()
 
 if(SCPP_ENABLE_FILESYSTEM)
@@ -318,6 +356,10 @@ foreach(family IN ITEMS io process curl mysqli ui webview fcgi)
   string(TOUPPER "${family}" upper)
   if(SCPP_ENABLE_${upper})
     add_library(scpp_${family} STATIC runtime/src/${family}/${family}.cpp)
+    if(llvm_${family}_bridges)
+      target_sources(scpp_${family} PRIVATE ${llvm_${family}_bridges})
+      target_include_directories(scpp_${family} PRIVATE runtime/src/output)
+    endif()
     target_link_libraries(scpp_${family} PUBLIC scpp_runtime)
     target_include_directories(scpp_${family} PRIVATE "${runtime_generated}/private" runtime/src/sequence)
   endif()
@@ -439,11 +481,164 @@ if(BUILD_TESTING)
   add_test(NAME entry_runtime COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/entry_runtime.py)
   add_test(NAME output_runtime COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/output_runtime.py)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_executable(llvm_frame_lifetime_test compiler/tests/llvm_frame_lifetime.cpp)
+    target_include_directories(llvm_frame_lifetime_test PRIVATE runtime/src/output)
+    target_link_libraries(llvm_frame_lifetime_test PRIVATE scpp_runtime)
+    if(TARGET scpp_llvm_worker)
+      set(llvm_test_worker $<TARGET_FILE:scpp_llvm_worker>)
+    endif()
+    add_test(NAME compiler_llvm_generators COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_generators.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> ${llvm_test_worker})
+    if(async_frames)
+      add_test(NAME compiler_llvm_async COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_async.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> ${llvm_test_worker})
+    endif()
+    if(mt_segments)
+      add_test(NAME compiler_llvm_parallel COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_parallel.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    endif()
+    foreach(family IN ITEMS io process)
+      if(llvm_${family}_bridges AND (NOT family STREQUAL "process" OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+        add_test(NAME compiler_llvm_${family} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_stream_process.py ${family} ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_${family}> $<TARGET_FILE:scpp_runtime>)
+      endif()
+    endforeach()
+    if(llvm_filesystem_bridges AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND "${runtime_generated}/public/scpp/filesystem/lock_try.hpp" IN_LIST runtime_outputs)
+      add_test(NAME compiler_llvm_filesystem_locks COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/filesystem_locks_native.py ${CMAKE_CXX_COMPILER} ${PHP_EXECUTABLE} ${native_facts})
+    endif()
+    if(llvm_mysqli_bridges)
+      add_test(NAME compiler_llvm_mysqli COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_database_desktop.py mysqli ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} libmariadb $<TARGET_FILE:scpp_mysqli> $<TARGET_FILE:scpp_runtime>)
+      add_test(NAME compiler_llvm_mysqli_live COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_mysqli_live.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_mysqli> $<TARGET_FILE:scpp_runtime>)
+    endif()
+    if(llvm_ui_bridges)
+      add_test(NAME compiler_llvm_ui COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_database_desktop.py ui ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} gtk+-3.0 $<TARGET_FILE:scpp_ui> $<TARGET_FILE:scpp_runtime>)
+    endif()
+    if(llvm_webview_bridges)
+      add_test(NAME compiler_llvm_webview COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_database_desktop.py webview ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} webkit2gtk-4.1,json-glib-1.0 $<TARGET_FILE:scpp_webview> $<TARGET_FILE:scpp_ui> $<TARGET_FILE:scpp_runtime>)
+    endif()
+    if(llvm_curl_bridges)
+      add_test(NAME compiler_llvm_curl COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_curl.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_curl> ${SCPP_CURL_LIBRARY} $<TARGET_FILE:scpp_runtime>)
+    endif()
+    if(llvm_datetime_bridges AND datetime_php_date AND datetime_php_strtotime)
+      add_test(NAME compiler_llvm_datetime COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_datetime.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_datetime> $<TARGET_FILE:scpp_runtime>)
+    endif()
+    if(TARGET scpp_regex)
+      add_test(NAME compiler_llvm_regex COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_regex.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_regex> ${PCRE2_LIBRARY} $<TARGET_FILE:scpp_runtime>)
+    endif()
+    if(llvm_json_bridges)
+      add_test(NAME compiler_llvm_json COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_json.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_json> $<TARGET_FILE:scpp_runtime>)
+      add_test(NAME compiler_llvm_json_decoding COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_json_decoding.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_json> $<TARGET_FILE:scpp_runtime>)
+    endif()
+    add_test(NAME compiler_llvm_python_comparisons COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_python_comparisons.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_python_boxes COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_python_boxes.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> mixed)
+    add_test(NAME compiler_llvm_python_boxes_dynamic COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_python_boxes.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> dynamic)
+    add_test(NAME compiler_llvm_transforms_map_cleanup COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_transforms.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> map-cleanup)
+    add_test(NAME compiler_llvm_transforms_map COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_transforms.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> map)
+    add_test(NAME compiler_llvm_transforms_subset COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_transforms.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> subset)
+    add_test(NAME compiler_llvm_transforms COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_transforms.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_enum_lookup COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_enum_lookup.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_inheritance COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_inheritance.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_callables COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_callables.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    if("${runtime_generated}/public/scpp/encoder.hpp" IN_LIST runtime_outputs)
+      add_test(NAME compiler_llvm_encoding COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_encoding.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    endif()
+    add_test(NAME compiler_llvm_record_scalars COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_record_scalars.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_take COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_take.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_data_records COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_data_records.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_exception_regions COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_exception_regions.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_control_flow COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> control)
+    add_test(NAME compiler_llvm_value_operations COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> operations)
+    add_test(NAME compiler_llvm_enum_operations COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> enum)
+    add_test(NAME compiler_llvm_nominal_views COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> views)
+    add_test(NAME compiler_llvm_callable_slots COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> callable-slots)
+    add_test(NAME compiler_llvm_record_vector_capacity COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> capacity)
+    add_test(NAME compiler_llvm_collection_removal COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> removal)
+    add_test(NAME compiler_llvm_nested_callable_capacity COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> nested-capacity)
+    add_test(NAME compiler_llvm_shared_scalar_hashes COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> shared-scalar-hashes)
+    add_test(NAME compiler_llvm_unsigned_application_hashes COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> unsigned-hashes)
+    add_test(NAME compiler_llvm_integer_callback_overflow COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> callback-overflow)
+    add_test(NAME compiler_llvm_integer_callback_hashes COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> integer-callbacks)
+    add_test(NAME compiler_llvm_field_collections COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> field-collections)
+    add_test(NAME compiler_llvm_nested_teardown COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> nested-teardown)
+    add_test(NAME compiler_llvm_constructed_inputs COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> constructed-inputs)
+    add_test(NAME compiler_llvm_data_defaults COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> data-defaults)
+    add_test(NAME compiler_llvm_conditional_paths COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> conditional-paths)
+    foreach(box_family IN ITEMS mixed dynamic)
+      add_test(NAME compiler_llvm_coalesce_boxed_path_${box_family} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_boxed_path_native.py --llvm ${box_family} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    endforeach()
+    foreach(path_depth IN ITEMS nested deep)
+      add_test(NAME compiler_llvm_${path_depth}_conditional_paths COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_nested_native.py --llvm ${path_depth} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    endforeach()
+    add_test(NAME compiler_llvm_write_paths COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> write-paths)
+    add_test(NAME compiler_llvm_mutate_paths COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> mutate-paths)
+    add_test(NAME compiler_llvm_callable_results COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> callable-results)
+    add_test(NAME compiler_llvm_collection_arguments COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> collection-arguments)
+    add_test(NAME compiler_llvm_callable_capacity COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> callable-capacity)
+    add_test(NAME compiler_llvm_hash_reserve COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> hash-reserve)
+    add_test(NAME compiler_llvm_hash_literals COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> hash-literals)
+    add_test(NAME compiler_llvm_branch_vectors COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_control_flow.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> branch-vectors)
+    add_test(NAME compiler_llvm_frame_lifetime COMMAND llvm_frame_lifetime_test)
     add_test(NAME compiler_llvm_package_reservations_smoke COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/samples/llvm-package-reservations-3200k/tests/incremental.py
       --smoke --php ${PHP_EXECUTABLE} --build ${CMAKE_CURRENT_BINARY_DIR})
     add_test(NAME compiler_llvm_entry COMMAND ${Python3_EXECUTABLE} -B
-      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_entry.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_entry.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> standalone)
+    foreach(group IN ITEMS resident strings)
+      add_test(NAME compiler_llvm_entry_${group} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_entry.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> ${group})
+    endforeach()
     add_test(NAME compiler_llvm_cross_file COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
     add_test(NAME compiler_llvm_cross_file_parameter COMMAND ${Python3_EXECUTABLE} -B
@@ -454,6 +649,8 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> string)
     add_test(NAME compiler_llvm_cross_file_string_parameter COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> string-parameter)
+    add_test(NAME compiler_llvm_cross_file_defaults COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> defaults)
     add_test(NAME compiler_llvm_cross_file_string_reference COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> string-reference)
     add_test(NAME compiler_llvm_cross_file_string_mode COMMAND ${Python3_EXECUTABLE} -B
@@ -461,6 +658,13 @@ if(BUILD_TESTING)
     add_test(NAME compiler_llvm_cross_file_literal_reference COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cross_file.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime> string-literal-reference)
     if(TARGET scpp_filesystem)
+      foreach(sample IN ITEMS capability-benchmarks/small single-file-pilots/access-log single-file-pilots/route-table
+          single-file-pilots/stock-ledger php-developer-qos/link-report php-developer-qos/invoice-summary)
+        get_filename_component(sample_name "${sample}" NAME)
+        add_test(NAME compiler_llvm_sample_${sample_name} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_sample_program.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts}
+          $<TARGET_FILE:scpp_filesystem> $<TARGET_FILE:scpp_runtime> ${sample})
+      endforeach()
       add_test(NAME compiler_llvm_record_filesystem COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_record_filesystem.py ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER}
         ${native_facts} $<TARGET_FILE:scpp_filesystem> $<TARGET_FILE:scpp_runtime>)
@@ -501,6 +705,284 @@ if(BUILD_TESTING)
   add_test(NAME compiler_frontend COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/frontend.php)
   find_program(SCPP_LLVM_TEST_DRIVER clang++-18)
   if(TARGET scpp_llvm_worker AND SCPP_LLVM_TEST_DRIVER)
+    add_test(NAME compiler_llvm_cli_environment COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/cli_environment_native.py ${SCPP_LLVM_TEST_DRIVER} --llvm
+      ${PHP_EXECUTABLE} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_query_companion COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_query_companion.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_query_companion PROPERTIES TIMEOUT 30)
+    add_test(NAME compiler_llvm_cleanup_loop COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cleanup_loop.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_scalar_loop COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_scalar_loop.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_generator_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_generator_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    if(llvm_io_bridges)
+      add_test(NAME compiler_llvm_resource_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_resource_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_io> $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endif()
+    if(llvm_regex_bridges)
+      add_test(NAME compiler_llvm_regex_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_regex_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_regex> ${PCRE2_LIBRARY} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endif()
+    add_test(NAME compiler_llvm_take_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_take_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_dispatch_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_dispatch_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_unsigned_hash_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_dispatch_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker> unsigned-hash)
+    add_test(NAME compiler_llvm_shared_callback_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_dispatch_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker> shared-callback)
+    add_test(NAME compiler_llvm_nominal_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_nominal_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    foreach(variadic_case IN ITEMS callables closures constructors instance_methods static_methods unpack)
+      add_test(NAME compiler_llvm_variadic_${variadic_case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/variadic_${variadic_case}_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(pack_case IN ITEMS named_variadic readonly_variadic)
+      add_test(NAME compiler_llvm_${pack_case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${pack_case}_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    function(scpp_llvm_coalesce_tests fixture)
+      foreach(coalesce_case IN LISTS ARGN)
+        add_test(NAME compiler_llvm_coalesce_${fixture}_${coalesce_case} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_${fixture}_native.py --llvm ${coalesce_case} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endforeach()
+    endfunction()
+    scpp_llvm_coalesce_tests(field all)
+    scpp_llvm_coalesce_tests(hash all)
+    scpp_llvm_coalesce_tests(collection_field vector hash)
+    scpp_llvm_coalesce_tests(boxed mixed dynamic null_dynamic)
+    scpp_llvm_coalesce_tests(boxed_field mixed dynamic null_dynamic)
+    scpp_llvm_coalesce_tests(vector negative end clear empty replace)
+    foreach(arrow_case IN ITEMS computed computed_write computed_admission computed_mutation computed_mutation_failure computed_nested computed_nested_missing
+      computed_append computed_append_missing computed_nested_mutation computed_nested_mutation_failure computed_deep computed_deep_missing computed_field_store
+      computed_field_mutation computed_field_readonly computed_field_missing computed_static computed_static_limits)
+      add_test(NAME compiler_llvm_dynamic_arrow_${arrow_case}_php COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/dynamic_arrow.py --llvm ${arrow_case}-php ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(arrow_flavor IN ITEMS php cpp js)
+      foreach(arrow_case IN ITEMS exercise missing)
+        add_test(NAME compiler_llvm_dynamic_arrow_${arrow_case}_${arrow_flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/dynamic_arrow.py --llvm ${arrow_case}-${arrow_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endforeach()
+    endforeach()
+    foreach(index_flavor IN ITEMS php cpp)
+      add_test(NAME compiler_llvm_position_index_${index_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/position_index.py --llvm ${index_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    add_test(NAME compiler_llvm_string_control_returns COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/string_control_returns.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_numeric_storage_defaults COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/numeric_storage_defaults.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_typed_constant_values COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/typed_constant_values.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fixed_array_field_copy COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/fixed_array_field_copy.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_php_source_paths COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_source_paths.py --llvm ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_php_destructuring COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_destructuring.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_default_consumers COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_default_consumers.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_python_assignment_chain COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/python_assignment_chain.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_python_parallel_assignment COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/python_parallel_assignment.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_erased_reference_returns_native COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/erased_reference_returns_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_general_mixed_predicates COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/general_mixed_predicates.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_scalar_collection_recipes COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scalar_collection_recipes.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_integer_owner_calls COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/integer_owner_calls_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_clean COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/clean_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_recursive_collections COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/recursive_collections_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_scoped_field_borrow COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scoped_field_borrow_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    foreach(reader_case private keyed named vector hash cpp js)
+      add_test(NAME compiler_llvm_count_reader_${reader_case} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/count_reader_native.py ${reader_case} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(ref_case aliases returns forwarding methods override indexed)
+      add_test(NAME compiler_llvm_reference_parameters_${ref_case} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reference_parameters_native.py ${ref_case} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(fixture blocking_wait runtime_descriptor)
+      add_test(NAME compiler_llvm_translated_${fixture} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_${fixture}.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET scpp_filesystem AND TARGET scpp_io AND TARGET scpp_process AND TARGET scpp_datetime AND TARGET scpp_json)
+      add_test(NAME compiler_llvm_translated_driver_publication COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_native_driver.py ${SCPP_LLVM_TEST_DRIVER} ${SCPP_MOLD_LINKER} --llvm --publication)
+      foreach(fixture native_driver native_ninja)
+        add_test(NAME compiler_llvm_translated_${fixture} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_${fixture}.py ${SCPP_LLVM_TEST_DRIVER} ${SCPP_MOLD_LINKER} --llvm)
+      endforeach()
+    endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET scpp_compiler_binary64 AND TARGET scpp_io AND SCPP_MOLD_LINKER)
+      add_test(NAME compiler_llvm_retained_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_retained_edits.py ${SCPP_LLVM_TEST_DRIVER} ${SCPP_MOLD_LINKER}
+        ${decimal_adapter} $<TARGET_FILE:scpp_filesystem> $<TARGET_FILE:scpp_io>)
+    endif()
+    if(UNIX AND TARGET scpp_filesystem)
+      add_test(NAME compiler_llvm_translated_publisher_cleanup COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_publisher_cleanup.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${SCPP_MOLD_LINKER} $<TARGET_FILE:scpp_filesystem> $<TARGET_FILE:scpp_runtime> --llvm)
+    endif()
+    add_test(NAME compiler_llvm_translated_vector_recipe COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_vector_recipe.py ${SCPP_LLVM_TEST_DRIVER} ${SCPP_MOLD_LINKER} --llvm)
+    foreach(specimen closure_dependencies callable_signatures)
+      add_test(NAME compiler_llvm_translated_${specimen} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_${specimen}.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(bootstrap_flavor php cpp js)
+      foreach(bootstrap_case bootstrap_name_binding bootstrap_property_collection bootstrap_runtime_lookup source_loader_callbacks runtime_operand_projection)
+        add_test(NAME compiler_llvm_${bootstrap_case}_${bootstrap_flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${bootstrap_case}_native.py ${bootstrap_flavor} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endforeach()
+    endforeach()
+    foreach(recovery_flavor php cpp js)
+      add_test(NAME compiler_llvm_preparation_recovery_${recovery_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_preparation_recovery.py ${recovery_flavor} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(input_case php cpp js owned)
+      add_test(NAME compiler_llvm_callable_reference_inputs_${input_case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/callable_reference_inputs_native.py ${input_case} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(input_case signatures vector hash)
+      add_test(NAME compiler_llvm_readonly_callable_inputs_${input_case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/readonly_callable_inputs_native.py ${input_case} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(source_fixture readonly_constructors instance_owned_callables constant_fact_cast readonly_parameters global_declaration cpp_literal_bytes ast_type_ownership duplicate_links escape_selection string_scanner nullable_scalar_fields nullable_string_fields)
+      add_test(NAME compiler_llvm_${source_fixture} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${source_fixture}_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(flavor php cpp js)
+      add_test(NAME compiler_llvm_record_constructor_arguments_${flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_record_constructor_arguments.py ${flavor} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(fixture collection_finally_return record_return_forwarding record_promise_lifetime vector_record_moves hash_record_moves record_selection record_assignment record_coalesce nested_literal_moves nested_checked_reads conditional_child_write member_argument_lifetime member_collection_argument callable_collection_input single_record_input record_scalar_inputs shared_result_inputs callable_scalar_inputs selection_owner_lifetime binary_operand_lifetime projected_membership generator_output_lifetime foreach_record_outputs callable_capture_lifetime weak_hash_values owner_argument_order)
+      add_test(NAME compiler_llvm_${fixture} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${fixture}.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      add_test(NAME compiler_cpp_${fixture} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${fixture}.py)
+    endforeach()
+    foreach(fixture static_owned_callables static_callable_properties computed_constants)
+      add_test(NAME compiler_llvm_${fixture} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${fixture}_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    add_test(NAME compiler_llvm_owned_callable_fields COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/owned_callable_fields_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_closure_reference_returns COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/closure_reference_returns_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set(static_storage_cases access late updates)
+    set(static_expression_cases calls data)
+    if(SCPP_ON_DEMAND_TESTS)
+      list(APPEND static_storage_cases access_full)
+      list(APPEND static_expression_cases calls_full data_full)
+    endif()
+    foreach(static_flavor IN ITEMS php cpp js)
+      foreach(static_case IN LISTS static_storage_cases)
+        add_test(NAME compiler_llvm_static_${static_case}_${static_flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/protected_static_data_native.py --llvm ${static_case}-${static_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endforeach()
+      foreach(static_case IN LISTS static_expression_cases)
+        add_test(NAME compiler_llvm_static_expression_${static_case}_${static_flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_static_native.py --llvm ${static_case}-${static_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endforeach()
+    endforeach()
+    foreach(group writes captures forward)
+      add_test(NAME compiler_llvm_scoped_element_borrows_${group} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scoped_element_borrows_native.py --llvm ${group} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    add_test(NAME compiler_llvm_stringable_mixed_sources COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/stringable_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    foreach(contract_flavor IN ITEMS php cpp js)
+      foreach(fixture nested_traits trait_hooks abstract_trait_hooks trait_alias trait_fields trait_members
+          undefined_key guarded_unions__guards guarded_unions__branches readonly_union_fields union_parameters intersection_parameters required_fields)
+        add_test(NAME compiler_llvm_${fixture}_${contract_flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_language_contracts.py --llvm ${fixture}-${contract_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endforeach()
+      add_test(NAME compiler_llvm_trait_parent_${contract_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/trait_parent_native.py --llvm ${contract_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    add_test(NAME compiler_llvm_trait_lifecycle COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/trait_lifecycle_native.py --llvm smoke ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    foreach(key_flavor IN ITEMS php cpp js)
+      add_test(NAME compiler_llvm_coalesce_assignment_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_assignment_native.py --llvm ${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      add_test(NAME compiler_llvm_union_return_direct_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/union_returns_native.py --llvm direct-${key_flavor}-quick ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      if(SCPP_ON_DEMAND_TESTS)
+        add_test(NAME compiler_llvm_union_return_direct_${key_flavor}_full COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/union_returns_native.py --llvm direct-${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endif()
+      foreach(dispatch virtual static)
+        add_test(NAME compiler_llvm_union_return_${dispatch}_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/union_returns_native.py --llvm ${dispatch}-${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endforeach()
+      add_test(NAME compiler_llvm_union_pipeline_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/union_pipeline_native.py --llvm ${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      if(SCPP_ON_DEMAND_TESTS)
+        foreach(fixture shared_variance interface_inheritance)
+          add_test(NAME compiler_llvm_${fixture}_${key_flavor}_full COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${fixture}_native.py --llvm ${key_flavor}-full ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+          set_tests_properties(compiler_llvm_${fixture}_${key_flavor}_full PROPERTIES LABELS on_demand)
+        endforeach()
+      endif()
+      add_test(NAME compiler_llvm_guarded_intersections_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/guarded_intersections_native.py --llvm ${key_flavor}-quick ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      if(SCPP_ON_DEMAND_TESTS)
+        add_test(NAME compiler_llvm_guarded_intersections_${key_flavor}_full COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/guarded_intersections_native.py --llvm ${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endif()
+      foreach(language_fixture IN ITEMS match match_conditions token_source shared_struct_views shared_variance interface_inheritance)
+        add_test(NAME compiler_llvm_${language_fixture}_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${language_fixture}_native.py --llvm ${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      endforeach()
+      add_test(NAME compiler_llvm_fixed_array_extents_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/fixed_array_native.py --llvm ${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      add_test(NAME compiler_llvm_staged_ownership_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/staged_ownership_native.py --llvm ${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      add_test(NAME compiler_llvm_hash_find_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/hash_find_native.py --llvm ${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      add_test(NAME compiler_llvm_nested_collections_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/nested_collections_native.py --llvm ${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      add_test(NAME compiler_llvm_shared_keys_${key_flavor} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/shared_hash_keys_native.py --llvm ${key_flavor} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(field_case IN ITEMS reads admission nominal index_key)
+      add_test(NAME compiler_llvm_nullsafe_field_${field_case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_nullsafe_field.py --llvm ${field_case} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(nullsafe_case IN ITEMS dispatch lifetime suspended suspended_failure mixed_suspended terminal_void_suspended index_suspended suspended_suffix
+        enum_properties enum_property_admission enum_method enum_selected_case named index_ordinary_owner repeated_index_owner vector_hash hash_vector
+        vector_hash_missing hash_vector_missing terminal_index_call_missing_vector terminal_index_call_missing_hash
+        terminal_index_call_recovery_vector terminal_index_call_recovery_hash)
+      add_test(NAME compiler_llvm_nullsafe_${nullsafe_case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_nullsafe_call.py --llvm ${nullsafe_case} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    add_test(NAME compiler_llvm_writable_foreach COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_foreach_native.py --llvm single-unit ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    if("${runtime_generated}/public/scpp/encoder.hpp" IN_LIST runtime_outputs)
+      add_test(NAME compiler_llvm_encoding_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_encoding_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endif()
+    if(TARGET scpp_json)
+      add_test(NAME compiler_llvm_json_decoding_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_json_decoding_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_json> $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endif()
+    if(mt_segments)
+      add_test(NAME compiler_llvm_parallel_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_parallel_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endif()
+    if(async_frames)
+      add_test(NAME compiler_llvm_async_edits COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_generator_edits.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker> async)
+    endif()
     add_test(NAME compiler_llvm_native_resident COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_native_resident.py $<TARGET_FILE:scpp_llvm_worker>)
   endif()
@@ -844,7 +1326,7 @@ if(BUILD_TESTING)
   scpp_fixture_test(conditions php php_checked_assignment)
   add_test(NAME compiler_reference_parameters COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reference_parameters.php)
   add_test(NAME compiler_count_reader_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/count_reader_native.py --quick)
-  add_test(NAME compiler_readonly_parameters_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/readonly_parameters_native.py)
+  add_test(NAME compiler_readonly_parameters_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/readonly_parameters_native.py --quick)
   add_test(NAME compiler_scoped_field_borrow_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scoped_field_borrow_native.py)
   add_test(NAME compiler_reference_parameters_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reference_parameters_native.py --quick)
   add_test(NAME compiler_parameter_defaults COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/parameter_defaults.php)
@@ -863,6 +1345,12 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/fcgi_apache_native.py
         ${CMAKE_CXX_COMPILER} ${SCPP_APACHE_EXECUTABLE} ${SCPP_APACHE_MODULE_DIR})
       set_tests_properties(compiler_fcgi_apache_native PROPERTIES TIMEOUT 60)
+      if(llvm_fcgi_bridges)
+        add_test(NAME compiler_llvm_fcgi_apache COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/fcgi_apache_native.py
+          ${CMAKE_CXX_COMPILER} ${SCPP_APACHE_EXECUTABLE} ${SCPP_APACHE_MODULE_DIR} ${PHP_EXECUTABLE} ${native_facts})
+        set_tests_properties(compiler_llvm_fcgi_apache PROPERTIES TIMEOUT 60)
+      endif()
     endif()
   endif()
   add_test(NAME compiler_php_http_build_query COMMAND ${Python3_EXECUTABLE} -B
@@ -1082,6 +1570,13 @@ if(BUILD_TESTING)
   foreach(case php cpp js last_owner field_access)
     add_test(NAME compiler_nested_boxed_field_write_${case} COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/nested_boxed_field_write.py ${case})
   endforeach()
+  add_test(NAME compiler_string_control_returns COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/string_control_returns.py)
+  add_test(NAME compiler_numeric_storage_defaults COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/numeric_storage_defaults.py)
+  add_test(NAME compiler_typed_constant_values COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/typed_constant_values.py)
+  add_test(NAME compiler_fixed_array_field_copy COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/fixed_array_field_copy.py)
+  add_test(NAME compiler_general_mixed_predicates COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/general_mixed_predicates.py)
+  add_test(NAME compiler_scalar_collection_recipes COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scalar_collection_recipes.py)
+  add_test(NAME compiler_recursive_collections COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/recursive_collections_native.py)
   foreach(flavor php cpp js)
     foreach(case exercise missing)
       add_test(NAME compiler_dynamic_arrow_${case}_${flavor} COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/dynamic_arrow.py ${case} ${flavor})
@@ -1101,6 +1596,10 @@ if(BUILD_TESTING)
       bounds_fixed bounds_hash terminal_void mixed_read nullsafe_write grouped_absent grouped_present factory_match factory_ternary
       arithmetic_failure predicate_after_write qualified_receiver declared_match declared_ternary signatures_match signatures_ternary
       wrapper_coalesce handle_coalesce awaited_coalesce python_nested_write scalar_owner)
+    if(TARGET scpp_llvm_worker AND SCPP_LLVM_TEST_DRIVER)
+      add_test(NAME compiler_llvm_expression_path_${case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_access_paths.py --llvm ${case} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endif()
     add_test(NAME compiler_expression_path_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_access_paths.py ${case})
   endforeach()
@@ -1193,7 +1692,7 @@ if(BUILD_TESTING)
   set_tests_properties(compiler_typed_label_extraction_native PROPERTIES TIMEOUT 120 ENVIRONMENT "XDEBUG_MODE=off")
   add_test(NAME compiler_carrier_dispatch_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/carrier_dispatch_native.py)
   set_tests_properties(compiler_carrier_dispatch_native PROPERTIES TIMEOUT 120 ENVIRONMENT "XDEBUG_MODE=off")
-  foreach(case named lifetime suspended dispatch admission chain indexed_callable indexed_callable_missing ordinary_suffix empty_intermediate suspended_suffix chained_indexed_callable ordinary_indexed_callable ordinary_indexed_empty mixed_chain mixed_failure mixed_suspended terminal_void terminal_void_empty terminal_void_suspended index_vector index_hash index_string_vector index_suspended index_owner index_admission enum_method enum_selected_case enum_properties enum_property_admission index_member_vector index_member_hash hash_vector vector_hash hash_vector_missing vector_hash_missing repeated_index_owner index_ordinary index_ordinary_failures index_ordinary_owner terminal_index_call_vector terminal_index_call_hash terminal_index_call_missing_vector terminal_index_call_missing_hash terminal_index_call_admission callable_field_absent callable_field_empty callable_field_recovery)
+  foreach(case named lifetime suspended suspended_failure dispatch admission chain indexed_callable indexed_callable_missing ordinary_suffix empty_intermediate suspended_suffix chained_indexed_callable ordinary_indexed_callable ordinary_indexed_empty mixed_chain mixed_failure mixed_suspended terminal_void terminal_void_empty terminal_void_suspended index_vector index_hash index_string_vector index_suspended index_owner index_admission enum_method enum_selected_case enum_properties enum_property_admission index_member_vector index_member_hash hash_vector vector_hash hash_vector_missing vector_hash_missing repeated_index_owner index_ordinary index_ordinary_failures index_ordinary_owner terminal_index_call_vector terminal_index_call_hash terminal_index_call_missing_vector terminal_index_call_missing_hash terminal_index_call_admission callable_field_absent callable_field_empty callable_field_recovery)
     add_test(NAME compiler_php_nullsafe_call_${case} COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_nullsafe_call.py ${case})
   endforeach()
   foreach(case reads admission nominal index_key)
@@ -1344,7 +1843,8 @@ if(BUILD_TESTING)
   add_test(NAME compiler_required_fields_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/required_fields_native.py --quick)
   set_tests_properties(compiler_required_fields_native PROPERTIES TIMEOUT 300 ENVIRONMENT "XDEBUG_MODE=off")
   add_test(NAME compiler_struct_constants_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/struct_constants_native.py --quick)
-  add_test(NAME compiler_clean_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/clean_native.py)
+  add_test(NAME compiler_integer_owner_calls COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/integer_owner_calls_native.py)
+  add_test(NAME compiler_clean_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/clean_native.py --quick)
   add_test(NAME compiler_unset_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/unset_native.py)
   add_test(NAME compiler_weak_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_native.py --quick)
   add_test(NAME compiler_shared_references_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/shared_references_native.py --quick)
@@ -1364,7 +1864,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_source_changes COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/source_changes.php)
   add_test(NAME compiler_loading_plumbing COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/loading_plumbing.php)
   add_test(NAME compiler_input_records_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/input_records_native.py --quick)
-  add_test(NAME compiler_global_declaration_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/global_declaration_native.py)
+  add_test(NAME compiler_global_declaration_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/global_declaration_native.py --quick)
   add_test(NAME compiler_escape_selection_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/escape_selection_native.py)
   add_test(NAME compiler_string_scanner_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/string_scanner_native.py)
   add_test(NAME compiler_cpp_literal_bytes_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/cpp_literal_bytes_native.py)

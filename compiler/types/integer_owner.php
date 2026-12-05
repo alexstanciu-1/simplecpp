@@ -6,21 +6,22 @@ namespace scpp\compiler;
 /** Canonical source handles backed by the selected runtime's concrete primitive ownership publication. */
 class integer_owner_type extends type_definition
 {
+	/** STATIC PROPERTIES */
+	/** @var array<string,array<string,self>> Canonical owners by family and integer payload. */
 	private static array $instances = [];
+
+	/** PROPERTIES */
+	/** @var array<string,runtime_function> Lazily resolved ownership operations. */
 	private array $bindings = [];
 
+	/** CONSTRUCTOR */
 	protected function __construct(public readonly string $family, public readonly type_definition $payload)
 	{
 		parent::__construct($family . '<' . $payload->name . '>');
 	}
 
-	public static function resolve(string $family, type_definition $payload): ?self
-	{
-		if (!isset(type_registry::INTEGER_OWNER_HEADERS[$payload->name])) return null;
-		return self::$instances[$family][$payload->name] ??= $family === 'weak'
-			? new self($family, $payload) : new strong_integer_owner_type($family, $payload);
-	}
-
+	/** METHODS */
+	/** @return string[] */
 	public function cpp_headers(): array
 	{
 		return [type_registry::INTEGER_OWNER_HEADERS[$this->payload->name]];
@@ -31,6 +32,7 @@ class integer_owner_type extends type_definition
 		return 'scpp::' . $this->family . '_' . $this->payload->name;
 	}
 
+	/** Require explicit transfer from named unique owners and allow empty initialization. */
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int
 	{
 		if ($this->family === 'unique' && $value->type_def() === $this
@@ -69,10 +71,20 @@ class integer_owner_type extends type_definition
 	{
 		return $this->family !== 'weak' && in_array($name, ['get', 'set'], true) ? $this->operation($name) : null;
 	}
+
+	/** STATIC METHODS */
+	public static function resolve(string $family, type_definition $payload): ?self
+	{
+		if (!isset(type_registry::INTEGER_OWNER_HEADERS[$payload->name])) return null;
+		return self::$instances[$family][$payload->name] ??= $family === 'weak'
+			? new self($family, $payload) : new strong_integer_owner_type($family, $payload);
+	}
 }
 
+/** Strong integer owners support checked access and presence tests. */
 final class strong_integer_owner_type extends integer_owner_type implements presence_test_type
 {
+	/** Restrict comparisons to presence tests against null. */
 	public function prepare_binary(ast_binary_expression $expr): void
 	{
 		$peer = $expr->left->type_def() === $this ? $expr->right : $expr->left;
@@ -96,11 +108,22 @@ final class strong_integer_owner_type extends integer_owner_type implements pres
 		return $this->lower_null_presence_comparison($expr, $this->lower_cpp_presence($first ? $left : $right), $first ? $right : $left);
 	}
 
-	public function supports_scalar_condition(): bool { return true; }
-	public function prepare_condition(ast_expression $value): void {}
+	public function supports_scalar_condition(): bool
+	{
+		return true;
+	}
+
+	public function prepare_condition(ast_expression $value): void
+	{
+	}
+
 	public function lower_cpp_condition(string $value, bool $negated = false): string
 	{
 		return ($negated ? '!' : '') . '(' . $value . ').has_value()';
 	}
-	public function lower_cpp_presence(string $value): string { return $this->lower_cpp_condition($value); }
+
+	public function lower_cpp_presence(string $value): string
+	{
+		return $this->lower_cpp_condition($value);
+	}
 }

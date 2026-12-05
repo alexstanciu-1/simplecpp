@@ -1,0 +1,29 @@
+{
+  "blocks": 44,
+  "phis": 2,
+  "calls": {
+    "@_ZN3App14package_quote_Ellll": 1,
+    "@llvm.lifetime.start.p0": 17,
+    "@_ZN4scpp6stringC1EPKcl": 3,
+    "@llvm.memset.p0.i64": 4,
+    "@_ZN4scpp6stringC1EOS0_": 3,
+    "@_ZN3App16reserve_package_ENS_17owner_PackageDeskEN4scpp6stringENS_12scpp_records12PackageQuoteE": 1,
+    "@_ZN4scpp6stringD1Ev": 7,
+    "%132": 1,
+    "%140": 1,
+    "@llvm.lifetime.end.p0": 17,
+    "@_ZN3App21invoice_from_booking_ENS_17owner_PackageDeskEN4scpp6stringE": 1,
+    "%170": 1,
+    "%178": 1,
+    "@_ZN3App22apply_quantity_change_ENS_20owner_PackageInvoiceENS_12scpp_records21InvoiceQuantityChangeE": 1,
+    "%207": 1,
+    "%215": 1,
+    "@_ZN4scpp6stringC1ERKS0_": 1,
+    "@llvm.memcpy.p0.p0.i64": 1,
+    "@_ZN3App15cancel_package_ENS_17owner_PackageDeskEN4scpp6stringE": 1,
+    "%262": 1,
+    "%270": 1,
+    "%289": 1,
+    "%297": 1
+  }
+}

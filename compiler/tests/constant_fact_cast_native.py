@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import statistics
 import subprocess
+import sys
 import tempfile
 
 from app_namespace_native import ROOT, invoke, service
@@ -83,8 +84,49 @@ def measure(work, profile):
         print(name, 'PHP preparation median ms', round(statistics.median(samples)/1e6, 4))
 
 
+def llvm_replay(work):
+    from llvm_writable_revisions import revisions
+
+    inputs = work / 'inputs'
+    inputs.mkdir()
+    reference = oracle(inputs)
+    codes = (f"const int CONVERSION_IDENTITY={reference['identity']};\n"
+             f"const int CONVERSION_BOOLEAN_INTEGER={reference['boolean_integer']};\n")
+    sources = {'types': (SOURCES / 'constant_fact.phs').read_text(),
+               'evaluator': codes + (SOURCES / 'integer_conversion.phs').read_text()}
+    edits = []
+    for phase in ('fresh', 'edit', 'noop'):
+        row = reference['phases'][phase]
+        lines = []
+        output = ''
+        for name in NAMES:
+            site = row[name]
+            known, value = site['input']
+            operand = ('boolFact(true)' if value else 'boolFact(false)') if known else 'unavailableFact()'
+            cast, init = site['ops']
+            lines.extend([f'$fact={operand};$result=evaluateIntegerFact({cast},$fact);',
+                          f'$slot=prepareIntegerCastLocal($fact,{cast},{init});',
+                          'echo $result->kind === INTEGER ? 1:0,":",$result->integerValue,"|";',
+                          'echo $slot->known ? 1:0,":",$slot->value,"|";'])
+            for key in ('cast', 'local'):
+                present, integer = site[key]
+                output += f'{int(present)}:{integer if present else 0}|'
+        lines.extend(['try {evaluateIntegerFact(CONVERSION_BOOLEAN_INTEGER,nullFact());}',
+                      'catch(Exception $e){echo "invalid|";}',
+                      'try {evaluateIntegerFact(-1,intFact(1));}catch(Exception $e){echo "unsupported";}return 8;'])
+        main = '\n'.join(lines)
+        if phase == 'fresh':
+            sources['main'] = main
+        edit = ('main', main) if phase == 'edit' else (None, None)
+        edits.append((*edit, (output + 'invalid|unsupported').encode()))
+    revisions(work, 'php', sources, edits, restart_before=(1,), rebuilt={1: ['main'], 2: []})
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--profile-php', action='store_true', help='count evaluator calls using the Xdebug extension in a separate run')
     with tempfile.TemporaryDirectory() as tmp:
-        measure(Path(tmp), parser.parse_args().profile_php)
+        if '--llvm' in sys.argv:
+            llvm_replay(Path(tmp))
+        else:
+            measure(Path(tmp), parser.parse_args().profile_php)

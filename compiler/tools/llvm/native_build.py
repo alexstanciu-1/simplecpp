@@ -50,7 +50,7 @@ def build(ir_dir, output, archives, clang="clang++", flags=(), link_flags=(), jo
             raise ValueError("LLVM publication changed before native build; retry")
         # The PHP publisher hashes its compact JSON encoding, including escaped slashes.
         compact = json.dumps(state, separators=(",", ":"), ensure_ascii=True).replace("/", "\\/").encode()
-        if hashlib.sha256(compact).hexdigest() != publication["sha256"] or state["version"] != 1:
+        if hashlib.sha256(compact).hexdigest() != publication["sha256"] or state["version"] not in (2, 3, 4, 5, 6):
             raise ValueError("Invalid LLVM checkpoint")
         compiler = shutil.which(clang)
         if compiler is None:
@@ -122,6 +122,16 @@ def build(ir_dir, output, archives, clang="clang++", flags=(), link_flags=(), jo
                                 path.write_bytes(data[index])
                         continue
                 consider(unit, unit, source, ir_hash)
+
+            if state.get("source_path_units"):
+                root = os.fsencode(os.path.relpath(state["source_root"], output.resolve())) + b"\0"
+                escaped = "".join(f"\\{byte:02X}" for byte in root)
+                module = f'@scpp_llvm_source_root = constant [{len(root)} x i8] c"{escaped}"\n'.encode()
+                asset = "\0source-root"
+                path = stage / "source-root.ll"
+                consider(asset, "<source-root>", path, hashlib.sha256(module).hexdigest())
+                if asset in sources:
+                    path.write_bytes(module)
 
             def compile_unit(asset):
                 obj = stage / objects[asset]["name"]

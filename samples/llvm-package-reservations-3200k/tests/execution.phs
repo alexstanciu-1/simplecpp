@@ -1,0 +1,23 @@
+if (count($args) === 2 && $args[1] === "startup") { return 0; }
+if (count($args) === 2 && $args[1] === "cycles") {
+    $desk = new PackageDesk();
+    $desk->seats = 1;
+    $desk->rooms = 1;
+    $sum int = 0;
+    $i int = 0;
+    while ($i < 30000) {
+        $quote = package_quote(0, 1, 0, 2);
+        $sum = $sum + reserve_package($desk, "R1", $quote);
+        $invoice = invoice_from_booking($desk, "R1");
+        $change InvoiceQuantityChange;
+        $change->expected = 1;
+        $change->replacement = 2;
+        $sum = $sum + apply_quantity_change($invoice,$change);
+        $line = $invoice->items[0];
+        $sum = $sum + $line->unitPrice * $line->quantity;
+        $sum = $sum + cancel_package($desk, "R1");
+        $i++;
+    }
+    echo $sum, " ", $desk->rooms, " ", $desk->seats, "\n";
+    return 0;
+}

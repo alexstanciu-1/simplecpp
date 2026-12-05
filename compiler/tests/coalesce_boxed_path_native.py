@@ -1,12 +1,10 @@
 """Same-family conditional paths resolve the saved keys again after fallback effects."""
-import json
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from app_namespace_native import invoke, service
-from native_build import write_build
+from coalesce_path_build import build
 
 SOURCE = """
 function keyName(string $s):string { echo $s; return $s; }
@@ -53,7 +51,7 @@ echo "E"; return 0;
 """
 
 if __name__ == "__main__":
-    family = sys.argv[1]
+    family = sys.argv[2] if '--llvm' in sys.argv else sys.argv[1]
     dynamic = family == "dynamic"
     source = SOURCE.replace("BOX", family)
     for token, expr, computed in [
@@ -63,19 +61,7 @@ if __name__ == "__main__":
         source = source.replace(token, "->{" + expr + "}" if computed else "[" + expr + "]")
     with TemporaryDirectory(prefix="scpp-boxed-path-") as tmp:
         work = Path(tmp)
-        app, out = work / "app", work / "out"
-        app.mkdir()
-        (app / "module.json").write_text("{}")
-        (app / "main.phs").write_text(source)
-        proc = service(app, out)
-        try:
-            result = invoke(proc)
-            assert "error" not in result, result
-        finally:
-            proc.stdin.close()
-            proc.wait()
-        manifest = json.loads((out / "manifest.json").read_text())
-        subprocess.run(write_build(work, [out / unit for unit in manifest["translation_units"]]), cwd=work, check=True)
+        executable = build(work, source)
         aliases = b"33" if dynamic else b"22"
         for args, trace, error in [
             (0, b"ABCFABCFT377" + aliases + b"ABR98ABHFD3ED2", b""),
@@ -85,5 +71,5 @@ if __name__ == "__main__":
             (4, b"ABC", b"boxed_expected_container\n"),
             (5, b"ABCR", b"boxed_missing_key\n"),
         ]:
-            result = subprocess.run([work / "program", *(["x"] * args)], capture_output=True)
+            result = subprocess.run([executable, *(["x"] * args)], capture_output=True)
             assert (result.stdout, result.stderr, result.returncode) == (trace, error, int(bool(error))), result

@@ -4,8 +4,13 @@ import argparse
 import json
 from pathlib import Path
 import tempfile
+import sys
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from interfaces_native import forms
 
 
@@ -37,7 +42,7 @@ def prove(work, flavor):
     maker = s['record']('Factory',method('make','return new RecordDecl();',result=pair))
     calls = s['local']('inlineFactory','Factory')+s['infer']('sharedFactory','new Factory()')
     calls += 'echo inspect('+v+'inlineFactory'+s['access']+'make()),inspect('+v+'sharedFactory'+s['access']+'make());return 8;'
-    revisions(work,flavor,sources,[
+    edits = [
         (None,None,b'12'),(None,None,b'12'),
         ('factory',factory.replace('new TraitDecl()', 'new Other()'),'Argument must belong'),
         ('factory',factory,b'12'),('child',klass('Child','','Other'),'Argument must belong'),
@@ -55,7 +60,15 @@ def prove(work, flavor):
         ('methods',maker.replace('new RecordDecl()', 'new Other()'),'Argument must belong'),
         ('methods',maker.replace('new RecordDecl()', 'new TraitDecl()'),b'22'),
         ('right',trait('Middle'),b'22'),('right',None,None),('right',trait('Node'),b'22'),
-    ])
+    ]
+    restarts = (7, 18, 22)
+    # The complete direct-call test took 3.11 s in isolation on dev002.
+    if llvm and sys.argv[2].endswith('-quick'):
+        edits = [edits[index] for index in (0, 7, 14, 15, 20, 21, 22)]
+        restarts = (1, 6)
+    revisions(work, flavor, sources, edits, **({'restart_before': restarts} if llvm else {}))
+    if llvm:
+        return
     for rev, native in [(0,'Node'),(8,'Middle'),(10,'Node')]:
         units = work/f'{flavor}-fresh-{rev}'/'units'
         assert any('owner_'+native+' readDecl_' in p.read_text() for p in units.glob('*.cpp'))
@@ -87,7 +100,7 @@ def static_returns(work, flavor):
     make = fn('produce','Sibling',[],'echo "P";return new Sibling();')
     sibling = fn('consumeSibling','int',[],'return inspect(produce()::read(false));')
     sources['sibling'] = klass('Sibling','','RecordSyntax')+make
-    revisions(work,flavor,sources,[
+    edits = [
         (None,None,b'12'),(None,None,b'12'),
         ('factory',factory.replace('new TraitDecl()', 'new Other()'),'Argument must belong'),
         (None,None,'Argument must belong'),('factory',factory,b'12'),
@@ -108,7 +121,10 @@ def static_returns(work, flavor):
         ('main',main.replace('RecordSyntax','Derived'),b'22'),
         ('derived',klass('Derived',signature.replace(pair,'Other|RecordDecl')+'{return new Other();}','RecordSyntax'),'signature'),
         ('derived',sources['derived'],b'12'),
-    ])
+    ]
+    revisions(work, flavor, sources, edits, **({'restart_before': (2,)} if llvm else {}))
+    if llvm:
+        return
     for rev, retained in ((20,True),(22,False),(23,True)):
         units = work/f'{flavor}-fresh-{rev}'/'units'
         emitted = ''.join(p.read_text() for p in units.glob('*.cpp'))
@@ -152,13 +168,20 @@ def virtual_returns(work, flavor):
         (None,None,'signature'),('leaf',leaf,b'222'),('reader',interface(different),'signature'),
         ('reader',None,None),('reader',interface(reverse),b'222'),
         ('leaf',leaf.replace(reverse,'TraitDecl'),'signature'),('leaf',leaf,b'222'),
-    ])
+    ], **({'restart_before': (2, 8), 'rebuilt': {1: [], 2: ['leaf']}} if llvm else {}))
+    if llvm:
+        return
     emitted = ''.join(p.read_text() for p in (work/(flavor+'-out')/'units').iterdir())
     for identity in (pair, 'Other|RecordDecl'):
         assert 'scpp_slot_read_'+identity.encode().hex() in emitted
 
 
 if __name__ == '__main__':
+    if llvm:
+        mode, flavor = sys.argv[2].removesuffix('-quick').split('-')
+        with tempfile.TemporaryDirectory() as tmp:
+            {'direct': prove, 'virtual': virtual_returns, 'static': static_returns}[mode](Path(tmp), flavor)
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path)
     args = parser.parse_args()

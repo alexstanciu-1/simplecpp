@@ -1,9 +1,14 @@
 """Owned callable contracts on selected static methods, including inherited dispatch."""
 import argparse
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 def prove(work, quick=False):
@@ -55,6 +60,10 @@ def prove(work, quick=False):
 
 
 if __name__ == '__main__':
+    if llvm:
+        with TemporaryDirectory() as directory:
+            prove(Path(directory) / 'app')
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true')
     args = parser.parse_args()

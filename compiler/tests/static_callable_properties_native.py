@@ -1,9 +1,14 @@
 """Static callable properties share one slot across files and snapshot the target before arguments."""
 import argparse
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 
 HOLDER = """
@@ -63,13 +68,21 @@ def prove(work, quick=False):
 
 
 def prove_absent(work):
-    guard(work, 'php', 'absent', HOLDER + """
+    source = HOLDER + """
         function install():int {echo "A";Handler::install(9);return 2;}
         (Handler::$run)(install());return 8;
-    """, expected_stdout=b'A', exception_type='std::bad_function_call', exception_header='functional')
+    """
+    if llvm:
+        guard(work, 'php', 'absent', source, 'std::exception', expected_stdout=b'A')
+    else:
+        guard(work, 'php', 'absent', source, expected_stdout=b'A', exception_type='std::bad_function_call', exception_header='functional')
 
 
 if __name__ == '__main__':
+    if llvm:
+        with TemporaryDirectory() as directory:
+            prove(Path(directory))
+        sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true')
     parser.add_argument('--absent', action='store_true')

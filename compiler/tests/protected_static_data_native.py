@@ -1,12 +1,16 @@
 """Protected static storage and constants through declaring, descendant and lexical self names."""
+import sys
 import tempfile
 from pathlib import Path
 
-from collection_goal_native import guard, revisions
+if '--llvm' in sys.argv:
+    from llvm_writable_revisions import guard, revisions
+else:
+    from collection_goal_native import guard, revisions
 from protected_static_native import sources
 
 
-def prove(work, flavor):
+def prove(work, flavor, quick=False):
     _, (syntax, klass, method, static, sep) = sources(flavor)
     prop, const, name, lexical = {
         'php': ('static int $n=1;', 'const int STEP=2;', '$n', 'self::'),
@@ -38,6 +42,9 @@ def prove(work, flavor):
         ('base', None, None), ('base', base(), b'24'),
     ])
 
+    # Four resident project graphs take about five seconds in isolation on dev002.
+    if quick:
+        return
     inherited = work/'inherited'
     inherited.mkdir(exist_ok=True)
     def provider(owner, step, property_present=True, constant_present=True):
@@ -198,11 +205,23 @@ def late_updates(work, flavor):
         attempt = late+flag
         code = f'if ({attempt}) {{if ({n} == 250) {{return 8;}} return 90;}} ++{attempt};{n} {op};return 91;'
         source = klass('Base',storage+static('run',code))+left+f'return Left{sep}run();'
-        guard(work, flavor, label, source, error, retry_entry=True)
+        if '--llvm' in sys.argv:
+            call = f'Left{sep}run()'
+            probe = source.replace(f'return {call};', f'try {{{call};}} finally {{echo {call};}} return 8;')
+            guard(work, flavor, label, probe, error, expected_stdout=b'8')
+        else:
+            guard(work, flavor, label, source, error, retry_entry=True)
 
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-static-data-') as tmp:
+        if '--llvm' in sys.argv:
+            mode, flavor = sys.argv[2].split('-')
+            if mode in ('access', 'access_full'):
+                prove(Path(tmp), flavor, quick=(mode == 'access'))
+            else:
+                {'late': late_static, 'updates': late_updates}[mode](Path(tmp), flavor)
+            sys.exit(0)
         for flavor in ['php', 'cpp', 'js']:
             prove(Path(tmp), flavor)
             late = Path(tmp)/'late'

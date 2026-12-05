@@ -9,6 +9,13 @@ enum php_source_path: string implements name_binding
 	case file = '__FILE__';
 	case directory = '__DIR__';
 
+	/** Select the shared project-relative spelling for native source locations. */
+	public function relative_path(string $path, ?string $root): string
+	{
+		if (str_starts_with($path, '/')) $path = $root === null ? basename($path) : Program_Loader::displacement($root, $path);
+		return $this === self::directory ? dirname($path) : $path;
+	}
+
 	public function symbol_key(): string
 	{
 		return 'const:' . $this->value;
@@ -76,10 +83,17 @@ final class ast_computed_integer_constant extends ast_constant_declaration imple
 {
 	private ?Dependency_Watches $dependencies = null;
 	private ?symbol_entry $entry = null;
+	private ?string $source_key = null;
+
+	/** Use the same unit identity for resident watches and persisted dependencies. */
+	public function bind_source_key(string $key): void
+	{
+		$this->source_key = $key;
+	}
 
 	public function dependency_source_key(): string
 	{
-		return $this->source()->path;
+		return $this->source_key ?? $this->source()->path;
 	}
 
 	/** Replace previous subscriptions only when re-preparing this declaration. */

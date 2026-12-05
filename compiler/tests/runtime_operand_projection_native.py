@@ -6,7 +6,13 @@ import subprocess
 import argparse
 import tempfile
 
-from collection_goal_native import revisions
+import sys
+
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 from virtual_methods_native import forms
 
 
@@ -65,14 +71,15 @@ def expected(cases):
 
 
 if __name__ == '__main__':
+    llvm_flavors = (sys.argv.pop(1),) if llvm else ()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quick", action="store_true")
-    quick = parser.parse_args().quick
+    quick = parser.parse_args([] if llvm else None).quick
     edited = [*CASES, ('R', ['B'], 'qualified', True)]
     original, changed = expected(CASES), expected(edited)
     assert original == b'0:;2:AB;1:R;3:RAB;2:BA;1:B;1:A;'
     with tempfile.TemporaryDirectory(prefix='scpp-runtime-operands-') as directory:
-        for flavor in (('php',) if quick else ('cpp', 'php', 'js')):
+        for flavor in llvm_flavors or (('php',) if quick else ('cpp', 'php', 'js')):
             sources = fixture(flavor, CASES)
             revisions(Path(directory), flavor, sources, [
                 (None, None, original), ('main', fixture(flavor, edited)['main'], changed),
