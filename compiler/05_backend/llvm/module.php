@@ -17,7 +17,13 @@ final class Llvm_Fresh_Module
 		foreach ($file->declaration_nodes as $node) {
 			if ($entry !== null && $node === $file->main()) continue;
 			if ($node instanceof ast_record_declaration) {
-				if ($contracts->layout($node->definition) === null) Function_Plan::unsupported($node);
+				$layout = $contracts->layout($node->definition);
+				$name = Llvm_Owners::callback($node, $layout);
+				if ($name !== null) {
+					$defined[$name] = true;
+					$method = $node->methods['__destruct'] ?? null;
+					$text .= $module->destroy($name, $layout, $method ? $contracts->signature($method) : null);
+				}
 				continue;
 			}
 			if (!$node instanceof ast_function_declaration || $node->body() === null) Function_Plan::unsupported($node);
@@ -58,7 +64,7 @@ IR;
 	private static function render(Llvm_Writer $writer, Function_Plan $plan, bool $dump): string
 	{
 		if (Llvm_Verify::enabled()) Llvm_Verify::check($plan);
-		if ($dump) fwrite(STDERR, json_encode($plan, JSON_THROW_ON_ERROR) . "\n");
+		if ($dump) fwrite(STDERR, json_encode($plan, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
 		return $writer->render($plan);
 	}
 }

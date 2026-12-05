@@ -15,6 +15,8 @@ $value = $return->value;
 $address = new Plan_Value(Plan_Kind::address, '%address');
 $ref = new Function_Abi('probe', new Abi_Slot(null), [new Abi_Slot(null, true)]);
 $invalid = [
+	[new \scpp\compiler\Plan_Native('retain', [$address]), $return],
+	[new \scpp\compiler\Plan_Native('drop', [$address]), $return],
 	[],
 	[new Plan_Jump('absent')],
 	[new Plan_Label('bad'), $return],

@@ -11,11 +11,11 @@ final readonly class Abi_Slot
 	public bool $indirect;
 
 	/** Classify the private plain-record ABI independently of memory layout. */
-	public function __construct(public ?Plain_Layout $layout, bool $reference = false)
+	public function __construct(public Plain_Layout|Owner_Layout|null $layout, bool $reference = false, public bool $snapshot = false)
 	{
-		$this->indirect = $layout !== null && $layout->bytes > 16;
+		$this->indirect = !$reference && $layout !== null && $layout->bytes > 16;
 		$this->kind = $reference || $this->indirect ? Plan_Kind::address : ($layout ? Plan_Kind::record : Plan_Kind::integer);
-		$this->type = $this->indirect ? "ptr byval($layout->type) align 8" : ($layout?->type ?? $this->kind->value);
+		$this->type = $this->indirect ? "ptr byval($layout->type) align 8" : ($reference ? 'ptr' : ($layout?->type ?? $this->kind->value));
 	}
 }
 
@@ -70,6 +70,8 @@ final class Llvm_Contracts
 	/** PROPERTIES */
 	/** @var array<int,Plain_Layout> */
 	private array $layouts = [];
+	/** @var array<string,Owner_Layout> Canonical handle identities. */
+	private array $owners = [];
 	/** @var array<int,Function_Abi> */
 	private array $functions = [];
 	private readonly Abi_Slot $integer;
@@ -81,10 +83,18 @@ final class Llvm_Contracts
 	}
 
 	/** METHODS */
-	public function layout(type_definition $type): ?Plain_Layout
+	/** Keep opaque owner identity independent of embedded payload layouts. */
+	public function layout(type_definition $type): Plain_Layout|Owner_Layout|null
 	{
+		if ($type instanceof integer_owner_type && $type->payload === type_int64::instance()) {
+			return $this->owners[$type->name] ??= new Owner_Layout($type->family);
+		}
+		if ($type instanceof weak_record_type_definition) return $this->owners[$type->name] ??= new Owner_Layout('weak');
+		if ($type instanceof shared_record_type_definition) {
+			return $this->owners['shared:' . $type->payload->declaration->symbol_key()] ??= new Owner_Layout('shared');
+		}
 		if (!$type instanceof record_type_definition) return null;
-		return $this->layouts[spl_object_id($type)] ??= new Plain_Layout($type->declaration, $this->inputs);
+		return $this->layouts[spl_object_id($type)] ??= new Plain_Layout($type->declaration, $this->inputs, $this);
 	}
 
 	private function slot(type_definition $type, bool $reference = false): Abi_Slot
@@ -98,16 +108,19 @@ final class Llvm_Contracts
 		if ($function === null) return new Function_Abi('scalar_entry', $this->integer, []);
 		$id = spl_object_id($function);
 		if (isset($this->functions[$id])) return $this->functions[$id];
-		if ($function->has_receiver() || $function->is_async || $function->returns_reference || $function->instance !== null
-			|| ($function->return_type_def() !== type_int64::instance() && !$function->return_type_def() instanceof record_type_definition) || $function->variadic_slot() !== null) Function_Plan::unsupported($function);
+		if ($function->is_async || $function->returns_reference || $function->instance !== null
+			|| ($function->return_type_def() !== type_int64::instance() && !$function->return_type_def() instanceof type_void && !$this->layout($function->return_type_def())) || $function->variadic_slot() !== null) Function_Plan::unsupported($function);
 		$modes = '';
 		$parameters = [];
 		foreach ($function->parameters as $parameter) {
-			if (($parameter->type_def() !== type_int64::instance() && !($parameter->type_def() instanceof record_type_definition && $parameter->mode === passing_mode::value)) || $parameter->mode === passing_mode::readonly_reference
+			if (($parameter->type_def() !== type_int64::instance() && !$this->layout($parameter->type_def())) || $parameter->mode === passing_mode::readonly_reference
 				|| $parameter->default_value !== null) Function_Plan::unsupported($parameter);
-			$parameters[] = $this->slot($parameter->type_def(), $parameter->mode === passing_mode::reference);
+			$layout = $this->layout($parameter->type_def());
+			$parameters[] = ($layout instanceof Owner_Layout || $layout?->members) && $parameter->mode === passing_mode::value
+				? new Abi_Slot($layout, true, true) : $this->slot($parameter->type_def(), $parameter->mode === passing_mode::reference);
 			$modes .= $parameter->mode === passing_mode::value ? 'v' : 'r';
 		}
+		if ($function->has_receiver()) $parameters[] = new Abi_Slot($this->layout($function->parent->definition), true);
 		$name = 'scalar_' . bin2hex($function->symbol_key()) . '_' . $modes;
 		return $this->functions[$id] = new Function_Abi($name, $this->slot($function->return_type_def()), $parameters);
 	}

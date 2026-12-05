@@ -29,6 +29,10 @@ final class Llvm_Verify
 				continue;
 			}
 			if ($ended) self::invalid('instruction after terminator');
+			if ($s instanceof Plan_Native) {
+				self::native($s);
+				continue;
+			}
 			if ($s instanceof Plan_Store || $s instanceof Plan_Load) {
 				$value = $s instanceof Plan_Store ? $s->value : $s->result;
 				if ($s->address->kind !== Plan_Kind::address || $s->address->layout !== $value->layout
@@ -47,7 +51,7 @@ final class Llvm_Verify
 			} elseif ($s instanceof Plan_Field) {
 				if ($s->record->kind !== Plan_Kind::address || !$s->record->layout || $s->index < 0
 					|| $s->index >= count($s->record->layout->fields) || $s->result->kind !== Plan_Kind::address
-					|| $s->result->layout !== null) self::invalid('projection');
+					|| $s->result->layout !== ($s->record->layout->members[$s->index] ?? null)) self::invalid('projection');
 			} elseif ($s instanceof Plan_Return) {
 				$plan->abi->check_return($s->value);
 				$ended = true;
@@ -60,7 +64,36 @@ final class Llvm_Verify
 				$ended = true;
 			} else self::invalid('instruction');
 		}
+		foreach ($plan->life->unwind as $index => $actions) {
+			$step = $plan->steps[$index] ?? null;
+			if (!$step instanceof Plan_Call && !$step instanceof Plan_Native) self::invalid('unwind source');
+			$seen = [];
+			foreach ($actions as $action) {
+				self::native($action);
+				$name = $action->arguments[0]->name;
+				if (!in_array($action->name, ['drop', 'weak_drop'], true) || isset($seen[$name])) self::invalid('unwind cleanup');
+				$seen[$name] = true;
+			}
+		}
 		if (!$ended || array_diff_key($targets, $labels)) self::invalid('unterminated block or missing destination');
+	}
+
+	/** Check private runtime transport and distinguish slots from loaded handles. */
+	private static function native(Plan_Native $step): void
+	{
+		$signature = match ($step->name) {
+			'alloc' => 'iai:o', 'integer' => 'i:o', 'require', 'payload' => 'o:a',
+			'complete', 'retain', 'weak_retain' => 'o:', 'drop', 'weak_drop' => 'a:',
+			'lock', 'weak' => 'o:o', 'present' => 'o:b', 'divide' => 'ii:i',
+			'bytes' => 'ai:', 'print' => 'i:', default => self::invalid('native operation'),
+		};
+		$kind = static fn(Plan_Value $v): string => match ($v->kind) {
+			Plan_Kind::record => $v->layout instanceof Owner_Layout ? 'o' : 'r',
+			Plan_Kind::address => 'a', Plan_Kind::integer => 'i', Plan_Kind::predicate => 'b',
+		};
+		$actual = implode('', array_map($kind, $step->arguments)) . ':' . ($step->result ? $kind($step->result) : '');
+		if ($actual !== $signature) self::invalid('native signature');
+		if (in_array($step->name, ['drop', 'weak_drop'], true) && $step->arguments[0]->layout?->drop !== $step->name) self::invalid('cleanup slot');
 	}
 
 	private static function invalid(string $reason): never

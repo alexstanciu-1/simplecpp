@@ -82,6 +82,20 @@ function bookings(int $seed):int {
     return $total;
 }
 """
+    if records in ("reuse","cycle"):
+        rules += """
+class Invoice { public int $quantity=1; }
+function post(Invoice $bill, Quote $q):int {
+    $bill->quantity=$q->quantity;
+    return $bill->quantity;
+}
+"""
+        marker="while ($i" if records=="reuse" else "$price=rate"
+        booking=booking.replace(marker,"$bill=new Invoice(); "+marker)
+        booking=booking.replace("$total=$total+$checked->price*$checked->quantity;", """
+        $posted=post($bill,$checked);
+        if ($bill->quantity !== $checked->quantity || $posted !== $checked->quantity) { return 6; }
+        $total=$total+$checked->price*$posted;""")
     entry = f"""
 $sum=bookings(17);
 if ($sum === {expected(17)}) {{ return 8; }}

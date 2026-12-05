@@ -58,7 +58,7 @@ def instrument(folder,key,ir,native,cpp):
         (dest/"plans.json").write_text(json.dumps([json.loads(l) for l in (folder/"log").read_text().splitlines() if l.startswith("{")]))
 
 def test(records,unity,mode):
-    key="-".join(["record" if records else "scalar","unity" if unity else "split",mode])
+    key="-".join([records if isinstance(records,str) else "record" if records else "scalar","unity" if unity else "split",mode])
     folder=out/key
     app,ir,native=[folder/d for d in ("app","ir","native")]
     for d in (app,ir,native):d.mkdir(parents=True)
@@ -142,7 +142,7 @@ def test(records,unity,mode):
     print(key,flush=True)
     (evidence/"build.json").write_text(json.dumps(observations,indent=2))
 
-for records in (False,True):
+for records in (("reuse","cycle") if "--owned" in sys.argv else (False,True)):
     for unity in (False,True):
         for mode in ("fresh","llvm_try1","clang"):
             test(records,unity,mode)

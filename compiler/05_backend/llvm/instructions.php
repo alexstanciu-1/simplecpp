@@ -15,7 +15,7 @@ enum Plan_Kind: string
 /** Typed operand in one function's plan. */
 final readonly class Plan_Value
 {
-	public function __construct(public Plan_Kind $kind, public string $name, public ?Plain_Layout $layout = null)
+	public function __construct(public Plan_Kind $kind, public string $name, public Plain_Layout|Owner_Layout|null $layout = null)
 	{
 	}
 }

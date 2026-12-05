@@ -7,14 +7,30 @@ namespace scpp\compiler;
 final class Llvm_Calls
 {
 	/** Use the declared transport and select independent destinations before rendering. */
-	public static function plan(Function_Plan $plan, Llvm_Expressions $expressions, Function_Abi $abi, ast_call_expression $expression, bool $initialize): Plan_Value
+	public static function plan(Function_Plan $plan, Llvm_Expressions $expressions, Function_Abi $abi, ast_call_expression|ast_construction_expression $expression, bool $initialize, ?Plan_Value $receiver = null): Plan_Value
 	{
 		$layout = $abi->result->layout;
+		$depth = count($plan->life->live);
+		$args = self::arguments($plan, $expressions, $abi, $expression);
+		if ($receiver !== null) $args[] = $receiver;
+		$kind = $abi->result->kind;
+		$value = $plan->temporary($kind, $layout);
+		if ($kind === Plan_Kind::address) $plan->slots[] = $value;
+		$plan->life->invoke($plan, new Plan_Call($value, $abi, array_values($args)));
+		$plan->life->close($plan, $depth);
+		return $kind === Plan_Kind::address && !$initialize ? $plan->read($value) : $value;
+	}
+
+	/** Stage written operands before entering a function or allocating its receiver. @return list<Plan_Value> */
+	public static function arguments(Function_Plan $plan, Llvm_Expressions $expressions, Function_Abi $abi, ast_call_expression|ast_construction_expression $expression): array
+	{
 		$args = [];
 		foreach ($expression->arguments as $i => $argument) {
 			$slot = $expression->named->slots[$i] ?? $i;
-			if ($expression->conversion($i) !== value_conversion::identity) Function_Plan::unsupported($argument);
-			if ($abi->parameters[$slot]->kind === Plan_Kind::address && !$abi->parameters[$slot]->indirect) {
+			if (!$abi->parameters[$slot]->snapshot && $expression->conversion($i) !== value_conversion::identity) Function_Plan::unsupported($argument);
+			if ($abi->parameters[$slot]->snapshot) {
+				$args[$slot] = Llvm_Owners::stage($plan, $expressions->converted($argument, $expression->conversion($i), $abi->parameters[$slot]->layout));
+			} elseif ($abi->parameters[$slot]->kind === Plan_Kind::address && !$abi->parameters[$slot]->indirect) {
 				if (!$argument instanceof ast_name_expression) Function_Plan::unsupported($argument);
 				$args[$slot] = $plan->address($argument->local_binding());
 			} elseif ($i === array_key_last($expression->arguments) && $argument instanceof ast_name_expression
@@ -33,10 +49,6 @@ final class Llvm_Calls
 			}
 		}
 		ksort($args);
-		$kind = $abi->result->kind;
-		$value = $plan->temporary($kind, $layout);
-		if ($kind === Plan_Kind::address) $plan->slots[] = $value;
-		$plan->steps[] = new Plan_Call($value, $abi, array_values($args));
-		return $kind === Plan_Kind::address && !$initialize ? $plan->read($value) : $value;
+		return array_values($args);
 	}
 }

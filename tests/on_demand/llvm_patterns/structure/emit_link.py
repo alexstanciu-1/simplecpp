@@ -22,7 +22,7 @@ def run(work,php,case):
     kind="ll" if case=="fresh" else "cpp"
     php.stdin.write(kind+"\n")
     php.stdin.flush()
-    start,rendered,written=json.loads(php.stdout.readline())
+    start,rendered,written,peak=json.loads(php.stdout.readline())
     begin=clock()
     assert start<=rendered<=written<=begin
     if kind=="ll":
@@ -36,7 +36,7 @@ def run(work,php,case):
     end=clock()
     p=sp.run([exe],capture_output=True)
     assert (p.returncode,p.stdout,p.stderr)==(8,b"",b""),p
-    row=dict(emit=(rendered-start)/1e6,write=(written-rendered)/1e6,
+    row=dict(php_peak_bytes=peak,emit=(rendered-start)/1e6,write=(written-rendered)/1e6,
              compile=(compiled-begin)/1e6,link=(end-compiled)/1e6,total=(end-start)/1e6)
     if case=="trace":
         events=json.loads((work/"unit.json").read_text())["traceEvents"]
@@ -58,13 +58,13 @@ try:
         app=work/"app"
         app.mkdir()
         (app/"module.json").write_text('{"entry":"main.phs"}')
-        for scale in (0,1000):
-            for records in (False,True):
+        for scale in ((0,) if "--owned" in sys.argv else (0,1000)):
+            for records in (("reuse","cycle") if "--owned" in sys.argv else (False,True)):
                 source=fixture(records,True)["main"]
                 fn=("function item_INDEX(int $n):Quote { $p=rate($n); $q=quote($p); $c=request($n); return revise($q,$c); }"
                     if records else "function item_INDEX(int $n):int { $a=rate($n); if ($a < 200) {return $a+1;} return request($n); }")
                 (app/"main.phs").write_text("\n".join(fn.replace("INDEX",str(i)) for i in range(scale))+"\n"+source)
-                key=f"{'records' if records else 'scalars'}+{scale}"
+                key=records if isinstance(records,str) else f"{'records' if records else 'scalars'}+{scale}"
                 rows=results[key]={k:[] for k in ["fresh","trace","plain"]}
                 with sp.Popen(["php","-d","memory_limit=-1",here/"emit_link.php",app,work],env=env,
                               stdin=sp.PIPE,stdout=sp.PIPE,text=True) as php:

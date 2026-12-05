@@ -17,11 +17,16 @@ final class Function_Plan
 	private array $locals = [];
 	private int $next = 0;
 	public readonly string $name;
+	public readonly Llvm_Lifetime $life;
+	/** @var array<string,string> Binary output constants. */
+	public array $literals = [];
+	public ?Plan_Value $receiver = null;
 
 	/** CONSTRUCTOR */
 	/** Build a complete plan before emitting anything. @param list<ast_statement> $statements */
 	public function __construct(public readonly Function_Abi $abi, ?ast_function_declaration $function, array $statements, Llvm_Contracts $contracts)
 	{
+		$this->life = new Llvm_Lifetime();
 		$this->name = $abi->name;
 		foreach ($function?->parameters ?? [] as $i => $parameter) {
 			$formal = $abi->parameters[$i];
@@ -31,8 +36,11 @@ final class Function_Plan
 			if ($ref) $this->locals[spl_object_id($parameter)] = $input;
 			else $this->initialize($parameter, $input);
 		}
+		if ($function?->has_receiver()) {
+			$this->inputs[] = $this->receiver = $this->temporary(Plan_Kind::address, $abi->parameters[count($function->parameters)]->layout);
+		}
 		if (!(new Llvm_Control($this, new Llvm_Expressions($this, $contracts)))->block($statements)) {
-			if ($function !== null) throw new \RuntimeException('Fresh LLVM requires an explicit return');
+			if ($function !== null && !$function->return_type_def() instanceof type_void) throw new \RuntimeException('Fresh LLVM requires an explicit return');
 			$this->steps[] = new Plan_Return(new Plan_Value(Plan_Kind::integer, '0'));
 		}
 	}
@@ -46,10 +54,11 @@ final class Function_Plan
 	public function bind(ast_local_binding $local, Plan_Value $address): void
 	{
 		$this->locals[spl_object_id($local)] = $address;
+		$this->life->own($address, $this);
 	}
 
 	/** Reuse bounded immutable scalar register spellings without holding layouts or AST nodes. */
-	public function temporary(Plan_Kind $kind, ?Plain_Layout $layout = null): Plan_Value
+	public function temporary(Plan_Kind $kind, Plain_Layout|Owner_Layout|null $layout = null): Plan_Value
 	{
 		static $scalars = [];
 		$id = $this->next++;
@@ -63,6 +72,7 @@ final class Function_Plan
 		$this->slots[] = $address;
 		$this->locals[spl_object_id($binding)] = $address;
 		$this->steps[] = new Plan_Store($input, $address);
+		$this->life->own($address, $this);
 	}
 
 	public function address(?ast_local_binding $binding): Plan_Value

@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as folder:
     changed=provider.replace("return $a+$b","return $a+$b+1")
     run(split,"fresh",[("split",dict(main=caller,provider=provider),12,["main","provider"]),
                        ("body",dict(provider=changed),15,["provider"]),
-                       ("unsupported",dict(main='echo "no"; return 0;'),"Fresh LLVM",None)])
+                       ("unsupported",dict(main='$m string="no"; echo $m; return 0;'),"Fresh LLVM",None)])
     run(split,"fresh",[("recovered",dict(main=caller,provider=provider),12,["provider"]),
                        ("noop",{},12,[])])
     if evidence:
@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory() as folder:
                            ("restored",dict(provider=provider),12,[]),
                            ("signature",dict(provider=provider.replace("int &$x","int $x")),88,["main","provider"])])
         switch=root/"switch"
-        run(switch,None,[("default",dict(main='echo "legacy"; return 0;'),(0,b"legacy",b""),["main"])])
+        run(switch,None,[("default",dict(main='$m string="legacy"; echo $m; return 0;'),(0,b"legacy",b""),["main"])])
         run(switch,"fresh",[("switch-rejected",{},"Fresh LLVM",None),
                             ("switch",dict(main="return 5;"),5,["main"])])
         run(switch,"llvm_try1",[("switch-back",{},5,["main"])])
