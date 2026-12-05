@@ -22,6 +22,11 @@ def cases(family, element, local, field):
         (f'class Holder {{public {type_name} $items;}}', None if field else 'Unsupported instance field type'),
     ]:
         yield record + body + ' return 0;', error
+    if family == 'hash':
+        value = '3' if element == 'int' else '$item'
+        prefix = record + ('' if element == 'int' else '$item Item; ')
+        yield prefix + declaration + f'$original[]={value}; return 0;', 'Append requires an appendable collection'
+        yield prefix + f'$original hash<{element},int>=[]; $original[]={value}; return count($original);', None
     if element == 'int':
         # Static properties reach conversion only after admission. Globals reject before conversion.
         yield (f'class Holder {{public static {type_name} $items=1;}} return 0;',

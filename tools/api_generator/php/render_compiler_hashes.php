@@ -65,6 +65,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         $probeHeader = $regexProbe ? 'scpp/php/regex_hash_isset.hpp' : 'scpp/php/hash_isset.hpp';
         $provider = concreteRecipe(hashConcreteRecipe($hash));
         $hash['count_type'] = $metadata->hash->count_type;
+        $appendMethod = compilerAppendValue($provider, $hash['methods'], $hash['value'], $hash['key']);
         $sourceMethods = $provider->source_methods ?? new \stdClass();
         $storeInterfaces = compilerIndexedStoreInterfaces($provider);
         $indexedTypes = at($provider, 'indexed_entry_types');
@@ -81,25 +82,25 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             '@entry_presence@' => compilerEntryPresence(hashConcreteRecipe($hash), $readMember, $traits, $code),
             '@checked_slot_binding@' => compilerCheckedSlot(hashConcreteRecipe($hash)),
             '@initialization@' => $initialization,
-            '@append_method@' => compilerHashAppend($hash),
+            '@append_method@' => $appendMethod,
             '@iteration@' => compilerTraversalMethods($hash['traversal'], $value . '::instance()', $key . '::instance()', indexedTypes: $indexedTypes),
             '@methods@' => compilerCollectionMethods($sourceMethods, $hash, $definitions),
-            '@cardinality@' => compilerCardinalityMethods($hash['methods'], $runtime['hashes']['count_type'], $definitions),
+            '@cardinality@' => compilerCardinalityMethods($provider->cardinality, $hash['methods'], $runtime['hashes']['count_type'], $definitions),
             '@class@' => $class,
             '@lookup_property@' => $lookup === '' ? '' : "\tprivate readonly runtime_function \$lookup_binding;",
             '@lookup@' => $lookup === '' ? '' : "\tpublic function lookup_function(): runtime_function\n\t{\n\t\treturn \$this->lookup_binding;\n\t}\n",
 
             '@cpp@' => var_export($export['symbol'], true),
             '@header@' => var_export(providerHeader($runtime['submodules'], $export['provider']), true),
-            '@interfaces@' => ' implements nested_index_storage_type, conditional_index_store_type, key_iterable_type, key_presence_type' . ($publishedProbe ? ', indexed_presence_type' : '') . $writableInterface . $storeInterfaces . $access . ($lookup === '' ? '' : ', key_lookup_type') . $transfer . ($initialization !== '' ? ', keyed_initializer_type' : '') . ($hash['key'] === 'int64' ? ', appendable_collection_type' : ''),
+            '@interfaces@' => ' implements nested_index_storage_type, conditional_index_store_type, key_iterable_type, key_presence_type' . ($publishedProbe ? ', indexed_presence_type' : '') . $writableInterface . $storeInterfaces . $access . ($lookup === '' ? '' : ', key_lookup_type') . $transfer . ($initialization !== '' ? ', keyed_initializer_type' : '') . ($appendMethod !== '' ? ', appendable_collection_type' : ''),
             '@identity@' => "\tprivate static ?self \$instance = null;\n\n\tprivate function __construct()\n\t{\n\t\tparent::__construct(" . var_export($hash['source_family'], true) . " . '<' . $value::instance()->name . ',' . $key::instance()->name . '>', $value::instance(), $key::instance());\n" . $presence . $lookup . $initializationSetup . "\t}\n",
             '@factory@' => "\tpublic static function instance(): self { return self::\$instance ??= new self(); }",
         ];
         $template = readFile(__DIR__ . '/../templates/collections/hash_type.php.tpl');
         $code .= strtr($template, $bindings);
-        foreach (['generic' => false] + ($hash['key'] === 'int64' ? ['append' => true] : []) as $variant => $append) {
+        foreach (['generic' => false] + ($appendMethod !== '' ? ['append' => true] : []) as $variant => $append) {
             if (isset($applicationCases[$variant])) continue;
-            $app = $append ? 'application_hash_int64_type' : 'application_hash_type';
+            $app = $append ? 'application_appendable_hash_type' : 'application_hash_type';
             $applicationCases[$variant] = $append
                 ? "\t\tif (\$family === " . var_export($family, true) . " && \$second === $key::instance() && \$element->concrete_storage_support('copy_constructible') === true) return new $app(\$element, \$second);\n"
                 : "\t\tif (\$family === " . var_export($family, true) . " && \$second?->hash_key_supported() && \$element->concrete_storage_support('copy_constructible') === true) return new $app(\$element, \$second);\n";
@@ -122,7 +123,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
                 '@indexed_probe@' => $applicationProbe,
                 '@lookup_property@' => "\tprivate readonly ?runtime_function \$shared_lookup;",
                 '@lookup@' => "\tpublic function shared_lookup_function(): ?runtime_function { return \$this->shared_lookup; }\n", '@initialization@' => $appInitialization,
-                '@append_method@' => $append ? compilerHashAppend($hash) : '',
+                '@append_method@' => $append ? $appendMethod : '',
                 '@methods@' => compilerCollectionMethods($sourceMethods, $hash, $definitions, '$this->key_type'),
                 '@class@' => $app, '@interfaces@' => ' implements nested_index_storage_type, conditional_index_store_type, application_collection_type, key_presence_type, shared_value_lookup_type, key_iterable_type' . ($applicationProbe === '' ? '' : ', application_indexed_presence_type') . $writableInterface . $storeInterfaces . $access . ($appInitialization !== '' ? ', keyed_initializer_type' : '') . $transfer . ($append ? ', appendable_collection_type' : ''),
                 '@iteration@' => compilerTraversalMethods($hash['traversal'], '$this->value_type', '$this->key_type', constructed: true, indexedTypes: $indexedTypes),
@@ -152,15 +153,4 @@ function compilerApplicationEntryProbe(array $values, array $definitions): strin
     return "\tpublic function supports_indexed_presence(): bool { return " . implode(' || ', $tests) . "; }\n"
         . "\tpublic function require_entry_probe(Cpp_Concrete_Collections \$collections, array &\$headers): void { \$collections->request_indexed_isset(\$this); }\n"
         . "\tpublic function entry_probe_key_type(): type_definition { return \$this->key_type; }\n";
-}
-
-/** Generate append only when the published method plan provides the integer-key operation. */
-function compilerHashAppend(array $hash): string {
-    foreach ($hash['methods'] as $method) {
-        if ($method['name'] !== 'append') continue;
-        requireThat($hash['key'] === 'int64' && $method['arguments'] === [$hash['value']] && $method['result'] === 'int64' && $method['mutates'], 'Invalid hash append contract');
-        return strtr(readFile(__DIR__ . '/../templates/collections/compiler_append.php.tpl'), ['@append@' => $method['name']]);
-    }
-    requireThat($hash['key'] !== 'int64', 'Missing integer hash append');
-    return '';
 }

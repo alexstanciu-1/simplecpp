@@ -856,11 +856,13 @@ function hashInputFactoryArguments(array $initialization, string $mode, string $
 
 /** Key operations are selected once from the bounded strict-key policy, independently of the value provider. */
 function hashConcreteArguments(array $hash, string $count): array {
+    $provider = concreteRecipe(hashConcreteRecipe($hash));
+    $append = collectionAppendMember($provider, $hash['methods'], $hash['value'], $hash['key']) !== '';
     return [
         'index' => '::scpp::detail::concrete_hash_index', 'candidate' => '::scpp::detail::hash_candidate',
         'count' => '::scpp::' . $count,
-        'enable_keyed_input' => '', 'enable_shared_lookup' => '', 'enable_owner_presence' => '', 'enable_append' => $hash['key'] === 'int64' ? '1' : '',
-        'append' => $hash['key'] === 'int64' ? template('collections/hash_append', []) : '',
+        'enable_keyed_input' => '', 'enable_shared_lookup' => '', 'enable_owner_presence' => '', 'enable_append' => $append ? '1' : '',
+        'append' => $append ? template('collections/hash_append', []) : '',
     ];
 }
 function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void {

@@ -124,7 +124,7 @@ function concreteRecipe(string $name): mixed {
     static $recipes = [];
     if (isset($recipes[$name])) return $recipes[$name];
     $recipe = decode(readFile(__DIR__ . '/../templates/' . $name . '.concrete.json'), 'concrete template');
-    fields($recipe, ['source_methods', 'position_index_keys', 'borrowed_append_cursor', 'parameters', 'fragments', 'application_base', 'inherited_fragments', 'application', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probe_values', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
+    fields($recipe, ['cardinality', 'source_methods', 'position_index_keys', 'borrowed_append_cursor', 'parameters', 'fragments', 'application_base', 'inherited_fragments', 'application', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probe_values', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
     if (property_exists($recipe, 'source_methods')) {
         foreach (object($recipe->source_methods) as $member => $contract) {
             fields($contract, ['parameters', 'result', 'mutates', 'adaptation']);

@@ -228,23 +228,35 @@ PHP;
 }
 
 /** Bind the two source observations to checked, nullary runtime member signatures. */
-function compilerCardinalityMethods(array $methods, string $count, array $definitions): string {
+function compilerCardinalityMethods(object $contract, array $methods, string $count, array $definitions): string {
+    fields($contract, ['count', 'empty']);
+    $countMember = textValue(at($contract, 'count'));
+    $emptyMember = textValue(at($contract, 'empty'));
+    requireThat(recordIdentifier($countMember) && recordIdentifier($emptyMember) && $countMember !== $emptyMember,
+        'Invalid collection cardinality members');
     $bindings = [];
     foreach ($methods as $method) {
         $name = $method['name'];
-        if (!in_array($name, ['size', 'empty'], true) || $method['arguments'] !== []) continue;
-        $result = $name === 'size' ? $count : 'bool_t';
+        if (!in_array($name, [$countMember, $emptyMember], true) || $method['arguments'] !== []) continue;
+        $result = $name === $countMember ? $count : 'bool_t';
         $readOnly = isset($method['receiver'])
             ? $method['receiver'] === 'const_reference' && $method['result_category'] === 'value'
             : $method['mutates'] === false;
         requireThat($readOnly && $method['result'] === $result && isset($definitions[$result]),
             'Invalid collection cardinality binding: ' . $name);
-        requireThat(!isset($bindings['@' . $name . '@']), 'Duplicate collection cardinality binding');
-        $bindings['@' . $name . '@'] = $name;
-        $bindings[$name === 'size' ? '@count_type@' : '@empty_type@'] = 'type_' . $definitions[$result]['class'];
+        $slot = $name === $countMember ? '@size@' : '@empty@';
+        requireThat(!isset($bindings[$slot]), 'Duplicate collection cardinality binding');
+        $bindings[$slot] = $name;
+        $bindings[$name === $countMember ? '@count_type@' : '@empty_type@'] = 'type_' . $definitions[$result]['class'];
     }
     requireThat(isset($bindings['@size@'], $bindings['@empty@']), 'Missing collection cardinality binding');
     return strtr(readFile(__DIR__ . '/../templates/collections/collection_cardinality.php.tpl'), $bindings);
+}
+
+/** Emit the same checked append binding for positional and keyed providers. */
+function compilerAppendValue(object $provider, array $methods, string $value, ?string $key = null): string {
+    $member = collectionAppendMember($provider, $methods, $value, $key);
+    return $member === '' ? '' : str_replace('@append@', $member, readFile(__DIR__ . '/../templates/collections/compiler_append.php.tpl'));
 }
 
 /** Compile PHP source admission independently of native argument representation. */

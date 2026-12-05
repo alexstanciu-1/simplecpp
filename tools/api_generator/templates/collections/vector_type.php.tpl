@@ -41,11 +41,7 @@ final class @class@ extends vector_type_definition@interfaces@@segment_interface
 		return $this->lower_cpp_append_value($receiver, $value);
 	}
 
-	/** Append a native value already proven to have the exact element type. */
-	public function lower_cpp_append_value(string $receiver, string $value): string
-	{
-		return '(' . $receiver . ').@append@(' . $value . ')';
-	}
+@append_method@
 
 @indexed_read@
 

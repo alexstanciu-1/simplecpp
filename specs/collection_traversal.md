@@ -63,6 +63,13 @@ Generation validates the signature and preserves native argument borrowing and o
 capacity. Withdrawing a grant hides the member from source calls and published aliases.
 Internal runtime operations retain access to the native member.
 
+The `cardinality` recipe names two read-only, zero-argument members. Count
+returns the provider's count type and emptiness returns a boolean.
+`append_value` selects a mutating overload taking the exact stored value.
+Vector append returns void. Hash append requires an `int64` key and returns
+the assigned key. The same restriction controls native member generation
+and admission of an unkeyed store on published and application-defined hashes.
+
 ## Ownership and mutation
 
 Cursor and output slots must be distinct caller-owned variables, not element

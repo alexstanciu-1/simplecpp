@@ -63,11 +63,6 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
         $header = providerHeader($runtime['submodules'], $export['provider']);
         $class = 'type_' . $vector['name'];
         $elementClass = 'type_' . $definitions[$element]['class'];
-        $append = null;
-        foreach ($vector['methods'] as $method) {
-            if ($method['name'] === 'append' && $method['arguments'] === [$element]) $append = $method;
-        }
-        requireThat($append !== null && $append['receiver'] === 'mutable_reference' && $append['result'] === 'void', 'Compiler vector requires canonical append binding');
         requireThat(isset($definitions[$vector['count_type']]), 'Compiler vector count type is unavailable');
         $countClass = 'type_' . $definitions[$vector['count_type']]['class'];
         $initialization = "\tpublic function list_initialization(): ?initialization_transport { return null; }\n";
@@ -89,6 +84,8 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
         if ($fillFactory !== null) $fillFactories[$fillFactory->source] = $family;
         $fillInterface = $fillFactory === null ? '' : ', filled_collection_type';
         $provider = concreteRecipe(vectorConcreteRecipe($vector));
+        $appendMethod = compilerAppendValue($provider, $vector['methods'], $element);
+        requireThat($appendMethod !== '', 'Sequence requires an unrestricted append binding');
         $sourceMethods = $provider->source_methods ?? new \stdClass();
         $storeInterfaces = compilerIndexedStoreInterfaces($provider);
         $keys = positionIndexKeys($runtime);
@@ -108,11 +105,11 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
             '@initialization@' => $initialization,
             '@iteration@' => compilerTraversalMethods($vector['traversal'], $elementClass . '::instance()', $countClass . '::instance()', indexedTypes: $indexedTypes),
             '@methods@' => compilerCollectionMethods($sourceMethods, $vector, $definitions),
-            '@cardinality@' => compilerCardinalityMethods($vector['methods'], $vector['count_type'], $definitions),
+            '@cardinality@' => compilerCardinalityMethods($provider->cardinality, $vector['methods'], $vector['count_type'], $definitions),
             '@class@' => $class, '@name@' => var_export($vector['source_type'], true),
             '@element@' => $elementClass . '::instance()', '@cpp@' => var_export($export['symbol'], true),
             '@header@' => var_export($header, true),
-            '@append@' => $append['name'], '@index@' => $readMember,
+            '@append_method@' => $appendMethod, '@index@' => $readMember,
             '@interfaces@' => ' implements nested_index_storage_type, conditional_index_store_type, iterable_type' . $positionIndex . $cursor . $fillInterface . $writableInterface . $storeInterfaces . $access . $sequence . $transfer,
             '@identity@' => "\tprivate static ?self \$instance = null;\n\n\tprivate function __construct()\n\t{\n\t\tparent::__construct(" . var_export($vector['source_type'], true) . ", $elementClass::instance());\n$initializationSetup\t}\n",
             '@factory@' => "\tpublic static function instance(): self\n\t{\n\t\treturn self::\$instance ??= new self();\n\t}",

@@ -1421,3 +1421,23 @@ try {
 } catch (\RuntimeException $expected) {
     requireThat(str_contains($expected->getMessage(), 'canonical method signature'), 'Unexpected signature error');
 }
+
+// Providers select their native append and cardinality members.
+$appendProvider = (object)['append_value' => (object)['member' => 'push_item', 'key' => 'int64', 'result' => 'key']];
+$appendMethod = ['name' => 'push_item', 'arguments' => ['string'], 'result' => 'int64', 'mutates' => true];
+requireThat(str_contains(compilerAppendValue($appendProvider, [$appendMethod], 'string', 'int64'), '.push_item(')
+    && compilerAppendValue($appendProvider, [$appendMethod], 'string', 'string') === '', 'Append ignored its key domain or native member');
+try {
+    compilerAppendValue($appendProvider, [array_replace($appendMethod, ['mutates' => false])], 'string', 'int64');
+    throw new \LogicException('Accepted an immutable append member');
+} catch (\RuntimeException $expected) {
+    requireThat(str_contains($expected->getMessage(), 'Invalid collection append signature'), 'Unexpected append validation error');
+}
+$cardinality = (object)['count' => 'length', 'empty' => 'vacant'];
+$members = [
+    ['name' => 'length', 'arguments' => [], 'result' => 'int64', 'mutates' => false],
+    ['name' => 'vacant', 'arguments' => [], 'result' => 'bool_t', 'mutates' => false],
+];
+$types = ['int64' => ['class' => 'int64'], 'bool_t' => ['class' => 'bool']];
+$binding = compilerCardinalityMethods($cardinality, $members, 'int64', $types);
+requireThat(str_contains($binding, "'length' : 'vacant'"), 'Cardinality ignored its declared members');

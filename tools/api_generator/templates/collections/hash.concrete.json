@@ -1,4 +1,6 @@
 {
+  "cardinality": {"count": "size", "empty": "empty"},
+  "append_value": {"member": "append", "key": "int64", "result": "key"},
   "source_methods": {
     "reserve": {"parameters": ["count"], "result": "void", "mutates": true},
     "clear": {"parameters": [], "result": "void", "mutates": true},

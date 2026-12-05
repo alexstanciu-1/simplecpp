@@ -1,4 +1,5 @@
 {
+  "cardinality": {"count": "size", "empty": "empty"},
   "source_methods": {
     "clear": {"parameters": [], "result": "void", "mutates": true},
     "has": {"parameters": ["key"], "result": "bool_t", "mutates": false},
