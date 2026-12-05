@@ -4,10 +4,35 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Evaluate operands and field projections into one function plan. */
-final class Llvm_Expressions
+final class Llvm_Expressions implements Ownership_Backend
 {
 	public function __construct(private Function_Plan $plan, private Llvm_Contracts $contracts)
 	{
+	}
+
+	public function read_operand(ast_expression $source): Plan_Value
+	{
+		return $this->operand($source);
+	}
+
+	public function capture_owner(ast_name_expression $source): Plan_Value
+	{
+		return $this->receiver($source, true);
+	}
+
+	public function invoke_selected(ast_function_declaration $method, mixed $receiver, mixed $argument): Plan_Value
+	{
+		$value = $this->plan->temporary(Plan_Kind::integer);
+		$this->plan->life->invoke($this->plan, new Plan_Call($value, $this->contracts->signature($method), [$argument, $receiver]));
+		return $value;
+	}
+
+	public function store_and_return(ast_field_expression $target, mixed $value): void
+	{
+		$slot = $this->projection($target);
+		$this->plan->steps[] = new Plan_Store($value, $slot);
+		$this->plan->life->close($this->plan, 0);
+		$this->plan->steps[] = new Plan_Return($value);
 	}
 
 	/** Honor prepared empty and required-owner conversions at every transport boundary. */
@@ -56,6 +81,11 @@ final class Llvm_Expressions
 			|| count($expression->arguments) !== count($function->parameters) || $expression->unpacked) Function_Plan::unsupported($expression);
 		$depth = count($this->plan->life->live);
 		if (!$function->has_receiver() && $expression->expression_qualified()) Function_Plan::unsupported($expression);
+		if ($function->has_receiver() && Ownership_Walk::supports_receiver($expression, $function)) {
+			$value = Ownership_Walk::selected($expression, $function, $this);
+			$this->plan->life->close($this->plan, $depth);
+			return $value;
+		}
 		$receiver = $function->has_receiver() ? $this->receiver($expression->receiver, true) : null;
 		$value = Llvm_Calls::plan($this->plan, $this, $this->contracts->signature($function), $expression, $initialize, $receiver);
 		$this->plan->life->close($this->plan, $depth);

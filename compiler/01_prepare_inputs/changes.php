@@ -66,7 +66,8 @@ final class Project_Changes
 		ksort($other_inputs, \SORT_STRING);
 		ksort($modules, \SORT_STRING);
 		sort($optimize_functions, \SORT_STRING);
-		return ($optimize_functions === [] ? [] : ['optimize_functions' => array_values(array_unique($optimize_functions))])
+		return (Cpp_Ownership::enabled() ? ['cpp_backend' => 'middleware'] : [])
+			+ ($optimize_functions === [] ? [] : ['optimize_functions' => array_values(array_unique($optimize_functions))])
 			+ ['version' => 5, 'php' => \PHP_VERSION, 'entry' => $session->entry_key(),
 			'reflection' => $session->reflection, 'general_api' => $session->type_availability->general_api, 'group_async_methods' => $session->group_async_methods, 'cpp_namespace' => $session->cpp_namespace, 'modules' => $modules, 'other_inputs' => $other_inputs];
 	}

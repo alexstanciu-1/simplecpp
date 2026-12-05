@@ -82,7 +82,7 @@ final class Llvm_Verify
 	private static function native(Plan_Native $step): void
 	{
 		$signature = match ($step->name) {
-			'alloc' => 'iai:o', 'integer' => 'i:o', 'require', 'payload' => 'o:a',
+			'trivial_alloc', 'alloc' => 'iai:o', 'integer' => 'i:o', 'require', 'payload' => 'o:a',
 			'complete', 'retain', 'weak_retain' => 'o:', 'drop', 'weak_drop' => 'a:',
 			'lock', 'weak' => 'o:o', 'present' => 'o:b', 'divide' => 'ii:i',
 			'bytes' => 'ai:', 'print' => 'i:', default => self::invalid('native operation'),

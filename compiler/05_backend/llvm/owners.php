@@ -77,7 +77,7 @@ final class Llvm_Owners
 		$args = [new Plan_Value(Plan_Kind::integer, (string)$layout->bytes),
 			new Plan_Value(Plan_Kind::address, $callback ? '@' . $callback : 'null'),
 			new Plan_Value(Plan_Kind::integer, $ctor ? '0' : '1')];
-		$plan->life->invoke($plan, new Plan_Native('alloc', $args, $value));
+		$plan->life->invoke($plan, new Plan_Native(!$callback && !$ctor ? 'trivial_alloc' : 'alloc', $args, $value));
 		$root = $plan->temporary(Plan_Kind::address, $layout);
 		$plan->steps[] = new Plan_Native('payload', [$value], $root);
 		$plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::record, $layout->defaults(), $layout), $root);

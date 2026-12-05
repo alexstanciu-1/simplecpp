@@ -1,0 +1,742 @@
+[
+  {
+    "case": "reuse-split-fresh",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "main",
+      "rules"
+    ],
+    "count": 3,
+    "link": true,
+    "ms": 349.8949259519577
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 82.91828632354736
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 74.83218610286713
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 105.57620972394943
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 104.12296652793884
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 356.1456948518753
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 88.43667805194855
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "restart-layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 370.2510744333267
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 100.28500109910965
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 22.135749459266663
+  },
+  {
+    "case": "reuse-split-fresh",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 251.5367642045021
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "entry",
+      "main",
+      "rules"
+    ],
+    "count": 4,
+    "link": true,
+    "ms": 211.57901734113693
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 107.81673341989517
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 101.30593180656433
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 120.81867456436157
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 126.80612504482269
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 182.16177821159363
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 110.4891374707222
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "restart-layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 215.0663584470749
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 125.65622478723526
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 38.65446150302887
+  },
+  {
+    "case": "reuse-split-middleware",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 126.92919373512268
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "entry",
+      "main",
+      "rules"
+    ],
+    "count": 4,
+    "link": true,
+    "ms": 207.38127827644348
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 109.53642427921295
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 112.51778900623322
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 132.17680901288986
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 124.22207742929459
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 200.6462886929512
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 101.87776386737823
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "restart-layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 194.5292204618454
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 116.40897393226624
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 38.68181258440018
+  },
+  {
+    "case": "reuse-split-clang",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 128.36086750030518
+  },
+  {
+    "case": "reuse-unity-fresh",
+    "edit": "cold",
+    "objects": [
+      "main"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 367.9950535297394
+  },
+  {
+    "case": "reuse-unity-middleware",
+    "edit": "cold",
+    "objects": [
+      "entry",
+      "main"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 213.80455046892166
+  },
+  {
+    "case": "reuse-unity-clang",
+    "edit": "cold",
+    "objects": [
+      "entry",
+      "main"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 222.31174260377884
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "main",
+      "rules"
+    ],
+    "count": 3,
+    "link": true,
+    "ms": 362.60512471199036
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 91.41399711370468
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 68.72627139091492
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 108.27971249818802
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 95.64252197742462
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 372.8514239192009
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 72.47904688119888
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "restart-layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 367.4279749393463
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 99.66643899679184
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 22.750958800315857
+  },
+  {
+    "case": "cycle-split-fresh",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 275.79962462186813
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "entry",
+      "main",
+      "rules"
+    ],
+    "count": 4,
+    "link": true,
+    "ms": 207.23145455121994
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 109.69777405261993
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 129.5860931277275
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 128.3510997891426
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 114.53361064195633
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 187.7223700284958
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 116.22598022222519
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "restart-layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 200.87667554616928
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 121.73517048358917
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 48.062317073345184
+  },
+  {
+    "case": "cycle-split-middleware",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 121.18957936763763
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "entry",
+      "main",
+      "rules"
+    ],
+    "count": 4,
+    "link": true,
+    "ms": 215.50341695547104
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 123.73778969049454
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 109.29932445287704
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 117.7564263343811
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 118.27604472637177
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 196.0156261920929
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 107.00024664402008
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "restart-layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 209.74033325910568
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 137.55804300308228
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 49.01578277349472
+  },
+  {
+    "case": "cycle-split-clang",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 127.11077928543091
+  },
+  {
+    "case": "cycle-unity-fresh",
+    "edit": "cold",
+    "objects": [
+      "main"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 348.9067107439041
+  },
+  {
+    "case": "cycle-unity-middleware",
+    "edit": "cold",
+    "objects": [
+      "entry",
+      "main"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 224.19065982103348
+  },
+  {
+    "case": "cycle-unity-clang",
+    "edit": "cold",
+    "objects": [
+      "entry",
+      "main"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 222.68491983413696
+  }
+]

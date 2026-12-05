@@ -39,7 +39,12 @@ final class Function_Plan
 		if ($function?->has_receiver()) {
 			$this->inputs[] = $this->receiver = $this->temporary(Plan_Kind::address, $abi->parameters[count($function->parameters)]->layout);
 		}
-		if (!(new Llvm_Control($this, new Llvm_Expressions($this, $contracts)))->block($statements)) {
+		$expressions = new Llvm_Expressions($this, $contracts);
+		if ($function !== null && Ownership_Walk::forwards($function)) {
+			Ownership_Walk::forward($function, $expressions);
+			return;
+		}
+		if (!(new Llvm_Control($this, $expressions))->block($statements)) {
 			if ($function !== null && !$function->return_type_def() instanceof type_void) throw new \RuntimeException('Fresh LLVM requires an explicit return');
 			$this->steps[] = new Plan_Return(new Plan_Value(Plan_Kind::integer, '0'));
 		}

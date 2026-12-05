@@ -65,7 +65,8 @@ def test(records,unity,mode):
     (app/"module.json").write_text('{"entry":"main.phs"}')
     sources=fixture(records,unity)
     for name,source in sources.items():(app/(name+".phs")).write_text(source)
-    cpp=mode=="clang"
+    cpp=mode in ("clang","middleware")
+    os.environ["SCPP_CPP_BACKEND"]="cpp_via_middleware" if mode=="middleware" else "cpp"
     original=sources.get("rules","")
     body=original.replace("100+$n","101+$n")
     layout=original.replace("struct Quote {","struct Quote { public int $revision=17;")
@@ -144,7 +145,7 @@ def test(records,unity,mode):
 
 for records in (("reuse","cycle") if "--owned" in sys.argv else (False,True)):
     for unity in (False,True):
-        for mode in ("fresh","llvm_try1","clang"):
+        for mode in (("fresh","middleware","clang") if "--middleware" in sys.argv else ("fresh","llvm_try1","clang")):
             test(records,unity,mode)
 
 cpu=sorted(os.sched_getaffinity(0))[len(os.sched_getaffinity(0))//2]

@@ -12,6 +12,13 @@ struct alignas(8) Cell final : Control {
     static const lifecycle callbacks;
     Cell(Destroy d, bool ready) : Control(callbacks), destroy(d), complete(ready) {}
 };
+// Private inline_owner.php ABI. Cell is a non-virtual single-base allocation.
+#if defined(__x86_64__)
+static_assert(sizeof(Control) == 16 && sizeof(Cell) == 32 && alignof(Cell) == 8);
+static_assert(__builtin_offsetof(Control, count) == 0 && __builtin_offsetof(Control, weak_count) == 4);
+static_assert(__builtin_offsetof(Control, ops) == 8);
+static_assert(__builtin_offsetof(Control::lifecycle, destroy) == 0 && __builtin_offsetof(Control::lifecycle, dispose) == 8);
+#endif
 const Control::lifecycle Cell::callbacks{
         [](Control* p) noexcept {
             auto* c = static_cast<Cell*>(p);

@@ -3,6 +3,9 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../middleware/ownership.php';
+require_once __DIR__ . '/../cpp_via_middleware/ownership.php';
+
 /** Spells the already-selected entry exit conversion through the public runtime boundary. */
 final class Cpp_Exit
 {
@@ -1184,6 +1187,13 @@ CPP;
 			$this->byte_view = null;
 			/** @var ast_function_declaration $function */
 			$function = $body->parent;
+			if (Cpp_Ownership::enabled() && Ownership_Walk::forwards($function)) {
+				$backend = new Cpp_Ownership(function(ast_expression $node) use (&$global_references, &$declarations, &$required_headers): string {
+					return $this->value($node, $global_references, $declarations, $required_headers);
+				});
+				Ownership_Walk::forward($function, $backend);
+				return [$backend->body];
+			}
 			$this->destination = $this->destination_plans[$function->name()] ?? null;
 		}
 		$lines = [];
@@ -3935,6 +3945,14 @@ CPP;
 	{
 		$steps = [];
 		$arguments = [];
+		if ($function instanceof ast_function_declaration && $value instanceof ast_call_expression
+			&& $function->has_receiver() && !$function->is_constructor() && Cpp_Ownership::enabled()) {
+			if ($selected_receiver !== null || !Ownership_Walk::supports_receiver($value, $function)) throw new \RuntimeException('Unsupported middleware receiver call');
+			$backend = new Cpp_Ownership(function(ast_expression $node) use (&$global_references, &$declarations, &$required_headers): string {
+				return $this->value($node, $global_references, $declarations, $required_headers);
+			}, $name);
+			return Ownership_Walk::selected($value, $function, $backend);
+		}
 		$callback = $function instanceof callback_type_definition;
 		$runtime = $function instanceof runtime_function;
 		$operands = $runtime && $value instanceof ast_call_expression ? $value->runtime_operands() : $value->arguments;

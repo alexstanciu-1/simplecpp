@@ -79,7 +79,7 @@ final class Llvm_Writer
 	/** Render an explicitly planned private runtime call. */
 	private function native(Plan_Native $step, string $edge): string
 	{
-		$name = 'fresh_' . $step->name;
+		$name = $step->name === 'trivial_alloc' ? 'fresh_alloc' : 'fresh_' . $step->name;
 		$types = $args = [];
 		foreach ($step->arguments as $value) {
 			$type = $value->kind === Plan_Kind::record ? $value->layout->type : $value->kind->value;
@@ -89,7 +89,11 @@ final class Llvm_Writer
 		}
 		$result = $step->result;
 		$type = $result?->kind === Plan_Kind::record ? $result->layout->type : ($result?->kind->value ?? 'void');
-		$this->imports[$name] = "declare $type @$name(" . implode(', ', $types) . ")\n";
+		$definition = Inline_Owner::definition($step->name);
+		if ($definition !== null) {
+			$name = 'inline_' . $step->name;
+			$this->imports[$name] ??= $definition . "\n";
+		} else $this->imports[$name] = "declare $type @$name(" . implode(', ', $types) . ")\n";
 		$prefix = $result ? "$result->name = " : '';
 		$verb = $edge === '' ? 'call' : 'invoke';
 		return "  {$prefix}$verb $type @$name(" . implode(', ', $args) . ")$edge\n";
