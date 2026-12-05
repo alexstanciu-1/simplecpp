@@ -424,7 +424,7 @@ CPP;
 				. '(' . implode(', ', $this->parameters($method, $includes, false, true)) . ')' . ($new_slot ? '' : ' override');
 			if ($method->is_final && $method->has_virtual_dispatch()) {
 				$final_slots[] = $slot . ' final;';
-				$layout[] = "\tusing " . $base->cpp_type() . '::' . self::virtual_name($method) . ';';
+				$layout[] = "\tusing " . $this->member_type($base) . '::' . self::virtual_name($method) . ';';
 			} else {
 				$layout[] = $slot . ';';
 			}
@@ -448,9 +448,9 @@ CPP;
 			}
 		}
 		if ($inherited_constructor !== null) {
-			$layout[] = "\tusing " . $base->cpp_type() . '::' . Cpp_Identifier::source($base->declaration->short_name) . ';';
+			$layout[] = "\tusing " . $this->member_type($base) . '::' . Cpp_Identifier::source($base->declaration->short_name) . ';';
 		}
-		$bases = $base === null ? [] : ['public ' . $base->cpp_type()];
+		$bases = $base === null ? [] : ['public ' . $this->member_type($base)];
 		$exception = $node->definition->exception_base();
 		if ($exception !== null) {
 			foreach ($exception->cpp_headers() as $header) $includes[$header] = true;
@@ -458,7 +458,7 @@ CPP;
 		}
 		$interface_bases = [];
 		foreach ($node->definition->interfaces() as $interface) {
-			if ($final_slots === [] || !$base->derives_from($interface)) $interface_bases[] = 'public virtual ' . $interface->cpp_type();
+			if ($final_slots === [] || !$base->derives_from($interface)) $interface_bases[] = 'public virtual ' . $this->member_type($interface);
 		}
 		$view = '';
 		if ($final_slots !== []) {
@@ -4643,10 +4643,10 @@ CPP;
 				// Aggregate fields preserve each parameter’s passing mode and written evaluation order.
 				// Their lifetime ends after base initialization, before the derived fields and body.
 				$values = '[&]() { struct scpp_escape_inputs { ' . implode(' ', $fields) . ' }; return scpp_escape_inputs{' . implode(', ', $arguments) . '}; }()';
-				$arguments = [$constructor->parent->definition->cpp_type() . '::scpp_escape_named_base{}', $values];
+				$arguments = [$this->member_type($base) . '::scpp_escape_named_base{}', $values];
 			}
 		}
-		return ' : ' . $base->cpp_type() . '{' . implode(', ', $arguments) . '}';
+		return ' : ' . $this->member_type($base) . '{' . implode(', ', $arguments) . '}';
 	}
 
 	/** Adapt agreed value positions and dispatch once through the implementation slot. @param bool[] $headers */

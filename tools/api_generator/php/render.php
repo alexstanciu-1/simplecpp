@@ -105,7 +105,7 @@ function render(array $plan): array {
             . includeHeader('scpp/detail/shared_vector_storage.hpp')
             . readFile($sequence . 'vector_element_layout.hpp');
     }
-    if (isset($plan['cli_helpers']['environment']) || isset($plan['text_builders']) || isset($plan['text_helpers']['string_byte_find']) || $valueErrors || in_array('1', array_column($plan['vectors'] ?? [], 'enable_reserve'), true)) {
+    if (isset($plan['cli_helpers']['environment']) || isset($plan['text_builders']) || isset($plan['text_helpers']['string_byte_find']) || isset($plan['text_helpers']['string_byte_find_if']) || $valueErrors || in_array('1', array_column($plan['vectors'] ?? [], 'enable_reserve'), true)) {
         $files['public/scpp/value_error.hpp'] = BANNER . "#pragma once\n#include <stdexcept>\nnamespace scpp { class ValueError : public std::invalid_argument { public: using std::invalid_argument::invalid_argument; }; }\n";
         $d .= includeHeader('scpp/value_error.hpp');
         if (!empty($plan['vectors'])) $d .= "namespace scpp::detail { void collection_value_error(const char* message) { throw ValueError(message); } }\n";

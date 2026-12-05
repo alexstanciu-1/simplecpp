@@ -1291,6 +1291,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_weak_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_native.py --quick)
   add_test(NAME compiler_shared_references_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/shared_references_native.py --quick)
   add_test(NAME compiler_app_namespace_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/app_namespace_native.py --quick)
+  add_test(NAME compiler_imported_bases_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/imported_bases_native.py)
   add_test(NAME compiler_strlen COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strlen.php)
   scpp_fixture_test(strlen php php-split-join php-count-window)
   add_test(NAME compiler_php_source_paths COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_source_paths.py)
@@ -1345,6 +1346,8 @@ if(BUILD_TESTING)
   add_test(NAME generator_cleanup COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/publication.php)
   add_test(NAME compiler_lowering_generation COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/compiler.php ${native_facts} ${native_context})
+  add_test(NAME collection_owned_callable_elements COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/owned_callable_elements.py)
   add_test(NAME collection_access_contracts COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/collection_access.py)
   add_test(NAME collection_declaration_contracts COMMAND ${Python3_EXECUTABLE} -B

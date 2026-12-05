@@ -442,6 +442,10 @@ field calls. Install the callable in executable code after declaration.
 A typed vector or hash can store an owned callable, for example
 `$ops vector<function<int(int)>> = [fn($n) => $n + 1];` or
 `$ops hash<function<int(int)>,string> = ["add" => fn($n) => $n + 1];`.
+A collection provider's `source_families` metadata grants `owned_callable_element` to
+individual source families. The grant applies to the first type argument (the element
+or mapped value). Each family uses its provider's canonical storage and ordinary key
+rules. An omitted grant leaves ordinary element resolution in effect.
 Literals, indexed writes and appends use the element signature and its ownership checks.
 PHP also admits `(expression)(arguments)` when the grouped expression produces
 an owned callable. For example, `($left ? $a : $b)(7)` and

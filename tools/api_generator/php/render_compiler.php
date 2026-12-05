@@ -97,6 +97,64 @@ function compilerIndexedRead(object $provider, array $methods, string $key, stri
     throw new \RuntimeException('Missing indexed read overload: ' . $member);
 }
 
+/** Generate one method contract for both prepublished and application concrete collection identities. */
+function compilerCollectionMethods(object $contracts, array $collection, array $definitions, ?string $keyExpression = null, bool $borrowValue = false): string {
+    $bindings = [];
+    foreach ($collection['methods'] as $method) {
+        $name = $method['name'];
+        $contract = $contracts->$name ?? null;
+        if ($contract === null) continue;
+        $key = $collection['key'] ?? $collection['count_type'];
+        $roles = listValue(at($contract, 'parameters'));
+        $argumentTypes = array_map(static fn($role) => match ($role) {
+            'count' => $collection['count_type'],
+            'key' => $key,
+            'value' => $collection['element'] ?? $collection['value'],
+            default => throw new \RuntimeException('Unknown collection method parameter'),
+        }, $roles);
+        $writtenTypes = array_map(static fn($type) => str_replace(['const ', '&'], '', $type), $method['arguments']);
+        $result = $contract->result === 'count' ? $collection['count_type'] : $contract->result;
+        $mutates = ($method['receiver'] ?? null) === 'mutable_reference' || ($method['mutates'] ?? false);
+        requireThat($writtenTypes === $argumentTypes && $method['result'] === $result && $mutates === at($contract, 'mutates')
+            && (!isset($contract->adaptation) || $contract->adaptation === ($method['adaptation'] ?? null)),
+            "Compiler $name requires its canonical method signature");
+        $referenceMask = $mutates ? 1 : 0;
+        $constMask = $mutates ? 0 : 1;
+        foreach ($method['arguments'] as $index => $argument) {
+            if (str_starts_with($argument, 'const ') && str_ends_with($argument, '&')) $constMask |= 1 << ($index + 1);
+        }
+        $parameters = ['$this'];
+        foreach ($argumentTypes as $index => $type) {
+            requireThat(isset($definitions[$type]), 'Collection method argument type is unavailable');
+            if ($roles[$index] === 'value') {
+                $parameters[] = '$this->write_type()';
+                if ($borrowValue) $constMask |= 1 << ($index + 1);
+            } else {
+                $parameters[] = ($roles[$index] === 'key' ? $keyExpression : null) ?? 'type_' . $definitions[$type]['class'] . '::instance()';
+            }
+        }
+        $arity = ($method['adaptation'] ?? '') === 'optional_capacity' ? ', required_parameters: 1' : '';
+        $class = $result === 'void' ? 'void' : $definitions[$result]['class'];
+        $bindings[] = "\t\t\t'$name' => \$this->runtime_methods[\$name] ??= new runtime_function('$name', [" . implode(', ', $parameters)
+            . "], type_$class::instance(), '$name', \$this->cpp_headers()[0], reference_mask: $referenceMask, const_reference_mask: $constMask$arity, receiver_method: true, retains_receiver: false),";
+    }
+    return strtr(readFile(__DIR__ . '/../templates/collections/compiler_methods.php.tpl'), ['@bindings@' => implode("\n", $bindings)]);
+}
+
+function compilerIndexedStoreInterfaces(object $provider): string {
+    $interfaces = at(at($provider, 'indexed_store'), 'missing') === 'insert' ? ', inserting_index_store_type' : '';
+    foreach (names($provider->index_paths ?? []) as $path) {
+        [$binding, $interface] = match ($path) {
+            'nested_store' => ['checked_slot', 'nested_index_storage_type'],
+            'conditional_store' => ['entry_presence', 'conditional_index_store_type'],
+            default => throw new \RuntimeException('Unknown indexed store path'),
+        };
+        requireThat(isset($provider->$binding), "Missing $path binding");
+        $interfaces .= ', ' . $interface;
+    }
+    return $interfaces;
+}
+
 /** Select the ordinary store overload for the provider's exact key and value types. */
 function compilerIndexedStore(object $provider, array $methods, string $key, string $value): string {
     $store = at($provider, 'indexed_store');
@@ -180,23 +238,35 @@ PHP;
 }
 
 /** Bind the two source observations to checked, nullary runtime member signatures. */
-function compilerCardinalityMethods(array $methods, string $count, array $definitions): string {
+function compilerCardinalityMethods(object $contract, array $methods, string $count, array $definitions): string {
+    fields($contract, ['count', 'empty']);
+    $countMember = textValue(at($contract, 'count'));
+    $emptyMember = textValue(at($contract, 'empty'));
+    requireThat(recordIdentifier($countMember) && recordIdentifier($emptyMember) && $countMember !== $emptyMember,
+        'Invalid collection cardinality members');
     $bindings = [];
     foreach ($methods as $method) {
         $name = $method['name'];
-        if (!in_array($name, ['size', 'empty'], true) || $method['arguments'] !== []) continue;
-        $result = $name === 'size' ? $count : 'bool_t';
+        if (!in_array($name, [$countMember, $emptyMember], true) || $method['arguments'] !== []) continue;
+        $result = $name === $countMember ? $count : 'bool_t';
         $readOnly = isset($method['receiver'])
             ? $method['receiver'] === 'const_reference' && $method['result_category'] === 'value'
             : $method['mutates'] === false;
         requireThat($readOnly && $method['result'] === $result && isset($definitions[$result]),
             'Invalid collection cardinality binding: ' . $name);
-        requireThat(!isset($bindings['@' . $name . '@']), 'Duplicate collection cardinality binding');
-        $bindings['@' . $name . '@'] = $name;
-        $bindings[$name === 'size' ? '@count_type@' : '@empty_type@'] = 'type_' . $definitions[$result]['class'];
+        $slot = $name === $countMember ? '@size@' : '@empty@';
+        requireThat(!isset($bindings[$slot]), 'Duplicate collection cardinality binding');
+        $bindings[$slot] = $name;
+        $bindings[$name === $countMember ? '@count_type@' : '@empty_type@'] = 'type_' . $definitions[$result]['class'];
     }
     requireThat(isset($bindings['@size@'], $bindings['@empty@']), 'Missing collection cardinality binding');
     return strtr(readFile(__DIR__ . '/../templates/collections/collection_cardinality.php.tpl'), $bindings);
+}
+
+/** Emit the same checked append binding for positional and keyed providers. */
+function compilerAppendValue(object $provider, array $methods, string $value, ?string $key = null): string {
+    $member = collectionAppendMember($provider, $methods, $value, $key);
+    return $member === '' ? '' : str_replace('@append@', $member, readFile(__DIR__ . '/../templates/collections/compiler_append.php.tpl'));
 }
 
 /** Compile PHP source admission independently of native argument representation. */
@@ -516,8 +586,33 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         $arity[] = "\t\t\t$name => 2,";
         $specializations .= "\t\tif (\$family === $name) {\n$hashCases\n\t\t\treturn null;\n\t\t}\n";
     }
+    // Alternate source families share the provider's canonical storage and key policy.
+    $storageFamilies = [];
+    $ownedCallableElements = [];
+    $reserved = array_fill_keys(array_merge(array_keys($genericCases), array_keys($definitions),
+        $metadata->boxed->families ?? [], array_keys((array) ($compiler->generic_syntax ?? [])),
+        ['function', 'callback', 'shared', 'weak', 'void', 'segment', 'segment_range']), true);
+    if ($hashFamily !== null) $reserved[$hashFamily] = true;
+    foreach ($definitions as $definition) {
+        foreach ($definition['aliases'] as $alias) $reserved[$alias] = true;
+    }
+    foreach (object($metadata) as $provider) {
+        if (!isset($provider->source_families)) continue;
+        $storage = textValue(at($provider, 'source_type'));
+        foreach (object($provider->source_families) as $family => $grants) {
+            requireThat(recordIdentifier($family), "Invalid collection family: $family");
+            if ($family !== $storage) {
+                requireThat(!isset($reserved[$family]), "Duplicate collection family: $family");
+                $reserved[$family] = true;
+                $storageFamilies[] = var_export($family, true) . ' => ' . var_export($storage, true);
+            }
+            $contracts = names($grants);
+            requireThat(!array_diff($contracts, ['owned_callable_element']), "Unknown element contract for $family");
+            if (in_array('owned_callable_element', $contracts, true)) $ownedCallableElements[] = var_export($family, true) . ' => true';
+        }
+    }
     if (isset($runtime['boxed_dispatch'])) {
-        $files['types/boxed.php'] = compilerBoxedDefinitions($runtime, $cases, compilerAccessInterfaces($metadata->boxed, runtimeKind: true));
+        $files['types/boxed.php'] = compilerBoxedDefinitions($runtime, $cases, $metadata->boxed);
     }
     $runtimeTypes = [];
     foreach ($definitions as $identity => $definition) $runtimeTypes[$identity] = $definition['class'];
@@ -587,9 +682,11 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         $elements = isset($collection['element']) ? [$collection['element']] : [$collection['value'], $collection['key']];
         foreach ($elements as $element) if (!isset($runtimeTypes[$element])) continue 2;
         $source = $collection['source_type'] ?? ($collection['source_family'] . '<' . implode(',', $elements) . '>');
+        $recipe = isset($collection['element']) ? vectorConcreteRecipe($collection) : hashConcreteRecipe($collection);
+        $visible = concreteRecipe($recipe)->source_methods ?? null;
         foreach ($collection['methods'] as $method) {
             $name = $method['name'];
-            if (!sourceCollectionMember($name)) continue;
+            if (!isset($visible->$name)) continue;
             $keys = array_map(static fn($flavor) => var_export("$flavor:$source:$name", true), ['php', 'cpp', 'js']);
             $runtimeCases[] = "\t\t\t" . implode(', ', $keys) . " => type_{$collection['name']}::instance()->runtime_method('$name'),";
         }
@@ -812,6 +909,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@cpp_type_aliases@' => $shortTypes === '' ? '' : "\t\t\t$shortTypes => true,",
         '@integer_constants@' => implode("\n", $constantCases), '@runtime_cases@' => implode("\n", $runtimeCases), '@family_cases@' => $families['cases'], '@family_accessors@' => $families['accessors'],
         '@optional_requires@' => $optionalRequires . (isset($files['types/boxed.php']) ? "require_once __DIR__ . '/boxed.php';\n" : ''),
+        '@lookup_roles@' => var_export(concreteRecipe('collections/hash')->lookup_roles, true),
+        '@storage_families@' => implode(', ', $storageFamilies),
+        '@owned_callable_elements@' => implode(', ', $ownedCallableElements),
         '@extent_families@' => implode(', ', $extentFamilies),
         '@mapped_sequence@' => $vectorFamily === null ? 'null' : 'Type_Resolution::collection(' . var_export($vectorFamily, true) . ', $element, null)',
         '@positional_subset@' => $subsetFamily === null ? 'null' : 'Type_Resolution::collection(' . var_export($subsetFamily, true) . ', $element, self::integer())',

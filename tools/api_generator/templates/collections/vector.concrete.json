@@ -1,4 +1,15 @@
 {
+  "index_paths": ["nested_store", "conditional_store"],
+  "cardinality": {"count": "size", "empty": "empty"},
+  "source_methods": {
+    "clear": {"parameters": [], "result": "void", "mutates": true},
+    "has": {"parameters": ["key"], "result": "bool_t", "mutates": false},
+    "remove": {"parameters": ["key"], "result": "bool_t", "mutates": true, "adaptation": "erase_shift_missing_false"},
+    "reserve": {"parameters": ["count"], "result": "void", "mutates": true},
+    "capacity": {"parameters": [], "result": "count", "mutates": false},
+    "resize": {"parameters": ["count", "value"], "result": "void", "mutates": true},
+    "compact": {"parameters": ["count"], "result": "void", "mutates": true, "adaptation": "optional_capacity"}
+  },
   "position_index_keys": ["int32", "uint32", "int64"],
   "borrowed_append_cursor": true,
   "default_construction": "empty",

@@ -694,6 +694,7 @@
     "access_contracts": ["container", "readonly_slot", "python_index_read"],
     "provider": "core.vectors",
     "source_type": "vector",
+    "source_families": {"vector": ["owned_callable_element"]},
     "initialization": {
       "mode": "ordered_elements",
       "bulk": {
@@ -807,7 +808,7 @@
   "hash": {
     "default_reset": true,
     "transform_domain": {"operations": ["map", "filter"], "kind": "keyed", "publication": "hashes.specializations"},
-    "access_contracts": ["container", "readonly_slot", "python_index_read"],
+    "access_contracts": ["literal_key_interpolation", "container", "readonly_slot", "python_index_read"],
     "transfer_assignment": "private_value_nothrow",
     "initialization": {
       "mode": "ordered_keyed",
@@ -823,6 +824,7 @@
     },
     "provider": "core.hashes",
     "source_type": "hash",
+    "source_families": {"hash": ["owned_callable_element"]},
     "binding": "ordered_typed_swiss",
     "construction": "empty",
     "key_types": [
@@ -1421,6 +1423,7 @@
     "string_byte_at": ["int64", "string", "int64"],
     "string_byte_slice": ["string", "string", "int64", "int64"],
     "string_byte_slice_equals": ["bool_t", "string", "int64", "int64", "string"],
+    "string_byte_find_if": ["result_or_false_int64", "string", "callback<bool_t,int64>", "int64"],
     "string_byte_find": ["result_or_false_int64", "string", "string", "int64"]
   },
   "datetime": {
@@ -1464,6 +1467,7 @@
     "default_reset": true,
     "transform_domain": {"operations": ["map", "filter"], "kind": "collection", "publication": "boxed.scalar_dispatch"},
     "access_contracts": ["runtime_kind", "python_index_read_snapshot"],
+    "family_access_contracts": {"mixed": ["literal_key_interpolation"]},
     "initialization": "ordered_family_literals",
     "transfer_assignment": "private_value_nothrow",
     "scalar_kinds": ["null_t", "bool_t", "int64", "float64", "string"],

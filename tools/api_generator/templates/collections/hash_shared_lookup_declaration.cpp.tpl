@@ -1,1 +1,1 @@
-    @v@ get_or_null(const @k@& key) const;
+    @v@ @shared_lookup_member@(const @k@& key) const;

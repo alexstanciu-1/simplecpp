@@ -48,7 +48,8 @@ function concreteTemplate(string $name, array $types, array $values, string $nam
     requireThat(!array_key_exists('type_contracts', $values), 'Concrete type contracts are generated');
     if (isset($recipe->indexed_store->stable_key_member)) $values['stable_store'] = $recipe->indexed_store->stable_key_member;
     if (isset($recipe->fill_factory)) $values['fill_member'] = $recipe->fill_factory->member;
-    if (isset($recipe->coalescing_lookup)) $values['coalescing_lookup'] = $recipe->coalescing_lookup;
+    if (isset($recipe->shared_lookup)) $values['shared_lookup_member'] = $recipe->shared_lookup->member;
+    if (isset($recipe->coalescing_lookup)) $values['coalescing_lookup'] = $recipe->coalescing_lookup->member;
     if (isset($recipe->checked_slot)) $values['checked_slot'] = checkedSlotMethod($recipe);
     if (isset($recipe->entry_presence->owner_probe)) $values['owner_probe'] = $recipe->entry_presence->owner_probe;
     $values['type_contracts'] = $contracts;
@@ -124,7 +125,29 @@ function concreteRecipe(string $name): mixed {
     static $recipes = [];
     if (isset($recipes[$name])) return $recipes[$name];
     $recipe = decode(readFile(__DIR__ . '/../templates/' . $name . '.concrete.json'), 'concrete template');
-    fields($recipe, ['position_index_keys', 'borrowed_append_cursor', 'parameters', 'fragments', 'application_base', 'inherited_fragments', 'application', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probe_values', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
+    fields($recipe, ['key_presence', 'copied_lookup', 'shared_lookup', 'index_paths', 'cardinality', 'source_methods', 'position_index_keys', 'borrowed_append_cursor', 'parameters', 'fragments', 'application_base', 'inherited_fragments', 'application', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probes', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
+    if (isset($recipe->hash_key)) {
+        $lookupRoles = [];
+        foreach (['key_presence', 'copied_lookup', 'shared_lookup'] as $role) {
+            $binding = at($recipe, $role);
+            fields($binding, ['source', 'member']);
+            $source = textValue(at($binding, 'source'));
+            requireThat(recordIdentifier($source) && recordIdentifier(textValue(at($binding, 'member')))
+                && !isset($lookupRoles[$source]), "Invalid collection lookup binding: $role");
+            $lookupRoles[$source] = $role;
+        }
+        $recipe->lookup_roles = $lookupRoles;
+    }
+    if (property_exists($recipe, 'source_methods')) {
+        foreach (object($recipe->source_methods) as $member => $contract) {
+            fields($contract, ['parameters', 'result', 'mutates', 'adaptation']);
+            requireThat(recordIdentifier($member) && textValue(at($contract, 'result')) !== ''
+                && is_bool(at($contract, 'mutates')), 'Invalid collection method contract');
+            foreach (listValue(at($contract, 'parameters')) as $role) {
+                requireThat(in_array($role, ['key', 'value', 'count'], true), 'Unknown collection method parameter');
+            }
+        }
+    }
     if (property_exists($recipe, 'indexed_entry_types')) {
         fields($recipe->indexed_entry_types, ['protocol', 'key_diagnostic']);
     }
@@ -134,7 +157,24 @@ function concreteRecipe(string $name): mixed {
             requireThat(recordIdentifier(textValue(at($recipe->fill_factory, $field))), 'Invalid collection fill factory identifier');
         }
     }
-    if (isset($recipe->coalescing_lookup)) requireThat(recordIdentifier(textValue($recipe->coalescing_lookup)), 'Invalid coalescing lookup method');
+    if (isset($recipe->coalescing_lookup)) {
+        $lookup = $recipe->coalescing_lookup;
+        fields($lookup, ['member', 'source_index']);
+        requireThat(recordIdentifier(textValue(at($lookup, 'member'))) && is_bool(at($lookup, 'source_index')),
+            'Invalid coalescing lookup binding');
+    }
+    if (isset($recipe->indexed_probes)) {
+        $probes = $recipe->indexed_probes;
+        fields($probes, ['source_index', 'ordinary', 'regex']);
+        requireThat(is_bool(at($probes, 'source_index')), 'Invalid indexed probe grant');
+        foreach (['ordinary', 'regex'] as $kind) {
+            $probe = at($probes, $kind);
+            fields($probe, ['header', 'payloads']);
+            headerPath(at($probe, 'header'));
+            if ($kind !== 'regex' || at($probe, 'payloads') !== 'all') names(at($probe, 'payloads'));
+        }
+        requireThat($probes->ordinary->header !== $probes->regex->header, 'Duplicate indexed probe header');
+    }
     if (isset($recipe->entry_presence)) {
         $presence = $recipe->entry_presence;
         switch (at($presence, 'protocol')) {
@@ -196,7 +236,7 @@ function concreteApplicationBase(string $name): string {
     $base = 'application_' . $family;
     $values = ['n' => "$base<$arguments>", 'count' => 'Count', 'e' => 'Slot', 'k' => 'Key', 'v' => 'Value',
         'inline' => "template<$params> inline ", 'checked_slot' => checkedSlotMethod($recipe)];
-    if (isset($recipe->coalescing_lookup)) $values += ['coalescing_lookup' => $recipe->coalescing_lookup, 'stable_store' => $recipe->indexed_store->stable_key_member];
+    if (isset($recipe->coalescing_lookup)) $values += ['coalescing_lookup' => $recipe->coalescing_lookup->member, 'stable_store' => $recipe->indexed_store->stable_key_member];
     $methods = $family === 'vector' ? 'vector_methods' : 'hash_value_methods';
     $values['declarations'] = template("collections/{$methods}_declaration", $values);
     $methods = $family . '_methods_definition';

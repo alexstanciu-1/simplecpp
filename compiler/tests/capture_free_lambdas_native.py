@@ -549,10 +549,14 @@ def prove_block_append_placement(work):
 
     direct = entry(f'$items[] = {closure};')
     repaired = entry(f'$g = {closure}; $items[] = $g();')
+    inferred = f'$items = []; $items[] = {closure}; echo "unreachable";'
+    typed = f'$items vector<function<int()>> = []; $items[] = {closure}; echo $items[0](); return 8;'
     work.mkdir()
     revisions(work, 'php', dict(main=direct), [
         (None, None, 'Lambda requires an inferred local initializer or typed callback argument'),
         ('main', repaired, b'1:1'),
+        ('main', inferred, 'owned callable destination'),
+        ('main', typed, b'1'),
     ])
 
 

@@ -48,10 +48,44 @@ key type. Preparation requires that exact type and reports a mismatch at the key
 expression using the provider’s diagnostic prefix. Lowering uses the same type
 for the identity conversion. The `indexed_store` recipe selects the mutable member
 taking the exact key and value types. A vector store rejects an out-of-range position.
-A hash store inserts a missing key or replaces its existing value.
+A hash store inserts a missing key or replaces its existing value. During writable
+foreach, preparation uses that missing-key policy to guard separate stores through
+the iterated local or an alias. A potentially inserting store is guarded even when
+the written key already exists. A bounds-checked replacement keeps its ordinary checks.
 The `indexed_read` recipe selects the checked member that returns a value copy.
 A missing position or key raises the ordinary provider error. PHP hash `??`
 uses its separate `coalescing_lookup` member to distinguish a miss from a present zero.
+`coalescing_lookup.source_index` grants the PHP indexed `??` binding.
+`indexed_probes.source_index` independently grants indexed `isset`. The ordinary
+and regex probe recipes select their headers and supported payloads. Application
+hashes use the ordinary payload rules and generate a probe for the concrete type.
+Withdrawing either grant preserves checked reads and the other binding.
+
+The hash recipe pairs source helper names with native members for three lookup roles.
+`key_presence` tests whether the key exists. `copied_lookup` returns a published
+nullable copy, preserving a present zero. `shared_lookup` returns an optional
+handle to the same object for required shared class values. A miss leaves the
+collection intact. Each helper borrows the receiver and checks the exact key type.
+
+The optional `index_paths` list grants two independent operations. `nested_store`
+requires a checked slot on each collection in a writable path. `conditional_store`
+requires an entry-presence probe on the receiving collection for PHP `??=`.
+A nested conditional store needs both. Ordinary indexed stores and the writable
+foreach insertion guard follow `indexed_store` independently of these grants.
+
+A provider's `source_methods` grants access to members present in the specialization's
+native method plan, including inherited members. Each grant declares ordered parameter
+roles (`key`, `value`, `count`), result, receiver mutation and any required adaptation.
+Generation validates the signature and preserves native argument borrowing and optional
+capacity. Withdrawing a grant hides the member from source calls and published aliases.
+Internal runtime operations retain access to the native member.
+
+The `cardinality` recipe names two read-only, zero-argument members. Count
+returns the provider's count type and emptiness returns a boolean.
+`append_value` selects a mutating overload taking the exact stored value.
+Vector append returns void. Hash append requires an `int64` key and returns
+the assigned key. The same restriction controls native member generation
+and admission of an unkeyed store on published and application-defined hashes.
 
 ## Ownership and mutation
 

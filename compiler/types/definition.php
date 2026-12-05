@@ -382,6 +382,11 @@ interface index_read_type
 	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string;
 }
 
+/** A literal string key may be read for interpolation under the ordinary index and formatting rules. */
+interface literal_key_interpolation_type extends index_read_type
+{
+}
+
 /** A checked read returns the same entry type this provider exposes during traversal. */
 trait indexed_entry_read
 {
@@ -485,6 +490,11 @@ interface index_write_type
 	/** Null permits direct lowering. A staged RHS (including a bare await with no prelude) follows key selection. */
 	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
 		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string;
+}
+
+/** An ordinary indexed store may create a missing entry and structurally change the collection. */
+interface inserting_index_store_type extends index_write_type
+{
 }
 
 /** Read/modify/write collections replace an approved element value without exposing an element reference. */

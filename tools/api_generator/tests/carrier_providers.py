@@ -124,6 +124,7 @@ def proof(work):
     # The query builder's separator is a nullable string.
     del absent['boxed']['query_builder']
     absent['text_helpers'].remove('string_byte_find')
+    absent['text_helpers'].remove('string_byte_find_if')
     removed = emit(metadata, absent)
     assert 'nullable_int64' not in removed['submodules']['type_exports']
     assert not (runtime / 'public/scpp/carriers.hpp').exists()

@@ -1,4 +1,4 @@
-"""Withdraw local inference and field admission independently for both collection providers."""
+"""Exercise declaration, segment and source-method grants for both collection providers."""
 import json
 from pathlib import Path
 import shutil
@@ -13,6 +13,8 @@ def cases(family, element, local, field):
     declaration = f'$original {type_name}=[]; '
     record = 'struct Item {public int $n;} ' if element == 'Item' else ''
     for body, error in [
+        (declaration + '$original->clear();', None if local else 'unknown method clear'),
+        (declaration + '$original->reserve(8);', None),
         (declaration + f'$copy {type_name}=$original;', None),
         (declaration + '$copy=$original;', None if local else 'Cannot infer a local type from null'),
         (declaration + '$copy=true ? $original : $original;', None if local else 'Ternary arm requires a supported value result'),
@@ -20,11 +22,35 @@ def cases(family, element, local, field):
         (f'class Holder {{public {type_name} $items;}}', None if field else 'Unsupported instance field type'),
     ]:
         yield record + body + ' return 0;', error
+    if family == 'hash':
+        value = '3' if element == 'int' else '$item'
+        prefix = record + ('' if element == 'int' else '$item Item; ')
+        yield prefix + declaration + f'$original[]={value}; return 0;', 'Append requires an appendable collection'
+        yield prefix + f'$original hash<{element},int>=[]; $original[]={value}; return count($original);', None
     if element == 'int':
         # Static properties reach conversion only after admission. Globals reject before conversion.
         yield (f'class Holder {{public static {type_name} $items=1;}} return 0;',
                'Unsupported explicit conversion' if field else 'String globals are deferred')
         yield f'global $items {type_name}=1; return 0;', 'String globals are deferred'
+
+
+def store_paths(family, nested):
+    leaf = 'vector<int>' if family == 'vector' else 'hash<int,int>'
+    rows = f'vector<{leaf}>' if family == 'vector' else f'hash<{leaf},int>'
+    prefix = f'$a {leaf}=[]; $rows {rows}=[]; '
+    conditional_error = 'Indexed coalescing assignment requires a conditional store'
+    for body, error in [
+        ('$a[0]=3; $a[0]++;', None),
+        ('$a[0] ??= 3;', conditional_error if nested else None),
+        ('$rows[0][0]=3;', None if nested else 'Nested indexed write requires'),
+        ('$rows[0][0]+=3;', None if nested else 'Nested indexed update requires'),
+        ('$rows[0][0]++;', None if nested else 'Nested indexed update requires'),
+        ('$rows[0][0] ??= 3;', conditional_error if nested else 'Nested indexed update requires'),
+    ]:
+        yield prefix + body + ' return 0;', error
+    items = 'vector<Item>' if family == 'vector' else 'hash<Item,int>'
+    yield (f'struct Item {{public int $n;}} $p Item; $a {items}=[]; $a[0] ??= $p; return 0;',
+           conditional_error if nested else None)
 
 
 def prove(work):
@@ -36,15 +62,48 @@ def prove(work):
     bootstrap = (ROOT / 'compiler/boot.php').read_text().replace("__DIR__ . '/generated/", repr(str(generated) + '/') + " . '")
     boot.write_text(bootstrap.replace('__DIR__', repr(str(ROOT / 'compiler'))))
     layout = ROOT / 'build/clang/native-layout'
-    for local_family in ('vector', 'hash'):
+    for local_family in ('vector', 'hash', None):
         programs = []
         for family in ('vector', 'hash'):
             path = generator / f'templates/collections/{family}.concrete.json'
             recipe = json.loads((GENERATOR.parent / path.relative_to(generator)).read_text())
+            if local_family is None:
+                # Ordinary stores retain their insertion effect without either path grant.
+                recipe['index_paths'] = []
+                path.write_text(json.dumps(recipe))
+                owner = 'vector<int>=[3]' if family == 'vector' else 'hash<int,int>=[0=>3]'
+                prefix = f'$items {owner}; $alias =& $items; '
+                guarded = 'Cannot structurally mutate or borrow the collection during writable foreach'
+                programs.append((prefix + '$alias[0]=7; return 0;', None))
+                for key in ([0] if family == 'vector' else [0, 1]):
+                    body = f'foreach ($items as &$row) {{$alias[{key}]=7;}} return 0;'
+                    programs.append((prefix + body, guarded if family == 'hash' else None))
+                continue
             local = family == local_family
             recipe['declarations'] = {'inferred_local': local, 'instance_field': not local}
+            recipe['index_paths'].remove('conditional_store' if local else 'nested_store')
+            programs.extend(store_paths(family, nested=local))
+            if not local:
+                del recipe["source_methods"]["clear"]
             # Absence and explicit false both withdraw a grant.
             if family == 'hash':
+                recipe['indexed_probes']['source_index'] = local
+                recipe['coalescing_lookup']['source_index'] = not local
+                prefix = '$h hash<int,string>=["zero"=>0]; '
+                programs.extend([
+                    (prefix + 'return $h["zero"];', None),
+                    (prefix + 'return (int)isset($h["zero"]);', None if local else 'requires a carrier or owned callable'),
+                    (prefix + 'return $h["absent"] ?? 7;', 'Coalescing requires a published nullable' if local else None),
+                ])
+                if local:
+                    recipe['key_presence']['source'] = 'contains_entry'
+                    recipe['copied_lookup']['source'] = 'copy_entry'
+                    recipe['shared_lookup']['source'] = 'shared_entry'
+                    programs.extend([
+                        (prefix + 'return (int)contains_entry($h,"zero");', None),
+                        (prefix + 'return copy_entry($h,"zero") ?? 7;', None),
+                        ('class User {} $h hash<User,int>=[]; $user=shared_entry($h,7); return 0;', None),
+                    ])
                 del recipe['declarations']['instance_field' if local else 'inferred_local']
             del recipe['segment']['write' if local else 'read']
             owner, view = ('vector<int>', 'read_segment<int>') if family == 'vector' else ('hash<int,int>', 'read_hash_segment<int,int>')

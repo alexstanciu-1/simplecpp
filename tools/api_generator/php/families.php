@@ -565,7 +565,7 @@ function prepareVectors(mixed $metadata, mixed $publication, array $registry, ar
     if ($m === null) {
         return;
     }
-    fields($m, ['default_reset', 'transform_domain', 'access_contracts', 'provider', 'source_type', 'storage', 'count_type', 'read', 'mutation', 'element_families', 'native_index', 'native_value', 'operations', 'initialization', 'reserve', 'transfer_assignment']);
+    fields($m, ['default_reset', 'transform_domain', 'access_contracts', 'provider', 'source_type', 'source_families', 'storage', 'count_type', 'read', 'mutation', 'element_families', 'native_index', 'native_value', 'operations', 'initialization', 'reserve', 'transfer_assignment']);
     $transfer = privateValueTransfer($m);
     $reserve = property_exists($m, 'reserve');
     if ($reserve) literals($m, ['reserve' => 'checked_capacity_preserve_size']);
@@ -856,11 +856,13 @@ function hashInputFactoryArguments(array $initialization, string $mode, string $
 
 /** Key operations are selected once from the bounded strict-key policy, independently of the value provider. */
 function hashConcreteArguments(array $hash, string $count): array {
+    $provider = concreteRecipe(hashConcreteRecipe($hash));
+    $append = collectionAppendMember($provider, $hash['methods'], $hash['value'], $hash['key']) !== '';
     return [
         'index' => '::scpp::detail::concrete_hash_index', 'candidate' => '::scpp::detail::hash_candidate',
         'count' => '::scpp::' . $count,
-        'enable_keyed_input' => '', 'enable_shared_lookup' => '', 'enable_owner_presence' => '', 'enable_weak_cache' => '', 'enable_append' => $hash['key'] === 'int64' ? '1' : '',
-        'append' => $hash['key'] === 'int64' ? template('collections/hash_append', []) : '',
+        'enable_keyed_input' => '', 'enable_shared_lookup' => '', 'enable_owner_presence' => '', 'enable_weak_cache' => '', 'enable_append' => $append ? '1' : '',
+        'append' => $append ? template('collections/hash_append', []) : '',
     ];
 }
 function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void {
@@ -868,7 +870,7 @@ function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void 
     if($m === null) {
         return;
     }
-    fields($m, ['default_reset', 'transform_domain', 'access_contracts', 'provider', 'source_type', 'binding', 'construction', 'key_types', 'value_types', 'count_type', 'key_policy', 'key_contracts', 'read', 'optional_lookup', 'append', 'initialization', 'transfer_assignment']);
+    fields($m, ['default_reset', 'transform_domain', 'access_contracts', 'provider', 'source_type', 'source_families', 'binding', 'construction', 'key_types', 'value_types', 'count_type', 'key_policy', 'key_contracts', 'read', 'optional_lookup', 'append', 'initialization', 'transfer_assignment']);
     $transfer = privateValueTransfer($m);
     literals($m, ['source_type' => 'hash', 'binding' => 'ordered_typed_swiss', 'construction' => 'empty', 'count_type' => 'int64', 'key_policy' => 'strict', 'read' => 'value_copy', 'optional_lookup' => 'nullable', 'append' => 'max_live_nonnegative_plus_one']);
     $keys = names(at($m, 'key_types'), 'Duplicate hash key type');

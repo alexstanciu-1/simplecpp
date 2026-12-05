@@ -155,6 +155,11 @@ All positions and lengths here count bytes, including embedded NUL.
 | string_byte_slice(s, i, n) | Owned string. Negative bounds or a start past the end produce empty. An overrun truncates. |
 | string_byte_slice_equals(s, i, n, literal) | bool. Match exactly n bytes in a fully contained window, including the empty window at the end. |
 | string_byte_find(s, needle[, i]) | result_or_false<int>. Start defaults to zero and must be in [0,size], otherwise ValueError. Empty needle can match at the end. A hit at zero is present. |
+| string_byte_find_if(s, predicate[, i]) | Same offset bounds and result as string_byte_find. Visits unsigned bytes (0…255) in order, stopping at the first true result. Starting at the end returns false. |
+
+The predicate has the source signature `callback<bool,int>` and accepts a named
+function or capture-free closure. It sees the subject as it was at call entry,
+even if it reassigns the original string. Predicate exceptions propagate.
 
 PHP implode(separator, parts) also accepts a published hash with string values
 and either integer or string keys. It joins the values in iteration order and

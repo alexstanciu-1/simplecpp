@@ -3,7 +3,7 @@
 Doc Status: planning
 Date: 2026-11-14
 Status: deferred for discussion when the user is back at the desk
-Last reminded (Europe/Bucharest): 2026-12-04
+Last reminded (Europe/Bucharest): 2026-12-05
 
 The user requested a daily reminder to return to this audit. At the first active
 compiler-work interaction each calendar day, briefly remind them once and update the
@@ -19,7 +19,7 @@ are intentional; a type check is not automatically redundant policy.
 
 | Area | Current handwritten knowledge | Review direction |
 |---|---|---|
-| Collection method publication | Generator recognizes vector/hash plans and explicitly selects clear/remove/has with expected signatures. | Consider metadata-owned source method exposure/signatures while retaining fast generated dispatch. |
+| Collection method publication | Provider recipes grant source methods and declare parameter roles, results and mutation. | Implemented for vector and hash. Verify new grants against the native method plan. |
 | Mixed/dynamic | boxed_type_definition restricts keys to int/string, forms runtime helper names and selects boxed addition versus bool results. | Consider generating these policies/bindings from existing scalar-family rules. |
 | Enum storage | Enum_Preparation enumerates signed/unsigned width candidates and assumes available MINIMUM/MAXIMUM constants. | Consider generated representation candidates; retain declaration-local extrema analysis. |
 | Vector/hash models | Canonical element/key/value links and similar index-result/copy capability methods. | Consolidate only actual duplicated mechanics; do not erase truthful family ownership. |
@@ -29,6 +29,20 @@ are intentional; a type check is not automatically redundant policy.
 
 Owners: compiler/types/{definition,vector,hash,boxed,carrier,struct,enum,resolution,void}.php;
 compiler/04_analyze/prepare/enums.php; tools/api_generator/php/render_compiler.php.
-Paths above are relative to v0.2. The agreed review order is a proposal, not permission
-to refactor: collection method catalog, boxed policy/bindings, enum candidates, then
-only demonstrated duplication in the remaining semantic models.
+Paths above are relative to the repository root. Review boxed policies and bindings,
+then enum candidates and demonstrated duplication in the remaining semantic models.
+
+## Open collection items
+
+* **Python membership (deferred).** Revisit provider bindings for sequence element
+  comparisons and mapping key lookup when Python work resumes. Preserve their
+  different equality and lookup rules.
+* **Regex callback tables (deferred).** Use the traversal value type and the callback's
+  first parameter to discover the row overload. Preserve contextual literal typing
+  and exact conversion to the published ordered string-keyed hash signature.
+  Other storage providers would need an ordered-entry adapter for that native ABI.
+* **User-defined collections (future work).** Define public registration and validation
+  of provider capabilities. Source-family aliases currently reuse existing storage.
+
+MT segment borrowing and the join result now use metadata. The collection inventory
+and its historical measurements are in [the planning archive](collection-selector-portability-history.tar.gz).

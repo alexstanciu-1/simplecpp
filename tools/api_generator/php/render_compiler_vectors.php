@@ -3,8 +3,9 @@ declare(strict_types=1);
 namespace Scpp\Api;
 
 /** Publish provider guarantees directly on the generated type. Consumers only inspect the interface. */
-function compilerAccessInterfaces(mixed $provider, bool $indexed = true, bool $runtimeKind = false): string {
-    $contracts = names($provider->access_contracts ?? []);
+function compilerAccessInterfaces(mixed $provider, bool $indexed = true, bool $runtimeKind = false, array $familyContracts = []): string {
+    $contracts = names([...listValue($provider->access_contracts ?? []), ...$familyContracts]);
+    requireThat($indexed || !in_array('literal_key_interpolation', $contracts, true), 'Keyed interpolation requires indexed read access');
     if (in_array('runtime_kind', $contracts, true)) {
         requireThat($runtimeKind && !in_array('container', $contracts, true),
             'Runtime kind observation requires a tag binding and no static container guarantee');
@@ -17,6 +18,7 @@ function compilerAccessInterfaces(mixed $provider, bool $indexed = true, bool $r
         $interfaces .= match ($contract) {
             'container' => ', container_type',
             'runtime_kind' => ', runtime_kind_type',
+            'literal_key_interpolation' => ', literal_key_interpolation_type',
             'readonly_slot' => ', readonly_collection_slot',
             'python_index_read' => ', python_index_read_type',
             'python_index_read_snapshot' => ', python_snapshot_index_read_type',
@@ -31,59 +33,6 @@ function compilerIndexRead(string $receiver, string $count, string $element, str
     return strtr(readFile(__DIR__ . '/../templates/collections/index_read.php.tpl'), [
         '@receiver@' => $receiver, '@count@' => $count, '@element@' => $element, '@index@' => $method,
     ]);
-}
-
-/** Source-visible members from the validated collection plan. */
-function sourceCollectionMember(string $name): bool {
-    return in_array($name, ['clear', 'remove', 'has', 'reserve', 'capacity', 'resize', 'compact'], true);
-}
-
-/** Generate one method contract for both prepublished and application concrete collection identities. */
-function compilerCollectionMethods(array $collection, array $definitions, ?string $keyExpression = null, bool $applicationVector = false): string {
-    $bindings = [];
-    foreach ($collection['methods'] as $method) {
-        $name = $method['name'];
-        if (!sourceCollectionMember($name)) continue;
-        $key = $collection['count_type'] ?? $collection['key'];
-        $argumentTypes = match ($name) {
-            'clear', 'capacity' => [],
-            'reserve' => ['int64'],
-            'resize' => [$key, $collection['element']],
-            default => [$key],
-        };
-        $writtenTypes = array_map(static fn($type) => str_replace(['const ', '&'], '', $type), $method['arguments']);
-        $result = match ($name) {
-            'capacity' => $key,
-            'has', 'remove' => 'bool_t',
-            default => 'void',
-        };
-        $mutates = ($method['receiver'] ?? null) === 'mutable_reference' || ($method['mutates'] ?? false);
-        requireThat($writtenTypes === $argumentTypes && $method['result'] === $result && $mutates === !in_array($name, ['has', 'capacity'], true),
-            "Compiler $name requires its canonical method signature");
-        if ($name === 'remove' && isset($collection['element'])) {
-            requireThat($method['adaptation'] === 'erase_shift_missing_false', 'Vector removal must shift and return false on absence');
-        }
-        $referenceMask = $mutates ? 1 : 0;
-        $constMask = $mutates ? 0 : 1;
-        foreach ($method['arguments'] as $index => $argument) {
-            if (str_starts_with($argument, 'const ') && str_ends_with($argument, '&')) $constMask |= 1 << ($index + 1);
-        }
-        $parameters = ['$this'];
-        foreach ($argumentTypes as $index => $type) {
-            requireThat(isset($definitions[$type]), 'Collection method argument type is unavailable');
-            if ($name === 'resize' && $index === 1) {
-                $parameters[] = '$this->element_type';
-                if ($applicationVector) $constMask |= 1 << ($index + 1);
-            } else {
-                $parameters[] = ($name === 'reserve' ? null : $keyExpression) ?? 'type_' . $definitions[$type]['class'] . '::instance()';
-            }
-        }
-        $arity = ($method['adaptation'] ?? '') === 'optional_capacity' ? ', required_parameters: 1' : '';
-        $class = $result === 'void' ? 'void' : $definitions[$result]['class'];
-        $bindings[] = "\t\t\t'$name' => \$this->runtime_methods[\$name] ??= new runtime_function('$name', [" . implode(', ', $parameters)
-            . "], type_$class::instance(), '$name', \$this->cpp_headers()[0], reference_mask: $referenceMask, const_reference_mask: $constMask$arity, receiver_method: true, retains_receiver: false),";
-    }
-    return strtr(readFile(__DIR__ . '/../templates/collections/compiler_methods.php.tpl'), ['@bindings@' => implode("\n", $bindings)]);
 }
 
 /** Emit the static factory's exact native signature on its canonical result type. */
@@ -114,11 +63,6 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
         $header = providerHeader($runtime['submodules'], $export['provider']);
         $class = 'type_' . $vector['name'];
         $elementClass = 'type_' . $definitions[$element]['class'];
-        $append = null;
-        foreach ($vector['methods'] as $method) {
-            if ($method['name'] === 'append' && $method['arguments'] === [$element]) $append = $method;
-        }
-        requireThat($append !== null && $append['receiver'] === 'mutable_reference' && $append['result'] === 'void', 'Compiler vector requires canonical append binding');
         requireThat(isset($definitions[$vector['count_type']]), 'Compiler vector count type is unavailable');
         $countClass = 'type_' . $definitions[$vector['count_type']]['class'];
         $initialization = "\tpublic function list_initialization(): ?initialization_transport { return null; }\n";
@@ -140,6 +84,10 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
         if ($fillFactory !== null) $fillFactories[$fillFactory->source] = $family;
         $fillInterface = $fillFactory === null ? '' : ', filled_collection_type';
         $provider = concreteRecipe(vectorConcreteRecipe($vector));
+        $appendMethod = compilerAppendValue($provider, $vector['methods'], $element);
+        requireThat($appendMethod !== '', 'Sequence requires an unrestricted append binding');
+        $sourceMethods = $provider->source_methods ?? new \stdClass();
+        $storeInterfaces = compilerIndexedStoreInterfaces($provider);
         $keys = positionIndexKeys($runtime);
         $positionIndex = in_array($element, $keys, true) ? ', position_index_source' : '';
         $cursor = ($provider->borrowed_append_cursor ?? false) ? ', borrowed_append_cursor_type' : '';
@@ -156,13 +104,13 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
             '@checked_slot_binding@' => compilerCheckedSlot(vectorConcreteRecipe($vector)),
             '@initialization@' => $initialization,
             '@iteration@' => compilerTraversalMethods($vector['traversal'], $elementClass . '::instance()', $countClass . '::instance()', indexedTypes: $indexedTypes),
-            '@methods@' => compilerCollectionMethods($vector, $definitions),
-            '@cardinality@' => compilerCardinalityMethods($vector['methods'], $vector['count_type'], $definitions),
+            '@methods@' => compilerCollectionMethods($sourceMethods, $vector, $definitions),
+            '@cardinality@' => compilerCardinalityMethods($provider->cardinality, $vector['methods'], $vector['count_type'], $definitions),
             '@class@' => $class, '@name@' => var_export($vector['source_type'], true),
             '@element@' => $elementClass . '::instance()', '@cpp@' => var_export($export['symbol'], true),
             '@header@' => var_export($header, true),
-            '@append@' => $append['name'], '@index@' => $readMember,
-            '@interfaces@' => ' implements nested_index_storage_type, conditional_index_store_type, iterable_type' . $positionIndex . $cursor . $fillInterface . $writableInterface . $access . $sequence . $transfer,
+            '@append_method@' => $appendMethod, '@index@' => $readMember,
+            '@interfaces@' => ' implements iterable_type' . $positionIndex . $cursor . $fillInterface . $writableInterface . $storeInterfaces . $access . $sequence . $transfer,
             '@identity@' => "\tprivate static ?self \$instance = null;\n\n\tprivate function __construct()\n\t{\n\t\tparent::__construct(" . var_export($vector['source_type'], true) . ", $elementClass::instance());\n$initializationSetup\t}\n",
             '@factory@' => "\tpublic static function instance(): self\n\t{\n\t\treturn self::\$instance ??= new self();\n\t}",
         ];
@@ -182,11 +130,11 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
                     . "\t\treturn strtr(" . var_export($body, true) . ", \$values);\n\t}\n";
             }
             $recipe = ['mt_segments' => !empty($runtime['mt_segments']) ? '1' : '', 'capacity_helpers' => !empty($vector['capacity_helpers']) ? '1' : '', 'qual' => 'const ', 'ref' => '&', 'enable_reserve' => $vector['enable_reserve'], 'count' => 'scpp::' . $vector['count_type'], 'limit_method' => $vector['traversal']['limit_method'], 'next_method' => $vector['traversal']['next_method']];
-            $applicationMethods = compilerCollectionMethods($vector, $definitions, applicationVector: true);
+            $applicationMethods = compilerCollectionMethods($sourceMethods, $vector, $definitions, borrowValue: true);
             $code .= strtr($template, array_replace($bindings, [
                 '@fill_binding@' => $fillFactory === null ? '' : compilerFillBinding($fillFactory, $countClass, true),
                 '@methods@' => $applicationMethods,
-                '@initialization@' => "\tpublic function list_initialization(): ?initialization_transport { return null; }\n", '@class@' => 'application_vector_type', '@interfaces@' => ' implements nested_index_storage_type, conditional_index_store_type, application_collection_type, iterable_type' . ($keys === [] ? '' : ', position_index_source') . $cursor . $fillInterface . $writableInterface . $access . $sequence . $transfer . $destinationInterface, '@identity@' => $identity,
+                '@initialization@' => "\tpublic function list_initialization(): ?initialization_transport { return null; }\n", '@class@' => 'application_vector_type', '@interfaces@' => ' implements application_collection_type, iterable_type' . ($keys === [] ? '' : ', position_index_source') . $cursor . $fillInterface . $writableInterface . $storeInterfaces . $access . $sequence . $transfer . $destinationInterface, '@identity@' => $identity,
                 '@iteration@' => compilerTraversalMethods($vector['traversal'], '$this->element_type', $countClass . '::instance()', constructed: true, indexedTypes: $indexedTypes), '@element@' => '$this->element_type', '@cpp@' => '$this->native_name',
                 '@header@' => var_export(providerHeader($runtime['submodules'], typeExport($runtime['submodules'], $vector['count_type'])['provider']), true),
                 '@factory@' => $destinationMethod . "\tpublic static function concrete_recipe(): string\n\t{\n\t\treturn " . var_export(vectorConcreteRecipe($vector), true) . ";\n\t}\n\n\t/** Recipe inputs from the same validated vector plan as runtime specializations. @return string[] */\n\tpublic function recipe_arguments(): array\n\t{\n\t\treturn " . var_export($recipe, true) . " + ['buffer' => '::scpp::detail'];\n\t}\n\t/** @return type_definition[] */\n\tpublic function concrete_types(): array { return ['e' => \$this->element_type]; }",

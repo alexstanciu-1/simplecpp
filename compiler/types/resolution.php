@@ -308,7 +308,7 @@ final class Type_Resolution
 				'Type requires exactly ' . ($arity === 1 ? 'one argument: ' : 'two arguments: ') . $family);
 		}
 		$element = $child->name === 'function' && $child->first_child !== null && $symbols !== null && $watcher !== null
-			&& ($family === 'vector' || $family === 'hash')
+			&& isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family])
 			? callable_signature_index::element(self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies))
 			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
 		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
@@ -343,6 +343,7 @@ final class Type_Resolution
 	/** Resolve a canonical vector or keyed collection from already prepared element types. */
 	public static function collection(string $family, type_definition $element, ?type_definition $key): ?type_definition
 	{
+		$family = type_registry::STORAGE_FAMILIES[$family] ?? $family;
 		$published = type_registry::specialize($family, $element, $key);
 		if ($published !== null) return $published;
 		if ($key !== null) return $key->keyed_collection_type($family, $element);

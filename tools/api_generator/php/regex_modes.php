@@ -196,7 +196,7 @@ function renderRegexModeTypes(array $plan, array &$files, array &$groups): void 
     }
     $files['src/hash.cpp'] .= includeHeader($header) . $hashBody;
     $files['src/runtime.cpp'] .= includeHeader($header) . "namespace scpp {\n$body}\n";
-    $files['public/scpp/php/regex_hash_isset.hpp'] = BANNER . "#pragma once\n" . includeHeader($header)
+    $files['public/' . concreteRecipe('collections/hash')->indexed_probes->regex->header] = BANNER . "#pragma once\n" . includeHeader($header)
         . "namespace scpp::php {\n$isset}\n";
     $groups[] = ['provider' => $publication['provider'], 'declarations' => $decl, 'system' => []];
 }

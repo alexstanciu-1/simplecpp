@@ -8,7 +8,7 @@ function renderHashes(array $plan, array &$files, array &$groups): void {
     $hashes = $plan['hashes'];
     [$h, $d, $issetHeader] = renderHashTypes($plan, $hashes['specializations'], true);
     $groups[] = ['provider' => $plan['hash_publication']['provider'], 'declarations' => $h, 'system' => []];
-    $files['public/scpp/php/hash_isset.hpp'] = BANNER . "#pragma once\n" . includeHeader($hashes['header']) . $issetHeader;
+    $files['public/' . concreteRecipe('collections/hash')->indexed_probes->ordinary->header] = BANNER . "#pragma once\n" . includeHeader($hashes['header']) . $issetHeader;
     $files['src/hash.cpp'] = BANNER . includeHeader($hashes['header']) . includeHeader('concrete_index_impl.hpp')
         . includeHeader('new') . includeHeader('cstring') . includeHeader('scalar_semantics.hpp') . $d;
     $base = __DIR__ . '/../../../runtime/src/hash/';
@@ -46,7 +46,7 @@ function renderHashTypes(array $plan, array $specializations, bool $lookup): arr
         $vars['lookup'] = $lookup ? "    $nullable find(const $k& key) const;\n" : '';
         $vars['checked_slot'] = checkedSlotMethod(concreteRecipe(hashConcreteRecipe($hash)));
         $vars['stable_store'] = concreteRecipe(hashConcreteRecipe($hash))->indexed_store->stable_key_member;
-        $vars['coalescing_lookup'] = concreteRecipe(hashConcreteRecipe($hash))->coalescing_lookup;
+        $vars['coalescing_lookup'] = concreteRecipe(hashConcreteRecipe($hash))->coalescing_lookup->member;
         $vars['methods'] = template('collections/hash_value_methods_declaration', $vars);
         $h .= template('collections/hash_declaration', $vars) . template('collections/hash_key_iteration_declaration', $vars);
         if ($hash['initialization'] !== null) {

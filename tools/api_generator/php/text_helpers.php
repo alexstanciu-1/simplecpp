@@ -15,13 +15,23 @@ function prepareTextHelpers(mixed $metadata, mixed $publication, array &$plan): 
         $includes = [];
         $parameters = [];
         $mask = 0;
-        foreach ([$result, ...$signature] as $type) {
+        $dependencies = [$result];
+        foreach ($signature as $type) {
+            if ($type === 'callback<bool_t,int64>') array_push($dependencies, 'bool_t', 'int64');
+            else $dependencies[] = $type;
+        }
+        foreach ($dependencies as $type) {
             $export = moduleFunctionTypeExport($plan, $type);
             $includes[] = providerHeader($plan['submodules'], $export['provider']);
         }
         foreach ($signature as $i => $type) {
-            if ($type === 'string') $mask |= 1 << $i;
-            $parameters[] = ($type === 'string' ? 'const string&' : $type) . " arg$i";
+            if ($type === 'callback<bool_t,int64>') {
+                $parameters[] = "bool_t (*arg$i)(int64)";
+                continue;
+            }
+            $borrow = $type === 'string' && $name !== 'string_byte_find_if';
+            if ($borrow) $mask |= 1 << $i;
+            $parameters[] = ($borrow ? 'const string&' : $type) . " arg$i";
         }
         $plan['text_helpers'][$name] = ['parameters' => $signature, 'result' => $result, 'mask' => $mask,
             'string_header' => $plan['string']['header'], 'native_parameters' => $parameters, 'header' => $header, 'includes' => array_unique($includes)];
@@ -29,9 +39,11 @@ function prepareTextHelpers(mixed $metadata, mixed $publication, array &$plan): 
 }
 
 function compilerTextBinding(string $name, array $binding, array $types, ?string $resultModule): string {
-    $args = array_map(static fn($t) => "type_{$types[$t]}::instance()", $binding['parameters']);
+    $args = array_map(static fn($t) => $t === 'callback<bool_t,int64>'
+        ? "new callback_type_definition(type_{$types['bool_t']}::instance(), [type_{$types['int64']}::instance()])"
+        : "type_{$types[$t]}::instance()", $binding['parameters']);
     $symbol = "::scpp::str::$name";
-    $extra = $name === 'string_byte_find' ? ', required_parameters: 2' : '';
+    $extra = in_array($name, ['string_byte_find', 'string_byte_find_if'], true) ? ', required_parameters: 2' : '';
     if ($resultModule !== null) $extra .= ', required_module: ' . var_export($resultModule, true);
     $header = $binding['header'];
     if ($name === 'string_byte_len') {
@@ -46,10 +58,11 @@ function renderTextHelpers(array $plan, array &$files): void {
     foreach ($plan['text_helpers'] ?? [] as $name => $binding) {
         if ($name === 'content_sha256') $files['src/runtime.cpp'] .= includeHeader('content_sha256.hpp');
         if (in_array($name, ['hash_string', 'stable_hash_string_u64'], true)) $files['src/runtime.cpp'] .= includeHeader('stable_string_hash.hpp');
+        if ($name === 'string_byte_find_if') $files['src/runtime.cpp'] .= "#include <algorithm>\n";
         if ($name === 'string_byte_slice_equals') $files['src/runtime.cpp'] .= "#include <cstring>\n";
         if (str_starts_with($name, 'string_utf8_')) $files['src/runtime.cpp'] .= includeHeader('utf8_codepoints.hpp');
         $signature = $binding['result'] . " $name(" . implode(', ', $binding['native_parameters']) . ')';
-        $declaration = $name === 'string_byte_find' ? substr($signature, 0, -1) . ' = 0)' : $signature;
+        $declaration = in_array($name, ['string_byte_find', 'string_byte_find_if'], true) ? substr($signature, 0, -1) . ' = 0)' : $signature;
         $files['public/' . $binding['header']] = moduleHeaderBody($binding['includes'], 'scpp::str', "$declaration;\n");
         $files['src/runtime.cpp'] .= includeHeader($binding['header']) . "namespace scpp::str {\n$signature {\n"
             . template("strings/$name") . "}\n}\n";

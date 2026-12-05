@@ -31,6 +31,8 @@ echoed string. Boxed null and containers raise `boxed_scalar_kind`.
 Other boxed types, statically null values, carriers and collections require
 separate handling by the caller.
 
+The provider grant `literal_key_interpolation` admits an ordinary indexed read in a keyed
+insertion. The receiver still validates the key and the result must support formatting.
 PHP keyed insertions use the ordinary indexed read on a string-keyed typed
 hash or a mixed row. A typed hash miss raises its ordinary missing-key error.
 A missing key in a mixed row yields boxed null and fails during formatting.

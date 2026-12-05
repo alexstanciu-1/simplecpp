@@ -336,6 +336,9 @@ final class Preparation
 					if (!($receiver->type_def() instanceof indexed_mutation_type)) {
 						throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed compounds require a mutable collection');
 					}
+					if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php) {
+						throw new diagnostic($source, $receiver->byte_start(), 'Indexed coalescing assignment requires a conditional store');
+					}
 					$this->value($statement->value);
 					$this->retain_member_place($receiver);
 					$statement->prepare_storage_compound($statement->target->type_def());
@@ -1147,7 +1150,7 @@ final class Preparation
 			return $root;
 		}
 		if ($receiver instanceof ast_index_expression && !$receiver->type_def()->mutates_referenced_value()
-			&& $receiver->receiver->type_def() instanceof nested_index_storage_type) {
+			&& $receiver->receiver->type_def() instanceof indexed_mutation_type) {
 			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Nested indexed update requires a writable local or instance-field vector/hash path');
 		}
 		$this->require_index_write_available($receiver);
@@ -1155,10 +1158,10 @@ final class Preparation
 		return null;
 	}
 
-	/** A separate hash write could insert a key while the loop holds a selection. */
+	/** A separate indexed store could insert a key while the loop holds a selection. */
 	private function require_index_write_available(ast_expression $receiver): void
 	{
-		if ($receiver instanceof ast_name_expression && $receiver->type_def() instanceof hash_type_definition) {
+		if ($receiver instanceof ast_name_expression && $receiver->type_def() instanceof inserting_index_store_type) {
 			$this->require_collection_available($receiver, $receiver->local_binding());
 		}
 	}
@@ -2025,8 +2028,7 @@ final class Preparation
 			$string = type_registry::string();
 			foreach ($syntax->parts as $part) {
 				$this->value($part, $initializing);
-				if ($part instanceof ast_interpolation_index && !($part->receiver->type_def() instanceof hash_type_definition)
-					&& !($part->receiver->type_def() instanceof type_mixed)) {
+				if ($part instanceof ast_interpolation_index && !($part->receiver->type_def() instanceof literal_key_interpolation_type)) {
 					throw new diagnostic($part->source(), $part->receiver->byte_start(), 'Keyed interpolation requires a hash or mixed row');
 				}
 				if ($part instanceof ast_interpolation_field) {
@@ -2663,7 +2665,7 @@ final class Preparation
 				}
 			}
 			elseif (!$tail_input && $argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
-				$this->value($argument, destination: $labels === [] || $typed ? $type : null);
+				$this->value($argument, allow_callback: $type instanceof callback_type_definition, destination: $labels === [] || $typed ? $type : null);
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
 				if ($runtime->is_reference($slot)) Readonly_Access::write($argument, true);
@@ -2685,7 +2687,7 @@ final class Preparation
 					$conversions[$index] = $conversion;
 				}
 			}
-			elseif ($type instanceof owned_callable_type) {
+			elseif ($type instanceof owned_callable_type || $type instanceof callback_type_definition) {
 				$type->prepare_scalar_conversion($argument, conversion_context::typed_destination);
 			}
 			elseif ($argument->type_def() !== $type) {
@@ -3358,21 +3360,22 @@ final class Preparation
 				$this->position_indexes[] = $call;
 				return;
 			}
-			if ($builtin === 'hash_contains' || $builtin === 'hash_find' || $builtin === 'hash_get_or_null') {
+			$lookup = type_registry::COLLECTION_LOOKUPS[$builtin ?? ''] ?? null;
+			if ($lookup !== null) {
 				if ($class !== null) $this->ambiguous_construction($call);
 				if (count($call->arguments) !== 2) throw new diagnostic($call->source(), $call->byte_start(), $builtin . ' requires a collection and key');
 				$receiver = $call->arguments[0];
 				$this->value($receiver, $initializing);
 				$type = $receiver->type_def();
-				$binding = match ($builtin) {
-					'hash_contains' => $type instanceof key_presence_type ? $type->presence_function() : null,
-					'hash_get_or_null' => $type instanceof shared_value_lookup_type ? $type->shared_lookup_function() : null,
-					'hash_find' => $type instanceof key_lookup_type ? $type->lookup_function() : null,
+				$binding = match ($lookup) {
+					'key_presence' => $type instanceof key_presence_type ? $type->presence_function() : null,
+					'shared_lookup' => $type instanceof shared_value_lookup_type ? $type->shared_lookup_function() : null,
+					'copied_lookup' => $type instanceof key_lookup_type ? $type->lookup_function() : null,
 				};
-				if ($binding === null) throw new diagnostic($receiver->source(), $receiver->byte_start(), match ($builtin) {
-					'hash_contains' => 'hash_contains requires a key-presence collection',
-					'hash_find' => 'hash_find requires a collection with published optional lookup',
-					'hash_get_or_null' => 'hash_get_or_null requires a hash with shared class values',
+				if ($binding === null) throw new diagnostic($receiver->source(), $receiver->byte_start(), match ($lookup) {
+					'key_presence' => $builtin . ' requires a key-presence collection',
+					'copied_lookup' => $builtin . ' requires a collection with published optional lookup',
+					'shared_lookup' => $builtin . ' requires a hash with shared class values',
 				});
 				$this->runtime_call($call, $binding, $receiver);
 				return;

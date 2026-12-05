@@ -78,6 +78,21 @@ return 8;
 with TemporaryDirectory(prefix='scpp-writable-foreach-values-') as directory:
     revisions(Path(directory), 'php', dict(main=records), [(None, None, b'8140axbx2')])
 
+# Application-defined elements use the same missing-key policy as published collections.
+alias_store = """
+struct Point {public int $n=3;}
+$p Point;$v vector<Point>=[];$v[]=$p;$alias =& $v;
+foreach ($v as &$row) {$p->n=7;$alias[0]=$p;echo $row->n;}
+return 8;
+"""
+with TemporaryDirectory(prefix='scpp-foreach-alias-store-') as directory:
+    keyed = alias_store.replace('vector<Point>', 'hash<Point,int>').replace('$v[]=$p', '$v[0]=$p')
+    error = 'Cannot structurally mutate or borrow the collection during writable foreach'
+    revisions(Path(directory), 'php', {'main': alias_store}, [
+        (None, None, b'7'), ('main', keyed, error),
+        ('main', keyed.replace('$alias[0]', '$alias[1]'), error), ('main', alias_store, b'7'),
+    ])
+
 hash_provider = '''
 function observe(const hash<int,string> &$map,string $key):int {return $map[$key];}
 '''
