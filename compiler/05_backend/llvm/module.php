@@ -4,63 +4,29 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Fresh LLVM module assembler. Publication and native build are shared with llvm_try1. */
-final class Scalar_Module
+final class Llvm_Fresh_Module
 {
-	/** @var array<string,string> Exact declarations needed by this module. */
-	private array $imports = [];
-
-	/** Render a plan without revisiting syntax or consulting foreign definitions. */
-	private function render(Scalar_Plan $plan): string
-	{
-		if (getenv('SCPP_LLVM_DUMP_PLAN') === '1') fwrite(STDERR, json_encode($plan, JSON_THROW_ON_ERROR) . "\n");
-		$params = implode(', ', array_map(self::typed(...), $plan->inputs));
-		$linkage = $plan->name === 'scalar_entry' ? 'internal ' : '';
-		$text = "define {$linkage}i64 @$plan->name($params) {\nentry:\n";
-		foreach ($plan->slots as $slot) $text .= "  $slot->name = alloca i64, align 8\n";
-		foreach ($plan->steps as $step) {
-			[$op, $a] = $step;
-			$b = $step[2] ?? null;
-			if ($op === 'call') {
-				$types = implode(', ', array_map(static fn(Scalar_Value $v): string => $v->kind->value, $step[3]));
-				$this->imports[$b] = "declare i64 @$b($types)\n";
-				$args = implode(', ', array_map(self::typed(...), $step[3]));
-				$text .= "  $a->name = call i64 @$b($args)\n";
-				continue;
-			}
-			$text .= match ($op) {
-				'label' => "$a:\n",
-				'jump' => "  br label %$a\n",
-				'branch' => "  br i1 $a->name, label %$b, label %$step[3]\n",
-				'load' => "  $a->name = load i64, ptr $b->name, align 8\n",
-				'store' => "  store i64 $a->name, ptr $b->name, align 8\n",
-				'binary' => "  $a->name = " . ($a->kind === Scalar_Kind::predicate ? 'icmp ' : '')
-					. "$b i64 {$step[3]->name}, {$step[4]->name}\n",
-				'return' => "  ret i64 $a->name\n",
-			};
-		}
-		return $text . "}\n";
-	}
-
-	private static function typed(Scalar_Value $value): string
-	{
-		return $value->kind->value . ' ' . $value->name;
-	}
-
 	/** Plan and release one body at a time. @param list<ast_statement>|null $entry */
-	public static function emit(ast_file_node $file, ?array $entry): string
+	public static function emit(ast_file_node $file, ?array $entry, Llvm_Module_Inputs $inputs): string
 	{
-		$module = new self();
+		$module = new Llvm_Writer();
+		$contracts = new Llvm_Contracts($inputs);
+		$dump = getenv('SCPP_LLVM_DUMP_PLAN') === '1';
 		$text = '';
 		$defined = [];
 		foreach ($file->declaration_nodes as $node) {
 			if ($entry !== null && $node === $file->main()) continue;
-			if (!$node instanceof ast_function_declaration || $node->body() === null) Scalar_Plan::unsupported($node);
-			$name = Scalar_Plan::symbol($node);
-			$defined[$name] = true;
-			$text .= $module->render(new Scalar_Plan($name, $node, $node->body()->statements));
+			if ($node instanceof ast_record_declaration) {
+				if ($contracts->layout($node->definition) === null) Function_Plan::unsupported($node);
+				continue;
+			}
+			if (!$node instanceof ast_function_declaration || $node->body() === null) Function_Plan::unsupported($node);
+			$abi = $contracts->signature($node);
+			$defined[$abi->name] = true;
+			$text .= self::render($module, new Function_Plan($abi, $node, $node->body()->statements, $contracts), $dump);
 		}
 		if ($entry !== null) {
-			$text .= $module->render(new Scalar_Plan('scalar_entry', null, $entry));
+			$text .= self::render($module, new Function_Plan($contracts->signature(null), null, $entry, $contracts), $dump);
 			// Preserve the existing checked exit and exception boundary without a value frame.
 			$text .= <<<'IR'
 declare i32 @scpp_llvm_run_entry(ptr)
@@ -87,5 +53,12 @@ define i32 @main() {
 IR;
 		}
 		return "; scpp LLVM fresh\n" . implode('', array_diff_key($module->imports, $defined)) . $text;
+	}
+
+	private static function render(Llvm_Writer $writer, Function_Plan $plan, bool $dump): string
+	{
+		if (Llvm_Verify::enabled()) Llvm_Verify::check($plan);
+		if ($dump) fwrite(STDERR, json_encode($plan, JSON_THROW_ON_ERROR) . "\n");
+		return $writer->render($plan);
 	}
 }

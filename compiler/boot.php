@@ -138,10 +138,12 @@ require_once __DIR__ . '/05_backend/llvm_try1/take.php';
 require_once __DIR__ . '/05_backend/llvm_try1/decoding.php';
 require_once __DIR__ . '/05_backend/llvm_try1/encoding.php';
 require_once __DIR__ . '/05_backend/llvm_try1/string_body.php';
-require_once __DIR__ . '/05_backend/llvm/backend.php';
+require_once __DIR__ . '/05_backend/llvm_shared/backend.php';
 require_once __DIR__ . '/05_backend/llvm_try1/entry.php';
 require_once __DIR__ . '/05_backend/llvm_try1/records.php';
-require_once __DIR__ . '/05_backend/llvm_try1/state.php';
+require_once __DIR__ . '/05_backend/llvm_shared/inputs.php';
+require_once __DIR__ . '/05_backend/llvm_shared/state.php';
+require_once __DIR__ . '/05_backend/llvm_shared/project.php';
 require_once __DIR__ . '/05_backend/llvm_try1/project.php';
 require_once __DIR__ . '/06_native/target.php';
 

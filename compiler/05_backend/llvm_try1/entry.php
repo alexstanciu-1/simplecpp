@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Emits a prepared single-unit LLVM entry, with direct scalar returns and runtime-backed string operations. */
-final class Llvm_Entry
+final class Llvm_Try1_Entry
 {
 	/** Choose the direct literal and immutable scalar cases before general entry lowering. */
 	public static function emit(prepared_entry $entry, Llvm_Module_Inputs $inputs = new Llvm_Module_Inputs()): string
@@ -13,7 +13,6 @@ final class Llvm_Entry
 		if ($entry->target->digits !== 31) {
 			throw new \RuntimeException('LLVM entry requires a target with 32-bit signed native int');
 		}
-		if (Llvm_Backend::selected()) return Scalar_Module::emit($entry->file, $statements);
 		$return = $statements[array_key_last($statements)] ?? null;
 		if ($entry->file->declaration_nodes !== [$entry->file->main()]) return Llvm_Unit::definitions($entry->file, $statements, $inputs);
 		$first = $statements[0] ?? null;

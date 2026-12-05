@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One transport decision consumed by definitions, declarations and calls. */
+final readonly class Abi_Slot
+{
+	public Plan_Kind $kind;
+	public string $type;
+	public bool $indirect;
+
+	/** Classify the private plain-record ABI independently of memory layout. */
+	public function __construct(public ?Plain_Layout $layout, bool $reference = false)
+	{
+		$this->indirect = $layout !== null && $layout->bytes > 16;
+		$this->kind = $reference || $this->indirect ? Plan_Kind::address : ($layout ? Plan_Kind::record : Plan_Kind::integer);
+		$this->type = $this->indirect ? "ptr byval($layout->type) align 8" : ($layout?->type ?? $this->kind->value);
+	}
+}
+
+/** Immutable native signature. There is no reference to a foreign body. */
+final readonly class Function_Abi
+{
+	/** PROPERTIES */
+	public string $returns;
+	public string $destination;
+	public string $declaration;
+
+	/** CONSTRUCTOR */
+	/** @param list<Abi_Slot> $parameters */
+	public function __construct(public string $name, public Abi_Slot $result, public array $parameters)
+	{
+		$this->returns = $result->indirect ? 'void' : $result->type;
+		$this->destination = $result->indirect ? 'ptr sret(' . $result->layout->type . ') align 8' : '';
+		$types = array_column($parameters, 'type');
+		if ($this->destination !== '') array_unshift($types, $this->destination);
+		$this->declaration = "declare $this->returns @$name(" . implode(', ', $types) . ")\n";
+	}
+
+	/** METHODS */
+	public function check_result(Plan_Value $value): void
+	{
+		if ($value->kind !== $this->result->kind || $value->layout !== $this->result->layout) throw new \LogicException('LLVM ABI result mismatch');
+	}
+
+	public function check_return(Plan_Value $value): void
+	{
+		$layout = $this->result->layout;
+		if ($value->layout !== $layout || $value->kind !== ($layout ? Plan_Kind::record : Plan_Kind::integer)) throw new \LogicException('LLVM ABI return mismatch');
+	}
+
+	/** Bind a definition or call to the same formal transport list. @param list<Plan_Value> $values */
+	public function bind(array $values, string $destination): string
+	{
+		$args = $this->destination === '' ? [] : ["$this->destination $destination"];
+		if (count($values) !== count($this->parameters)) throw new \LogicException('LLVM ABI arity mismatch');
+		foreach ($values as $i => $value) {
+			$formal = $this->parameters[$i];
+			if ($formal->kind !== $value->kind || $formal->layout !== $value->layout) throw new \LogicException('LLVM ABI argument mismatch');
+			$args[] = $formal->type . ' ' . $value->name;
+		}
+		return implode(', ', $args);
+	}
+}
+
+/** Intern layouts and declaration contracts for the current source unit only. */
+final class Llvm_Contracts
+{
+	/** PROPERTIES */
+	/** @var array<int,Plain_Layout> */
+	private array $layouts = [];
+	/** @var array<int,Function_Abi> */
+	private array $functions = [];
+	private readonly Abi_Slot $integer;
+
+	/** CONSTRUCTOR */
+	public function __construct(private Llvm_Module_Inputs $inputs)
+	{
+		$this->integer = new Abi_Slot(null);
+	}
+
+	/** METHODS */
+	public function layout(type_definition $type): ?Plain_Layout
+	{
+		if (!$type instanceof record_type_definition) return null;
+		return $this->layouts[spl_object_id($type)] ??= new Plain_Layout($type->declaration, $this->inputs);
+	}
+
+	private function slot(type_definition $type, bool $reference = false): Abi_Slot
+	{
+		return $type === type_int64::instance() && !$reference ? $this->integer : new Abi_Slot($this->layout($type), $reference);
+	}
+
+	/** Resolve the prepared declaration once per module. */
+	public function signature(?ast_function_declaration $function): Function_Abi
+	{
+		if ($function === null) return new Function_Abi('scalar_entry', $this->integer, []);
+		$id = spl_object_id($function);
+		if (isset($this->functions[$id])) return $this->functions[$id];
+		if ($function->has_receiver() || $function->is_async || $function->returns_reference || $function->instance !== null
+			|| ($function->return_type_def() !== type_int64::instance() && !$function->return_type_def() instanceof record_type_definition) || $function->variadic_slot() !== null) Function_Plan::unsupported($function);
+		$modes = '';
+		$parameters = [];
+		foreach ($function->parameters as $parameter) {
+			if (($parameter->type_def() !== type_int64::instance() && !($parameter->type_def() instanceof record_type_definition && $parameter->mode === passing_mode::value)) || $parameter->mode === passing_mode::readonly_reference
+				|| $parameter->default_value !== null) Function_Plan::unsupported($parameter);
+			$parameters[] = $this->slot($parameter->type_def(), $parameter->mode === passing_mode::reference);
+			$modes .= $parameter->mode === passing_mode::value ? 'v' : 'r';
+		}
+		$name = 'scalar_' . bin2hex($function->symbol_key()) . '_' . $modes;
+		return $this->functions[$id] = new Function_Abi($name, $this->slot($function->return_type_def()), $parameters);
+	}
+}

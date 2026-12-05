@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Scalar values and integer addresses are distinct even when they occupy the same machine word. */
+enum Plan_Kind: string
+{
+	case integer = 'i64';
+	case predicate = 'i1';
+	case address = 'ptr';
+	case record = 'record';
+}
+
+/** Typed operand in one function's plan. */
+final readonly class Plan_Value
+{
+	public function __construct(public Plan_Kind $kind, public string $name, public ?Plain_Layout $layout = null)
+	{
+	}
+}
+
+/** Preserve named instruction kinds when dumping a plan. */
+abstract readonly class Plan_Step implements \JsonSerializable
+{
+	/** @return array<string,mixed> */
+	public function jsonSerialize(): array
+	{
+		return ['instruction' => static::class] + get_object_vars($this);
+	}
+}
+
+/** Load operation in the function plan. */
+final readonly class Plan_Load extends Plan_Step
+{
+	public function __construct(public Plan_Value $result, public Plan_Value $address)
+	{
+	}
+}
+
+/** Store operation in the function plan. */
+final readonly class Plan_Store extends Plan_Step
+{
+	public function __construct(public Plan_Value $value, public Plan_Value $address)
+	{
+	}
+}
+
+/** Field operation in the function plan. */
+final readonly class Plan_Field extends Plan_Step
+{
+	public function __construct(public Plan_Value $result, public Plan_Value $record, public int $index)
+	{
+	}
+}
+
+/** Binary operation in the function plan. */
+final readonly class Plan_Binary extends Plan_Step
+{
+	public function __construct(public Plan_Value $result, public string $opcode, public Plan_Value $left, public Plan_Value $right)
+	{
+	}
+}
+
+/** Call operation in the function plan. */
+final readonly class Plan_Call extends Plan_Step
+{
+	/** @param list<Plan_Value> $arguments */
+	public function __construct(public Plan_Value $result, public Function_Abi $abi, public array $arguments)
+	{
+	}
+}
+
+/** Return operation in the function plan. */
+final readonly class Plan_Return extends Plan_Step
+{
+	public function __construct(public Plan_Value $value)
+	{
+	}
+}
+
+/** Jump operation in the function plan. */
+final readonly class Plan_Jump extends Plan_Step
+{
+	public function __construct(public string $target)
+	{
+	}
+}
+
+/** Label operation in the function plan. */
+final readonly class Plan_Label extends Plan_Step
+{
+	public function __construct(public string $name)
+	{
+	}
+}
+
+/** Branch operation in the function plan. */
+final readonly class Plan_Branch extends Plan_Step
+{
+	public function __construct(public Plan_Value $condition, public string $yes, public string $no)
+	{
+	}
+}

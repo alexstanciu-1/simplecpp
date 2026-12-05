@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Plans one prepared function body. No foreign bodies or compiler facts are retained. */
+final class Function_Plan
+{
+	/** PROPERTIES */
+	/** @var list<Plan_Step> Ordered operations with explicit control-flow edges. */
+	public array $steps = [];
+	/** @var list<Plan_Value> Function-lifetime slots, initialized at the source declaration. */
+	public array $slots = [];
+	/** @var list<Plan_Value> Inputs in formal order. */
+	public array $inputs = [];
+	/** @var array<int,Plan_Value> Binding identity to storage. */
+	private array $locals = [];
+	private int $next = 0;
+	public readonly string $name;
+
+	/** CONSTRUCTOR */
+	/** Build a complete plan before emitting anything. @param list<ast_statement> $statements */
+	public function __construct(public readonly Function_Abi $abi, ?ast_function_declaration $function, array $statements, Llvm_Contracts $contracts)
+	{
+		$this->name = $abi->name;
+		foreach ($function?->parameters ?? [] as $i => $parameter) {
+			$formal = $abi->parameters[$i];
+			$ref = $formal->kind === Plan_Kind::address;
+			$input = $this->temporary($formal->kind, $formal->layout);
+			$this->inputs[] = $input;
+			if ($ref) $this->locals[spl_object_id($parameter)] = $input;
+			else $this->initialize($parameter, $input);
+		}
+		if (!(new Llvm_Control($this, new Llvm_Expressions($this, $contracts)))->block($statements)) {
+			if ($function !== null) throw new \RuntimeException('Fresh LLVM requires an explicit return');
+			$this->steps[] = new Plan_Return(new Plan_Value(Plan_Kind::integer, '0'));
+		}
+	}
+
+	/** METHODS */
+	public function label_id(): int
+	{
+		return $this->next++;
+	}
+
+	public function bind(ast_local_binding $local, Plan_Value $address): void
+	{
+		$this->locals[spl_object_id($local)] = $address;
+	}
+
+	/** Reuse bounded immutable scalar register spellings without holding layouts or AST nodes. */
+	public function temporary(Plan_Kind $kind, ?Plain_Layout $layout = null): Plan_Value
+	{
+		static $scalars = [];
+		$id = $this->next++;
+		if ($layout === null && $id < 128) return $scalars[$kind->value][$id] ??= new Plan_Value($kind, '%v' . $id);
+		return new Plan_Value($kind, '%v' . $id, $layout);
+	}
+
+	public function initialize(ast_local_binding $binding, Plan_Value $input): void
+	{
+		$address = $this->temporary(Plan_Kind::address, $input->layout);
+		$this->slots[] = $address;
+		$this->locals[spl_object_id($binding)] = $address;
+		$this->steps[] = new Plan_Store($input, $address);
+	}
+
+	public function address(?ast_local_binding $binding): Plan_Value
+	{
+		return ($binding === null ? null : ($this->locals[spl_object_id($binding)] ?? null))
+			?? throw new \RuntimeException('Fresh LLVM requires a local or parameter');
+	}
+
+	public function read(Plan_Value $address): Plan_Value
+	{
+		$value = $this->temporary($address->layout ? Plan_Kind::record : Plan_Kind::integer, $address->layout);
+		$this->steps[] = new Plan_Load($value, $address);
+		return $value;
+	}
+
+	/** STATIC METHODS */
+	public static function unsupported(ast_node $node): never
+	{
+		throw new \RuntimeException('Fresh LLVM does not support ' . $node::class . ' at offset ' . $node->start);
+	}
+}

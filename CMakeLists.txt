@@ -711,6 +711,9 @@ if(BUILD_TESTING)
     add_test(NAME compiler_llvm_query_companion COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_query_companion.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     set_tests_properties(compiler_llvm_query_companion PROPERTIES TIMEOUT 30)
+    add_test(NAME compiler_llvm_plan_verifier COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_plan_verifier.php)
+    add_test(NAME compiler_llvm_fresh_booking COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_booking.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_scalar COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_scalar.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_cleanup_loop COMMAND ${Python3_EXECUTABLE} -B

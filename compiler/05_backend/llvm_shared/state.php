@@ -46,7 +46,7 @@ final class Llvm_State
 			if (!str_starts_with($name, 'host/') && $name !== 'main.php') $inputs[$name] = Project_Changes::digest($path);
 		}
 		ksort($inputs);
-		$backend = $fresh ? ['fresh'] : ['llvm_try1', Llvm_Quantity_Plan::mode(),
+		$backend = $fresh ? ['fresh', Llvm_Verify::enabled()] : ['llvm_try1', Llvm_Quantity_Plan::mode(),
 			Llvm_String_Body::scalar_mode(), Llvm_String_Body::cleanup_mode()];
 		return $id = self::digest([PHP_VERSION, $inputs, $backend]);
 	}

@@ -1,0 +1,602 @@
+[
+  {
+    "case": "scalar-split-fresh",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "main",
+      "rules"
+    ],
+    "count": 3,
+    "link": true,
+    "ms": 359.97117310762405
+  },
+  {
+    "case": "scalar-split-fresh",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 84.5765545964241
+  },
+  {
+    "case": "scalar-split-fresh",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 87.60335296392441
+  },
+  {
+    "case": "scalar-split-fresh",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 374.59591031074524
+  },
+  {
+    "case": "scalar-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 77.48346775770187
+  },
+  {
+    "case": "scalar-split-fresh",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 21.733269095420837
+  },
+  {
+    "case": "scalar-split-fresh",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 301.1513501405716
+  },
+  {
+    "case": "scalar-split-llvm_try1",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "main",
+      "rules"
+    ],
+    "count": 3,
+    "link": true,
+    "ms": 385.9698101878166
+  },
+  {
+    "case": "scalar-split-llvm_try1",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 145.0229436159134
+  },
+  {
+    "case": "scalar-split-llvm_try1",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 147.47203141450882
+  },
+  {
+    "case": "scalar-split-llvm_try1",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 415.937639772892
+  },
+  {
+    "case": "scalar-split-llvm_try1",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 132.59579986333847
+  },
+  {
+    "case": "scalar-split-llvm_try1",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 22.84235507249832
+  },
+  {
+    "case": "scalar-split-llvm_try1",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 238.52818459272385
+  },
+  {
+    "case": "scalar-split-clang",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "entry",
+      "main",
+      "rules"
+    ],
+    "count": 4,
+    "link": true,
+    "ms": 194.77523118257523
+  },
+  {
+    "case": "scalar-split-clang",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 109.36921834945679
+  },
+  {
+    "case": "scalar-split-clang",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 98.74551743268967
+  },
+  {
+    "case": "scalar-split-clang",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 189.9634450674057
+  },
+  {
+    "case": "scalar-split-clang",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 102.39037871360779
+  },
+  {
+    "case": "scalar-split-clang",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 38.673385977745056
+  },
+  {
+    "case": "scalar-split-clang",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 130.9787631034851
+  },
+  {
+    "case": "scalar-unity-fresh",
+    "edit": "cold",
+    "objects": [
+      "main"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 350.70865601301193
+  },
+  {
+    "case": "scalar-unity-llvm_try1",
+    "edit": "cold",
+    "objects": [
+      "main"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 445.78833132982254
+  },
+  {
+    "case": "scalar-unity-clang",
+    "edit": "cold",
+    "objects": [
+      "entry",
+      "main"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 196.03797048330307
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "main",
+      "rules"
+    ],
+    "count": 3,
+    "link": true,
+    "ms": 321.7639923095703
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 81.31586015224457
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 77.51566916704178
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 88.77478539943695
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 88.21731805801392
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 365.5829355120659
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 87.1652290225029
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "restart-layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 344.4192558526993
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 87.17898279428482
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 21.68256789445877
+  },
+  {
+    "case": "record-split-fresh",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 275.0760689377785
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "main",
+      "rules"
+    ],
+    "count": 3,
+    "link": true,
+    "ms": 452.86480337381363
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 159.01929140090942
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 131.1248019337654
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "layout",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 166.6608676314354
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 158.19532424211502
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 435.38570404052734
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 129.7317072749138
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "restart-layout",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 416.73412173986435
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 143.83463561534882
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 21.724537014961243
+  },
+  {
+    "case": "record-split-llvm_try1",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 277.60808914899826
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "cold",
+    "objects": [
+      "booking",
+      "entry",
+      "main",
+      "rules"
+    ],
+    "count": 4,
+    "link": true,
+    "ms": 197.2489133477211
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 121.3097795844078
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "revert",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 102.47454047203064
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 105.09596765041351
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 108.34070295095444
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "restart-body",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 191.95839762687683
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "restore",
+    "objects": [
+      "rules"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 103.2642349600792
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "restart-layout",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 207.8126147389412
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "restore",
+    "objects": [
+      "booking",
+      "rules"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 119.79713290929794
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 39.75120186805725
+  },
+  {
+    "case": "record-split-clang",
+    "edit": "restart-noop",
+    "objects": [],
+    "count": 0,
+    "link": false,
+    "ms": 133.05999338626862
+  },
+  {
+    "case": "record-unity-fresh",
+    "edit": "cold",
+    "objects": [
+      "main"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 380.6099146604538
+  },
+  {
+    "case": "record-unity-llvm_try1",
+    "edit": "cold",
+    "objects": [
+      "main"
+    ],
+    "count": 1,
+    "link": true,
+    "ms": 419.79900002479553
+  },
+  {
+    "case": "record-unity-clang",
+    "edit": "cold",
+    "objects": [
+      "entry",
+      "main"
+    ],
+    "count": 2,
+    "link": true,
+    "ms": 206.90929889678955
+  }
+]
