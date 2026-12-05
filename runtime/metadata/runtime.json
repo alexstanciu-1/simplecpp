@@ -807,7 +807,7 @@
   "hash": {
     "default_reset": true,
     "transform_domain": {"operations": ["map", "filter"], "kind": "keyed", "publication": "hashes.specializations"},
-    "access_contracts": ["container", "readonly_slot", "python_index_read"],
+    "access_contracts": ["literal_key_interpolation", "container", "readonly_slot", "python_index_read"],
     "transfer_assignment": "private_value_nothrow",
     "initialization": {
       "mode": "ordered_keyed",
@@ -1464,6 +1464,7 @@
     "default_reset": true,
     "transform_domain": {"operations": ["map", "filter"], "kind": "collection", "publication": "boxed.scalar_dispatch"},
     "access_contracts": ["runtime_kind", "python_index_read_snapshot"],
+    "family_access_contracts": {"mixed": ["literal_key_interpolation"]},
     "initialization": "ordered_family_literals",
     "transfer_assignment": "private_value_nothrow",
     "scalar_kinds": ["null_t", "bool_t", "int64", "float64", "string"],

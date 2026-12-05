@@ -3,8 +3,9 @@ declare(strict_types=1);
 namespace Scpp\Api;
 
 /** Publish provider guarantees directly on the generated type. Consumers only inspect the interface. */
-function compilerAccessInterfaces(mixed $provider, bool $indexed = true, bool $runtimeKind = false): string {
-    $contracts = names($provider->access_contracts ?? []);
+function compilerAccessInterfaces(mixed $provider, bool $indexed = true, bool $runtimeKind = false, array $familyContracts = []): string {
+    $contracts = names([...listValue($provider->access_contracts ?? []), ...$familyContracts]);
+    requireThat($indexed || !in_array('literal_key_interpolation', $contracts, true), 'Keyed interpolation requires indexed read access');
     if (in_array('runtime_kind', $contracts, true)) {
         requireThat($runtimeKind && !in_array('container', $contracts, true),
             'Runtime kind observation requires a tag binding and no static container guarantee');
@@ -17,6 +18,7 @@ function compilerAccessInterfaces(mixed $provider, bool $indexed = true, bool $r
         $interfaces .= match ($contract) {
             'container' => ', container_type',
             'runtime_kind' => ', runtime_kind_type',
+            'literal_key_interpolation' => ', literal_key_interpolation_type',
             'readonly_slot' => ', readonly_collection_slot',
             'python_index_read' => ', python_index_read_type',
             'python_index_read_snapshot' => ', python_snapshot_index_read_type',

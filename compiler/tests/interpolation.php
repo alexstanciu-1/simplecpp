@@ -124,6 +124,19 @@ SCPP;
 "Hello {$names['name']} {$nums['year']} {$row['ok']}/{$row['n']}/{$row['empty']}/{$row['name']}"
 SCPP;
 		$emit = static fn(string $body) => (new Cpp_Emitter())->emit($prepare($body . 'return 8;'));
+		$insertion = <<<'SCPP'
+echo "{$row['key']}"; return 8;
+SCPP;
+		rejects(fn() => $prepare('$row dynamic=[];' . $insertion), 'Keyed interpolation requires a hash or mixed row');
+		$wrong_key = '$row hash<string,int>=[];' . $insertion;
+		try {
+			$prepare($wrong_key);
+			throw new RuntimeException('String interpolation key accepted by integer-key hash');
+		}
+		catch (diagnostic $error) {
+			verify(str_contains($error->getMessage(), 'Hash key requires int64') && $error->offset === strpos($wrong_key, "'key'"),
+				'Expected ordinary key diagnostic at the interpolation key');
+		}
 		$stream = $emit($rows . "echo $template;");
 		verify(!str_contains($stream, '.append(') && !str_contains($stream, 'return result;'), 'Echo built a combined string');
 		verify(substr_count($stream, '.at(') === 2 && substr_count($stream, '.source_read(') === 4

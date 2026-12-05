@@ -382,6 +382,11 @@ interface index_read_type
 	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string;
 }
 
+/** A literal string key may be read for interpolation under the ordinary index and formatting rules. */
+interface literal_key_interpolation_type extends index_read_type
+{
+}
+
 /** A checked read returns the same entry type this provider exposes during traversal. */
 trait indexed_entry_read
 {

@@ -159,11 +159,12 @@ function renderBoxedDispatch(array $plan, string $family): array {
     return [$api, $impl];
 }
 
-function compilerBoxedDefinitions(array $runtime, array &$cases, string $access): string {
+function compilerBoxedDefinitions(array $runtime, array &$cases, object $provider): string {
     $plan = $runtime['boxed_dispatch'];
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n// Generated from boxed kinds and validated scalar plans.\n";
     foreach ($runtime['boxed']['families'] as $family) {
         $name = $family['name'];
+        $access = compilerAccessInterfaces($provider, runtimeKind: true, familyContracts: listValue($provider->family_access_contracts->$name ?? []));
         $cases[] = "\t\t\t'$name' => type_$name::instance(),";
         $header = providerHeader($runtime['submodules'], typeExport($runtime['submodules'], $name)['provider']);
         $input = $plan['kinds'] + ['uint8' => 'integer'];

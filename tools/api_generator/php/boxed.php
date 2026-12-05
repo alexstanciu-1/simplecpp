@@ -6,13 +6,14 @@ require_once __DIR__ . '/boxed_dispatch.php';
 function prepareBoxed(mixed $metadata, mixed $publication, array $facts, array &$plan): void {
     $m = familyMetadata($metadata, $publication, 'boxed', 'boxed', 'Boxed');
     if ($m === null) return;
-    fields($m, ['default_reset', 'transform_domain', 'access_contracts', 'binding', 'families', 'providers', 'scalar_kinds', 'integer_keys', 'string_keys', 'read', 'conversion', 'source_collection', 'transfer_assignment', 'initialization']);
+    fields($m, ['default_reset', 'transform_domain', 'access_contracts', 'family_access_contracts', 'binding', 'families', 'providers', 'scalar_kinds', 'integer_keys', 'string_keys', 'read', 'conversion', 'source_collection', 'transfer_assignment', 'initialization']);
     $literalInput = $m->initialization ?? null;
     requireThat($literalInput === null || $literalInput === 'ordered_family_literals', 'Unsupported boxed initialization');
     $transfer = privateValueTransfer($m);
     literals($m, ['binding' => 'private_inline_boxed', 'integer_keys' => 'nonnegative_int31',
         'string_keys' => 'classified_bytes', 'read' => 'same_family_null_on_miss', 'conversion' => 'explicit_scalar_only']);
     requireThat(names(at($m, 'families'), 'Duplicate boxed policy') === ['dynamic', 'mixed'], 'Unsupported boxed families');
+    if (isset($m->family_access_contracts)) fields($m->family_access_contracts, $m->families);
     $source = at($m, 'source_collection');
     fields($source, ['count_method', 'empty_method', 'append_method', 'instance_field_default', 'null_static_properties', 'key_types', 'methods']);
     literals($source, ['count_method' => 'container_size', 'empty_method' => 'empty', 'append_method' => 'append', 'instance_field_default' => 'null']);

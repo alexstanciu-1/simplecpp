@@ -2025,8 +2025,7 @@ final class Preparation
 			$string = type_registry::string();
 			foreach ($syntax->parts as $part) {
 				$this->value($part, $initializing);
-				if ($part instanceof ast_interpolation_index && !($part->receiver->type_def() instanceof hash_type_definition)
-					&& !($part->receiver->type_def() instanceof type_mixed)) {
+				if ($part instanceof ast_interpolation_index && !($part->receiver->type_def() instanceof literal_key_interpolation_type)) {
 					throw new diagnostic($part->source(), $part->receiver->byte_start(), 'Keyed interpolation requires a hash or mixed row');
 				}
 				if ($part instanceof ast_interpolation_field) {
