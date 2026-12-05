@@ -68,7 +68,7 @@ class Native_Layout
 		if (!$type instanceof carrier_type_definition) return null;
 		if ($type->family === 'nullable') return match ($type->payload_type) {
 			type_int64::instance() => 'nullable_int64', type_string::instance() => 'nullable_string',
-			type_bool::instance() => 'nullable_bool', default => null,
+			type_bool::instance() => 'nullable_bool', type_float64::instance() => 'nullable_float64', default => null,
 		};
 		if ($type->family !== 'result_or_false') return null;
 		$payload = $type->payload_type;
@@ -78,6 +78,6 @@ class Native_Layout
 
 	public static function managed(type_definition $type): bool
 	{
-		return $type === type_string::instance() || ($type instanceof vector_type_definition && !$type instanceof application_collection_type && self::vector($type) !== null) || self::carrier($type) !== null;
+		return $type instanceof type_exception || $type === type_string::instance() || ($type instanceof vector_type_definition && !$type instanceof application_collection_type && self::vector($type) !== null) || self::carrier($type) !== null;
 	}
 }

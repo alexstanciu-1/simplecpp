@@ -716,8 +716,13 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_booking.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_owner_layout COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_owner_layout.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fresh_cleanup_loop COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_cleanup_loop.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_cleanup_loop PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
     add_test(NAME compiler_llvm_fresh_ownership COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_ownership.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fresh_exceptions COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_exceptions.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_strings COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_strings.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_flow COMMAND ${Python3_EXECUTABLE} -B

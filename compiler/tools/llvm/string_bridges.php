@@ -44,7 +44,7 @@ function string_bridges(runtime_function $binding, array &$includes, array &$fun
 			$fresh_args = [];
 			foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) {
 				$indirect = Native_Layout::managed($type) || $binding->is_reference($i);
-				$fresh_params[] = $indirect ? $type->cpp_type() . "* a$i" : "int64_t v$i";
+				$fresh_params[] = $indirect ? $type->cpp_type() . "* a$i" : ($type === type_float64::instance() ? "double v$i" : "int64_t v$i");
 				$fresh_args[] = $indirect ? "*a$i" : ($type === type_bool::instance() ? "(v$i != 0)" : "v$i");
 			}
 			if ($binding->full_arity_argument !== null && $arity === count($binding->parameters)) $fresh_args[] = $binding->full_arity_argument;
@@ -52,9 +52,9 @@ function string_bridges(runtime_function $binding, array &$includes, array &$fun
 			$fresh_expr = $symbol . '(' . implode(', ', $fresh_args) . ')';
 			$name_fresh = 'fresh_' . Fresh_Binding::name($binding, $arity);
 			$word = $result === type_int64::instance() || $result === type_bool::instance();
-			$return_fresh = $word ? 'int64_t' : 'void';
+			$return_fresh = $word ? 'int64_t' : ($result === type_float64::instance() ? 'double' : 'void');
 			if (Native_Layout::managed($result)) $fresh_expr = "new (out) " . $result->cpp_type() . "($fresh_expr)";
-			elseif ($word) $fresh_expr = "return $fresh_expr";
+			elseif ($return_fresh !== 'void') $fresh_expr = "return $fresh_expr";
 			$functions[$name_fresh] = "extern \"C\" $return_fresh $name_fresh(" . implode(', ', $fresh_params) . ") { $fresh_expr; }\n";
 		}
 		$returns = $result instanceof type_void ? 'void' : 'void*';
@@ -657,13 +657,13 @@ foreach ($types as $carrier) {
 	$present = $carrier->lower_cpp_presence('(*src)');
 	$word = $payload === type_int64::instance() || $payload === type_bool::instance();
 	if ($carrier->family === 'nullable') {
-		$input = $word ? 'int64_t value' : 'const scpp::string* value';
-		$arg = $word ? ($payload === type_bool::instance() ? '(value != 0)' : 'value') : '*value';
+		$input = $word ? 'int64_t value' : ($payload === type_float64::instance() ? 'double value' : 'const scpp::string* value');
+		$arg = $payload === type_string::instance() ? '*value' : ($payload === type_bool::instance() ? '(value != 0)' : 'value');
 		$functions[] = "extern \"C\" void fresh_{$prefix}_wrap(void* dst, $input) { new (dst) $cpp($arg); }\n";
 	}
 	if ($prefix === 'nullable_bool') $functions[] = "extern \"C\" bool fresh_nullable_bool_matches(const $cpp* src, int64_t value) { return $present && $read == (value != 0); }\n";
-	$get = $word ? "int64_t fresh_{$prefix}_get(const $cpp* src) { return $read; }"
-		: "void fresh_{$prefix}_get(void* dst, const $cpp* src) { new (dst) " . $payload->cpp_type() . "($read); }";
+	$get = $payload === type_float64::instance() ? "double fresh_{$prefix}_get(const $cpp* src) { return $read; }" : ($word ? "int64_t fresh_{$prefix}_get(const $cpp* src) { return $read; }"
+		: "void fresh_{$prefix}_get(void* dst, const $cpp* src) { new (dst) " . $payload->cpp_type() . "($read); }");
 	$functions[] = "static_assert(sizeof($cpp) == 8 && alignof($cpp) <= 8);\n"
 		. "extern \"C\" void fresh_{$prefix}_default(void* dst) noexcept { new (dst) $cpp(); }\n"
 		. "extern \"C\" void fresh_{$prefix}_copy(void* dst, const $cpp* src) { new (dst) $cpp(*src); }\n"

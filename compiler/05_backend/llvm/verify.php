@@ -36,14 +36,21 @@ final class Llvm_Verify
 			if ($s instanceof Plan_Store || $s instanceof Plan_Load) {
 				$value = $s instanceof Plan_Store ? $s->value : $s->result;
 				if ($s->address->kind !== Plan_Kind::address || $s->address->layout !== $value->layout
-					|| $value->kind !== ($value->layout ? Plan_Kind::record : Plan_Kind::integer)) self::invalid('memory operand');
+					|| $value->kind !== ($value->layout ? Plan_Kind::record : $s->address->pointee)) self::invalid('memory operand');
+			} elseif ($s instanceof Plan_Unary) {
+				if ($s->result->kind !== Plan_Kind::floating || match ($s->opcode) {
+					'sitofp' => $s->operand->kind !== Plan_Kind::integer, 'fneg' => $s->operand->kind !== Plan_Kind::floating, default => true,
+				}) self::invalid('unary');
 			} elseif ($s instanceof Plan_Binary) {
 				$kind = match ($s->opcode) {
+					'fadd', 'fsub', 'fmul' => Plan_Kind::floating,
+					'oeq', 'une', 'olt', 'ole', 'ogt', 'oge' => Plan_Kind::predicate,
 					'add', 'sub', 'mul', 'and', 'or', 'xor' => Plan_Kind::integer,
 					'eq', 'ne', 'slt', 'sle', 'sgt', 'sge' => Plan_Kind::predicate,
 					default => self::invalid('opcode'),
 				};
-				if ($s->left->kind !== Plan_Kind::integer || $s->right->kind !== Plan_Kind::integer
+				$input = in_array($s->opcode, ['fadd','fsub','fmul','oeq','une','olt','ole','ogt','oge'], true) ? Plan_Kind::floating : Plan_Kind::integer;
+				if ($s->left->kind !== $input || $s->right->kind !== $input
 					|| $s->result->kind !== $kind) self::invalid('binary');
 			} elseif ($s instanceof Plan_Call) {
 				if ($s->target !== null && $s->target->kind !== Plan_Kind::address) self::invalid('indirect callee');
@@ -52,7 +59,7 @@ final class Llvm_Verify
 			} elseif ($s instanceof Plan_Field) {
 				if ($s->record->kind !== Plan_Kind::address || !$s->record->layout || $s->index < 0
 					|| $s->index >= count($s->record->layout->fields) || $s->result->kind !== Plan_Kind::address
-					|| $s->result->layout !== ($s->record->layout->members[$s->index] ?? null)) self::invalid('projection');
+					|| $s->result->layout !== ($s->record->layout->members[$s->index] ?? null) || ($s->result->pointee === Plan_Kind::floating) !== isset($s->record->layout->floating[$s->index])) self::invalid('projection');
 			} elseif ($s instanceof Plan_Unreachable) {
 				$ended = true;
 			} elseif ($s instanceof Plan_Return) {
@@ -91,12 +98,14 @@ final class Llvm_Verify
 	{
 		$strings = str_starts_with($step->name, 'vector_string_');
 		$operation = preg_replace('/^vector_(?:int64|string)_/', 'vector_', $step->name);
-		$operation = preg_replace('/^(?:false_(?:int64|string|vector_int64|vector_string)|nullable_(?:int64|string|bool))_/', 'carrier_', $operation);
+		$operation = preg_replace('/^(?:false_(?:int64|string|vector_int64|vector_string)|nullable_(?:int64|string|bool|float64))_/', 'carrier_', $operation);
 		$signature = match ($operation) {
 			'interface_present' => 'a:b', 'interface_default', 'interface_drop' => 'a:', 'interface_init' => 'aoa:', 'interface_method' => 'ai:a', 'interface_require' => 'a:a',
 			'interface_return', 'interface_replace', 'interface_copy' => 'aa:', 'carrier_copy', 'carrier_return', 'carrier_replace' => 'aa:', 'carrier_default', 'carrier_drop' => 'a:', 'carrier_present' => 'a:b',
-			'carrier_equal' => 'aa:b', 'carrier_matches' => 'ai:b', 'carrier_wrap' => $step->name === 'nullable_string_wrap' ? 'aa:' : 'ai:',
-			'carrier_get' => in_array($step->name, ['false_int64_get','nullable_int64_get','nullable_bool_get'], true) ? 'a:i' : 'aa:',
+			'carrier_equal' => 'aa:b', 'carrier_matches' => 'ai:b', 'carrier_wrap' => match ($step->name) {
+				'nullable_string_wrap' => 'aa:', 'nullable_float64_wrap' => 'af:', default => 'ai:',
+			},
+			'carrier_get' => $step->name === 'nullable_float64_get' ? 'a:f' : (in_array($step->name, ['false_int64_get','nullable_int64_get','nullable_bool_get'], true) ? 'a:i' : 'aa:'),
 			'hash_string_string_at', 'hash_string_string_set' => 'aaa:', 'hash_string_string_has', 'hash_string_string_remove' => 'aa:i',
 			'hash_string_string_size', 'hash_string_string_empty' => 'a:i', 'hash_string_string_default', 'hash_string_string_drop' => 'a:',
 			'hash_string_string_copy', 'hash_string_string_replace', 'hash_string_string_return' => 'aa:',
@@ -117,11 +126,12 @@ final class Llvm_Verify
 			'complete', 'retain', 'weak_retain' => 'o:', 'drop', 'weak_drop' => 'a:',
 			'lock', 'weak' => 'o:o', 'present' => 'o:b', 'divide', 'remainder', 'shift_left', 'shift_right' => 'ii:i',
 			'string_copy', 'string_append', 'string_return', 'string_replace' => 'aa:',
-			'throw_message' => 'aiai:', 'string_equal' => 'aa:b', 'string_init', 'string_assign_bytes' => 'aai:', 'string_drop', 'string_default', 'string_print' => 'a:', 'bytes' => 'ai:', 'print' => 'i:', default => preg_match('/^binding_([ai]*)_([iv])_scpp_llvm_/', $step->name, $m) ? $m[1] . ':' . ($m[2] === 'v' ? '' : 'i') : self::invalid('native operation'),
+			'float_divide' => 'ff:f', 'exception_init' => 'aaiai:', 'exception_copy', 'exception_replace', 'exception_return' => 'aa:',
+			'exception_raise', 'exception_drop', 'exception_default' => 'a:', 'string_equal' => 'aa:b', 'string_init', 'string_assign_bytes' => 'aai:', 'string_drop', 'string_default', 'string_print' => 'a:', 'bytes' => 'ai:', 'print' => 'i:', default => preg_match('/^binding_([aif]*)_([ifv])_scpp_llvm_/', $step->name, $m) ? $m[1] . ':' . ($m[2] === 'v' ? '' : $m[2]) : self::invalid('native operation'),
 		};
 		$kind = static fn(Plan_Value $v): string => match ($v->kind) {
 			Plan_Kind::record => $v->layout instanceof Owner_Layout ? 'o' : 'r',
-			Plan_Kind::address => 'a', Plan_Kind::integer => 'i', Plan_Kind::predicate => 'b',
+			Plan_Kind::address => 'a', Plan_Kind::integer => 'i', Plan_Kind::predicate => 'b', Plan_Kind::floating => 'f',
 		};
 		$actual = implode('', array_map($kind, $step->arguments)) . ':' . ($step->result ? $kind($step->result) : '');
 		if ($actual !== $signature) self::invalid('native signature');

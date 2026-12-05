@@ -11,10 +11,11 @@ final readonly class Abi_Slot
 	public bool $indirect;
 
 	/** Classify the private plain-record ABI independently of memory layout. */
-	public function __construct(public Plain_Layout|Owner_Layout|Native_Layout|null $layout, bool $reference = false, public bool $snapshot = false)
+	public function __construct(public Plain_Layout|Owner_Layout|Native_Layout|null $layout, bool $reference = false, public bool $snapshot = false,
+		public Plan_Kind $scalar = Plan_Kind::integer)
 	{
 		$this->indirect = !$reference && $layout !== null && ($layout instanceof Native_Layout || ($layout instanceof Plain_Layout && $layout->address_only) || $layout->bytes > 16);
-		$this->kind = $reference || $this->indirect ? Plan_Kind::address : ($layout ? Plan_Kind::record : Plan_Kind::integer);
+		$this->kind = $reference || $this->indirect ? Plan_Kind::address : ($layout ? Plan_Kind::record : $scalar);
 		$this->type = $this->indirect ? "ptr byval($layout->type) align 8" : ($reference ? 'ptr' : ($layout?->type ?? $this->kind->value));
 	}
 }
@@ -47,7 +48,7 @@ final readonly class Function_Abi
 	public function check_return(Plan_Value $value): void
 	{
 		$layout = $this->result->layout;
-		if ($value->layout !== $layout || $value->kind !== (($layout instanceof Native_Layout || ($layout instanceof Plain_Layout && $layout->address_only)) ? Plan_Kind::address : ($layout ? Plan_Kind::record : Plan_Kind::integer))) throw new \LogicException('LLVM ABI return mismatch');
+		if ($value->layout !== $layout || $value->kind !== (($layout instanceof Native_Layout || ($layout instanceof Plain_Layout && $layout->address_only)) ? Plan_Kind::address : ($layout ? Plan_Kind::record : $this->result->scalar))) throw new \LogicException('LLVM ABI return mismatch');
 	}
 
 	/** Bind a definition or call to the same formal transport list. @param list<Plan_Value> $values */
@@ -57,7 +58,7 @@ final readonly class Function_Abi
 		if (count($values) !== count($this->parameters)) throw new \LogicException('LLVM ABI arity mismatch');
 		foreach ($values as $i => $value) {
 			$formal = $this->parameters[$i];
-			if ($formal->kind !== $value->kind || $formal->layout !== $value->layout) throw new \LogicException('LLVM ABI argument mismatch');
+			if ($formal->kind !== $value->kind || $formal->layout !== $value->layout || ($formal->kind === Plan_Kind::address && $formal->scalar !== $value->pointee)) throw new \LogicException('LLVM ABI argument mismatch');
 			$args[] = $formal->type . ' ' . $value->name;
 		}
 		return implode(', ', $args);
@@ -95,6 +96,7 @@ final class Llvm_Contracts
 	/** Keep opaque owner identity independent of embedded payload layouts. */
 	public function layout(type_definition $type): Plain_Layout|Owner_Layout|Native_Layout|null
 	{
+		if ($type instanceof type_exception) return $this->layouts[spl_object_id($type)] ??= new Native_Layout('exception', 16);
 		if ($type === type_string::instance()) return $this->layouts[spl_object_id($type)] ??= new String_Layout();
 		if (($prefix = Native_Layout::carrier($type)) !== null) return $this->layouts[spl_object_id($type)] ??= new Native_Layout($prefix, 8);
 		if (Native_Layout::record_map($type) || ($type instanceof application_collection_type && Native_Layout::vector($type) === 'vector_record')) {
@@ -126,7 +128,7 @@ final class Llvm_Contracts
 
 	private function slot(type_definition $type, bool $reference = false): Abi_Slot
 	{
-		return $type === type_int64::instance() && !$reference ? $this->integer : new Abi_Slot($this->layout($type), $reference);
+		return $type === type_int64::instance() && !$reference ? $this->integer : new Abi_Slot($this->layout($type), $reference, scalar: $type === type_float64::instance() ? Plan_Kind::floating : Plan_Kind::integer);
 	}
 
 	/** Resolve the prepared declaration once per module. */
@@ -136,11 +138,11 @@ final class Llvm_Contracts
 		$id = spl_object_id($function);
 		if (isset($this->functions[$id])) return $this->functions[$id];
 		if ($function->is_async || $function->returns_reference || $function->instance !== null
-			|| (!self::word($function->return_type_def()) && !$function->return_type_def() instanceof type_void && !$this->layout($function->return_type_def())) || $function->variadic_slot() !== null) Function_Plan::unsupported($function);
+			|| (!self::word($function->return_type_def()) && $function->return_type_def() !== type_float64::instance() && !$function->return_type_def() instanceof type_void && !$this->layout($function->return_type_def())) || $function->variadic_slot() !== null) Function_Plan::unsupported($function);
 		$modes = '';
 		$parameters = [];
 		foreach ($function->parameters as $parameter) {
-			if ((!self::word($parameter->type_def()) && !$this->layout($parameter->type_def()))
+			if ((!self::word($parameter->type_def()) && $parameter->type_def() !== type_float64::instance() && !$this->layout($parameter->type_def()))
 				|| ($parameter->default_value !== null && !$parameter->default_value instanceof ast_integer_expression)) Function_Plan::unsupported($parameter);
 			$layout = $this->layout($parameter->type_def());
 			$parameters[] = ($layout instanceof Owner_Layout || $layout instanceof Native_Layout || $layout?->members) && $parameter->mode === passing_mode::value

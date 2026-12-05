@@ -78,6 +78,13 @@ final class Llvm_Control
 			$this->plan->steps[] = new Plan_Branch($this->expressions->inspect_carrier($owner, true), $yes, $no);
 			return;
 		}
+		if ($expression->type_def() === type_float64::instance()) {
+			$value = $this->expressions->operand($expression);
+			$test = $this->plan->temporary(Plan_Kind::predicate);
+			$this->plan->steps[] = new Plan_Binary($test, 'une', $value, Float_Constant::operand(0.0));
+			$this->plan->steps[] = new Plan_Branch($test, $yes, $no);
+			return;
+		}
 		if (!$expression instanceof ast_binary_expression || $expression->type_def() === type_int64::instance()) {
 			if ($expression->type_def() !== type_bool::instance() && $expression->type_def() !== type_int64::instance()) Function_Plan::unsupported($expression);
 			$value = $this->expressions->operand($expression);
@@ -112,19 +119,11 @@ final class Llvm_Control
 	{
 		foreach ($statements as $s) {
 			if ($s instanceof ast_throw_statement) {
-				$site = $s->operation->operand;
-				if (!($site instanceof ast_new_expression && $site->type_def() instanceof type_exception)
-					&& !($site instanceof ast_call_expression && $site->runtime_binding() !== null && $site->runtime_binding() === type_registry::exception()?->factory)) Function_Plan::unsupported($site);
-				if (count($site->arguments) !== 1 || $site->arguments[0]->type_def() !== type_string::instance()) Function_Plan::unsupported($site);
-				$message = $this->expressions->operand($site->arguments[0]);
-				$this->plan->life->own($message, $this->plan);
-				$source = $site->source();
-				$file = $source->logical_path ?? $source->path;
-				$name = 'bytes_' . hash('sha256', $file);
-				$this->plan->literals[$name] = $file;
-				$this->plan->life->invoke($this->plan, new Plan_Native('throw_message', [$message,
-					new Plan_Value(Plan_Kind::integer, (string)$source->location($site->byte_start())['line']),
-					new Plan_Value(Plan_Kind::address, '@' . $name), new Plan_Value(Plan_Kind::integer, (string)strlen($file))]));
+				$source = $s->operation->operand;
+				if (!$source->type_def() instanceof type_exception || $s->operation->conversion !== value_conversion::identity) Function_Plan::unsupported($source);
+				$error = $this->expressions->operand($source);
+				$this->plan->life->own($error, $this->plan);
+				$this->plan->life->invoke($this->plan, new Plan_Native('exception_raise', [$error]));
 				$this->plan->steps[] = new Plan_Unreachable();
 				return true;
 			}
@@ -135,7 +134,7 @@ final class Llvm_Control
 				$this->plan->steps[] = new Plan_Return($value);
 				return true;
 			}
-			if ($s::class === ast_local_declaration::class && (Llvm_Contracts::word($s->type_def()) || Native_Layout::managed($s->type_def()) || Native_Layout::collection($s->type_def()) !== null || $s->type_def() instanceof record_handle_definition || $s->type_def() instanceof integer_owner_type || $s->type_def() instanceof record_type_definition)) {
+			if ($s::class === ast_local_declaration::class && ($s->type_def() === type_float64::instance() || Llvm_Contracts::word($s->type_def()) || Native_Layout::managed($s->type_def()) || Native_Layout::collection($s->type_def()) !== null || $s->type_def() instanceof record_handle_definition || $s->type_def() instanceof integer_owner_type || $s->type_def() instanceof record_type_definition)) {
 				// A fresh indirect result already has a unique destination. Bind it as the local.
 				$input = $this->expressions->converted($s->initializer, $s->initialization(), $this->expressions->layout($s->type_def()), true);
 				if ($input->kind === Plan_Kind::address) $this->plan->bind($s, $input);
@@ -196,7 +195,7 @@ final class Llvm_Control
 				$this->increment($slot, $s->operator);
 				$this->plan->life->close($this->plan, $depth);
 			} elseif ($s instanceof ast_property_update && $s->target instanceof ast_field_expression && !$s->target->is_dynamic_key()
-				&& $s->target->type_def() === type_int64::instance()) {
+				&& in_array($s->target->type_def(), [type_int64::instance(), type_float64::instance()], true)) {
 				$depth = count($this->plan->life->live);
 				$this->increment($this->expressions->projection($s->target), $s->operator);
 				$this->plan->life->close($this->plan, $depth);
@@ -268,6 +267,13 @@ final class Llvm_Control
 	/** Read, update and write through the one already-selected integer slot. */
 	private function increment(Plan_Value $slot, update_operator $operator): void
 	{
+		if ($slot->pointee === Plan_Kind::floating) {
+			$value = $this->plan->read($slot);
+			$next = $this->plan->temporary(Plan_Kind::floating);
+			$this->plan->steps[] = new Plan_Binary($next, $operator === update_operator::increment ? 'fadd' : 'fsub', $value, Float_Constant::operand(1.0));
+			$this->plan->steps[] = new Plan_Store($next, $slot);
+			return;
+		}
 		$next = $this->plan->temporary(Plan_Kind::integer);
 		$op = $operator === update_operator::increment ? 'add' : 'sub';
 		$this->plan->steps[] = new Plan_Binary($next, $op, $this->plan->read($slot), new Plan_Value(Plan_Kind::integer, '1'));

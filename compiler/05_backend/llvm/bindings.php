@@ -13,18 +13,18 @@ final class Fresh_Binding
 		$int = type_int64::instance();
 		foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) {
 			if ($type === type_bool::instance() && !$binding->is_reference($i)) continue;
-			if ($type !== $int && !Native_Layout::managed($type)) return false;
+			if ($type !== $int && $type !== type_float64::instance() && !Native_Layout::managed($type)) return false;
 		}
 		$result = $binding->return_type_def();
-		return $result === $int || $result === type_bool::instance() || Native_Layout::managed($result) || $result instanceof type_void;
+		return $result === $int || $result === type_float64::instance() || $result === type_bool::instance() || Native_Layout::managed($result) || $result instanceof type_void;
 	}
 
 	/** Encode the native transport so the plan verifier can check the operands. */
 	public static function name(runtime_function $binding, int $arity): string
 	{
 		$types = Native_Layout::managed($binding->return_type_def()) ? 'a' : '';
-		foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) $types .= Native_Layout::managed($type) || $binding->is_reference($i) ? 'a' : 'i';
-		$result = in_array($binding->return_type_def(), [type_int64::instance(), type_bool::instance()], true) ? 'i' : 'v';
+		foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) $types .= Native_Layout::managed($type) || $binding->is_reference($i) ? 'a' : ($type === type_float64::instance() ? 'f' : 'i');
+		$result = in_array($binding->return_type_def(), [type_int64::instance(), type_bool::instance()], true) ? 'i' : ($binding->return_type_def() === type_float64::instance() ? 'f' : 'v');
 		return 'binding_' . $types . '_' . $result . '_' . Llvm_String_Abi::symbol($binding, $arity);
 	}
 
@@ -57,7 +57,8 @@ final class Fresh_Binding
 		if (Native_Layout::managed($type)) {
 			$value = $expressions->layout($type)->slot($plan);
 			array_unshift($args, $value);
-		} elseif (Llvm_Contracts::word($type)) $value = $result = $plan->temporary(Plan_Kind::integer);
+		} elseif ($type === type_float64::instance()) $value = $result = $plan->temporary(Plan_Kind::floating);
+		elseif (Llvm_Contracts::word($type)) $value = $result = $plan->temporary(Plan_Kind::integer);
 		else $value = new Plan_Value(Plan_Kind::integer, '0');
 		$plan->life->invoke($plan, new Plan_Native(self::name($binding, $arity), $args, $result));
 		$plan->life->close($plan, $depth);

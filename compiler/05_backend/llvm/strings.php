@@ -40,7 +40,7 @@ final class Llvm_Strings
 			array_pop($plan->life->live);
 			return $left;
 		}
-		if ($source instanceof ast_cast_expression && in_array($source->conversion() & ~value_conversion::EXTRACT, [value_conversion::format_int64, value_conversion::format_bool_t, value_conversion::stringable_text], true)) {
+		if ($source instanceof ast_cast_expression && in_array($source->conversion() & ~value_conversion::EXTRACT, [value_conversion::format_float64, value_conversion::format_int64, value_conversion::format_bool_t, value_conversion::stringable_text], true)) {
 			return self::format($plan, $expressions, $source->operand, $source->text_formatter, $layout, (bool)($source->conversion() & value_conversion::EXTRACT));
 		}
 		$value = $layout->slot($plan);

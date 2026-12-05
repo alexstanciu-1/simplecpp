@@ -11,6 +11,15 @@ provider = r"""
 struct Offer { public ?int $price; public ?string $code; public ?bool $open; public hash<string,string> $tags; }
 class Row { public ?int $price; }
 class Ledger { public vector<Row> $rows; }
+struct Balance { public float $rate=2.5; public ?float $paid; }
+function spread(int $whole):float {
+    $value float=(float)$whole; $value++; return -$value+0.5;
+}
+function half(float $amount):float { return $amount / 2.0; }
+function add_fee(float &$amount):void { $amount=$amount+1.25; }
+function settle(Balance $balance):Balance {
+    $balance->paid=half($balance->rate); $rate=$balance->rate; add_fee($rate); $balance->rate=$rate; return $balance;
+}
 function mark(const vector<Row> &$rows): string {
     $out string="";
     foreach ($rows as $item) { $item->price=8; $out .= (string)$item->price; }
@@ -28,6 +37,10 @@ function label(?bool $flag): string {
 function name(string $s): string { return $s; }
 """
 entry = r"""
+$base Balance; $revised=settle($base);
+if ($base->paid !== null || $revised->paid === null || $base->rate !== 2.5 || $revised->rate !== 3.75) { return 7; }
+if (spread(2) !== -2.5) { return 7; }
+echo (string)$revised->paid;
 $ledger=new Ledger(); $row=new Row(); $ledger->rows[]=$row;
 echo mark($ledger->rows),read_price($row->price);
 $o=make_offer(); $b=reset_offer($o);
@@ -39,7 +52,7 @@ return read_price($o->price);
 """
 with tempfile.TemporaryDirectory() as work:
     revisions(Path(work), "php", dict(main=entry, provider=provider), [
-        (None,None,b"888binary-tagcopy1long-allocated-code-A\0BnoF-"),
-        ("provider",provider.replace("open=false","open=true"),b"888binary-tagcopy1long-allocated-code-A\0ByesT-"),
-        (None,None,b"888binary-tagcopy1long-allocated-code-A\0ByesT-"),
+        (None,None,b"1.25888binary-tagcopy1long-allocated-code-A\0BnoF-"),
+        ("provider",provider.replace("open=false","open=true"),b"1.25888binary-tagcopy1long-allocated-code-A\0ByesT-"),
+        (None,None,b"1.25888binary-tagcopy1long-allocated-code-A\0ByesT-"),
     ], rebuilt={1:["provider"],2:[]}, restart_before=(1,))

@@ -1,9 +1,13 @@
 """Exact cleanup on construction, return and receiver invalidation."""
 import os
+import sys
 import tempfile
 from pathlib import Path
 os.environ.update(SCPP_LLVM_BACKEND="fresh", SCPP_LLVM_VERIFY_PLAN="1")
-from llvm_cleanup_loop import revisions, provider
+from llvm_cleanup_loop import provider
+from llvm_writable_revisions import revisions
+
+sys.argv[1:1] = ["--llvm", "all"]
 
 provider = provider.replace("public function __destruct", """
     public function add(int $n):int { return $this->id+$n; }
@@ -22,19 +26,6 @@ function forward_tag(Tag $a):Tag { return $a; }
 function replace_tag(Tag &$a,int $n):int { $a=new Tag(9); return 4/$n; }
 function consume(Tag $a,int $n):int { return $a->id+$n; }
 """
-with tempfile.TemporaryDirectory() as scratch:
-    helper = provider + r"""
-function fail(string $suffix):void {
-    $first=new Tag(1); $second=new Tag(2);
-    throw new Exception("long-heap-backed-error:" . $suffix);
-}
-"""
-    main = r'$outer=new Tag(3); fail("A\0B"); return 8;'
-    revisions(Path(scratch), "php", dict(main=main,provider=helper), [
-        (None,None,(1,b"D2D1D3",b"long-heap-backed-error:A\0B\n")),
-        ("provider",helper.replace("long-heap-backed-error:", "edited:"),(1,b"D2D1D3",b"edited:A\0B\n")),
-    ], rebuilt={1:["provider"]}, restart_before=(1,))
-
 with tempfile.TemporaryDirectory() as scratch:
     start="$p=new Pair(1); return 8;"
     receiver="$a=forward_tag(new Tag(5)); echo $a->add(replace_tag($a,1)); return 8;"

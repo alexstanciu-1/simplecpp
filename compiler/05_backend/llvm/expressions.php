@@ -3,6 +3,9 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../middleware/exception.php';
+require_once __DIR__ . '/floating.php';
+
 /** Evaluate operands and field projections into one function plan. */
 final class Llvm_Expressions implements Ownership_Backend
 {
@@ -45,6 +48,12 @@ final class Llvm_Expressions implements Ownership_Backend
 	public function converted(ast_expression $source, int $conversion, Plain_Layout|Owner_Layout|Native_Layout|null $layout, bool $initialize = false): Plan_Value
 	{
 		if ($conversion === value_conversion::identity) return $this->operand($source, $initialize);
+		if ($conversion === value_conversion::numeric_floating && $source->type_def() === type_int64::instance()) {
+			$value = $this->operand($source);
+			$result = $this->plan->temporary(Plan_Kind::floating);
+			$this->plan->steps[] = new Plan_Unary($result, 'sitofp', $value);
+			return $result;
+		}
 		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && Native_Layout::carrier($source->type_def()) !== null) {
 			return $this->inspect_carrier($source, false);
 		}
@@ -97,7 +106,7 @@ final class Llvm_Expressions implements Ownership_Backend
 		}
 		$type = $source->type_def();
 		$layout = $presence ? null : $this->contracts->layout($type->payload_type);
-		$result = $layout instanceof Native_Layout ? $layout->slot($this->plan) : $this->plan->temporary($presence ? Plan_Kind::predicate : Plan_Kind::integer);
+		$result = $layout instanceof Native_Layout ? $layout->slot($this->plan) : $this->plan->temporary($presence ? Plan_Kind::predicate : ($type->payload_type === type_float64::instance() ? Plan_Kind::floating : Plan_Kind::integer));
 		$name = $slot->layout->prefix . ($matches !== null ? '_matches' : ($presence ? '_present' : '_get'));
 		$args = $layout === null ? [$slot] : [$result, $slot];
 		if ($matches !== null) $args[] = new Plan_Value(Plan_Kind::integer, $matches ? '1' : '0');
@@ -116,7 +125,23 @@ final class Llvm_Expressions implements Ownership_Backend
 	{
 		$type = $expression->type_def();
 		$layout = $type === type_int64::instance() ? null : $this->contracts->layout($type);
-		if (!$type instanceof type_void && $layout === null && !Llvm_Contracts::word($type)) Function_Plan::unsupported($expression);
+		if ($type !== type_float64::instance() && !$type instanceof type_void && $layout === null && !Llvm_Contracts::word($type)) Function_Plan::unsupported($expression);
+		if ($type instanceof type_exception && ($message = Exception_Construction::message($expression)) !== null) {
+			$depth = count($this->plan->life->live);
+			$conversion = $expression instanceof ast_call_expression ? $expression->conversion(0) : value_conversion::identity;
+			$text = $this->converted($message, $conversion, $this->layout(type_string::instance()));
+			$this->plan->life->own($text, $this->plan);
+			$source = $expression->source();
+			$file = $source->logical_path ?? $source->path;
+			$name = 'bytes_' . hash('sha256', $file);
+			$this->plan->literals[$name] = $file;
+			$error = $layout->slot($this->plan);
+			$this->plan->life->invoke($this->plan, new Plan_Native('exception_init', [$error, $text,
+				new Plan_Value(Plan_Kind::integer, (string)$source->location($expression->byte_start())['line']),
+				new Plan_Value(Plan_Kind::address, '@' . $name), new Plan_Value(Plan_Kind::integer, (string)strlen($file))]));
+			$this->plan->life->close($this->plan, $depth);
+			return $error;
+		}
 		if ($expression instanceof ast_index_expression && (Native_Layout::collection($expression->receiver->type_def()) !== null)) {
 			return Llvm_Vectors::read($this->plan, $this, $expression->receiver, $expression->index);
 		}
@@ -185,6 +210,15 @@ final class Llvm_Expressions implements Ownership_Backend
 			$this->plan->steps[] = new Plan_Label("bool$id");
 			return $this->plan->read($slot);
 		}
+		if ($expression instanceof ast_cast_expression && $type === type_float64::instance()) return $this->converted($expression->operand, $expression->conversion(), null);
+		if ($expression instanceof ast_unary_expression && $type === type_float64::instance()) {
+			$value = $this->operand($expression->operand);
+			if ($expression->operator === unary_operator::positive) return $value;
+			if ($expression->operator !== unary_operator::negative) Function_Plan::unsupported($expression);
+			$result = $this->plan->temporary(Plan_Kind::floating);
+			$this->plan->steps[] = new Plan_Unary($result, 'fneg', $value);
+			return $result;
+		}
 		if ($expression instanceof ast_unary_expression && $type === type_int64::instance()) {
 			$value = $this->operand($expression->operand);
 			if ($expression->operator === unary_operator::positive) return $value;
@@ -193,6 +227,7 @@ final class Llvm_Expressions implements Ownership_Backend
 			$this->plan->steps[] = new Plan_Binary($result, $flip ? 'xor' : 'sub', new Plan_Value(Plan_Kind::integer, $flip ? '-1' : '0'), $value);
 			return $result;
 		}
+		if ($expression instanceof ast_float_expression) return Float_Constant::operand($expression->constant());
 		if ($expression instanceof ast_integer_expression) return new Plan_Value(Plan_Kind::integer, (string)$expression->integer());
 		if ($expression instanceof ast_name_expression) return Llvm_Owners::copy($this->plan, $this->plan->address($expression->local_binding()));
 		if ($expression instanceof ast_binary_expression) return $this->binary($expression, Plan_Kind::integer);
@@ -243,14 +278,13 @@ final class Llvm_Expressions implements Ownership_Backend
 		$root = $this->receiver($field->receiver, $pin);
 		$index = array_search($field->field, array_keys($root->layout?->fields ?? []), true);
 		if ($index === false) Function_Plan::unsupported($field);
-		$address = $this->plan->temporary(Plan_Kind::address, $root->layout->members[$index] ?? null);
-		$this->plan->steps[] = new Plan_Field($address, $root, $index);
-		return $address;
+		return Record_Values::field($this->plan, $root, $index);
 	}
 
-	/** Only direct identity-converted integer operations are admitted by this pattern. */
+	/** Select arithmetic and comparisons using the prepared execution type. */
 	public function binary(ast_binary_expression $expression, Plan_Kind $kind): Plan_Value
 	{
+		if ($expression->execution_type() === type_float64::instance()) return Llvm_Floating::binary($this->plan, $this, $expression, $kind);
 		if (!Llvm_Contracts::word($expression->execution_type()) || $expression->left_conversion !== value_conversion::identity
 			|| $expression->right_conversion !== value_conversion::identity
 			|| ($expression instanceof ast_key_comparison && $expression->tests_key())) Function_Plan::unsupported($expression);

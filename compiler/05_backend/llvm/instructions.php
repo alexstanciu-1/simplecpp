@@ -8,6 +8,7 @@ enum Plan_Kind: string
 {
 	case integer = 'i64';
 	case predicate = 'i1';
+	case floating = 'double';
 	case address = 'ptr';
 	case record = 'record';
 }
@@ -15,7 +16,8 @@ enum Plan_Kind: string
 /** Typed operand in one function's plan. */
 final readonly class Plan_Value
 {
-	public function __construct(public Plan_Kind $kind, public string $name, public Plain_Layout|Owner_Layout|Native_Layout|null $layout = null)
+	public function __construct(public Plan_Kind $kind, public string $name, public Plain_Layout|Owner_Layout|Native_Layout|null $layout = null,
+		public Plan_Kind $pointee = Plan_Kind::integer)
 	{
 	}
 }
@@ -27,6 +29,23 @@ abstract readonly class Plan_Step implements \JsonSerializable
 	public function jsonSerialize(): array
 	{
 		return ['instruction' => static::class] + get_object_vars($this);
+	}
+}
+
+/** Preserve the exact binary64 bit pattern, including signed zero and subnormals. */
+final class Float_Constant
+{
+	public static function operand(float $value): Plan_Value
+	{
+		return new Plan_Value(Plan_Kind::floating, '0x' . bin2hex(pack('E', $value)));
+	}
+}
+
+/** A scalar operation with one operand and a typed result. */
+final readonly class Plan_Unary extends Plan_Step
+{
+	public function __construct(public Plan_Value $result, public string $opcode, public Plan_Value $operand)
+	{
 	}
 }
 

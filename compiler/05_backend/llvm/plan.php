@@ -35,7 +35,7 @@ final class Function_Plan
 		foreach ($function?->parameters ?? [] as $i => $parameter) {
 			$formal = $abi->parameters[$i];
 			$ref = $formal->kind === Plan_Kind::address;
-			$input = $this->temporary($formal->kind, $formal->layout);
+			$input = $this->temporary($formal->kind, $formal->layout, $ref ? $formal->scalar : Plan_Kind::integer);
 			$this->inputs[] = $input;
 			if ($ref) $this->locals[spl_object_id($parameter)] = $input;
 			else $this->initialize($parameter, $input);
@@ -67,17 +67,17 @@ final class Function_Plan
 	}
 
 	/** Reuse bounded immutable scalar register spellings without holding layouts or AST nodes. */
-	public function temporary(Plan_Kind $kind, Plain_Layout|Owner_Layout|Native_Layout|null $layout = null): Plan_Value
+	public function temporary(Plan_Kind $kind, Plain_Layout|Owner_Layout|Native_Layout|null $layout = null, Plan_Kind $pointee = Plan_Kind::integer): Plan_Value
 	{
 		static $scalars = [];
 		$id = $this->next++;
-		if ($layout === null && $id < 128) return $scalars[$kind->value][$id] ??= new Plan_Value($kind, '%v' . $id);
-		return new Plan_Value($kind, '%v' . $id, $layout);
+		if ($layout === null && $pointee === Plan_Kind::integer && $id < 128) return $scalars[$kind->value][$id] ??= new Plan_Value($kind, '%v' . $id);
+		return new Plan_Value($kind, '%v' . $id, $layout, $pointee);
 	}
 
 	public function initialize(ast_local_binding $binding, Plan_Value $input): void
 	{
-		$address = $this->temporary(Plan_Kind::address, $input->layout);
+		$address = $this->temporary(Plan_Kind::address, $input->layout, $input->kind === Plan_Kind::floating ? $input->kind : Plan_Kind::integer);
 		$this->slots[] = $address;
 		$this->locals[spl_object_id($binding)] = $address;
 		$this->steps[] = new Plan_Store($input, $address);
@@ -92,7 +92,7 @@ final class Function_Plan
 
 	public function read(Plan_Value $address): Plan_Value
 	{
-		$value = $this->temporary($address->layout ? Plan_Kind::record : Plan_Kind::integer, $address->layout);
+		$value = $this->temporary($address->layout ? Plan_Kind::record : $address->pointee, $address->layout);
 		$this->steps[] = new Plan_Load($value, $address);
 		return $value;
 	}

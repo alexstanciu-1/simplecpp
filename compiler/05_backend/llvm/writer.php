@@ -64,7 +64,7 @@ final class Llvm_Writer
 			$this->imports[$name] = "@$name = private constant [" . strlen($bytes) . " x i8] c\"$escaped\"\n";
 		}
 		$text = "define {$linkage}$abi->returns @$abi->name($params)$personality {\nentry:\n";
-		foreach ($plan->slots as $slot) $text .= "  $slot->name = alloca " . ($slot->layout?->type ?? 'i64') . ", align 8\n";
+		foreach ($plan->slots as $slot) $text .= "  $slot->name = alloca " . ($slot->layout?->type ?? $slot->pointee->value) . ", align 8\n";
 		$pads = [];
 		foreach ($plan->steps as $i => $s) {
 			if ($s instanceof Plan_Return) $abi->check_return($s->value);
@@ -82,10 +82,12 @@ final class Llvm_Writer
 				Plan_Jump::class => "  br label %$s->target\n",
 				Plan_Branch::class => "  br i1 {$s->condition->name}, label %$s->yes, label %$s->no\n",
 				Plan_Field::class => "  {$s->result->name} = getelementptr {$s->record->layout->type}, ptr {$s->record->name}, i32 0, i32 $s->index\n",
-				Plan_Load::class => "  {$s->result->name} = load " . ($s->result->layout?->type ?? 'i64') . ", ptr {$s->address->name}, align 8\n",
-				Plan_Store::class => '  store ' . ($s->value->layout?->type ?? 'i64') . " {$s->value->name}, ptr {$s->address->name}, align 8\n",
-				Plan_Binary::class => "  {$s->result->name} = " . ($s->result->kind === Plan_Kind::predicate ? 'icmp ' : '')
-					. "$s->opcode i64 {$s->left->name}, {$s->right->name}\n",
+				Plan_Load::class => "  {$s->result->name} = load " . ($s->result->layout?->type ?? $s->result->kind->value) . ", ptr {$s->address->name}, align 8\n",
+				Plan_Store::class => '  store ' . ($s->value->layout?->type ?? $s->value->kind->value) . " {$s->value->name}, ptr {$s->address->name}, align 8\n",
+				Plan_Unary::class => "  {$s->result->name} = $s->opcode {$s->operand->kind->value} {$s->operand->name}"
+					. ($s->opcode === 'sitofp' ? " to double\n" : "\n"),
+				Plan_Binary::class => "  {$s->result->name} = " . ($s->result->kind === Plan_Kind::predicate ? ($s->left->kind === Plan_Kind::floating ? 'fcmp ' : 'icmp ') : '')
+					. "$s->opcode {$s->left->kind->value} {$s->left->name}, {$s->right->name}\n",
 				Plan_Call::class => $this->call($s, $edge),
 				Plan_Unreachable::class => "  unreachable\n",
 				Plan_Native::class => $this->native($s, $edge),

@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../middleware/ownership.php';
 require_once __DIR__ . '/../middleware/conditional.php';
+require_once __DIR__ . '/../middleware/exception.php';
 require_once __DIR__ . '/../middleware/switch.php';
 require_once __DIR__ . '/../middleware/iteration.php';
 require_once __DIR__ . '/../cpp_via_middleware/iteration.php';
@@ -3037,7 +3038,8 @@ CPP;
 				}
 			}
 			if ($shared && $type instanceof type_exception) {
-				$message = $this->value($value->arguments[0], $global_references, $declarations, $required_headers);
+				$argument = Cpp_Ownership::enabled() ? Exception_Construction::message($value) : $value->arguments[0];
+				$message = $this->value($argument, $global_references, $declarations, $required_headers);
 				return $type->factory->symbol . '(' . $message . ', ' . self::exception_origin($value) . ')';
 			}
 			if ($shared) $declarations[$type->name] = $type;
@@ -3599,7 +3601,7 @@ CPP;
 					$symbol = $foreign || $this->qualified_adapters || in_array($short, explode('::', $this->root), true) ? '::' . $symbol : $short;
 				}
 				if ($function->type_qualified && $function === type_registry::exception()?->factory) {
-					$argument = $value->arguments[0];
+					$argument = Cpp_Ownership::enabled() ? Exception_Construction::message($value) : $value->arguments[0];
 					$message = $this->value($argument, $global_references, $declarations, $required_headers);
 					$type = $function->parameters[0];
 					$conversion = $value->conversion(0);

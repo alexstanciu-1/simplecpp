@@ -8,7 +8,7 @@ final class Record_Values
 {
 	public static function field(Function_Plan $plan, Plan_Value $root, int $index): Plan_Value
 	{
-		$slot = $plan->temporary(Plan_Kind::address, $root->layout->members[$index] ?? null);
+		$slot = $plan->temporary(Plan_Kind::address, $root->layout->members[$index] ?? null, isset($root->layout->floating[$index]) ? Plan_Kind::floating : Plan_Kind::integer);
 		$plan->steps[] = new Plan_Field($slot, $root, $index);
 		return $slot;
 	}
@@ -22,7 +22,7 @@ final class Record_Values
 			elseif ($field->layout instanceof Record_Collection) Llvm_Vectors::initialize($plan, $field);
 			elseif ($field->layout instanceof Native_Layout) $plan->steps[] = new Plan_Native($field->layout->prefix . '_default', [$field]);
 			elseif ($field->layout instanceof Owner_Layout) $plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::record, 'null', $field->layout), $field);
-			else $plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::integer, (string)$initial), $field);
+			else $plan->steps[] = new Plan_Store(is_float($initial) ? Float_Constant::operand($initial) : new Plan_Value(Plan_Kind::integer, (string)$initial), $field);
 		}
 	}
 

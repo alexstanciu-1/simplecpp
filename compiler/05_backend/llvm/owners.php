@@ -28,7 +28,7 @@ final class Llvm_Owners
 			$plan->life->own($value, $plan);
 			return $value;
 		}
-		$slot = $plan->temporary(Plan_Kind::address, $value->layout);
+		$slot = $plan->temporary(Plan_Kind::address, $value->layout, $value->kind === Plan_Kind::floating ? $value->kind : Plan_Kind::integer);
 		$plan->slots[] = $slot;
 		$plan->steps[] = new Plan_Store($value, $slot);
 		$plan->life->own($slot, $plan);

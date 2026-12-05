@@ -70,9 +70,19 @@ Cell* fresh_lock(Cell* c) noexcept {
 }
 bool fresh_present(Cell* c) noexcept { return c && c->count; }
 static_assert(sizeof(scpp::string) == 24 && alignof(scpp::string) <= 8);
-[[noreturn]] void fresh_throw_message(const scpp::string* message, int64_t line, const char* file, int64_t size) {
-    scpp::throw_exception(scpp::exception(*message, line, scpp::string(file, size)));
+static_assert(sizeof(scpp::exception) == 16 && alignof(scpp::exception) == 8);
+void fresh_exception_default(void* dst) noexcept { new (dst) scpp::exception(); }
+void fresh_exception_init(void* dst, const scpp::string* message, int64_t line, const char* file, int64_t size) {
+    new (dst) scpp::exception(*message, line, scpp::string(file, size));
 }
+void fresh_exception_copy(void* dst, const scpp::exception* src) noexcept { new (dst) scpp::exception(*src); }
+void fresh_exception_return(void* dst, scpp::exception* src) noexcept {
+    new (dst) scpp::exception(static_cast<scpp::exception&&>(*src));
+    src->~exception();
+}
+void fresh_exception_replace(scpp::exception* dst, scpp::exception* src) noexcept { *dst = static_cast<scpp::exception&&>(*src); }
+void fresh_exception_drop(scpp::exception* src) noexcept { src->~exception(); }
+[[noreturn]] void fresh_exception_raise(const scpp::exception* src) { scpp::throw_exception(*src); }
 void fresh_string_default(void* dest) noexcept { new (dest) scpp::string(); }
 void fresh_string_init(void* dest, const char* text, int64_t n) { new (dest) scpp::string(text, n); }
 void fresh_string_assign_bytes(scpp::string* dest, const char* text, int64_t n) { *dest = scpp::string(text, n); }
@@ -93,5 +103,6 @@ void fresh_bytes(const char* p, int64_t length) { std::cout.write(p, length); }
 int64_t fresh_remainder(int64_t a, int64_t b) { return scpp::int64_remainder(a,b); }
 int64_t fresh_shift_left(int64_t a, int64_t b) { return scpp::int64_shift_left(a,b); }
 int64_t fresh_shift_right(int64_t a, int64_t b) { return scpp::int64_shift_right(a,b); }
+double fresh_float_divide(double a, double b) { return scpp::float64_divide(a,b); }
 int64_t fresh_divide(int64_t a, int64_t b) { return scpp::int64_divide(a,b); }
 }
