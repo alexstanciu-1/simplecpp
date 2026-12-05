@@ -26,9 +26,18 @@ final class Cpp_Ownership implements Ownership_Backend
 		return 'selected_payload';
 	}
 
-	public function invoke_selected(ast_function_declaration $method, mixed $receiver, mixed $argument): string
+	public function capture_argument(ast_expression $argument, int $slot, bool $reference): string
 	{
-		return "([&]() { {$this->body}return {$this->name}($receiver, $argument); }())";
+		$name = 'selected_argument_' . $slot;
+		$this->body .= ($reference ? 'auto& ' : 'const auto ') . $name . ' = ' . $this->read_operand($argument) . '; ';
+		return $name;
+	}
+
+	/** @param list<mixed> $arguments */
+	public function invoke_selected(ast_function_declaration $method, mixed $receiver, array $arguments): string
+	{
+		$args = implode(', ', [$receiver, ...$arguments]);
+		return "([&]() { {$this->body}return {$this->name}($args); }())";
 	}
 
 	public function store_and_return(ast_field_expression $target, mixed $value): void

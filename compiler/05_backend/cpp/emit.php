@@ -4,6 +4,9 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/../middleware/ownership.php';
+require_once __DIR__ . '/../middleware/conditional.php';
+require_once __DIR__ . '/../middleware/switch.php';
+require_once __DIR__ . '/../cpp_via_middleware/conditional.php';
 require_once __DIR__ . '/../cpp_via_middleware/ownership.php';
 
 /** Spells the already-selected entry exit conversion through the public runtime boundary. */
@@ -24,6 +27,8 @@ final class Cpp_Exit
  */
 final class Cpp_Emitter
 {
+	use Cpp_Conditional;
+
 	use Cpp_Record_Decoder;
 	use Cpp_Record_Encoder;
 	use Cpp_Generator;
@@ -1508,6 +1513,9 @@ CPP;
 			elseif ($statement instanceof ast_switch_statement) {
 				array_push($lines, ...$this->switch_lines($statement, $function, $declarations, $global_references, $required_headers));
 			}
+			elseif ($statement instanceof ast_if_statement && Cpp_Ownership::enabled()) {
+				$this->middleware_conditional($statement, $lines, $declarations, $global_references, $required_headers, $function, $resume);
+			}
 			elseif ($statement instanceof ast_if_statement) {
 				$nested_else_blocks = 0;
 				foreach ($statement->arms as $index => $arm) {
@@ -1929,7 +1937,10 @@ CPP;
 		$head = count($lines);
 		$lines[] = "\tswitch (" . $subject . ') {';
 		$has_default = false;
-		foreach ($syntax->arms as $i => $arm) {
+		if (Cpp_Ownership::enabled()) {
+			$has_default = $this->middleware_switch($syntax, $function, $lines, $labels !== $type || $dispatch === constant_dispatch::byte_equality,
+				$dispatch, $globals, $declarations, $headers);
+		} else foreach ($syntax->arms as $i => $arm) {
 			if ($arm->condition === null) {
 				$has_default = true;
 				$label = 'default';
@@ -3946,8 +3957,8 @@ CPP;
 		$steps = [];
 		$arguments = [];
 		if ($function instanceof ast_function_declaration && $value instanceof ast_call_expression
-			&& $function->has_receiver() && !$function->is_constructor() && Cpp_Ownership::enabled()) {
-			if ($selected_receiver !== null || !Ownership_Walk::supports_receiver($value, $function)) throw new \RuntimeException('Unsupported middleware receiver call');
+			&& $function->has_receiver() && !$function->is_constructor() && Cpp_Ownership::enabled()
+			&& $selected_receiver === null && Ownership_Walk::supports_receiver($value, $function)) {
 			$backend = new Cpp_Ownership(function(ast_expression $node) use (&$global_references, &$declarations, &$required_headers): string {
 				return $this->value($node, $global_references, $declarations, $required_headers);
 			}, $name);
@@ -3965,7 +3976,7 @@ CPP;
 			$pack = $callback ? $last : $last->type_def();
 		}
 		if (isset($value->named)) {
-			$parameters = $value->named->evaluation_parameters($parameters);
+			$parameters = Cpp_Ownership::enabled() ? iterator_to_array(Call_Arguments::evaluation($value, $parameters)) : $value->named->evaluation_parameters($parameters);
 		}
 		$before = $this->suspensions;
 		$suspending = $value instanceof ast_data_construction ? $value->parent->suspends : ($value instanceof ast_call_expression && $value->suspending_operands);
@@ -4002,6 +4013,22 @@ CPP;
 			}
 			if ($function->parameters === []) return $name . '(' . $receiver . ')';
 			$arguments[] = $receiver;
+		} elseif ($method && Cpp_Ownership::enabled()) {
+			$lifetime = Receiver_Lifetime::for_call($value, $selected_receiver !== null);
+			$inline_storage = $lifetime === Receiver_Lifetime::current_instance;
+			$place = match ($lifetime) {
+				Receiver_Lifetime::selected => $selected_receiver,
+				Receiver_Lifetime::current_instance => 'scpp_self',
+				default => $this->retained_place($value->receiver, $global_references, $declarations, $required_headers,
+					$steps, $inline_storage, 'receiver_owner' . $suffix, full_expression: $lifetime === Receiver_Lifetime::full_expression),
+			};
+			if (!$inline_storage && $lifetime !== Receiver_Lifetime::selected && $lifetime !== Receiver_Lifetime::full_expression) {
+				$steps[] = 'auto&& receiver_payload' . $suffix . ' = ' . $place . ';';
+				$place = 'receiver_payload' . $suffix;
+			}
+			if ($function->has_virtual_dispatch() || $value->interface_dispatch) $name = '(' . $place . ').'
+				. ($value->ancestor_dispatch ? $function->parent->definition->cpp_type() . '::' : '') . self::virtual_name($function);
+			else $arguments[] = $place;
 		} elseif ($method) {
 			$inline_storage = $value->ancestor_dispatch;
 			$direct_borrow = $value->receiver?->member_borrow !== null && !$value->has_nonliteral_arguments();
@@ -4111,7 +4138,7 @@ CPP;
 		}
 		if ($variadic === null && $argument_steps === [] && ($direct || ($steps === [] && !$method && $value instanceof ast_call_expression && (!($function instanceof ast_function_declaration) || !$function->is_constructor())
 			&& !$has_reference && count($order_sensitive) <= 1))) {
-			if (isset($value->named)) $direct_arguments = $value->named->parameter_order($direct_arguments);
+			if (isset($value->named)) $direct_arguments = Cpp_Ownership::enabled() ? Call_Arguments::ordered($value, $direct_arguments) : $value->named->parameter_order($direct_arguments);
 			return $name . '(' . implode(', ', $arguments ? [...$arguments, ...$direct_arguments] : $direct_arguments) . ')';
 		}
 		// Literal peers cannot observe effects. The last remaining scalar can run in the call
@@ -4131,7 +4158,7 @@ CPP;
 			$direct_arguments[$index] = $type->cpp_trivial_value() ? $temporary
 				: 'static_cast<' . $type->cpp_type() . '&&>(' . $temporary . ')';
 		}
-		if (isset($value->named)) $direct_arguments = $value->named->parameter_order($direct_arguments);
+		if (isset($value->named)) $direct_arguments = Cpp_Ownership::enabled() ? Call_Arguments::ordered($value, $direct_arguments) : $value->named->parameter_order($direct_arguments);
 		array_push($arguments, ...$direct_arguments);
 		if ($variadic !== null) {
 			$name_pack = $this->variadic_pack($value, $variadic, $pack, $global_references, $declarations, $required_headers, $steps);

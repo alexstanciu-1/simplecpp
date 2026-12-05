@@ -3,13 +3,38 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/arguments.php';
+
 /** Values belong to the backend. A selection lives through invoke, including unwinding. */
 interface Ownership_Backend
 {
 	public function read_operand(ast_expression $source): mixed;
 	public function capture_owner(ast_name_expression $source): mixed;
-	public function invoke_selected(ast_function_declaration $method, mixed $receiver, mixed $argument): mixed;
+	public function capture_argument(ast_expression $argument, int $slot, bool $reference): mixed;
+	/** @param list<mixed> $arguments */
+	public function invoke_selected(ast_function_declaration $method, mixed $receiver, array $arguments): mixed;
 	public function store_and_return(ast_field_expression $target, mixed $value): void;
+}
+
+/** Prepared receiver lifetime from selection through argument evaluation. */
+enum Receiver_Lifetime
+{
+	case selected;
+	case current_instance;
+	case inline_place;
+	case full_expression;
+	case saved_owner;
+
+	/** Select a receiver lifetime before evaluating written operands. */
+	public static function for_call(ast_call_expression $call, bool $selected = false): self
+	{
+		if ($selected) return self::selected;
+		if ($call->ancestor_dispatch) return self::current_instance;
+		$source = $call->receiver;
+		if ($source->member_borrow !== null && !$call->has_nonliteral_arguments()) return self::full_expression;
+		if ($source instanceof ast_this_expression || ($source instanceof ast_name_expression && $source->type_def() instanceof record_type_definition)) return self::inline_place;
+		return self::saved_owner;
+	}
 }
 
 /** Streaming operations on prepared nodes. No code, layouts or instruction lists live here. */
@@ -41,22 +66,32 @@ final class Ownership_Walk
 		$backend->store_and_return($write->target, $backend->read_operand($write->value));
 	}
 
-	/** The first direct-call slice uses one identity-converted scalar argument. */
+	/** Admit checked named receivers and identity-converted integer operands. */
 	public static function supports_receiver(ast_call_expression $call, ast_function_declaration $method): bool
 	{
-		return $call->receiver instanceof ast_name_expression && $call->receiver->type_def() instanceof shared_record_type_definition
-			&& $call->receiver->member_borrow === null && !$call->ancestor_dispatch && !$call->interface_dispatch
-			&& !$method->has_virtual_dispatch() && !$method->returns_reference && !$method->is_async && !$call->suspending_operands
-			&& $method->return_type_def() === type_int64::instance() && count($method->parameters) === 1
-			&& $method->parameters[0]->mode === passing_mode::value && $method->parameters[0]->type_def() === type_int64::instance()
-			&& count($call->arguments) === 1 && !$call->unpacked && $call->conversion(0) === value_conversion::identity;
+		if (!$call->receiver instanceof ast_name_expression || !$call->receiver->type_def() instanceof shared_record_type_definition
+			|| $call->receiver->member_borrow !== null || $call->ancestor_dispatch || $call->interface_dispatch
+			|| $method->has_virtual_dispatch() || $method->returns_reference || $method->is_async || $call->suspending_operands
+			|| $method->return_type_def() !== type_int64::instance() || $call->unpacked
+			|| $method->variadic_slot() !== null) return false;
+		foreach (Call_Arguments::evaluation($call, $method->parameters) as $i => $parameter) {
+			$argument = $call->arguments[$i] ?? $parameter->default_value;
+			$conversion = isset($call->arguments[$i]) ? $call->conversion($i) : $parameter->default_conversion();
+			if ($parameter->type_def() !== type_int64::instance() || $conversion !== value_conversion::identity
+				|| ($parameter->mode !== passing_mode::value && (!$argument instanceof ast_name_expression || $parameter->mode !== passing_mode::reference))) return false;
+		}
+		return true;
 	}
 
 	/** Keep the selected allocation live before the argument is evaluated. */
 	public static function selected(ast_call_expression $call, ast_function_declaration $method, Ownership_Backend $backend): mixed
 	{
 		$receiver = $backend->capture_owner($call->receiver);
-		$argument = $backend->read_operand($call->arguments[0]);
-		return $backend->invoke_selected($method, $receiver, $argument);
+		$arguments = [];
+		foreach (Call_Arguments::evaluation($call, $method->parameters) as $i => $parameter) {
+			$argument = $call->arguments[$i] ?? $parameter->default_value;
+			$arguments[] = $backend->capture_argument($argument, $i, $parameter->mode === passing_mode::reference);
+		}
+		return $backend->invoke_selected($method, $receiver, Call_Arguments::ordered($call, $arguments));
 	}
 }

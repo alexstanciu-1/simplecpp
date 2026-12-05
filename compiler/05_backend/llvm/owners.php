@@ -21,8 +21,13 @@ final readonly class Owner_Layout
 /** Each owner operand transfers one responsibility to its consumer. */
 final class Llvm_Owners
 {
+	/** Give the cleanup scope ownership of a captured value. */
 	public static function stage(Function_Plan $plan, Plan_Value $value): Plan_Value
 	{
+		if ($value->kind === Plan_Kind::address) {
+			$plan->life->own($value, $plan);
+			return $value;
+		}
 		$slot = $plan->temporary(Plan_Kind::address, $value->layout);
 		$plan->slots[] = $slot;
 		$plan->steps[] = new Plan_Store($value, $slot);
@@ -33,6 +38,16 @@ final class Llvm_Owners
 	/** Snapshot before any later operand can replace the original slot. */
 	public static function copy(Function_Plan $plan, Plan_Value $slot): Plan_Value
 	{
+		if ($slot->layout instanceof String_Layout) {
+			$dest = Llvm_Strings::slot($plan, $slot->layout);
+			$plan->life->invoke($plan, new Plan_Native('string_copy', [$dest, $slot]));
+			return $dest;
+		}
+		if ($slot->layout instanceof Plain_Layout && $slot->layout->address_only) {
+			$dest = Record_Values::slot($plan, $slot->layout);
+			Record_Values::transfer($plan, $dest, $slot, false);
+			return $dest;
+		}
 		$value = $plan->read($slot);
 		if ($slot->layout instanceof Owner_Layout) {
 			if ($slot->layout->family === 'unique') throw new \RuntimeException('Fresh LLVM requires a unique move');
@@ -51,6 +66,19 @@ final class Llvm_Owners
 	public static function replace(Function_Plan $plan, Plan_Value $slot, Plan_Value $value): void
 	{
 		$depth = count($plan->life->live);
+		if ($slot->layout instanceof String_Layout) {
+			$plan->steps[] = new Plan_Native('string_replace', [$slot, $value]);
+			$plan->steps[] = new Plan_Native('string_drop', [$value]);
+			return;
+		}
+		if ($slot->layout instanceof Plain_Layout && $slot->layout->address_only) {
+			$old = Record_Values::slot($plan, $slot->layout);
+			Record_Values::transfer($plan, $old, $slot, true);
+			Record_Values::transfer($plan, $slot, $value, true);
+			$plan->life->own($old, $plan);
+			$plan->life->close($plan, $depth);
+			return;
+		}
 		if ($slot->layout instanceof Owner_Layout || $slot->layout?->members) self::stage($plan, $plan->read($slot));
 		$plan->steps[] = new Plan_Store($value, $slot);
 		$plan->life->close($plan, $depth);
@@ -68,10 +96,10 @@ final class Llvm_Owners
 		$payload = $type->payload;
 		$layout = $contracts->layout($payload);
 		$ctor = $payload->constructor();
-		if ($site->unpacked || count($site->arguments) !== count($ctor?->parameters ?? [])) Function_Plan::unsupported($site);
+		if ($site->unpacked || ($ctor === null && $site->arguments)) Function_Plan::unsupported($site);
 		$depth = count($plan->life->live);
 		$abi = $ctor ? $contracts->signature($ctor) : null;
-		$arguments = $abi ? Llvm_Calls::arguments($plan, $expressions, $abi, $site) : [];
+		$arguments = $abi ? Llvm_Calls::arguments($plan, $expressions, $abi, $site, $ctor) : [];
 		$callback = self::callback($payload->declaration, $layout);
 		$value = $plan->temporary(Plan_Kind::record, $contracts->layout($type));
 		$args = [new Plan_Value(Plan_Kind::integer, (string)$layout->bytes),
@@ -80,7 +108,8 @@ final class Llvm_Owners
 		$plan->life->invoke($plan, new Plan_Native(!$callback && !$ctor ? 'trivial_alloc' : 'alloc', $args, $value));
 		$root = $plan->temporary(Plan_Kind::address, $layout);
 		$plan->steps[] = new Plan_Native('payload', [$value], $root);
-		$plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::record, $layout->defaults(), $layout), $root);
+		if ($layout->address_only) Record_Values::initialize($plan, $root);
+		else $plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::record, $layout->defaults(), $layout), $root);
 		if ($ctor !== null) {
 			self::stage($plan, $value);
 			$arguments[] = $root;

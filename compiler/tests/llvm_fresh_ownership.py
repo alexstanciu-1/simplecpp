@@ -57,3 +57,15 @@ return 8;
         (None,None,b"834D4"),
         ("main",entry.replace("return 8;","echo $u->get(); return 8;"),(1,b"834D4",b"ownership_empty_access\n")),
         ("main",entry.replace("return 8;","echo $gone->id; return 8;"),(1,b"834D4",b"ownership_empty_access\n"))])
+
+with tempfile.TemporaryDirectory() as scratch:
+    helper="""class Tag { public int $n=5;
+        public function mix(int $first,int &$second,int $third=3):int {
+            $second++; return $first*100+$second*10+$third;
+        }
+    }
+    function check(int $n):int { echo "C"; return $n; }
+    """
+    main="$a=new Tag(); $n int=4; echo $a->mix(second:$n,first:check($n)); return 8;"
+    revisions(Path(scratch),"php",dict(main=main,provider=helper),[(None,None,b"C453"),
+              ("provider",helper.replace("third=3","third=7"),b"C457")],restart_before=(1,))

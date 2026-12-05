@@ -11,7 +11,7 @@ final readonly class Abi_Slot
 	public bool $indirect;
 
 	/** Classify the private plain-record ABI independently of memory layout. */
-	public function __construct(public Plain_Layout|Owner_Layout|null $layout, bool $reference = false, public bool $snapshot = false)
+	public function __construct(public Plain_Layout|Owner_Layout|String_Layout|null $layout, bool $reference = false, public bool $snapshot = false)
 	{
 		$this->indirect = !$reference && $layout !== null && $layout->bytes > 16;
 		$this->kind = $reference || $this->indirect ? Plan_Kind::address : ($layout ? Plan_Kind::record : Plan_Kind::integer);
@@ -47,7 +47,7 @@ final readonly class Function_Abi
 	public function check_return(Plan_Value $value): void
 	{
 		$layout = $this->result->layout;
-		if ($value->layout !== $layout || $value->kind !== ($layout ? Plan_Kind::record : Plan_Kind::integer)) throw new \LogicException('LLVM ABI return mismatch');
+		if ($value->layout !== $layout || $value->kind !== (($layout instanceof String_Layout || ($layout instanceof Plain_Layout && $layout->address_only)) ? Plan_Kind::address : ($layout ? Plan_Kind::record : Plan_Kind::integer))) throw new \LogicException('LLVM ABI return mismatch');
 	}
 
 	/** Bind a definition or call to the same formal transport list. @param list<Plan_Value> $values */
@@ -83,9 +83,15 @@ final class Llvm_Contracts
 	}
 
 	/** METHODS */
-	/** Keep opaque owner identity independent of embedded payload layouts. */
-	public function layout(type_definition $type): Plain_Layout|Owner_Layout|null
+	public function case_value(ast_expression $expression): int
 	{
+		return $this->inputs->value($expression);
+	}
+
+	/** Keep opaque owner identity independent of embedded payload layouts. */
+	public function layout(type_definition $type): Plain_Layout|Owner_Layout|String_Layout|null
+	{
+		if ($type === type_string::instance()) return $this->layouts[spl_object_id($type)] ??= new String_Layout();
 		if ($type instanceof integer_owner_type && $type->payload === type_int64::instance()) {
 			return $this->owners[$type->name] ??= new Owner_Layout($type->family);
 		}
@@ -109,19 +115,27 @@ final class Llvm_Contracts
 		$id = spl_object_id($function);
 		if (isset($this->functions[$id])) return $this->functions[$id];
 		if ($function->is_async || $function->returns_reference || $function->instance !== null
-			|| ($function->return_type_def() !== type_int64::instance() && !$function->return_type_def() instanceof type_void && !$this->layout($function->return_type_def())) || $function->variadic_slot() !== null) Function_Plan::unsupported($function);
+			|| (!self::word($function->return_type_def()) && !$function->return_type_def() instanceof type_void && !$this->layout($function->return_type_def())) || $function->variadic_slot() !== null) Function_Plan::unsupported($function);
 		$modes = '';
 		$parameters = [];
 		foreach ($function->parameters as $parameter) {
-			if (($parameter->type_def() !== type_int64::instance() && !$this->layout($parameter->type_def())) || $parameter->mode === passing_mode::readonly_reference
-				|| $parameter->default_value !== null) Function_Plan::unsupported($parameter);
+			if ((!self::word($parameter->type_def()) && !$this->layout($parameter->type_def())) || $parameter->mode === passing_mode::readonly_reference
+				|| ($parameter->default_value !== null && !$parameter->default_value instanceof ast_integer_expression)) Function_Plan::unsupported($parameter);
 			$layout = $this->layout($parameter->type_def());
-			$parameters[] = ($layout instanceof Owner_Layout || $layout?->members) && $parameter->mode === passing_mode::value
+			$parameters[] = ($layout instanceof Owner_Layout || $layout instanceof String_Layout || $layout?->members) && $parameter->mode === passing_mode::value
 				? new Abi_Slot($layout, true, true) : $this->slot($parameter->type_def(), $parameter->mode === passing_mode::reference);
 			$modes .= $parameter->mode === passing_mode::value ? 'v' : 'r';
 		}
 		if ($function->has_receiver()) $parameters[] = new Abi_Slot($this->layout($function->parent->definition), true);
 		$name = 'scalar_' . bin2hex($function->symbol_key()) . '_' . $modes;
 		return $this->functions[$id] = new Function_Abi($name, $this->slot($function->return_type_def()), $parameters);
+	}
+
+	/** STATIC METHODS */
+	/** Word transport shared by machine integers, booleans and integer-backed enum values. */
+	public static function word(type_definition $type): bool
+	{
+		return $type === type_int64::instance() || $type === type_bool::instance()
+			|| ($type instanceof enum_type_definition && $type->backing() === type_int64::instance());
 	}
 }

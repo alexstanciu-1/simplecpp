@@ -20,10 +20,16 @@ final class Llvm_Expressions implements Ownership_Backend
 		return $this->receiver($source, true);
 	}
 
-	public function invoke_selected(ast_function_declaration $method, mixed $receiver, mixed $argument): Plan_Value
+	public function capture_argument(ast_expression $argument, int $slot, bool $reference): Plan_Value
+	{
+		return $reference ? $this->plan->address($argument->local_binding()) : $this->operand($argument);
+	}
+
+	/** @param list<mixed> $arguments */
+	public function invoke_selected(ast_function_declaration $method, mixed $receiver, array $arguments): Plan_Value
 	{
 		$value = $this->plan->temporary(Plan_Kind::integer);
-		$this->plan->life->invoke($this->plan, new Plan_Call($value, $this->contracts->signature($method), [$argument, $receiver]));
+		$this->plan->life->invoke($this->plan, new Plan_Call($value, $this->contracts->signature($method), [...$arguments, $receiver]));
 		return $value;
 	}
 
@@ -36,7 +42,7 @@ final class Llvm_Expressions implements Ownership_Backend
 	}
 
 	/** Honor prepared empty and required-owner conversions at every transport boundary. */
-	public function converted(ast_expression $source, int $conversion, Plain_Layout|Owner_Layout|null $layout, bool $initialize = false): Plan_Value
+	public function converted(ast_expression $source, int $conversion, Plain_Layout|Owner_Layout|String_Layout|null $layout, bool $initialize = false): Plan_Value
 	{
 		if ($conversion === value_conversion::identity) return $this->operand($source, $initialize);
 		if (!$layout instanceof Owner_Layout) Function_Plan::unsupported($source);
@@ -47,7 +53,7 @@ final class Llvm_Expressions implements Ownership_Backend
 		return $value;
 	}
 
-	public function layout(type_definition $type): Plain_Layout|Owner_Layout|null
+	public function layout(type_definition $type): Plain_Layout|Owner_Layout|String_Layout|null
 	{
 		return $this->contracts->layout($type);
 	}
@@ -57,9 +63,13 @@ final class Llvm_Expressions implements Ownership_Backend
 	{
 		$type = $expression->type_def();
 		$layout = $type === type_int64::instance() ? null : $this->contracts->layout($type);
-		if (!$type instanceof type_void && $layout === null && $type !== type_int64::instance()) Function_Plan::unsupported($expression);
+		if (!$type instanceof type_void && $layout === null && !Llvm_Contracts::word($type)) Function_Plan::unsupported($expression);
+		if ($layout instanceof String_Layout && !$expression instanceof ast_call_expression) return Llvm_Strings::make($this->plan, $this, $expression, $layout);
 		if ($expression instanceof ast_ownership_expression && $layout instanceof Owner_Layout) return Llvm_Handles::observe($this->plan, $this, $expression, $layout);
-		if ($expression instanceof ast_call_expression && $expression->runtime_binding() !== null && !$layout instanceof Plain_Layout) {
+		if ($expression instanceof ast_call_expression && ($binding = $expression->runtime_binding()) !== null && Fresh_Binding::accepts($binding, count($expression->runtime_operands()))) {
+			return Fresh_Binding::invoke($this->plan, $this, $expression);
+		}
+		if ($expression instanceof ast_call_expression && $expression->runtime_binding() !== null && ($layout === null || $layout instanceof Owner_Layout)) {
 			return Llvm_Handles::integer($this->plan, $this, $expression, $layout);
 		}
 		if ($layout instanceof Owner_Layout && $expression instanceof ast_struct_default) return new Plan_Value(Plan_Kind::record, 'null', $layout);
@@ -67,18 +77,51 @@ final class Llvm_Expressions implements Ownership_Backend
 			return Llvm_Owners::construct($this->plan, $this, $this->contracts, $expression);
 		}
 		if ($expression instanceof ast_struct_default && $layout !== null) {
+			if ($layout instanceof Plain_Layout && $layout->address_only) {
+				$slot = Record_Values::slot($this->plan, $layout);
+				Record_Values::initialize($this->plan, $slot);
+				return $slot;
+			}
 			$defaults = $layout->defaults();
 			return new Plan_Value(Plan_Kind::record, $defaults, $layout);
 		}
 		if ($expression instanceof ast_field_expression && $expression->is_dynamic_key()) Function_Plan::unsupported($expression);
 		if ($expression instanceof ast_field_expression) return Llvm_Owners::copy($this->plan, $this->projection($expression));
+		if ($expression instanceof ast_name_expression && $expression->declaration() instanceof ast_enum_case && Llvm_Contracts::word($type)) {
+			return new Plan_Value(Plan_Kind::integer, (string)$this->contracts->case_value($expression));
+		}
+		if ($expression instanceof ast_name_expression && $expression->declaration() instanceof ast_constant_declaration && is_int($n = $expression->declaration()->constant())) {
+			return new Plan_Value(Plan_Kind::integer, (string)$n);
+		}
+		if ($expression instanceof ast_keyword_expression && $type === type_bool::instance()) return new Plan_Value(Plan_Kind::integer, $expression->constant() ? '1' : '0');
+		if ($type === type_bool::instance() && ($expression instanceof ast_binary_expression || $expression instanceof ast_not_expression || $expression instanceof ast_isset_expression)) {
+			$slot = $this->plan->temporary(Plan_Kind::address);
+			$this->plan->slots[] = $slot;
+			$id = $this->plan->label_id();
+			(new Llvm_Control($this->plan, $this))->condition($expression, "true$id", "false$id");
+			foreach (['true' => '1', 'false' => '0'] as $label => $bit) {
+				$this->plan->steps[] = new Plan_Label($label . $id);
+				$this->plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::integer, $bit), $slot);
+				$this->plan->steps[] = new Plan_Jump("bool$id");
+			}
+			$this->plan->steps[] = new Plan_Label("bool$id");
+			return $this->plan->read($slot);
+		}
+		if ($expression instanceof ast_unary_expression && $type === type_int64::instance()) {
+			$value = $this->operand($expression->operand);
+			if ($expression->operator === unary_operator::positive) return $value;
+			$result = $this->plan->temporary(Plan_Kind::integer);
+			$flip = $expression->operator === unary_operator::bit_not;
+			$this->plan->steps[] = new Plan_Binary($result, $flip ? 'xor' : 'sub', new Plan_Value(Plan_Kind::integer, $flip ? '-1' : '0'), $value);
+			return $result;
+		}
 		if ($expression instanceof ast_integer_expression) return new Plan_Value(Plan_Kind::integer, (string)$expression->integer());
 		if ($expression instanceof ast_name_expression) return Llvm_Owners::copy($this->plan, $this->plan->address($expression->local_binding()));
 		if ($expression instanceof ast_binary_expression) return $this->binary($expression, Plan_Kind::integer);
 		if (!$expression instanceof ast_call_expression || !$expression->has_direct_signature()
 			|| $expression->runtime_binding() !== null
 			|| !($function = $expression->implementation()) instanceof ast_function_declaration
-			|| count($expression->arguments) !== count($function->parameters) || $expression->unpacked) Function_Plan::unsupported($expression);
+			|| $expression->unpacked) Function_Plan::unsupported($expression);
 		$depth = count($this->plan->life->live);
 		if (!$function->has_receiver() && $expression->expression_qualified()) Function_Plan::unsupported($expression);
 		if ($function->has_receiver() && Ownership_Walk::supports_receiver($expression, $function)) {
@@ -86,7 +129,7 @@ final class Llvm_Expressions implements Ownership_Backend
 			$this->plan->life->close($this->plan, $depth);
 			return $value;
 		}
-		$receiver = $function->has_receiver() ? $this->receiver($expression->receiver, true) : null;
+		$receiver = $function->has_receiver() ? $this->receiver($expression->receiver, Receiver_Lifetime::for_call($expression) === Receiver_Lifetime::saved_owner) : null;
 		$value = Llvm_Calls::plan($this->plan, $this, $this->contracts->signature($function), $expression, $initialize, $receiver);
 		$this->plan->life->close($this->plan, $depth);
 		return $value;
@@ -121,26 +164,35 @@ final class Llvm_Expressions implements Ownership_Backend
 	/** Only direct identity-converted integer operations are admitted by this pattern. */
 	public function binary(ast_binary_expression $expression, Plan_Kind $kind): Plan_Value
 	{
-		if ($expression->execution_type() !== type_int64::instance() || $expression->left_conversion !== value_conversion::identity
+		if (!Llvm_Contracts::word($expression->execution_type()) || $expression->left_conversion !== value_conversion::identity
 			|| $expression->right_conversion !== value_conversion::identity
 			|| ($expression instanceof ast_key_comparison && $expression->tests_key())) Function_Plan::unsupported($expression);
-		if ($expression->operator === binary_operator::divide && $kind === Plan_Kind::integer) {
-			$args = [$this->operand($expression->left), $this->operand($expression->right)];
+		return $this->calculate($expression, $expression->operator, $kind, $this->operand($expression->left), $this->operand($expression->right));
+	}
+
+	/** Consume two captured operands after applying the prepared evaluation order. */
+	public function calculate(ast_node $site, binary_operator $operator, Plan_Kind $kind, Plan_Value $left, Plan_Value $right): Plan_Value
+	{
+		$native = match ($operator) {
+			binary_operator::divide => 'divide', binary_operator::remainder => 'remainder',
+			binary_operator::shift_left => 'shift_left', binary_operator::shift_right => 'shift_right', default => null,
+		};
+		if ($native !== null && $kind === Plan_Kind::integer) {
+			$args = [$left, $right];
 			$result = $this->plan->temporary($kind);
-			$this->plan->life->invoke($this->plan, new Plan_Native('divide', $args, $result));
+			$this->plan->life->invoke($this->plan, new Plan_Native($native, $args, $result));
 			return $result;
 		}
-		$op = match ($expression->operator) {
+		$op = match ($operator) {
+			binary_operator::bit_and => 'and', binary_operator::bit_or => 'or', binary_operator::bit_xor => 'xor',
 			binary_operator::add => 'add', binary_operator::subtract => 'sub', binary_operator::multiply => 'mul',
 			binary_operator::less => 'slt', binary_operator::less_equal => 'sle',
 			binary_operator::greater => 'sgt', binary_operator::greater_equal => 'sge',
 			binary_operator::identical, binary_operator::equal => 'eq',
 			binary_operator::not_identical, binary_operator::not_equal => 'ne',
-			default => Function_Plan::unsupported($expression),
+			default => Function_Plan::unsupported($site),
 		};
-		if (in_array($op, ['add', 'sub', 'mul'], true) !== ($kind === Plan_Kind::integer)) Function_Plan::unsupported($expression);
-		$left = $this->operand($expression->left);
-		$right = $this->operand($expression->right);
+		if (in_array($op, ['add', 'sub', 'mul', 'and', 'or', 'xor'], true) !== ($kind === Plan_Kind::integer)) Function_Plan::unsupported($site);
 		$result = $this->plan->temporary($kind);
 		$this->plan->steps[] = new Plan_Binary($result, $op, $left, $right);
 		return $result;

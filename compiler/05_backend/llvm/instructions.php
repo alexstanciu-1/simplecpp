@@ -15,7 +15,7 @@ enum Plan_Kind: string
 /** Typed operand in one function's plan. */
 final readonly class Plan_Value
 {
-	public function __construct(public Plan_Kind $kind, public string $name, public Plain_Layout|Owner_Layout|null $layout = null)
+	public function __construct(public Plan_Kind $kind, public string $name, public Plain_Layout|Owner_Layout|String_Layout|null $layout = null)
 	{
 	}
 }
@@ -99,6 +99,15 @@ final readonly class Plan_Label extends Plan_Step
 final readonly class Plan_Branch extends Plan_Step
 {
 	public function __construct(public Plan_Value $condition, public string $yes, public string $no)
+	{
+	}
+}
+
+/** Integer switch terminator with prepared constant labels. */
+final readonly class Plan_Switch extends Plan_Step
+{
+	/** @param array<int,string> $cases */
+	public function __construct(public Plan_Value $value, public string $default, public array $cases)
 	{
 	}
 }

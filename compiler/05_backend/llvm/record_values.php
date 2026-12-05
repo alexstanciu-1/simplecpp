@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Address-based records construct and transfer each nontrivial member in place. */
+final class Record_Values
+{
+	public static function field(Function_Plan $plan, Plan_Value $root, int $index): Plan_Value
+	{
+		$slot = $plan->temporary(Plan_Kind::address, $root->layout->members[$index] ?? null);
+		$plan->steps[] = new Plan_Field($slot, $root, $index);
+		return $slot;
+	}
+
+	/** Default construction of admitted fields cannot throw. */
+	public static function initialize(Function_Plan $plan, Plan_Value $root): void
+	{
+		foreach (array_values($root->layout->fields) as $index => $initial) {
+			$field = self::field($plan, $root, $index);
+			if ($field->layout instanceof String_Layout) $plan->steps[] = new Plan_Native('string_default', [$field]);
+			elseif ($field->layout instanceof Owner_Layout) $plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::record, 'null', $field->layout), $field);
+			else $plan->steps[] = new Plan_Store(new Plan_Value(Plan_Kind::integer, (string)$initial), $field);
+		}
+	}
+
+	/** The destination is uninitialized. Successful copy construction of each field extends unwind cleanup. */
+	public static function transfer(Function_Plan $plan, Plan_Value $dest, Plan_Value $source, bool $move): void
+	{
+		$depth = count($plan->life->live);
+		for ($i = 0, $count = count($source->layout->fields); $i < $count; ++$i) {
+			$from = self::field($plan, $source, $i);
+			$to = self::field($plan, $dest, $i);
+			if ($from->layout instanceof String_Layout) {
+				$call = new Plan_Native($move ? 'string_return' : 'string_copy', [$to, $from]);
+				if ($move) $plan->steps[] = $call;
+				else $plan->life->invoke($plan, $call);
+			} else {
+				$value = $move ? $plan->read($from) : Llvm_Owners::copy($plan, $from);
+				$plan->steps[] = new Plan_Store($value, $to);
+			}
+			if (!$move && $from->layout !== null) $plan->life->own($to, $plan);
+		}
+		$plan->life->close($plan, $depth, false);
+	}
+
+	public static function slot(Function_Plan $plan, Plain_Layout $layout): Plan_Value
+	{
+		$slot = $plan->temporary(Plan_Kind::address, $layout);
+		$plan->slots[] = $slot;
+		return $slot;
+	}
+}

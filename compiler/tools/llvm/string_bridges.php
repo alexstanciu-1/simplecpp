@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 require_once __DIR__ . '/../../boot.php';
+require_once __DIR__ . '/../../05_backend/llvm/bindings.php';
 
 /** Collect resolved overloads; each arity calls the runtime's actual C++ adapter with its published defaults.
  * @param array<string,bool> $includes
@@ -37,6 +38,24 @@ function string_bridges(runtime_function $binding, array &$includes, array &$fun
 			$symbol = 'a0->' . $symbol;
 		}
 		$expression = $symbol . '(' . implode(', ', $args) . ')';
+		if (Fresh_Binding::accepts($binding, $arity)) {
+			$fresh_params = $result === type_string::instance() ? ['void* out'] : [];
+			$fresh_args = [];
+			foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) {
+				$indirect = $type === type_string::instance() || $binding->is_reference($i);
+				$fresh_params[] = $indirect ? $type->cpp_type() . "* a$i" : "int64_t v$i";
+				$fresh_args[] = $indirect ? "*a$i" : ($type === type_bool::instance() ? "(v$i != 0)" : "v$i");
+			}
+			if ($binding->full_arity_argument !== null && $arity === count($binding->parameters)) $fresh_args[] = $binding->full_arity_argument;
+			if ($binding->receiver_method) array_shift($fresh_args);
+			$fresh_expr = $symbol . '(' . implode(', ', $fresh_args) . ')';
+			$name_fresh = 'fresh_' . Fresh_Binding::name($binding, $arity);
+			$word = $result === type_int64::instance() || $result === type_bool::instance();
+			$return_fresh = $word ? 'int64_t' : 'void';
+			if ($result === type_string::instance()) $fresh_expr = "new (out) scpp::string($fresh_expr)";
+			elseif ($word) $fresh_expr = "return $fresh_expr";
+			$functions[$name_fresh] = "extern \"C\" $return_fresh $name_fresh(" . implode(', ', $fresh_params) . ") { $fresh_expr; }\n";
+		}
 		$returns = $result instanceof type_void ? 'void' : 'void*';
 		if ($result instanceof position_index_type) $expression = 'return frame->construct([&] { return ' . $expression . '; })';
 		elseif (!$result instanceof type_void) $expression = 'return frame->own(' . $expression . ')';

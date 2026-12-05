@@ -37,7 +37,8 @@ final class Llvm_Lifetime
 	/** Register member slots individually, after the aggregate has been initialized. */
 	public function own(Plan_Value $slot, Function_Plan $plan): void
 	{
-		if ($slot->layout instanceof Plain_Layout) {
+		if ($slot->layout instanceof String_Layout) $this->live[] = new Plan_Native('string_drop', [$slot]);
+		elseif ($slot->layout instanceof Plain_Layout) {
 			foreach ($slot->layout->members as $i => $member) {
 				$field = $plan->temporary(Plan_Kind::address, $member);
 				$plan->steps[] = new Plan_Field($field, $slot, $i);

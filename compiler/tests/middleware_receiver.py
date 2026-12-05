@@ -12,6 +12,7 @@ class Tag {
     public int $id;
     public function __construct(int $id) { $this->id=$id; }
     public function __destruct() { echo "D",$this->id; }
+    public function mix(int $first,int &$second,int $third=3):int { $second++; return $first*100+$second*10+$third; }
     public function add(int $n):int { return $this->id+$n; }
 }
 struct Quote { public int $n=3; }
@@ -20,7 +21,8 @@ function replace_tag(Tag &$a,int $n):int { $a=new Tag(9); return 4/$n; }
 function check(int $n):int { echo "C"; return $n; }
 """
 main="$a=new Tag(5); echo $a->add(replace_tag($a,1)); $q Quote; echo post($a,$q); return 8;"
-cases=[(main,(8,b"D593D3",b"")),
+cases=[("$a=new Tag(5); $n int=4; echo $a->mix(second:$n,first:check($n)); return 8;",(8,b"C453D5",b"")),
+       (main,(8,b"D593D3",b"")),
        (main.replace("a,1","a,0"),(1,b"D5D9",b"division_by_zero\n")),
        ("$a ?Tag; echo $a->add(check(1)); return 8;",(1,b"",b"ownership_empty_access\n"))]
 with tempfile.TemporaryDirectory() as tmp:

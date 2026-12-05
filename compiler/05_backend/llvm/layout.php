@@ -11,7 +11,8 @@ final readonly class Plain_Layout
 	public array $fields;
 	public string $type;
 	public int $bytes;
-	/** @var array<int,Owner_Layout> Owned fields by offset. */
+	public bool $address_only;
+	/** @var array<int,Owner_Layout|String_Layout> Owned fields by offset. */
 	public array $members;
 
 	/** CONSTRUCTOR */
@@ -22,7 +23,15 @@ final readonly class Plain_Layout
 			|| ($record->kind === record_kind::structure && $record->methods) || $record->trait_hooks || $record->interface_references || $record->static_properties
 			|| $record->constants || $record->data_constructor !== null || !$record->fields) Function_Plan::unsupported($record);
 		$fields = $members = $types = [];
+		$string_fields = 0;
 		foreach ($record->fields as $field) {
+			if ($field->type_def() === type_string::instance() && $field->initializer === null) {
+				$member = $members[count($fields)] = $contracts->layout($field->type_def());
+				$types[] = $member->type;
+				$fields[$field->short_name] = 0;
+				++$string_fields;
+				continue;
+			}
 			if ($field->type_def() instanceof shared_record_type_definition && $field->initializer === null) {
 				$members[count($fields)] = $contracts->layout($field->type_def());
 				$types[] = 'ptr';
@@ -30,13 +39,20 @@ final readonly class Plain_Layout
 				continue;
 			}
 			$types[] = 'i64';
-			if ($field->type_def() !== type_int64::instance()
-				|| ($field->initializer !== null && !$field->initializer instanceof ast_integer_expression)) Function_Plan::unsupported($field);
-			$fields[$field->short_name] = $field->initializer?->integer() ?? 0;
+			$type = $field->type_def();
+			if (!Llvm_Contracts::word($type)) Function_Plan::unsupported($field);
+			$initial = $field->initializer;
+			$fields[$field->short_name] = match (true) {
+				$initial === null => 0,
+				$initial instanceof ast_name_expression && $initial->declaration() instanceof ast_enum_case => $inputs->value($initial),
+				is_int($initial->constant()), is_bool($initial->constant()) => (int)$initial->constant(),
+				default => Function_Plan::unsupported($field),
+			};
 		}
 		$this->members = $members;
 		$this->fields = $fields;
-		$this->bytes = count($fields) * 8;
+		$this->address_only = $string_fields !== 0;
+		$this->bytes = count($fields) * 8 + $string_fields * (String_Layout::SIZE - 8);
 		$this->type = '{ ' . implode(', ', $types) . ' }';
 		$inputs->layouts[$record->symbol_key()] = true;
 	}

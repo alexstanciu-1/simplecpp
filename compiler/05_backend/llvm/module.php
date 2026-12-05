@@ -16,6 +16,7 @@ final class Llvm_Fresh_Module
 		$defined = [];
 		foreach ($file->declaration_nodes as $node) {
 			if ($entry !== null && $node === $file->main()) continue;
+			if ($node instanceof ast_constant_declaration || ($node instanceof ast_enum_declaration && Llvm_Contracts::word($node->definition))) continue;
 			if ($node instanceof ast_record_declaration) {
 				$layout = $contracts->layout($node->definition);
 				$name = Llvm_Owners::callback($node, $layout);

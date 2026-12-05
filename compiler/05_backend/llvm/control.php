@@ -9,6 +9,8 @@ final class Llvm_Control
 	/** PROPERTIES */
 	/** @var array<int,array{string,string,int}> Continue and break labels. */
 	private array $loops = [];
+	/** @var array<int,bool> Switches with emitted breaks. */
+	private array $switch_breaks = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(private Function_Plan $plan, private Llvm_Expressions $expressions)
@@ -18,7 +20,7 @@ final class Llvm_Control
 	/** METHODS */
 
 	/** A lazy operand is planned on its own edge. */
-	private function condition(ast_expression $expression, string $yes, string $no): void
+	public function condition(ast_expression $expression, string $yes, string $no): void
 	{
 		if ($expression instanceof ast_not_expression) {
 			$this->condition($expression->operand, $no, $yes);
@@ -26,6 +28,14 @@ final class Llvm_Control
 		}
 		if ($expression instanceof ast_binary_expression && in_array($expression->operator, [binary_operator::identical, binary_operator::not_identical, binary_operator::equal, binary_operator::not_equal], true)) {
 			[$a, $b] = [$expression->left, $expression->right];
+			if ($a->type_def() === type_string::instance() && $b->type_def() === type_string::instance()
+				&& $expression->execution_type() === type_string::instance() && $expression->left_conversion === value_conversion::identity
+				&& $expression->right_conversion === value_conversion::identity && in_array($expression->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
+				$test = Llvm_Strings::equal($this->plan, $this->expressions, $expression);
+				$same = $expression->operator === binary_operator::identical;
+				$this->plan->steps[] = new Plan_Branch($test, $same ? $yes : $no, $same ? $no : $yes);
+				return;
+			}
 			if ($a instanceof ast_keyword_expression) [$a, $b] = [$b, $a];
 			if ($b instanceof ast_keyword_expression && $b->type_def() === type_null::instance() && $this->expressions->layout($a->type_def()) instanceof Owner_Layout) {
 				$absent = in_array($expression->operator, [binary_operator::identical, binary_operator::equal], true);
@@ -41,7 +51,15 @@ final class Llvm_Control
 			$this->plan->steps[] = new Plan_Branch($test, $yes, $no);
 			return;
 		}
-		if (!$expression instanceof ast_binary_expression) Function_Plan::unsupported($expression);
+		if ($expression instanceof ast_isset_expression) Function_Plan::unsupported($expression);
+		if (!$expression instanceof ast_binary_expression || $expression->type_def() === type_int64::instance()) {
+			if ($expression->type_def() !== type_bool::instance() && $expression->type_def() !== type_int64::instance()) Function_Plan::unsupported($expression);
+			$value = $this->expressions->operand($expression);
+			$test = $this->plan->temporary(Plan_Kind::predicate);
+			$this->plan->steps[] = new Plan_Binary($test, 'ne', $value, new Plan_Value(Plan_Kind::integer, '0'));
+			$this->plan->steps[] = new Plan_Branch($test, $yes, $no);
+			return;
+		}
 		if (in_array($expression->operator, [binary_operator::logical_and, binary_operator::logical_or], true)) {
 			$next = 'rhs' . $this->plan->label_id();
 			$and = $expression->operator === binary_operator::logical_and;
@@ -69,34 +87,53 @@ final class Llvm_Control
 		foreach ($statements as $s) {
 			if ($s instanceof ast_return_statement) {
 				$value = $s->value === null ? new Plan_Value(Plan_Kind::integer, '0') : $this->expressions->converted($s->value, $this->plan->name === "scalar_entry" ? value_conversion::identity : $s->conversion(), $this->plan->abi->result->layout);
+				if ($value->layout instanceof Plain_Layout && $value->layout->address_only) Record_Values::transfer($this->plan, new Plan_Value(Plan_Kind::address, '%out', $value->layout), $value, true);
 				$this->plan->life->close($this->plan, 0, true, false);
 				$this->plan->steps[] = new Plan_Return($value);
 				return true;
 			}
-			if ($s::class === ast_local_declaration::class && ($s->type_def() === type_int64::instance() || $s->type_def() instanceof record_handle_definition || $s->type_def() instanceof integer_owner_type || $s->type_def() instanceof record_type_definition)) {
+			if ($s::class === ast_local_declaration::class && (Llvm_Contracts::word($s->type_def()) || $s->type_def() === type_string::instance() || $s->type_def() instanceof record_handle_definition || $s->type_def() instanceof integer_owner_type || $s->type_def() instanceof record_type_definition)) {
 				// A fresh indirect result already has a unique destination. Bind it as the local.
 				$input = $this->expressions->converted($s->initializer, $s->initialization(), $this->expressions->layout($s->type_def()), true);
 				if ($input->kind === Plan_Kind::address) $this->plan->bind($s, $input);
 				else $this->plan->initialize($s, $input);
+			} elseif ($s::class === ast_assignment_statement::class && $s->local_def()->type_def() === type_string::instance()) {
+				$op = match ($s->operator) {
+					null => 'string_replace', binary_operator::add, binary_operator::concatenate => 'string_append',
+					default => Function_Plan::unsupported($s),
+				};
+				$slot = $this->plan->address($s->local_def());
+				if ($op === 'string_append' && !$s->simple_compound_rhs() && !$s->value instanceof ast_string_expression) {
+					$copy = Llvm_Strings::slot($this->plan, $slot->layout);
+					$this->plan->life->invoke($this->plan, new Plan_Native('string_copy', [$copy, $slot]));
+					$depth = count($this->plan->life->live);
+					$this->plan->life->own($copy, $this->plan);
+					Llvm_Strings::consume($this->plan, $this->expressions->operand($s->value), $op, $copy);
+					$this->plan->steps[] = new Plan_Native('string_replace', [$slot, $copy]);
+					$this->plan->life->close($this->plan, $depth);
+				} else Llvm_Strings::consume($this->plan, $this->expressions->operand($s->value), $op, $slot);
 			} elseif ($s::class === ast_assignment_statement::class && $s->operator === null) {
 				$value = $this->expressions->converted($s->value, $s->conversion(), $this->plan->address($s->local_def())->layout);
 				Llvm_Owners::replace($this->plan, $this->plan->address($s->local_def()), $value);
+			} elseif ($s::class === ast_assignment_statement::class && $s->calculates_value() && $s->execution_type() === type_int64::instance()
+				&& ($s->left_conversion() | $s->write_back() | $s->conversion()) === value_conversion::identity) {
+				$slot = $this->plan->address($s->local_def());
+				$old = $this->plan->read($slot);
+				$right = $this->expressions->operand($s->value);
+				$value = $this->expressions->calculate($s, $s->operator, Plan_Kind::integer, $old, $right);
+				$this->plan->steps[] = new Plan_Store($value, $slot);
 			} elseif ($s instanceof ast_field_assignment && $s->target instanceof ast_field_expression) {
 				$depth = count($this->plan->life->live);
 				$slot = $s->retain_selected_owner ? $this->expressions->projection($s->target, true) : null;
 				$value = $this->expressions->converted($s->value, $s->conversion, $this->expressions->layout($s->target->type_def()));
-				if ($value->layout instanceof Owner_Layout) Llvm_Owners::stage($this->plan, $value);
+				$capture = count($this->plan->life->live);
+				if ($value->layout instanceof Owner_Layout || $value->kind === Plan_Kind::address) Llvm_Owners::stage($this->plan, $value);
 				$slot ??= $this->expressions->projection($s->target);
-				if ($value->layout instanceof Owner_Layout) array_pop($this->plan->life->live);
+				$this->plan->life->close($this->plan, $capture, false);
 				Llvm_Owners::replace($this->plan, $slot, $value);
 				$this->plan->life->close($this->plan, $depth);
 			} elseif ($s instanceof ast_call_statement) {
-				$value = $this->expressions->operand($s->value);
-				if ($value->layout instanceof Owner_Layout || $value->layout?->members) {
-					$depth = count($this->plan->life->live);
-					Llvm_Owners::stage($this->plan, $value);
-					$this->plan->life->close($this->plan, $depth);
-				}
+				$this->discard($s->value);
 			} elseif ($s::class === ast_update_statement::class) {
 				$address = $this->plan->address($s->local_def());
 				$prior = $this->plan->read($address);
@@ -104,17 +141,12 @@ final class Llvm_Control
 				$op = $s->operator === update_operator::increment ? 'add' : 'sub';
 				$this->plan->steps[] = new Plan_Binary($value, $op, $prior, new Plan_Value(Plan_Kind::integer, '1'));
 				$this->plan->steps[] = new Plan_Store($value, $address);
-			} elseif ($s instanceof ast_while_statement) {
-				$id = $this->plan->label_id();
-				$this->loops[spl_object_id($s)] = ["test$id", "done$id", count($this->plan->life->live)];
-				$this->plan->steps[] = new Plan_Jump("test$id");
-				$this->plan->steps[] = new Plan_Label("test$id");
-				$this->condition($s->condition, "body$id", "done$id");
-				$this->plan->steps[] = new Plan_Label("body$id");
-				if (!$this->block($s->body->statements)) $this->plan->steps[] = new Plan_Jump("test$id");
-				$this->plan->steps[] = new Plan_Label("done$id");
-				unset($this->loops[spl_object_id($s)]);
+			} elseif ($s instanceof ast_switch_statement) {
+				if ($this->dispatch($s)) return true;
+			} elseif ($s instanceof ast_loop_statement) {
+				$this->loop($s);
 			} elseif ($s instanceof ast_loop_transfer && isset($this->loops[spl_object_id($s->target)])) {
+				if ($s->target instanceof ast_switch_statement) $this->switch_breaks[spl_object_id($s->target)] = true;
 				$this->plan->life->close($this->plan, $this->loops[spl_object_id($s->target)][2], true, false);
 				$this->plan->steps[] = new Plan_Jump($this->loops[spl_object_id($s->target)][$s instanceof ast_continue_statement ? 0 : 1]);
 				return true;
@@ -126,6 +158,8 @@ final class Llvm_Control
 						$name = 'bytes_' . hash('sha256', $v->bytes());
 						$this->plan->literals[$name] = $v->bytes();
 						$this->plan->life->invoke($this->plan, new Plan_Native('bytes', [new Plan_Value(Plan_Kind::address, '@' . $name), new Plan_Value(Plan_Kind::integer, (string)strlen($v->bytes()))]));
+					} elseif ($v->type_def() === type_string::instance()) {
+						Llvm_Strings::consume($this->plan, $this->expressions->operand($v), 'string_print');
 					} elseif ($v->type_def() === type_int64::instance()) $this->plan->life->invoke($this->plan, new Plan_Native('print', [$this->expressions->operand($v)]));
 					else Function_Plan::unsupported($v);
 				}
@@ -136,28 +170,104 @@ final class Llvm_Control
 		return false;
 	}
 
+	/** Compile constant labels once, retaining source fallthrough and explicit break edges. */
+	private function dispatch(ast_switch_statement $statement): bool
+	{
+		if (!Llvm_Contracts::word($statement->subject->type_def())) Function_Plan::unsupported($statement);
+		$value = $this->expressions->operand($statement->subject);
+		$id = $this->plan->label_id();
+		$default = $end = "switch_end$id";
+		$key = spl_object_id($statement);
+		$this->loops[$key] = [$end, $end, count($this->plan->life->live)];
+		$cases = [];
+		foreach ($statement->arms as $index => $arm) {
+			$label = "case{$id}_$index";
+			if ($arm->condition === null) $default = $label;
+			else {
+				$constant = $this->expressions->operand($arm->condition);
+				if (!preg_match('/^-?[0-9]+$/D', $constant->name)) Function_Plan::unsupported($arm->condition);
+				$cases[$constant->name] = $label;
+			}
+		}
+		$this->plan->steps[] = new Plan_Switch($value, $default, $cases);
+		$ended = false;
+		Switch_Walk::bodies($statement, function(ast_switch_arm $arm, int $index, ?int $next) use ($id, $end, &$ended): void {
+			$this->plan->steps[] = new Plan_Label("case{$id}_$index");
+			$ended = $this->block($arm->body->statements);
+			if (!$ended) $this->plan->steps[] = new Plan_Jump($next === null ? $end : "case{$id}_$next");
+		});
+		$terminated = $ended && $default !== $end && !isset($this->switch_breaks[$key]);
+		unset($this->loops[$key], $this->switch_breaks[$key]);
+		if (!$terminated) $this->plan->steps[] = new Plan_Label($end);
+		return $terminated;
+	}
+
+	/** Scope header declarations across iterations and bypass the else suite on break. */
+	private function loop(ast_loop_statement $loop): void
+	{
+		$id = $this->plan->label_id();
+		$base = count($this->plan->life->live);
+		$for = $loop instanceof ast_for_statement;
+		if ($for) $this->statements($loop->initializers);
+		$continue = $for ? "update$id" : "test$id";
+		$exhausted = $loop instanceof ast_while_else_statement ? "else$id" : "done$id";
+		$this->loops[spl_object_id($loop)] = [$continue, "done$id", count($this->plan->life->live)];
+		$this->plan->steps[] = new Plan_Jump($loop instanceof ast_do_while_statement ? "body$id" : "test$id");
+		$this->plan->steps[] = new Plan_Label("test$id");
+		if ($for) {
+			foreach ($loop->conditions as $i => $condition) {
+				if ($i === array_key_last($loop->conditions)) $this->condition($condition, "body$id", $exhausted);
+				else $this->discard($condition);
+			}
+			if (!$loop->conditions) $this->plan->steps[] = new Plan_Jump("body$id");
+		} else $this->condition($loop->condition, "body$id", $exhausted);
+		$this->plan->steps[] = new Plan_Label("body$id");
+		if (!$this->block($loop->body->statements)) $this->plan->steps[] = new Plan_Jump($continue);
+		if ($for) {
+			$this->plan->steps[] = new Plan_Label($continue);
+			$this->block($loop->updates);
+			$this->plan->steps[] = new Plan_Jump("test$id");
+		}
+		unset($this->loops[spl_object_id($loop)]);
+		if ($loop instanceof ast_while_else_statement) {
+			$this->plan->steps[] = new Plan_Label($exhausted);
+			if (!$this->block($loop->otherwise->statements)) $this->plan->steps[] = new Plan_Jump("done$id");
+		}
+		$this->plan->steps[] = new Plan_Label("done$id");
+		$this->plan->life->close($this->plan, $base);
+	}
+
+	/** Release a discarded expression at the end of its evaluation. */
+	private function discard(ast_expression $expression): void
+	{
+		$value = $this->expressions->operand($expression);
+		if ($value->layout instanceof String_Layout) $this->plan->steps[] = new Plan_Native('string_drop', [$value]);
+		elseif ($value->layout instanceof Owner_Layout || $value->layout?->members) {
+			$depth = count($this->plan->life->live);
+			Llvm_Owners::stage($this->plan, $value);
+			$this->plan->life->close($this->plan, $depth);
+		}
+	}
+
 	/** Emit a join only when an arm falls through or the final condition can miss. */
 	private function branch(ast_if_statement $statement): bool
 	{
 		$end = 'join' . $this->plan->label_id();
-		$join = false;
-		foreach ($statement->arms as $arm) {
+		$open = function(ast_if_arm $arm): int {
 			$id = $this->plan->label_id();
 			if ($arm->condition !== null) {
 				$this->condition($arm->condition, "yes$id", "no$id");
 				$this->plan->steps[] = new Plan_Label("yes$id");
 			}
-			if (!$this->block($arm->body->statements)) {
-				$join = true;
-				$this->plan->steps[] = new Plan_Jump($end);
-			}
-			if ($arm->condition !== null) $this->plan->steps[] = new Plan_Label("no$id");
-		}
-		if ($arm->condition !== null) {
-			$join = true;
-			$this->plan->steps[] = new Plan_Jump($end);
-		}
-		if ($join) $this->plan->steps[] = new Plan_Label($end);
-		return !$join;
+			return $id;
+		};
+		$ended = Conditional_Walk::emit($statement, $open, fn(ast_block $arm): bool => $this->block($arm->statements),
+			function(ast_if_arm $arm, int $id, bool $ended) use ($end): void {
+				if (!$ended) $this->plan->steps[] = new Plan_Jump($end);
+				if ($arm->condition !== null) $this->plan->steps[] = new Plan_Label("no$id");
+			});
+		if ($statement->arms[array_key_last($statement->arms)]->condition !== null) $this->plan->steps[] = new Plan_Jump($end);
+		if (!$ended) $this->plan->steps[] = new Plan_Label($end);
+		return $ended;
 	}
 }

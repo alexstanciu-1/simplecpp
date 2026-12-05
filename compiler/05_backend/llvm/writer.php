@@ -53,6 +53,7 @@ final class Llvm_Writer
 				$edge = " to label %next$i unwind label %fail$pad\nnext$i:";
 			}
 			$text .= match ($s::class) {
+				Plan_Switch::class => $this->dispatch($s),
 				Plan_Label::class => "$s->name:\n",
 				Plan_Jump::class => "  br label %$s->target\n",
 				Plan_Branch::class => "  br i1 {$s->condition->name}, label %$s->yes, label %$s->no\n",
@@ -63,9 +64,11 @@ final class Llvm_Writer
 					. "$s->opcode i64 {$s->left->name}, {$s->right->name}\n",
 				Plan_Call::class => $this->call($s, $edge),
 				Plan_Native::class => $this->native($s, $edge),
-				Plan_Return::class => $abi->result->indirect
+				Plan_Return::class => $s->value->layout instanceof String_Layout
+					? $this->native(new Plan_Native('string_return', [new Plan_Value(Plan_Kind::address, '%out'), $s->value]), '') . "  ret void\n"
+					: ($s->value->kind === Plan_Kind::address ? "  ret void\n" : ($abi->result->indirect
 					? "  store {$abi->result->layout->type} {$s->value->name}, ptr %out, align 8\n  ret void\n"
-					: "  ret $abi->returns {$s->value->name}\n",
+					: "  ret $abi->returns {$s->value->name}\n")),
 			};
 		}
 		foreach ($pads as [$id, $actions]) {
@@ -74,6 +77,13 @@ final class Llvm_Writer
 			$text .= "  resume { ptr, i32 } %error$id\n";
 		}
 		return $text . "}\n";
+	}
+
+	private function dispatch(Plan_Switch $switch): string
+	{
+		$cases = [];
+		foreach ($switch->cases as $n => $label) $cases[] = "i64 $n, label %$label";
+		return "  switch i64 {$switch->value->name}, label %$switch->default [ " . implode(' ', $cases) . " ]\n";
 	}
 
 	/** Render an explicitly planned private runtime call. */

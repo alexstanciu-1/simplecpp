@@ -63,7 +63,7 @@ final class Function_Plan
 	}
 
 	/** Reuse bounded immutable scalar register spellings without holding layouts or AST nodes. */
-	public function temporary(Plan_Kind $kind, Plain_Layout|Owner_Layout|null $layout = null): Plan_Value
+	public function temporary(Plan_Kind $kind, Plain_Layout|Owner_Layout|String_Layout|null $layout = null): Plan_Value
 	{
 		static $scalars = [];
 		$id = $this->next++;

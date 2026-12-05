@@ -18,22 +18,29 @@ final class Llvm_Calls
 		if ($kind === Plan_Kind::address) $plan->slots[] = $value;
 		$plan->life->invoke($plan, new Plan_Call($value, $abi, array_values($args)));
 		$plan->life->close($plan, $depth);
-		return $kind === Plan_Kind::address && !$initialize ? $plan->read($value) : $value;
+		return $kind === Plan_Kind::address && !$initialize && !$layout instanceof String_Layout && !($layout instanceof Plain_Layout && $layout->address_only) ? $plan->read($value) : $value;
 	}
 
 	/** Stage written operands before entering a function or allocating its receiver. @return list<Plan_Value> */
-	public static function arguments(Function_Plan $plan, Llvm_Expressions $expressions, Function_Abi $abi, ast_call_expression|ast_construction_expression $expression): array
+	public static function arguments(Function_Plan $plan, Llvm_Expressions $expressions, Function_Abi $abi, ast_call_expression|ast_construction_expression $expression, ?ast_function_declaration $function = null): array
 	{
 		$args = [];
-		foreach ($expression->arguments as $i => $argument) {
+		$function ??= $expression->implementation();
+		$parameters = $function->parameters;
+		foreach (Call_Arguments::evaluation($expression, $parameters) as $i => $parameter) {
+			$argument = $expression->arguments[$i] ?? $parameter->default_value;
+			$conversion = isset($expression->arguments[$i]) ? $expression->conversion($i) : $parameter->default_conversion();
 			$slot = $expression->named->slots[$i] ?? $i;
-			if (!$abi->parameters[$slot]->snapshot && $expression->conversion($i) !== value_conversion::identity) Function_Plan::unsupported($argument);
-			if ($abi->parameters[$slot]->snapshot) {
-				$args[$slot] = Llvm_Owners::stage($plan, $expressions->converted($argument, $expression->conversion($i), $abi->parameters[$slot]->layout));
+			if (!$abi->parameters[$slot]->snapshot && $conversion !== value_conversion::identity) Function_Plan::unsupported($argument);
+			if ($abi->parameters[$slot]->snapshot && $abi->parameters[$slot]->layout instanceof String_Layout) {
+				$args[$slot] = $expressions->operand($argument);
+				$plan->life->own($args[$slot], $plan);
+			} elseif ($abi->parameters[$slot]->snapshot) {
+				$args[$slot] = Llvm_Owners::stage($plan, $expressions->converted($argument, $conversion, $abi->parameters[$slot]->layout));
 			} elseif ($abi->parameters[$slot]->kind === Plan_Kind::address && !$abi->parameters[$slot]->indirect) {
 				if (!$argument instanceof ast_name_expression) Function_Plan::unsupported($argument);
 				$args[$slot] = $plan->address($argument->local_binding());
-			} elseif ($i === array_key_last($expression->arguments) && $argument instanceof ast_name_expression
+			} elseif ($i === count($parameters) - 1 && $argument instanceof ast_name_expression
 				&& $abi->parameters[$slot]->indirect) {
 				// No later operand can mutate this value. LLVM byval makes the independent copy at the call.
 				$args[$slot] = $plan->address($argument->local_binding());

@@ -39,7 +39,7 @@ final class Llvm_Verify
 					|| $value->kind !== ($value->layout ? Plan_Kind::record : Plan_Kind::integer)) self::invalid('memory operand');
 			} elseif ($s instanceof Plan_Binary) {
 				$kind = match ($s->opcode) {
-					'add', 'sub', 'mul' => Plan_Kind::integer,
+					'add', 'sub', 'mul', 'and', 'or', 'xor' => Plan_Kind::integer,
 					'eq', 'ne', 'slt', 'sle', 'sgt', 'sge' => Plan_Kind::predicate,
 					default => self::invalid('opcode'),
 				};
@@ -54,6 +54,11 @@ final class Llvm_Verify
 					|| $s->result->layout !== ($s->record->layout->members[$s->index] ?? null)) self::invalid('projection');
 			} elseif ($s instanceof Plan_Return) {
 				$plan->abi->check_return($s->value);
+				$ended = true;
+			} elseif ($s instanceof Plan_Switch) {
+				if ($s->value->kind !== Plan_Kind::integer) self::invalid('switch value');
+				foreach ($s->cases as $target) $targets[$target] = true;
+				$targets[$s->default] = true;
 				$ended = true;
 			} elseif ($s instanceof Plan_Jump) {
 				$targets[$s->target] = true;
@@ -71,7 +76,7 @@ final class Llvm_Verify
 			foreach ($actions as $action) {
 				self::native($action);
 				$name = $action->arguments[0]->name;
-				if (!in_array($action->name, ['drop', 'weak_drop'], true) || isset($seen[$name])) self::invalid('unwind cleanup');
+				if (!in_array($action->name, ['drop', 'weak_drop', 'string_drop'], true) || isset($seen[$name])) self::invalid('unwind cleanup');
 				$seen[$name] = true;
 			}
 		}
@@ -84,8 +89,9 @@ final class Llvm_Verify
 		$signature = match ($step->name) {
 			'trivial_alloc', 'alloc' => 'iai:o', 'integer' => 'i:o', 'require', 'payload' => 'o:a',
 			'complete', 'retain', 'weak_retain' => 'o:', 'drop', 'weak_drop' => 'a:',
-			'lock', 'weak' => 'o:o', 'present' => 'o:b', 'divide' => 'ii:i',
-			'bytes' => 'ai:', 'print' => 'i:', default => self::invalid('native operation'),
+			'lock', 'weak' => 'o:o', 'present' => 'o:b', 'divide', 'remainder', 'shift_left', 'shift_right' => 'ii:i',
+			'string_copy', 'string_append', 'string_return', 'string_replace' => 'aa:',
+			'string_equal' => 'aa:b', 'string_init' => 'aai:', 'string_drop', 'string_default', 'string_print' => 'a:', 'bytes' => 'ai:', 'print' => 'i:', default => preg_match('/^binding_([ai]*)_([iv])_scpp_llvm_/', $step->name, $m) ? $m[1] . ':' . ($m[2] === 'v' ? '' : 'i') : self::invalid('native operation'),
 		};
 		$kind = static fn(Plan_Value $v): string => match ($v->kind) {
 			Plan_Kind::record => $v->layout instanceof Owner_Layout ? 'o' : 'r',

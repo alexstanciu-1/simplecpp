@@ -1,5 +1,7 @@
 #include "../../../tools/api_generator/templates/ownership/application_control.cpp.tpl"
 #include <scpp/arithmetic.hpp>
+#include <scpp/string/type.hpp>
+#include <cstring>
 #include <iostream>
 #include <new>
 
@@ -55,7 +57,25 @@ Cell* fresh_lock(Cell* c) noexcept {
     return c;
 }
 bool fresh_present(Cell* c) noexcept { return c && c->count; }
+static_assert(sizeof(scpp::string) == 24 && alignof(scpp::string) <= 8);
+void fresh_string_default(void* dest) noexcept { new (dest) scpp::string(); }
+void fresh_string_init(void* dest, const char* text, int64_t n) { new (dest) scpp::string(text, n); }
+void fresh_string_copy(void* dest, const scpp::string* src) { new (dest) scpp::string(*src); }
+void fresh_string_return(void* dest, scpp::string* src) noexcept {
+    new (dest) scpp::string(static_cast<scpp::string&&>(*src));
+    src->~string();
+}
+void fresh_string_replace(scpp::string* dest, scpp::string* src) noexcept { *dest = static_cast<scpp::string&&>(*src); }
+void fresh_string_append(scpp::string* dest, const scpp::string* src) { dest->append(*src); }
+bool fresh_string_equal(const scpp::string* a, const scpp::string* b) noexcept {
+    return a->size() == b->size() && std::memcmp(a->data(), b->data(), a->size()) == 0;
+}
+void fresh_string_print(const scpp::string* src) { std::cout.write(src->data(), src->size()); }
+void fresh_string_drop(scpp::string* src) noexcept { src->~string(); }
 void fresh_print(int64_t n) { std::cout << n; }
 void fresh_bytes(const char* p, int64_t length) { std::cout.write(p, length); }
+int64_t fresh_remainder(int64_t a, int64_t b) { return scpp::int64_remainder(a,b); }
+int64_t fresh_shift_left(int64_t a, int64_t b) { return scpp::int64_shift_left(a,b); }
+int64_t fresh_shift_right(int64_t a, int64_t b) { return scpp::int64_shift_right(a,b); }
 int64_t fresh_divide(int64_t a, int64_t b) { return scpp::int64_divide(a,b); }
 }
