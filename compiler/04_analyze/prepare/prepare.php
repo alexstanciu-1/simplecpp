@@ -2665,7 +2665,7 @@ final class Preparation
 				}
 			}
 			elseif (!$tail_input && $argument !== $prepared && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
-				$this->value($argument, destination: $labels === [] || $typed ? $type : null);
+				$this->value($argument, allow_callback: $type instanceof callback_type_definition, destination: $labels === [] || $typed ? $type : null);
 			}
 			if ($argument === $call->receiver && $argument->member_borrow !== null && $type === $argument->member_type()) {
 				if ($runtime->is_reference($slot)) Readonly_Access::write($argument, true);
@@ -2687,7 +2687,7 @@ final class Preparation
 					$conversions[$index] = $conversion;
 				}
 			}
-			elseif ($type instanceof owned_callable_type) {
+			elseif ($type instanceof owned_callable_type || $type instanceof callback_type_definition) {
 				$type->prepare_scalar_conversion($argument, conversion_context::typed_destination);
 			}
 			elseif ($argument->type_def() !== $type) {

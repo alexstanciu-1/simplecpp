@@ -15,6 +15,21 @@ if(string_byte_len($s)!==4 || string_byte_at($s,1)!==169 || string_byte_at($s,-1
 $zero=string_byte_find($s,"é"); $miss=string_byte_find($s,"z");
 $end int=string_byte_find($s,"",4);
 if(!isset($zero) || isset($miss) || $end!==4){return 2;}
+$high int=string_byte_find_if($s,high_byte(...));
+$nul int=string_byte_find_if($s,is_zero(...),1);
+$at_end=string_byte_find_if($s,is_zero(...),4);
+$miss_byte=string_byte_find_if($s,fn(int $b):bool => $b===255);
+if($high!==0 || $nul!==2 || isset($at_end) || isset($miss_byte)){return 20;}
+if(cpp_find($s)!==2 || js_find($s)!==2 || py_find($s,is_zero(...))!==2){return 21;}
+class Scan {public static string $text="abc"; public static int $calls=0;}
+function replace_subject(int $byte):bool {
+    Scan::$text=""; Scan::$calls+=1; return $byte===98;
+}
+$hit int=string_byte_find_if(Scan::$text,replace_subject(...));
+if ($hit!==1 || Scan::$calls!==2 || Scan::$text!=="") {return 22;}
+function fail_scan(int $byte):bool {throw Exception::make("predicate");}
+try { string_byte_find_if($s,fail_scan(...)); return 23; }
+catch (Exception $e) {if ($e->get_message()!=="predicate") {return 24;}}
 $z int=$zero; if($z!==0){return 3;}
 if(bin2hex(string_byte_slice($s,1,2))!=="a900" || string_byte_slice($s,3,9223372036854775807)!=="x"){return 4;}
 if(!string_byte_slice_equals($s,4,0,"") || string_byte_slice_equals($s,3,2,"x")){return 5;}
@@ -65,7 +80,12 @@ with tempfile.TemporaryDirectory(prefix='text-helpers-') as tmp:
     app.mkdir()
     main = app/'main.phs'
     main.write_text(source)
+    (app/'scan.cpp').write_text('int cpp_find(string s) { return string_byte_find_if(s,is_zero(...)); }')
+    (app/'scan.js').write_text('function js_find(s:string): int { return string_byte_find_if(s,is_zero(...)); }')
+    (app/'scan.py').write_text('def py_find(s: string, predicate: callback<bool,int>) -> int:\n    return string_byte_find_if(s,predicate)\n')
     declarations = """
+function high_byte(int $b): bool { return $b===195; }
+function is_zero(int $b): bool { return $b===0; }
 function append_one(text_builder &$writer): void { text_builder_append_bool($writer,true); }
 function observe(const text_builder &$view): int { return text_builder_byte_len($view); }
 function changed_copy(text_builder $copy): text_builder { append_one($copy); return $copy; }
@@ -84,6 +104,10 @@ function changed_copy(text_builder $copy): text_builder { append_one($copy); ret
                         '-I', root/'runtime/generated/public', *(out/p for p in bundle['translation_units']),
                         archive, '-o', work/'run'], check=True)
         subprocess.run([work/'run'], check=True)
+        helpers.write_text(declarations.replace('high_byte(int $b): bool { return $b===195;', 'high_byte(int $b): int { return $b;'))
+        assert 'signature mismatch' in invoke(proc).get('error', '').lower()
+        helpers.write_text(declarations)
+        assert 'error' not in invoke(proc)
         for bad, expected in [
             ('text_builder_clear($view);', 'read-only'),
             ('text_builder_clear(text_builder_create());', 'reference'),

@@ -351,7 +351,7 @@ function publicationProviderHeaders(mixed $metadata, mixed $publication): array 
     }
     foreach (names($publication->text_helpers ?? []) as $name) {
         $headers[] = textHelperHeader($name);
-        if ($name === 'string_byte_find') $headers[] = 'scpp/value_error.hpp';
+        if (in_array($name, ['string_byte_find', 'string_byte_find_if'], true)) $headers[] = 'scpp/value_error.hpp';
     }
     if (needsStructuralDecoder($publication)) $headers[] = 'scpp/decoder.hpp';
     if (needsStructuralEncoder($publication)) $headers[] = 'scpp/encoder.hpp';
