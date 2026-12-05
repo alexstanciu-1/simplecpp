@@ -49,3 +49,176 @@ abstract class hash_type_definition extends type_definition implements readonly_
 		return '(' . $receiver . ').' . $binding->symbol . '(' . $this->lower_cpp_key($needle, $key) . ')';
 	}
 }
+
+/** Live-only view. The concrete hash recipe still stores ordinary weak handles. */
+final class weak_hash_type extends hash_type_definition implements application_collection_type,
+	key_presence_type, readonly_collection_slot, iterable_type, container_type, keyed_initializer_type, default_reset_type
+{
+	use collection_keyed_store;
+
+	/** PROPERTIES */
+	private readonly hash_type_definition $storage;
+	/** @var array<string,runtime_function|null> */
+	private array $methods = [];
+
+	/** CONSTRUCTOR */
+	public function __construct(record_type_definition $record, type_definition $key)
+	{
+		parent::__construct('weak_hash<' . $record->name . ',' . $key->name . '>', $record->weak, $key);
+		$this->storage = $key->keyed_collection_type('hash', $record->weak);
+	}
+
+	/** METHODS */
+	/** @return array<string,type_definition> */
+	public function concrete_types(): array
+	{
+		return $this->storage->concrete_types();
+	}
+
+	/** @return array<string,string> */
+	public function recipe_arguments(): array
+	{
+		return ['enable_weak_cache' => '1', 'weak_owner' => $this->iteration_value_type()->cpp_type()]
+			+ $this->storage->recipe_arguments();
+	}
+
+	public function cpp_type(): string
+	{
+		return 'cache_' . $this->storage->cpp_type();
+	}
+
+	/** @return list<string> */
+	public function cpp_headers(): array
+	{
+		return $this->storage->cpp_headers();
+	}
+
+	public function supports_inferred_local(): bool
+	{
+		return true;
+	}
+
+	public function supports_instance_field(): bool
+	{
+		return true;
+	}
+
+	public function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	public function lower_cpp_empty(): string
+	{
+		return $this->cpp_type() . '{}';
+	}
+
+	public function keyed_initialization(): initialization_transport
+	{
+		$name = $this->cpp_type();
+		return new initialization_transport($name . '::keyed_entry', $name . '::keyed_input', $name . '::from_owned_entries', 0);
+	}
+
+	public function write_type(): type_definition
+	{
+		return $this->value_type;
+	}
+
+	public function prepare_key(ast_expression $key): void
+	{
+		$this->storage->prepare_key($key);
+	}
+
+	public function lower_cpp_key(ast_expression $syntax, string $key): string
+	{
+		return $this->storage->lower_cpp_key($syntax, $key);
+	}
+
+	public function lower_cpp_write(string $receiver, string $key, string $value): string
+	{
+		return $this->storage->lower_cpp_write($receiver, $key, $value);
+	}
+
+	public function prepare_index(ast_index_expression $value): void
+	{
+		throw new diagnostic($value->source(), $value->byte_start(), 'Use lock(key) to read a weak_hash');
+	}
+
+	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
+	{
+		throw new \LogicException('Unprepared weak_hash read');
+	}
+
+	public function presence_function(): runtime_function
+	{
+		return $this->runtime_method('hash_contains');
+	}
+
+	/** Presence observes liveness. Lock and sweep can erase a slot and require writable storage. */
+	public function runtime_method(string $name): ?runtime_function
+	{
+		$header = $this->cpp_headers()[0];
+		return $this->methods[$name] ??= match ($name) {
+			'hash_contains', 'has' => new runtime_function($name, [$this, $this->key_type], type_bool::instance(),
+				'live_has', $header, const_reference_mask: 3, receiver_method: true, retains_receiver: false, php_exact_inputs: 2),
+			'lock' => new runtime_function($name, [$this, $this->key_type], $this->value_type->payload->shared,
+				'lock_entry', $header, reference_mask: 1, const_reference_mask: 2, receiver_method: true, retains_receiver: false),
+			'prune_expired' => new runtime_function($name, [$this], type_int64::instance(),
+				$name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
+			default => null,
+		};
+	}
+
+	public function cardinality_result(collection_cardinality $operation): type_definition
+	{
+		return $this->storage->cardinality_result($operation);
+	}
+
+	public function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
+	{
+		$count = '(' . $receiver . ').live_count()';
+		return $operation === collection_cardinality::count ? $count : '(' . $count . ' == 0)';
+	}
+
+	public function iteration_value_type(): type_definition
+	{
+		return $this->value_type->payload->required;
+	}
+
+	public function iteration_key_type(): ?type_definition
+	{
+		return $this->key_type;
+	}
+
+	public function iteration_output_type(): ?string
+	{
+		return null;
+	}
+
+	public function iteration_method(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	public function lower_cpp_iteration_storage(bool $keyed): string
+	{
+		return $this->storage->lower_cpp_iteration_storage($keyed);
+	}
+
+	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
+	{
+		return $this->storage->lower_cpp_iteration_initialize($receiver, $prefix);
+	}
+
+	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
+	{
+		return "($receiver).live_next({$prefix}iteration_position, {$prefix}iteration_limit, $value, "
+			. ($key === null ? 'nullptr' : '&' . $key) . ')';
+	}
+
+	/** STATIC METHODS */
+	public static function concrete_recipe(): string
+	{
+		return 'collections/hash';
+	}
+}

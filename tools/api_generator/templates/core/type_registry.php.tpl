@@ -88,6 +88,7 @@ final class type_registry
 	public static function generic_arity(string $name): ?int /** uint8|null */
 	{
 		return match ($name) {
+			'weak_hash' => 2,
 @generic_arity@
 			default => null,
 		};
@@ -96,6 +97,10 @@ final class type_registry
 	/** Create an approved concrete collection; canonical element/key owners cache the result. */
 	public static function application_collection(string $family, type_definition $element, ?type_definition $second): ?type_definition
 	{
+		if ($family === 'weak_hash' && $second?->hash_key_supported()) {
+			$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
+			if ($record instanceof record_type_definition && $element === $record->default_type()) return new weak_hash_type($record, $second);
+		}
 @application_specializations@		return null;
 	}
 

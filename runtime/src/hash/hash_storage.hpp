@@ -80,6 +80,7 @@ template<class K,class V,class Policy> struct hash_table : hash_storage {
             ::new (::scpp::detail::collection_slot{dst}) entry{static_cast<K&&>(*static_cast<K*>(key)),static_cast<V&&>(*static_cast<V*>(value))};
         }
     };
+    using hash_storage::erase;
     hash_table() noexcept : hash_storage(descriptor) {}
     entry& at_slot(::size_t i) noexcept { return *reinterpret_cast<entry*>(data+i*sizeof(entry)); }
     const entry& at_slot(::size_t i) const noexcept { return *reinterpret_cast<const entry*>(data+i*sizeof(entry)); }

@@ -1235,6 +1235,12 @@ final class Parser
 	private function type_reference(string $argument_of = '', bool $allow_void = false, bool $parameter = false, bool $allow_union = false): ast_type_reference
 	{
 		$start = $this->cursor->position();
+		// Contextual acknowledgement. Keep the prefix in the source span, not the type identity.
+		if ($this->cursor->is(token_kind::identifier) && $this->cursor->tokens->tokens[$start]->length === 11
+			&& $this->cursor->tokens->text_at($start) === 'intentional'
+			&& $this->cursor->next_is(token_kind::identifier) && $this->cursor->tokens->text_at($start + 1) === 'hash') {
+			$this->cursor->take(token_kind::identifier, 'intentional');
+		}
 		$readonly = $argument_of === 'callback' && $this->cursor->tokens->source->flavor === flavor::php && $this->cursor->keyword('const');
 		if ($readonly) $this->cursor->take_keyword('const');
 		$child = null;
@@ -1763,7 +1769,7 @@ final class Parser
 	/** Read the field or method after a consumed instance access operator. */
 	private function instance_member(ast_expression $receiver): ast_field_expression|ast_call_expression
 	{
-		$name = $this->cursor->name($this->cursor->keyword('data') ? token_kind::keyword : token_kind::identifier);
+		$name = $this->cursor->name(($this->cursor->keyword('data') || $this->cursor->keyword('lock')) ? token_kind::keyword : token_kind::identifier);
 		return $this->cursor->is(token_kind::lparen) ? $this->call_arguments($receiver->start, $name, token_kind::member, $receiver)
 			: new ast_field_expression($receiver, $name, $this->cursor->position());
 	}

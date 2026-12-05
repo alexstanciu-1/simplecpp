@@ -506,6 +506,8 @@ if(BUILD_TESTING)
     --fixture boxed_scalars.php --cases php-mixed php-dynamic-mutating php-mixed-bad-pair php-container-incremental-1)
   add_test(NAME compiler_hash_operations COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/hash_operations.php)
   scpp_fixture_test(hash_operations php php-missing)
+  add_test(NAME compiler_weak_hash COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_hash.py
+    ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_hash_types COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/hash_types.php)
   scpp_fixture_test(hash_types php-0 php-2)
   add_test(NAME compiler_carrier_types COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/carrier_types.php)

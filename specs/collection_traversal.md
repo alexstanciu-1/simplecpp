@@ -309,3 +309,23 @@ The caller chooses a strategy at the construction site.
 Both forms initialize a local that can be observed through `->find` within its
 scope. Callers can branch on their own density and memory policy. Indexing the ID
 vector leaves the separate row vector and its objects in the caller's ownership.
+
+## Weak hashes
+
+`weak_hash<T,K>` stores weak handles to application records using the ordinary
+hash storage and key policy. Assign a slot with `$cache[$key] = weak($owner)`.
+`hash_contains` observes liveness without retaining the owner. `count` and
+`empty` scan physical slots without deleting entries. By-value foreach locks
+each target on arrival, skips expired targets and yields a strong handle in
+insertion order. Later targets can expire during the loop.
+
+Use `$cache->lock($key)` for reads. It returns an optional owner and erases
+an expired hit using the same lookup. `$cache->prune_expired()` removes all
+expired entries and returns the number removed. Both require writable access.
+There are no destruction notifications. Unvisited expired entries can retain
+keys and control blocks until cleanup.
+
+An ordinary `hash<weak<T>,K>` counts and traverses stored slots even after
+expiration. Prefix the written type with `intentional` to acknowledge this
+behavior and suppress the weak-value warning. The prefix does not change
+type identity or generated storage.

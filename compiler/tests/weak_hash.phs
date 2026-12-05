@@ -1,0 +1,51 @@
+class Node { public int $id = 7; }
+function seed(weak_hash<Node,string> &$cache, intentional hash<weak<Node>,string> &$raw):void {
+    $gone = new Node();
+    $cache["gone"] = weak($gone);
+    $cache["stale"] = weak($gone);
+    $raw["gone"] = weak($gone);
+}
+function test():int {
+    $cache weak_hash<Node,string> = [];
+    $raw hash<weak<Node>,string> = [];
+    $a = new Node();
+    $later ?Node = new Node();
+    $cache["first"] = weak($a);
+    seed($cache,$raw);
+    $cache["later"] = weak($later);
+    $cache["last"] = weak($a);
+    if (count($cache) !== 3 || hash_contains($cache,"gone") || !hash_contains($cache,"first")) { return 1; }
+    if ($cache->lock("absent") !== null || $cache->lock("first") !== $a) { return 2; }
+    $order = "";
+    foreach ($cache as $key => $node) {
+        $later = null;
+        $order .= $key;
+        if ($node !== $a || $node->id !== 7) { return 3; }
+    }
+    if ($order !== "firstlast" || count($cache) !== 2) { return 4; }
+    if ($cache->lock("gone") !== null || $cache->prune_expired() !== 2 || $cache->prune_expired() !== 0) { return 5; }
+    if (!hash_contains($raw,"gone") || count($raw) !== 1 || lock($raw["gone"]) !== null) { return 6; }
+    $ids weak_hash<Node,int> = [];
+    $ids[1] = weak($a);
+    $seen = 0;
+    foreach ($ids as $item) { $seen += $item->id; }
+    if ($seen !== 7 || $ids->lock(1) !== $a) { return 7; }
+    $rawCount = 0;
+    foreach ($raw as $observer) {
+        if (lock($observer) !== null) { return 9; }
+        $rawCount++;
+    }
+    if ($rawCount !== 1) { return 10; }
+    $temporary ?Node = new Node();
+    $ids[2] = weak($temporary);
+    $held = $ids->lock(2);
+    $temporary = null;
+    if ($held === null || $held->id !== 7 || count($ids) !== 2) { return 11; }
+    $held = null;
+    if (count($ids) !== 1 || $ids->prune_expired() !== 1) { return 12; }
+    $ordinary hash<int,string> = [];
+    $ordinary["zero"] = 0;
+    if (!hash_contains($ordinary,"zero") || count($ordinary) !== 1 || $ordinary["zero"] !== 0) { return 8; }
+    return 0;
+}
+return test();
