@@ -31,12 +31,33 @@ final class Llvm_Control
 			if ($a->type_def() === type_string::instance() && $b->type_def() === type_string::instance()
 				&& $expression->execution_type() === type_string::instance() && $expression->left_conversion === value_conversion::identity
 				&& $expression->right_conversion === value_conversion::identity && in_array($expression->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
-				$test = Llvm_Strings::equal($this->plan, $this->expressions, $expression);
+				$test = $this->expressions->equal($expression, 'string_equal');
+				$same = $expression->operator === binary_operator::identical;
+				$this->plan->steps[] = new Plan_Branch($test, $same ? $yes : $no, $same ? $no : $yes);
+				return;
+			}
+			if ($a->type_def() === $b->type_def() && $a->type_def() instanceof carrier_type_definition && $a->type_def()->family === 'nullable'
+				&& ($prefix = Native_Layout::carrier($a->type_def())) !== null && $expression->peer_equality !== null
+				&& in_array($expression->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
+				$test = $this->expressions->equal($expression, $prefix . '_equal');
 				$same = $expression->operator === binary_operator::identical;
 				$this->plan->steps[] = new Plan_Branch($test, $same ? $yes : $no, $same ? $no : $yes);
 				return;
 			}
 			if ($a instanceof ast_keyword_expression) [$a, $b] = [$b, $a];
+			if ($b instanceof ast_keyword_expression && $b->type_def() === type_bool::instance() && Native_Layout::carrier($a->type_def()) === 'nullable_bool'
+				&& in_array($expression->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
+				$equal = $expression->operator === binary_operator::identical;
+				$test = $this->expressions->inspect_carrier($a, true, $b->word === 'true');
+				$this->plan->steps[] = new Plan_Branch($test, $equal ? $yes : $no, $equal ? $no : $yes);
+				return;
+			}
+			if ($b instanceof ast_keyword_expression && $b->type_def() === type_null::instance() && $a->type_def() instanceof carrier_type_definition
+				&& $a->type_def()->family === 'nullable' && Native_Layout::carrier($a->type_def()) !== null) {
+				$absent = in_array($expression->operator, [binary_operator::identical, binary_operator::equal], true);
+				$this->plan->steps[] = new Plan_Branch($this->expressions->inspect_carrier($a, true), $absent ? $no : $yes, $absent ? $yes : $no);
+				return;
+			}
 			if ($b instanceof ast_keyword_expression && $b->type_def() === type_null::instance() && ($a->type_def() instanceof record_handle_definition || $a->type_def() instanceof integer_owner_type)) {
 				$absent = in_array($expression->operator, [binary_operator::identical, binary_operator::equal], true);
 				$this->condition($a, $absent ? $no : $yes, $absent ? $yes : $no);
@@ -90,6 +111,23 @@ final class Llvm_Control
 	private function statements(array $statements): bool
 	{
 		foreach ($statements as $s) {
+			if ($s instanceof ast_throw_statement) {
+				$site = $s->operation->operand;
+				if (!($site instanceof ast_new_expression && $site->type_def() instanceof type_exception)
+					&& !($site instanceof ast_call_expression && $site->runtime_binding() !== null && $site->runtime_binding() === type_registry::exception()?->factory)) Function_Plan::unsupported($site);
+				if (count($site->arguments) !== 1 || $site->arguments[0]->type_def() !== type_string::instance()) Function_Plan::unsupported($site);
+				$message = $this->expressions->operand($site->arguments[0]);
+				$this->plan->life->own($message, $this->plan);
+				$source = $site->source();
+				$file = $source->logical_path ?? $source->path;
+				$name = 'bytes_' . hash('sha256', $file);
+				$this->plan->literals[$name] = $file;
+				$this->plan->life->invoke($this->plan, new Plan_Native('throw_message', [$message,
+					new Plan_Value(Plan_Kind::integer, (string)$source->location($site->byte_start())['line']),
+					new Plan_Value(Plan_Kind::address, '@' . $name), new Plan_Value(Plan_Kind::integer, (string)strlen($file))]));
+				$this->plan->steps[] = new Plan_Unreachable();
+				return true;
+			}
 			if ($s instanceof ast_return_statement) {
 				$value = $s->value === null ? new Plan_Value(Plan_Kind::integer, '0') : $this->expressions->converted($s->value, $this->plan->name === "scalar_entry" ? value_conversion::identity : $s->conversion(), $this->plan->abi->result->layout);
 				if ($value->layout instanceof Plain_Layout && $value->layout->address_only) Record_Values::transfer($this->plan, new Plan_Value(Plan_Kind::address, '%out', $value->layout), $value, true);
@@ -261,7 +299,8 @@ final class Llvm_Control
 				Record_Values::initialize($this->plan, $slot);
 				$this->plan->bind($binding, $slot);
 				Record_Values::literals($this->plan, $slot);
-			} else $this->plan->initialize($binding, new Plan_Value(Plan_Kind::integer, '0'));
+			} elseif ($layout instanceof Owner_Layout) $this->plan->initialize($binding, new Plan_Value(Plan_Kind::record, 'null', $layout));
+			else $this->plan->initialize($binding, new Plan_Value(Plan_Kind::integer, '0'));
 			return $this->plan->address($binding);
 		};
 		$advance = function(Plan_Value $source, ?Plan_Value $key, Plan_Value $value) use ($id, $loop, $prefix): void {

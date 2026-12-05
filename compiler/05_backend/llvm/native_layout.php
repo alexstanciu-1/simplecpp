@@ -33,7 +33,11 @@ class Native_Layout
 	public static function vector(type_definition $type): ?string
 	{
 		if (!$type instanceof vector_type_definition) return null;
-		if ($type instanceof application_collection_type) return $type->write_type() instanceof record_type_definition ? 'vector_record' : null;
+		if ($type instanceof application_collection_type) {
+			$element = $type->write_type();
+			if ($element instanceof shared_record_type_definition && $element->payload->declaration->kind === record_kind::class_type) return 'vector_record';
+			return $element instanceof record_type_definition ? 'vector_record' : null;
+		}
 		return match ($type->write_type()) {
 			type_int64::instance() => 'vector_int64',
 			type_string::instance() => 'vector_string',
@@ -46,6 +50,7 @@ class Native_Layout
 	{
 		if ($type instanceof hash_type_definition) {
 			if (self::record_map($type)) return 'hash_record';
+			if ($type->key_type === type_string::instance() && $type->write_type() === type_string::instance()) return 'hash_string_string';
 			if ($type->key_type === type_int64::instance() && $type->write_type() === type_int64::instance()) return 'hash_int64_int64';
 			return null;
 		}
@@ -60,7 +65,12 @@ class Native_Layout
 	/** Runtime false-sentinel values own their state through a pointer-sized native slot. */
 	public static function carrier(type_definition $type): ?string
 	{
-		if (!$type instanceof carrier_type_definition || $type->family !== 'result_or_false') return null;
+		if (!$type instanceof carrier_type_definition) return null;
+		if ($type->family === 'nullable') return match ($type->payload_type) {
+			type_int64::instance() => 'nullable_int64', type_string::instance() => 'nullable_string',
+			type_bool::instance() => 'nullable_bool', default => null,
+		};
+		if ($type->family !== 'result_or_false') return null;
 		$payload = $type->payload_type;
 		$name = $payload === type_string::instance() ? 'string' : ($payload === type_int64::instance() ? 'int64' : self::vector($payload));
 		return $name === null || $name === 'vector_record' ? null : 'false_' . $name;

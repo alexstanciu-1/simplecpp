@@ -53,6 +53,8 @@ final class Llvm_Verify
 				if ($s->record->kind !== Plan_Kind::address || !$s->record->layout || $s->index < 0
 					|| $s->index >= count($s->record->layout->fields) || $s->result->kind !== Plan_Kind::address
 					|| $s->result->layout !== ($s->record->layout->members[$s->index] ?? null)) self::invalid('projection');
+			} elseif ($s instanceof Plan_Unreachable) {
+				$ended = true;
 			} elseif ($s instanceof Plan_Return) {
 				$plan->abi->check_return($s->value);
 				$ended = true;
@@ -89,11 +91,15 @@ final class Llvm_Verify
 	{
 		$strings = str_starts_with($step->name, 'vector_string_');
 		$operation = preg_replace('/^vector_(?:int64|string)_/', 'vector_', $step->name);
-		$operation = preg_replace('/^false_(?:int64|string|vector_int64|vector_string)_/', 'carrier_', $operation);
+		$operation = preg_replace('/^(?:false_(?:int64|string|vector_int64|vector_string)|nullable_(?:int64|string|bool))_/', 'carrier_', $operation);
 		$signature = match ($operation) {
 			'interface_present' => 'a:b', 'interface_default', 'interface_drop' => 'a:', 'interface_init' => 'aoa:', 'interface_method' => 'ai:a', 'interface_require' => 'a:a',
 			'interface_return', 'interface_replace', 'interface_copy' => 'aa:', 'carrier_copy', 'carrier_return', 'carrier_replace' => 'aa:', 'carrier_default', 'carrier_drop' => 'a:', 'carrier_present' => 'a:b',
-			'carrier_get' => $step->name === 'false_int64_get' ? 'a:i' : 'aa:',
+			'carrier_equal' => 'aa:b', 'carrier_matches' => 'ai:b', 'carrier_wrap' => $step->name === 'nullable_string_wrap' ? 'aa:' : 'ai:',
+			'carrier_get' => in_array($step->name, ['false_int64_get','nullable_int64_get','nullable_bool_get'], true) ? 'a:i' : 'aa:',
+			'hash_string_string_at', 'hash_string_string_set' => 'aaa:', 'hash_string_string_has', 'hash_string_string_remove' => 'aa:i',
+			'hash_string_string_size', 'hash_string_string_empty' => 'a:i', 'hash_string_string_default', 'hash_string_string_drop' => 'a:',
+			'hash_string_string_copy', 'hash_string_string_replace', 'hash_string_string_return' => 'aa:',
 			'hash_int64_int64_has', 'hash_int64_int64_remove', 'hash_int64_int64_at' => 'ai:i', 'hash_int64_int64_slot' => 'ai:a',
 			'hash_int64_int64_set' => 'aii:', 'hash_int64_int64_size', 'hash_int64_int64_empty', 'hash_int64_int64_limit' => 'a:i',
 			'hash_int64_int64_next' => 'aaia:b', 'hash_int64_int64_key_next' => 'aaiaa:b',
@@ -111,7 +117,7 @@ final class Llvm_Verify
 			'complete', 'retain', 'weak_retain' => 'o:', 'drop', 'weak_drop' => 'a:',
 			'lock', 'weak' => 'o:o', 'present' => 'o:b', 'divide', 'remainder', 'shift_left', 'shift_right' => 'ii:i',
 			'string_copy', 'string_append', 'string_return', 'string_replace' => 'aa:',
-			'string_equal' => 'aa:b', 'string_init', 'string_assign_bytes' => 'aai:', 'string_drop', 'string_default', 'string_print' => 'a:', 'bytes' => 'ai:', 'print' => 'i:', default => preg_match('/^binding_([ai]*)_([iv])_scpp_llvm_/', $step->name, $m) ? $m[1] . ':' . ($m[2] === 'v' ? '' : 'i') : self::invalid('native operation'),
+			'throw_message' => 'aiai:', 'string_equal' => 'aa:b', 'string_init', 'string_assign_bytes' => 'aai:', 'string_drop', 'string_default', 'string_print' => 'a:', 'bytes' => 'ai:', 'print' => 'i:', default => preg_match('/^binding_([ai]*)_([iv])_scpp_llvm_/', $step->name, $m) ? $m[1] . ':' . ($m[2] === 'v' ? '' : 'i') : self::invalid('native operation'),
 		};
 		$kind = static fn(Plan_Value $v): string => match ($v->kind) {
 			Plan_Kind::record => $v->layout instanceof Owner_Layout ? 'o' : 'r',

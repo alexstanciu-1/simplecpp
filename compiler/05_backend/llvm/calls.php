@@ -31,21 +31,23 @@ final class Llvm_Calls
 			$argument = $expression->arguments[$i] ?? $parameter->default_value;
 			$conversion = isset($expression->arguments[$i]) ? $expression->conversion($i) : $parameter->default_conversion();
 			$slot = $expression->named->slots[$i] ?? $i;
-			if (!$abi->parameters[$slot]->snapshot && $conversion !== value_conversion::identity) Function_Plan::unsupported($argument);
+			if ($abi->parameters[$slot]->kind === Plan_Kind::address && !$abi->parameters[$slot]->snapshot && $conversion !== value_conversion::identity) Function_Plan::unsupported($argument);
 			if ($abi->parameters[$slot]->snapshot && $abi->parameters[$slot]->layout instanceof Native_Layout) {
 				$args[$slot] = $expressions->converted($argument, $conversion, $abi->parameters[$slot]->layout);
 				$plan->life->own($args[$slot], $plan);
 			} elseif ($abi->parameters[$slot]->snapshot) {
 				$args[$slot] = Llvm_Owners::stage($plan, $expressions->converted($argument, $conversion, $abi->parameters[$slot]->layout));
 			} elseif ($abi->parameters[$slot]->kind === Plan_Kind::address && !$abi->parameters[$slot]->indirect) {
-				if (!$argument instanceof ast_name_expression) Function_Plan::unsupported($argument);
-				$args[$slot] = $plan->address($argument->local_binding());
+				if ($argument instanceof ast_name_expression && $argument->local_binding() !== null) $args[$slot] = $plan->address($argument->local_binding());
+				elseif ($argument instanceof ast_field_expression && !$argument->is_dynamic_key()) $args[$slot] = $expressions->projection($argument, true);
+				elseif (!isset($expression->arguments[$i])) $args[$slot] = Llvm_Owners::stage($plan, $expressions->operand($argument));
+				else Function_Plan::unsupported($argument);
 			} elseif ($i === count($parameters) - 1 && $argument instanceof ast_name_expression
 				&& $abi->parameters[$slot]->indirect) {
 				// No later operand can mutate this value. LLVM byval makes the independent copy at the call.
 				$args[$slot] = $plan->address($argument->local_binding());
 			} else {
-				$input = $expressions->operand($argument);
+				$input = $expressions->converted($argument, $conversion, $abi->parameters[$slot]->layout);
 				if ($abi->parameters[$slot]->indirect) {
 					$address = $plan->temporary(Plan_Kind::address, $input->layout);
 					$plan->slots[] = $address;

@@ -87,6 +87,7 @@ final class Llvm_Writer
 				Plan_Binary::class => "  {$s->result->name} = " . ($s->result->kind === Plan_Kind::predicate ? 'icmp ' : '')
 					. "$s->opcode i64 {$s->left->name}, {$s->right->name}\n",
 				Plan_Call::class => $this->call($s, $edge),
+				Plan_Unreachable::class => "  unreachable\n",
 				Plan_Native::class => $this->native($s, $edge),
 				Plan_Return::class => $s->value->layout instanceof Native_Layout
 					? $this->native(new Plan_Native($s->value->layout->prefix . '_return', [new Plan_Value(Plan_Kind::address, '%out'), $s->value]), '') . "  ret void\n"

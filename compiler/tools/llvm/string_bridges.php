@@ -593,6 +593,10 @@ foreach ($types as $left) foreach ($types as $right) {
 		$x = $peer->observation?->lower_operand($a, '(*a)') ?? '(*a)';
 		$y = $peer->observation?->lower_operand($b, '(*b)') ?? '(*b)';
 		$expr = $carrier->lower_prepared_binary($site, $x, $y);
+		if ($left === $right && $operator === binary_operator::identical && $carrier->family === 'nullable' && ($prefix = Native_Layout::carrier($carrier)) !== null) {
+			$cpp = $carrier->cpp_type();
+			$functions[] = "extern \"C\" bool fresh_{$prefix}_equal(const $cpp* a, const $cpp* b) { return $expr; }\n";
+		}
 		$key = Llvm_String_Abi::peer($left, $right, $operator);
 		$functions[] = 'extern "C" void* ' . $key . '(llvm_string_frame* frame, const ' . $left->cpp_type()
 			. '* a, const ' . $right->cpp_type() . "* b) { (void)a; (void)b; return frame->own(bool($expr)); }\n";
@@ -651,7 +655,14 @@ foreach ($types as $carrier) {
 	$payload = $carrier->payload_type;
 	$read = $carrier->lower_cpp_extract('(*src)');
 	$present = $carrier->lower_cpp_presence('(*src)');
-	$get = $payload === type_int64::instance() ? "int64_t fresh_{$prefix}_get(const $cpp* src) { return $read; }"
+	$word = $payload === type_int64::instance() || $payload === type_bool::instance();
+	if ($carrier->family === 'nullable') {
+		$input = $word ? 'int64_t value' : 'const scpp::string* value';
+		$arg = $word ? ($payload === type_bool::instance() ? '(value != 0)' : 'value') : '*value';
+		$functions[] = "extern \"C\" void fresh_{$prefix}_wrap(void* dst, $input) { new (dst) $cpp($arg); }\n";
+	}
+	if ($prefix === 'nullable_bool') $functions[] = "extern \"C\" bool fresh_nullable_bool_matches(const $cpp* src, int64_t value) { return $present && $read == (value != 0); }\n";
+	$get = $word ? "int64_t fresh_{$prefix}_get(const $cpp* src) { return $read; }"
 		: "void fresh_{$prefix}_get(void* dst, const $cpp* src) { new (dst) " . $payload->cpp_type() . "($read); }";
 	$functions[] = "static_assert(sizeof($cpp) == 8 && alignof($cpp) <= 8);\n"
 		. "extern \"C\" void fresh_{$prefix}_default(void* dst) noexcept { new (dst) $cpp(); }\n"
@@ -663,15 +674,26 @@ foreach ($types as $carrier) {
 		. "extern \"C\" $get\n";
 }
 foreach (Llvm_String_Abi::indexed_collections() as $vector) {
-	$prefix = Native_Layout::vector($vector);
+	$prefix = Native_Layout::collection($vector);
+	if ($vector instanceof hash_type_definition && $prefix !== 'hash_string_string') continue;
 	if ($prefix === null) continue;
 	$cpp = $vector->cpp_type();
-	$functions[] = "static_assert(sizeof($cpp) == 24 && alignof($cpp) <= 8);\n"
+	$size = $vector instanceof hash_type_definition ? 8 : 24;
+	$functions[] = "static_assert(sizeof($cpp) == $size && alignof($cpp) <= 8);\n"
 		. "extern \"C\" void fresh_{$prefix}_default(void* dst) noexcept { new (dst) $cpp(); }\n"
 		. "extern \"C\" void fresh_{$prefix}_copy(void* dst, const $cpp* src) { new (dst) $cpp(*src); }\n"
 		. "extern \"C\" void fresh_{$prefix}_replace($cpp* dst, $cpp* src) noexcept { *dst = static_cast<$cpp&&>(*src); }\n"
 		. "extern \"C\" void fresh_{$prefix}_return(void* dst, $cpp* src) noexcept { new (dst) $cpp(static_cast<$cpp&&>(*src)); src->~$prefix(); }\n"
 		. "extern \"C\" void fresh_{$prefix}_drop($cpp* src) noexcept { src->~$prefix(); }\n";
+	if ($vector instanceof hash_type_definition) {
+		$functions[] = "extern \"C\" void fresh_{$prefix}_at(void* dst, const $cpp* src, const scpp::string* key) { new (dst) scpp::string(src->at(*key)); }\n"
+			. "extern \"C\" void fresh_{$prefix}_set($cpp* src, const scpp::string* key, const scpp::string* value) { src->set(*key,*value); }\n"
+			. "extern \"C\" int64_t fresh_{$prefix}_has(const $cpp* src, const scpp::string* key) { return src->has(*key); }\n"
+			. "extern \"C\" int64_t fresh_{$prefix}_remove($cpp* src, const scpp::string* key) { return src->remove(*key); }\n"
+			. "extern \"C\" int64_t fresh_{$prefix}_size(const $cpp* src) { return src->size(); }\n"
+			. "extern \"C\" int64_t fresh_{$prefix}_empty(const $cpp* src) { return src->empty(); }\n";
+		continue;
+	}
 	$text_element = $vector->write_type() === type_string::instance();
 	$input = $text_element ? 'const scpp::string* value' : 'int64_t value';
 	$value = $text_element ? '*value' : 'value';

@@ -99,7 +99,7 @@ final class Llvm_Contracts
 		if (($prefix = Native_Layout::carrier($type)) !== null) return $this->layouts[spl_object_id($type)] ??= new Native_Layout($prefix, 8);
 		if (Native_Layout::record_map($type) || ($type instanceof application_collection_type && Native_Layout::vector($type) === 'vector_record')) {
 			$record = $type->write_type();
-			return $this->layouts[spl_object_id($type)] ??= new Record_Collection($this->layout($record), $record->declaration, $type instanceof hash_type_definition);
+			return $this->layouts[spl_object_id($type)] ??= new Record_Collection($this->layout($record), $record instanceof shared_record_type_definition ? $record->payload->declaration : $record->declaration, $type instanceof hash_type_definition);
 		}
 		if (($prefix = Native_Layout::collection($type)) !== null) return $this->layouts[spl_object_id($type)] ??= new Native_Layout($prefix, $type instanceof hash_type_definition ? 8 : 24);
 		if ($type instanceof integer_owner_type && $type->payload === type_int64::instance()) {
@@ -140,11 +140,11 @@ final class Llvm_Contracts
 		$modes = '';
 		$parameters = [];
 		foreach ($function->parameters as $parameter) {
-			if ((!self::word($parameter->type_def()) && !$this->layout($parameter->type_def())) || $parameter->mode === passing_mode::readonly_reference
+			if ((!self::word($parameter->type_def()) && !$this->layout($parameter->type_def()))
 				|| ($parameter->default_value !== null && !$parameter->default_value instanceof ast_integer_expression)) Function_Plan::unsupported($parameter);
 			$layout = $this->layout($parameter->type_def());
 			$parameters[] = ($layout instanceof Owner_Layout || $layout instanceof Native_Layout || $layout?->members) && $parameter->mode === passing_mode::value
-				? new Abi_Slot($layout, true, true) : $this->slot($parameter->type_def(), $parameter->mode === passing_mode::reference);
+				? new Abi_Slot($layout, true, true) : $this->slot($parameter->type_def(), $parameter->mode !== passing_mode::value);
 			$modes .= $parameter->mode === passing_mode::value ? 'v' : 'r';
 		}
 		if ($function->has_receiver()) $parameters[] = new Abi_Slot($this->layout($function->parent->definition), true);

@@ -1,4 +1,5 @@
-#include "../../../tools/api_generator/templates/ownership/application_control.cpp.tpl"
+#include <scpp/owner_access.hpp>
+#include <scpp/exception.hpp>
 #include <scpp/arithmetic.hpp>
 #include <scpp/string/type.hpp>
 #include <cstring>
@@ -69,6 +70,9 @@ Cell* fresh_lock(Cell* c) noexcept {
 }
 bool fresh_present(Cell* c) noexcept { return c && c->count; }
 static_assert(sizeof(scpp::string) == 24 && alignof(scpp::string) <= 8);
+[[noreturn]] void fresh_throw_message(const scpp::string* message, int64_t line, const char* file, int64_t size) {
+    scpp::throw_exception(scpp::exception(*message, line, scpp::string(file, size)));
+}
 void fresh_string_default(void* dest) noexcept { new (dest) scpp::string(); }
 void fresh_string_init(void* dest, const char* text, int64_t n) { new (dest) scpp::string(text, n); }
 void fresh_string_assign_bytes(scpp::string* dest, const char* text, int64_t n) { *dest = scpp::string(text, n); }

@@ -96,7 +96,7 @@ final class Llvm_Owners
 		$payload = $type->payload;
 		$layout = $contracts->layout($payload);
 		$ctor = $payload->constructor();
-		if ($site->unpacked || ($ctor === null && $site->arguments)) Function_Plan::unsupported($site);
+		if (($payload->declaration->data_constructor !== null && $ctor === null) || ($site->unpacked ?? false) || ($ctor === null && $site->arguments)) Function_Plan::unsupported($site);
 		$depth = count($plan->life->live);
 		$abi = $ctor ? $contracts->signature($ctor) : null;
 		$arguments = $abi ? Llvm_Calls::arguments($plan, $expressions, $abi, $site, $ctor) : [];

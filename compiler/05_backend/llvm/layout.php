@@ -24,16 +24,17 @@ final readonly class Plain_Layout
 	{
 		if ($record->definition->base() !== null
 			|| ($record->kind === record_kind::structure && $record->methods) || $record->trait_hooks || ($record->kind === record_kind::interface_type && $record->interface_references) || $record->static_properties
-			|| $record->constants || $record->data_constructor !== null) Function_Plan::unsupported($record);
+			|| $record->constants) Function_Plan::unsupported($record);
 		$fields = $members = $types = $strings = [];
 		$extra_bytes = 0;
 		$aggregate = $nested_initializers = false;
 		foreach ($record->fields as $field) {
 			$type = $field->type_def();
 			$collection = Native_Layout::collection($type) !== null;
-			if (($collection && $field->initializer === null)
+			if ((Native_Layout::carrier($type) !== null && ($field->initializer === null || ($field->initializer instanceof ast_keyword_expression && $field->initializer->word === 'null')))
+				|| ($collection && $field->initializer === null)
 				|| ($type === type_string::instance() && ($field->initializer === null || $field->initializer instanceof ast_string_expression))) {
-				if ($field->initializer !== null && $field->initializer->bytes() !== '') $strings[count($fields)] = $field->initializer->bytes();
+				if ($field->initializer instanceof ast_string_expression && $field->initializer->bytes() !== '') $strings[count($fields)] = $field->initializer->bytes();
 				$member = $members[count($fields)] = $contracts->layout($field->type_def());
 				$types[] = $member->type;
 				$fields[$field->short_name] = 0;

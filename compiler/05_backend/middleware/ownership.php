@@ -88,7 +88,7 @@ final class Ownership_Walk
 		if (!$call->receiver instanceof ast_name_expression || !$call->receiver->type_def() instanceof shared_record_type_definition
 			|| $call->receiver->member_borrow !== null || $call->ancestor_dispatch || $call->interface_dispatch
 			|| $method->has_virtual_dispatch() || $method->returns_reference || $method->is_async || $call->suspending_operands
-			|| $method->return_type_def() !== type_int64::instance() || $call->unpacked
+			|| $method->return_type_def() !== type_int64::instance() || ($call->unpacked ?? false)
 			|| $method->variadic_slot() !== null) return false;
 		foreach (Call_Arguments::evaluation($call, $method->parameters) as $i => $parameter) {
 			$argument = $call->arguments[$i] ?? $parameter->default_value;

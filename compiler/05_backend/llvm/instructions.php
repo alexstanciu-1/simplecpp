@@ -79,6 +79,11 @@ final readonly class Plan_Return extends Plan_Step
 	}
 }
 
+/** Normal successor of a call that always raises a language exception. */
+final readonly class Plan_Unreachable extends Plan_Step
+{
+}
+
 /** Jump operation in the function plan. */
 final readonly class Plan_Jump extends Plan_Step
 {

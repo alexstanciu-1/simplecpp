@@ -40,8 +40,8 @@ final class Llvm_Strings
 			array_pop($plan->life->live);
 			return $left;
 		}
-		if ($source instanceof ast_cast_expression && in_array($source->conversion(), [value_conversion::format_int64, value_conversion::format_bool_t, value_conversion::stringable_text], true)) {
-			return self::format($plan, $expressions, $source->operand, $source->text_formatter, $layout);
+		if ($source instanceof ast_cast_expression && in_array($source->conversion() & ~value_conversion::EXTRACT, [value_conversion::format_int64, value_conversion::format_bool_t, value_conversion::stringable_text], true)) {
+			return self::format($plan, $expressions, $source->operand, $source->text_formatter, $layout, (bool)($source->conversion() & value_conversion::EXTRACT));
 		}
 		$value = $layout->slot($plan);
 		if ($source instanceof ast_name_expression) {
@@ -58,28 +58,16 @@ final class Llvm_Strings
 	}
 
 	/** Use the settled formatter or the source type's published scalar conversion. */
-	private static function format(Function_Plan $plan, Llvm_Expressions $expr, ast_expression $input, runtime_function|ast_function_declaration|null $formatter, String_Layout $layout): Plan_Value
+	private static function format(Function_Plan $plan, Llvm_Expressions $expr, ast_expression $input, runtime_function|ast_function_declaration|null $formatter, String_Layout $layout, bool $extract = false): Plan_Value
 	{
-		$formatter ??= $input->type_def()->native_string_formatter();
+		$type = $input->type_def();
+		if ($extract && Native_Layout::carrier($type) === null) Function_Plan::unsupported($input);
+		$formatter ??= ($extract ? $type->payload_type : $type)->native_string_formatter();
 		if (!$formatter instanceof runtime_function || !Fresh_Binding::accepts($formatter, 1)) Function_Plan::unsupported($input);
 		$value = $layout->slot($plan);
-		$operand = $expr->operand($input);
+		$operand = $extract ? $expr->inspect_carrier($input, false) : $expr->operand($input);
 		$plan->life->invoke($plan, new Plan_Native(Fresh_Binding::name($formatter, 1), [$value, $operand]));
 		return $value;
-	}
-
-	/** Compare the captured bytes and end both argument lifetimes before branching. */
-	public static function equal(Function_Plan $plan, Llvm_Expressions $expressions, ast_binary_expression $source): Plan_Value
-	{
-		$depth = count($plan->life->live);
-		$left = $expressions->operand($source->left);
-		$plan->life->own($left, $plan);
-		$right = $expressions->operand($source->right);
-		$plan->life->own($right, $plan);
-		$result = $plan->temporary(Plan_Kind::predicate);
-		$plan->steps[] = new Plan_Native('string_equal', [$left, $right], $result);
-		$plan->life->close($plan, $depth);
-		return $result;
 	}
 
 	/** Release the temporary on normal and exceptional exits. */

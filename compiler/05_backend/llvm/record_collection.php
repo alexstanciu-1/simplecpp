@@ -8,10 +8,10 @@ final class Record_Collection extends Native_Layout
 {
 	public readonly string $descriptor;
 
-	public function __construct(public readonly Plain_Layout $element, ast_record_declaration $record, public readonly bool $keyed = false)
+	public function __construct(public readonly Plain_Layout|Owner_Layout $element, ast_record_declaration $record, public readonly bool $keyed = false)
 	{
 		parent::__construct($keyed ? 'hash_record' : 'vector_record', $keyed ? 16 : 24);
-		$this->descriptor = $this->prefix . '_layout_' . bin2hex($record->symbol_key());
+		$this->descriptor = $this->prefix . ($element instanceof Owner_Layout ? '_owner_' : '_layout_') . bin2hex($record->symbol_key());
 	}
 
 	/** Emit an ODR descriptor only in a module that constructs this concrete vector. */
@@ -19,7 +19,8 @@ final class Record_Collection extends Native_Layout
 	{
 		$id = $this->descriptor;
 		$rows = [];
-		$this->flatten($this->element, 0, $rows);
+		if ($this->element instanceof Owner_Layout) $rows[] = [0, 2];
+		else $this->flatten($this->element, 0, $rows);
 		$type = '{ i64, i64 }';
 		$entries = implode(', ', array_map(static fn(array $pair): string => "$type { i64 {$pair[0]}, i64 {$pair[1]} }", $rows));
 		$count = count($rows);
