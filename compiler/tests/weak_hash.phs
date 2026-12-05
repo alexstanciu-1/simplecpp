@@ -1,5 +1,5 @@
 class Node { public int $id = 7; }
-function seed(weak_hash<Node,string> &$cache, intentional hash<weak<Node>,string> &$raw):void {
+function seed(weak_hash<Node,string> &$cache, hash<weak<Node>,string> &$raw):void {
     $gone = new Node();
     $cache["gone"] = weak($gone);
     $cache["stale"] = weak($gone);

@@ -1235,12 +1235,6 @@ final class Parser
 	private function type_reference(string $argument_of = '', bool $allow_void = false, bool $parameter = false, bool $allow_union = false): ast_type_reference
 	{
 		$start = $this->cursor->position();
-		// Contextual acknowledgement. Keep the prefix in the source span, not the type identity.
-		if ($this->cursor->is(token_kind::identifier) && $this->cursor->tokens->tokens[$start]->length === 11
-			&& $this->cursor->tokens->text_at($start) === 'intentional'
-			&& $this->cursor->next_is(token_kind::identifier) && $this->cursor->tokens->text_at($start + 1) === 'hash') {
-			$this->cursor->take(token_kind::identifier, 'intentional');
-		}
 		$readonly = $argument_of === 'callback' && $this->cursor->tokens->source->flavor === flavor::php && $this->cursor->keyword('const');
 		if ($readonly) $this->cursor->take_keyword('const');
 		$child = null;

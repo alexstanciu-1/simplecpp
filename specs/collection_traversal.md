@@ -360,6 +360,4 @@ There are no destruction notifications. Unvisited expired entries can retain
 keys and control blocks until cleanup.
 
 An ordinary `hash<weak<T>,K>` counts and traverses stored slots even after
-expiration. Prefix the written type with `intentional` to acknowledge this
-behavior and suppress the weak-value warning. The prefix does not change
-type identity or generated storage.
+expiration.

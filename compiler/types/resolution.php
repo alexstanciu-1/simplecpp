@@ -321,23 +321,8 @@ final class Type_Resolution
 				return $record->record_result();
 			}
 		}
-		if ($family === 'hash' && $element instanceof weak_record_type_definition) self::warn_stored_weak_keys($syntax);
 		return self::collection($family, $element, $key)
 			?? throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
-	}
-
-	/** A written signature can be resolved repeatedly. Do not retain retired syntax. */
-	private static function warn_stored_weak_keys(ast_type_reference $syntax): void
-	{
-		static $reported = new \WeakMap();
-		if (isset($reported[$syntax])) return;
-		$reported[$syntax] = true;
-		$source = $syntax->source();
-		$offset = $syntax->byte_start();
-		if ($syntax->lexical_root()->tokens->text_at($syntax->start) === 'intentional') return;
-		$at = $source->location($offset);
-		fwrite(\STDERR, $source->path . ':' . $at['line'] . ':' . $at['column']
-			. ": warning: hash<weak<T>, K> keeps expired keys. Use weak_hash<T, K> for live targets or mark the type intentional.\n");
 	}
 
 	/** Resolve a canonical vector or keyed collection from already prepared element types. */
