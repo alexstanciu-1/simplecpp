@@ -59,11 +59,12 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         }
         $writable = compilerWritableIteration(hashConcreteRecipe($hash), $hash['traversal'], $traits, $code);
         $writableInterface = $writable === '' ? '' : ', writable_iteration_type';
-        $probeValues = names(concreteRecipe(hashConcreteRecipe($hash))->indexed_probe_values ?? []);
-        $regexProbe = isset($runtime['regex_shapes'][$hash['name']]);
-        $publishedProbe = $regexProbe || in_array($hash['value'], $probeValues, true);
-        $probeHeader = $regexProbe ? 'scpp/php/regex_hash_isset.hpp' : 'scpp/php/hash_isset.hpp';
         $provider = concreteRecipe(hashConcreteRecipe($hash));
+        $probes = $provider->indexed_probes;
+        $probe = isset($runtime['regex_mode_hashes'][$hash['name']]) ? $probes->regex : $probes->ordinary;
+        $publishedProbe = $probes->source_index && ($probe->payloads === 'all' || in_array($hash['value'], $probe->payloads, true));
+        $probeHeader = $probe->header;
+        $coalescing = $provider->coalescing_lookup;
         $hash['count_type'] = $metadata->hash->count_type;
         $appendMethod = compilerAppendValue($provider, $hash['methods'], $hash['value'], $hash['key']);
         $sourceMethods = $provider->source_methods ?? new \stdClass();
@@ -76,7 +77,9 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             '@indexed_probe@' => $publishedProbe ? "\tpublic function supports_indexed_presence(): bool { return true; }\n"
                 . "\tpublic function require_entry_probe(Cpp_Concrete_Collections \$collections, array &\$headers): void { \$headers['$probeHeader'] = true; }\n" : '',
             '@writable_iteration@' => $writable === '' ? '' : "\tuse $writable;\n",
-            '@coalescing_lookup@' => $provider->coalescing_lookup,
+            '@coalescing_interface@' => $coalescing->source_index ? ', coalescing_index_read_type' : '',
+            '@coalescing_lookup@' => $coalescing->source_index ? str_replace('@coalescing_lookup@', $coalescing->member,
+                readFile(__DIR__ . '/../templates/collections/compiler_coalescing_lookup.php.tpl')) : '',
             '@indexed_read@' => $indexedRead,
             '@indexed_store@' => compilerIndexedStore($provider, $hash['methods'], $hash['key'], $hash['value']),
             '@entry_presence@' => compilerEntryPresence(hashConcreteRecipe($hash), $readMember, $traits, $code),
@@ -118,7 +121,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
                     . var_export('::' . $init['input'], true) . ", \$this->native_name . " . var_export('::' . $init[$mode], true) . ", 0); }\n";
             }
             if (!$append) $recipe = array_replace($recipe, ['enable_append' => '', 'append' => '']);
-            $applicationProbe = compilerApplicationEntryProbe($probeValues, $definitions);
+            $applicationProbe = $probes->source_index ? compilerApplicationEntryProbe($probes->ordinary->payloads, $definitions) : '';
             $code .= strtr($template, array_replace($bindings, [
                 '@indexed_probe@' => $applicationProbe,
                 '@lookup_property@' => "\tprivate readonly ?runtime_function \$shared_lookup;",

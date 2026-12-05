@@ -408,7 +408,7 @@ function publicationProviderHeaders(mixed $metadata, mixed $publication): array 
             }
             $variants = regexModeVariants($catalog, $publication->regex);
             if ($variants) {
-                $headers[] = 'scpp/php/regex_hash_isset.hpp';
+                $headers[] = concreteRecipe('collections/hash')->indexed_probes->regex->header;
                 $headers[] = moduleOperationHeader($header, 'flag_types');
             }
             foreach ($variants as $name => [$base]) {

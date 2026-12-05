@@ -55,6 +55,11 @@ the written key already exists. A bounds-checked replacement keeps its ordinary 
 The `indexed_read` recipe selects the checked member that returns a value copy.
 A missing position or key raises the ordinary provider error. PHP hash `??`
 uses its separate `coalescing_lookup` member to distinguish a miss from a present zero.
+`coalescing_lookup.source_index` grants the PHP indexed `??` binding.
+`indexed_probes.source_index` independently grants indexed `isset`. The ordinary
+and regex probe recipes select their headers and supported payloads. Application
+hashes use the ordinary payload rules and generate a probe for the concrete type.
+Withdrawing either grant preserves checked reads and the other binding.
 
 The optional `index_paths` list grants two independent operations. `nested_store`
 requires a checked slot on each collection in a writable path. `conditional_store`

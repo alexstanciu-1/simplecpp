@@ -75,6 +75,14 @@ def prove(work):
                 del recipe["source_methods"]["clear"]
             # Absence and explicit false both withdraw a grant.
             if family == 'hash':
+                recipe['indexed_probes']['source_index'] = local
+                recipe['coalescing_lookup']['source_index'] = not local
+                prefix = '$h hash<int,string>=["zero"=>0]; '
+                programs.extend([
+                    (prefix + 'return $h["zero"];', None),
+                    (prefix + 'return (int)isset($h["zero"]);', None if local else 'requires a carrier or owned callable'),
+                    (prefix + 'return $h["absent"] ?? 7;', 'Coalescing requires a published nullable' if local else None),
+                ])
                 del recipe['declarations']['instance_field' if local else 'inferred_local']
             del recipe['segment']['write' if local else 'read']
             owner, view = ('vector<int>', 'read_segment<int>') if family == 'vector' else ('hash<int,int>', 'read_hash_segment<int,int>')
