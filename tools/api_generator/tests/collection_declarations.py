@@ -1,4 +1,4 @@
-"""Withdraw local inference and field admission independently for both collection providers."""
+"""Exercise declaration, segment and source-method grants for both collection providers."""
 import json
 from pathlib import Path
 import shutil
@@ -13,6 +13,8 @@ def cases(family, element, local, field):
     declaration = f'$original {type_name}=[]; '
     record = 'struct Item {public int $n;} ' if element == 'Item' else ''
     for body, error in [
+        (declaration + '$original->clear();', None if local else 'unknown method clear'),
+        (declaration + '$original->reserve(8);', None),
         (declaration + f'$copy {type_name}=$original;', None),
         (declaration + '$copy=$original;', None if local else 'Cannot infer a local type from null'),
         (declaration + '$copy=true ? $original : $original;', None if local else 'Ternary arm requires a supported value result'),
@@ -43,6 +45,8 @@ def prove(work):
             recipe = json.loads((GENERATOR.parent / path.relative_to(generator)).read_text())
             local = family == local_family
             recipe['declarations'] = {'inferred_local': local, 'instance_field': not local}
+            if not local:
+                del recipe["source_methods"]["clear"]
             # Absence and explicit false both withdraw a grant.
             if family == 'hash':
                 del recipe['declarations']['instance_field' if local else 'inferred_local']

@@ -64,6 +64,8 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         $publishedProbe = $regexProbe || in_array($hash['value'], $probeValues, true);
         $probeHeader = $regexProbe ? 'scpp/php/regex_hash_isset.hpp' : 'scpp/php/hash_isset.hpp';
         $provider = concreteRecipe(hashConcreteRecipe($hash));
+        $hash['count_type'] = $metadata->hash->count_type;
+        $sourceMethods = $provider->source_methods ?? new \stdClass();
         $storeInterfaces = compilerIndexedStoreInterfaces($provider);
         $indexedTypes = at($provider, 'indexed_entry_types');
         [$readMember, $indexedRead] = compilerIndexedRead($provider, $hash['methods'], $hash['key'], $hash['value']);
@@ -81,7 +83,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             '@initialization@' => $initialization,
             '@append_method@' => compilerHashAppend($hash),
             '@iteration@' => compilerTraversalMethods($hash['traversal'], $value . '::instance()', $key . '::instance()', indexedTypes: $indexedTypes),
-            '@methods@' => compilerCollectionMethods($hash, $definitions),
+            '@methods@' => compilerCollectionMethods($sourceMethods, $hash, $definitions),
             '@cardinality@' => compilerCardinalityMethods($hash['methods'], $runtime['hashes']['count_type'], $definitions),
             '@class@' => $class,
             '@lookup_property@' => $lookup === '' ? '' : "\tprivate readonly runtime_function \$lookup_binding;",
@@ -121,7 +123,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
                 '@lookup_property@' => "\tprivate readonly ?runtime_function \$shared_lookup;",
                 '@lookup@' => "\tpublic function shared_lookup_function(): ?runtime_function { return \$this->shared_lookup; }\n", '@initialization@' => $appInitialization,
                 '@append_method@' => $append ? compilerHashAppend($hash) : '',
-                '@methods@' => compilerCollectionMethods($hash, $definitions, '$this->key_type'),
+                '@methods@' => compilerCollectionMethods($sourceMethods, $hash, $definitions, '$this->key_type'),
                 '@class@' => $app, '@interfaces@' => ' implements nested_index_storage_type, conditional_index_store_type, application_collection_type, key_presence_type, shared_value_lookup_type, key_iterable_type' . ($applicationProbe === '' ? '' : ', application_indexed_presence_type') . $writableInterface . $storeInterfaces . $access . ($appInitialization !== '' ? ', keyed_initializer_type' : '') . $transfer . ($append ? ', appendable_collection_type' : ''),
                 '@iteration@' => compilerTraversalMethods($hash['traversal'], '$this->value_type', '$this->key_type', constructed: true, indexedTypes: $indexedTypes),
                 '@identity@' => strtr(readFile(__DIR__ . '/../templates/collections/application_hash_identity.php.tpl'), [

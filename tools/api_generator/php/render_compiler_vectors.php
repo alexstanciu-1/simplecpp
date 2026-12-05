@@ -35,59 +35,6 @@ function compilerIndexRead(string $receiver, string $count, string $element, str
     ]);
 }
 
-/** Source-visible members from the validated collection plan. */
-function sourceCollectionMember(string $name): bool {
-    return in_array($name, ['clear', 'remove', 'has', 'reserve', 'capacity', 'resize', 'compact'], true);
-}
-
-/** Generate one method contract for both prepublished and application concrete collection identities. */
-function compilerCollectionMethods(array $collection, array $definitions, ?string $keyExpression = null, bool $applicationVector = false): string {
-    $bindings = [];
-    foreach ($collection['methods'] as $method) {
-        $name = $method['name'];
-        if (!sourceCollectionMember($name)) continue;
-        $key = $collection['count_type'] ?? $collection['key'];
-        $argumentTypes = match ($name) {
-            'clear', 'capacity' => [],
-            'reserve' => ['int64'],
-            'resize' => [$key, $collection['element']],
-            default => [$key],
-        };
-        $writtenTypes = array_map(static fn($type) => str_replace(['const ', '&'], '', $type), $method['arguments']);
-        $result = match ($name) {
-            'capacity' => $key,
-            'has', 'remove' => 'bool_t',
-            default => 'void',
-        };
-        $mutates = ($method['receiver'] ?? null) === 'mutable_reference' || ($method['mutates'] ?? false);
-        requireThat($writtenTypes === $argumentTypes && $method['result'] === $result && $mutates === !in_array($name, ['has', 'capacity'], true),
-            "Compiler $name requires its canonical method signature");
-        if ($name === 'remove' && isset($collection['element'])) {
-            requireThat($method['adaptation'] === 'erase_shift_missing_false', 'Vector removal must shift and return false on absence');
-        }
-        $referenceMask = $mutates ? 1 : 0;
-        $constMask = $mutates ? 0 : 1;
-        foreach ($method['arguments'] as $index => $argument) {
-            if (str_starts_with($argument, 'const ') && str_ends_with($argument, '&')) $constMask |= 1 << ($index + 1);
-        }
-        $parameters = ['$this'];
-        foreach ($argumentTypes as $index => $type) {
-            requireThat(isset($definitions[$type]), 'Collection method argument type is unavailable');
-            if ($name === 'resize' && $index === 1) {
-                $parameters[] = '$this->element_type';
-                if ($applicationVector) $constMask |= 1 << ($index + 1);
-            } else {
-                $parameters[] = ($name === 'reserve' ? null : $keyExpression) ?? 'type_' . $definitions[$type]['class'] . '::instance()';
-            }
-        }
-        $arity = ($method['adaptation'] ?? '') === 'optional_capacity' ? ', required_parameters: 1' : '';
-        $class = $result === 'void' ? 'void' : $definitions[$result]['class'];
-        $bindings[] = "\t\t\t'$name' => \$this->runtime_methods[\$name] ??= new runtime_function('$name', [" . implode(', ', $parameters)
-            . "], type_$class::instance(), '$name', \$this->cpp_headers()[0], reference_mask: $referenceMask, const_reference_mask: $constMask$arity, receiver_method: true, retains_receiver: false),";
-    }
-    return strtr(readFile(__DIR__ . '/../templates/collections/compiler_methods.php.tpl'), ['@bindings@' => implode("\n", $bindings)]);
-}
-
 /** Emit the static factory's exact native signature on its canonical result type. */
 function compilerFillBinding(object $factory, string $countClass, bool $borrow): string {
     return strtr(readFile(__DIR__ . '/../templates/collections/compiler_fill_factory.php.tpl'), [
@@ -142,6 +89,7 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
         if ($fillFactory !== null) $fillFactories[$fillFactory->source] = $family;
         $fillInterface = $fillFactory === null ? '' : ', filled_collection_type';
         $provider = concreteRecipe(vectorConcreteRecipe($vector));
+        $sourceMethods = $provider->source_methods ?? new \stdClass();
         $storeInterfaces = compilerIndexedStoreInterfaces($provider);
         $keys = positionIndexKeys($runtime);
         $positionIndex = in_array($element, $keys, true) ? ', position_index_source' : '';
@@ -159,7 +107,7 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
             '@checked_slot_binding@' => compilerCheckedSlot(vectorConcreteRecipe($vector)),
             '@initialization@' => $initialization,
             '@iteration@' => compilerTraversalMethods($vector['traversal'], $elementClass . '::instance()', $countClass . '::instance()', indexedTypes: $indexedTypes),
-            '@methods@' => compilerCollectionMethods($vector, $definitions),
+            '@methods@' => compilerCollectionMethods($sourceMethods, $vector, $definitions),
             '@cardinality@' => compilerCardinalityMethods($vector['methods'], $vector['count_type'], $definitions),
             '@class@' => $class, '@name@' => var_export($vector['source_type'], true),
             '@element@' => $elementClass . '::instance()', '@cpp@' => var_export($export['symbol'], true),
@@ -185,7 +133,7 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
                     . "\t\treturn strtr(" . var_export($body, true) . ", \$values);\n\t}\n";
             }
             $recipe = ['mt_segments' => !empty($runtime['mt_segments']) ? '1' : '', 'capacity_helpers' => !empty($vector['capacity_helpers']) ? '1' : '', 'qual' => 'const ', 'ref' => '&', 'enable_reserve' => $vector['enable_reserve'], 'count' => 'scpp::' . $vector['count_type'], 'limit_method' => $vector['traversal']['limit_method'], 'next_method' => $vector['traversal']['next_method']];
-            $applicationMethods = compilerCollectionMethods($vector, $definitions, applicationVector: true);
+            $applicationMethods = compilerCollectionMethods($sourceMethods, $vector, $definitions, borrowValue: true);
             $code .= strtr($template, array_replace($bindings, [
                 '@fill_binding@' => $fillFactory === null ? '' : compilerFillBinding($fillFactory, $countClass, true),
                 '@methods@' => $applicationMethods,

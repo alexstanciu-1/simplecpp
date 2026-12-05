@@ -1407,3 +1407,17 @@ try {
 } catch (\LogicException $expected) {
     requireThat(str_contains($expected->getMessage(), 'source type'), 'Unexpected checked-source error');
 }
+
+// An inherited member is visible only through a matching source grant.
+$member = ['name' => 'vacant', 'arguments' => [], 'result' => 'bool_t', 'mutates' => false];
+$collection = ['methods' => [$member], 'count_type' => 'int64'];
+$types = ['bool_t' => ['class' => 'bool']];
+$grants = (object)['vacant' => (object)['parameters' => [], 'result' => 'bool_t', 'mutates' => false]];
+requireThat(str_contains(compilerCollectionMethods($grants, $collection, $types), "'vacant' =>"), 'Missing declared member');
+$grants->vacant->mutates = true;
+try {
+    compilerCollectionMethods($grants, $collection, $types);
+    throw new \LogicException('Accepted incompatible receiver effect');
+} catch (\RuntimeException $expected) {
+    requireThat(str_contains($expected->getMessage(), 'canonical method signature'), 'Unexpected signature error');
+}

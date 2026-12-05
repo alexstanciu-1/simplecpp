@@ -1,4 +1,10 @@
 {
+  "source_methods": {
+    "reserve": {"parameters": ["count"], "result": "void", "mutates": true},
+    "clear": {"parameters": [], "result": "void", "mutates": true},
+    "has": {"parameters": ["key"], "result": "bool_t", "mutates": false},
+    "remove": {"parameters": ["key"], "result": "bool_t", "mutates": true}
+  },
   "segment": {"element": "iteration_value", "key": "iteration", "read": "::scpp::mt::job::borrow_hash_read", "write": "::scpp::mt::job::borrow_hash"},
   "private_copy_allocation_only": ["k", "v"],
   "declarations": {"inferred_local": true, "instance_field": true},

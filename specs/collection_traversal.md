@@ -56,6 +56,13 @@ The `indexed_read` recipe selects the checked member that returns a value copy.
 A missing position or key raises the ordinary provider error. PHP hash `??`
 uses its separate `coalescing_lookup` member to distinguish a miss from a present zero.
 
+A provider's `source_methods` grants access to members present in the specialization's
+native method plan, including inherited members. Each grant declares ordered parameter
+roles (`key`, `value`, `count`), result, receiver mutation and any required adaptation.
+Generation validates the signature and preserves native argument borrowing and optional
+capacity. Withdrawing a grant hides the member from source calls and published aliases.
+Internal runtime operations retain access to the native member.
+
 ## Ownership and mutation
 
 Cursor and output slots must be distinct caller-owned variables, not element

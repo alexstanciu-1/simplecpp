@@ -97,6 +97,50 @@ function compilerIndexedRead(object $provider, array $methods, string $key, stri
     throw new \RuntimeException('Missing indexed read overload: ' . $member);
 }
 
+/** Generate one method contract for both prepublished and application concrete collection identities. */
+function compilerCollectionMethods(object $contracts, array $collection, array $definitions, ?string $keyExpression = null, bool $borrowValue = false): string {
+    $bindings = [];
+    foreach ($collection['methods'] as $method) {
+        $name = $method['name'];
+        $contract = $contracts->$name ?? null;
+        if ($contract === null) continue;
+        $key = $collection['key'] ?? $collection['count_type'];
+        $roles = listValue(at($contract, 'parameters'));
+        $argumentTypes = array_map(static fn($role) => match ($role) {
+            'count' => $collection['count_type'],
+            'key' => $key,
+            'value' => $collection['element'] ?? $collection['value'],
+            default => throw new \RuntimeException('Unknown collection method parameter'),
+        }, $roles);
+        $writtenTypes = array_map(static fn($type) => str_replace(['const ', '&'], '', $type), $method['arguments']);
+        $result = $contract->result === 'count' ? $collection['count_type'] : $contract->result;
+        $mutates = ($method['receiver'] ?? null) === 'mutable_reference' || ($method['mutates'] ?? false);
+        requireThat($writtenTypes === $argumentTypes && $method['result'] === $result && $mutates === at($contract, 'mutates')
+            && (!isset($contract->adaptation) || $contract->adaptation === ($method['adaptation'] ?? null)),
+            "Compiler $name requires its canonical method signature");
+        $referenceMask = $mutates ? 1 : 0;
+        $constMask = $mutates ? 0 : 1;
+        foreach ($method['arguments'] as $index => $argument) {
+            if (str_starts_with($argument, 'const ') && str_ends_with($argument, '&')) $constMask |= 1 << ($index + 1);
+        }
+        $parameters = ['$this'];
+        foreach ($argumentTypes as $index => $type) {
+            requireThat(isset($definitions[$type]), 'Collection method argument type is unavailable');
+            if ($roles[$index] === 'value') {
+                $parameters[] = '$this->write_type()';
+                if ($borrowValue) $constMask |= 1 << ($index + 1);
+            } else {
+                $parameters[] = ($roles[$index] === 'key' ? $keyExpression : null) ?? 'type_' . $definitions[$type]['class'] . '::instance()';
+            }
+        }
+        $arity = ($method['adaptation'] ?? '') === 'optional_capacity' ? ', required_parameters: 1' : '';
+        $class = $result === 'void' ? 'void' : $definitions[$result]['class'];
+        $bindings[] = "\t\t\t'$name' => \$this->runtime_methods[\$name] ??= new runtime_function('$name', [" . implode(', ', $parameters)
+            . "], type_$class::instance(), '$name', \$this->cpp_headers()[0], reference_mask: $referenceMask, const_reference_mask: $constMask$arity, receiver_method: true, retains_receiver: false),";
+    }
+    return strtr(readFile(__DIR__ . '/../templates/collections/compiler_methods.php.tpl'), ['@bindings@' => implode("\n", $bindings)]);
+}
+
 function compilerIndexedStoreInterfaces(object $provider): string {
     return at(at($provider, 'indexed_store'), 'missing') === 'insert' ? ', inserting_index_store_type' : '';
 }
@@ -616,9 +660,11 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         $elements = isset($collection['element']) ? [$collection['element']] : [$collection['value'], $collection['key']];
         foreach ($elements as $element) if (!isset($runtimeTypes[$element])) continue 2;
         $source = $collection['source_type'] ?? ($collection['source_family'] . '<' . implode(',', $elements) . '>');
+        $recipe = isset($collection['element']) ? vectorConcreteRecipe($collection) : hashConcreteRecipe($collection);
+        $visible = concreteRecipe($recipe)->source_methods ?? null;
         foreach ($collection['methods'] as $method) {
             $name = $method['name'];
-            if (!sourceCollectionMember($name)) continue;
+            if (!isset($visible->$name)) continue;
             $keys = array_map(static fn($flavor) => var_export("$flavor:$source:$name", true), ['php', 'cpp', 'js']);
             $runtimeCases[] = "\t\t\t" . implode(', ', $keys) . " => type_{$collection['name']}::instance()->runtime_method('$name'),";
         }
