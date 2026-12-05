@@ -97,6 +97,10 @@ function compilerIndexedRead(object $provider, array $methods, string $key, stri
     throw new \RuntimeException('Missing indexed read overload: ' . $member);
 }
 
+function compilerIndexedStoreInterfaces(object $provider): string {
+    return at(at($provider, 'indexed_store'), 'missing') === 'insert' ? ', inserting_index_store_type' : '';
+}
+
 /** Select the ordinary store overload for the provider's exact key and value types. */
 function compilerIndexedStore(object $provider, array $methods, string $key, string $value): string {
     $store = at($provider, 'indexed_store');

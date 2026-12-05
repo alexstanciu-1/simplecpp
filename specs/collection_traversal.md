@@ -48,7 +48,10 @@ key type. Preparation requires that exact type and reports a mismatch at the key
 expression using the provider’s diagnostic prefix. Lowering uses the same type
 for the identity conversion. The `indexed_store` recipe selects the mutable member
 taking the exact key and value types. A vector store rejects an out-of-range position.
-A hash store inserts a missing key or replaces its existing value.
+A hash store inserts a missing key or replaces its existing value. During writable
+foreach, preparation uses that missing-key policy to guard separate stores through
+the iterated local or an alias. A potentially inserting store is guarded even when
+the written key already exists. A bounds-checked replacement keeps its ordinary checks.
 The `indexed_read` recipe selects the checked member that returns a value copy.
 A missing position or key raises the ordinary provider error. PHP hash `??`
 uses its separate `coalescing_lookup` member to distinguish a miss from a present zero.

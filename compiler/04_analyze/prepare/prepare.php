@@ -1155,10 +1155,10 @@ final class Preparation
 		return null;
 	}
 
-	/** A separate hash write could insert a key while the loop holds a selection. */
+	/** A separate indexed store could insert a key while the loop holds a selection. */
 	private function require_index_write_available(ast_expression $receiver): void
 	{
-		if ($receiver instanceof ast_name_expression && $receiver->type_def() instanceof hash_type_definition) {
+		if ($receiver instanceof ast_name_expression && $receiver->type_def() instanceof inserting_index_store_type) {
 			$this->require_collection_available($receiver, $receiver->local_binding());
 		}
 	}

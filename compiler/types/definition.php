@@ -487,6 +487,11 @@ interface index_write_type
 		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string;
 }
 
+/** An ordinary indexed store may create a missing entry and structurally change the collection. */
+interface inserting_index_store_type extends index_write_type
+{
+}
+
 /** Read/modify/write collections replace an approved element value without exposing an element reference. */
 interface indexed_mutation_type extends indexed_collection_type, index_write_type
 {
