@@ -1,4 +1,5 @@
 {
+  "index_paths": ["nested_store", "conditional_store"],
   "cardinality": {"count": "size", "empty": "empty"},
   "append_value": {"member": "append", "key": "int64", "result": "key"},
   "source_methods": {

@@ -336,6 +336,9 @@ final class Preparation
 					if (!($receiver->type_def() instanceof indexed_mutation_type)) {
 						throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed compounds require a mutable collection');
 					}
+					if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php) {
+						throw new diagnostic($source, $receiver->byte_start(), 'Indexed coalescing assignment requires a conditional store');
+					}
 					$this->value($statement->value);
 					$this->retain_member_place($receiver);
 					$statement->prepare_storage_compound($statement->target->type_def());
@@ -1147,7 +1150,7 @@ final class Preparation
 			return $root;
 		}
 		if ($receiver instanceof ast_index_expression && !$receiver->type_def()->mutates_referenced_value()
-			&& $receiver->receiver->type_def() instanceof nested_index_storage_type) {
+			&& $receiver->receiver->type_def() instanceof indexed_mutation_type) {
 			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Nested indexed update requires a writable local or instance-field vector/hash path');
 		}
 		$this->require_index_write_available($receiver);

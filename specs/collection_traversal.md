@@ -56,6 +56,12 @@ The `indexed_read` recipe selects the checked member that returns a value copy.
 A missing position or key raises the ordinary provider error. PHP hash `??`
 uses its separate `coalescing_lookup` member to distinguish a miss from a present zero.
 
+The optional `index_paths` list grants two independent operations. `nested_store`
+requires a checked slot on each collection in a writable path. `conditional_store`
+requires an entry-presence probe on the receiving collection for PHP `??=`.
+A nested conditional store needs both. Ordinary indexed stores and the writable
+foreach insertion guard follow `indexed_store` independently of these grants.
+
 A provider's `source_methods` grants access to members present in the specialization's
 native method plan, including inherited members. Each grant declares ordered parameter
 roles (`key`, `value`, `count`), result, receiver mutation and any required adaptation.

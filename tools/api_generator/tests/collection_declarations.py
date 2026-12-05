@@ -34,6 +34,25 @@ def cases(family, element, local, field):
         yield f'global $items {type_name}=1; return 0;', 'String globals are deferred'
 
 
+def store_paths(family, nested):
+    leaf = 'vector<int>' if family == 'vector' else 'hash<int,int>'
+    rows = f'vector<{leaf}>' if family == 'vector' else f'hash<{leaf},int>'
+    prefix = f'$a {leaf}=[]; $rows {rows}=[]; '
+    conditional_error = 'Indexed coalescing assignment requires a conditional store'
+    for body, error in [
+        ('$a[0]=3; $a[0]++;', None),
+        ('$a[0] ??= 3;', conditional_error if nested else None),
+        ('$rows[0][0]=3;', None if nested else 'Nested indexed write requires'),
+        ('$rows[0][0]+=3;', None if nested else 'Nested indexed update requires'),
+        ('$rows[0][0]++;', None if nested else 'Nested indexed update requires'),
+        ('$rows[0][0] ??= 3;', conditional_error if nested else 'Nested indexed update requires'),
+    ]:
+        yield prefix + body + ' return 0;', error
+    items = 'vector<Item>' if family == 'vector' else 'hash<Item,int>'
+    yield (f'struct Item {{public int $n;}} $p Item; $a {items}=[]; $a[0] ??= $p; return 0;',
+           conditional_error if nested else None)
+
+
 def prove(work):
     generator = work / 'tools/api_generator'
     shutil.copytree(GENERATOR.parent, generator)
@@ -50,6 +69,8 @@ def prove(work):
             recipe = json.loads((GENERATOR.parent / path.relative_to(generator)).read_text())
             local = family == local_family
             recipe['declarations'] = {'inferred_local': local, 'instance_field': not local}
+            recipe['index_paths'].remove('conditional_store' if local else 'nested_store')
+            programs.extend(store_paths(family, nested=local))
             if not local:
                 del recipe["source_methods"]["clear"]
             # Absence and explicit false both withdraw a grant.

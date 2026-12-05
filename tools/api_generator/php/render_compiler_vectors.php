@@ -110,7 +110,7 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
             '@element@' => $elementClass . '::instance()', '@cpp@' => var_export($export['symbol'], true),
             '@header@' => var_export($header, true),
             '@append_method@' => $appendMethod, '@index@' => $readMember,
-            '@interfaces@' => ' implements nested_index_storage_type, conditional_index_store_type, iterable_type' . $positionIndex . $cursor . $fillInterface . $writableInterface . $storeInterfaces . $access . $sequence . $transfer,
+            '@interfaces@' => ' implements iterable_type' . $positionIndex . $cursor . $fillInterface . $writableInterface . $storeInterfaces . $access . $sequence . $transfer,
             '@identity@' => "\tprivate static ?self \$instance = null;\n\n\tprivate function __construct()\n\t{\n\t\tparent::__construct(" . var_export($vector['source_type'], true) . ", $elementClass::instance());\n$initializationSetup\t}\n",
             '@factory@' => "\tpublic static function instance(): self\n\t{\n\t\treturn self::\$instance ??= new self();\n\t}",
         ];
@@ -134,7 +134,7 @@ function compilerVectorTypes(mixed $metadata, ?array $runtime, array $definition
             $code .= strtr($template, array_replace($bindings, [
                 '@fill_binding@' => $fillFactory === null ? '' : compilerFillBinding($fillFactory, $countClass, true),
                 '@methods@' => $applicationMethods,
-                '@initialization@' => "\tpublic function list_initialization(): ?initialization_transport { return null; }\n", '@class@' => 'application_vector_type', '@interfaces@' => ' implements nested_index_storage_type, conditional_index_store_type, application_collection_type, iterable_type' . ($keys === [] ? '' : ', position_index_source') . $cursor . $fillInterface . $writableInterface . $storeInterfaces . $access . $sequence . $transfer . $destinationInterface, '@identity@' => $identity,
+                '@initialization@' => "\tpublic function list_initialization(): ?initialization_transport { return null; }\n", '@class@' => 'application_vector_type', '@interfaces@' => ' implements application_collection_type, iterable_type' . ($keys === [] ? '' : ', position_index_source') . $cursor . $fillInterface . $writableInterface . $storeInterfaces . $access . $sequence . $transfer . $destinationInterface, '@identity@' => $identity,
                 '@iteration@' => compilerTraversalMethods($vector['traversal'], '$this->element_type', $countClass . '::instance()', constructed: true, indexedTypes: $indexedTypes), '@element@' => '$this->element_type', '@cpp@' => '$this->native_name',
                 '@header@' => var_export(providerHeader($runtime['submodules'], typeExport($runtime['submodules'], $vector['count_type'])['provider']), true),
                 '@factory@' => $destinationMethod . "\tpublic static function concrete_recipe(): string\n\t{\n\t\treturn " . var_export(vectorConcreteRecipe($vector), true) . ";\n\t}\n\n\t/** Recipe inputs from the same validated vector plan as runtime specializations. @return string[] */\n\tpublic function recipe_arguments(): array\n\t{\n\t\treturn " . var_export($recipe, true) . " + ['buffer' => '::scpp::detail'];\n\t}\n\t/** @return type_definition[] */\n\tpublic function concrete_types(): array { return ['e' => \$this->element_type]; }",

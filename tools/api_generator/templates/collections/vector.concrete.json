@@ -1,4 +1,5 @@
 {
+  "index_paths": ["nested_store", "conditional_store"],
   "cardinality": {"count": "size", "empty": "empty"},
   "source_methods": {
     "clear": {"parameters": [], "result": "void", "mutates": true},

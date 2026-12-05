@@ -142,7 +142,17 @@ function compilerCollectionMethods(object $contracts, array $collection, array $
 }
 
 function compilerIndexedStoreInterfaces(object $provider): string {
-    return at(at($provider, 'indexed_store'), 'missing') === 'insert' ? ', inserting_index_store_type' : '';
+    $interfaces = at(at($provider, 'indexed_store'), 'missing') === 'insert' ? ', inserting_index_store_type' : '';
+    foreach (names($provider->index_paths ?? []) as $path) {
+        [$binding, $interface] = match ($path) {
+            'nested_store' => ['checked_slot', 'nested_index_storage_type'],
+            'conditional_store' => ['entry_presence', 'conditional_index_store_type'],
+            default => throw new \RuntimeException('Unknown indexed store path'),
+        };
+        requireThat(isset($provider->$binding), "Missing $path binding");
+        $interfaces .= ', ' . $interface;
+    }
+    return $interfaces;
 }
 
 /** Select the ordinary store overload for the provider's exact key and value types. */
