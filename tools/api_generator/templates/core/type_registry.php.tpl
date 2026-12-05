@@ -84,10 +84,15 @@ final class type_registry
 	/** Syntactic argument contract, available before names and storage providers resolve. */
 	public const array EXTENT_FAMILIES = [@extent_families@];
 
+	/** Alternate source families use the same canonical specialization as their storage provider. */
+	public const array STORAGE_FAMILIES = [@storage_families@];
+	/** Only the first (element or mapped value) argument can receive this grant. */
+	public const array OWNED_CALLABLE_ELEMENTS = [@owned_callable_elements@];
+
 	/** Generic family registration is independent of whether a specialization was published. */
 	public static function generic_arity(string $name): ?int /** uint8|null */
 	{
-		return match ($name) {
+		return match (self::STORAGE_FAMILIES[$name] ?? $name) {
 @generic_arity@
 			default => null,
 		};

@@ -520,6 +520,31 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         $arity[] = "\t\t\t$name => 2,";
         $specializations .= "\t\tif (\$family === $name) {\n$hashCases\n\t\t\treturn null;\n\t\t}\n";
     }
+    // Alternate source families share the provider's canonical storage and key policy.
+    $storageFamilies = [];
+    $ownedCallableElements = [];
+    $reserved = array_fill_keys(array_merge(array_keys($genericCases), array_keys($definitions),
+        $metadata->boxed->families ?? [], array_keys((array) ($compiler->generic_syntax ?? [])),
+        ['function', 'callback', 'shared', 'weak', 'void', 'segment', 'segment_range']), true);
+    if ($hashFamily !== null) $reserved[$hashFamily] = true;
+    foreach ($definitions as $definition) {
+        foreach ($definition['aliases'] as $alias) $reserved[$alias] = true;
+    }
+    foreach (object($metadata) as $provider) {
+        if (!isset($provider->source_families)) continue;
+        $storage = textValue(at($provider, 'source_type'));
+        foreach (object($provider->source_families) as $family => $grants) {
+            requireThat(recordIdentifier($family), "Invalid collection family: $family");
+            if ($family !== $storage) {
+                requireThat(!isset($reserved[$family]), "Duplicate collection family: $family");
+                $reserved[$family] = true;
+                $storageFamilies[] = var_export($family, true) . ' => ' . var_export($storage, true);
+            }
+            $contracts = names($grants);
+            requireThat(!array_diff($contracts, ['owned_callable_element']), "Unknown element contract for $family");
+            if (in_array('owned_callable_element', $contracts, true)) $ownedCallableElements[] = var_export($family, true) . ' => true';
+        }
+    }
     if (isset($runtime['boxed_dispatch'])) {
         $files['types/boxed.php'] = compilerBoxedDefinitions($runtime, $cases, $metadata->boxed);
     }
@@ -816,6 +841,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@cpp_type_aliases@' => $shortTypes === '' ? '' : "\t\t\t$shortTypes => true,",
         '@integer_constants@' => implode("\n", $constantCases), '@runtime_cases@' => implode("\n", $runtimeCases), '@family_cases@' => $families['cases'], '@family_accessors@' => $families['accessors'],
         '@optional_requires@' => $optionalRequires . (isset($files['types/boxed.php']) ? "require_once __DIR__ . '/boxed.php';\n" : ''),
+        '@storage_families@' => implode(', ', $storageFamilies),
+        '@owned_callable_elements@' => implode(', ', $ownedCallableElements),
         '@extent_families@' => implode(', ', $extentFamilies),
         '@mapped_sequence@' => $vectorFamily === null ? 'null' : 'Type_Resolution::collection(' . var_export($vectorFamily, true) . ', $element, null)',
         '@positional_subset@' => $subsetFamily === null ? 'null' : 'Type_Resolution::collection(' . var_export($subsetFamily, true) . ', $element, self::integer())',
