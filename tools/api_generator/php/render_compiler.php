@@ -909,6 +909,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@cpp_type_aliases@' => $shortTypes === '' ? '' : "\t\t\t$shortTypes => true,",
         '@integer_constants@' => implode("\n", $constantCases), '@runtime_cases@' => implode("\n", $runtimeCases), '@family_cases@' => $families['cases'], '@family_accessors@' => $families['accessors'],
         '@optional_requires@' => $optionalRequires . (isset($files['types/boxed.php']) ? "require_once __DIR__ . '/boxed.php';\n" : ''),
+        '@lookup_roles@' => var_export(concreteRecipe('collections/hash')->lookup_roles, true),
         '@storage_families@' => implode(', ', $storageFamilies),
         '@owned_callable_elements@' => implode(', ', $ownedCallableElements),
         '@extent_families@' => implode(', ', $extentFamilies),

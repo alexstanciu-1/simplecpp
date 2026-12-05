@@ -83,6 +83,15 @@ def prove(work):
                     (prefix + 'return (int)isset($h["zero"]);', None if local else 'requires a carrier or owned callable'),
                     (prefix + 'return $h["absent"] ?? 7;', 'Coalescing requires a published nullable' if local else None),
                 ])
+                if local:
+                    recipe['key_presence']['source'] = 'contains_entry'
+                    recipe['copied_lookup']['source'] = 'copy_entry'
+                    recipe['shared_lookup']['source'] = 'shared_entry'
+                    programs.extend([
+                        (prefix + 'return (int)contains_entry($h,"zero");', None),
+                        (prefix + 'return copy_entry($h,"zero") ?? 7;', None),
+                        ('class User {} $h hash<User,int>=[]; $user=shared_entry($h,7); return 0;', None),
+                    ])
                 del recipe['declarations']['instance_field' if local else 'inferred_local']
             del recipe['segment']['write' if local else 'read']
             owner, view = ('vector<int>', 'read_segment<int>') if family == 'vector' else ('hash<int,int>', 'read_hash_segment<int,int>')

@@ -48,6 +48,7 @@ function concreteTemplate(string $name, array $types, array $values, string $nam
     requireThat(!array_key_exists('type_contracts', $values), 'Concrete type contracts are generated');
     if (isset($recipe->indexed_store->stable_key_member)) $values['stable_store'] = $recipe->indexed_store->stable_key_member;
     if (isset($recipe->fill_factory)) $values['fill_member'] = $recipe->fill_factory->member;
+    if (isset($recipe->shared_lookup)) $values['shared_lookup_member'] = $recipe->shared_lookup->member;
     if (isset($recipe->coalescing_lookup)) $values['coalescing_lookup'] = $recipe->coalescing_lookup->member;
     if (isset($recipe->checked_slot)) $values['checked_slot'] = checkedSlotMethod($recipe);
     if (isset($recipe->entry_presence->owner_probe)) $values['owner_probe'] = $recipe->entry_presence->owner_probe;
@@ -124,7 +125,19 @@ function concreteRecipe(string $name): mixed {
     static $recipes = [];
     if (isset($recipes[$name])) return $recipes[$name];
     $recipe = decode(readFile(__DIR__ . '/../templates/' . $name . '.concrete.json'), 'concrete template');
-    fields($recipe, ['index_paths', 'cardinality', 'source_methods', 'position_index_keys', 'borrowed_append_cursor', 'parameters', 'fragments', 'application_base', 'inherited_fragments', 'application', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probes', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
+    fields($recipe, ['key_presence', 'copied_lookup', 'shared_lookup', 'index_paths', 'cardinality', 'source_methods', 'position_index_keys', 'borrowed_append_cursor', 'parameters', 'fragments', 'application_base', 'inherited_fragments', 'application', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probes', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values']);
+    if (isset($recipe->hash_key)) {
+        $lookupRoles = [];
+        foreach (['key_presence', 'copied_lookup', 'shared_lookup'] as $role) {
+            $binding = at($recipe, $role);
+            fields($binding, ['source', 'member']);
+            $source = textValue(at($binding, 'source'));
+            requireThat(recordIdentifier($source) && recordIdentifier(textValue(at($binding, 'member')))
+                && !isset($lookupRoles[$source]), "Invalid collection lookup binding: $role");
+            $lookupRoles[$source] = $role;
+        }
+        $recipe->lookup_roles = $lookupRoles;
+    }
     if (property_exists($recipe, 'source_methods')) {
         foreach (object($recipe->source_methods) as $member => $contract) {
             fields($contract, ['parameters', 'result', 'mutates', 'adaptation']);

@@ -3360,21 +3360,22 @@ final class Preparation
 				$this->position_indexes[] = $call;
 				return;
 			}
-			if ($builtin === 'hash_contains' || $builtin === 'hash_find' || $builtin === 'hash_get_or_null') {
+			$lookup = type_registry::COLLECTION_LOOKUPS[$builtin ?? ''] ?? null;
+			if ($lookup !== null) {
 				if ($class !== null) $this->ambiguous_construction($call);
 				if (count($call->arguments) !== 2) throw new diagnostic($call->source(), $call->byte_start(), $builtin . ' requires a collection and key');
 				$receiver = $call->arguments[0];
 				$this->value($receiver, $initializing);
 				$type = $receiver->type_def();
-				$binding = match ($builtin) {
-					'hash_contains' => $type instanceof key_presence_type ? $type->presence_function() : null,
-					'hash_get_or_null' => $type instanceof shared_value_lookup_type ? $type->shared_lookup_function() : null,
-					'hash_find' => $type instanceof key_lookup_type ? $type->lookup_function() : null,
+				$binding = match ($lookup) {
+					'key_presence' => $type instanceof key_presence_type ? $type->presence_function() : null,
+					'shared_lookup' => $type instanceof shared_value_lookup_type ? $type->shared_lookup_function() : null,
+					'copied_lookup' => $type instanceof key_lookup_type ? $type->lookup_function() : null,
 				};
-				if ($binding === null) throw new diagnostic($receiver->source(), $receiver->byte_start(), match ($builtin) {
-					'hash_contains' => 'hash_contains requires a key-presence collection',
-					'hash_find' => 'hash_find requires a collection with published optional lookup',
-					'hash_get_or_null' => 'hash_get_or_null requires a hash with shared class values',
+				if ($binding === null) throw new diagnostic($receiver->source(), $receiver->byte_start(), match ($lookup) {
+					'key_presence' => $builtin . ' requires a key-presence collection',
+					'copied_lookup' => $builtin . ' requires a collection with published optional lookup',
+					'shared_lookup' => $builtin . ' requires a hash with shared class values',
 				});
 				$this->runtime_call($call, $binding, $receiver);
 				return;

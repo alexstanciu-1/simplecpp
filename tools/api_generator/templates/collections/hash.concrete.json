@@ -1,4 +1,7 @@
 {
+  "key_presence": {"source": "hash_contains", "member": "has"},
+  "copied_lookup": {"source": "hash_find", "member": "find"},
+  "shared_lookup": {"source": "hash_get_or_null", "member": "get_or_null"},
   "index_paths": ["nested_store", "conditional_store"],
   "cardinality": {"count": "size", "empty": "empty"},
   "append_value": {"member": "append", "key": "int64", "result": "key"},

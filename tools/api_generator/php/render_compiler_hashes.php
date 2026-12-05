@@ -21,15 +21,20 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         $class = 'type_' . $hash['name'];
         requireThat($hash['construction'] === 'empty' && $hash['key_policy'] === 'strict'
             && $hash['read'] === 'value_copy', 'Compiler hash requires empty construction, strict keys and copied reads');
+        $provider = concreteRecipe(hashConcreteRecipe($hash));
         $has = null;
         $find = null;
         foreach ($hash['methods'] as $method) {
-            if ($method['name'] === 'find' && $method['arguments'] === ['const ' . $hash['key'] . '&']) $find = $method;
-            if ($method['name'] === 'has' && $method['arguments'] === ['const ' . $hash['key'] . '&']) $has = $method;
+            if ($method['name'] === $provider->copied_lookup->member || ($method['missing'] ?? null) === 'empty_nullable') {
+                requireThat($method['name'] === $provider->copied_lookup->member && $method['arguments'] === ['const ' . $hash['key'] . '&'],
+                    'Invalid copied collection lookup signature');
+                $find = $method;
+            }
+            if ($method['name'] === $provider->key_presence->member && $method['arguments'] === ['const ' . $hash['key'] . '&']) $has = $method;
         }
         requireThat($has !== null && $has['result'] === 'bool_t' && !$has['mutates'],
             'Compiler hash requires canonical const key-presence binding');
-        $presence = "\t\t\$this->presence_binding = new runtime_function('hash_contains', [\$this, $key::instance()], type_"
+        $presence = "\t\t\$this->presence_binding = new runtime_function('{$provider->key_presence->source}', [\$this, $key::instance()], type_"
             . $definitions[$has['result']]['class'] . "::instance(), " . var_export($has['name'], true)
             . ", \$this->cpp_headers()[0], const_reference_mask: 3, receiver_method: true, php_exact_inputs: 2);\n";
         $carrier = null;
@@ -38,10 +43,10 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
                 && $candidate['payload'] === $hash['value']) $carrier = $candidate;
         }
         $lookup = '';
-        if (!isset($runtime['regex_shapes'][$hash['name']])) {
-            requireThat($find !== null && !$find['mutates'] && $find['missing'] === 'empty_nullable' && $carrier !== null,
+        if ($find !== null) {
+            requireThat(!$find['mutates'] && $find['missing'] === 'empty_nullable' && $carrier !== null,
                 'Compiler hash requires copied lookup with a published nullable payload');
-            $lookup = "\t\t\$this->lookup_binding = new runtime_function('hash_find', [\$this, $key::instance()], type_"
+            $lookup = "\t\t\$this->lookup_binding = new runtime_function('{$provider->copied_lookup->source}', [\$this, $key::instance()], type_"
                 . $carrier['name'] . "::instance(), " . var_export($find['name'], true)
                 . ", \$this->cpp_headers()[0], const_reference_mask: 3, receiver_method: true, php_exact_inputs: 2);\n";
         }
@@ -59,7 +64,6 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         }
         $writable = compilerWritableIteration(hashConcreteRecipe($hash), $hash['traversal'], $traits, $code);
         $writableInterface = $writable === '' ? '' : ', writable_iteration_type';
-        $provider = concreteRecipe(hashConcreteRecipe($hash));
         $probes = $provider->indexed_probes;
         $probe = isset($runtime['regex_mode_hashes'][$hash['name']]) ? $probes->regex : $probes->ordinary;
         $publishedProbe = $probes->source_index && ($probe->payloads === 'all' || in_array($hash['value'], $probe->payloads, true));
@@ -131,6 +135,8 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
                 '@class@' => $app, '@interfaces@' => ' implements application_collection_type, key_presence_type, shared_value_lookup_type, key_iterable_type' . ($applicationProbe === '' ? '' : ', application_indexed_presence_type') . $writableInterface . $storeInterfaces . $access . ($appInitialization !== '' ? ', keyed_initializer_type' : '') . $transfer . ($append ? ', appendable_collection_type' : ''),
                 '@iteration@' => compilerTraversalMethods($hash['traversal'], '$this->value_type', '$this->key_type', constructed: true, indexedTypes: $indexedTypes),
                 '@identity@' => strtr(readFile(__DIR__ . '/../templates/collections/application_hash_identity.php.tpl'), [
+                    '@shared_lookup_source@' => $provider->shared_lookup->source,
+                    '@shared_lookup_member@' => $provider->shared_lookup->member,
                     '@family@' => var_export($family, true),
                     '@presence@' => rtrim(str_replace("$key::instance()", '$key', $presence)),
                 ]),

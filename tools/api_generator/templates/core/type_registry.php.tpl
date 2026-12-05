@@ -84,6 +84,8 @@ final class type_registry
 	/** Syntactic argument contract, available before names and storage providers resolve. */
 	public const array EXTENT_FAMILIES = [@extent_families@];
 
+	/** Source helper names mapped to the receiver capability required for lookup. */
+	public const array COLLECTION_LOOKUPS = @lookup_roles@;
 	/** Alternate source families use the same canonical specialization as their storage provider. */
 	public const array STORAGE_FAMILIES = [@storage_families@];
 	/** Only the first (element or mapped value) argument can receive this grant. */

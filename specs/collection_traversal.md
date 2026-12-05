@@ -61,6 +61,12 @@ and regex probe recipes select their headers and supported payloads. Application
 hashes use the ordinary payload rules and generate a probe for the concrete type.
 Withdrawing either grant preserves checked reads and the other binding.
 
+The hash recipe pairs source helper names with native members for three lookup roles.
+`key_presence` tests whether the key exists. `copied_lookup` returns a published
+nullable copy, preserving a present zero. `shared_lookup` returns an optional
+handle to the same object for required shared class values. A miss leaves the
+collection intact. Each helper borrows the receiver and checks the exact key type.
+
 The optional `index_paths` list grants two independent operations. `nested_store`
 requires a checked slot on each collection in a writable path. `conditional_store`
 requires an entry-presence probe on the receiving collection for PHP `??=`.
