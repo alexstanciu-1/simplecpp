@@ -85,7 +85,34 @@ Fresh LLVM can now initialize, copy, move and destroy embedded native vectors. A
 
 The inventory calendar now uses the runtime's published integer-keyed hash. An indexed increment or decrement selects one checked slot. The cross-file regression deletes the first physical entry and verifies that bounded iteration still reaches both remaining entries. A missing-key update preserves earlier output, exits with status 1 and reports the runtime error. Record-hash traversal also checks that appending during iteration respects the initial physical limit and editing a by-value output leaves the entry intact. Both native and record hashes use the shared middleware iteration sequence.
 
-On dev002 the focused collection-field check passed in 1.39 s. The Stage 3 scenario, including its eight supplier quotes, passed using middleware C++ and the default LLVM reference. Fresh LLVM now passes the inventory unit and stops at converting a newly constructed WeeklyRate to the RatePolicy interface in main. Full fresh Stage 3 results remain pending.
+## Stage 3 executable and rebuilds on dev002
+
+A converted interface value carries its owning pointer and a borrowed immutable method table. The implementing class publishes that table in its own unit. The caller retains the selected receiver through argument evaluation, checks its presence and calls the selected slot. Other concrete class allocations keep their original layout. Cross-file tests dispatch two methods on two implementations, replace the receiver during argument evaluation and exercise unwinding. The five-file and regular 800,169-byte matrices include resident and restarted runs. Every successful revision matches fresh output. Incompatible interface edits preserve the previous executable.
+
+| Stage 3 at -O2, eight workers | Fresh LLVM | Middleware C++ |
+| --- | ---: | ---: |
+| Cold application, resident | 4.132 s | 4.797 s |
+| Five body edits, resident | 420 ms, 5 objects | 443 ms, 5 objects |
+| Five body edits after restart | 1.368 s, 5 objects | 2.062 s, 5 objects |
+| Supplier body, resident | 358 ms, 1 object | 205 ms, 1 object |
+| Insert a NightlyStock field | 451 objects | 454 objects |
+| Repair the interface signature and its consumers | 4 objects | 7 objects |
+
+The real five-file patch, applied independently to the clean baseline, rebuilt five objects and linked once in each backend and mode. Before the lookup optimization it took 434/451 ms resident and 1.427/2.047 s restarted (LLVM/C++). These are single compile observations. [Full matrix](../../tests/on_demand/llvm_patterns/middleware_stage3_dev002.json) and [independent patch](../../tests/on_demand/llvm_patterns/middleware_stage3_five_dev002.json).
+
+Four hot lookup sites copied an entire record hash to evaluate a string key made from an integer local. Formatting this built-in value cannot replace the collection. Borrowing its storage removed both copy sites in pricing and one each in inventory and reconciliation. In alternating dev002 runs the batch median fell from 10.398 to 2.751 ms (21 observations per executable, identical bytes). On the full checkpoint matrix the fresh and C++ resident batch medians were 3.18 and 2.89 ms. Measurements include process startup. [Paired lookup experiment](../../tests/on_demand/llvm_patterns/middleware_stage3_key_dev002.json).
+
+The separate collection scenario passes by-value snapshots, receiver/key single evaluation and bounded traversal with mutation on both backends. Its sanitized fresh LLVM run instruments application modules and both fresh bridges, reuses the runtime archive, and checks that a failed increment left the native hash unchanged.
+
+## First full Stage 4 execution
+
+Fresh LLVM and middleware C++ passed the Stage 4 executable oracle for startup, 30,000 booking cycles and the full 937-operator annual audit. Eleven randomized-order measured runs at -O2 gave 21.075/13.162 ms for booking cycles, 2.384/2.032 ms for the audit and 0.962/0.942 ms for startup (fresh LLVM/middleware C++). The cycle test exercises application hashes, record vectors and checked invoice changes. [Raw observations](../../tests/on_demand/llvm_patterns/middleware_stage4_execution_dev002.json).
+
+The complete 3,205,624-byte build and edit matrix passed all 28 cases across both modes and backends. Fresh LLVM built 988 cold objects; C++ built 989. Both rebuilt one supplier object for a private change, five for five supplier edits, zero for a no-op, and two for signature repair. They preserved the executable after rejection. A five-supplier resident edit took 599 ms fresh and 492 ms middleware C++; after restart it took 826 ms and 10.19 s. The LLVM restarted runner can project body-only preparation, while the C++ test runner pays its full publication cost for this case. [Rebuilds and phase observations](../../tests/on_demand/llvm_patterns/middleware_stage4_dev002.json).
+
+A separate three-way -O2 comparison now exercises both C++ paths and fresh LLVM on the same project. Fresh LLVM can borrow the record vector when the key is a scalar field of a local inline record. Twenty-one measured rounds gave 13.086 ms current C++, 13.228 ms middleware C++, and 17.122 ms fresh LLVM for the 30,000 cycles. Audit times were 2.082/2.073/2.395 ms respectively. The 31% fresh execution gap against current C++ remains open. [Three-way observations](../../tests/on_demand/llvm_patterns/middleware_stage4_three_way_dev002.json).
+
+The real billing project currently stops on the inferred nullable integer local reading AccountContact.Id in the generated CSV writer.
 
 ## Remaining acceptance work
 

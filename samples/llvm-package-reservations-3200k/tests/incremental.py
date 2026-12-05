@@ -158,6 +158,11 @@ def run(work, target, backend, mode):
                     else:
                         assert expected <= set(objects), objects
                     assert not any(Path(name).stem.startswith(("operator_", "region_")) for name in objects), objects
+                elif edit in ("layout","item-layout") and os.environ.get("SCPP_LLVM_BACKEND") == "fresh":
+                    # Concrete callers embed quote layouts; invoice vectors embed item operations in these four units.
+                    names = (["invoice_items","invoice_model","invoice_report","invoice_write"] if edit == "item-layout" else
+                             ["booking","invoice_checkout","invoice_items","main","model","pricing"])
+                    assert set(objects) == {"package-desk/"+name+".phs" for name in names}, (edit,objects)
                 elif edit != "cold":
                     assert set(objects) == expected, (edit,objects)
                 assert linked == (edit != "noop")

@@ -30,11 +30,13 @@ with tempfile.TemporaryDirectory() as work:
     if args.sanitize:
         flags = ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
         link_flags = [*flags, '-static-libstdc++']
-        bridge = work/'record.o'
-        subprocess.run([args.clang, '-std=c++23', '-stdlib=libc++', '-O1', '-g', *flags,
-                        '-I', repo/'runtime/generated/public', '-c', repo/'runtime/src/output/llvm_record.cpp',
-                        '-o', bridge], check=True)
-        inputs.insert(0, bridge)
+        names = ['llvm_fresh', 'llvm_fresh_elements'] if os.environ.get('SCPP_LLVM_BACKEND') == 'fresh' else ['llvm_record']
+        for name in names:
+            bridge = work/(name+'.o')
+            subprocess.run([args.clang, '-std=c++23', '-stdlib=libc++', '-O1', '-g', *flags,
+                            '-I', repo/'runtime/generated/public', '-c', repo/'runtime/src/output'/(name+'.cpp'),
+                            '-o', bridge], check=True)
+            inputs.insert(0, bridge)
     for backend in ('cpp', 'llvm'):
         exe = build(app, work/backend, backend, args.php, args.clang)
         if backend == 'llvm' and args.sanitize:
@@ -45,7 +47,7 @@ with tempfile.TemporaryDirectory() as work:
     gen = work/'llvm/generated'
     unit = 'calendar-collections/operations.phs'
     ir = gen/(hashlib.sha256(unit.encode()).hexdigest()+'.ll')
-    symbol, = re.findall(r'define i64 @(\w+' + 'func:increment_missing'.encode().hex() + r')\(', ir.read_text())
+    symbol, = re.findall(r'define i64 @(\w+' + 'func:increment_missing'.encode().hex() + r'(?:_r)?)\(', ir.read_text())
     harness = work/'checked.cpp'
     harness.write_text(f'''#include <scpp/hashes.hpp>
 #include <stdexcept>

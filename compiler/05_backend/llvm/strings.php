@@ -40,7 +40,6 @@ final class Llvm_Strings
 			array_pop($plan->life->live);
 			return $left;
 		}
-		if ($source instanceof ast_field_expression && !$source->is_dynamic_key()) return Llvm_Owners::copy($plan, $expressions->projection($source));
 		if ($source instanceof ast_cast_expression && in_array($source->conversion(), [value_conversion::format_int64, value_conversion::format_bool_t, value_conversion::stringable_text], true)) {
 			return self::format($plan, $expressions, $source->operand, $source->text_formatter, $layout);
 		}

@@ -177,7 +177,13 @@ def matrix(work,target,mode):
                     last[backend]=(exe,hashlib.sha256(exe.read_bytes()).digest(),snap,edit)
                     expected_objects={'large':feature_units, 'noop':[], 'weekly':['weekly_rate'], 'settlement':['settlement'],
                                       'five':['contract_terms','inventory','pricing','booking','reconciliation']}.get(edit)
-                    if backend=='llvm' and edit=='layout': expected_objects=['model']
+                    if backend=='llvm' and edit=='layout':
+                        if os.environ.get('SCPP_LLVM_BACKEND') == 'fresh':
+                            # Providers return NightlyStock by value. These consumers also embed its layout or table descriptor.
+                            suppliers = [str(p.relative_to(app).with_suffix('')) for p in (app/'contracts').glob('*.phs')]
+                            expected_objects = suppliers + ['catalog','contract_terms','inventory','main','operations','pricing','reconciliation']
+                        else:
+                            expected_objects=['model']
                     if expected_objects is not None:
                         assert set(objects)=={'nightly-inventory/'+f+'.phs' for f in expected_objects}, (mode,backend,edit,objects)
                     assert link==(edit!='noop')

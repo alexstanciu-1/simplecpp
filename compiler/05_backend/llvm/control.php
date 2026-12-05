@@ -37,17 +37,18 @@ final class Llvm_Control
 				return;
 			}
 			if ($a instanceof ast_keyword_expression) [$a, $b] = [$b, $a];
-			if ($b instanceof ast_keyword_expression && $b->type_def() === type_null::instance() && $this->expressions->layout($a->type_def()) instanceof Owner_Layout) {
+			if ($b instanceof ast_keyword_expression && $b->type_def() === type_null::instance() && ($a->type_def() instanceof record_handle_definition || $a->type_def() instanceof integer_owner_type)) {
 				$absent = in_array($expression->operator, [binary_operator::identical, binary_operator::equal], true);
 				$this->condition($a, $absent ? $no : $yes, $absent ? $yes : $no);
 				return;
 			}
 		}
 		$owner = $expression instanceof ast_isset_expression ? $expression->operand : $expression;
-		if ($owner instanceof ast_name_expression && $this->expressions->layout($owner->type_def()) instanceof Owner_Layout) {
-			$value = $this->plan->read($this->plan->address($owner->local_binding()));
+		if ($owner instanceof ast_name_expression && (($layout = $this->expressions->layout($owner->type_def())) instanceof Owner_Layout || $layout instanceof Interface_Layout)) {
+			$slot = $this->plan->address($owner->local_binding());
+			$value = $layout instanceof Interface_Layout ? $slot : $this->plan->read($slot);
 			$test = $this->plan->temporary(Plan_Kind::predicate);
-			$this->plan->steps[] = new Plan_Native('present', [$value], $test);
+			$this->plan->steps[] = new Plan_Native($layout instanceof Interface_Layout ? 'interface_present' : 'present', [$value], $test);
 			$this->plan->steps[] = new Plan_Branch($test, $yes, $no);
 			return;
 		}
@@ -154,18 +155,15 @@ final class Llvm_Control
 				$key = $this->expressions->operand($s->target->index);
 				$slot = $this->plan->temporary(Plan_Kind::address);
 				$this->plan->life->invoke($this->plan, new Plan_Native('hash_int64_int64_slot', [$base, $key], $slot));
-				$next = $this->plan->temporary(Plan_Kind::integer);
-				$op = $s->operator === update_operator::increment ? 'add' : 'sub';
-				$this->plan->steps[] = new Plan_Binary($next, $op, $this->plan->read($slot), new Plan_Value(Plan_Kind::integer, '1'));
-				$this->plan->steps[] = new Plan_Store($next, $slot);
+				$this->increment($slot, $s->operator);
+				$this->plan->life->close($this->plan, $depth);
+			} elseif ($s instanceof ast_property_update && $s->target instanceof ast_field_expression && !$s->target->is_dynamic_key()
+				&& $s->target->type_def() === type_int64::instance()) {
+				$depth = count($this->plan->life->live);
+				$this->increment($this->expressions->projection($s->target), $s->operator);
 				$this->plan->life->close($this->plan, $depth);
 			} elseif ($s::class === ast_update_statement::class) {
-				$address = $this->plan->address($s->local_def());
-				$prior = $this->plan->read($address);
-				$value = $this->plan->temporary(Plan_Kind::integer);
-				$op = $s->operator === update_operator::increment ? 'add' : 'sub';
-				$this->plan->steps[] = new Plan_Binary($value, $op, $prior, new Plan_Value(Plan_Kind::integer, '1'));
-				$this->plan->steps[] = new Plan_Store($value, $address);
+				$this->increment($this->plan->address($s->local_def()), $s->operator);
 			} elseif ($s instanceof ast_switch_statement) {
 				if ($this->dispatch($s)) return true;
 			} elseif ($s instanceof ast_foreach_statement && Iteration_Walk::supports($s) && in_array(Native_Layout::collection($s->source_value->type_def()), ['vector_record', 'vector_int64', 'vector_string', 'hash_int64_int64', 'hash_record'], true)) {
@@ -227,6 +225,15 @@ final class Llvm_Control
 		unset($this->loops[$key], $this->switch_breaks[$key]);
 		if (!$terminated) $this->plan->steps[] = new Plan_Label($end);
 		return $terminated;
+	}
+
+	/** Read, update and write through the one already-selected integer slot. */
+	private function increment(Plan_Value $slot, update_operator $operator): void
+	{
+		$next = $this->plan->temporary(Plan_Kind::integer);
+		$op = $operator === update_operator::increment ? 'add' : 'sub';
+		$this->plan->steps[] = new Plan_Binary($next, $op, $this->plan->read($slot), new Plan_Value(Plan_Kind::integer, '1'));
+		$this->plan->steps[] = new Plan_Store($next, $slot);
 	}
 
 	/** Keep the initial limit stable while a borrowed source may shrink or grow in the loop. */

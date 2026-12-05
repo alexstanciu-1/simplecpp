@@ -48,6 +48,17 @@ Cell* fresh_integer(int64_t value) {
     new (c + 1) int64_t(value);
     return c;
 }
+struct InterfaceView { Cell* owner; void (*const* methods)(); };
+static_assert(sizeof(InterfaceView) == 16 && alignof(InterfaceView) == 8);
+void fresh_interface_default(void* dst) noexcept { new (dst) InterfaceView{}; }
+void fresh_interface_init(void* dst, Cell* owner, void (*const* methods)()) noexcept { new (dst) InterfaceView{owner, methods}; }
+void fresh_interface_copy(void* dst, const InterfaceView* src) noexcept { fresh_retain(src->owner); new (dst) InterfaceView(*src); }
+void fresh_interface_drop(InterfaceView* view) noexcept { fresh_drop(&view->owner); view->~InterfaceView(); }
+void fresh_interface_return(void* dst, InterfaceView* src) noexcept { new (dst) InterfaceView(*src); src->~InterfaceView(); }
+void fresh_interface_replace(InterfaceView* dst, InterfaceView* src) noexcept { std::swap(*dst, *src); }
+bool fresh_interface_present(const InterfaceView* view) noexcept { return view->owner != nullptr; }
+void* fresh_interface_require(const InterfaceView* src) { return fresh_require(src->owner); }
+auto fresh_interface_method(const InterfaceView* src, int64_t slot) noexcept -> void (*)() { return src->methods[slot]; }
 void fresh_weak_drop(Cell** slot) noexcept { if (*slot) (*slot)->release_weak(); }
 void fresh_weak_retain(Cell* c) noexcept { if (c) c->retain_weak(); }
 Cell* fresh_weak(Cell* c) noexcept { fresh_weak_retain(c); return c; }

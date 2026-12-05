@@ -66,7 +66,7 @@ final readonly class Plan_Binary extends Plan_Step
 final readonly class Plan_Call extends Plan_Step
 {
 	/** @param list<Plan_Value> $arguments */
-	public function __construct(public Plan_Value $result, public Function_Abi $abi, public array $arguments)
+	public function __construct(public Plan_Value $result, public Function_Abi $abi, public array $arguments, public ?Plan_Value $target = null)
 	{
 	}
 }

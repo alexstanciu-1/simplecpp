@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final class Llvm_Calls
 {
 	/** Use the declared transport and select independent destinations before rendering. */
-	public static function plan(Function_Plan $plan, Llvm_Expressions $expressions, Function_Abi $abi, ast_call_expression|ast_construction_expression $expression, bool $initialize, ?Plan_Value $receiver = null): Plan_Value
+	public static function plan(Function_Plan $plan, Llvm_Expressions $expressions, Function_Abi $abi, ast_call_expression|ast_construction_expression $expression, bool $initialize, ?Plan_Value $receiver = null, ?Plan_Value $target = null): Plan_Value
 	{
 		$layout = $abi->result->layout;
 		$depth = count($plan->life->live);
@@ -16,7 +16,7 @@ final class Llvm_Calls
 		$kind = $abi->result->kind;
 		$value = $plan->temporary($kind, $layout);
 		if ($kind === Plan_Kind::address) $plan->slots[] = $value;
-		$plan->life->invoke($plan, new Plan_Call($value, $abi, array_values($args)));
+		$plan->life->invoke($plan, new Plan_Call($value, $abi, array_values($args), $target));
 		$plan->life->close($plan, $depth);
 		return $kind === Plan_Kind::address && !$initialize && !$layout instanceof Native_Layout && !($layout instanceof Plain_Layout && $layout->address_only) ? $plan->read($value) : $value;
 	}
@@ -33,7 +33,7 @@ final class Llvm_Calls
 			$slot = $expression->named->slots[$i] ?? $i;
 			if (!$abi->parameters[$slot]->snapshot && $conversion !== value_conversion::identity) Function_Plan::unsupported($argument);
 			if ($abi->parameters[$slot]->snapshot && $abi->parameters[$slot]->layout instanceof Native_Layout) {
-				$args[$slot] = $expressions->operand($argument);
+				$args[$slot] = $expressions->converted($argument, $conversion, $abi->parameters[$slot]->layout);
 				$plan->life->own($args[$slot], $plan);
 			} elseif ($abi->parameters[$slot]->snapshot) {
 				$args[$slot] = Llvm_Owners::stage($plan, $expressions->converted($argument, $conversion, $abi->parameters[$slot]->layout));

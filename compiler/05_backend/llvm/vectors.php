@@ -64,12 +64,26 @@ final class Llvm_Vectors
 		$plan->life->close($plan, $depth);
 	}
 
+	/** Reading literals and formatting built-in integer locals cannot replace a selected collection. */
+	private static function stable_key(?ast_expression $key): bool
+	{
+		if ($key instanceof ast_field_expression && $key->type_def() === type_int64::instance() && $key->shares_receiver_storage()
+			&& $key->receiver instanceof ast_name_expression && $key->receiver->local_binding() !== null
+			&& $key->receiver->type_def() instanceof record_type_definition) return true;
+		if (!$key instanceof ast_interpolated_string) return $key === null || $key instanceof ast_integer_expression || $key instanceof ast_string_expression
+			|| ($key instanceof ast_name_expression && $key->local_binding() !== null);
+		foreach ($key->parts as $part) {
+			if ($part instanceof ast_interpolation_text) continue;
+			if (!$part instanceof ast_interpolation_name || $part->local_binding() === null || $part->type_def() !== type_int64::instance()) return false;
+		}
+		return true;
+	}
+
 	/** Borrow a local across a plain index; snapshot the collection before an effectful index. */
 	public static function read(Function_Plan $plan, Llvm_Expressions $expr, ast_expression $receiver, ?ast_expression $index, ?collection_cardinality $cardinality = null): Plan_Value
 	{
 		$depth = count($plan->life->live);
-		$plain_key = $index === null || $index instanceof ast_integer_expression || $index instanceof ast_string_expression
-			|| ($index instanceof ast_name_expression && $index->local_binding() !== null);
+		$plain_key = self::stable_key($index);
 		if ($plain_key && $receiver instanceof ast_field_expression) $base = $expr->projection($receiver);
 		elseif ($plain_key && $receiver instanceof ast_name_expression) {
 			$base = $plan->address($receiver->local_binding());

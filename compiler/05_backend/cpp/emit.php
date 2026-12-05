@@ -4033,7 +4033,7 @@ CPP;
 				$steps[] = 'auto&& receiver_payload' . $suffix . ' = ' . $place . ';';
 				$place = 'receiver_payload' . $suffix;
 			}
-			if ($function->has_virtual_dispatch() || $value->interface_dispatch) $name = '(' . $place . ').'
+			if (Method_Dispatch::for_call($value, $function) !== Method_Dispatch::direct) $name = '(' . $place . ').'
 				. ($value->ancestor_dispatch ? $function->parent->definition->cpp_type() . '::' : '') . self::virtual_name($function);
 			else $arguments[] = $place;
 		} elseif ($method) {

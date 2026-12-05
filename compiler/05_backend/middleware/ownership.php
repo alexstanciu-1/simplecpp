@@ -37,6 +37,22 @@ enum Receiver_Lifetime
 	}
 }
 
+/** Prepared dispatch selection. Backends own receiver and method-table representations. */
+enum Method_Dispatch
+{
+	case direct;
+	case ancestor;
+	case interface_slot;
+	case virtual_slot;
+
+	public static function for_call(ast_call_expression $call, ast_function_declaration $method): self
+	{
+		if (!$method->has_virtual_dispatch() && !$call->interface_dispatch) return self::direct;
+		if ($call->ancestor_dispatch) return self::ancestor;
+		return $method->parent->kind === record_kind::interface_type ? self::interface_slot : self::virtual_slot;
+	}
+}
+
 /** Streaming operations on prepared nodes. No code, layouts or instruction lists live here. */
 final class Ownership_Walk
 {

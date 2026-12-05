@@ -1,6 +1,7 @@
 """Measure full Stage 4 process execution separately from compilation and validate every result."""
 import argparse
 import json
+import os
 from pathlib import Path
 import random
 import shutil
@@ -15,14 +16,14 @@ sys.path.insert(0, str(repo / 'samples/tests'))
 from native_revision import compile_native
 
 
-def build(project, work, backend, php, jobs):
-    output = work / backend
+def build(project, work, backend, php, jobs, *, label=None, selection=None):
+    output = work / (label or backend)
     build_dir = repo / 'build/clang'
     command = [php, '-d', 'memory_limit=-1', repo / 'compiler/main.php']
     if backend == 'llvm':
         command.append('llvm')
     subprocess.run([*command, 'project', project, build_dir / 'native-layout/facts.json', output],
-                   check=True, stdout=subprocess.DEVNULL)
+                   check=True, stdout=subprocess.DEVNULL, env={**os.environ, **(selection or {})})
     program, *_ = compile_native(output, backend, repo, build_dir / 'libscpp_runtime.a', jobs, ['-O2'])
     return program
 
@@ -60,6 +61,7 @@ if __name__ == '__main__':
     parser.add_argument('--php', default='php8.5')
     parser.add_argument('--jobs', type=int, default=8)
     parser.add_argument('--repeats', type=int, default=9)
+    parser.add_argument('--middleware', action='store_true', help='Compare current C++, middleware C++ and fresh LLVM on the same input')
     args = parser.parse_args()
     work = args.work.resolve()
     work.mkdir(parents=True)
@@ -68,7 +70,15 @@ if __name__ == '__main__':
     entry = project / 'main.phs'
     before, after = entry.read_text().split('if (count', 1)
     entry.write_text(before + (sample / 'tests/execution.phs').read_text() + 'if (count' + after)
-    programs = {backend: build(project, work, backend, args.php, args.jobs) for backend in ('llvm', 'cpp')}
+    if args.middleware:
+        programs = {
+            'cpp': build(project, work, 'cpp', args.php, args.jobs, selection={'SCPP_CPP_BACKEND':'cpp'}),
+            'cpp_via_middleware': build(project, work, 'cpp', args.php, args.jobs, label='cpp_via_middleware',
+                                        selection={'SCPP_CPP_BACKEND':'cpp_via_middleware'}),
+            'fresh': build(project, work, 'llvm', args.php, args.jobs, label='fresh', selection={'SCPP_LLVM_BACKEND':'fresh'}),
+        }
+    else:
+        programs = {backend: build(project, work, backend, args.php, args.jobs) for backend in ('llvm', 'cpp')}
     results = measure(programs, args.repeats)
     (work / 'execution-ms.json').write_text(json.dumps(results, indent=2) + '\n')
     for case, times in results.items():

@@ -74,6 +74,8 @@ final class Llvm_Contracts
 	private array $expanding = [];
 	/** @var array<string,Owner_Layout> Canonical handle identities. */
 	private array $owners = [];
+	/** @var array<int,Interface_Layout> Canonical views shared by nullable and required owners. */
+	private array $views = [];
 	/** @var array<int,Function_Abi> */
 	private array $functions = [];
 	private readonly Abi_Slot $integer;
@@ -105,6 +107,9 @@ final class Llvm_Contracts
 		}
 		if ($type instanceof weak_record_type_definition) return $this->owners[$type->name] ??= new Owner_Layout('weak');
 		if ($type instanceof shared_record_type_definition) {
+			if ($type->payload->declaration->kind === record_kind::interface_type) {
+				return $this->views[spl_object_id($type->payload)] ??= new Interface_Layout($type->payload->declaration);
+			}
 			return $this->owners['shared:' . $type->payload->declaration->symbol_key()] ??= new Owner_Layout('shared');
 		}
 		if (!$type instanceof record_type_definition) return null;

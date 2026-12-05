@@ -46,6 +46,7 @@ final class Llvm_Verify
 				if ($s->left->kind !== Plan_Kind::integer || $s->right->kind !== Plan_Kind::integer
 					|| $s->result->kind !== $kind) self::invalid('binary');
 			} elseif ($s instanceof Plan_Call) {
+				if ($s->target !== null && $s->target->kind !== Plan_Kind::address) self::invalid('indirect callee');
 				$s->abi->bind($s->arguments, $s->result->name);
 				$s->abi->check_result($s->result);
 			} elseif ($s instanceof Plan_Field) {
@@ -90,7 +91,8 @@ final class Llvm_Verify
 		$operation = preg_replace('/^vector_(?:int64|string)_/', 'vector_', $step->name);
 		$operation = preg_replace('/^false_(?:int64|string|vector_int64|vector_string)_/', 'carrier_', $operation);
 		$signature = match ($operation) {
-			'carrier_copy', 'carrier_return', 'carrier_replace' => 'aa:', 'carrier_default', 'carrier_drop' => 'a:', 'carrier_present' => 'a:b',
+			'interface_present' => 'a:b', 'interface_default', 'interface_drop' => 'a:', 'interface_init' => 'aoa:', 'interface_method' => 'ai:a', 'interface_require' => 'a:a',
+			'interface_return', 'interface_replace', 'interface_copy' => 'aa:', 'carrier_copy', 'carrier_return', 'carrier_replace' => 'aa:', 'carrier_default', 'carrier_drop' => 'a:', 'carrier_present' => 'a:b',
 			'carrier_get' => $step->name === 'false_int64_get' ? 'a:i' : 'aa:',
 			'hash_int64_int64_has', 'hash_int64_int64_remove', 'hash_int64_int64_at' => 'ai:i', 'hash_int64_int64_slot' => 'ai:a',
 			'hash_int64_int64_set' => 'aii:', 'hash_int64_int64_size', 'hash_int64_int64_empty', 'hash_int64_int64_limit' => 'a:i',

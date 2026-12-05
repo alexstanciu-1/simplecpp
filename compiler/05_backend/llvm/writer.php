@@ -44,6 +44,7 @@ final class Llvm_Writer
 			$personality = ' personality ptr @__gxx_personality_v0';
 			$this->imports['personality'] = "declare i32 @__gxx_personality_v0(...)\n";
 		}
+		foreach ($plan->tables as $name => $_) $this->imports[$name] = "@$name = external constant ptr\n";
 		foreach ($plan->vectors as $id => $vector) {
 			if (isset($this->imports[$id])) continue;
 			if ($vector->keyed) {
@@ -137,10 +138,11 @@ final class Llvm_Writer
 	{
 		$abi = $call->abi;
 		$abi->check_result($call->result);
-		$this->imports[$abi->name] = $abi->declaration;
+		if ($call->target === null) $this->imports[$abi->name] = $abi->declaration;
+		$target = $call->target?->name ?? '@' . $abi->name;
 		$args = $abi->bind($call->arguments, $call->result->name);
 		$prefix = $abi->result->indirect ? '' : $call->result->name . ' = ';
 		$verb = $edge === '' ? 'call' : 'invoke';
-		return "  {$prefix}$verb $abi->returns @$abi->name($args)$edge\n";
+		return "  {$prefix}$verb $abi->returns $target($args)$edge\n";
 	}
 }

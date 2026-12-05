@@ -23,7 +23,7 @@ final readonly class Plain_Layout
 	public function __construct(ast_record_declaration $record, Llvm_Module_Inputs $inputs, ?Llvm_Contracts $contracts = null)
 	{
 		if ($record->definition->base() !== null
-			|| ($record->kind === record_kind::structure && $record->methods) || $record->trait_hooks || $record->interface_references || $record->static_properties
+			|| ($record->kind === record_kind::structure && $record->methods) || $record->trait_hooks || ($record->kind === record_kind::interface_type && $record->interface_references) || $record->static_properties
 			|| $record->constants || $record->data_constructor !== null) Function_Plan::unsupported($record);
 		$fields = $members = $types = $strings = [];
 		$extra_bytes = 0;
@@ -51,8 +51,12 @@ final readonly class Plain_Layout
 				continue;
 			}
 			if ($field->type_def() instanceof shared_record_type_definition && $field->initializer === null) {
-				$members[count($fields)] = $contracts->layout($field->type_def());
-				$types[] = 'ptr';
+				$member = $members[count($fields)] = $contracts->layout($field->type_def());
+				$types[] = $member->type;
+				if ($member instanceof Interface_Layout) {
+					$aggregate = true;
+					$extra_bytes += $member->bytes - 8;
+				}
 				$fields[$field->short_name] = 0;
 				continue;
 			}

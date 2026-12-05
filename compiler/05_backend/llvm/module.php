@@ -19,6 +19,11 @@ final class Llvm_Fresh_Module
 			if ($node instanceof ast_constant_declaration || ($node instanceof ast_enum_declaration && Llvm_Contracts::word($node->definition))) continue;
 			if ($node instanceof ast_record_declaration) {
 				$layout = $contracts->layout($node->definition);
+				foreach ($node->definition->interfaces() as $contract) {
+					$view = new Interface_Layout($contract->declaration);
+					$defined[$view->table($node)] = true;
+					$text .= $view->publish($node, $contracts, $module);
+				}
 				$name = Llvm_Owners::callback($node, $layout);
 				if ($name !== null) {
 					$defined[$name] = true;
@@ -27,6 +32,7 @@ final class Llvm_Fresh_Module
 				}
 				continue;
 			}
+			if ($node instanceof ast_function_declaration && $node->parent instanceof ast_record_declaration && $node->parent->kind === record_kind::interface_type && $node->is_abstract) continue;
 			if (!$node instanceof ast_function_declaration || $node->body() === null) Function_Plan::unsupported($node);
 			$abi = $contracts->signature($node);
 			$defined[$abi->name] = true;

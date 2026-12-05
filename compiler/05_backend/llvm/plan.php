@@ -22,6 +22,8 @@ final class Function_Plan
 	public array $literals = [];
 	/** @var array<string,Record_Collection> Concrete descriptors instantiated by this body. */
 	public array $vectors = [];
+	/** @var array<string,true> Interface tables referenced by conversions in this body. */
+	public array $tables = [];
 	public ?Plan_Value $receiver = null;
 
 	/** CONSTRUCTOR */
