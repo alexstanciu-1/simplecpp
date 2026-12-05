@@ -6,7 +6,7 @@ Date: 2026-12-05
 
 ## Implementation and limits
 
-[LLVM body emission](../../compiler/05_backend/llvm/string_body.php) now lets an integer consumer request the native i64 from a declared call. Argument evaluation and cleanup still run in the original order. Reference results, runtime slots and other types retain their existing handling. An earlier operand is read before a later call can mutate it.
+[LLVM body emission](../../compiler/05_backend/llvm_try1/string_body.php) now lets an integer consumer request the native i64 from a declared call. Argument evaluation and cleanup still run in the original order. Reference results, runtime slots and other types retain their existing handling. An earlier operand is read before a later call can mutate it.
 
 The companion change keeps native arithmetic results available to integer consumers and gives ordinary literal-initialized int64 locals in blocks containing tested or for loops an entry-block stack slot. Initialization still occurs at the original declaration, including on repeated entry into a nested scope. Direct assignments and increments use native stores. Printing snapshots the integer outside the slot. LLVM performs promotion and builds merge values at optimization time. An address passed to opaque code remains valid. Suspended, reference-returning, lambda and exception-region bodies are excluded from local selection. The pass does not attempt to promote every scalar, compound update or implicit binding.
 

@@ -259,7 +259,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
       DEPFILE ${llvm_string_bridges}.d
       DEPENDS scpp_compiler_publication scpp_runtime_publication ${runtime_generated}/prepared.json
         ${compiler_generated}/types/registry.php compiler/tools/llvm/string_bridges.php
-        compiler/05_backend/llvm/string_abi.php compiler/types/runtime.php
+        compiler/05_backend/llvm_try1/string_abi.php compiler/types/runtime.php
       VERBATIM)
     target_sources(scpp_runtime PRIVATE ${llvm_string_bridges} runtime/src/output/string_frame.cpp runtime/src/output/llvm_record.cpp runtime/src/output/llvm_weak_hash.cpp runtime/src/output/llvm_nested_collections.cpp runtime/src/output/llvm_callable.cpp runtime/src/output/llvm_generator.cpp)
     if("${runtime_generated}/public/scpp/decoder.hpp" IN_LIST runtime_outputs)

@@ -10,7 +10,7 @@ Keep the existing ABI and layout as the starting point for further typed lowerin
 
 ## What changed
 
-See [the plan](../../compiler/05_backend/llvm/quantity_plan.php), [provider](../../compiler/05_backend/llvm/records.php), [runtime](../../runtime/src/output/llvm_record.cpp) and [Clang/Rust synthesis](quantity_lowering_synthesis.md).
+See [the plan](../../compiler/05_backend/llvm_try1/quantity_plan.php), [provider](../../compiler/05_backend/llvm_try1/records.php), [runtime](../../runtime/src/output/llvm_record.cpp) and [Clang/Rust synthesis](quantity_lowering_synthesis.md).
 
 The plan recognizes prepared by-value inputs and a narrow sequence of guards, checked record snapshot, scalar update, checked writeback and return. Predicates, fields and return values come from the prepared body. Unsupported bodies use regular lowering. The plan lives only during emission. It emits branches directly in short-circuit order. Only already evaluated projections of the independent change argument are reused. Both inputs stay owned. The invoice pin on count remains. A successful checked read supplies the independent item directly. There is no second transfer into local storage. The original writeback copies the item. The call frame cleans up in reverse order on return or unwinding. Count and its pin can live until function exit here because the invoice itself remains owned and the plan admits no intervening user call or rebind.
 
