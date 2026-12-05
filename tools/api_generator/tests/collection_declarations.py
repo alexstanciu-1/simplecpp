@@ -62,11 +62,23 @@ def prove(work):
     bootstrap = (ROOT / 'compiler/boot.php').read_text().replace("__DIR__ . '/generated/", repr(str(generated) + '/') + " . '")
     boot.write_text(bootstrap.replace('__DIR__', repr(str(ROOT / 'compiler'))))
     layout = ROOT / 'build/clang/native-layout'
-    for local_family in ('vector', 'hash'):
+    for local_family in ('vector', 'hash', None):
         programs = []
         for family in ('vector', 'hash'):
             path = generator / f'templates/collections/{family}.concrete.json'
             recipe = json.loads((GENERATOR.parent / path.relative_to(generator)).read_text())
+            if local_family is None:
+                # Ordinary stores retain their insertion effect without either path grant.
+                recipe['index_paths'] = []
+                path.write_text(json.dumps(recipe))
+                owner = 'vector<int>=[3]' if family == 'vector' else 'hash<int,int>=[0=>3]'
+                prefix = f'$items {owner}; $alias =& $items; '
+                guarded = 'Cannot structurally mutate or borrow the collection during writable foreach'
+                programs.append((prefix + '$alias[0]=7; return 0;', None))
+                for key in ([0] if family == 'vector' else [0, 1]):
+                    body = f'foreach ($items as &$row) {{$alias[{key}]=7;}} return 0;'
+                    programs.append((prefix + body, guarded if family == 'hash' else None))
+                continue
             local = family == local_family
             recipe['declarations'] = {'inferred_local': local, 'instance_field': not local}
             recipe['index_paths'].remove('conditional_store' if local else 'nested_store')
