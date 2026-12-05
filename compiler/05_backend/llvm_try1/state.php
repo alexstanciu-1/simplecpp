@@ -37,6 +37,7 @@ final class Llvm_State
 	{
 		static $id = null;
 		if ($id !== null) return $id;
+		$fresh = Llvm_Backend::selected();
 		$inputs = [];
 		$root = dirname(__DIR__, 2) . '/';
 		foreach (get_included_files() as $path) {
@@ -45,7 +46,9 @@ final class Llvm_State
 			if (!str_starts_with($name, 'host/') && $name !== 'main.php') $inputs[$name] = Project_Changes::digest($path);
 		}
 		ksort($inputs);
-		return $id = self::digest([PHP_VERSION, $inputs, Llvm_Quantity_Plan::mode(), Llvm_String_Body::scalar_mode(), Llvm_String_Body::cleanup_mode()]);
+		$backend = $fresh ? ['fresh'] : ['llvm_try1', Llvm_Quantity_Plan::mode(),
+			Llvm_String_Body::scalar_mode(), Llvm_String_Body::cleanup_mode()];
+		return $id = self::digest([PHP_VERSION, $inputs, $backend]);
 	}
 
 	/** The entry selection and actual module visibility are compiler inputs independent of source bytes. */

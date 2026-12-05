@@ -1,0 +1,810 @@
+[
+  {
+    "steps": [
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v1"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v0"
+        }
+      ],
+      [
+        "binary",
+        {
+          "kind": "i64",
+          "name": "%v2"
+        },
+        "add",
+        {
+          "kind": "i64",
+          "name": "%v1"
+        },
+        {
+          "kind": "i64",
+          "name": "1"
+        }
+      ],
+      [
+        "store",
+        {
+          "kind": "i64",
+          "name": "%v2"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v0"
+        }
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v3"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v0"
+        }
+      ],
+      [
+        "return",
+        {
+          "kind": "i64",
+          "name": "%v3"
+        }
+      ]
+    ],
+    "slots": [],
+    "inputs": [
+      {
+        "kind": "ptr",
+        "name": "%v0"
+      }
+    ],
+    "name": "scalar_66756e633a62756d70_r"
+  },
+  {
+    "steps": [
+      [
+        "store",
+        {
+          "kind": "i64",
+          "name": "%v0"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v1"
+        }
+      ],
+      [
+        "store",
+        {
+          "kind": "i64",
+          "name": "%v2"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v3"
+        }
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v4"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v1"
+        }
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v5"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v3"
+        }
+      ],
+      [
+        "binary",
+        {
+          "kind": "i64",
+          "name": "%v6"
+        },
+        "add",
+        {
+          "kind": "i64",
+          "name": "%v4"
+        },
+        {
+          "kind": "i64",
+          "name": "%v5"
+        }
+      ],
+      [
+        "return",
+        {
+          "kind": "i64",
+          "name": "%v6"
+        }
+      ]
+    ],
+    "slots": [
+      {
+        "kind": "ptr",
+        "name": "%v1"
+      },
+      {
+        "kind": "ptr",
+        "name": "%v3"
+      }
+    ],
+    "inputs": [
+      {
+        "kind": "i64",
+        "name": "%v0"
+      },
+      {
+        "kind": "i64",
+        "name": "%v2"
+      }
+    ],
+    "name": "scalar_66756e633a616464_vv"
+  },
+  {
+    "steps": [
+      [
+        "store",
+        {
+          "kind": "i64",
+          "name": "%v0"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v1"
+        }
+      ],
+      [
+        "store",
+        {
+          "kind": "i64",
+          "name": "0"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v2"
+        }
+      ],
+      [
+        "store",
+        {
+          "kind": "i64",
+          "name": "0"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v3"
+        }
+      ],
+      [
+        "store",
+        {
+          "kind": "i64",
+          "name": "0"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v4"
+        }
+      ],
+      [
+        "jump",
+        "test5"
+      ],
+      [
+        "label",
+        "test5"
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v6"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v2"
+        }
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v7"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v1"
+        }
+      ],
+      [
+        "binary",
+        {
+          "kind": "i1",
+          "name": "%v8"
+        },
+        "slt",
+        {
+          "kind": "i64",
+          "name": "%v6"
+        },
+        {
+          "kind": "i64",
+          "name": "%v7"
+        }
+      ],
+      [
+        "branch",
+        {
+          "kind": "i1",
+          "name": "%v8"
+        },
+        "body5",
+        "done5"
+      ],
+      [
+        "label",
+        "body5"
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v9"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v2"
+        }
+      ],
+      [
+        "binary",
+        {
+          "kind": "i64",
+          "name": "%v10"
+        },
+        "add",
+        {
+          "kind": "i64",
+          "name": "%v9"
+        },
+        {
+          "kind": "i64",
+          "name": "1"
+        }
+      ],
+      [
+        "store",
+        {
+          "kind": "i64",
+          "name": "%v10"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v2"
+        }
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v13"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v2"
+        }
+      ],
+      [
+        "binary",
+        {
+          "kind": "i1",
+          "name": "%v14"
+        },
+        "eq",
+        {
+          "kind": "i64",
+          "name": "%v13"
+        },
+        {
+          "kind": "i64",
+          "name": "2"
+        }
+      ],
+      [
+        "branch",
+        {
+          "kind": "i1",
+          "name": "%v14"
+        },
+        "yes12",
+        "no12"
+      ],
+      [
+        "label",
+        "yes12"
+      ],
+      [
+        "jump",
+        "test5"
+      ],
+      [
+        "label",
+        "no12"
+      ],
+      [
+        "jump",
+        "join11"
+      ],
+      [
+        "label",
+        "join11"
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v17"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v2"
+        }
+      ],
+      [
+        "binary",
+        {
+          "kind": "i1",
+          "name": "%v18"
+        },
+        "eq",
+        {
+          "kind": "i64",
+          "name": "%v17"
+        },
+        {
+          "kind": "i64",
+          "name": "5"
+        }
+      ],
+      [
+        "branch",
+        {
+          "kind": "i1",
+          "name": "%v18"
+        },
+        "yes16",
+        "no16"
+      ],
+      [
+        "label",
+        "yes16"
+      ],
+      [
+        "jump",
+        "done5"
+      ],
+      [
+        "label",
+        "no16"
+      ],
+      [
+        "jump",
+        "join15"
+      ],
+      [
+        "label",
+        "join15"
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v19"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v3"
+        }
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v20"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v4"
+        }
+      ],
+      [
+        "call",
+        {
+          "kind": "i64",
+          "name": "%v21"
+        },
+        "scalar_66756e633a62756d70_r",
+        [
+          {
+            "kind": "ptr",
+            "name": "%v4"
+          }
+        ]
+      ],
+      [
+        "call",
+        {
+          "kind": "i64",
+          "name": "%v22"
+        },
+        "scalar_66756e633a616464_vv",
+        [
+          {
+            "kind": "i64",
+            "name": "%v20"
+          },
+          {
+            "kind": "i64",
+            "name": "%v21"
+          }
+        ]
+      ],
+      [
+        "binary",
+        {
+          "kind": "i64",
+          "name": "%v23"
+        },
+        "add",
+        {
+          "kind": "i64",
+          "name": "%v19"
+        },
+        {
+          "kind": "i64",
+          "name": "%v22"
+        }
+      ],
+      [
+        "store",
+        {
+          "kind": "i64",
+          "name": "%v23"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v3"
+        }
+      ],
+      [
+        "jump",
+        "test5"
+      ],
+      [
+        "label",
+        "done5"
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v27"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v2"
+        }
+      ],
+      [
+        "binary",
+        {
+          "kind": "i1",
+          "name": "%v28"
+        },
+        "slt",
+        {
+          "kind": "i64",
+          "name": "%v27"
+        },
+        {
+          "kind": "i64",
+          "name": "0"
+        }
+      ],
+      [
+        "branch",
+        {
+          "kind": "i1",
+          "name": "%v28"
+        },
+        "rhs26",
+        "no25"
+      ],
+      [
+        "label",
+        "rhs26"
+      ],
+      [
+        "call",
+        {
+          "kind": "i64",
+          "name": "%v29"
+        },
+        "scalar_66756e633a62756d70_r",
+        [
+          {
+            "kind": "ptr",
+            "name": "%v4"
+          }
+        ]
+      ],
+      [
+        "binary",
+        {
+          "kind": "i1",
+          "name": "%v30"
+        },
+        "sgt",
+        {
+          "kind": "i64",
+          "name": "%v29"
+        },
+        {
+          "kind": "i64",
+          "name": "0"
+        }
+      ],
+      [
+        "branch",
+        {
+          "kind": "i1",
+          "name": "%v30"
+        },
+        "yes25",
+        "no25"
+      ],
+      [
+        "label",
+        "yes25"
+      ],
+      [
+        "return",
+        {
+          "kind": "i64",
+          "name": "99"
+        }
+      ],
+      [
+        "label",
+        "no25"
+      ],
+      [
+        "jump",
+        "join24"
+      ],
+      [
+        "label",
+        "join24"
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v34"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v4"
+        }
+      ],
+      [
+        "binary",
+        {
+          "kind": "i1",
+          "name": "%v35"
+        },
+        "eq",
+        {
+          "kind": "i64",
+          "name": "%v34"
+        },
+        {
+          "kind": "i64",
+          "name": "3"
+        }
+      ],
+      [
+        "branch",
+        {
+          "kind": "i1",
+          "name": "%v35"
+        },
+        "yes32",
+        "rhs33"
+      ],
+      [
+        "label",
+        "rhs33"
+      ],
+      [
+        "call",
+        {
+          "kind": "i64",
+          "name": "%v36"
+        },
+        "scalar_66756e633a62756d70_r",
+        [
+          {
+            "kind": "ptr",
+            "name": "%v4"
+          }
+        ]
+      ],
+      [
+        "binary",
+        {
+          "kind": "i1",
+          "name": "%v37"
+        },
+        "slt",
+        {
+          "kind": "i64",
+          "name": "%v36"
+        },
+        {
+          "kind": "i64",
+          "name": "0"
+        }
+      ],
+      [
+        "branch",
+        {
+          "kind": "i1",
+          "name": "%v37"
+        },
+        "yes32",
+        "no32"
+      ],
+      [
+        "label",
+        "yes32"
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v38"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v3"
+        }
+      ],
+      [
+        "load",
+        {
+          "kind": "i64",
+          "name": "%v39"
+        },
+        {
+          "kind": "ptr",
+          "name": "%v4"
+        }
+      ],
+      [
+        "binary",
+        {
+          "kind": "i64",
+          "name": "%v40"
+        },
+        "add",
+        {
+          "kind": "i64",
+          "name": "%v38"
+        },
+        {
+          "kind": "i64",
+          "name": "%v39"
+        }
+      ],
+      [
+        "return",
+        {
+          "kind": "i64",
+          "name": "%v40"
+        }
+      ],
+      [
+        "label",
+        "no32"
+      ],
+      [
+        "jump",
+        "join31"
+      ],
+      [
+        "label",
+        "join31"
+      ],
+      [
+        "return",
+        {
+          "kind": "i64",
+          "name": "88"
+        }
+      ]
+    ],
+    "slots": [
+      {
+        "kind": "ptr",
+        "name": "%v1"
+      },
+      {
+        "kind": "ptr",
+        "name": "%v2"
+      },
+      {
+        "kind": "ptr",
+        "name": "%v3"
+      },
+      {
+        "kind": "ptr",
+        "name": "%v4"
+      }
+    ],
+    "inputs": [
+      {
+        "kind": "i64",
+        "name": "%v0"
+      }
+    ],
+    "name": "scalar_66756e633a666f6c64_v"
+  },
+  {
+    "steps": [
+      [
+        "call",
+        {
+          "kind": "i64",
+          "name": "%v0"
+        },
+        "scalar_66756e633a666f6c64_v",
+        [
+          {
+            "kind": "i64",
+            "name": "8"
+          }
+        ]
+      ],
+      [
+        "return",
+        {
+          "kind": "i64",
+          "name": "%v0"
+        }
+      ]
+    ],
+    "slots": [],
+    "inputs": [],
+    "name": "scalar_entry"
+  }
+]

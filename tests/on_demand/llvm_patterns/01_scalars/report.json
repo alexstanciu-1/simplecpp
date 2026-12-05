@@ -1,0 +1,226 @@
+[
+  {
+    "case": "split",
+    "objects": [
+      "main",
+      "provider"
+    ],
+    "linked": true,
+    "exit": 12
+  },
+  {
+    "case": "body",
+    "objects": [
+      "provider"
+    ],
+    "linked": true,
+    "exit": 15
+  },
+  {
+    "case": "unsupported",
+    "rejected": true
+  },
+  {
+    "case": "recovered",
+    "objects": [
+      "provider"
+    ],
+    "linked": true,
+    "exit": 12
+  },
+  {
+    "case": "noop",
+    "objects": [],
+    "linked": false,
+    "exit": 12
+  },
+  {
+    "case": "unity",
+    "objects": [
+      "main"
+    ],
+    "linked": true,
+    "exit": 12
+  },
+  {
+    "case": "deleted",
+    "rejected": true
+  },
+  {
+    "case": "restored",
+    "objects": [],
+    "linked": false,
+    "exit": 12
+  },
+  {
+    "case": "signature",
+    "objects": [
+      "main",
+      "provider"
+    ],
+    "linked": true,
+    "exit": 88
+  },
+  {
+    "case": "default",
+    "objects": [
+      "main"
+    ],
+    "linked": true,
+    "exit": 0
+  },
+  {
+    "case": "switch-rejected",
+    "rejected": true
+  },
+  {
+    "case": "switch",
+    "objects": [
+      "main"
+    ],
+    "linked": true,
+    "exit": 5
+  },
+  {
+    "case": "switch-back",
+    "objects": [
+      "main"
+    ],
+    "linked": true,
+    "exit": 5
+  },
+  {
+    "case": "bad-backend",
+    "rejected": true
+  },
+  {
+    "case": "overflow",
+    "objects": [
+      "main"
+    ],
+    "linked": true,
+    "exit": 1
+  },
+  {
+    "case": "alias",
+    "objects": [
+      "main"
+    ],
+    "linked": true,
+    "exit": 8
+  },
+  {
+    "case": "cpp",
+    "objects": [
+      "main",
+      "provider"
+    ],
+    "linked": true,
+    "exit": 7
+  },
+  {
+    "case": "cpp-edit",
+    "objects": [
+      "provider"
+    ],
+    "linked": true,
+    "exit": 8
+  },
+  {
+    "case": "cpp-delete",
+    "rejected": true
+  },
+  {
+    "case": "cpp-recover",
+    "objects": [
+      "provider"
+    ],
+    "linked": true,
+    "exit": 7
+  },
+  {
+    "case": "cpp-clean",
+    "objects": [
+      "main",
+      "provider"
+    ],
+    "linked": true,
+    "exit": 7
+  },
+  {
+    "case": "js",
+    "objects": [
+      "main",
+      "provider"
+    ],
+    "linked": true,
+    "exit": 7
+  },
+  {
+    "case": "js-edit",
+    "objects": [
+      "provider"
+    ],
+    "linked": true,
+    "exit": 8
+  },
+  {
+    "case": "js-delete",
+    "rejected": true
+  },
+  {
+    "case": "js-recover",
+    "objects": [
+      "provider"
+    ],
+    "linked": true,
+    "exit": 7
+  },
+  {
+    "case": "js-clean",
+    "objects": [
+      "main",
+      "provider"
+    ],
+    "linked": true,
+    "exit": 7
+  },
+  {
+    "case": "py",
+    "objects": [
+      "main",
+      "provider"
+    ],
+    "linked": true,
+    "exit": 7
+  },
+  {
+    "case": "py-edit",
+    "objects": [
+      "provider"
+    ],
+    "linked": true,
+    "exit": 8
+  },
+  {
+    "case": "py-delete",
+    "rejected": true
+  },
+  {
+    "case": "py-recover",
+    "objects": [
+      "provider"
+    ],
+    "linked": true,
+    "exit": 7
+  },
+  {
+    "case": "py-clean",
+    "objects": [
+      "main",
+      "provider"
+    ],
+    "linked": true,
+    "exit": 7
+  }
+]

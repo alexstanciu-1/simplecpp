@@ -278,6 +278,7 @@ final class Llvm_Unit
 	/** Emit external definitions from bodies belonging to this source only. @param ast_statement[]|null $entry_statements */
 	public static function definitions(ast_file_node $file, ?array $entry_statements = null, Llvm_Module_Inputs $module_inputs = new Llvm_Module_Inputs()): string
 	{
+		if (Llvm_Backend::selected()) return Scalar_Module::emit($file, $entry_statements);
 		$text = '';
 		$defined = $declarations = [];
 		$emitter = new Llvm_String_Body($module_inputs);

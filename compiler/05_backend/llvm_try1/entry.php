@@ -13,6 +13,7 @@ final class Llvm_Entry
 		if ($entry->target->digits !== 31) {
 			throw new \RuntimeException('LLVM entry requires a target with 32-bit signed native int');
 		}
+		if (Llvm_Backend::selected()) return Scalar_Module::emit($entry->file, $statements);
 		$return = $statements[array_key_last($statements)] ?? null;
 		if ($entry->file->declaration_nodes !== [$entry->file->main()]) return Llvm_Unit::definitions($entry->file, $statements, $inputs);
 		$first = $statements[0] ?? null;
