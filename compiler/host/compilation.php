@@ -137,9 +137,9 @@ final class Compilation_Inspection
 			elseif (($statement instanceof ast_return_statement) && ($statement->value !== null)) {
 				// Inspection also accepts a nested block directly. Recover its enclosing return destination.
 				$owner = $program;
-				while (!($owner instanceof ast_function_body)) $owner = $owner->parent;
+				while (!($owner instanceof statement_return_target)) $owner = $owner->parent;
 				$code = $statement->conversion();
-				$statements[] = ['kind' => 'return', 'conversion' => $owner->parent->is_implicit_entry
+				$statements[] = ['kind' => 'return', 'conversion' => $owner->is_implicit_entry
 					? exit_conversion::from($code)->name : value_conversion::name($code),
 					'value' => self::value($statement->value)];
 			}

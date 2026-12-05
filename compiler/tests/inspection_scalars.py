@@ -60,7 +60,26 @@ def prove(work, flavor):
               ('library', globals_text, b'0')])
 
 
+def prove_closure_returns(work):
+    source = work / 'closure.phs'
+    command = ['php', ROOT/'compiler/main.php', 'prepare', 'php', source, FACTS, '--diagnostics=json']
+    append = '$items[] = function ():int { return 1; };'
+    inferred = '$items = []; ' + append
+    source.write_text(inferred)
+    rejected = subprocess.run(command, capture_output=True)
+    assert rejected.returncode == 1, rejected.stderr
+    error, = json.loads(rejected.stderr)['diagnostics']
+    assert error['start'] == inferred.index('function') and 'owned callable destination' in error['message']
+
+    source.write_text('$items vector<function<int()>> = []; ' + append + ' return $items[0]() + 7;')
+    _, store, exit_statement = json.loads(subprocess.check_output(command))['statements']
+    closure_return, = store['value']['body']['statements']
+    assert closure_return['conversion'] == 'identity'
+    assert exit_statement['conversion'] == 'checked'
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-inspection-scalars-') as tmp:
+        prove_closure_returns(Path(tmp))
         for flavor in ('php', 'cpp', 'js'):
             prove(Path(tmp), flavor)
