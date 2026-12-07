@@ -4,13 +4,14 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/boxed.php';
+require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/folding.php';
 require_once __DIR__ . '/conditions.php';
 
 /** Render individual function definitions and their operands. */
 trait Scalar_Cpp_Function
 {
-	use Cpp_Conditions, Cpp_Boxes;
+	use Cpp_Conditions, Cpp_Boxes, Cpp_Errors;
 
 	private Cpp_Scalar_Uses $uses;
 	private bool $in_task = false;
@@ -33,7 +34,7 @@ trait Scalar_Cpp_Function
 				$text .= "    unsigned char $place->name" . '[' . substr($place->type, 6) . "];\n";
 				continue;
 			}
-			if (!in_array($place->type, ['mixed', 'dynamic', 'hash_nested', 'hash_owner', 'hash_record', 'hash_vector', 'hash_string', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
+			if (!in_array($place->type, ['exception', 'pending', 'result_int64', 'mixed', 'dynamic', 'hash_nested', 'hash_owner', 'hash_record', 'hash_vector', 'hash_string', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
 		}
 		$this->uses = new Cpp_Scalar_Uses($fn);
 		$this->expressions = [];
@@ -50,6 +51,11 @@ trait Scalar_Cpp_Function
 			if ($enclosing_braces && ($position === 0 || $position === array_key_last($steps))) continue;
 			// Native lexical lifetimes implement the lowered exit actions.
 			if ($step instanceof lowered_cleanup_edge) $step = $step->step;
+			if ($step instanceof lowered_protection) {
+				$this->uses_errors = true;
+				$text .= $step->enter ? "    try {\n" : "    } catch (...) { {$step->pending->name} = std::current_exception(); goto {$step->handler->name}; }\n";
+				continue;
+			}
 			if ($step instanceof lowered_vector_binding) {
 				$source = $this->value($step->source);
 				$text .= "    auto& {$step->slot->name} = $source.iteration_reference($step->index);\n";
@@ -153,7 +159,7 @@ trait Scalar_Cpp_Function
 					$text .= "    struct guard_$step->name { cursor_frame& frame; ~guard_$step->name() { cursor_close_{$step->destructor->name}(frame); } } close_$step->name{{$step->name}};\n";
 					continue;
 				}
-				if (in_array($step->destructor, [builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::string, builtin_drop::vector, builtin_drop::sequence, builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64], true)) continue;
+				if (in_array($step->destructor, [builtin_drop::exception, builtin_drop::result_int64, builtin_drop::pending, builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::string, builtin_drop::vector, builtin_drop::sequence, builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64], true)) continue;
 				if ($step->destructor instanceof builtin_drop) {
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
@@ -241,6 +247,10 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			$args = array_map($this->value(...), $step->arguments);
+			if ($step->op->is_error_operation()) {
+				$text .= $this->error_instruction($step, $args);
+				continue;
+			}
 			if ($step->op->is_boxed()) {
 				$text .= $this->box_instruction($step, $args);
 				continue;
@@ -275,6 +285,7 @@ trait Scalar_Cpp_Function
 			if (in_array($step->op, [scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true)) $this->uses_output = true;
 			if ($step->indirect?->type === 'method') $args[array_key_last($args)] = '&' . end($args);
 			$rhs = match ($step->op) {
+				scalar_opcode::exit_check => "scpp::entry_exit_checked($args[0])",
 				scalar_opcode::byte_load => "*$args[0]",
 				scalar_opcode::byte_store => "*$args[0] = static_cast<unsigned char>($args[1])",
 				scalar_opcode::bytes_copy => "__builtin_memmove($args[0], $args[1], $args[2])",
@@ -304,7 +315,7 @@ trait Scalar_Cpp_Function
 			if ($step->op === scalar_opcode::wait_child) $this->uses_tasks = true;
 			if ($step->op === scalar_opcode::checked_byte) $this->uses_byte_conversion = true;
 			if ($step->op === scalar_opcode::argument_count) $this->uses_arguments = true;
-			if ($step->callee?->string_result() || $step->callee?->owner_result()) {
+			if ($step->callee?->indirect_result() || $step->callee?->owner_result()) {
 				$text .= "    $step->result = $rhs;\n";
 				continue;
 			}
@@ -342,6 +353,7 @@ trait Scalar_Cpp_Function
 	private static function result_type(string $output): string
 	{
 		return match ($output) {
+			'result_int64', 'exception' => 'scpp::' . $output,
 			'i64' => 'int64_t',
 			'string' => 'scpp::string',
 			'shared', 'weak', 'unique' => 'scpp_ir::control*',
@@ -394,6 +406,7 @@ trait Scalar_Cpp_Function
 	private static function record_parameter(string $kind, string $type): string
 	{
 		if (in_array($type, ['shared', 'weak', 'unique'], true)) return $kind === 'view' ? 'scpp_ir::control* const& ' : 'scpp_ir::control*& ';
+		if (in_array($type, ['exception', 'result_int64'], true)) return ($kind === 'view' ? 'const ' : '') . "scpp::$type& ";
 		if ($type === 'vector') return ($kind === 'view' ? 'const ' : '') . 'scpp::vector_int64& ';
 		if ($type === 'string') return ($kind === 'view' ? 'const ' : '') . 'scpp::string& ';
 		return match ($kind) {

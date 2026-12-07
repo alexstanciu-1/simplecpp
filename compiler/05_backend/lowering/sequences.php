@@ -119,7 +119,7 @@ trait Lowered_Sequences
 				if ($s->key !== null) $this->initialize($s->key, $index);
 				$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
 				$this->locals[spl_object_id($s->value)] = $output;
-				$this->statements($s->body->statements);
+				$this->block_statements($s->body);
 			});
 			$this->jump($next);
 			$this->function->instructions[] = $done;
@@ -147,7 +147,7 @@ trait Lowered_Sequences
 			$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
 			$this->locals[spl_object_id($s->value)] = $slot;
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
-			$this->statements($s->body->statements);
+			$this->block_statements($s->body);
 		});
 		$this->jump($test);
 		$this->function->instructions[] = $end;

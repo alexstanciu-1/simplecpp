@@ -1,0 +1,49 @@
+symbol func:saved_price
+saved_price()
+  s0 = slot.i64
+  s1 = slot.i64
+  s2 = slot.i64
+  s3 = slot.pending
+  scope.enter
+  store.i64 s0, 17
+  scope.enter
+  init.error_storage(&s3)
+  live s3 drop pending at scope exit
+  protect -> unwind_finally1 capture s3
+  scope.enter
+  scope.enter
+  live guard1 drop r_Guard at scope exit
+  v0 = load.i64 s0
+  store.i64 s2, v0
+  store.i64 s1, 2
+  jump finally0 ; drop [guard1:r_Guard]
+  scope.leave ; drop [guard1:r_Guard]
+  scope.leave
+  end.protect
+  store.i64 s1, 0
+  jump finally0
+unwind_finally1:
+  store.i64 s1, 1
+finally0:
+  scope.enter
+  store.i64 s0, 99
+  echo.bytes 46 ; unwind to caller [s3:pending]
+  scope.leave
+  v1 = load.i64 s1
+  branch.eq v1, 1 -> resume_exit3, next_exit4
+resume_exit3:
+  scope.enter
+  rethrow.pending(&s3) ; unwind to caller [s3:pending]
+  scope.leave
+next_exit4:
+  branch.eq v1, 2 -> resume_exit5, next_exit6
+resume_exit5:
+  scope.enter
+  v2 = load.i64 s2
+  return.i64 v2 ; drop [s3:pending]
+  scope.leave
+next_exit6:
+finally_done2:
+  scope.leave ; drop [s3:pending]
+  scope.leave
+  unreachable

@@ -1,0 +1,10 @@
+class BookingFailure extends Exception {}
+struct Guard { public function __destruct() { echo "D"; } }
+
+function reservation_price(bool $bad, BookingFailure $reason): result<int> {
+    if ($bad) { return $reason; }
+    return 17;
+}
+
+function make_error(): Exception { return Exception::make("bad"); }
+function forward(result<int> $input): result<int> { return $input; }

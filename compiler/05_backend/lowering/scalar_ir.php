@@ -8,6 +8,23 @@ require_once __DIR__ . '/control_ir.php';
 /** Scalar instructions produce i64 values. Direct calls can also borrow i64 places. */
 enum scalar_opcode: string
 {
+	case pending_matches = 'match.pending';
+	case pending_rethrow = 'rethrow.pending';
+	case exit_check = 'check.entry_exit';
+	case error_init = 'init.error_storage';
+	case error_assign = 'assign.error_storage';
+	case error_make = 'make.exception';
+	case error_same = 'same.exception';
+	case error_throw = 'throw.exception';
+	case error_file = 'file.exception';
+	case error_line = 'line.exception';
+	case error_present = 'present.exception';
+	case error_message = 'message.exception';
+	case result_success = 'success.result';
+	case result_failure = 'failure.result';
+	case result_present = 'present.result';
+	case result_payload = 'payload.result';
+	case result_error = 'error.result';
 	case carrier_checked = 'extract.checked.carrier';
 	case box_append = 'append_integer.box';
 	case box_size = 'count.box';
@@ -78,6 +95,11 @@ enum scalar_opcode: string
 	case timer = 'await.timer';
 	case argument_count = 'argument_count.i64';
 
+	public function is_error_operation(): bool
+	{
+		return str_starts_with($this->name, 'error_') || str_starts_with($this->name, 'result_') || str_starts_with($this->name, 'pending_');
+	}
+
 	public function is_boxed(): bool
 	{
 		return str_ends_with($this->value, '.box');
@@ -94,8 +116,8 @@ enum scalar_opcode: string
 	public function may_throw(): bool
 	{
 		return match ($this) {
-			self::box_append, self::box_size, self::box_has_index, self::box_to_string, self::box_set_index, self::box_read_index, self::box_string, self::carrier_checked, self::box_container, self::box_set, self::box_extract, self::box_read, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
-			self::box_floating, self::box_assign, self::box_boolean, self::box_null, self::box_copy, self::box_integer, self::hash_take, self::hash_size, self::hash_init, self::hash_limit, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::vector_size, self::vector_next, self::owner_present, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::multiply => false,
+			self::error_file, self::exit_check, self::pending_rethrow, self::error_assign, self::error_make, self::error_throw, self::error_message, self::result_success, self::result_failure, self::result_payload, self::box_append, self::box_size, self::box_has_index, self::box_to_string, self::box_set_index, self::box_read_index, self::box_string, self::carrier_checked, self::box_container, self::box_set, self::box_extract, self::box_read, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
+			self::error_line, self::error_present, self::pending_matches, self::error_same, self::error_init, self::result_present, self::result_error, self::box_floating, self::box_assign, self::box_boolean, self::box_null, self::box_copy, self::box_integer, self::hash_take, self::hash_size, self::hash_init, self::hash_limit, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::vector_size, self::vector_next, self::owner_present, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::multiply => false,
 		};
 	}
 }
@@ -179,6 +201,7 @@ enum scalar_return: string
 {
 	case unreachable = 'unreachable';
 	case absent = 'return.void';
+	case result = 'return.result';
 	case string = 'return.string';
 	case owner = 'return.owner';
 	case integer = 'return.i64';
@@ -224,6 +247,11 @@ final readonly class scalar_signature
 	public function owner_result(): bool
 	{
 		return $this->owner_result_payload !== null && $this->return_origin === null;
+	}
+
+	public function indirect_result(): bool
+	{
+		return $this->return_origin === null && in_array($this->output, ['string', 'exception', 'result_int64'], true);
 	}
 
 	public function string_result(): bool
@@ -302,7 +330,7 @@ final class scalar_function
 	/** @param list<int|string|scalar_place> $arguments */
 	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
 	{
-		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::box_append, scalar_opcode::box_floating, scalar_opcode::box_to_string, scalar_opcode::box_assign, scalar_opcode::box_string, scalar_opcode::box_boolean, scalar_opcode::box_null, scalar_opcode::box_container, scalar_opcode::box_integer, scalar_opcode::box_copy, scalar_opcode::box_set, scalar_opcode::box_set_index, scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::hash_read, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
+		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::error_file, scalar_opcode::pending_rethrow, scalar_opcode::error_init, scalar_opcode::error_assign, scalar_opcode::error_make, scalar_opcode::error_throw, scalar_opcode::error_message, scalar_opcode::result_success, scalar_opcode::result_failure, scalar_opcode::result_error, scalar_opcode::box_append, scalar_opcode::box_floating, scalar_opcode::box_to_string, scalar_opcode::box_assign, scalar_opcode::box_string, scalar_opcode::box_boolean, scalar_opcode::box_null, scalar_opcode::box_container, scalar_opcode::box_integer, scalar_opcode::box_copy, scalar_opcode::box_set, scalar_opcode::box_set_index, scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::hash_read, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
 		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
 		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect,
 			in_array($op, [scalar_opcode::hash_set, scalar_opcode::hash_insert_record], true) && $arguments[0]->type === 'hash_record' ? ($this->destructors[$arguments[2]->type] ?? null) : null);
@@ -392,8 +420,10 @@ final class scalar_function
 			if ($step instanceof lowered_cleanup_edge) {
 				$op = $step->step;
 				$kind = $op instanceof lowered_operation && $op->may_throw() ? ($op instanceof lowered_exit ? 'drop or unwind to caller' : 'unwind to caller') : 'drop';
+				if ($step->unwind !== null) $kind = $op instanceof lowered_exit ? 'drop' : 'unwind to ' . $step->unwind->name;
 				$text .= rtrim($this->dump_steps([$op])) . " ; $kind " . lowered_cleanup_edge::names($step->actions)
-					. ($op instanceof lowered_branch ? ' else ' . lowered_cleanup_edge::names($step->otherwise) : '') . "\n";
+					. ($op instanceof lowered_branch ? ' else ' . lowered_cleanup_edge::names($step->otherwise) : '')
+					. ($op instanceof lowered_exit && $step->unwind !== null ? ' unwind to ' . $step->unwind->name . ' ' . lowered_cleanup_edge::names($step->otherwise) : '') . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_vector_binding) {
@@ -511,6 +541,10 @@ final class scalar_function
 			}
 			if ($step instanceof lowered_branch) {
 				$text .= "  branch.$step->predicate $step->left, $step->right -> {$step->yes->name}, {$step->no->name}\n";
+				continue;
+			}
+			if ($step instanceof lowered_protection) {
+				$text .= $step->enter ? "  protect -> {$step->handler->name} capture {$step->pending->name}\n" : "  end.protect\n";
 				continue;
 			}
 			if ($step instanceof lowered_scope || $step instanceof lowered_region) {

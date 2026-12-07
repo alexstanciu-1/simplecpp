@@ -171,7 +171,7 @@ trait Lowered_Cursors
 		$ready = $this->function->define(scalar_opcode::call, [$frame, $out], $signature);
 		$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $body, $end);
 		$this->function->instructions[] = $body;
-		$this->scoped(fn() => $this->statements($s->body->statements));
+		$this->scoped(fn() => $this->block_statements($s->body));
 		$this->jump($test);
 		$this->function->instructions[] = $end;
 		unset($this->breaks[$id], $this->continues[$id]);

@@ -64,7 +64,7 @@ trait Lowered_Fixed_Arrays
 			else $this->function->store($out, $this->function->define(scalar_opcode::byte_load, [$slot]));
 			if ($s->key !== null) $this->initialize($s->key, $index);
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
-			$this->statements($s->body->statements);
+			$this->block_statements($s->body);
 		});
 		$this->jump($test);
 		$this->function->instructions[] = $end;

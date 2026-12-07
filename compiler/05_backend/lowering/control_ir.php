@@ -51,6 +51,6 @@ final readonly class lowered_exit implements lowered_operation
 
 	public function may_throw(): bool
 	{
-		return $this->kind === scalar_return::checked || $this->kind === scalar_return::string;
+		return $this->kind === scalar_return::result || $this->kind === scalar_return::checked || $this->kind === scalar_return::string;
 	}
 }

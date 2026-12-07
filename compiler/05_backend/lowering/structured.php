@@ -152,7 +152,7 @@ trait Structured_Lowering
 	{
 		$parent = $this->function->instructions;
 		$this->function->instructions = [];
-		$this->scoped(fn() => $this->statements($block->statements));
+		$this->scoped(fn() => $this->block_statements($block));
 		$body = $this->function->instructions;
 		$this->function->instructions = $parent;
 		return $body;
@@ -204,6 +204,11 @@ trait Structured_Lowering
 	{
 		$id = spl_object_id($s->target);
 		$loop = $this->active_loops[$id] ?? Scalar_Lowering::unsupported($s);
+		if ($this->finalizers && $loop->update->depth < end($this->finalizers)->entry->depth) {
+			$loop->needs_update_label = true;
+			$this->route_transfer($loop->update);
+			return;
+		}
 		$nearest = $id === array_key_last($this->continues);
 		if (!$nearest) $loop->needs_update_label = true;
 		$leaves = array_reverse(array_slice($this->regions, $loop->update->depth));

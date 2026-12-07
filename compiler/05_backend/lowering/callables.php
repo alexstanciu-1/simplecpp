@@ -148,7 +148,7 @@ trait Lowered_Closures
 			else $this->locals[spl_object_id($binding)] = new scalar_place("p$i");
 		}
 		if ($e->body instanceof ast_block) {
-			$this->scoped(fn() => $this->statements($e->body->statements));
+			$this->scoped(fn() => $this->block_statements($e->body));
 			$this->function->return_kind = $entry->void ? scalar_return::absent : scalar_return::unreachable;
 		} else {
 			if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);

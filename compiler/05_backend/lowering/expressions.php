@@ -42,6 +42,7 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($value instanceof ast_take_expression) return $this->take_scalar($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce && self::carrier_name($value->left->type_def()) !== null) return $this->coalesce_scalar($value);
 		if ($value instanceof ast_isset_expression && self::carrier_name($value->operand->type_def()) !== null) return $this->function->load($this->function->field($this->carrier_operand($value->operand), 'present'));
 		if ($value instanceof ast_cast_expression && $value->type_def() === type_int64::instance() && ($value->conversion() & value_conversion::EXTRACT) && self::carrier_name($value->operand->type_def()) !== null) return $this->carrier_extract($value->operand);

@@ -1,0 +1,40 @@
+struct Marker { public function __destruct() { echo "D"; } }
+
+function saved_message(bool $replace): string {
+    $text = str_repeat("A\0B", 24);
+    try {
+        try {
+            $inside Marker;
+            return $text;
+        } finally {
+            $text = "changed";
+            echo "I";
+            if ($replace) { throw new Exception("instead"); }
+        }
+    } finally { echo "O"; }
+}
+
+function checked_read(): void {
+    $s = "";
+    try {
+        $inside Marker;
+        echo $s[1];
+    } catch (Exception $wrong) { echo "wrong"; }
+    finally { echo "F"; }
+}
+
+function nested_rethrow(): void {
+    try { throw new Exception("first"); }
+    catch (Exception $caught) {
+        $caught = new Exception("second");
+        try { throw $caught; } finally { echo "F"; throw; }
+    }
+}
+
+function interrupted_break(): int {
+    for ($i = 0; $i < 3; $i++) {
+        try { if ($i === 1) { break; } }
+        finally { echo $i; }
+    }
+    return 17;
+}

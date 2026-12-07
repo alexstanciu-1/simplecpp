@@ -29,6 +29,12 @@ trait Scalar_Llvm_Function
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
 			$step = $edge?->step ?? $step;
 			$actions = $edge?->actions ?? [];
+			if ($step instanceof lowered_protection) {
+				if ($step->enter) $flow->handlers[] = $step;
+				else array_pop($flow->handlers);
+				$this->scalar_helpers['capture'] = "declare void @scpp_pending_capture(ptr, ptr) nounwind\n";
+				continue;
+			}
 			if ($step instanceof structured_continue || $step instanceof lowered_scope || $step instanceof lowered_region || $step instanceof lowered_label || $step instanceof lowered_jump || $step instanceof lowered_branch) {
 				$text .= $flow->instruction($step, $actions, $edge?->otherwise ?? []);
 				continue;
@@ -140,6 +146,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_exit) {
+				$on_failure = $edge?->unwind !== null ? $edge->otherwise : $actions;
 				if ($step->kind === scalar_return::owner) {
 					$this->uses_owners = true;
 					$source = $flow->name('owner');
@@ -151,16 +158,24 @@ trait Scalar_Llvm_Function
 					$flow->open = false;
 					continue;
 				}
+				if ($step->kind === scalar_return::result) {
+					$symbol = 'scpp_' . $fn->signature->output . '_assign';
+					$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr)\n";
+					$text .= $flow->call("void @$symbol(ptr %result, ptr " . self::operand($step->value) . ')', '', $on_failure)
+						. $flow->drops($actions) . "  ret void\n";
+					$flow->open = false;
+					continue;
+				}
 				if ($step->kind === scalar_return::string) {
 					$this->uses_string_storage = true;
-					$text .= $flow->call('void @scpp_string_copy(ptr %result, ptr ' . self::operand($step->value) . ')', '', $actions)
+					$text .= $flow->call('void @scpp_string_copy(ptr %result, ptr ' . self::operand($step->value) . ')', '', $on_failure)
 						. $flow->drops($actions) . "  ret void\n";
 					$flow->open = false;
 					continue;
 				}
 				if ($step->kind === scalar_return::checked) {
 					$result = $flow->name('exit');
-					$text .= $flow->call('i32 @scpp_scalar_exit(i64 ' . self::operand($step->value) . ')', $result, $actions)
+					$text .= $flow->call('i32 @scpp_scalar_exit(i64 ' . self::operand($step->value) . ')', $result, $on_failure)
 						. $flow->drops($actions) . "  ret i32 %$result\n";
 					$flow->open = false;
 					continue;
@@ -186,6 +201,30 @@ trait Scalar_Llvm_Function
 			if (in_array($step->op, [scalar_opcode::bytes_index, scalar_opcode::byte_load, scalar_opcode::byte_store, scalar_opcode::bytes_copy, scalar_opcode::bytes_zero], true)) {
 				$args = array_map(self::operand(...), $step->arguments);
 				$text .= $this->fixed_instruction($step, $args, $flow, $actions);
+				continue;
+			}
+			if ($step->op === scalar_opcode::exit_check) {
+				$v = $flow->name('checked');
+				$text .= $flow->call('i32 @scpp_scalar_exit(i64 ' . self::operand($step->arguments[0]) . ')', $v, $actions)
+					. "  %$step->result = sext i32 %$v to i64\n";
+				continue;
+			}
+			if ($step->op->is_error_operation()) {
+				$type = $step->arguments[0]->type;
+				$symbol = 'scpp_' . match ($step->op) {
+					scalar_opcode::error_init => $type . '_init',
+					scalar_opcode::error_assign => $type . '_assign',
+					default => $step->op->name,
+				};
+				$ret = $step->result === '' ? 'void' : 'i64';
+				$args = $types = [];
+				foreach ($step->arguments as $v) {
+					$types[] = $t = $v instanceof scalar_place ? 'ptr' : 'i64';
+					$args[] = $t . ' ' . self::operand($v);
+				}
+				$this->scalar_helpers[$symbol] = "declare $ret @$symbol(" . implode(', ', $types) . ")\n";
+				if ($step->op === scalar_opcode::error_init) $this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
+				$text .= $flow->call("$ret @$symbol(" . implode(', ', $args) . ')', $step->result, $actions);
 				continue;
 			}
 			if ($step->op->is_boxed()) {
@@ -266,7 +305,7 @@ trait Scalar_Llvm_Function
 			}
 			if ($step->op === scalar_opcode::call || $step->op === scalar_opcode::argument_count) {
 				if ($step->indirect?->type === 'method') $text .= "  %target_{$step->indirect->name} = load ptr, ptr %{$step->indirect->name}\n";
-				$text .= $flow->call($step->op === scalar_opcode::call ? self::call($step) : 'i64 @scpp_scalar_argc()', $step->callee?->string_result() ? '' : $step->result, $actions);
+				$text .= $flow->call($step->op === scalar_opcode::call ? self::call($step) : 'i64 @scpp_scalar_argc()', $step->callee?->indirect_result() ? '' : $step->result, $actions);
 				continue;
 			}
 			$rhs = match ($step->op) {
@@ -299,15 +338,15 @@ trait Scalar_Llvm_Function
 	private static function result_type(scalar_signature $signature): string
 	{
 		if ($signature->async) return 'ptr';
-		return $signature->void || $signature->string_result() ? 'void' : ($signature->return_origin !== null || $signature->owner_result() ? 'ptr' : ($signature->output === 'i64' ? 'i64' : '%' . $signature->output));
+		return $signature->void || $signature->indirect_result() ? 'void' : ($signature->return_origin !== null || $signature->owner_result() ? 'ptr' : ($signature->output === 'i64' ? 'i64' : '%' . $signature->output));
 	}
 
 	/** Spell the positional call using the already evaluated actuals. */
 	private static function call(scalar_instruction $step): string
 	{
-		$args = $step->callee->string_result() ? ["ptr %$step->result"] : [];
+		$args = $step->callee->indirect_result() ? ["ptr %$step->result"] : [];
 		foreach ($step->arguments as $i => $operand) {
-			$type = isset($step->callee->callbacks[$i]) || isset($step->callee->owner_payloads[$i]) || ($step->callee->parameter_types[$i] ?? null) === 'string' ? 'ptr' : match ($step->callee->inputs[$i]) {
+			$type = isset($step->callee->callbacks[$i]) || isset($step->callee->owner_payloads[$i]) || in_array($step->callee->parameter_types[$i] ?? null, ['string', 'exception', 'result_int64'], true) ? 'ptr' : match ($step->callee->inputs[$i]) {
 				'pack' => '%pack',
 				'value' => isset($step->callee->parameter_types[$i]) ? '%' . $step->callee->parameter_types[$i] : 'i64',
 				default => 'ptr',
@@ -322,6 +361,8 @@ trait Scalar_Llvm_Function
 		if (in_array($place->type, ['shared', 'weak', 'unique'], true)) return 'ptr';
 		if (str_starts_with($place->type, 'bytes_')) return '[' . substr($place->type, 6) . ' x i8]';
 		if (str_starts_with($place->type, 'hash_')) return 'ptr';
+		if ($place->type === 'exception') return '[2 x ptr]';
+		if ($place->type === 'result_int64' || $place->type === 'pending') return 'ptr';
 		if ($place->type === 'sequence' || $place->type === 'vector') return '[4 x i64], align 8';
 		if (in_array($place->type, ['mixed', 'dynamic', 'string'], true)) return '[3 x i64], align 8';
 		return $place->type === 'i64' ? 'i64' : '%' . $place->type;
@@ -330,13 +371,13 @@ trait Scalar_Llvm_Function
 	private static function parameters(scalar_signature $signature): string
 	{
 		$args = $signature->parameters('i64 %', 'ptr %', 'ptr %', '%pack %', self::record_parameter(...), static fn($cb, $name) => "ptr %$name");
-		if ($signature->string_result()) array_unshift($args, 'ptr %result');
+		if ($signature->indirect_result()) array_unshift($args, 'ptr %result');
 		return implode(', ', $args);
 	}
 
 	private static function record_parameter(string $kind, string $type): string
 	{
-		return !in_array($type, ['string', 'shared', 'weak', 'unique'], true) && $kind === 'value' ? "%$type %" : 'ptr %';
+		return !in_array($type, ['string', 'exception', 'result_int64', 'shared', 'weak', 'unique'], true) && $kind === 'value' ? "%$type %" : 'ptr %';
 	}
 
 	private static function operand(int|string|scalar_place $value): string

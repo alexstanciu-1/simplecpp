@@ -123,7 +123,10 @@ trait Lowered_String_Output
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr): void
 	{
-		if ($expr instanceof ast_cast_expression && self::box_kind($expr->operand->type_def()) !== null && $expr->conversion() === value_conversion::unbox_explicit) {
+		if ($expr instanceof ast_call_expression && $expr->receiver !== null && self::error_type($expr->receiver->type_def()) === 'exception' && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
+			$this->function->define($expr->name === 'get_file' ? scalar_opcode::error_file : scalar_opcode::error_message, [$this->error_value($expr->receiver, 'exception'), $place]);
+			$init = null;
+		} elseif ($expr instanceof ast_cast_expression && self::box_kind($expr->operand->type_def()) !== null && $expr->conversion() === value_conversion::unbox_explicit) {
 			$this->function->define(scalar_opcode::box_to_string, [$this->reference($expr->operand), $place]);
 			$init = null;
 		} elseif ($expr instanceof ast_string_expression) $init = new lowered_string_init($place, $expr->bytes(), null);

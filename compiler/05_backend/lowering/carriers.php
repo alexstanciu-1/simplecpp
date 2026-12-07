@@ -52,6 +52,37 @@ trait Lowered_Carriers
 		return $this->function->load($place);
 	}
 
+	/** Take evaluates its input once and preserves an existing destination on a miss. */
+	private function take_scalar(ast_take_expression $take): string
+	{
+		$result = self::error_type($take->input->type_def()) === 'result_int64';
+		if (!$result && self::carrier_name($take->input->type_def()) === null) Scalar_Lowering::unsupported($take);
+		$this->begin_flow();
+		$slots = [];
+		foreach ($take->slots as $binding) {
+			$slot = $this->aliases[$binding->declaration_key()] ?? $this->locals[spl_object_id($binding)] ?? null;
+			if (!$slot instanceof scalar_place) Scalar_Lowering::unsupported($take);
+			$slots[] = $slot;
+		}
+		$status = $this->function->place();
+		$this->scoped(function () use ($take, $result, $slots, $status) {
+			$source = $result ? $this->error_value($take->input, 'result_int64') : $this->carrier_operand($take->input);
+			$present = $result ? $this->function->define(scalar_opcode::result_present, [$source]) : $this->function->load($this->function->field($source, 'present'));
+			$this->function->store($status, $present);
+			$write = $this->label('take_value');
+			$done = $this->label('take_status');
+			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $write, $done);
+			$this->function->instructions[] = $write;
+			$this->scoped(fn() => $this->function->store($slots[0], $result ? $this->function->define(scalar_opcode::result_payload, [$source]) : $this->function->load($this->function->field($source, 'payload'))));
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+			if ($result && isset($slots[1]) && $slots[1]->type === 'exception') $this->function->define(scalar_opcode::result_error, [$slots[1], $source]);
+			$last = end($slots);
+			if (count($slots) > 1 && $last->type === 'i64') $this->function->store($last, $present);
+		});
+		return $this->function->load($status);
+	}
+
 	private function carrier_extract(ast_expression $source): string
 	{
 		$place = $this->carrier_operand($source);

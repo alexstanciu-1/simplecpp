@@ -1,0 +1,10 @@
+$reason = new BookingFailure();
+take($price, $error, $ok) = reservation_price(false, $reason);
+if ($ok) { echo $price, ":"; }
+take($price, $error, $ok) = reservation_price(true, $reason);
+if (!$ok) { echo $error->get_message(); }
+$another = make_error();
+echo ":", $another->get_file(), ":", $another->get_line();
+if (take($n,$e,$hit) = forward(reservation_price(true, $reason))) { echo "wrong"; }
+if ($e) { echo ":", $e->get_message(); }
+return 0;

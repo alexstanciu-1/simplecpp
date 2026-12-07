@@ -1,0 +1,33 @@
+class BookingFailure extends Exception {}
+struct Guard { public function __destruct() { echo "D"; } }
+
+function reservation_price(bool $bad, BookingFailure $reason): result<int> {
+    if ($bad) { return $reason; }
+    return 17;
+}
+
+function saved_price(): int {
+    $price = 17;
+    try {
+        $guard Guard;
+        return $price;
+    } finally { $price = 99; echo "F"; }
+}
+
+function reserve_loop(bool $fail): int {
+    for ($i = 0; $i < 2; $i++) {
+        try {
+            for ($j = 0; $j < 2; $j++) {
+                try { $guard Guard; continue 2; }
+                finally {
+                    echo "I";
+                    if ($fail) { throw new Exception("replacement"); }
+                }
+            }
+        } finally { echo "O"; }
+    }
+    return 7;
+}
+
+class CardFailure extends BookingFailure {}
+class NetworkFailure extends Exception {}

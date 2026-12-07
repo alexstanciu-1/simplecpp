@@ -32,12 +32,12 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
-		if ($site->type_def() === type_string::instance() || $site->type_def() instanceof record_handle_definition) {
+		if (self::error_type($site->type_def()) !== null || $site->type_def() === type_string::instance() || $site->type_def() instanceof record_handle_definition) {
 			$this->scoped(fn() => $this->call($site));
 			return;
 		}
 		foreach ($site->arguments as $arg) {
-			if ($arg->type_def() === type_string::instance() || Lowered_Declarations::handle($arg->type_def())) {
+			if (self::error_type($arg->type_def()) !== null || $arg->type_def() === type_string::instance() || Lowered_Declarations::handle($arg->type_def())) {
 				$this->scoped(fn() => $this->call($site));
 				return;
 			}
@@ -83,6 +83,11 @@ trait Scalar_Calls
 			return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_size : scalar_opcode::pack_size, [$slot]);
 		}
 		$callee = $site->implementation();
+		if ($site->receiver && self::error_type($site->receiver->type_def()) === 'exception' && $callee instanceof runtime_function && $callee->name() === 'get_line') {
+			$out = $this->function->place();
+			$this->scoped(fn() => $this->function->store($out, $this->function->define(scalar_opcode::error_line, [$this->error_value($site->receiver, 'exception')])));
+			return $this->function->load($out);
+		}
 		if ($callee instanceof runtime_function && $callee->name() === 'strlen' && count($site->arguments) === 1
 			&& $site->arguments[0]->type_def() === type_string::instance()) {
 			$result = $this->function->place();
@@ -100,12 +105,13 @@ trait Scalar_Calls
 		foreach ([...$signature->parameter_types, $signature->output] as $type) {
 			if (self::carrier_layout_name($type)) $this->carrier_layout($type);
 		}
-		foreach ($signature->parameter_types as $i => $type) if (!isset($this->function->layouts[$type]) && !in_array($type, ['string', 'vector'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
-		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && $signature->output !== 'i64' && $signature->output !== 'string') $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
+		foreach ($signature->parameter_types as $i => $type) if (!isset($this->function->layouts[$type]) && !in_array($type, ['string', 'vector', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && $signature->output !== 'i64' && !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
+		if ($signature->indirect_result() && $signature->output !== 'string' && $destination === null) return $this->error_value($site, $signature->output);
 		if ($signature->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($signature->output), $site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
 		if ($callee->has_receiver()) return $this->method_call($site, $signature);
-		if (!$signature->void && $signature->output === 'i64' && $signature->return_origin === null && ($signature->owner_payloads || in_array('string', $signature->parameter_types, true))) {
+		if (!$signature->void && $signature->output === 'i64' && $signature->return_origin === null && ($signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site, $signature) {
 				$this->function->store($result, $this->bound_call($site, $signature, null));
@@ -134,6 +140,14 @@ trait Scalar_Calls
 		foreach ($site->arguments as $i => $operand) {
 			$slot = $site->named->slots[$i] ?? $i;
 			$conversion = $site->conversion($i);
+			if (in_array($type = $signature->parameter_types[$slot] ?? '', ['result_int64', 'exception'], true)) {
+				$src = $this->error_value($operand, $type);
+				if ($signature->inputs[$slot] === 'value') {
+					$args[$slot] = $this->error_slot($type);
+					$this->function->define(scalar_opcode::error_assign, [$args[$slot], $src]);
+				} else $args[$slot] = $src;
+				continue;
+			}
 			if (self::carrier_layout_name($signature->parameter_types[$slot] ?? '') && $signature->inputs[$slot] === 'value') {
 				$args[$slot] = $this->carrier_value($signature->parameter_types[$slot], $operand, $conversion);
 				continue;

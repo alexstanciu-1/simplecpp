@@ -223,7 +223,7 @@ trait Lowered_Hashes
 						$this->function->instructions[] = new lowered_hash_binding($table, $position, $slot);
 						$this->locals[$id] = $slot;
 					}
-					$this->statements($s->body->statements);
+					$this->block_statements($s->body);
 				});
 				$this->jump($test);
 				$this->function->instructions[] = $end;

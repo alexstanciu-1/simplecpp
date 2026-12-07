@@ -19,7 +19,7 @@ final class Scalar_Lowering
 	{
 		$result = Lowered_Declarations::owner($fn->return_type_def()) ?? $fn->return_type_def();
 		$void = !$fn->is_implicit_entry && $fn->return_type_def() === type_void::instance();
-		if (($fn->is_async && ($result !== type_int64::instance() || $fn->has_receiver())) || (!$void && !$fn->is_implicit_entry && !Lowered_Declarations::integer($fn->return_type_def()) && $fn->return_type_def() !== type_string::instance() && !$result instanceof record_type_definition && !$result instanceof record_handle_definition && Scalar_Function_Lowering::carrier_name($result) === null && !$result instanceof owned_callable_type)) self::unsupported($fn);
+		if (($fn->is_async && ($result !== type_int64::instance() || $fn->has_receiver())) || (!$void && !$fn->is_implicit_entry && !Lowered_Declarations::integer($fn->return_type_def()) && $fn->return_type_def() !== type_string::instance() && !$result instanceof record_type_definition && !$result instanceof record_handle_definition && Scalar_Function_Lowering::error_type($result) === null && Scalar_Function_Lowering::carrier_name($result) === null && !$result instanceof owned_callable_type)) self::unsupported($fn);
 		$inputs = [];
 		$parameter_types = $owner_payloads = $callbacks = [];
 		$defaults = [];
@@ -29,7 +29,8 @@ final class Scalar_Lowering
 				$inputs[] = 'pack';
 				continue;
 			}
-			if ($p->type_def() instanceof callback_type_definition) {
+			if (($error_type = Scalar_Function_Lowering::error_type($p->type_def())) !== null) $parameter_types[$i] = $error_type;
+			elseif ($p->type_def() instanceof callback_type_definition) {
 				if ($p->mode !== passing_mode::value) self::unsupported($p);
 				$callbacks[$i] = Lowered_Callables::signature($p->type_def(), $p);
 			} elseif ($p->type_def() instanceof owned_callable_type) {
@@ -54,15 +55,16 @@ final class Scalar_Lowering
 			$inputs[] = 'place';
 		}
 		$output = match (true) {
+			Scalar_Function_Lowering::error_type($result) !== null => Scalar_Function_Lowering::error_type($result),
 			$result instanceof record_type_definition => 'r_' . Lowered_Declarations::symbol($result->name),
 			$result instanceof shared_record_type_definition, $result instanceof owned_callable_type => 'shared',
 			$result instanceof weak_record_type_definition => 'weak',
 			$result instanceof unique_record_type_definition => 'unique',
 			$result === type_string::instance() => 'string',
-			default => Scalar_Function_Lowering::carrier_name($result) ?? 'i64',
+			default => Scalar_Function_Lowering::error_type($result) ?? Scalar_Function_Lowering::carrier_name($result) ?? 'i64',
 		};
 		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($fn->name()), $inputs, $fn->reference_return_origin, $void, $parameter_types,
-			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks);
+			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks);
 	}
 
 }

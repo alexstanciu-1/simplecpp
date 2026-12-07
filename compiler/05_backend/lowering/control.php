@@ -56,7 +56,7 @@ trait Lowered_Control
 		++$this->depth;
 		$body();
 		if (isset($this->function->return_kind)) {
-			$this->function->instructions[] = new lowered_exit($this->function->return_kind, $this->function->return_value ?? 0);
+			$this->route_return($this->function->return_kind, $this->function->return_value ?? 0);
 			unset($this->function->return_kind, $this->function->return_value);
 		}
 		--$this->depth;
@@ -77,11 +77,11 @@ trait Lowered_Control
 			if ($s instanceof ast_break_statement && isset($this->active_loops[$id])) {
 				$this->breaks[$id] ??= new lowered_label('done' . $this->next_block++, $this->active_loops[$id]->update->depth);
 			}
-			$this->jump($s instanceof ast_break_statement ? $this->breaks[$id] : $this->continues[$id]);
+			$this->route_transfer($s instanceof ast_break_statement ? $this->breaks[$id] : $this->continues[$id]);
 		} elseif ($s instanceof ast_branch_statement || $s instanceof ast_loop_statement || $s instanceof ast_block_statement) {
 			$this->begin_flow();
 			$this->scoped(function () use ($s) {
-				if ($s instanceof ast_block_statement) $this->statements($s->body->statements);
+				if ($s instanceof ast_block_statement) $this->block_statements($s->body);
 				elseif ($s instanceof ast_if_statement) $this->part('if_chain', fn() => $this->if_chain($s));
 				elseif ($s instanceof ast_switch_statement) $this->part('switch', fn() => $this->switch_body($s));
 				elseif ($s instanceof ast_loop_statement) $this->part(match (true) {
@@ -115,7 +115,7 @@ trait Lowered_Control
 				$this->condition($arm->condition, $yes, $next);
 				$this->function->instructions[] = $yes;
 			}
-			$this->scoped(fn() => $this->statements($arm->body->statements));
+			$this->scoped(fn() => $this->block_statements($arm->body));
 			$this->jump($end);
 			if ($arm->condition !== null) $this->function->instructions[] = $next;
 		}
@@ -145,7 +145,7 @@ trait Lowered_Control
 			}
 		}));
 		$this->function->instructions[] = $body;
-		$this->part('body', fn() => $this->scoped(fn() => $this->statements($s->body->statements)));
+		$this->part('body', fn() => $this->scoped(fn() => $this->block_statements($s->body)));
 		if ($s instanceof ast_for_statement) {
 			$this->function->instructions[] = $next;
 			$this->part('update', fn() => $this->scoped(fn() => $this->statements($s->updates)));
@@ -154,7 +154,7 @@ trait Lowered_Control
 		unset($this->breaks[$id], $this->continues[$id]);
 		if ($s instanceof ast_while_else_statement) {
 			$this->function->instructions[] = $exhaust;
-			$this->scoped(fn() => $this->statements($s->otherwise->statements));
+			$this->scoped(fn() => $this->block_statements($s->otherwise));
 		}
 		$this->function->instructions[] = $end;
 	}
@@ -179,7 +179,7 @@ trait Lowered_Control
 		$this->jump($default);
 		foreach ($s->arms as $i => $arm) {
 			$this->function->instructions[] = $labels[$i];
-			$this->scoped(fn() => $this->statements($arm->body->statements));
+			$this->scoped(fn() => $this->block_statements($arm->body));
 		}
 		unset($this->breaks[$id]);
 		$this->function->instructions[] = $end;

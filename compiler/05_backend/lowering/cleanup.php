@@ -66,6 +66,9 @@ final readonly class lowered_destructor
 /** Native lifetime operations for built-in storage. */
 enum builtin_drop: string
 {
+	case result_int64 = 'result_int64';
+	case exception = 'exception';
+	case pending = 'pending';
 	case mixed = 'mixed';
 	case dynamic = 'dynamic';
 	case string = 'string';
@@ -127,7 +130,7 @@ final readonly class lowered_throw implements lowered_operation
 final readonly class lowered_cleanup_edge
 {
 	/** @param lowered_cleanup_local[] $actions @param lowered_cleanup_local[] $otherwise */
-	public function __construct(public object $step, public array $actions, public array $otherwise = [])
+	public function __construct(public object $step, public array $actions, public array $otherwise = [], public ?lowered_label $unwind = null)
 	{
 	}
 
@@ -143,6 +146,8 @@ final class Cleanup_Planner
 {
 	/** @var list<list<lowered_cleanup_local>> */
 	private array $regions = [];
+	/** @var list<lowered_label> Innermost exceptional successor retains its enclosing scope. */
+	private array $handlers = [];
 
 	/** @return lowered_cleanup_local[] */
 	private function leaving(int $depth /** uint32 */): array
@@ -159,6 +164,7 @@ final class Cleanup_Planner
 	{
 		foreach ($steps as $i => $step) {
 			$actions = $otherwise = [];
+			$unwind = null;
 			if ($step instanceof structured_for) $step->body = $this->body($step->body);
 			elseif ($step instanceof structured_region) $steps[$i] = new structured_region($step->role, $this->body($step->steps));
 			elseif ($step instanceof structured_logical) $steps[$i] = new structured_logical($step->and, $this->body($step->left),
@@ -166,6 +172,10 @@ final class Cleanup_Planner
 			elseif ($step instanceof structured_if) {
 				$test = $step->test instanceof structured_logical ? $this->body([$step->test])[0] : $step->test;
 				$steps[$i] = new structured_if($test, $this->body($step->body));
+			}
+			elseif ($step instanceof lowered_protection) {
+				if ($step->enter) $this->handlers[] = $step->handler;
+				else array_pop($this->handlers);
 			}
 			elseif ($step instanceof lowered_region) $this->regions[] = [];
 			elseif ($step instanceof lowered_cleanup_local) $this->regions[array_key_last($this->regions)][] = $step;
@@ -176,11 +186,13 @@ final class Cleanup_Planner
 				$actions = $this->leaving($step->yes->depth);
 				$otherwise = $this->leaving($step->no->depth);
 			} elseif ($step instanceof lowered_exit || ($step instanceof lowered_operation && $step->may_throw())) {
-				$actions = $this->leaving(0);
+				$unwind = $step->may_throw() ? (end($this->handlers) ?: null) : null;
+				$actions = $this->leaving($step instanceof lowered_exit ? 0 : ($unwind?->depth ?? 0));
+				if ($step instanceof lowered_exit && $unwind !== null) $otherwise = $this->leaving($unwind->depth);
 			} elseif (!$step instanceof lowered_operation && !$step instanceof lowered_label) {
 				throw new \LogicException('Unclassified cleanup effect: ' . $step::class);
 			}
-			if ($actions || $otherwise) $steps[$i] = new lowered_cleanup_edge($step, $actions, $otherwise);
+			if ($actions || $otherwise || $unwind !== null) $steps[$i] = new lowered_cleanup_edge($step, $actions, $otherwise, $unwind);
 		}
 		return $steps;
 	}

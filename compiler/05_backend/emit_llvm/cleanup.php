@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** Render the ordered actions supplied by lowering on a normal or exceptional edge. */
 trait Llvm_Cleanup
 {
+	/** @var list<lowered_protection> */
+	public array $handlers = [];
 	public bool $in_task = false;
 	public bool $has_landing_pad = false;
 
@@ -14,7 +16,7 @@ trait Llvm_Cleanup
 	{
 		$text = '';
 		foreach ($actions as $local) $text .= match ($local->destructor) {
-			builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64 => "  call void @scpp_{$local->destructor->value}_drop(ptr %$local->name)\n",
+			builtin_drop::exception, builtin_drop::result_int64, builtin_drop::pending, builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64 => "  call void @scpp_{$local->destructor->value}_drop(ptr %$local->name)\n",
 			builtin_drop::sequence => "  call void @scpp_seq_drop(ptr %$local->name)\n",
 			builtin_drop::vector => "  call void @scpp_vec_drop(ptr %$local->name)\n",
 			builtin_drop::string => "  call void @scpp_string_drop(ptr %$local->name)\n",
@@ -29,12 +31,18 @@ trait Llvm_Cleanup
 	{
 		$prefix = $result === '' ? '  ' : "  %$result = ";
 		$drops = $this->drops($actions);
-		if ($drops === '' && !$this->in_task) return $prefix . "call $invocation\n";
+		if ($drops === '' && !$this->in_task && !$this->handlers) return $prefix . "call $invocation\n";
 		$this->has_landing_pad = true;
 		$edge = $this->name('unwind');
 		$handler = $this->in_task ? "catch ptr null\n" . $drops . "  %$edge.object = extractvalue {ptr, i32} %$edge.ex, 0\n"
 			. "  call void @scpp_task_failure(ptr %promise, ptr %$edge.object)\n  br label %complete\n"
 			: "cleanup\n" . $drops . "  resume { ptr, i32 } %$edge.ex\n";
+		if ($this->handlers) {
+			$target = end($this->handlers);
+			$drops = $this->unwind($target->handler, $actions);
+			$handler = "catch ptr null\n" . $drops . "  %$edge.object = extractvalue {ptr, i32} %$edge.ex, 0\n"
+				. "  call void @scpp_pending_capture(ptr %{$target->pending->name}, ptr %$edge.object)\n  br label %{$target->handler->name}\n";
+		}
 		return $prefix . "invoke $invocation to label %$edge.ok unwind label %$edge\n"
 			. "$edge:\n  %$edge.ex = landingpad { ptr, i32 } $handler" . "$edge.ok:\n";
 	}

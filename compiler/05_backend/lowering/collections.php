@@ -78,7 +78,7 @@ trait Lowered_Collections
 					$this->locals[spl_object_id($s->value)] = $slot;
 				}
 			}
-			$this->statements($s->body->statements);
+			$this->block_statements($s->body);
 		});
 		$this->jump($test);
 		$this->function->instructions[] = $end;

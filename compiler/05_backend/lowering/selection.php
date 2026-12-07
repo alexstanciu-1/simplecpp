@@ -23,6 +23,21 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
+		if (self::error_type($e->type_def()) !== null) {
+			$this->scoped(function () use ($e, $yes, $no) {
+				$type = self::error_type($e->type_def());
+				$slot = $this->error_value($e, $type);
+				if ($type === 'result_int64') {
+					$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+					$has = $this->label('has_value');
+					$this->function->instructions[] = new lowered_branch('ne', $present, 0, $has, $no);
+					$this->function->instructions[] = $has;
+					$value = $this->function->define(scalar_opcode::result_payload, [$slot]);
+				} else $value = $this->function->define(scalar_opcode::error_present, [$slot]);
+				$this->function->instructions[] = new lowered_branch('ne', $value, 0, $yes, $no);
+			});
+			return;
+		}
 		if (self::carrier_name($e->type_def()) !== null) {
 			// Both supported layouts initialize the payload to zero on the absent path.
 			$value = $this->carrier_operand($e);
@@ -48,6 +63,13 @@ trait Lowered_Selection
 					$owner = $e->left->type_def() === type_null::instance() ? $e->right : $e->left;
 					$present = $this->function->define(scalar_opcode::owner_present, [$this->reference($owner)]);
 					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
+					return;
+				}
+				if (self::error_type($e->left->type_def()) === 'exception' && self::error_type($e->right->type_def()) === 'exception' && in_array($predicate, ['eq', 'ne'], true)) {
+					$left = $this->error_slot('exception');
+					$this->function->define(scalar_opcode::error_assign, [$left, $this->error_value($e->left, 'exception')]);
+					$same = $this->function->define(scalar_opcode::error_same, [$left, $this->error_value($e->right, 'exception')]);
+					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
 					return;
 				}
 				if ($e->left->type_def() === type_string::instance() && $e->right->type_def() === type_string::instance()) {
