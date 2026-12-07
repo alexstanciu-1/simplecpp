@@ -3,6 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Source metadata observed together in one filesystem stat call. */
+final class file_stat
+{
+	public readonly int $mtime /** int64 */;
+	public readonly int $size /** uint64 */;
+
+	public function __construct(int $mtime /** int64 */, int $size /** uint64 */)
+	{
+		$this->mtime = $mtime;
+		$this->size = $size;
+	}
+}
+
 /**
  * Incremental frontend only: read/tokenize/parse changed sources, then publish the current symbol index.
  * Example: collect($candidate, $previous) shares unchanged AST roots and never runs preparation or backend work.
@@ -47,8 +60,8 @@ final class Incremental_Frontend
 			{
 				$path = $unit->module->root . '/' . $unit->path;
 				$stat = self::stat($path);
-				$unit->mtime = $stat['mtime'];
-				$unit->size = $stat['size'];
+				$unit->mtime = $stat->mtime;
+				$unit->size = $stat->size;
 				$prior = $old[$path] ?? null;
 				unset($old[$path]);
 				$unit->status = $prior === null ? change_status::added : change_status::changed;
@@ -82,7 +95,7 @@ final class Incremental_Frontend
 			clearstatcache();
 			foreach ($units as $unit) {
 				$stat = self::stat($unit->module->root . '/' . $unit->path);
-				if (($stat['mtime'] !== $unit->mtime) || ($stat['size'] !== $unit->size)) {
+				if (($stat->mtime !== $unit->mtime) || ($stat->size !== $unit->size)) {
 					throw new \RuntimeException('Source changed during frontend collection: ' . $unit->path);
 				}
 			}
@@ -142,13 +155,12 @@ final class Incremental_Frontend
 		}
 	}
 
-	/** @return mixed[] */
-	private static function stat(string $path): array /** array{mtime:int64,size:uint64} */
+	private static function stat(string $path): file_stat
 	{
 		$stat = @stat($path);
 		if ($stat === false) {
 			throw new \RuntimeException('Cannot stat frontend source: ' . $path);
 		}
-		return ['mtime' => $stat['mtime'], 'size' => $stat['size']];
+		return new file_stat($stat['mtime'], $stat['size']);
 	}
 }
