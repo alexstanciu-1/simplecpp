@@ -32,20 +32,9 @@ A synchronous function can end with an ordinary local initialized from an exact-
 
 A readonly reference borrows exact-type stable storage without copying. A default on an admitted reference parameter supplies call-local storage when the argument is omitted. A writable default is fresh for each call. A return may not escape storage created for a default. Explicit arguments retain the ordinary binding rules.
 
-In PHP, synchronous instance and static methods of classes and structs can
-borrow a named vector or hash using `const T &$view`. The caller supplies an
-exact-type local or parameter. The method may read it, take a read-only lexical
-alias, and forward it to another read-only parameter. A write through a separate
-mutable parameter bound to the same slot is visible through the view. Virtual
-overrides and interface implementations must preserve both the canonical collection
-type and the read-only reference mode. Dispatch preserves the caller’s slot.
-[Method and signature-edit tests](../compiler/tests/readonly_collection_methods_native.py).
+In PHP, `const T &$view` borrows an ordinary value slot of exact type `T` for the duration of a synchronous call. The same binding rule applies to small scalars, strings, inline records, handles, and collections. A named local or parameter provides stable storage. The existing whole-field rule below also applies. A literal or a conversion cannot create borrowed storage. Readonly access preserves slot identity across named argument evaluation and forwarding. For example, when a readonly view and a writable parameter both bind the same integer initially holding 3, writing 9 through the writer makes the view read 9. A by-value input still reads its original 3.
 
-The provider contract `readonly_slot` admits a whole collection as a read-only
-input to declarations and callable signatures. The argument binder still checks
-canonical type, stable storage and passing mode. This grant is independent of
-indexed lookup and of copy-elision eligibility. The default vector and hash
-providers publish it. [Provider admission regression](../tools/api_generator/tests/collection_access.py)
+A write through the view, its lexical alias or an inline field is invalid. The view cannot supply a writable parameter, transfer ownership out of the slot, or escape as a writable return. A readonly handle protects its own slot; its pointee retains its ordinary access permissions. Copying a value still requires that its type support the copy. Existing restrictions on async/generator parameters, projections and escaping borrows apply independently. Callable and override signatures preserve the reference mode. Source parameter admission is independent of collection metadata for indexing, mutation and copy elision. [Preparation tests](../compiler/tests/reference_parameters.php) · [Native reference fixture](../compiler/tests/fixtures/lowered_ir/readonly_ordinary.phs)
 
 ### Explicit whole-field borrows
 

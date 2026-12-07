@@ -1,0 +1,12 @@
+function first(int ...$values):int {return $values[0];}
+function run(int ...$values):int {
+    $i=0;
+    $last=0;
+    while ($i<200000) {
+        $i++;
+        $last=first(...$values);
+        if ($i<200000) {continue;}
+    }
+    return $last;
+}
+return run(17,2,3,4,5,6,7,8);

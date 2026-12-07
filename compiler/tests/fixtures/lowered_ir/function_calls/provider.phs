@@ -1,0 +1,14 @@
+function change(int &$writer, int $value = 9): void { $writer = $value; }
+function read_slot(const int &$view): int { return $view; }
+function observe(const int &$view, int &$writer): int {
+    change($writer);
+    return read_slot($view);
+}
+function pick(int $first, int $second = 5): int { return $second; }
+function mark(int &$slot, int $factor): int { $slot = $slot * $factor; return $slot; }
+function size_of(int &...$items): int { return count($items); }
+function replace_first(int ...$items): void { $items[0] = 17; return; }
+function use_pack(int ...$items): int {
+    replace_first(...$items);
+    return $items[0] * size_of(...$items);
+}

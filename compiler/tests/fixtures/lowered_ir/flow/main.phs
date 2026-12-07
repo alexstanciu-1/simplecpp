@@ -1,0 +1,5 @@
+$hits=0;
+$key=cli_argc();
+$walk=walk($key,$hits);
+$choice=choose($key,$hits);
+return $walk+$choice+$hits;

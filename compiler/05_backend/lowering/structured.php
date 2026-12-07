@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Unit-owned contracts are indexed by identity before any function body is lowered. */
+final class structured_unit
+{
+	/** @var array<string,structured_function_symbol|structured_record_symbol|lowered_global> */
+	public array $symbols = [];
+}
+
+/** Layouts required to publish this concrete record, nested definitions first. */
+final readonly class structured_record_symbol
+{
+	/** @param array<string,lowered_layout> $layouts */
+	public function __construct(public lowered_layout $layout, public array $layouts)
+	{
+	}
+
+	public function dump(): string
+	{
+		return "record {$this->layout->name} { " . implode(', ', array_keys($this->layout->fields)) . " }\n";
+	}
+}
+
+/** The symbol's immutable contract is also the contract referenced by direct calls. */
+final class structured_function_symbol
+{
+	public scalar_function $body;
+
+	public function __construct(public readonly scalar_signature $contract)
+	{
+	}
+}
+
+/** Count up by one while the current index is less than the current bound, all in signed i64. */
+final class structured_for
+{
+	/** @var list<object> */
+	public array $body = [];
+	public bool $needs_update_label = false;
+
+	public function __construct(public readonly lowered_label $update, public readonly scalar_place $index,
+		public readonly int|scalar_place $initial, public readonly int|scalar_place $limit)
+	{
+	}
+}
+
+/** Conditional execution of an owned body after the two operands have been evaluated. */
+final readonly class structured_if
+{
+	/** @param object[] $body */
+	public function __construct(public lowered_branch $test, public array $body)
+	{
+	}
+}
+
+/** Continue the selected loop and leave lexical regions in innermost-first order. */
+final readonly class structured_continue
+{
+	/** @param lowered_region[] $leaves */
+	public function __construct(public lowered_label $update, public bool $nearest, public array $leaves)
+	{
+	}
+}
+
+/** Ordered parts of a control construct whose effects require explicit branches. */
+final readonly class structured_region
+{
+	/** @param object[] $steps */
+	public function __construct(public string $role, public array $steps)
+	{
+	}
+}
+
+/** Build typed loop nodes directly from settled clauses and the prepared transfer target. */
+trait Structured_Lowering
+{
+	/** @var array<int,structured_for> */
+	private array $active_loops = [];
+	/** @var list<lowered_region> */
+	private array $regions = [];
+
+	private function header_value(ast_expression $e): int|scalar_place
+	{
+		if ($e->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($e);
+		if ($e instanceof ast_integer_expression) return $e->integer();
+		if ($e::class === ast_name_expression::class) return $this->reference($e);
+		Scalar_Lowering::unsupported($e);
+	}
+
+	/** The bounded prototype admits a declared induction slot, strict upper bound and unit increment. */
+	private function counted_loop(ast_for_statement $s): bool
+	{
+		if (count($s->initializers) !== 1 || count($s->conditions) !== 1 || count($s->updates) !== 1) return false;
+		[$init] = $s->initializers;
+		[$test] = $s->conditions;
+		[$advance] = $s->updates;
+		if ($init::class !== ast_local_declaration::class || $init->type_def() !== type_int64::instance()
+			|| $init->initialization() !== value_conversion::identity || !$test instanceof ast_binary_expression
+			|| $test->operator !== binary_operator::less || !$test->left instanceof ast_name_expression || $test->left->local_binding() !== $init
+			|| $advance::class !== ast_update_statement::class || $advance->operator !== update_operator::increment
+			|| $advance->local_def() !== $init || !$this->simple_header($init->initializer) || !$this->simple_header($test->right)) return false;
+		$this->begin_flow();
+		$this->function->structured_control = true;
+		$initial = $this->header_value($init->initializer);
+		$aliases = $this->aliases;
+		unset($this->aliases[$init->declaration_key()]);
+		$index = $this->locals[spl_object_id($init)] = $this->function->place();
+		$loop = new structured_for($this->label('advance'), $index, $initial, $this->header_value($test->right));
+		$id = spl_object_id($s);
+		$this->active_loops[$id] = $loop;
+		$this->continues[$id] = $loop->update;
+		$loop->body = $this->structured_body($s->body);
+		$this->function->instructions[] = $loop;
+		if (isset($this->breaks[$id])) $this->function->instructions[] = $this->breaks[$id];
+		unset($this->breaks[$id], $this->active_loops[$id], $this->continues[$id]);
+		$this->aliases = $aliases;
+		return true;
+	}
+
+	private function simple_header(ast_expression $e): bool
+	{
+		return $e->type_def() === type_int64::instance() && ($e instanceof ast_integer_expression || ($e::class === ast_name_expression::class && ($e->local_binding() !== null || $e->declaration() instanceof ast_global_declaration)));
+	}
+
+	/** Preserve an ordered control region through emission, including tests with effects. */
+	private function part(string $role, \Closure $lower): void
+	{
+		$this->function->structured_control = true;
+		$parent = $this->function->instructions;
+		$this->function->instructions = [];
+		$lower();
+		$part = new structured_region($role, $this->function->instructions);
+		$this->function->instructions = $parent;
+		$this->function->instructions[] = $part;
+	}
+
+	/** Capture a lexical body independently of its parent's instruction buffer. @return object[] */
+	private function structured_body(ast_block $block): array
+	{
+		$parent = $this->function->instructions;
+		$this->function->instructions = [];
+		$this->scoped(fn() => $this->statements($block->statements));
+		$body = $this->function->instructions;
+		$this->function->instructions = $parent;
+		return $body;
+	}
+
+	/** Prototype condition: one arm comparing two same-type integers. */
+	private function structured_if(ast_if_statement $s): bool
+	{
+		$arm = $s->arms[0];
+		$e = $arm->condition;
+		if (count($s->arms) !== 1 || !$e instanceof ast_binary_expression || ($op = self::predicate($e->operator)) === null
+			|| $e->left->type_def() !== type_int64::instance() || $e->right->type_def() !== type_int64::instance()) return false;
+		$this->begin_flow();
+		$this->function->structured_control = true;
+		$branch = new lowered_branch($op, $this->value($e->left), $this->value($e->right), $this->label('then'), $this->label('join'));
+		$body = $this->structured_body($arm->body);
+		$this->function->instructions[] = new structured_if($branch, $body);
+		return true;
+	}
+
+	/** Resolve the target and publish exactly which lexical regions the transfer leaves. */
+	private function structured_transfer(ast_continue_statement $s): void
+	{
+		$id = spl_object_id($s->target);
+		$loop = $this->active_loops[$id] ?? Scalar_Lowering::unsupported($s);
+		$nearest = $id === array_key_last($this->continues);
+		if (!$nearest) $loop->needs_update_label = true;
+		$leaves = array_reverse(array_slice($this->regions, $loop->update->depth));
+		$this->function->instructions[] = new structured_continue($loop->update, $nearest, $leaves);
+	}
+}

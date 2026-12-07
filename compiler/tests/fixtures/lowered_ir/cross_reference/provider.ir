@@ -1,0 +1,3 @@
+symbol func:select_slot
+select_slot(ref.i64 p0)
+  return.ref.i64 p0

@@ -1,0 +1,18 @@
+namespace Billing {
+    const int RATE = 2;
+    enum Status: int { case Draft = 3; case Issued = 5; }
+    data struct Line {
+        private int $hidden = 1;
+        public int $units = 7;
+        public Status $status = Status::Draft;
+    }
+    data struct Invoice {
+        public Line $line;
+        public int $factor = 2;
+        public static int $serial = 4;
+        public static function serial(): int { return self::$serial; }
+        public const int SCALE = 2;
+    }
+    global $seed int = 3;
+    function seed(): int { return $seed; }
+}

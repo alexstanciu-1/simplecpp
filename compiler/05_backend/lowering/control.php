@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/selection.php';
+
+/** Resolve structured statements into lexical regions and concrete CFG successors. */
+trait Lowered_Control
+{
+	use Lowered_Selection;
+
+	private bool $has_flow = false;
+	private int $next_block = 0;
+	private int $depth = 0;
+	/** @var array<int,bool> Immutable scalar bindings that may first be borrowed on one successor. */
+	private array $unplaced = [];
+	/** @var array<int,lowered_label> Prepared statement identity to exit destination. */
+	private array $breaks = [];
+	/** @var array<int,lowered_label> Prepared loop identity to advance destination. */
+	private array $continues = [];
+
+	/** Allocate stable storage before paths diverge. Every path sees the same initialized place. */
+	private function begin_flow(): void
+	{
+		if ($this->has_flow) return;
+		$this->has_flow = true;
+		foreach ($this->unplaced as $id => $_) {
+			$value = $this->locals[$id];
+			if ($value instanceof scalar_place) continue;
+			$place = $this->function->place();
+			$this->function->store($place, $value);
+			$this->locals[$id] = $place;
+		}
+		$this->unplaced = [];
+	}
+
+	private function label(string $role): lowered_label
+	{
+		return new lowered_label($role . $this->next_block++, $this->depth);
+	}
+
+	private function jump(lowered_label $target): void
+	{
+		$this->function->instructions[] = new lowered_jump($target);
+	}
+
+	/** Returning from a nested region exits the function directly. */
+	private function scoped(\Closure $body): void
+	{
+		$aliases = $this->aliases;
+		$outer = $this->function->region;
+		$region = $this->function->region = new lowered_region();
+		$this->function->instructions[] = $region;
+		$this->regions[] = $region;
+		++$this->depth;
+		$body();
+		if (isset($this->function->return_kind)) {
+			$this->function->instructions[] = new lowered_exit($this->function->return_kind, $this->function->return_value ?? 0);
+			unset($this->function->return_kind, $this->function->return_value);
+		}
+		--$this->depth;
+		array_pop($this->regions);
+		$this->function->instructions[] = lowered_scope::leave;
+		$this->function->region = $outer;
+		$this->aliases = $aliases;
+	}
+
+	/** Dispatch control statements independently of scalar storage and calls. */
+	private function control_statement(ast_statement $s): bool
+	{
+		if ($s instanceof ast_for_statement && $this->counted_loop($s)) return true;
+		if ($s instanceof ast_if_statement && $this->structured_if($s)) return true;
+		if ($s instanceof ast_continue_statement && isset($this->active_loops[spl_object_id($s->target)])) $this->structured_transfer($s);
+		elseif ($s instanceof ast_loop_transfer) {
+			$id = spl_object_id($s->target);
+			if ($s instanceof ast_break_statement && isset($this->active_loops[$id])) {
+				$this->breaks[$id] ??= new lowered_label('done' . $this->next_block++, $this->active_loops[$id]->update->depth);
+			}
+			$this->jump($s instanceof ast_break_statement ? $this->breaks[$id] : $this->continues[$id]);
+		} elseif ($s instanceof ast_branch_statement || $s instanceof ast_loop_statement || $s instanceof ast_block_statement) {
+			$this->begin_flow();
+			$this->scoped(function () use ($s) {
+				if ($s instanceof ast_block_statement) $this->statements($s->body->statements);
+				elseif ($s instanceof ast_if_statement) $this->part('if_chain', fn() => $this->if_chain($s));
+				elseif ($s instanceof ast_switch_statement) $this->part('switch', fn() => $this->switch_body($s));
+				elseif ($s instanceof ast_loop_statement) $this->part(match (true) {
+					$s instanceof ast_do_while_statement => 'do_while',
+					$s instanceof ast_for_statement => 'for',
+					$s instanceof ast_while_else_statement => 'while_else',
+					default => 'while',
+				}, fn() => $this->loop($s));
+				else Scalar_Lowering::unsupported($s);
+			});
+		} elseif ($s::class === ast_update_statement::class) {
+			$id = spl_object_id($s->local_def());
+			if ($s->local_def()->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($s);
+			$place = $this->aliases[$s->name] ?? $this->locals[$id];
+			$value = $place instanceof scalar_place ? $this->function->load($place) : $place;
+			$result = $this->function->define($s->operator === update_operator::increment ? scalar_opcode::add : scalar_opcode::subtract, [$value, 1]);
+			if ($place instanceof scalar_place) $this->function->store($place, $result);
+			else $this->locals[$id] = $result;
+		} else return false;
+		return true;
+	}
+
+	/** Only an unselected condition continues to the next arm. */
+	private function if_chain(ast_if_statement $s): void
+	{
+		$end = $this->label('join');
+		foreach ($s->arms as $arm) {
+			$next = $this->label('else');
+			if ($arm->condition !== null) {
+				$yes = $this->label('then');
+				$this->condition($arm->condition, $yes, $next);
+				$this->function->instructions[] = $yes;
+			}
+			$this->scoped(fn() => $this->statements($arm->body->statements));
+			$this->jump($end);
+			if ($arm->condition !== null) $this->function->instructions[] = $next;
+		}
+		$this->function->instructions[] = $end;
+	}
+
+	/** Continue reaches the for update or do-while test. Break skips exhaustion and updates. */
+	private function loop(ast_loop_statement $s): void
+	{
+		$id = spl_object_id($s);
+		$end = $this->breaks[$id] = $this->label('done');
+		$test = $this->label('test');
+		$body = $this->label('body');
+		$next = $this->continues[$id] = $s instanceof ast_for_statement ? $this->label('update') : $test;
+		$exhaust = $s instanceof ast_while_else_statement ? $this->label('exhaust') : $end;
+		if ($s instanceof ast_for_statement) $this->part('init', fn() => $this->statements($s->initializers));
+		if ($s instanceof ast_do_while_statement) $this->jump($body);
+		$this->function->instructions[] = $test;
+		$conditions = $s instanceof ast_for_statement ? $s->conditions : [$s->condition];
+		if (!$conditions) $this->jump($body);
+		else $this->part('test', fn() => $this->scoped(function () use ($conditions, $body, $exhaust) {
+			$last = array_key_last($conditions);
+			foreach ($conditions as $i => $condition) {
+				if ($i === $last) $this->condition($condition, $body, $exhaust);
+				elseif ($condition instanceof ast_call_expression && $condition->type_def() === type_void::instance()) $this->call($condition);
+				else $this->value($condition);
+			}
+		}));
+		$this->function->instructions[] = $body;
+		$this->part('body', fn() => $this->scoped(fn() => $this->statements($s->body->statements)));
+		if ($s instanceof ast_for_statement) {
+			$this->function->instructions[] = $next;
+			$this->part('update', fn() => $this->scoped(fn() => $this->statements($s->updates)));
+		}
+		$this->jump($test);
+		unset($this->breaks[$id], $this->continues[$id]);
+		if ($s instanceof ast_while_else_statement) {
+			$this->function->instructions[] = $exhaust;
+			$this->scoped(fn() => $this->statements($s->otherwise->statements));
+		}
+		$this->function->instructions[] = $end;
+	}
+
+	/** Dispatch once, then preserve lexical clause order for fallthrough. */
+	private function switch_body(ast_switch_statement $s): void
+	{
+		$id = spl_object_id($s);
+		$end = $this->breaks[$id] = $this->label('switch_end');
+		$subject = $this->value($s->subject);
+		$default = $end;
+		$labels = [];
+		foreach ($s->arms as $i => $arm) {
+			$labels[$i] = $this->label('case');
+			if ($arm->condition === null) $default = $labels[$i];
+			else {
+				$next = $this->label('check');
+				$this->function->instructions[] = new lowered_branch('eq', $subject, $this->value($arm->condition), $labels[$i], $next);
+				$this->function->instructions[] = $next;
+			}
+		}
+		$this->jump($default);
+		foreach ($s->arms as $i => $arm) {
+			$this->function->instructions[] = $labels[$i];
+			$this->scoped(fn() => $this->statements($arm->body->statements));
+		}
+		unset($this->breaks[$id]);
+		$this->function->instructions[] = $end;
+	}
+}

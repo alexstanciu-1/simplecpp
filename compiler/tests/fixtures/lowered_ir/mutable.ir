@@ -1,0 +1,16 @@
+symbol func:main
+@entry()
+  v0 = argument_count.i64()
+  v1 = call.i64 weigh(v0)
+  return.checked_exit v1
+symbol func:weigh
+weigh(i64 p0)
+  s0 = slot.i64
+  store.i64 s0, p0
+  v0 = load.i64 s0
+  v1 = load.i64 s0
+  v2 = mul.i64(v1, 3)
+  store.i64 s0, v2
+  v3 = load.i64 s0
+  v4 = mul.i64(v0, v3)
+  return.i64 v4

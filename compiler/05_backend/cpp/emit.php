@@ -4629,7 +4629,11 @@ CPP;
 					: $this->name($argument->local_def());
 				if ($reordered) {
 					$field = 'slot_' . $site->named->slots[$index];
-					$fields[] = ($type instanceof callback_type_definition ? $type->cpp_declarator($field) : $parameter->mode->qualify($this->member_type($type)) . ' ' . $field) . ';';
+					if ($type instanceof fixed_array_type && $parameter->mode === passing_mode::readonly_reference) {
+						$fields[] = 'const ' . $type->declarator('(&' . $field . ')') . ';';
+					} else {
+						$fields[] = ($type instanceof callback_type_definition ? $type->cpp_declarator($field) : $parameter->mode->qualify($this->member_type($type)) . ' ' . $field) . ';';
+					}
 				}
 				$arguments[] = $value;
 			}
@@ -4782,6 +4786,11 @@ CPP;
 			}
 			if ($parameter->mode === passing_mode::readonly_reference) $native = 'const ' . $native;
 			$name = $this->name($parameter);
+			if ($type instanceof fixed_array_type && $parameter->mode === passing_mode::readonly_reference) {
+				$parameters[] = ($prototype ? '' : '[[maybe_unused]] ') . 'const ' . $type->declarator('(&' . $name . ')');
+				foreach ($type->cpp_headers() as $header) $headers[$header] = true;
+				continue;
+			}
 			$parameters[] = ($prototype ? '' : '[[maybe_unused]] ') . ($type instanceof callback_type_definition
 				? $type->cpp_declarator(($borrowed_inputs ? '&' : '') . $name) : $native . ' ' . ($borrowed_inputs || $parameter->mode !== passing_mode::value ? '&' : '') . $name);
 			foreach ($type->cpp_headers() as $header) {

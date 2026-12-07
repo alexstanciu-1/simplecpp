@@ -1,0 +1,31 @@
+struct Outer { public function __destruct() { echo "O"; } }
+struct Inner { public function __destruct() { echo "I"; } }
+struct Last { public function __destruct() { echo "L"; } }
+
+struct Callee { public function __destruct() { echo "C"; } }
+function fail_inside(): void {
+    {
+        $callee Callee;
+        throw new Exception("callee failure");
+    }
+}
+function exercise(int $fail): int {
+    for ($i=0; $i<2; $i++) {
+        $outer Outer;
+        for ($j=0; $j<2; $j++) {
+            $inner Inner;
+            if ($fail===2) { throw new Exception("before last"); }
+            $last Last;
+            if ($fail===3) { fail_inside(); }
+            if ($fail===5) { echo "A\0B"; return 74; }
+            if ($fail===4) { return 73; }
+            if ($j===1) {
+                if ($i===$fail) { throw new Exception("inner failure"); }
+                continue 2;
+            }
+        }
+        return 99;
+    }
+    return 17;
+}
+return exercise(cli_argc()-2);

@@ -1,0 +1,21 @@
+symbol func:main
+@entry()
+  s0 = slot.i64
+  v0 = argument_count.i64()
+  store.i64 s0, v0
+  v1 = call.i64 mark(&s0, 2)
+  v2 = call.i64 mark(&s0, 3)
+  v3 = call.i64 pick(v2, v1)
+  v4 = call.i64 observe(&s0, &s0)
+  v5 = pack.i64()
+  v6 = call.i64 size_of(v5)
+  v7 = pack.i64(3)
+  v8 = call.i64 size_of(v7)
+  v9 = pack.i64(v8, v6)
+  v10 = mul.i64(v3, v4)
+  v11 = copy.pack.i64(v9)
+  v12 = call.i64 use_pack(v11)
+  v13 = mul.i64(v10, v12)
+  v14 = call.i64 pick(1, 5)
+  v15 = mul.i64(v13, v14)
+  return.checked_exit v15

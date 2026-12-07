@@ -1,0 +1,5 @@
+function total(int $quantity, int $unitPrice): int {
+    $amount int = $quantity * $unitPrice;
+    return $amount;
+}
+return total(cli_argc(), 7);

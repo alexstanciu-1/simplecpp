@@ -532,9 +532,7 @@ Preparation invalidates known local values after reference calls. Reference para
 reads are conservatively unknown even after assignment, since another reference parameter may alias them. Earlier value snapshots remain valid. No callee-body analysis,
 exclusive borrowing claim or general alias graph is required by this bounded slice.
 
-Passing mode participates in signature-change invalidation. Read-only references,
-reference parameter defaults, reference returns, local aliases, interior references,
-reference variadics and escaping borrowed captures remain deferred. Value-parameter defaults continue
+Passing mode participates in signature-change invalidation. The [native reference contract](native_reference_safety.md) specifies readonly inputs, stable places, lexical aliases and reference-return origins. Value-parameter defaults continue
 to work after required reference parameters. Global assignment syntax remains deferred.
 
 ### Braced conditional bodies

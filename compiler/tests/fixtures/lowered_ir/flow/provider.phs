@@ -1,0 +1,27 @@
+function step(int &$hits): int { $hits=$hits+1; return $hits; }
+function walk(int $limit, int &$hits): int {
+    $sum=0;
+    for ($i=0; $i<$limit; $i++) {
+        if ($i===1 || ($i===3 && step($hits)>0)) {continue;}
+        if ($i>5) {break;}
+        {$weight=$i+1; $sum=$sum+$weight;}
+    }
+    $j=0;
+    do {
+        $j++;
+        if ($j===1) {continue;}
+        $sum=$sum+2;
+    } while ($j<2);
+    while ($limit>7) {return 77;}
+    return $sum;
+}
+function choose(int $key, int &$hits): int {
+    $sum=0;
+    switch ($key) {
+        case 1: $sum=3;
+        case 2: $sum=$sum+4; break;
+        default: $sum=9;
+    }
+    $bonus=match ($key) {1,2=>step($hits),default=>4};
+    return $key<4 ? $sum+$bonus : $sum;
+}

@@ -1,0 +1,40 @@
+symbol func:change
+change(ref.i64 p0, i64 p1)
+  store.i64 p0, p1
+  return.void
+symbol func:read_slot
+read_slot(view.i64 p0)
+  v0 = load.i64 p0
+  return.i64 v0
+symbol func:observe
+observe(view.i64 p0, ref.i64 p1)
+  call.void change(&p1, 9)
+  v0 = call.i64 read_slot(&p0)
+  return.i64 v0
+symbol func:pick
+pick(i64 p0, i64 p1)
+  return.i64 p1
+symbol func:mark
+mark(ref.i64 p0, i64 p1)
+  v0 = load.i64 p0
+  v1 = mul.i64(v0, p1)
+  store.i64 p0, v1
+  v2 = load.i64 p0
+  return.i64 v2
+symbol func:size_of
+size_of(pack.i64 p0)
+  v0 = count.pack.i64(p0)
+  return.i64 v0
+symbol func:replace_first
+replace_first(pack.i64 p0)
+  set.pack.i64(p0, 0, 17)
+  return.void
+symbol func:use_pack
+use_pack(pack.i64 p0)
+  v0 = copy.pack.i64(p0)
+  call.void replace_first(v0)
+  v1 = at.pack.i64(p0, 0)
+  v2 = copy.pack.i64(p0)
+  v3 = call.i64 size_of(v2)
+  v4 = mul.i64(v1, v3)
+  return.i64 v4

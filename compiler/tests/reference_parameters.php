@@ -105,11 +105,24 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		[$defs . $decl('x', 'int', '8') . 'change(change(' . $var('x') . ')); return 8;', 'stable variable storage'],
 		[$defs . $decl('x', 'byte', '8') . 'change(' . $var('x') . '); return 8;', 'exact storage type'],
 		[$fn('bad', [$p('x', 'int', true) . '=8'], 'void', '') . 'return 8;', 'Reference parameter defaults'],
-		[$fn('bad', [$p('x', 'const int', true)], 'void', '') . 'return 8;', $flavor === flavor::php ? 'Const references require a borrowable collection or text builder' : 'Expected'],
 	] as [$invalid, $message]) {
 		rejects(fn() => $prepare($invalid), $message);
 	}
+	if ($flavor !== flavor::php) {
+		rejects(fn() => $prepare($fn('bad', [$p('x', 'const int', true)], 'void', '') . 'return 8;'), 'Expected');
+	}
 	if ($flavor === flavor::php) {
+		$prepare('function bind(const int &$v):int {return $v;} $v=8; return bind($v);');
+		$proof = file_get_contents(__DIR__ . '/fixtures/lowered_ir/readonly_ordinary.phs');
+		$fixtures['readonly_ordinary'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($proof)), 'stdout_hex' => ''];
+		foreach ([
+			['return $v->n;', '$v->n=4;return $v->n;'],
+			['$v->n=9;', '$v=new Item();'],
+			['$writer="wxyz";', '$a =& $v;$a="wrong";'],
+			['return (int)$v[1];', '$v[1]=0;return 0;'],
+		] as [$valid, $write]) rejects(fn() => $prepare(str_replace($valid, $write, $proof)), 'Cannot write through read-only reference');
+		rejects(fn() => $prepare('function mut(int &$v):void{} function bad(const int &$v):void{mut($v);} return 8;'), 'Cannot write through read-only reference');
+		rejects(fn() => $prepare('function read(const int &$v):int{return $v;} return read(3);'), 'stable variable storage');
 		$size = 'public static function size(const vector<int> &$v):int {return count($v);}';
 		$call = '$v vector<int> = [1];return Reader::size($v);';
 		$prepare('struct Reader {' . $size . '}' . $call);

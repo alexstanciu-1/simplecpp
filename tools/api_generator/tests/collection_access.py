@@ -52,9 +52,10 @@ def prove(work):
             $writer="12345678"; return strlen($view);
         }
         function first(const vector<int> &$v):int {return $v[0];}
+        function hash_size(const hash<int,int> &$view):int {return count($view);}
         $v vector<int>=[7]; if(first($v)!==7){return 1;}
         $fixed fixed_array<byte,1>=[1]; $h hash<int,int>=[];
-        if(!is_array($fixed) || is_int($fixed) || !is_array($h)){return 2;}
+        if(hash_size($h)!==0 || !is_array($fixed) || is_int($fixed) || !is_array($h)){return 2;}
         $map hash<int,string>=["key"=>4]; $row mixed=["key"=>4];
         if ($map["key"]!==4 || (int)$row["key"]!==4) {return 3;}
         $map["key"]=7;
@@ -70,8 +71,6 @@ def prove(work):
     for provider in ('hash<int,string>', 'mixed'):
         emit('php', f"""$row {provider}=[]; echo "{{$row['key']}}"; return 8;""",
              'Keyed interpolation requires a hash or mixed row')
-    emit('php', 'function f(const hash<int,int> &$h):int{return count($h);} return 8;',
-         'Const references require a borrowable collection')
     emit('php', 'function f(const string &$s):int{$s="changed";return 8;} return 8;',
          'Cannot write through read-only reference')
     emit('php', '$v vector<int>=[]; return is_array($v) ? 1 : 0;', 'requires a type with a PHP kind')

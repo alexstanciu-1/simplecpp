@@ -1,0 +1,14 @@
+symbol func:main
+@entry()
+  s0 = slot.i64
+  v0 = argument_count.i64()
+  store.i64 s0, v0
+  v1 = call.i64 triple(&s0)
+  v2 = load.i64 s0
+  return.checked_exit v2
+symbol func:triple
+triple(ref.i64 p0)
+  v0 = load.i64 p0
+  v1 = mul.i64(v0, 3)
+  store.i64 p0, v1
+  return.i64 7

@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/lowering/scalars.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/unit.php';
+require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
+
+$sources = [];
+foreach (['main.phs' => 'function leaf():int{return 2;} return provider(2);', 'lib.phs' => 'function provider(int $n):int{return $n+leaf();}'] as $name => $text) {
+	$sources[$name] = new source_file($name, $text, flavor::php);
+}
+$prepared = (new Program_Frontend())->prepare_sources('main.phs', $sources, new entry_target(31));
+$publication = new Lowering_Publication($prepared);
+$provider = $publication->units['lib.phs']->symbols['func:provider'];
+$caller = $publication->body('main.phs', 'func:main');
+if (isset($provider->body) || $caller->signatures['provider'] !== $provider->contract) throw new \RuntimeException('Expected signature-only use');
+$units = $publication->finish();
+if ($provider->body->signatures['leaf'] !== $units['main.phs']->symbols['func:leaf']->contract) throw new \RuntimeException('Reverse import lost');
+$prepared->files['lib.phs']->begin_preparation();
+try {
+	$publication->body('main.phs', 'func:main');
+	throw new \RuntimeException('Stale generation accepted');
+} catch (\LogicException) {
+}
+unset($publication, $prepared);
+foreach ([new Scalar_Cpp(true), new Scalar_Llvm(true)] as $emitter) {
+	$emitter->function($caller);
+	$output = $emitter->finish();
+	if (!str_contains($output, 'fn_provider')) throw new \RuntimeException('Missing imported call after detachment');
+}
+
+$sources['lib.phs'] = new source_file('lib.phs', 'function provider(int $n):int{return 7;}', flavor::php);
+$next = new Lowering_Publication((new Program_Frontend())->prepare_sources('main.phs', $sources, new entry_target(31)));
+$updated = $next->finish();
+if ($updated['lib.phs']->symbols['func:provider']->contract === $provider->contract
+	|| isset($updated['lib.phs']->symbols['func:provider']->body->signatures['leaf'])) throw new \RuntimeException('Stale dependency after edit');
+unset($sources['lib.phs']);
+try {
+	(new Program_Frontend())->prepare_sources('main.phs', $sources, new entry_target(31));
+	throw new \RuntimeException('Deleted provider resolved');
+} catch (diagnostic) {
+}

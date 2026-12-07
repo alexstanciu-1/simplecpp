@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Render individual function definitions and their operands. */
+trait Scalar_Cpp_Function
+{
+	/** Emit the prepared operations and terminator for one function. */
+	private function definition(scalar_function $fn): string
+	{
+		$signature = self::signature($fn->signature);
+		$text = "$signature {\n";
+		foreach ($fn->places as $place) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
+		return $text . $this->steps($fn->instructions) . self::exit_code($fn->return_kind, $fn->return_value ?? 0) . "}\n";
+	}
+
+	/** @param object[] $steps Render structured loops and ordinary scalar operations in order. */
+	private function steps(array $steps, bool $enclosing_braces = false): string
+	{
+		$text = '';
+		foreach ($steps as $position => $step) {
+			if ($enclosing_braces && ($position === 0 || $position === array_key_last($steps))) continue;
+			// Native lexical lifetimes implement the lowered exit actions.
+			if ($step instanceof lowered_cleanup_edge) $step = $step->step;
+			if ($step instanceof lowered_cleanup_local) {
+				$text .= "    {$step->destructor->record} $step->name{};\n";
+				continue;
+			}
+			if ($step instanceof lowered_output) {
+				$this->uses_output = true;
+				$text .= '    scpp::echo_bytes(' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . ");\n";
+				continue;
+			}
+			if ($step instanceof lowered_throw) {
+				$this->throws = true;
+				$text .= '    scpp::throw_exception(scpp::make_exception(scpp::string{' . self::literal($step->message) . ', ' . strlen($step->message)
+					. "}, $step->line, " . self::literal($step->file) . "));\n";
+				continue;
+			}
+			if ($step instanceof structured_region) {
+				$text .= $this->steps($step->steps);
+				continue;
+			}
+			if ($step instanceof structured_if) {
+				$b = $step->test;
+				$text .= '    if (' . self::comparison($b) . ") {\n";
+				$text .= preg_replace('/^(.+)/m', '    $1', $this->steps($step->body, true)) . "    }\n";
+				continue;
+			}
+			if ($step instanceof structured_for) {
+				$i = $step->index->name;
+				$text .= "    for ($i = " . self::operand($step->initial) . "; $i < " . self::operand($step->limit) . "; ++$i) {\n";
+				$indent = $step->needs_update_label ? '        ' : '    ';
+				if ($step->needs_update_label) $text .= "        {\n";
+				$text .= preg_replace('/^(.+)/m', $indent . '$1', $this->steps($step->body, true));
+				if ($step->needs_update_label) $text .= "        }\n    {$step->update->name}: ;\n";
+				$text .= "    }\n";
+				continue;
+			}
+			if ($step instanceof structured_continue) {
+				$text .= $step->nearest ? "    continue;\n" : "    goto {$step->update->name};\n";
+				continue;
+			}
+			if ($step instanceof lowered_scope || $step instanceof lowered_region) {
+				$text .= $step instanceof lowered_region ? "    {\n" : "    }\n";
+				continue;
+			}
+			if ($step instanceof lowered_label) {
+				$text .= "$step->name: ;\n";
+				continue;
+			}
+			if ($step instanceof lowered_jump) {
+				$text .= "    goto {$step->target->name};\n";
+				continue;
+			}
+			if ($step instanceof lowered_branch) {
+				$text .= '    if (' . self::comparison($step)
+					. ") goto {$step->yes->name}; else goto {$step->no->name};\n";
+				continue;
+			}
+			if ($step instanceof lowered_exit) {
+				$text .= self::exit_code($step->kind, $step->value);
+				continue;
+			}
+			if ($step instanceof lowered_projection) {
+				$text .= "    auto& {$step->result->name} = {$step->base->name}.f_$step->field;\n";
+				continue;
+			}
+			if ($step instanceof scalar_store) {
+				$text .= "    {$step->place->name} = " . self::operand($step->value) . ";\n";
+				continue;
+			}
+			if ($step instanceof scalar_load) {
+				$text .= '    const ' . ($step->place->type === 'i64' ? 'int64_t' : $step->place->type) . " $step->result = {$step->place->name};\n";
+				continue;
+			}
+			$args = array_map(self::operand(...), $step->arguments);
+			if (in_array($step->op, [scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
+				$this->uses_pack = true;
+				$text .= self::pack_instruction($step, $args);
+				continue;
+			}
+			$rhs = match ($step->op) {
+				scalar_opcode::add => implode(' + ', $args),
+				scalar_opcode::subtract => implode(' - ', $args),
+				scalar_opcode::multiply => implode(' * ', $args),
+				scalar_opcode::call => 'fn_' . $step->callee->name . '(' . implode(', ', $args) . ')',
+				scalar_opcode::argument_count => 'scpp::cli::argument_count()',
+			};
+			if ($step->op === scalar_opcode::argument_count) $this->uses_arguments = true;
+			$result = $step->callee?->output ?? 'i64';
+			$type = $result === 'i64' ? 'int64_t' : $result;
+			$type = $step->callee?->return_origin !== null ? $type . '&' : 'const ' . $type;
+			$text .= $step->result === '' ? "    $rhs;\n" : "    $type $step->result = $rhs;\n";
+		}
+		return $text;
+	}
+
+	/** STATIC METHODS */
+	private static function comparison(lowered_branch $step): string
+	{
+		$op = ['eq' => '==', 'ne' => '!=', 'slt' => '<', 'sle' => '<=', 'sgt' => '>', 'sge' => '>='][$step->predicate];
+		return self::operand($step->left) . " $op " . self::operand($step->right);
+	}
+
+	private static function exit_code(scalar_return $kind, int|string|scalar_place $value): string
+	{
+		if ($kind === scalar_return::unreachable) return "    __builtin_unreachable();\n";
+		if ($kind === scalar_return::absent) return "    return;\n";
+		$result = self::operand($value);
+		if ($kind === scalar_return::checked) $result = "scpp::entry_exit_checked($result)";
+		return "    return $result;\n";
+	}
+
+	private static function signature(scalar_signature $signature): string
+	{
+		$name = $signature->name === '@entry' ? 'int entry'
+			: ($signature->void ? 'void' : (($signature->output === 'i64' ? 'int64_t' : $signature->output) . ($signature->return_origin !== null ? '&' : ''))) . ' fn_' . $signature->name;
+		return $name . '(' . implode(', ', $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...))) . ')';
+	}
+
+	private static function record_parameter(string $kind, string $type): string
+	{
+		return match ($kind) {
+			'value' => "$type ",
+			'view' => "const $type& ",
+			'place' => "$type& ",
+		};
+	}
+
+	private static function operand(int|string|scalar_place $value): string
+	{
+		if ($value instanceof scalar_place) return $value->name;
+		if (is_string($value)) return $value;
+		return $value === PHP_INT_MIN ? 'INT64_MIN' : "INT64_C($value)";
+	}
+}

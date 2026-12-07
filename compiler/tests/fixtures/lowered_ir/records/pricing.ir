@@ -1,0 +1,14 @@
+symbol func:Pricing\seed
+Q_7_Pricing_ns_4_seed()
+  return.i64 1
+symbol func:Pricing\revise
+Q_7_Pricing_ns_6_revise(value.r_Q_7_Billing_ns_7_Invoice p0)
+  layout r_Q_7_Billing_ns_4_Line { hidden:i64, units:i64, status:i64 }
+  layout r_Q_7_Billing_ns_7_Invoice { line:r_Q_7_Billing_ns_4_Line, factor:i64 }
+  s0 = slot.r_Q_7_Billing_ns_7_Invoice
+  store.r_Q_7_Billing_ns_7_Invoice s0, p0
+  v0 = field s0.factor
+  v1 = call.i64 Q_7_Pricing_ns_4_seed()
+  store.i64 v0, v1
+  v2 = load.r_Q_7_Billing_ns_7_Invoice s0
+  return.r_Q_7_Billing_ns_7_Invoice v2

@@ -1,0 +1,14 @@
+symbol func:main
+@entry()
+  s0 = slot.i64
+  v0 = argument_count.i64()
+  store.i64 s0, v0
+  v1 = call.ref.i64 select_slot(&s0)
+  v2 = load.i64 v1
+  v3 = mul.i64(v2, 3)
+  store.i64 v1, v3
+  v4 = load.i64 s0
+  return.checked_exit v4
+symbol func:select_slot
+select_slot(ref.i64 p0)
+  return.ref.i64 p0

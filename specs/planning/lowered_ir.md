@@ -47,6 +47,38 @@ Advance publishes one live item on success with a value. End leaves the output u
 
 Build, validate, dump and emit one function at a time. Use linear walks, compact instruction lists, canonical type and symbol references, and slots for addressable values. Record direct uses while lowering, distinguishing signature, layout, embedded constant and incorporated body. Emission can add target-specific dependencies. Iterating handles alone need not embed the payload layout. Defer incremental scheduling, parallel lowering and optimization. First gate is readable dumps and matching observable behavior on both targets, including cleanup on failure.
 
+## Implementation order and progress
+
+The opt-in driver now uses published symbol contracts and structured bodies for Categories 1–4. The [migration tracker and measurements](structured_lowered_ir.md#migration-backlog-on-devllvm) record the five verified steps and the first Category 5 case.
+
+Track the new IR and its two emitters. A checked slice has an inspectable dump and a runnable comparison with current C++ on success and applicable failure paths. Add its fixture beside the checkmark. The archived backends supply reference cases. Features listed below follow their existing source contracts and admitted syntax flavors. Discuss any parser or semantic-preparation change before implementation.
+
+| Order | Category | Verified slice | Remaining work and next observable check |
+|---|---|---|---|
+| 1 | Scalar values and expressions | ✓ i64 literals, initialized locals, multiplication and entry exit conversion. ✓ Mutable i64 slots, plain assignment, and snapshots across writes to locals and by-value parameters. [Mutable fixture](../../compiler/tests/fixtures/lowered_ir/mutable.phs) | Other integer widths, bool, float, conversions, unary and binary operators, comparisons, compound updates and checked arithmetic. Exercise values at the conversion boundaries. |
+| 2 | Functions and places | ✓ Single-file positional i64 calls and value returns, including runtime argument count. ✓ Writable i64 parameters bound to named locals and parameters, including forwarding and aliasing. [Reference fixture](../../compiler/tests/fixtures/lowered_ir/reference.phs) ✓ Writable i64 results, forwarded returns and writes through the returned slot. [Reference-return fixture](../../compiler/tests/fixtures/lowered_ir/reference_return.phs) ✓ Direct cross-file i64 reference call and definition, independently compiled and linked. [Two-unit fixture](../../compiler/tests/fixtures/lowered_ir/cross_reference/) ✓ Direct i64 calls with void, readonly views, named/default arguments and mutable or readonly integer packs, including unpacked forwarding. [Category 2 fixture](../../compiler/tests/fixtures/lowered_ir/function_calls/) | Direct-call slice complete for i64. Extend operand types as categories 1, 3 and 5 land. |
+| 3 | Declarations, storage and records | ✓ Integer constants, global and static i64 storage, integer-backed enum cases, static scalar calls, flat and nested value records, symbolic field places, defaults and keyed initialization. Cross-file record pass/return by value, independent copies, qualified identities and layout dependencies. [Three-unit fixture](../../compiler/tests/fixtures/lowered_ir/records/) | Extend storage and enum backing/value operations as other scalar widths and strings arrive (categories 1 and 5). Authored constructors and inheritance belong to category 7. |
+| 4 | Control flow and lexical scopes | ✓ Signed integer branches, lexical locals, if/else-if/else, lazy booleans, ternary, match and switch fallthrough, while/do/for, Python while-else, resolved break/continue including numbered transfers, and early return. [Cross-file fixture and IR](../../compiler/tests/fixtures/lowered_ir/flow/) · [Skipped effects and exceptions](../../compiler/tests/fixtures/lowered_ir/flow_guard.phs) | Extend condition and selection types as their scalar, string and carrier representations land. Owned cleanups on exceptional edges belong with their first owning operations. Typed foreach is in category 8. |
+| 5 | Strings, ownership and cleanup | Started. Binary literal output, fieldless observable destructors, ordered normal and exception exits. [Seven-input fixture](../../compiler/tests/fixtures/lowered_ir/structured/cleanup.phs) | Binary strings, interpolation and output; initialized lifetimes, copies, moves, replacement and reverse destruction; shared/unique/weak and lock. Verify embedded NUL, aliasing and cleanup of a partially constructed value. |
+| 6 | First suspension checks | Open | Use scalar yields with an owned capture and local, then a direct await with a selected receiver. Run the lifecycle cases below as soon as their prerequisites are available. |
+| 7 | Methods, polymorphism and callables | Open | Direct and static calls, constructors, inheritance, virtual/interface calls and casts, prepared trait/union/intersection uses, function values and closure captures. Verify receiver selection across a later argument that replaces its owner. |
+| 8 | Concrete collections and traversal | Open | Fixed arrays and packed storage, vector/hash including records and nested values, literals, checked indexing, write-back, by-value and writable foreach. Verify single evaluation and cleanup on break and failure. Extend yield and await to live cursors. |
+| 9 | Conditional values and boxed storage | Open | Nullable and false-sentinel results, presence/unwrap/coalesce, mixed and dynamic values, boxing, conversion and dynamic access. Distinguish absence, false and zero across calls. |
+| 10 | Errors and exception handling | Open | Error values and take, throw, typed catch, lexical rethrow, finally and nested pending exits. Verify saved return values and destructor order when a finalizer throws. |
+| 11 | Full suspension and runtime integration | Open | Suspending handlers/finalizers, keyed yield, receiver and reference lifetimes across await, blocking entry bridge. Then cover published runtime bindings, module calls, generated selectors and native parallel operations. Track coverage by operation family. |
+
+Use focused WSL checks as each slice lands. Repeat the prepared-to-output benchmark with a representative batch for the new family, splitting lowering and emission and recording peak PHP memory. Broader application, incremental-rebuild and sustained performance comparisons follow on dev002.
+
+## Async, await and yield
+
+Lower suspension to explicit continuations. A named local, selected receiver, bound place, partial initializer or cursor can remain live across suspension. Record which values are initialized and who must release them on each exit. Initially preserve every live value. Each emitter chooses frame layout and native calling convention.
+
+- **Await.** Evaluate the child once. Ready and suspended success paths deliver one result to the same continuation. Failure enters the caller’s exception path. First test an awaited argument that actually suspends after selecting its receiver. Replace the original owner while suspended, then verify the call reaches the selected object. Repeat with child failure and check cleanup.
+- **Yield.** Capture arguments at producer creation. Run the body on first advance, convert outputs before publication, and resume after the yield. Breaking traversal of a named cursor leaves it resumable. Destroying it releases active locals in reverse construction order, then captured parameters. Test an unstarted cursor, abandonment after one yield, break and resume, and advancement past the final yield. Check that failed conversion publishes no output.
+- **Pending exits.** A suspending finalizer preserves the saved return value, original exception or loop destination. Normal completion continues that exit. An escaping exception replaces it and releases displaced state. Test an inner finalizer that suspends and throws while a return value is pending, then verify outer cleanup runs once.
+
+The producer and task protocols are distinct. Share continuation and lifetime machinery. Follow the admitted boundaries for synchronous generators and cooperative async. [Generator contract](../generators_v0_2.md) · [Async contract](../async_await.md) · [Exception contract](../exceptions_v0_2.md)
+
 ## Archive and develop follow-ups
 
 The [December 7 experiment snapshot](https://github.com/alexstanciu-1/simplecpp/commit/d5cefaf2ff58b7b12ea2099935cc71f60562a4e5) preserves the historical implementations and fixtures.
@@ -55,3 +87,160 @@ The [December 7 experiment snapshot](https://github.com/alexstanciu-1/simplecpp/
 - Review resident file detection independently. Develop's frontend reuse test accepts matching size and second-resolution mtime. The archived path also uses inode, ctime and conditional byte confirmation. Test same-size in-place edits and atomic replacement against cold compilation before selecting the shared fix.
 - Develop checks MT safety during whole-program preparation. The archive adds persistent worker roots and caller retirement for repeated checks in the LLVM project driver. Carry this over when a resident path needs it and can exercise an unchanged caller after a worker edit.
 - Selective preparation callbacks, middleware cache selection and fresh runtime entry points belong with their experimental consumers.
+
+## Scalar increment on WSL2
+
+The opt-in driver accepts a single source file via the standalone frontend, selecting its flavor by extension, or a directory of PHP-flavor sources. Run `php compiler/tools/lowered_ir.php dump compiler/tests/fixtures/lowered_ir/total.phs /tmp/total.ir`. The output modes are `dump`, `cpp`, `llvm` and the reference `current-cpp`. Only lowering reads source nodes. Both emitters consume the same per-function stream. Each emitter uses `unit.php` for translation-unit assembly, `function.php` for function bodies and `packs.php` for variadic operations. LLVM links against the existing runtime archive and two helpers under `compiler/05_backend/emit_llvm/native/`. The `entry.cpp` helper handles process arguments, checked exit conversion and the application exception boundary. The `packs.cpp` helper checks element bounds.
+
+Supported operations are positional free-function calls with exact by-value i64 arguments, i64 literals, parameter reads, initialized scalar locals, signed multiplication, PHP argument count and scalar returns. The initial slice covered immutable operands. The mutable-local increment below extends it with explicit places. The 32-bit native entry check is explicit in the IR. Multiplication follows the current native signed-overflow contract. The [fixture](../../compiler/tests/fixtures/lowered_ir/total.phs) and [expected IR](../../compiler/tests/fixtures/lowered_ir/total.ir) exercise a runtime input, a direct call, a local and the checked entry return.
+
+### Measurements, December 7, 2026
+
+WSL2 x86-64, PHP 8.5.7 CLI, Xdebug off, Clang 18.1.3. Reproduce with `python3 -B compiler/tests/lowered_ir_scalar.py --benchmark` after building the runtime. One warm-up and nine measured fresh PHP processes per mode and input, reversing the run order each round. Each process prepares the same source through the same frontend. Time starts with a prepared unit and ends with complete output text in memory. Parsing, preparation, output file write, native compilation and linking are excluded. Emit includes output assembly and driver overhead. Each column is an independent median.
+
+| Input and path | Lower (ms) | Emit (ms) | Total (ms) | PHP peak (MiB) | Backend peak above prepared baseline (KiB) |
+|---|---:|---:|---:|---:|---:|
+| total + entry, current C++ | — | 0.351 | 0.351 | 13.86 | 71.7 |
+| total + entry, new C++ | 0.072 | 0.017 | 0.089 | 13.86 | 4.6 |
+| total + entry, new LLVM | 0.074 | 0.016 | 0.089 | 13.86 | 4.2 |
+| 128 functions + entry, current C++ | — | 7.340 | 7.340 | 14.90 | 359.1 |
+| 128 functions + entry, new C++ | 0.884 | 0.356 | 1.253 | 14.82 | 60.7 |
+| 128 functions + entry, new LLVM | 0.856 | 0.353 | 1.227 | 14.82 | 40.6 |
+
+PHP peak measures live Zend allocator bytes through emission, including the frontend peak. Backend growth is the peak after resetting the meter at the prepared boundary, minus the live bytes at that boundary. The batch is a reachable call chain with one multiply per function. Current/new C++ emitted 34,531/23,792 bytes for that batch. The comparison measures this scalar-only implementation against the general emitter on the same program. It establishes a baseline for following increments.
+
+## Mutable scalar locals on WSL2
+
+One linear pass over the supported straight-line statements identifies plain assignment destinations by prepared binding identity. Each rewritten i64 local or by-value parameter gets one function-local slot. Other bindings keep their immutable operands. A load yields a snapshot; assignment evaluates the entire RHS before storing. C++ emits a native local and LLVM emits an entry-block alloca. Preparation continues to own binding and conversion decisions.
+
+The source computes `before * price` after saving the original price and tripling the current price. All three native paths at `-O2` returned 3, 12 and 27 for argument counts 1, 2 and 3. A second case verifies repeated assignment, self-assignment, and independent caller and by-value parameter storage. [Source](../../compiler/tests/fixtures/lowered_ir/mutable.phs) · [Expected IR](../../compiler/tests/fixtures/lowered_ir/mutable.ir)
+
+Reproduce with `python3 -B compiler/tests/lowered_ir_scalar.py --mutable --benchmark`. Same measurement boundary and nine-run median methodology as the first scalar increment. The batch has 128 reachable functions that each snapshot a local, update it, and use the old and new values.
+
+| Input and path | Lower (ms) | Emit (ms) | Total (ms) | Peak PHP (MiB) | Backend growth (KiB) |
+|---|---:|---:|---:|---:|---:|
+| weigh + entry, current C++ | — | 0.370 | 0.370 | 13.86 | 71.7 |
+| weigh + entry, new C++ | 0.091 | 0.022 | 0.114 | 13.86 | 5.8 |
+| weigh + entry, new LLVM | 0.080 | 0.018 | 0.098 | 13.86 | 5.3 |
+| 128 functions + entry, current C++ | — | 8.780 | 8.780 | 15.28 | 383.4 |
+| 128 functions + entry, new C++ | 1.391 | 0.508 | 1.891 | 15.19 | 92.7 |
+| 128 functions + entry, new LLVM | 1.350 | 0.515 | 1.866 | 15.19 | 80.6 |
+
+## Writable i64 parameters on WSL2
+
+Lowered signatures distinguish an i64 value from a borrowed i64 place. Reading a borrowed parameter loads the caller’s slot; assigning stores directly into it. If a previously immutable operand first needs an address at a call, lowering initializes one slot at that point. A forwarded reference reuses its original place. Value operands evaluated before later calls retain their earlier snapshots. C++ spells the formal as `int64_t&`; LLVM passes a `ptr` that permits aliasing.
+
+The callee triples its argument and returns 7. The caller ignores 7, reads its local, and exits with 3, 6 or 9. Additional tests pass the same slot twice, forward a reference, borrow a private value parameter, preserve an earlier argument across later mutation, and reject a literal in the writable position. [Expected dump](../../compiler/tests/fixtures/lowered_ir/reference.ir) · [WSL parity harness](../../compiler/tests/lowered_ir_scalar.py)
+
+Reproduce with `python3 -B compiler/tests/lowered_ir_scalar.py --reference --benchmark`. The 128-function batch forwards one caller slot down a reachable chain. Each link writes the slot and the final link triples it. Same prepared-input to in-memory-output boundary and independent nine-run medians as above.
+
+| Input and path | Lower (ms) | Emit (ms) | Total (ms) | Peak PHP (MiB) | Backend growth (KiB) |
+|---|---:|---:|---:|---:|---:|
+| triple + entry, current C++ | — | 0.333 | 0.333 | 13.86 | 72.0 |
+| triple + entry, new C++ | 0.087 | 0.020 | 0.105 | 13.86 | 6.2 |
+| triple + entry, new LLVM | 0.094 | 0.017 | 0.113 | 13.86 | 5.8 |
+| 128 functions + entry, current C++ | — | 7.251 | 7.251 | 14.91 | 362.7 |
+| 128 functions + entry, new C++ | 1.095 | 0.452 | 1.548 | 14.86 | 100.7 |
+| 128 functions + entry, new LLVM | 1.163 | 0.374 | 1.541 | 14.86 | 82.7 |
+
+## Returning an i64 reference on WSL2
+
+Organize lowering by semantic responsibility. `scalars.php` discovers unit signatures, `function.php` owns the current body, storage and aliases, and `expressions.php` selects value or place evaluation and lowers calls. Both emitters consume the target-independent definitions in `scalar_ir.php`. Introduce a separate file when a feature has a distinct contract, such as cleanup or control flow.
+
+Preparation already identifies the writable parameter that a returned reference originates from. The lowered signature carries its index. A reference call produces a place. A lexical alias keeps that place, and reading it as a value emits a load at the read site. The fixture writes through the call result, then loads the original caller slot. C++ returns `int64_t&` and LLVM returns `ptr`. [Expected IR](../../compiler/tests/fixtures/lowered_ir/reference_return.ir)
+
+WSL2, Clang 18, native parity at `-O2`. The basic fixture returns 3, 6 and 9. A side-effecting forwarded return used first as a snapshot and then as an alias returns 24, 96 and 216. All three paths reject returning a copy local. The 128-function batch forwards one reference through every frame. Reproduce with `python3 -B compiler/tests/lowered_ir_scalar.py --reference-return --benchmark`. Nine measured runs in alternating order after one warm-up, prepared input through in-memory output. Columns are independent medians.
+
+| Input and path | Lower (ms) | Emit (ms) | Total (ms) | Peak PHP (MiB) | Backend growth (KiB) |
+|---|---:|---:|---:|---:|---:|
+| select_slot + entry, current C++ | — | 0.332 | 0.332 | 13.86 | 72.0 |
+| select_slot + entry, new C++ | 0.096 | 0.021 | 0.117 | 13.86 | 6.2 |
+| select_slot + entry, new LLVM | 0.086 | 0.017 | 0.102 | 13.86 | 5.8 |
+| 128 functions + entry, current C++ | — | 3.383 | 3.383 | 14.55 | 305.9 |
+| 128 functions + entry, new C++ | 0.631 | 0.258 | 0.888 | 14.63 | 83.7 |
+| 128 functions + entry, new LLVM | 0.692 | 0.222 | 0.926 | 14.64 | 71.7 |
+
+## Returning a caller slot across two source units on WSL2
+
+The opt-in driver also accepts a flat directory of PHP-flavor sources with `main.phs` as entry. Existing program preparation resolves the provider. Lowering shares the prepared signature index across units and streams each body into its own unit’s emitter. The caller imports `select_slot`; the provider returns its writable argument. The new C++ and LLVM callers store through the returned reference and reload the original slot. Current C++ calls the provider and writes to the original slot using the known reference origin.
+
+[Caller IR](../../compiler/tests/fixtures/lowered_ir/cross_reference/main.ir) · [Provider IR](../../compiler/tests/fixtures/lowered_ir/cross_reference/provider.ir). The focused test compiles each unit separately at `-O2` without LTO and links the existing runtime archive. Current C++ adds its generated entry adapter, LLVM adds its native bridge, and new C++ puts the entry adapter in the caller unit. All three executables returned 3, 6 and 9 with empty stdout and stderr.
+
+Run `python3 -B compiler/tests/lowered_ir_scalar.py --cross-reference --benchmark`. WSL2 backend-only timings for the **whole two-source program**, from prepared input through in-memory output. Nine fresh PHP processes per path after warm-up, alternating order. Each column has its own median. Backend growth is measured above live PHP memory at the end of preparation.
+
+| Path | Lower (ms) | Emit (ms) | Total (ms) | Peak PHP (MiB) | Backend growth (KiB) |
+|---|---:|---:|---:|---:|---:|
+| Current C++ program emitter | — | 0.450 | 0.450 | 13.87 | 73.1 |
+| New C++ | 0.094 | 0.030 | 0.125 | 13.87 | 6.6 |
+| New LLVM | 0.096 | 0.035 | 0.126 | 13.87 | 6.8 |
+
+## Category 2 direct calls on WSL2 and dev002
+
+Preparation owns readonly admission, exact storage binding, permitted mutation paths, and named parameter slots. Lowering evaluates explicit operands in written order and then places the resulting values or addresses into positional call order. Omitted scalar defaults become immediates. Void calls produce no value. Integer packs capture the element values, including the empty pack. Unpacking existing integer vector storage takes an independent snapshot. New C++ uses the existing vector runtime. LLVM uses a private address/count pair with call-local storage. Larger packs and bounded stack usage merit a separate representation measurement before scaling up this prototype.
+
+The WSL2 test compiles separate objects at `-O2` and compares exact process results across current C++, Lowered IR → C++ and Lowered IR → LLVM. The integrated fixture exits 180, 104 and 28 for argc 1, 2 and 3 (POSIX exit statuses). It checks forwarded readonly observation after mutation, written order of side effects, default insertion, void fallthrough and explicit return, empty/single/multiple pack inputs and unpacked mutation isolation. The guard test compares a checked out-of-bounds failure and diagnostics for writing through a readonly alias or pack, escaping it as a writable reference, and binding a literal. The broader ordinary-type fixture exercises current C++ and preparation while the new emitters cover the i64 family. [Caller IR](../../compiler/tests/fixtures/lowered_ir/function_calls/main.ir) · [Provider IR](../../compiler/tests/fixtures/lowered_ir/function_calls/provider.ir)
+
+On dev002 (PHP 8.5.12) the same staged compiler measured prepared input through complete in-memory output. One warm-up, nine fresh processes per path, alternating order. Each column has its own median. Peak PHP includes earlier frontend work. Backend growth is the additional live peak above the prepared baseline. The batch has 128 reachable wrapper functions in eight units, plus the provider and entry units. WSL2 and dev002 independently linked and ran the batch with all three paths (exit 10). The dev002 native readonly parameter, callable and metadata-provider regressions also passed. Reproduce with `python3 -B compiler/tests/lowered_ir_scalar.py --verify-calls-batch` and `--measure-calls --php /usr/bin/php8.5`.
+
+| Fixture | Path | Lower ms | Emit ms | Combined ms | Peak PHP MiB | Backend growth KiB |
+|---|---|---:|---:|---:|---:|---:|
+| Two units | Current C++ | — | 0.630 | 0.630 | 13.86 | 85.6 |
+| Two units | New C++ | 0.116 | 0.048 | 0.165 | 13.86 | 15.3 |
+| Two units | New LLVM | 0.118 | 0.059 | 0.177 | 13.86 | 16.6 |
+| 128 wrappers | Current C++ | — | 10.347 | 10.347 | 15.97 | 173.6 |
+| 128 wrappers | New C++ | 1.770 | 0.943 | 2.718 | 16.05 | 135.7 |
+| 128 wrappers | New LLVM | 1.822 | 0.948 | 2.778 | 16.10 | 171.1 |
+
+## Category 3 records and static storage
+
+The three-unit billing fixture defines two namespace-qualified functions named `seed`. Pricing receives an invoice by value, changes a field and returns it. The caller changes fields of the returned nested record and writes a static property. Its result depends on the original invoice, the copy, the static method reading the same property, a global and two constants. The checked dumps show layout, embedded-value, storage and call dependencies per body. Both new targets currently use i64 for integer enum fields; the physical layout is private to each backend.
+
+| Independent provider edit | New C++ and LLVM application units with changed output |
+|---|---|
+| Add a field to the embedded line | `main`, `pricing` |
+| Change the integer value of the issued case | `main` |
+| Change the global seed initializer | `model` |
+
+Restoring the original source reproduced the baseline bytes. This check compares complete unit outputs from fresh lowering runs. It measures the potential native invalidation set. The test does not run an incremental scheduler.
+
+On WSL2, all ten focused CTest cases passed. The fixture and a 128-function batch also ran on dev002. The three paths returned 180, 104 and 28 for the fixture and 10, 20 and 30 for the batch, with empty stdout and stderr. Reproduce with `python3 -B compiler/tests/lowered_ir_scalar.py` and the individual switches `--records`, `--record-edits`, `--verify-records-batch` and `--measure-records`.
+
+### dev002 prepared-to-output timings
+
+One warm-up and nine measured fresh PHP 8.5 processes per path, alternating path order. Each column has its own median. The timed interval begins with prepared input and ends when output is complete in memory. Peak PHP includes earlier frontend work. Backend growth is the additional live peak above the prepared baseline. The three-unit fixture uses a real cross-file aggregate call. The ten-unit batch uses 128 scalar-signature functions constructing and copying nested records, plus entry and model declarations. These are bootstrap backend timings; disk output, Clang and linking are outside this interval.
+
+| Workload | Path | Lower ms | Emit ms | Combined ms | Peak PHP MiB | Backend growth KiB |
+|---|---|---:|---:|---:|---:|---:|
+| Fixture | Current C++ | — | 0.892 | 0.892 | 13.86 | 395.1 |
+| Fixture | Lowered IR → C++ | 0.164 | 0.047 | 0.212 | 13.86 | 24.9 |
+| Fixture | Lowered IR → LLVM | 0.163 | 0.052 | 0.215 | 13.86 | 26.2 |
+| 128 functions | Current C++ | — | 18.785 | 18.785 | 16.97 | 361.9 |
+| 128 functions | Lowered IR → C++ | 4.841 | 1.184 | 6.016 | 17.09 | 219.1 |
+| 128 functions | Lowered IR → LLVM | 4.814 | 1.560 | 6.374 | 17.21 | 326.6 |
+
+## Category 4 control flow and lexical scopes
+
+Functions now carry named destinations, signed comparisons on evaluated operands, conditional and unconditional transfers, lexical region boundaries and early returns. Direct conditions branch to successors. Expressions needing a result write the selected operand to a common slot. Lowering uses the prepared target of each break or continue. At the first branch, already-defined scalar locals acquire stable storage before either successor can borrow or change them.
+
+In C++, labels and lexical blocks preserve scope exits. In LLVM, a region containing a pack allocation gets a stack mark. An edge leaving that region restores its mark; leaving multiple regions restores the outermost exited mark. A native function return releases the frame. A selected bounds failure propagates through the existing exception boundary. Source-level owning destructors and handler/finalizer edges remain future work.
+
+The two-unit fixture exercises eight input paths, including switch fallthrough, a multi-label match, short-circuit side effects, for updates, a do-while continue and an early return. Additional fixtures cover sibling shadows, numbered continue and break, void calls in a comma-separated for test, skipped versus selected bounds failure, Python while-else on zero iterations, exhaustion and break, and 200,000 variadic pack copies across loop edges. LLVM's verifier accepted all five generated modules on WSL2. The pack executable also returned 17 at `-O0` with a 256 KiB process stack.
+
+Run `ctest --preset default -R '^compiler_lowered_ir_flow'` for the focused native checks. Use `python3 -B compiler/tests/lowered_ir_scalar.py --verify-flow-batch` to compile and run the benchmark on all three paths, and `--measure-flow` to measure it. The batch has 128 reachable functions in eight units plus the entry unit. Each function loops, conditionally skips or exits, updates an accumulator and passes it to the next function. The three inputs return 90, 63 and 3.
+
+### dev002 prepared-to-output timings
+
+PHP 8.5.12, one warm-up and nine fresh measured processes per path in alternating order. Each column has its own median. The timed interval starts with prepared input and ends with complete in-memory output. Peak PHP includes earlier frontend work. Backend growth is the additional live peak above the prepared baseline. The native correctness checks used Clang 18 at `-O2` and the existing runtime archive. Native toolchain and disk-write time are outside these measurements.
+
+| Workload | Path | Lower ms | Emit ms | Combined ms | Peak PHP MiB | Backend growth KiB | Output bytes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Two units | Current C++ | — | 0.573 | 0.573 | 13.86 | 82.4 | 3,004 |
+| Two units | IR → C++ | 0.204 | 0.068 | 0.272 | 13.86 | 32.9 | 4,251 |
+| Two units | IR → LLVM | 0.206 | 0.096 | 0.302 | 13.86 | 33.1 | 4,095 |
+| 128 functions | Current C++ | — | 11.159 | 11.159 | 17.11 | 216.9 | 90,752 |
+| 128 functions | IR → C++ | 4.889 | 1.823 | 6.738 | 17.54 | 289.0 | 170,634 |
+| 128 functions | IR → LLVM | 4.967 | 2.912 | 8.008 | 17.56 | 288.5 | 165,430 |
+
+On the batch, lowering plus C++ emission used 39.6% less elapsed time than current C++ emission. The new C++ produced 88.0% more source bytes. Measuring the effect of those explicit branches and slots on downstream native compilation is a separate comparison.
+
+The [structured IR prototype](structured_lowered_ir.md) records the symbol boundary, counted loop and nested transfer with lexical cleanup.
