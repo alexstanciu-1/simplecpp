@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../boot.php';
 
-use scpp\compiler\{Cpp_Emitter, Program_Frontend, application_collection_type, callback_type_definition,
+use scpp\compiler\{Cpp_Emitter, Cpp_Signature_Forwards, Program_Frontend, application_collection_type, callback_type_definition,
 	entry_target, flavor, source_file, type_definition};
 
 function verify(bool $ok, string $message): void
@@ -34,6 +34,14 @@ Cpp_Emitter::visit_signature_application_types($signature, static function (type
 	$seen[] = $type;
 });
 verify($seen === $expected, 'Signature dependency order or duplicate visits changed');
+
+$collector = new Cpp_Signature_Forwards();
+Cpp_Emitter::visit_signature_application_types($signature, $collector->visit(...));
+$names = array_map(static fn(type_definition $type): string => $type->name, $expected);
+verify(array_keys($collector->declarations) === array_values(array_unique($names)), 'Forward declarations must retain first-visit order');
+$before = $collector->declarations;
+Cpp_Emitter::visit_signature_application_types($signature, $collector->visit(...));
+verify($collector->declarations === $before, 'Revisiting the signature changed its forward declarations');
 
 $seen = [];
 $stop = new RuntimeException('Visitor stopped');

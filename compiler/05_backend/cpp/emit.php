@@ -69,6 +69,28 @@ final class cpp_closure_emission_state
 	}
 }
 
+/** Accumulates signature forward declarations in first-visit order for one emission. */
+final class Cpp_Signature_Forwards
+{
+	/** @var array<string,string> */
+	public private(set) array $declarations /** array<string,string> */ = [];
+
+	/** Record the declaration needed to name this component before its definition. */
+	public function visit(type_definition $type): void
+	{
+		if ($type instanceof intersection_type_definition) {
+			$this->declarations[$type->name] = Cpp_Identifier::forward('struct', $type->cpp_type());
+		} elseif ($type instanceof application_collection_type) {
+			$this->declarations[$type->name] = Cpp_Identifier::forward('class', $type->cpp_type());
+		} elseif ($type instanceof enum_type_definition) {
+			$this->declarations[$type->name] = Cpp_Emitter::namespace_body($type->cpp_namespace(), 'enum class '
+				. Cpp_Identifier::source($type->declaration->short_name) . ' : ' . $type->storage()->cpp_type() . ";\n");
+		} elseif ($type instanceof record_type_definition) {
+			$this->declarations[$type->name] = Cpp_Emitter::namespace_body($type->cpp_namespace(), 'struct ' . Cpp_Identifier::source($type->declaration->short_name) . ";\n");
+		} elseif ($type instanceof record_handle_definition) $this->declarations[$type->name] = Cpp_Identifier::forward('struct', $type->cpp_type());
+	}
+}
+
 /** Spells the already-selected entry exit conversion through the public runtime boundary. */
 final class Cpp_Exit
 {
@@ -677,9 +699,10 @@ CPP;
 		$payload = $type->payload;
 		$name = Cpp_Identifier::source($payload->declaration->short_name);
 		if ($this->source_owner($payload)) {
-			$forwards = [];
-			$collect = self::signature_forward_collector($forwards);
+			$collector = new Cpp_Signature_Forwards();
+			$collect = $collector->visit(...);
 			foreach ($payload->constructor()?->parameters ?? [] as $parameter) self::visit_signature_type_dependencies($parameter->type_def(), $collect);
+			$forwards = $collector->declarations;
 		} else $forwards = $this->record_signature_forwards($payload->declaration);
 		$forwards = array_values($forwards);
 		$parts = Cpp_Identifier::split($type->cpp_type());
@@ -4808,8 +4831,8 @@ CPP;
 	/** @return string[] Parameter types need only forward declarations in the native payload and owner declarations. */
 	private function record_signature_forwards(ast_record_declaration $record): array /** array<string,string> */
 	{
-		$forwards = [];
-		$collect = self::signature_forward_collector($forwards);
+		$collector = new Cpp_Signature_Forwards();
+		$collect = $collector->visit(...);
 		foreach ($record->fields as $field) {
 			$type = $field->type_def();
 			if ($record->is_data || $type instanceof owned_callable_type) self::visit_signature_type_dependencies($type, $collect);
@@ -4828,7 +4851,7 @@ CPP;
 			if (!$method->has_virtual_dispatch() && !isset($record->definition->interface_forwards[$method->short_name])) continue;
 			self::visit_signature_application_types($method, $collect);
 		}
-		return $forwards;
+		return $collector->declarations;
 	}
 
 	/** Request the complete promise through the resolved type's task publication. @param bool[] $headers */
@@ -5077,30 +5100,12 @@ CPP;
 		return count($constructor->parameters) === 1 && $constructor->parameters[0]->type_def() === $constructor->parent->definition;
 	}
 
-	/** Collect the native declarations needed to name a signature before its component definitions.
-	 * @param string[] $forwards */
-	private static function signature_forward_collector(array &$forwards /** array<string,string> */): \Closure
-	{
-		return static function (type_definition $type) use (&$forwards): void {
-			if ($type instanceof intersection_type_definition) {
-				$forwards[$type->name] = Cpp_Identifier::forward('struct', $type->cpp_type());
-			} elseif ($type instanceof application_collection_type) {
-				$forwards[$type->name] = Cpp_Identifier::forward('class', $type->cpp_type());
-			} elseif ($type instanceof enum_type_definition) {
-				$forwards[$type->name] = self::namespace_body($type->cpp_namespace(), 'enum class '
-					. Cpp_Identifier::source($type->declaration->short_name) . ' : ' . $type->storage()->cpp_type() . ";\n");
-			} elseif ($type instanceof record_type_definition) {
-				$forwards[$type->name] = self::namespace_body($type->cpp_namespace(), 'struct ' . Cpp_Identifier::source($type->declaration->short_name) . ";\n");
-			} elseif ($type instanceof record_handle_definition) $forwards[$type->name] = Cpp_Identifier::forward('struct', $type->cpp_type());
-		};
-	}
-
 	/** @return string[] Forwards for a callable whose arguments can include its enclosing collection. */
 	public static function callable_forwards(owned_callable_type $type): array /** array<string,string> */
 	{
-		$forwards = [];
-		self::visit_signature_type_dependencies($type, self::signature_forward_collector($forwards));
-		return $forwards;
+		$collector = new Cpp_Signature_Forwards();
+		self::visit_signature_type_dependencies($type, $collector->visit(...));
+		return $collector->declarations;
 	}
 
 	/** Visit the receiver and outputs, then signature parameters in declaration order. @param \Closure(type_definition):void $visit */
