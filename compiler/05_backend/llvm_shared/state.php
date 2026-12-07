@@ -7,6 +7,7 @@ namespace scpp\compiler;
 final class Llvm_State
 {
 	private const int VERSION = 6;
+	private const int FRESH_ABI_VERSION = 6;
 
 	/** Read a validated publication from the selected cache version. @return array<string,mixed>|null */
 	public static function load(string $directory): ?array
@@ -46,7 +47,7 @@ final class Llvm_State
 			if (!str_starts_with($name, 'host/') && $name !== 'main.php') $inputs[$name] = Project_Changes::digest($path);
 		}
 		ksort($inputs);
-		$backend = $fresh ? ['fresh', Llvm_Verify::enabled()] : ['llvm_try1', Llvm_Quantity_Plan::mode(),
+		$backend = $fresh ? ['fresh', self::FRESH_ABI_VERSION, Llvm_Verify::enabled()] : ['llvm_try1', Llvm_Quantity_Plan::mode(),
 			Llvm_String_Body::scalar_mode(), Llvm_String_Body::cleanup_mode()];
 		return $id = self::digest([PHP_VERSION, $inputs, $backend]);
 	}

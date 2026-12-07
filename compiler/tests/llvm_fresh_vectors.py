@@ -8,12 +8,17 @@ from llvm_writable_revisions import revisions
 os.environ.update(SCPP_LLVM_BACKEND="fresh", SCPP_LLVM_VERIFY_PLAN="1")
 sys.argv[1:1] = ["--llvm", "all"]
 provider = r"""
+function clear_amounts(vector<int> &$xs):int { $xs=[]; echo "cleared"; return 5; }
+function replace_amounts(vector<int> &$xs):int { $xs=[99,2]; return 5; }
+
 function offer_names(): vector<string> { $a vector<string> = ["north", "south"]; return $a; }
 function rename_offer(vector<string> $a): vector<string> { $a[0] = "A\0B"; $a[] = "west"; return $a; }
 """
 entry = r"""
 $a = offer_names(); $b = rename_offer($a);
 echo $a[0], $b[0], $b[count($b)-1], count(cli_arguments());
+$amounts vector<int>=[3]; $amounts[0] += replace_amounts($amounts);
+if ($amounts[0] !== 8 || $amounts[1] !== 2) { return 7; }
 $codes vector<int> = [2,3]; $codes[] = 5; return $codes[1]+$codes[2];
 """
 with tempfile.TemporaryDirectory() as temp:
@@ -21,7 +26,9 @@ with tempfile.TemporaryDirectory() as temp:
         (None, None, b"northA\0Bwest1"),
         ("provider", provider.replace("west", "east"), b"northA\0Beast1"),
         (None, None, b"northA\0Beast1"),
-    ], support_sources={"module.json": '{"entry":"main.phs","general_api":true}'}, restart_before=(1,), rebuilt={1: ["provider"], 2: []})
+        ("main", entry.replace("$amounts[0] += replace_amounts($amounts);", "$amounts[0] += clear_amounts($amounts);"),
+         (1,b"northA\0Beast1cleared",b"sequence_index_out_of_range\n")),
+    ], support_sources={"module.json": '{"entry":"main.phs","general_api":true}'}, restart_before=(1,), rebuilt={1: ["provider"], 2: [], 3: ["main"]})
 
 with tempfile.TemporaryDirectory() as temp:
     entry = r"""

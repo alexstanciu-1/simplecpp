@@ -10,6 +10,7 @@ sys.argv[1:1] = ["--llvm", "all"]
 provider = """
 enum State: int { case Ready = 1; case Done = 2; }
 function reset_value(int &$n): int { $n = 100; return 3; }
+function observed(int &$calls, int $value): int { $calls++; return $value; }
 function ready(int $n): bool { return $n > 0 && 16 / $n > 0; }
 function classify(State $s): int {
     switch ($s) {
@@ -20,6 +21,10 @@ function classify(State $s): int {
 }
 """
 entry = """
+$calls int = 0;
+$a = observed($calls, -2) ?: observed($calls, 10);
+$b = observed($calls, 0) ?: observed($calls, 12);
+if ($a !== -2 || $b !== 12 || $calls !== 3) { return 1; }
 $n int = 0;
 for ($i int = 0; $i < 5; $i++) {
     if ($i === 2) { continue; }

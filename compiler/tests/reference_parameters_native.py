@@ -6,7 +6,7 @@ import sys
 
 llvm = '--llvm' in sys.argv
 if llvm:
-    from llvm_writable_revisions import guard, revisions
+    from llvm_writable_revisions import guard, memcheck_prefix, revisions
 else:
     from collection_goal_native import guard, revisions
 from strings_native import prove
@@ -14,6 +14,7 @@ from strings_native import prove
 
 def prove_local_aliases(work, quick=False):
     """Check that lexical aliases lower to the original storage and never own it."""
+    checked = memcheck_prefix(work) if llvm else ()
     base = """
         $value int = 10;
         $alias =& $value;
@@ -59,13 +60,48 @@ def prove_local_aliases(work, quick=False):
     ]
     # Exercise caller storage, an invalid alias, closure capture, then recovery.
     selected = [edits[0], edits[8], edits[10], edits[12], ('main', main, expected)] if quick else edits
-    revisions(work, 'php', dict(main=main, worker=worker), selected)
+    revisions(work, 'php', dict(main=main, worker=worker), selected, **({'executable_prefix': checked} if llvm else {}))
     generated = '\n'.join(p.read_text() for p in (work / 'php-out').rglob('*.cpp'))
     assert all(label not in generated for label in ('var_alias_', 'var_inside_', 'var_vectorAlias_'))
+
+    closure = work / 'capture'
+    closure.mkdir()
+    provider = r'''class Meter {
+        public int $n=2;
+        public function run():int {
+            $outer=function() use ($this):int {
+                $read=fn():int => $this->n;
+                $this->n+=3;
+                return $read();
+            };
+            return $outer();
+        }
+    }
+    function run():void {
+        $meter=new Meter();echo $meter->run(),$meter->run();
+        $text string="a heap backed captured value with\0bytes";
+        $ref =& $text;
+        $n int=2;
+        $read=function(int $add) use ($ref,&$n):string {
+            $n+=$add;
+            if ($n===9) {throw Exception::make("stop");}
+            return $ref;
+        };
+        $text="new";
+        echo $read(3),$n;
+        try {$read(4);} catch(Exception $e) {echo $e->get_message(),$n;}
+    }'''
+    output = b'58a heap backed captured value with\0bytes5stop9'
+    revisions(closure, 'php', dict(main='run();return 8;', provider=provider), [
+        (None, None, output),
+        ('provider', provider.replace('captured', 'saved'), output.replace(b'captured', b'saved')),
+        ('provider', provider, output), (None, None, output),
+    ], **({'restart_before': (2,), 'rebuilt': {1: ['provider'], 2: ['provider'], 3: []}, 'executable_prefix': checked} if llvm else {}))
 
 
 def prove_reference_returns(work):
     """Exercise the reference ABI and the caller-side slot through incremental builds."""
+    checked = memcheck_prefix(work) if llvm else ()
     select = 'function &select(int &$slot): int { echo "S"; $alias =& $slot; { $nested int =& $alias; $nested += 1; return $nested; } }'
     after = """
         function &select_after(string $first, int &$slot, string $second): int {
@@ -119,7 +155,19 @@ def prove_reference_returns(work):
         ('select', select, expected),
         ('main', main.replace('select($value)', 'select(1)', 1), 'Reference argument requires stable variable storage'),
         ('main', main, expected),
-    ])
+    ], **({'restart_before': (2,), 'rebuilt': {1: [], 2: ['select']}, 'executable_prefix': checked} if llvm else {}))
+
+    binary = work / 'text'
+    binary.mkdir()
+    text_provider = 'function &pick(string &$slot):string {echo "R";return $slot;}'
+    text_main = r'''$s string="a heap backed string with embedded\0end";
+        $alias =& pick($s); $copy=pick($s); $alias="x"; echo $s,$copy; return 8;'''
+    text_expected = b'RRxa heap backed string with embedded\0end'
+    revisions(binary, 'php', dict(main=text_main, provider=text_provider), [
+        (None, None, text_expected),
+        ('provider', text_provider.replace('"R"', '"S"'), text_expected.replace(b'RR', b'SS')),
+        ('provider', text_provider, text_expected), (None, None, text_expected),
+    ], **({'restart_before': (2,), 'rebuilt': {1: ['provider'], 2: ['provider'], 3: []}, 'executable_prefix': checked} if llvm else {}))
 
 
 def prove_forwarding(work):

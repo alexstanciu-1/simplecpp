@@ -6,6 +6,45 @@ namespace scpp\compiler;
 /** C++ control spelling and coroutine staging for streamed conditionals. */
 trait Cpp_Conditional
 {
+	/** @param array<string,mixed> $globals @param array<string,mixed> $declarations @param array<string,bool> $headers */
+	private function middleware_membership(ast_binary_expression $source, array &$globals, array &$declarations, array &$headers): string
+	{
+		$before = $this->suspensions;
+		$right_start = 0;
+		$needle = function(ast_expression $input) use (&$globals, &$declarations, &$headers, &$right_start): string {
+			$key = $this->value($input, $globals, $declarations, $headers);
+			$right_start = count($this->async_steps);
+			return $key;
+		};
+		$sequence = function(ast_expression $input) use (&$globals, &$declarations, &$headers): string {
+			return $this->value($input, $globals, $declarations, $headers);
+		};
+		return Membership_Walk::emit($source, $needle, $sequence, function(string $key, string $collection, bool $capture) use ($source, &$headers, $before, &$right_start): string {
+			if ($before !== $this->suspensions) {
+				$this->binary_operands($source, $key, $collection, $headers);
+				$this->stage_binary_operands($source, $right_start, $key, $collection);
+				$capture = false;
+			}
+			return $this->membership_test($source, $key, $collection, $headers, $capture);
+		});
+	}
+
+	/** @param array<string,mixed> $globals @param array<string,mixed> $declarations @param array<string,bool> $headers */
+	private function middleware_nullable_write(ast_assignment_statement $source, array &$globals, array &$declarations, array &$headers): string
+	{
+		$select = function(ast_node $target) use (&$globals, &$declarations, &$headers): string {
+			if ($target instanceof ast_local_binding) return $this->name($target);
+			$steps = [];
+			$place = $this->retained_place($target, $globals, $declarations, $headers, $steps);
+			array_push($this->async_steps, ...$steps);
+			$this->async_steps[] = 'auto& coalesce_target = ' . $place . ';';
+			return 'coalesce_target';
+		};
+		return Conditional_Write::emit($source, $select, function(string $place, ast_node $target, ast_expression $fallback, int $conversion) use (&$globals, &$declarations, &$headers): string {
+			return $this->nullable_fallback($place, $target, $fallback, $conversion, $globals, $declarations, $headers);
+		});
+	}
+
 	/** @param list<string> $lines @param array<string,mixed> $declarations @param array<string,mixed> $global_references @param array<string,bool> $required_headers */
 	private function middleware_conditional(ast_if_statement $statement, array &$lines, array &$declarations, array &$global_references,
 		array &$required_headers, ?statement_return_target $function, ?cpp_resume_context $resume): void
@@ -16,10 +55,11 @@ trait Cpp_Conditional
 			if ($arm->condition !== null) {
 				$guard = $arm->condition instanceof ast_not_expression ? $arm->condition->operand : $arm->condition;
 				if ($guard instanceof ast_object_access_expression && $guard->used_as_guard) {
-					$operand = $this->value($guard->operand, $global_references, $declarations, $required_headers);
-					$request = Cpp_Object_Access::request($guard->operand->type_def(), $guard->target_type(), true, $guard->dynamic_check(), true);
+					$view = Cpp_Ownership::access($guard, function(ast_expression $source) use (&$global_references, &$declarations, &$required_headers): string {
+						return $this->value($source, $global_references, $declarations, $required_headers);
+					}, $this->inline_adapters, guard: true);
 					$slot = 'scpp_guard_' . $guard->start;
-					$init = 'auto* ' . $slot . ' = ' . $this->inline_adapters->call($request, [$operand]);
+					$init = 'auto* ' . $slot . ' = ' . $view;
 					$test = $slot . ($guard === $arm->condition ? ' != nullptr' : ' == nullptr');
 					if ($index === 0) {
 						$lines[] = "\t" . $init . ';';

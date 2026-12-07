@@ -18,3 +18,17 @@ final class Switch_Walk
 		return $default;
 	}
 }
+
+/** The default can be written anywhere but is selected only after the other labels miss. */
+final class Match_Walk
+{
+	/** @return \Generator<int,ast_match_arm,mixed,ast_match_arm> Tested arms and the prepared default. */
+	public static function tested(ast_match_expression $source): \Generator
+	{
+		foreach ($source->arms as $index => $arm) {
+			if ($arm->labels === []) $default = $arm;
+			else yield $index => $arm;
+		}
+		return $default;
+	}
+}

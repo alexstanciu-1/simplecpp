@@ -48,7 +48,12 @@ if __name__ == "__main__":
     with TemporaryDirectory(prefix="scpp-vector-coalesce-") as directory:
         work = Path(directory)
         if case == "replace":
-            revisions(work, "php", {"main": INDEX + OWNERS + SUCCESS}, [(None, None, b"I00I1R037")])
+            revisions(work, "php", {"model": INDEX + OWNERS, "main": SUCCESS}, [
+                (None, None, b"I00I1R037"),
+                ("model", INDEX + OWNERS.replace("new Item(7)", "new Item(8)"), b"I00I1R038"),
+                ("model", INDEX + OWNERS, b"I00I1R037"),
+                (None, None, b"I00I1R037"),
+            ], **({"restart_before": (2,), "rebuilt": {1: ["model"], 2: ["model"], 3: []}} if llvm else {}))
         else:
             if case == "clear":
                 program = OWNERS + "$items vector<?Item> = [null]; $items[indexOf(0)] ??= clearVector($items);"

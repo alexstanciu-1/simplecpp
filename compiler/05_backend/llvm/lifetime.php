@@ -12,6 +12,14 @@ final readonly class Plan_Native extends Plan_Step
 	}
 }
 
+/** Destination and lexical cleanup boundary for a root language exception. */
+final readonly class Root_Handler
+{
+	public function __construct(public string $label, public int $depth, public Plan_Value $binding, public ?Root_Handler $native = null)
+	{
+	}
+}
+
 /** Live cleanup actions describe slots so replacement changes what is destroyed. */
 final class Llvm_Lifetime
 {
@@ -19,6 +27,9 @@ final class Llvm_Lifetime
 	public array $live = [];
 	/** @var array<int,list<Plan_Native>> Exceptional successors by instruction index. */
 	public array $unwind = [];
+	public ?Root_Handler $handler = null;
+	/** @var array<int,Root_Handler> Nearest handler at each protected invocation. */
+	public array $handlers = [];
 
 	public function close(Function_Plan $plan, int $depth, bool $emit = true, bool $pop = true): void
 	{
@@ -30,7 +41,9 @@ final class Llvm_Lifetime
 
 	public function invoke(Function_Plan $plan, Plan_Call|Plan_Native $step): void
 	{
-		if ($this->live) $this->unwind[count($plan->steps)] = $this->live;
+		$index = count($plan->steps);
+		if ($this->handler !== null) $this->handlers[$index] = $this->handler;
+		if ($this->live || $this->handler !== null) $this->unwind[$index] = $this->live;
 		$plan->steps[] = $step;
 	}
 

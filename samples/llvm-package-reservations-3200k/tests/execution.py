@@ -22,9 +22,20 @@ def build(project, work, backend, php, jobs, *, label=None, selection=None):
     command = [php, '-d', 'memory_limit=-1', repo / 'compiler/main.php']
     if backend == 'llvm':
         command.append('llvm')
+    start = time.perf_counter_ns()
     subprocess.run([*command, 'project', project, build_dir / 'native-layout/facts.json', output],
                    check=True, stdout=subprocess.DEVNULL, env={**os.environ, **(selection or {})})
-    program, *_ = compile_native(output, backend, repo, build_dir / 'libscpp_runtime.a', jobs, ['-O2'])
+    emitted = time.perf_counter_ns()
+    program, objects, linked, compile_ms, link_ms = compile_native(output, backend, repo, build_dir / 'libscpp_runtime.a', jobs, ['-O2'])
+    finished = time.perf_counter_ns()
+    assert linked and objects, output
+    (output / 'cold-build-ms.json').write_text(json.dumps({
+        'jobs': jobs, 'optimization': '-O2', 'objects': len(objects),
+        'source_to_generated': (emitted - start) / 1e6,
+        'native_driver': (finished - emitted) / 1e6,
+        'object_compile': compile_ms, 'link': link_ms,
+        'source_to_executable': (finished - start) / 1e6,
+    }, indent=2) + '\n')
     return program
 
 

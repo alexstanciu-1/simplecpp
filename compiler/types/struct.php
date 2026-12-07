@@ -1017,18 +1017,12 @@ final class intersection_type_definition extends type_definition
 	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		if ($conversion === value_conversion::identity) return null;
-		$owner = $source instanceof self ? 'source.base' : 'source';
-		$view = $conversion === value_conversion::intersection_capability ? 'source.capability' : $owner . '.view';
-		$body = "\t" . $this->cpp_type() . " result;\n\tresult.capability = $view;\n\tresult.base.view = $owner.view;\n"
-			. "\tresult.base.ptr = $owner.ptr;\n\t$owner.ptr = nullptr;\n\treturn result;\n";
-		return new cpp_inline_adapter('bind_intersection_' . $conversion, [new cpp_adapter_parameter($source, 'source', cpp_adapter_mode::value)], $this, $body, true);
+		return Cpp_Intersection_View::request($source, $this, $conversion);
 	}
 
 	/** Transfer the retained owner to a constituent view; the source parameter is a by-value snapshot. */
 	public function project(shared_record_type_definition $target, int $conversion /** uint16 */): cpp_inline_adapter
 	{
-		$body = "\t" . $target->cpp_type() . " result;\n\tresult.view = source." . ($conversion === value_conversion::intersection_base ? 'base.view' : 'capability')
-			. ";\n\tresult.ptr = source.base.ptr;\n\tsource.base.ptr = nullptr;\n\treturn result;\n";
-		return new cpp_inline_adapter('project_intersection_' . $conversion, [new cpp_adapter_parameter($this, 'source', cpp_adapter_mode::value)], $target, $body, true);
+		return Cpp_Intersection_View::request($this, $target, $conversion);
 	}
 }

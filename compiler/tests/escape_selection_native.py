@@ -5,8 +5,9 @@ import subprocess
 import sys
 import tempfile
 
-if '--llvm' in sys.argv:
-    from llvm_writable_revisions import revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import memcheck_prefix, revisions
 else:
     from collection_goal_native import revisions
 
@@ -71,5 +72,38 @@ def expected_table():
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-escape-selection-') as directory:
+        prefix = memcheck_prefix(directory) if llvm else ()
         revisions(Path(directory), 'php', {'selection': source(), 'main': MAIN},
-                  [(None, None, expected_table())])
+                  [(None, None, expected_table())], **({'executable_prefix': prefix} if llvm else {}))
+        work = Path(directory) / 'dispatch'
+        work.mkdir()
+        provider = r'''
+const string KEY="a\0b";
+const uint32 HIGH=4294967295;
+class Tag { public function __destruct() { echo "D"; } }
+function observed(string $s):string { echo "S"; return $s; }
+function visit(string $s):void {
+    switch (observed($s)) {
+        case KEY: $tag=new Tag(); echo "H";
+        default: echo "M";
+        case "": echo "E"; break;
+        case "a": echo "A"; return;
+    }
+}
+function empty_switch():void { switch (observed("empty")) {} }
+function wrapped(nullable<string> $s,nullable<int> $n):void {
+    switch ($s) { case "": echo "E"; break; case KEY: echo "K"; break; default: echo "X"; }
+    switch ($n) { case 0: echo "Z"; break; case 4: echo "F"; }
+}
+function wide(uint32 $n):void { switch ($n) { case HIGH: echo "H"; break; default: echo "L"; } }
+'''
+        main = r'''visit("a\0b");visit("a\0bc");visit("");visit("a");empty_switch();
+wrapped("",0);wrapped(null,null);wrapped("a\0b",4);wide(HIGH);wide(1);return 8;'''
+        expected = b"SHDMESMESESASEZXKFHL"
+        revisions(work, 'php', {'api': provider, 'main': main}, [
+            (None, None, expected),
+            ('api', provider.replace('echo "M"', 'echo "m"'), expected.replace(b'M', b'm')),
+            ('api', provider, expected),
+            (None, None, expected),
+        ], support_sources={'module.json': '{"entry":"main.phs","dependencies":{"runtime":{"modules":["numeric"]}}}'},
+            **({'restart_before': (2,), 'rebuilt': {1: ['api'], 2: ['api'], 3: []}, 'executable_prefix': prefix} if llvm else {}))

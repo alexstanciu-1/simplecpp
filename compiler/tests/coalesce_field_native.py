@@ -64,4 +64,8 @@ if __name__ == "__main__":
             ("main", PRESENT, b"0D0"),
             ("model", MODEL.replace("public ?int", "public readonly ?int"), "readonly"),
             ("model", MODEL, b"0D0"),
-        ])
+            ("main", r'''function text():string { echo "T"; return "heap backed local text\0tail"; }
+                $n ?string=null; $n ??= text(); $n ??= text(); echo ($n ?? "bad"); return 8;''',
+             b"Theap backed local text\0tail"),
+            (None, None, b"Theap backed local text\0tail"),
+        ], **({"restart_before": (4,), "rebuilt": {1: ["main"], 4: ["main"], 5: []}} if llvm else {}))

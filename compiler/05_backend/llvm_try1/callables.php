@@ -154,7 +154,7 @@ trait Llvm_Callables
 		$binding = $call->callable_binding();
 		$type = $binding?->type_def() ?? $call->receiver->type_def();
 		$signature = $type instanceof callback_type_definition ? $type : $type->signature;
-		$snapshot = $type instanceof owned_callable_type && Cpp_Emitter::snapshot_callable($call, $signature);
+		$snapshot = $type instanceof owned_callable_type && Call_Arguments::snapshot_callable($call, $signature);
 		$selection = $snapshot ? $this->call('scpp_llvm_mark', 'i64', ['ptr %frame']) : null;
 		$target = $binding === null ? $this->value($call->receiver) : $this->local_address($binding);
 		if ($selection !== null) {
@@ -171,7 +171,7 @@ trait Llvm_Callables
 		foreach ($call->arguments as $position => $argument) {
 			$slot = $call instanceof ast_named_call ? $call->named->slots[$position] : $position;
 			if ($signature->variadic_slot !== null && $slot >= $signature->variadic_slot) break;
-			if (!Cpp_Emitter::inert_literal_argument($argument, $signature->inputs[$slot], $call->conversion($position))) ++$sensitive;
+			if (!Call_Arguments::inert_literal_argument($argument, $signature->inputs[$slot], $call->conversion($position))) ++$sensitive;
 		}
 		$ordered = $snapshot || $sensitive > 1 || $signature->variadic_slot !== null;
 		$staged = $expression_input !== null && $ordered;

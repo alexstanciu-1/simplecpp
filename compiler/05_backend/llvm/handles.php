@@ -7,10 +7,21 @@ namespace scpp\compiler;
 final class Llvm_Handles
 {
 	/** Lock and observation consume a borrowed handle. Dispose temporary sources after selection. */
-	public static function observe(Function_Plan $plan, Llvm_Expressions $expressions, ast_ownership_expression $site, Owner_Layout $layout): Plan_Value
+	public static function observe(Function_Plan $plan, Llvm_Expressions $expressions, ast_ownership_expression $site, Native_Layout|Owner_Layout|Plain_Layout|null $layout): Plan_Value
 	{
 		$depth = count($plan->life->live);
 		$operand = $site->operand;
+		$source = $expressions->layout($operand->type_def());
+		if ($layout instanceof Interface_Layout || ($layout instanceof Native_Layout && $layout->prefix === 'weak_interface')) {
+			if ($site->lock ? !($source instanceof Native_Layout && $source->prefix === 'weak_interface') : !$source instanceof Interface_Layout) Function_Plan::unsupported($site);
+			$view = $expressions->operand($operand);
+			$plan->life->own($view, $plan);
+			$result = $layout->slot($plan);
+			$plan->steps[] = new Plan_Native($site->lock ? 'weak_interface_lock' : 'weak_interface_from_view', [$result, $view]);
+			$plan->life->close($plan, $depth);
+			return $result;
+		}
+		if (!$source instanceof Owner_Layout || !$layout instanceof Owner_Layout) Function_Plan::unsupported($site);
 		if ($operand instanceof ast_name_expression) $input = $plan->read($plan->address($operand->local_binding()));
 		else {
 			$input = $expressions->operand($operand);
@@ -18,6 +29,22 @@ final class Llvm_Handles
 		}
 		$result = $plan->temporary(Plan_Kind::record, $layout);
 		$plan->steps[] = new Plan_Native($site->lock ? 'lock' : 'weak', [$input], $result);
+		$plan->life->close($plan, $depth);
+		return $result;
+	}
+
+	/** An expired observer still carries its control pointer until it is cleared. */
+	public static function empty_observer(Function_Plan $plan, Llvm_Expressions $expressions, ast_expression $source): Plan_Value
+	{
+		$depth = count($plan->life->live);
+		$value = $expressions->operand($source);
+		Llvm_Owners::stage($plan, $value);
+		$empty = $plan->temporary(Plan_Kind::predicate);
+		if ($value->layout instanceof Native_Layout && $value->layout->prefix === 'weak_interface') {
+			$plan->steps[] = new Plan_Native('weak_interface_empty', [$value], $empty);
+		} else $plan->steps[] = new Plan_Owner_Identity($empty, $value, new Plan_Value(Plan_Kind::record, 'null', $value->layout));
+		$result = $plan->temporary(Plan_Kind::integer);
+		$plan->steps[] = new Plan_Unary($result, 'zext', $empty);
 		$plan->life->close($plan, $depth);
 		return $result;
 	}

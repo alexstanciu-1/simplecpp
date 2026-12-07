@@ -4,6 +4,16 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/arguments.php';
+require_once __DIR__ . '/views.php';
+
+/** Capture each prepared lexical origin in declaration order. The backend owns its storage. */
+final class Closure_Captures
+{
+	public static function emit(ast_lambda_expression $lambda, \Closure $capture): void
+	{
+		foreach ($lambda->captures as $entry) $capture($entry, $entry->initializer->local_def(), $entry->by_reference);
+	}
+}
 
 /** Values belong to the backend. A selection lives through invoke, including unwinding. */
 interface Ownership_Backend
@@ -11,6 +21,7 @@ interface Ownership_Backend
 	public function read_operand(ast_expression $source): mixed;
 	public function capture_owner(ast_name_expression $source): mixed;
 	public function capture_argument(ast_expression $argument, int $slot, bool $reference): mixed;
+	public function capture_field_reference(ast_field_expression $field, int $slot): mixed;
 	/** @param list<mixed> $arguments */
 	public function invoke_selected(ast_function_declaration $method, mixed $receiver, array $arguments): mixed;
 	public function store_and_return(ast_field_expression $target, mixed $value): void;
@@ -53,6 +64,18 @@ enum Method_Dispatch
 	}
 }
 
+/** Prepared early field stores keep the selected owner through conversion and publication. */
+final class Selected_Field_Write
+{
+	/** A failing selection skips the RHS. A failing conversion leaves the selected field untouched. */
+	public static function emit(ast_field_assignment $write, \Closure $select, \Closure $convert, \Closure $store): mixed
+	{
+		$target = $select($write->target);
+		$value = $convert($write->value, $write->conversion, $write->target->type_def());
+		return $store($target, $value);
+	}
+}
+
 /** Streaming operations on prepared nodes. No code, layouts or instruction lists live here. */
 final class Ownership_Walk
 {
@@ -91,10 +114,12 @@ final class Ownership_Walk
 			|| $method->return_type_def() !== type_int64::instance() || ($call->unpacked ?? false)
 			|| $method->variadic_slot() !== null) return false;
 		foreach (Call_Arguments::evaluation($call, $method->parameters) as $i => $parameter) {
-			$argument = $call->arguments[$i] ?? $parameter->default_value;
-			$conversion = isset($call->arguments[$i]) ? $call->conversion($i) : $parameter->default_conversion();
+			$argument = Call_Arguments::operand($call, $i, $parameter, $conversion);
 			if ($parameter->type_def() !== type_int64::instance() || $conversion !== value_conversion::identity
-				|| ($parameter->mode !== passing_mode::value && (!$argument instanceof ast_name_expression || $parameter->mode !== passing_mode::reference))) return false;
+				|| ($parameter->mode !== passing_mode::value && $parameter->mode !== passing_mode::reference)) return false;
+			if ($parameter->mode === passing_mode::reference && !$argument instanceof ast_name_expression
+				&& !($argument instanceof ast_field_expression && !$argument->is_dynamic_key() && $argument->receiver instanceof ast_name_expression
+					&& $argument->receiver->local_binding() !== null && $argument->receiver->member_borrow === null)) return false;
 		}
 		return true;
 	}
@@ -105,8 +130,11 @@ final class Ownership_Walk
 		$receiver = $backend->capture_owner($call->receiver);
 		$arguments = [];
 		foreach (Call_Arguments::evaluation($call, $method->parameters) as $i => $parameter) {
-			$argument = $call->arguments[$i] ?? $parameter->default_value;
-			$arguments[] = $backend->capture_argument($argument, $i, $parameter->mode === passing_mode::reference);
+			$argument = Call_Arguments::operand($call, $i, $parameter, $conversion);
+			$reference = $parameter->mode === passing_mode::reference;
+			// Bind the selected field storage before a later argument can replace its owner.
+			$arguments[] = $reference && $argument instanceof ast_field_expression ? $backend->capture_field_reference($argument, $i)
+				: $backend->capture_argument($argument, $i, $reference);
 		}
 		return $backend->invoke_selected($method, $receiver, Call_Arguments::ordered($call, $arguments));
 	}

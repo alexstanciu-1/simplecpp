@@ -1,5 +1,7 @@
 """A union/intersection signature edit rebuilds its caller; rejected membership edits preserve the binary."""
 import json
+import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -55,6 +57,10 @@ with tempfile.TemporaryDirectory() as directory:
             check(process, b'1', 'model', 'main', 'api')
             api.write_text(intersection)
             exe = check(process, b'7', 'api', 'main')
+            if os.environ.get('SCPP_LLVM_BACKEND') == 'fresh':
+                # assess() reads the live base slot and acquires a required interface on success.
+                ir = '\n'.join(path.read_text() for path in (work / 'ir').glob('*.ll'))
+                assert re.search(r'(call|invoke) void @fresh_record_select_interface\([^\n)]*, i64 1, i64 1\)', ir)
             remove_capability()
             reject(process, exe, b'7')
             model.write_text(declarations)

@@ -37,6 +37,9 @@ void echo_float(double value) { echo_number(value); }
 void echo_php_bool(bool value) { if (value) echo_bytes("1", 1); }
 }
 
+extern "C" void fresh_print_bool(::int64_t value) { scpp::echo_php_bool(value != 0); }
+extern "C" void fresh_print_float(double value) { scpp::echo_float(value); }
+
 // LLVM literals supply a borrowed buffer whose byte count fits the target address space.
 extern "C" void scpp_llvm_echo_bytes(const char* data, ::uint64_t length)
 {

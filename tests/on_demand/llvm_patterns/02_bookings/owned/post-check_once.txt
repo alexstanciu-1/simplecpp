@@ -1,0 +1,16 @@
+define i64 @scalar_66756e633a706f7374_vv(ptr nocapture readonly %v0, { i64, i64 } %v1) local_unnamed_addr {
+entry:
+  %v5 = load ptr, ptr %v0, align 8
+  %0 = icmp eq ptr %v5, null
+  br i1 %0, label %1, label %visible_require.exit
+
+1:                                                ; preds = %entry
+  tail call void @_ZN4scpp17throw_empty_ownerEv() #5
+  unreachable
+
+visible_require.exit:                             ; preds = %entry
+  %v1.fca.1.extract = extractvalue { i64, i64 } %v1, 1
+  %2 = getelementptr inbounds %"struct.(anonymous namespace)::Cell", ptr %v5, i64 1
+  store i64 %v1.fca.1.extract, ptr %2, align 8
+  ret i64 %v1.fca.1.extract
+}

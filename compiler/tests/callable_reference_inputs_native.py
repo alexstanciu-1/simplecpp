@@ -7,12 +7,13 @@ from tempfile import TemporaryDirectory
 from classes_native import fixture
 llvm = '--llvm' in sys.argv
 if llvm:
-    from llvm_writable_revisions import revisions
+    from llvm_writable_revisions import memcheck_prefix, revisions
 else:
     from collection_goal_native import revisions
 
 
 def typed(work, flavor):
+    checked = memcheck_prefix(work) if llvm else ()
     forms = fixture(flavor)
     fn, v = forms['function'], forms['v']
     refs = [('a', 'int&'), ('b', 'int&')] if flavor != 'js' else [('&a', 'int'), ('&b', 'int')]
@@ -29,7 +30,52 @@ def typed(work, flavor):
         ('consumer', consumer.replace(f'op({v}n,', 'op(1,'), 'Reference argument requires stable variable storage'),
         ('target', None, None), ('consumer', consumer, None), ('target', target, b'10'),
         ('main', f'echo apply(fn(&{v}a,&{v}b)=>change({v}a,{v}b));return 8;', b'10'),
-    ])
+    ], **({'executable_prefix': checked} if llvm else {}))
+
+    if flavor == 'php':
+        strings = work / 'text_callback'
+        strings.mkdir()
+        target = r'''function suffix(string $s,int $n):string {
+            $s.="!";if ($n===0) {throw Exception::make("stop");}return $s;
+        }'''
+        consumer = r'''function invoke(callback<string,string,int> $op,string &$s,int $n):string {
+            return $op($s,$n);
+        }'''
+        main = r'''$s string="a heap backed string with\0bytes";
+            echo invoke(suffix(...),$s,1),"|",$s,"|";
+            try {echo invoke(suffix(...),$s,0);} catch(Exception $e) {echo $e->get_message();}
+            return 8;'''
+        expected = b'a heap backed string with\0bytes!|a heap backed string with\0bytes|stop'
+        revisions(strings, flavor, dict(main=main, target=target, consumer=consumer), [
+            (None, None, expected), ('target', target.replace('"!"', '"?"'), expected.replace(b'!', b'?')),
+            ('target', target, expected), (None, None, expected),
+        ], **({'restart_before': (2,), 'rebuilt': {1: ['target'], 2: ['target'], 3: []},
+               'executable_prefix': checked} if llvm else {}))
+
+        vectors = work / 'vector_callback'
+        vectors.mkdir()
+        target = """function inspect(const vector<float> &$view,vector<float> &$writer):float {
+            $writer[0]=1.25;$total float=0.0;
+            foreach ($view as $v) {$total=$total+$v;}
+            return $total;
+        }
+        function flags(const vector<bool> &$values):int {
+            $sum int=0;
+            foreach ($values as $key=>$set) {if ($set) {$sum+=$key;}}
+            return $sum;
+        }"""
+        consumer = """function relay(callback<float,const vector<float>&,vector<float>&> $op,vector<float> &$v):float {
+            return $op($v,$v);
+        }"""
+        main = """$v vector<float>=[0.0,2.5];$flags vector<bool>=[true,false,true];
+            echo flags($flags),":";
+            if (relay(inspect(...),$v)===3.75) {echo "A";} else {echo "B";}
+            if ($v[1]===2.5) {echo "F";}return 8;"""
+        revisions(vectors, flavor, dict(main=main, target=target, consumer=consumer), [
+            (None, None, b'2:AF'), ('target', target.replace('1.25', '1.75'), b'2:BF'),
+            ('target', target, b'2:AF'), (None, None, b'2:AF'),
+        ], **({'restart_before': (2,), 'rebuilt': {1: ['target'], 2: ['target'], 3: []},
+               'executable_prefix': checked} if llvm else {}))
 
 
 def owned(work, quick=False):

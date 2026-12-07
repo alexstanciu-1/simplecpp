@@ -99,12 +99,47 @@ final readonly class cpp_inline_adapter
 /** Shared-view pattern consumes an already-admitted conversion; ownership transfer is explicit in concrete C++. */
 final class Cpp_Shared_View
 {
+	/** Check before adopting the source owner. A borrowed present owner acquires one reference. */
+	public static function implicit(type_definition $source, type_definition $target, bool $required, View_Result $result): cpp_inline_adapter
+	{
+		$borrow = $result === View_Result::acquire;
+		$body = $required ? "\tif (!source.ptr) ::scpp::throw_empty_owner();\n" : '';
+		$body .= "\t" . $target->cpp_type() . " result;\n\tresult.view = source.view;\n\tresult.ptr = source.ptr;\n";
+		$body .= $borrow ? "\tif (source.ptr) source.ptr->retain_strong();\n" : "\tsource.ptr = nullptr;\n\tsource.view = nullptr;\n";
+		return new cpp_inline_adapter($required ? 'required_implicit_view' : 'implicit_view',
+			[new cpp_adapter_parameter($source, 'source', $borrow ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value)],
+			$target, $body . "\treturn result;\n", !$required, headers: ['scpp/owner_access.hpp']);
+	}
+
 	public static function request(type_definition $source, type_definition $target, bool $required): cpp_inline_adapter
 	{
 		$body = "\t" . $target->cpp_type() . " result;\n\tresult.view = source.view;\n\tresult.ptr = source.ptr;\n"
 			. "\tsource.ptr = nullptr;\n\tsource.view = nullptr;\n\treturn result;\n";
 		return new cpp_inline_adapter('shared_view', [new cpp_adapter_parameter($source, 'source', cpp_adapter_mode::value)],
 			$target, $body, true, $required ? value_conversion::require_owner : value_conversion::identity, ['scpp/owner_access.hpp']);
+	}
+}
+
+/** Bind or project a prepared intersection while preserving its single strong owner. */
+final class Cpp_Intersection_View
+{
+	/** Select the prepared pointer view and acquire or transfer the same control block. */
+	public static function request(type_definition $source, type_definition $target, int $conversion, bool $preserve = false): cpp_inline_adapter
+	{
+		$owner = $source instanceof intersection_type_definition ? 'source.base' : 'source';
+		$view = $conversion === value_conversion::intersection_capability ? 'source.capability' : $owner . '.view';
+		$body = "\t" . $target->cpp_type() . " result;\n";
+		$destination = 'result';
+		if ($target instanceof intersection_type_definition) {
+			$body .= "\tresult.capability = $view;\n";
+			$view = $owner . '.view';
+			$destination .= '.base';
+		}
+		$body .= "\t$destination.view = $view;\n\t$destination.ptr = $owner.ptr;\n";
+		$body .= $preserve ? "\tif ($owner.ptr) $owner.ptr->retain_strong();\n" : "\t$owner.ptr = nullptr;\n";
+		$pattern = $target instanceof intersection_type_definition ? 'bind_intersection_' : 'project_intersection_';
+		return new cpp_inline_adapter($pattern . $conversion, [new cpp_adapter_parameter($source, 'source', $preserve ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value)],
+			$target, $body . "\treturn result;\n", true);
 	}
 }
 

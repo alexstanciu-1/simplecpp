@@ -8,14 +8,14 @@ from translated_preparation_recovery import ROOT, artifacts, fresh_build, invoke
 
 
 def llvm_verify(work):
-    from llvm_writable_revisions import revisions
+    from llvm_writable_revisions import memcheck_prefix, revisions
 
     example = ROOT / 'compiler/examples/closure_dependencies'
     sources = {'main': (example / 'proof.phs').read_text(), 'graph': (example / 'graph.phs').read_text()}
     diagnostic = b'Recursive reference return is unsupported: closure'
     edits = [(None, None, diagnostic), ('main', sources['main'].replace('echo $error->detail;', 'echo "cycle:",$error->detail;'),
                                         b'cycle:' + diagnostic), (None, None, b'cycle:' + diagnostic)]
-    revisions(work, 'php', sources, edits, restart_before=(1,), rebuilt={1: ['main'], 2: []})
+    revisions(work, 'php', sources, edits, executable_prefix=memcheck_prefix(work), restart_before=(1,), rebuilt={1: ['main'], 2: []})
 
 
 def verify(work):

@@ -1,5 +1,6 @@
 """Trace selection, suspension, failure and destination identity across expression contexts."""
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -7,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 llvm = '--llvm' in sys.argv
 if llvm:
-    from llvm_writable_revisions import guard, revisions
+    from llvm_writable_revisions import guard, memcheck_prefix, revisions
 else:
     from collection_goal_native import guard, revisions
 
@@ -53,10 +54,32 @@ def scalar_owner(work, case):
     try {($m["k"])->x=fail();} catch (Exception $e) {echo $h->x;}
     return 8;
     """
+    options = dict(executable_prefix=memcheck_prefix(work)) if llvm else {}
     trace = b'IRD73D3IRD73D3FVD7FTD3CT7D7'
     revisions(work, 'php', dict(main=main, model=model), [
         (None, None, trace), ('model', model.replace('public int', 'public readonly int'), 'Cannot modify readonly property x'),
-        ('model', model, trace)])
+        ('model', model, trace)], **options)
+    if not llvm and os.getenv('SCPP_CPP_BACKEND') == 'cpp_via_middleware':
+        units = ''.join(path.read_text() for path in (work / 'php-out').rglob('*.cpp'))
+        assert 'auto& write_target = (' in units
+    empty = 'function missing():?Holder {echo "M";return null;} missing()->x=rhs();return 8;'
+    guard(work, 'php', 'empty_target', model + helpers + empty, 'ownership_empty_access',
+          expected_stdout=b'M', **options)
+
+def owning_field(work, case):
+    model = """
+    class Token {public function __destruct() {echo "D";}}
+    class Holder {public ?Token $item;public function __destruct() {echo "H";}}
+    function holder():Holder {echo "F";return new Holder();}
+    function token():Token {echo "R";return new Token();}
+    function missing():?Holder {echo "M";return null;}
+    """
+    options = dict(executable_prefix=memcheck_prefix(work)) if llvm else {}
+    main = 'function fill():void {$box=holder();$box->item=token();}fill();echo "E";return 8;'
+    revisions(work, 'php', dict(main=main, model=model),
+              [(None, None, b'FRHDE'), (None, None, b'FRHDE')], **options)
+    guard(work, 'php', 'late_empty', model + '$box=missing();$box->item=token();return 8;',
+          'ownership_empty_access', expected_stdout=b'MRD', **options)
 
 
 def awaited_key(work, case):
@@ -411,7 +434,7 @@ def coalesce_pair(work, case):
 
 CASES = {name: awaited_key for name in ('await_replace', 'await_remove', 'await_both')}
 
-CASES.update(scalar_owner=scalar_owner, python_nested_write=python_nested_write, empty_callable=empty_callable, throw_arg=exceptional, throw_key=exceptional,
+CASES.update(owning_field=owning_field, scalar_owner=scalar_owner, python_nested_write=python_nested_write, empty_callable=empty_callable, throw_arg=exceptional, throw_key=exceptional,
              selection_full=selection, anchor_full=anchor,
              failed_store=failed_store, selection=selection, call_modes=call_modes, anchor=anchor)
 
@@ -429,6 +452,6 @@ CASES.update(suspended_owner=suspended_owner, terminal_void=terminal_void, mixed
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('case', choices=CASES)
-    case = sys.argv[2] if llvm else parser.parse_args().case
+    case = sys.argv[sys.argv.index('--llvm') + 1] if llvm else parser.parse_args().case
     with TemporaryDirectory(prefix='expression-access-') as directory:
         CASES[case](Path(directory), case)

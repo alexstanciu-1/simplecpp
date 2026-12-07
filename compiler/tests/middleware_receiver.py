@@ -3,11 +3,12 @@ import json
 import os
 import subprocess
 import tempfile
+import string_selection_case as selection
 from pathlib import Path
 from app_namespace_native import service, invoke, write_build, artifacts
 from extends_native import source_edit
 
-provider="""
+provider=selection.functions + """
 class Tag {
     public int $id;
     public function __construct(int $id) { $this->id=$id; }
@@ -20,10 +21,10 @@ function post(Tag $a,Quote $q):int { $a->id=$q->n; return $a->id; }
 function replace_tag(Tag &$a,int $n):int { $a=new Tag(9); return 4/$n; }
 function check(int $n):int { echo "C"; return $n; }
 """
-main="$a=new Tag(5); echo $a->add(replace_tag($a,1)); $q Quote; echo post($a,$q); return 8;"
+main=r'$original string="many-characters-for-the-heap\0X"; ' + selection.checks + "$a=new Tag(5); echo $a->add(replace_tag($a,1)); $q Quote; echo post($a,$q); return 8;"
 cases=[("$a=new Tag(5); $n int=4; echo $a->mix(second:$n,first:check($n)); return 8;",(8,b"C453D5",b"")),
-       (main,(8,b"D593D3",b"")),
-       (main.replace("a,1","a,0"),(1,b"D5D9",b"division_by_zero\n")),
+       (main,(8,selection.trace+b"D593D3",b"")),
+       (main.replace("a,1","a,0"),(1,selection.trace+b"D5D9",b"division_by_zero\n")),
        ("$a ?Tag; echo $a->add(check(1)); return 8;",(1,b"",b"ownership_empty_access\n"))]
 with tempfile.TemporaryDirectory() as tmp:
     app,ir,native=(Path(tmp)/x for x in ("app","ir","native"))

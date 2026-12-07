@@ -1,0 +1,94 @@
+{
+  "host": "dev002",
+  "baseline": "fresh_corpus_dev002.json",
+  "selected": 338,
+  "passed": 29,
+  "unsupported": 309,
+  "changed_outcomes": [
+    {
+      "test": "compiler_llvm_coalesce_field_all",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_coalesce_hash_all",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_coalesce_collection_field_vector",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_coalesce_collection_field_hash",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_negative",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_end",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_clear",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_empty",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_replace",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_collection_finally_return",
+      "outcome": "unsupported",
+      "node": "ast_try_statement"
+    },
+    {
+      "test": "compiler_llvm_coalesce_assignment_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_assignment_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_assignment_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_shallow_failure",
+      "outcome": "passed",
+      "node": null
+    },
+    {
+      "test": "compiler_llvm_expression_path_conversion_failure",
+      "outcome": "unsupported",
+      "node": "ast_try_statement"
+    },
+    {
+      "test": "compiler_llvm_expression_path_arithmetic_failure",
+      "outcome": "unsupported",
+      "node": "ast_try_statement"
+    },
+    {
+      "test": "compiler_llvm_expression_path_scalar_owner",
+      "outcome": "passed",
+      "node": null
+    }
+  ]
+}

@@ -265,7 +265,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		$value->settle_binary($this->boxed_result($value->operator) ?? throw new \LogicException('Missing boxed result'), $this);
 	}
 
-	private function python_equality(ast_binary_expression $value): bool
+	public function python_equality(ast_binary_expression $value): bool
 	{
 		return ($value->operator === binary_operator::equal || $value->operator === binary_operator::not_equal)
 			&& $value->source()->flavor === flavor::python;

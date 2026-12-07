@@ -8,7 +8,7 @@ from collection_goal_native import guard, revisions
 from protected_static_native import sources as static_sources
 
 
-def prove(work, flavor, quick=False):
+def prove(work, flavor, quick=False, *, run_revisions=revisions):
     forms = fixture(flavor)
     fn, v = forms['function'], forms['v']
     difference = fn('difference', 'int', [('left', 'int'), ('right', 'int')],
@@ -23,7 +23,7 @@ def prove(work, flavor, quick=False):
     main = ('echo difference(right: nextRight(), left: nextLeft()),'
             'digits(4, c: 9),difference(left: 20, right: 3);return 8;')
     answer = b'RL742917'
-    revisions(work, flavor, {'main': main, 'target': difference, 'defaults': defaults, 'effects': effects,
+    run_revisions(work, flavor, {'main': main, 'target': difference, 'defaults': defaults, 'effects': effects,
                              'plain': fn('plain', 'int', [], 'return difference(9, 2);')}, [
         (None, None, answer), (None, None, answer),
         ('main', main.replace('left: nextLeft()', 'right: nextLeft()'), 'Parameter supplied twice'),
@@ -45,7 +45,7 @@ def prove(work, flavor, quick=False):
         helpers = ('function repetitions():int {echo "T";return 3;} '
                    'function fragment():string {echo "S";return "ab";}')
         repeat = 'echo str_repeat(times: repetitions(), string: fragment());return 8;'
-        revisions(runtime, flavor, dict(main=repeat, helpers=helpers), [
+        run_revisions(runtime, flavor, dict(main=repeat, helpers=helpers), [
             (None, None, b'TSababab'), (None, None, b'TSababab'),
             ('main', repeat.replace('times:', 'count:'), 'Unknown named argument: count on str_repeat'),
             ('main', repeat.replace('string:', 'times:'), 'Parameter supplied twice: times'),
@@ -57,7 +57,7 @@ def prove(work, flavor, quick=False):
         ])
         ref = work / 'by-reference'
         ref.mkdir()
-        revisions(ref, flavor, {'main': '$v int=8; return read(slot: $v);',
+        run_revisions(ref, flavor, {'main': '$v int=8; return read(slot: $v);',
                                 'source': 'function read(int &$slot):int {return $slot;}'}, [
                                     (None, None, b''),
                                     ('main', '$v int=8; return read($v);', b'')])
@@ -69,7 +69,7 @@ def prove(work, flavor, quick=False):
               'integer_cast_out_of_range', expected_stdout=b'R')
 
 
-def prove_methods(work, flavor):
+def prove_methods(work, flavor, *, run_revisions=revisions):
     if flavor == 'py':
         target = ('class Writer:\n'
                   '    def write(self, offset: int, count: int = 2) -> int:\n'
@@ -109,7 +109,26 @@ def prove_methods(work, flavor):
             ('main', 'function emit(Output $out):int {return $out->write(offset: 1);} echo emit(new Writer());return 8;',
              b'12'),
         ])
-    revisions(work, flavor, {'main': main, 'target': target, 'effects': effects}, edits)
+    run_revisions(work, flavor, {'main': main, 'target': target, 'effects': effects}, edits)
+
+
+def prove_qualifier(work, *, run_revisions=revisions, **options):
+    target = """
+class Ticket {
+    public function __destruct() { echo "D"; }
+    public static function total(int $a, int $b=5):int { return $a+$b; }
+}
+function ticket(int $divisor):Ticket { echo "Q"; if ($divisor === 0) { throw new Exception("qualification"); } return new Ticket(); }
+function marker():int { echo "A"; return 3; }
+"""
+    main = 'try { echo ticket(1)::total(a:marker()); } catch (Exception $e) { echo "F"; } return 8;'
+    run_revisions(work, 'php', dict(main='return 8;', target=target), [
+        (None, None, b""),
+        ("main", main, b"QDA8"),
+        ("main", main.replace("ticket(1)", "ticket(0)"), b"QF"),
+        ("main", "return 8;", b""),
+        ("main", main, b"QDA8"),
+    ], **options)
 
 
 def prove_static_methods(work, flavor):
@@ -198,7 +217,13 @@ if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true')
-    if parser.parse_args().quick:
+    parser.add_argument('--qualifier', action='store_true')
+    args = parser.parse_args()
+    if args.qualifier:
+        with TemporaryDirectory() as work:
+            prove_qualifier(Path(work))
+        raise SystemExit(0)
+    if args.quick:
         with TemporaryDirectory(prefix='scpp-named-arguments-') as tmp:
             prove(Path(tmp), 'php', quick=True)
         raise SystemExit(0)

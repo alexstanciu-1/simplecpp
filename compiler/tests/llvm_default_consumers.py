@@ -1,5 +1,6 @@
 """Embedding of cross-unit omitted scalar, string and enum defaults."""
 from pathlib import Path
+import os
 import sys
 import tempfile
 
@@ -31,6 +32,8 @@ function explicitUse():void {
 '''
 sources = {'main': 'implicitUse(); echo "|"; explicitUse(); return 8;', 'kind': kind,
            'api': api, 'token': token, 'omitted': omitted, 'explicit': explicit}
+# Fresh embeds the default only in the caller and uses a fixed word for this enum.
+enum_consumers = ['omitted'] if os.getenv('SCPP_LLVM_BACKEND') == 'fresh' else ['omitted', 'token']
 with tempfile.TemporaryDirectory() as work:
     revisions(Path(work), 'php', sources, [
         (None, None, b'300A\0B7|1E9'),
@@ -42,5 +45,5 @@ with tempfile.TemporaryDirectory() as work:
         ('token', token, b'70000A\0B7|1E9'),
         ('kind', kind, b'300A\0B7|1E9'),
         (None, None, b'300A\0B7|1E9')],
-        **({'rebuilt': {1: ['omitted'], 2: ['omitted'], 3: ['omitted', 'token'], 4: [],
-                        5: ['omitted'], 6: ['omitted'], 7: ['omitted', 'token'], 8: []}, 'restart_before': (5, 6, 7, 8)} if '--llvm' in sys.argv else {}))
+        **({'rebuilt': {1: ['omitted'], 2: ['omitted'], 3: enum_consumers, 4: [],
+                        5: ['omitted'], 6: ['omitted'], 7: enum_consumers, 8: []}, 'restart_before': (5, 6, 7, 8)} if '--llvm' in sys.argv else {}))

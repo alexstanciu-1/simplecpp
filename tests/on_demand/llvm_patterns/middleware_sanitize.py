@@ -5,10 +5,14 @@ import json
 import os
 import subprocess as sp
 import tempfile
+import argparse
 
 root = Path(__file__).resolve().parents[3]
 build = root / "build/clang"
-sample = root / "samples/llvm-reservations-200k"
+parser = argparse.ArgumentParser()
+parser.add_argument('--billing', type=Path, help='billing model directory containing module.json')
+args = parser.parse_args()
+sample = args.billing or root / "samples/llvm-reservations-200k"
 env = dict(os.environ, SCPP_LLVM_BACKEND="fresh", SCPP_LLVM_VERIFY_PLAN="1",
            ASAN_OPTIONS="detect_leaks=1:halt_on_error=1", UBSAN_OPTIONS="halt_on_error=1")
 flags = ["clang++-18", "-O1", "-g", "-stdlib=libc++", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
@@ -29,5 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sp.run([*flags, *objects, build / "libscpp_runtime.a", "-o", exe], check=True)
     expected = b"quote 19850\nbooked R1\nsold out\nchanged 29650\nrefund 29400\nbooked R2\navailable 0\n"
     result = sp.run([exe], capture_output=True, env=env)
+    if args.billing:
+        expected = b"Billing workflows passed.\n"
     assert (result.returncode, result.stdout, result.stderr) == (0, expected, b""), result
     print(f"{len(inputs)} application modules and {len(bridges)} bridges passed ASan/UBSan with leak detection")

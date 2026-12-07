@@ -1,0 +1,1682 @@
+{
+  "host": "dev002",
+  "selection": "registered --llvm executable harnesses except compiler_llvm_fresh_*",
+  "counts": {
+    "unsupported": 320,
+    "passed": 18
+  },
+  "tests": [
+    {
+      "test": "compiler_llvm_coalesce_boxed_path_mixed",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_boxed_path_dynamic",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_nested_conditional_paths",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_deep_conditional_paths",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_cli_environment",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_variadic_callables",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_variadic_closures",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_variadic_constructors",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_variadic_instance_methods",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_variadic_static_methods",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_variadic_unpack",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_named_variadic",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_readonly_variadic",
+      "outcome": "unsupported",
+      "node": "ast_unpacked_call"
+    },
+    {
+      "test": "compiler_llvm_coalesce_field_all",
+      "outcome": "unsupported",
+      "node": "ast_property_compound"
+    },
+    {
+      "test": "compiler_llvm_coalesce_hash_all",
+      "outcome": "unsupported",
+      "node": "ast_index_compound"
+    },
+    {
+      "test": "compiler_llvm_coalesce_collection_field_vector",
+      "outcome": "unsupported",
+      "node": "ast_index_compound"
+    },
+    {
+      "test": "compiler_llvm_coalesce_collection_field_hash",
+      "outcome": "unsupported",
+      "node": "ast_keyed_collection_expression"
+    },
+    {
+      "test": "compiler_llvm_coalesce_boxed_mixed",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_boxed_dynamic",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_boxed_null_dynamic",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_boxed_field_mixed",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_boxed_field_dynamic",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_boxed_field_null_dynamic",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_negative",
+      "outcome": "unsupported",
+      "node": "ast_index_compound"
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_end",
+      "outcome": "unsupported",
+      "node": "ast_index_compound"
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_clear",
+      "outcome": "unsupported",
+      "node": "ast_clean_statement"
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_empty",
+      "outcome": "unsupported",
+      "node": "ast_index_compound"
+    },
+    {
+      "test": "compiler_llvm_coalesce_vector_replace",
+      "outcome": "unsupported",
+      "node": "ast_clean_statement"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_php",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_write_php",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_admission_php",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_mutation_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_mutation_failure_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_nested_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_nested_missing_php",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_append_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_append_missing_php",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_nested_mutation_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_nested_mutation_failure_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_deep_php",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_deep_missing_php",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_field_store_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_field_mutation_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_field_readonly_php",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_field_missing_php",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_static_php",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_computed_static_limits_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_exercise_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_missing_php",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_exercise_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_missing_cpp",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_exercise_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_dynamic_arrow_missing_js",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_position_index_php",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_position_index_cpp",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_string_control_returns",
+      "outcome": "unsupported",
+      "node": "ast_switch_statement"
+    },
+    {
+      "test": "compiler_llvm_numeric_storage_defaults",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_typed_constant_values",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_fixed_array_field_copy",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_php_source_paths",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_php_destructuring",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_default_consumers",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_python_assignment_chain",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_python_parallel_assignment",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_erased_reference_returns_native",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_general_mixed_predicates",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_scalar_collection_recipes",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_integer_owner_calls",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_clean",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_recursive_collections",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_scoped_field_borrow",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_count_reader_private",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_count_reader_keyed",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_count_reader_named",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_count_reader_vector",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_count_reader_hash",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_count_reader_cpp",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_count_reader_js",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_reference_parameters_aliases",
+      "outcome": "unsupported",
+      "node": "ast_local_alias"
+    },
+    {
+      "test": "compiler_llvm_reference_parameters_returns",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_reference_parameters_forwarding",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_reference_parameters_methods",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_reference_parameters_override",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_reference_parameters_indexed",
+      "outcome": "unsupported",
+      "node": "ast_try_statement"
+    },
+    {
+      "test": "compiler_llvm_translated_blocking_wait",
+      "outcome": "unsupported",
+      "node": "ast_base_statement"
+    },
+    {
+      "test": "compiler_llvm_translated_runtime_descriptor",
+      "outcome": "unsupported",
+      "node": "ast_base_statement"
+    },
+    {
+      "test": "compiler_llvm_translated_publisher_cleanup",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_translated_vector_recipe",
+      "outcome": "unsupported",
+      "node": "ast_foreach_statement"
+    },
+    {
+      "test": "compiler_llvm_translated_closure_dependencies",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_translated_callable_signatures",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_bootstrap_name_binding_php",
+      "outcome": "unsupported",
+      "node": "ast_global_declaration"
+    },
+    {
+      "test": "compiler_llvm_bootstrap_property_collection_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_bootstrap_runtime_lookup_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_source_loader_callbacks_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_runtime_operand_projection_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_bootstrap_name_binding_cpp",
+      "outcome": "unsupported",
+      "node": "ast_global_declaration"
+    },
+    {
+      "test": "compiler_llvm_bootstrap_property_collection_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_bootstrap_runtime_lookup_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_source_loader_callbacks_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_runtime_operand_projection_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_bootstrap_name_binding_js",
+      "outcome": "unsupported",
+      "node": "ast_global_declaration"
+    },
+    {
+      "test": "compiler_llvm_bootstrap_property_collection_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_bootstrap_runtime_lookup_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_source_loader_callbacks_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_runtime_operand_projection_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_preparation_recovery_php",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_preparation_recovery_cpp",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_preparation_recovery_js",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_callable_reference_inputs_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_callable_reference_inputs_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_callable_reference_inputs_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_callable_reference_inputs_owned",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_readonly_callable_inputs_signatures",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_readonly_callable_inputs_vector",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_readonly_callable_inputs_hash",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_readonly_constructors",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_instance_owned_callables",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_constant_fact_cast",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_readonly_parameters",
+      "outcome": "unsupported",
+      "node": "ast_local_alias"
+    },
+    {
+      "test": "compiler_llvm_global_declaration",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_cpp_literal_bytes",
+      "outcome": "unsupported",
+      "node": "ast_match_expression"
+    },
+    {
+      "test": "compiler_llvm_ast_type_ownership",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_duplicate_links",
+      "outcome": "unsupported",
+      "node": "ast_new_expression"
+    },
+    {
+      "test": "compiler_llvm_escape_selection",
+      "outcome": "unsupported",
+      "node": "ast_switch_statement"
+    },
+    {
+      "test": "compiler_llvm_string_scanner",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nullable_scalar_fields",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nullable_string_fields",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_record_constructor_arguments_php",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_record_constructor_arguments_cpp",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_record_constructor_arguments_js",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_collection_finally_return",
+      "outcome": "unsupported",
+      "node": "ast_keyed_collection_expression"
+    },
+    {
+      "test": "compiler_llvm_record_return_forwarding",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_record_promise_lifetime",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_vector_record_moves",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_hash_record_moves",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_record_selection",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_record_assignment",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_record_coalesce",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_nested_literal_moves",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_nested_checked_reads",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_conditional_child_write",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_member_argument_lifetime",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_member_collection_argument",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_callable_collection_input",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_single_record_input",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_record_scalar_inputs",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_shared_result_inputs",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_callable_scalar_inputs",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_selection_owner_lifetime",
+      "outcome": "unsupported",
+      "node": "ast_match_expression"
+    },
+    {
+      "test": "compiler_llvm_binary_operand_lifetime",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_projected_membership",
+      "outcome": "unsupported",
+      "node": "ast_binary_expression"
+    },
+    {
+      "test": "compiler_llvm_generator_output_lifetime",
+      "outcome": "unsupported",
+      "node": "ast_foreach_statement"
+    },
+    {
+      "test": "compiler_llvm_foreach_record_outputs",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_callable_capture_lifetime",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_weak_hash_values",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_owner_argument_order",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_owned_callables",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_callable_properties",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_computed_constants",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_owned_callable_fields",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_closure_reference_returns",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_access_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_late_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_updates_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_expression_calls_php",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_static_expression_data_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_access_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_late_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_updates_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_expression_calls_cpp",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_static_expression_data_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_access_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_late_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_updates_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_static_expression_calls_js",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_static_expression_data_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_scoped_element_borrows_writes",
+      "outcome": "unsupported",
+      "node": "ast_foreach_statement"
+    },
+    {
+      "test": "compiler_llvm_scoped_element_borrows_captures",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_scoped_element_borrows_forward",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_stringable_mixed_sources",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nested_traits_php",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_trait_hooks_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_abstract_trait_hooks_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_alias_php",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_trait_fields_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_members_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_undefined_key_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_guarded_unions__guards_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_guarded_unions__branches_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_readonly_union_fields_php",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_union_parameters_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_intersection_parameters_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_required_fields_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_parent_php",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_nested_traits_cpp",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_trait_hooks_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_abstract_trait_hooks_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_alias_cpp",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_trait_fields_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_members_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_undefined_key_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_guarded_unions__guards_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_guarded_unions__branches_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_readonly_union_fields_cpp",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_union_parameters_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_intersection_parameters_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_required_fields_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_parent_cpp",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_nested_traits_js",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_trait_hooks_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_abstract_trait_hooks_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_alias_js",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_trait_fields_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_members_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_undefined_key_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_guarded_unions__guards_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_guarded_unions__branches_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_readonly_union_fields_js",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_union_parameters_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_intersection_parameters_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_required_fields_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_parent_js",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_trait_lifecycle",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_assignment_php",
+      "outcome": "unsupported",
+      "node": "ast_assignment_statement"
+    },
+    {
+      "test": "compiler_llvm_union_return_direct_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_union_return_virtual_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_union_return_static_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_union_pipeline_php",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_guarded_intersections_php",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_match_php",
+      "outcome": "unsupported",
+      "node": "ast_match_expression"
+    },
+    {
+      "test": "compiler_llvm_match_conditions_php",
+      "outcome": "unsupported",
+      "node": "ast_match_expression"
+    },
+    {
+      "test": "compiler_llvm_token_source_php",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_shared_struct_views_php",
+      "outcome": "unsupported",
+      "node": "ast_name_expression"
+    },
+    {
+      "test": "compiler_llvm_shared_variance_php",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_interface_inheritance_php",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_fixed_array_extents_php",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_staged_ownership_php",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_hash_find_php",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_nested_collections_php",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_shared_keys_php",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_assignment_cpp",
+      "outcome": "unsupported",
+      "node": "ast_assignment_statement"
+    },
+    {
+      "test": "compiler_llvm_union_return_direct_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_union_return_virtual_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_union_return_static_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_union_pipeline_cpp",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_guarded_intersections_cpp",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_match_cpp",
+      "outcome": "unsupported",
+      "node": "ast_match_expression"
+    },
+    {
+      "test": "compiler_llvm_match_conditions_cpp",
+      "outcome": "unsupported",
+      "node": "ast_match_expression"
+    },
+    {
+      "test": "compiler_llvm_token_source_cpp",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_shared_struct_views_cpp",
+      "outcome": "unsupported",
+      "node": "ast_name_expression"
+    },
+    {
+      "test": "compiler_llvm_shared_variance_cpp",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_interface_inheritance_cpp",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_fixed_array_extents_cpp",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_staged_ownership_cpp",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_hash_find_cpp",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_nested_collections_cpp",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_shared_keys_cpp",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_coalesce_assignment_js",
+      "outcome": "unsupported",
+      "node": "ast_assignment_statement"
+    },
+    {
+      "test": "compiler_llvm_union_return_direct_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_union_return_virtual_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_union_return_static_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_union_pipeline_js",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_guarded_intersections_js",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_match_js",
+      "outcome": "unsupported",
+      "node": "ast_match_expression"
+    },
+    {
+      "test": "compiler_llvm_match_conditions_js",
+      "outcome": "unsupported",
+      "node": "ast_match_expression"
+    },
+    {
+      "test": "compiler_llvm_token_source_js",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_shared_struct_views_js",
+      "outcome": "unsupported",
+      "node": "ast_name_expression"
+    },
+    {
+      "test": "compiler_llvm_shared_variance_js",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_interface_inheritance_js",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_fixed_array_extents_js",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_staged_ownership_js",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_hash_find_js",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_nested_collections_js",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_shared_keys_js",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_field_reads",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_field_admission",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_field_nominal",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_field_index_key",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_dispatch",
+      "outcome": "unsupported",
+      "node": "ast_record_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_lifetime",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_suspended",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_suspended_failure",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_mixed_suspended",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_terminal_void_suspended",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_index_suspended",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_suspended_suffix",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_enum_properties",
+      "outcome": "unsupported",
+      "node": "ast_enum_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_enum_property_admission",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_enum_method",
+      "outcome": "unsupported",
+      "node": "ast_enum_declaration"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_enum_selected_case",
+      "outcome": "unsupported",
+      "node": "ast_call_expression"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_named",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_index_ordinary_owner",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_repeated_index_owner",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_vector_hash",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_hash_vector",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_vector_hash_missing",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_hash_vector_missing",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_terminal_index_call_missing_vector",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_terminal_index_call_missing_hash",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_terminal_index_call_recovery_vector",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_nullsafe_terminal_index_call_recovery_hash",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_writable_foreach",
+      "outcome": "unsupported",
+      "node": "ast_foreach_statement"
+    },
+    {
+      "test": "compiler_llvm_expression_path_await_replace",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_await_remove",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_await_both",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_suspended_owner",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_empty_callable",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_throw_key",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_throw_arg",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_failed_store",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_shallow_failure",
+      "outcome": "unsupported",
+      "node": "ast_keyed_collection_expression"
+    },
+    {
+      "test": "compiler_llvm_expression_path_conversion_failure",
+      "outcome": "unsupported",
+      "node": "ast_keyed_collection_expression"
+    },
+    {
+      "test": "compiler_llvm_expression_path_selection",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_call_modes",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_anchor",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_bounds_string",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_bounds_vector",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_bounds_fixed",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_bounds_hash",
+      "outcome": "unsupported",
+      "node": "ast_instance_field"
+    },
+    {
+      "test": "compiler_llvm_expression_path_terminal_void",
+      "outcome": "unsupported",
+      "node": "ast_discard_statement"
+    },
+    {
+      "test": "compiler_llvm_expression_path_mixed_read",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_nullsafe_write",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_expression_path_grouped_absent",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_expression_path_grouped_present",
+      "outcome": "unsupported",
+      "node": "ast_nullsafe_member"
+    },
+    {
+      "test": "compiler_llvm_expression_path_factory_match",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_factory_ternary",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_arithmetic_failure",
+      "outcome": "unsupported",
+      "node": "ast_keyed_collection_expression"
+    },
+    {
+      "test": "compiler_llvm_expression_path_predicate_after_write",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_qualified_receiver",
+      "outcome": "passed"
+    },
+    {
+      "test": "compiler_llvm_expression_path_declared_match",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_declared_ternary",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_signatures_match",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_signatures_ternary",
+      "outcome": "unsupported",
+      "node": "ast_parameter_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_wrapper_coalesce",
+      "outcome": "unsupported",
+      "node": "ast_binary_expression"
+    },
+    {
+      "test": "compiler_llvm_expression_path_handle_coalesce",
+      "outcome": "unsupported",
+      "node": "ast_binary_expression"
+    },
+    {
+      "test": "compiler_llvm_expression_path_awaited_coalesce",
+      "outcome": "unsupported",
+      "node": "ast_function_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_python_nested_write",
+      "outcome": "unsupported",
+      "node": "ast_local_declaration"
+    },
+    {
+      "test": "compiler_llvm_expression_path_scalar_owner",
+      "outcome": "unsupported",
+      "node": "ast_keyed_collection_expression"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+define i64 @scalar_66756e633a706f7374_vv(ptr nocapture readonly %v0, { i64, i64 } %v1) local_unnamed_addr {
+entry:
+  %v1.fca.1.extract = extractvalue { i64, i64 } %v1, 1
+  %v5 = load ptr, ptr %v0, align 8
+  %v6 = tail call ptr @fresh_require(ptr %v5)
+  store i64 %v1.fca.1.extract, ptr %v6, align 8
+  %v8 = load ptr, ptr %v0, align 8
+  %v9 = tail call ptr @fresh_require(ptr %v8)
+  %v11 = load i64, ptr %v9, align 8
+  ret i64 %v11
+}

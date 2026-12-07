@@ -3,17 +3,19 @@ from pathlib import Path
 import tempfile
 import os
 import sys
+import string_selection_case as selection
 from llvm_writable_revisions import revisions
 
 os.environ.update(SCPP_LLVM_BACKEND="fresh",SCPP_LLVM_VERIFY_PLAN="1")
 sys.argv[1:1]=["--llvm","all"]
-provider=r'''
+provider=selection.functions + r'''
 function copy_and_append(string $s):string { $s .= $s; return $s; }
 function replace_with(string &$s,string $rhs):int { $s=$rhs; return 3; }
 function show(string $a,int $n):int { echo $a,$n; return 8; }
 '''
 entry=r'''
 $original string="many-characters-for-the-heap\0X";
+''' + selection.checks + r'''
 $copy=copy_and_append($original);
 echo $copy;
 return show($original,replace_with($original,"new"));
@@ -21,9 +23,9 @@ return show($original,replace_with($original,"new"));
 raw=b"many-characters-for-the-heap\0X"
 with tempfile.TemporaryDirectory() as temp:
     revisions(Path(temp),"php",dict(main=entry,provider=provider),[
-        (None,None,raw*3+b"3"),("provider",provider.replace("$s .= $s;",'$s .= "Z";'),raw+b"Z"+raw+b"3"),
+        (None,None,selection.trace+raw*3+b"3"),("provider",provider.replace("$s .= $s;",'$s .= "Z";'),selection.trace+raw+b"Z"+raw+b"3"),
         ("provider",provider.replace("return 3;",'echo $s; $zero int=0; return 9/$zero;'),
-         (1,raw*2+b"new",b"division_by_zero\n"))],restart_before=(2,),rebuilt={1:["provider"],2:["provider"]})
+         (1,selection.trace+raw*2+b"new",b"division_by_zero\n"))],restart_before=(2,),rebuilt={1:["provider"],2:["provider"]})
 
 with tempfile.TemporaryDirectory() as temp:
     entry=r'$s string="a\0b"; $x=str_replace("a","qqq",$s); echo $x; return strlen($x)+3;'

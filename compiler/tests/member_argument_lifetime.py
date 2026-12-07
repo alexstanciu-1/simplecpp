@@ -19,6 +19,7 @@ function required():Probe {echo "R";return new Probe();}
 function opt(?int $x):void {echo "O";}
 function one(int $x):void {echo "S";}
 class Cut extends Exception {}
+function fail_opt(?int $x):void {echo "T";throw new Cut();}
 function cut():int {echo "X";throw new Cut();}
 function later():int {echo "L";return 4;}
 function show(int $x,int $y):void {echo $x,$y;}
@@ -26,13 +27,14 @@ function text(string $s,int $y):void {echo $s,$y;}
 function optional(?int $x,int $y):void {echo $x ?? 0,$y;}
 '''
 main = '''
+try {fail_opt(fresh()?->n);} catch(Cut $e){echo "C|";}
 opt(fresh()?->n);echo "|";one(fresh()?->n ?? 0);echo "|";
 show(required()->n,later());echo "|";show(fresh()?->n ?? 0,later());echo "|";
 text(required()->text,later());echo "|";optional(fresh()?->n,later());echo "|";
 show(fresh()?->missing ?? later(),9);echo "|";
 try {text(required()->text,cut());} catch(Cut $e){echo "C";}return 8;
 '''
-base = b'FOD|FDS|RDL74|FDL74|RDLA\x00B4|FDL74|FDL49|RDXC'
+base = b'FTDC|FOD|FDS|RDL74|FDL74|RDLA\x00B4|FDL74|FDL49|RDXC'
 edited = base.replace(b'74', b'84')
 with tempfile.TemporaryDirectory() as work:
     revisions(Path(work), 'php', {'ops': api, 'main': main}, [

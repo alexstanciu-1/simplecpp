@@ -1,8 +1,13 @@
 """Sibling interface views share an object and reject an incompatible receiver."""
 from pathlib import Path
+import sys
 import tempfile
 
-from collection_goal_native import guard, revisions
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import guard, memcheck_prefix, revisions
+else:
+    from collection_goal_native import guard, revisions
 
 
 TYPES = """
@@ -28,5 +33,9 @@ return 8;
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='scpp-interface-access-') as tmp:
         work = Path(tmp)
-        revisions(work, 'php', dict(main=ENTRY, types=TYPES), [(None, None, b'10077')])
+        options = dict(restart_before=(2,), rebuilt={1: ['types'], 2: ['types'], 3: []},
+                       executable_prefix=memcheck_prefix(work)) if llvm else {}
+        revisions(work, 'php', dict(main=ENTRY, types=TYPES),
+                  [(None, None, b'10077'), ('types', TYPES.replace('$this->x=$n;', '$this->x=$n+2;'), b'10079'),
+                   ('types', TYPES, b'10077'), (None, None, b'10077')], **options)
         guard(work, 'php', 'mismatch', TYPES + 'right(new Single()); return 8;', 'invalid_object_cast')

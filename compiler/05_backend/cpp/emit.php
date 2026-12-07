@@ -31,6 +31,7 @@ final class Cpp_Exit
 final class Cpp_Emitter
 {
 	use Cpp_Conditional;
+	use Cpp_Selected_Field_Write;
 	use Cpp_Iteration;
 
 	use Cpp_Record_Decoder;
@@ -102,6 +103,10 @@ final class Cpp_Emitter
 	private function conversion(type_definition $type, int $conversion /** uint16 */, string $value,
 		?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
+		if ($syntax !== null && Cpp_Ownership::enabled()) {
+			$view = Cpp_Ownership::implicit($syntax, $source_type ?? $syntax->type_def(), $type, $conversion, $value, $this->inline_adapters);
+			if ($view !== null) return $view;
+		}
 		if ($conversion === value_conversion::guarded_intersection) {
 			$from = $syntax->type_def();
 			$base = $from->payload === $type->base->payload ? $value
@@ -178,15 +183,28 @@ final class Cpp_Emitter
 		}
 	}
 
+	/** Materialize both operands in order around any coroutine steps emitted by the right operand. */
+	private function stage_binary_operands(ast_binary_expression $source, int $right_start, string &$left, string &$right): void
+	{
+		$rhs = array_splice($this->async_steps, $right_start);
+		if (!$source->left->type_def()->cpp_trivial_value() || !$source->right->type_def()->cpp_trivial_value()
+			|| !$source->execution_type()->cpp_trivial_value()) ++$this->async_owned_steps;
+		$prefix = 'operand_' . $source->start . '_' . $source->end;
+		$this->async_steps[] = "[[maybe_unused]] const auto {$prefix}_left = $left;";
+		array_push($this->async_steps, ...$rhs);
+		$this->async_steps[] = "[[maybe_unused]] const auto {$prefix}_right = $right;";
+		$left = $prefix . '_left';
+		$right = $prefix . '_right';
+	}
+
 	/**
 	 * Evaluate the needle once before the receiver. A chain already holds the needle.
 	 * @param array<string,bool> $required_headers
 	 */
-	private function membership_test(ast_binary_expression $value, string $left, string $right, array &$required_headers /** array<string,bool> */, bool $key_captured): string
+	private function membership_test(ast_binary_expression $value, string $left, string $right, array &$required_headers /** array<string,bool> */, bool $capture): string
 	{
 		/** @var membership_type $type */
 		$type = $value->execution_type();
-		$capture = !$key_captured && $value->stages_membership_key();
 		$key = $capture ? 'membership_key' : $left;
 		$test = $type->lower_cpp_membership($value->left, $key, $right, $required_headers);
 		if ($value->operator === binary_operator::key_not_in) $test = '!(' . $test . ')';
@@ -896,11 +914,11 @@ CPP;
 				}
 			}
 			$base_initializer = '';
-			$first = $function->body()->statements[0] ?? null;
-			if ($first instanceof ast_base_statement) {
+			$base_site = Call_Arguments::base_initializer($function);
+			if ($base_site !== null) {
 				$this->qualified_adapters = true;
 				try {
-					$base_initializer = $this->base_initializer($first->value, $global_references, $declarations, $required_headers);
+					$base_initializer = $this->base_initializer($base_site, $global_references, $declarations, $required_headers);
 				} finally {
 					$this->qualified_adapters = false;
 				}
@@ -1276,6 +1294,9 @@ CPP;
 				}
 				$lines[] = "\t" . $transfer;
 			}
+			elseif ($statement instanceof ast_foreach_statement && $statement->value instanceof ast_writable_element && Cpp_Ownership::enabled()) {
+				$this->middleware_iteration($statement, $lines, $declarations, $global_references, $required_headers, $function);
+			}
 			elseif ($statement instanceof ast_foreach_statement && $statement->value instanceof ast_writable_element) {
 				$source = $statement->source_value;
 				$owner = $this->name($source->local_def());
@@ -1500,16 +1521,8 @@ CPP;
 				}
 			}
 			elseif ($statement instanceof ast_rethrow_statement) {
-				// A nested finally may execute under a different native unwind. Use the lexical transport there.
-				$rethrow = 'throw;';
-				for ($node = $statement; !($node instanceof ast_catch_clause); $node = $node->parent) {
-					if ($node->parent instanceof ast_try_statement && $node === $node->parent->finalizer) {
-						$rethrow = 'throw caught_exception;';
-						break;
-					}
-				}
-				if ($node instanceof ast_catch_clause && $node->parent->suspending_handlers) $rethrow = 'throw caught_exception;';
-				$lines[] = "\t" . $rethrow;
+				[$arm, $finalizer] = Rethrow_Source::locate($statement);
+				$lines[] = $finalizer || $arm->parent->suspending_handlers ? "\tthrow caught_exception;" : "\tthrow;";
 			}
 			elseif ($statement instanceof ast_throw_statement) {
 				$raise = $this->throw_call($statement->operation, $global_references, $declarations, $required_headers);
@@ -1587,6 +1600,10 @@ CPP;
 				$steps[] = 'auto element_value = ' . $type->lower_cpp_exact_argument($statement->value, $conversion, $rhs, $this->inline_adapters) . ';';
 				$steps[] = $type->lower_cpp_path_store($place, $parents, 'element_index', 'element_value');
 				$lines[] = $this->async_statement('{ ' . implode(' ', $steps) . ' }');
+			}
+			elseif ($statement instanceof ast_field_assignment && $statement->retain_selected_owner && !$statement->transfer
+				&& !$this->async_body && $statement->selected_record_element() === null && Cpp_Ownership::enabled()) {
+				$lines[] = $this->selected_field_write($statement, $global_references, $declarations, $required_headers);
 			}
 			elseif ($statement instanceof ast_field_assignment) {
 				$before = $this->suspensions;
@@ -2120,11 +2137,10 @@ CPP;
 				$lines[] = "\tif ($saved.ptr) {";
 				$lines[] = "\t\tconst auto& caught_exception = $saved;";
 			}
-			foreach ($syntax->handlers as $index => $handler) {
+			$exhaustive = Catch_Selection::walk($syntax, function(ast_catch_clause $handler, int $index, type_definition $type, bool $is_root) use (&$lines, &$declarations, &$globals, &$headers, $function, $root): void {
 				$binding = $this->name($handler->binding);
-				$type = $handler->binding->type_def();
 				$branch = $index === 0 ? '' : 'else ';
-				if ($type === $root) {
+				if ($is_root) {
 					$lines[] = "\t\t" . $branch . '{';
 					$lines[] = "\t\t\t[[maybe_unused]] auto " . $binding . ' = caught_exception;';
 				} else {
@@ -2135,8 +2151,8 @@ CPP;
 					$lines[] = "\t\t" . $line;
 				}
 				$lines[] = "\t\t}";
-			}
-			if ($type !== $root) $lines[] = $syntax->suspending_handlers ? "\t\telse throw caught_exception;" : "\t\telse throw;";
+			});
+			if (!$exhaustive) $lines[] = $syntax->suspending_handlers ? "\t\telse throw caught_exception;" : "\t\telse throw;";
 		}
 		$lines[] = "\t}";
 		if ($syntax->suspending_handlers) {
@@ -2187,16 +2203,27 @@ CPP;
 			$steps = [];
 			$row = $entry->receiver;
 			$parents = [];
-			if ($statement->prepared_root?->type_def() instanceof boxed_type_definition) {
-				$receiver = $this->collection_root_place($statement->prepared_root, $globals, $declarations, $headers, $steps);
-				$parents = $this->boxed_path_keys($row, null, $globals, $declarations, $headers, $steps);
+			if (Cpp_Ownership::enabled() && $statement->prepared_root === null && ($collection instanceof vector_type_definition || $collection instanceof hash_type_definition)) {
+				[$receiver, $key] = Conditional_Entry::select($entry, function(ast_expression $root) use (&$globals, &$declarations, &$headers): string {
+					$steps = [];
+					$place = $this->collection_root_place($root, $globals, $declarations, $headers, $steps);
+					array_push($this->async_steps, ...$steps);
+					return $place;
+				}, function(ast_expression $index) use (&$globals, &$declarations, &$headers): string {
+					return $this->value($index, $globals, $declarations, $headers);
+				});
 			} else {
-				$receiver = $statement->prepared_root !== null
-					? $this->nested_collection_place($statement->prepared_root, $row, $globals, $declarations, $headers, $steps)
-					: $this->collection_root_place($row, $globals, $declarations, $headers, $steps);
+				if ($statement->prepared_root?->type_def() instanceof boxed_type_definition) {
+					$receiver = $this->collection_root_place($statement->prepared_root, $globals, $declarations, $headers, $steps);
+					$parents = $this->boxed_path_keys($row, null, $globals, $declarations, $headers, $steps);
+				} else {
+					$receiver = $statement->prepared_root !== null
+						? $this->nested_collection_place($statement->prepared_root, $row, $globals, $declarations, $headers, $steps)
+						: $this->collection_root_place($row, $globals, $declarations, $headers, $steps);
+				}
+				array_push($this->async_steps, ...$steps);
+				$key = $this->value($entry->index, $globals, $declarations, $headers);
 			}
-			array_push($this->async_steps, ...$steps);
-			$key = $this->value($entry->index, $globals, $declarations, $headers);
 			$this->async_steps[] = 'const auto coalesce_key = ' . $collection->lower_cpp_key($entry->index, $key) . ';';
 			$present = $parents === [] ? $collection->lower_cpp_entry_presence($receiver, 'coalesce_key')
 				: $collection->lower_cpp_path_presence($receiver, $parents, 'coalesce_key');
@@ -2215,10 +2242,9 @@ CPP;
 				: $collection->lower_cpp_path_store($receiver, $parents, 'coalesce_key', $value);
 			return $this->async_statement('if (!(' . $present . ')) { ' . implode(' ', $rhs) . ' }');
 		}
+		if (Cpp_Ownership::enabled()) return $this->middleware_nullable_write($statement, $globals, $declarations, $headers);
 		$field = $statement instanceof ast_property_compound;
 		$destination = $field ? $statement->target : $statement->local_def();
-		/** @var carrier_type_definition $type */
-		$type = $destination->type_def();
 		if ($field) {
 			$steps = [];
 			$place = $this->retained_place($destination, $globals, $declarations, $headers, $steps);
@@ -2226,12 +2252,19 @@ CPP;
 			$this->async_steps[] = 'auto& coalesce_target = ' . $place . ';';
 			$name = 'coalesce_target';
 		} else $name = $this->name($destination);
-		[$value, $rhs] = $this->staged_operand($statement->value, $globals, $declarations, $headers);
-		$conversion = $statement->conversion();
+		return $this->nullable_fallback($name, $destination, $statement->value, $statement->conversion(), $globals, $declarations, $headers);
+	}
+
+	/** @param array<string,mixed> $globals @param array<string,mixed> $declarations @param array<string,bool> $headers */
+	private function nullable_fallback(string $name, ast_node $destination, ast_expression $fallback, int $conversion,
+		array &$globals, array &$declarations, array &$headers): string
+	{
+		$type = $destination->type_def();
+		[$value, $rhs] = $this->staged_operand($fallback, $globals, $declarations, $headers);
 		foreach ($type->conversion_headers($conversion) as $header) $headers[$header] = true;
-		if (!$field && $conversion === value_conversion::identity && $statement->value instanceof ast_name_expression && $statement->value->refers_to($destination)) {
+		if ($destination instanceof ast_local_binding && $conversion === value_conversion::identity && $fallback instanceof ast_name_expression && $fallback->refers_to($destination)) {
 			$rhs[] = '(void)' . $name . ';';
-		} else $rhs[] = $name . ' = ' . $this->conversion($type, $conversion, $value, $statement->value) . ';';
+		} else $rhs[] = $name . ' = ' . $this->conversion($type, $conversion, $value, $fallback) . ';';
 		return $this->async_statement('if (!(' . $type->lower_cpp_presence($name) . ')) { ' . implode(' ', $rhs) . ' }');
 	}
 
@@ -2421,12 +2454,9 @@ CPP;
 	private function boxed_path_keys(ast_expression $row, ast_expression|string|null $leaf, array &$globals,
 		array &$declarations, array &$headers, array &$steps): array
 	{
+		[$row, $parents] = Boxed_Path::split($row);
 		$keys = [];
-		while ($row instanceof ast_index_expression || ($row instanceof ast_field_expression && $row->is_dynamic_key())) {
-			$keys['parent_key_' . $row->end] = $row instanceof ast_index_expression ? $row->index : $row->field;
-			$row = $row->receiver;
-		}
-		$keys = array_reverse($keys, true);
+		foreach ($parents as $end => $key) $keys['parent_key_' . $end] = $key;
 		$parent_keys = array_keys($keys);
 		if ($leaf !== null) $keys['element_index'] = $leaf;
 		foreach ($keys as $name => $index) {
@@ -2547,12 +2577,8 @@ CPP;
 					$subject = 'dispatch_subject';
 				}
 			}
-			$default = null;
-			foreach ($match->arms as $arm) {
-				if ($arm->labels === []) {
-					$default = $arm;
-					continue;
-				}
+			$tested = Match_Walk::tested($match);
+			foreach ($tested as $arm) {
 				if ($conditional) {
 					[$test, $prerequisites] = $this->staged_operand($arm->labels[0], $globals, $declarations, $headers, condition: true);
 					if ($prerequisites !== []) {
@@ -2572,7 +2598,7 @@ CPP;
 				$code .= 'if (' . $test . ') { '
 					. $this->selection_exit($arm->result, $globals, $declarations, $headers, $result) . ' } ';
 			}
-			$code .= $this->selection_exit($default->result, $globals, $declarations, $headers, $result);
+			$code .= $this->selection_exit($tested->getReturn()->result, $globals, $declarations, $headers, $result);
 			return $scope ? '{ ' . $code . ' }' : $code;
 		}
 		$subject = $this->value($match->subject, $globals, $declarations, $headers);
@@ -2966,22 +2992,36 @@ CPP;
 				$binding = $input->cpp_type() . ($value->condition instanceof ast_name_expression ? ' const& ' : ' ') . $saved;
 				$test = $this->operand_condition($input, $saved, false, $required_headers);
 			} else $test = $this->condition($value->condition, $global_references, $declarations, $required_headers);
-			if ($this->async_body) {
-				$outer_owned = $this->async_owned_steps;
-				$result = $destination ?? new Cpp_Staged_Result($value_type, 'selection_' . $value->start . '_' . $value->end);
-				[$yes, $true_steps] = $short ? [$saved, []] : $this->staged_operand($value->when_true, $global_references, $declarations, $required_headers, destination: $value->true_conversion === value_conversion::identity ? $result : null);
-				[$no, $false_steps] = $this->staged_operand($value->when_false, $global_references, $declarations, $required_headers, destination: $value->false_conversion === value_conversion::identity ? $result : null);
+			if (Cpp_Ownership::enabled() && !$this->async_body) {
+				Ternary_Walk::arms($value, function(bool $selected, ?ast_expression $arm, int $conversion) use (
+					$value, $value_type, &$global_references, &$declarations, &$required_headers, &$yes, &$no, &$saved
+				): void {
+					$text = $arm === null ? $saved : $this->value($arm, $global_references, $declarations, $required_headers);
+					if ($conversion !== value_conversion::identity) {
+						$text = $this->conversion($value_type, $conversion, $text, $arm ?? $value->condition);
+						foreach ($value_type->conversion_headers($conversion) as $header) $required_headers[$header] = true;
+					}
+					if ($selected) $yes = $text;
+					else $no = $text;
+				});
 			} else {
-				$yes = $short ? $saved : $this->value($value->when_true, $global_references, $declarations, $required_headers);
-				$no = $this->value($value->when_false, $global_references, $declarations, $required_headers);
-			}
-			if ($value->true_conversion !== value_conversion::identity) {
-				$yes = $this->conversion($value_type, $value->true_conversion, $yes, $value->when_true ?? $value->condition);
-				foreach ($value_type->conversion_headers($value->true_conversion) as $header) $required_headers[$header] = true;
-			}
-			if ($value->false_conversion !== value_conversion::identity) {
-				$no = $this->conversion($value_type, $value->false_conversion, $no, $value->when_false);
-				foreach ($value_type->conversion_headers($value->false_conversion) as $header) $required_headers[$header] = true;
+				if ($this->async_body) {
+					$outer_owned = $this->async_owned_steps;
+					$result = $destination ?? new Cpp_Staged_Result($value_type, 'selection_' . $value->start . '_' . $value->end);
+					[$yes, $true_steps] = $short ? [$saved, []] : $this->staged_operand($value->when_true, $global_references, $declarations, $required_headers, destination: $value->true_conversion === value_conversion::identity ? $result : null);
+					[$no, $false_steps] = $this->staged_operand($value->when_false, $global_references, $declarations, $required_headers, destination: $value->false_conversion === value_conversion::identity ? $result : null);
+				} else {
+					$yes = $short ? $saved : $this->value($value->when_true, $global_references, $declarations, $required_headers);
+					$no = $this->value($value->when_false, $global_references, $declarations, $required_headers);
+				}
+				if ($value->true_conversion !== value_conversion::identity) {
+					$yes = $this->conversion($value_type, $value->true_conversion, $yes, $value->when_true ?? $value->condition);
+					foreach ($value_type->conversion_headers($value->true_conversion) as $header) $required_headers[$header] = true;
+				}
+				if ($value->false_conversion !== value_conversion::identity) {
+					$no = $this->conversion($value_type, $value->false_conversion, $no, $value->when_false);
+					foreach ($value_type->conversion_headers($value->false_conversion) as $header) $required_headers[$header] = true;
+				}
 			}
 			if ($this->async_body && ($true_steps !== [] || $false_steps !== [] || ($short && $this->suspensions !== $before))) {
 				if ($destination === null) $this->async_steps[] = $result->declaration($required_headers);
@@ -3015,6 +3055,11 @@ CPP;
 			return '([&]() -> ' . $this->signature_type($value_type, false) . ' { ' . $this->match_selection($value, $global_references, $declarations, $required_headers) . ' }())';
 		}
 		if ($value instanceof ast_object_access_expression) {
+			if (Cpp_Ownership::enabled()) {
+				return Cpp_Ownership::access($value, function(ast_expression $source) use (&$global_references, &$declarations, &$required_headers): string {
+					return $this->value($source, $global_references, $declarations, $required_headers);
+				}, $this->inline_adapters);
+			}
 			$operand = $this->value($value->operand, $global_references, $declarations, $required_headers);
 			$request = Cpp_Object_Access::request($value->operand->type_def(), $value->target_type(), $value->test, $value->dynamic_check());
 			return $this->inline_adapters->call($request, [$operand]);
@@ -3134,15 +3179,15 @@ CPP;
 			$record = $value_type instanceof shared_record_type_definition ? $value_type->payload : $value_type;
 			if ($value_type instanceof shared_record_type_definition) $declarations[$value_type->name] = $value_type;
 			else $declarations[$record->declaration->symbol_key()] = $record->declaration;
-			$constructor = $record->constructor();
+			$signature = Cpp_Ownership::enabled() ? Call_Arguments::data_signature($record) : ($record->constructor() ?? $record->declaration->data_constructor);
 			$name = $value_type->cpp_type();
-			if ($constructor !== null) {
-				$this->collect_signature_types($constructor, $declarations);
+			if ($signature instanceof ast_function_declaration) {
+				$this->collect_signature_types($signature, $declarations);
 				if ($value_type instanceof shared_record_type_definition) $name .= '::make';
 			} else {
 				$name .= '::scpp_escape_from_data';
 			}
-			return $this->invocation($value->record_call, $constructor ?? $record->declaration->data_constructor, $name, $value_type,
+			return $this->invocation($value->record_call, $signature, $name, $value_type,
 				$global_references, $declarations, $required_headers);
 		}
 		if (($value instanceof ast_collection_expression || $value instanceof ast_keyed_collection_expression)
@@ -3186,6 +3231,17 @@ CPP;
 			if ($value->entries === []) return $type->lower_cpp_empty();
 			/** @var type_definition&keyed_initializer_type $type */
 			$elements = [];
+			if (Cpp_Ownership::enabled()) {
+				Keyed_Input::emit($value, function(ast_expression $key) use ($type, &$global_references, &$declarations, &$required_headers): string {
+					return $type->lower_cpp_key($key, $this->value($key, $global_references, $declarations, $required_headers));
+				}, function(int $i, string $key, ast_expression $input, int $conversion) use ($type, &$elements, &$global_references, &$declarations, &$required_headers): void {
+					$operand = $this->value($input, $global_references, $declarations, $required_headers);
+					$element = $type->write_type();
+					foreach ($element->conversion_headers($conversion) as $header) $required_headers[$header] = true;
+					$elements[] = '{' . $key . ', ' . $element->lower_cpp_exact_argument($input, $conversion, $operand, $this->inline_adapters) . '}';
+				});
+				return Cpp_List_Initialization::expression($type->keyed_initialization(), $elements);
+			}
 			foreach ($value->entries as $entry) {
 				$key = $this->value($entry->key, $global_references, $declarations, $required_headers);
 				$operand = $this->value($entry->value, $global_references, $declarations, $required_headers);
@@ -3216,9 +3272,8 @@ CPP;
 			$binding = $value instanceof ast_tuple_expression ? $type->tuple_initialization() : $type->list_initialization();
 			$elements = [];
 			$code = $binding === null ? '[&]() { ' . $type->cpp_type() . ' sequence = ' . $type->lower_cpp_empty() . '; ' : '';
-			foreach ($value->elements as $position => $element) {
+			foreach (Sequence_Input::elements($value) as $conversion => $element) {
 				$operand = $this->value($element, $global_references, $declarations, $required_headers);
-				$conversion = $value->element_conversion($position);
 				foreach ($type->write_type()->conversion_headers($conversion) as $header) $required_headers[$header] = true;
 				if ($binding !== null) {
 					$elements[] = $type->write_type()->lower_cpp_exact_argument($element, $conversion, $operand, $this->inline_adapters);
@@ -3249,8 +3304,7 @@ CPP;
 				while ($base instanceof ast_field_expression && $base->member_borrow === null) $base = $base->receiver;
 				$steps = [];
 				// A key can replace the last shared owner of a selected field inside the guard.
-				$guarded_field = $this->guarded_receiver !== null && $field instanceof ast_field_expression
-					&& $field->receiver !== $this->guarded_receiver && $value->in_nullsafe_index_run();
+				$guarded_field = Guarded_Index::field($value, $this->guarded_receiver) !== null && $field->receiver !== $this->guarded_receiver;
 				$receiver = ($guarded_field || $base->member_borrow !== null || ($value->coalescing_lookup !== null && $field instanceof ast_field_expression)) && !$value->index->is_effect_free_literal()
 					? $this->retained_place($field, $global_references, $declarations, $required_headers, $steps, full_expression: true)
 					: $this->value($field, $global_references, $declarations, $required_headers);
@@ -3324,28 +3378,23 @@ CPP;
 		if ($value instanceof ast_comparison_chain) {
 			$steps = '';
 			$result = 'chain_result_' . $value->start . '_' . $value->end;
-			$middle = $this->chain_operand($value->links[0]->left, 0, $steps, $global_references, $declarations, $required_headers);
-			$last = array_key_last($value->links);
-			foreach ($value->links as $index => $link) {
-				$left = $middle;
-				$membership = $link->operator->membership();
-				$middle = !$value->suspends && $membership && $index === $last
-					? $this->value($link->right, $global_references, $declarations, $required_headers)
-					: $this->chain_operand($link->right, $index + 1, $steps, $global_references, $declarations, $required_headers);
-				$right = $middle;
-				if ($membership) {
-					$test = $this->membership_test($link, $left, $right, $required_headers, true);
+			Comparison_Chain::emit($value, function(ast_expression $input, int $i, bool $direct) use (&$steps, &$global_references, &$declarations, &$required_headers): string {
+				return $direct ? $this->value($input, $global_references, $declarations, $required_headers)
+					: $this->chain_operand($input, $i, $steps, $global_references, $declarations, $required_headers);
+			}, function(ast_binary_expression $link, string $left, string $right, bool $final) use ($value, $result, &$steps, &$required_headers): void {
+				if ($link->operator->membership()) {
+					$test = $this->membership_test($link, $left, $right, $required_headers, false);
 				} else {
 					$this->binary_operands($link, $left, $right, $required_headers);
 					$test = $link->execution_type()->lower_prepared_binary($link, $left, $right);
 				}
 				if ($value->suspends) {
 					$steps .= "$result = $test; ";
-					if ($index !== $last) $steps .= "if (!$result) break; ";
-					continue;
+					if (!$final) $steps .= "if (!$result) break; ";
+					return;
 				}
-				$steps .= $index === $last ? 'return ' . $test . ';' : 'if (!(' . $test . ')) return false; ';
-			}
+				$steps .= $final ? 'return ' . $test . ';' : 'if (!(' . $test . ')) return false; ';
+			});
 			if ($value->suspends) {
 				$this->async_steps[] = "bool $result; do { $steps } while (false);";
 				return $result;
@@ -3453,25 +3502,22 @@ CPP;
 				return $logical_root ? $expression : '(' . $expression . ')';
 			}
 			$type = $value->execution_type();
+			if ($value->operator->membership() && Cpp_Ownership::enabled()) {
+				return $this->middleware_membership($value, $global_references, $declarations, $required_headers);
+			}
 			$left_safe = false;
 			$right_safe = false;
 			$left = $this->value($value->left, $global_references, $declarations, $required_headers, $left_safe);
 			$right_start = count($this->async_steps);
 			$right = $this->value($value->right, $global_references, $declarations, $required_headers, $right_safe);
 			if ($value->operator->membership() && $before === $this->suspensions) {
-				return $this->membership_test($value, $left, $right, $required_headers, false);
+				return $this->membership_test($value, $left, $right, $required_headers, $value->stages_membership_key());
 			}
 			$this->binary_operands($value, $left, $right, $required_headers);
 			if ($before !== $this->suspensions) {
-				$rhs = array_splice($this->async_steps, $right_start);
-				if (!$value->left->type_def()->cpp_trivial_value() || !$value->right->type_def()->cpp_trivial_value()
-					|| !$type->cpp_trivial_value()) ++$this->async_owned_steps;
-				$prefix = 'operand_' . $value->start . '_' . $value->end;
-				$this->async_steps[] = "[[maybe_unused]] const auto {$prefix}_left = $left;";
-				array_push($this->async_steps, ...$rhs);
-				$this->async_steps[] = "[[maybe_unused]] const auto {$prefix}_right = $right;";
-				if ($value->operator->membership()) return $this->membership_test($value, $prefix . '_left', $prefix . '_right', $required_headers, true);
-				return $type->lower_prepared_binary($value, $prefix . '_left', $prefix . '_right', $typed_initializer, $bare_comparison);
+				$this->stage_binary_operands($value, $right_start, $left, $right);
+				if ($value->operator->membership()) return $this->membership_test($value, $left, $right, $required_headers, false);
+				return $type->lower_prepared_binary($value, $left, $right, $typed_initializer, $bare_comparison);
 			}
 			$same_spelling = $left === $right;
 			$operands_safe = $left_safe && $right_safe;
@@ -3679,7 +3725,7 @@ CPP;
 					$arguments[] = $index === 0 && $function->overloaded_first
 						? 'static_cast<' . $function->parameters[0]->cpp_type() . '>(' . $operand . ')' : $operand;
 					// A prepared writable reference names stable storage; binding it does not read its value.
-					if (!$function->is_reference($index) && !self::inert_literal_argument(
+					if (!$function->is_reference($index) && !Call_Arguments::inert_literal_argument(
 						$argument, $function->parameters[$index], $conversion)) {
 						$capture_indices[] = $index;
 						// Only the last order-sensitive operand can execute after the earlier captures.
@@ -3804,9 +3850,12 @@ CPP;
 		if ($type instanceof class_union_type_definition && ($pointer = $this->union_pointer($value, $declaration, $declarations)) !== null) {
 			return $this->inline_adapters->call(Cpp_Object_Access::guarded_owner($type, $value->type_def()), [$name, '*' . $pointer]);
 		}
-		if ($type instanceof intersection_type_definition && $value->type_def() !== $type) {
-			if ($value->type_def() === $type->base) return $name . '.base';
-			return $this->inline_adapters->call($type->project($type->capability, value_conversion::intersection_capability), [$name]);
+		if ($type instanceof intersection_type_definition) {
+			return match (Owning_View::occurrence($type, $value->type_def())) {
+				value_conversion::intersection_base => $name . '.base',
+				value_conversion::intersection_capability => $this->inline_adapters->call($type->project($type->capability, value_conversion::intersection_capability), [$name]),
+				default => $name,
+			};
 		}
 		return $name;
 	}
@@ -3970,7 +4019,10 @@ CPP;
 			&& $selected_receiver === null && Ownership_Walk::supports_receiver($value, $function)) {
 			$backend = new Cpp_Ownership(function(ast_expression $node) use (&$global_references, &$declarations, &$required_headers): string {
 				return $this->value($node, $global_references, $declarations, $required_headers);
-			}, $name);
+			}, $name, function(ast_field_expression $field, int $slot, array &$steps) use (&$global_references, &$declarations, &$required_headers): string {
+				$owner = $this->retained_place($field->receiver, $global_references, $declarations, $required_headers, $steps, owner_name: 'field_owner_' . $slot);
+				return '(' . $owner . ').' . Cpp_Identifier::source($field->field);
+			});
 			return Ownership_Walk::selected($value, $function, $backend);
 		}
 		$callback = $function instanceof callback_type_definition;
@@ -3997,7 +4049,7 @@ CPP;
 		if (!$runtime && $value instanceof ast_call_expression && $value->expression_qualified()) {
 			$name = $this->qualified_operand($value->receiver, $name, $steps, $global_references, $declarations, $required_headers);
 		}
-		if ($callback && self::snapshot_callable($value, $function)) {
+		if ($callback && Call_Arguments::snapshot_callable($value, $function)) {
 			$selected = 'selected_callable_' . $call_position;
 			$steps[] = 'const auto ' . $selected . ' = ' . $name . ';';
 			$name = $selected;
@@ -4062,9 +4114,18 @@ CPP;
 		$argument_steps = [];
 		$constructed_arguments = [];
 		foreach ($parameters as $index => $parameter) {
+			if (Cpp_Ownership::enabled() && ($parameter instanceof ast_parameter_declaration || $parameter instanceof ast_instance_field)) {
+				$argument = Call_Arguments::operand($value, $index, $parameter, $conversion);
+			} elseif ($parameter instanceof ast_instance_field && !isset($operands[$index])) {
+				$argument = $parameter->initializer;
+				$conversion = $parameter->conversion;
+			} else {
+				$argument = $operands[$index] ?? $parameter->default_value;
+				$conversion = isset($operands[$index]) ? $value->conversion($index) : $parameter->default_conversion();
+			}
 			if ($parameter instanceof ast_instance_field && !isset($operands[$index])) {
 				$type = $parameter->type_def();
-				$default = $parameter->initializer === null ? '{}' : $this->declaration_initialization($type, $parameter->initializer, $parameter->conversion, $required_headers);
+				$default = $argument === null ? '{}' : $this->declaration_initialization($type, $argument, $conversion, $required_headers);
 				$temp = 'data_default_' . $value->start . '_' . $index;
 				$argument_steps[$index][] = $type->cpp_type() . " $temp = $default;";
 				$constructed_arguments[$index] = true;
@@ -4073,8 +4134,6 @@ CPP;
 				$direct = false;
 				continue;
 			}
-			$argument = $operands[$index] ?? $parameter->default_value;
-			$conversion = isset($operands[$index]) ? $value->conversion($index) : $parameter->default_conversion();
 			$type = $callback || $runtime ? $parameter : $parameter->type_def();
 			$by_value = $parameter instanceof ast_instance_field || ($runtime ? !$function->is_reference($value->named->slots[$index] ?? $index) : ($callback ? $function->input_mode($index) : $parameter->mode) === passing_mode::value);
 			$operand_safe = false;
@@ -4135,7 +4194,7 @@ CPP;
 			// A prepared reference binds a stable named slot without reading its value.
 			if (!$by_value) {
 				$has_reference = true;
-			} elseif (!self::inert_literal_argument($argument, $type, $conversion)) {
+			} elseif (!Call_Arguments::inert_literal_argument($argument, $type, $conversion)) {
 				$order_sensitive[$index] = true;
 				$inline_index = $type->cpp_trivial_value() && $this->record_expressions === $records_before ? $index : null;
 			}
@@ -4244,11 +4303,9 @@ CPP;
 		$name = 'pack_' . $site->start . '_' . $site->end;
 		$steps[] = $pack->lower_cpp_empty_local($name) . ';';
 		if ($pack instanceof application_collection_type) $this->concrete_collections->request($pack);
-		for ($i = $start; $i < count($site->arguments); ++$i) {
-			$element = $site->arguments[$i];
+		foreach (Call_Arguments::pack_elements($site, $start) as $conversion => $element) {
 			[$operand, $prerequisites] = $this->staged_operand($element, $globals, $declarations, $headers);
 			array_push($steps, ...$prerequisites);
-			$conversion = $site->conversion($i);
 			foreach ($pack->write_type()->conversion_headers($conversion) as $header) $headers[$header] = true;
 			$steps[] = $pack->lower_cpp_sequence_append($element, $conversion, $name, $operand, $this->inline_adapters) . ';';
 		}
@@ -4402,14 +4459,14 @@ CPP;
 		}
 		$environment = $type->borrows_receiver ? ['&scpp_self'] : [];
 		$capture_uses = $type->borrows_receiver ? ["\t(void)scpp_self;"] : [];
-		foreach ($lambda->captures as $capture) {
+		Closure_Captures::emit($lambda, function(ast_closure_capture $capture, ast_local_binding $origin, bool $borrow) use (&$environment, &$capture_uses): void {
 			$name = $this->name($capture);
-			$source = $this->name($capture->initializer->local_def(), reference: $capture->by_reference);
-			$environment[] = $capture->by_reference ? '&' . $name . ' = ' . $source
+			$source = $this->name($origin, reference: $borrow);
+			$environment[] = $borrow ? '&' . $name . ' = ' . $source
 				: $name . ' = ' . $this->conversion($capture->type_def(), $capture->initialization(), $source, $capture->initializer);
 			// An explicit capture may be unused in the source body.
 			$capture_uses[] = "\t(void)" . $name . ';';
-		}
+		});
 		$header = '[' . implode(', ', $environment) . '](' . implode(', ', $parameters) . ') -> ' . $this->signature_type($signature->result, false) . ($lambda->returns_reference ? '&' : '');
 		// Both closure forms lower in a synchronous context, independent of the enclosing operand.
 		$outer = [$this->finally_exit, $this->destination, $this->byte_view, $this->transfer_labels,
@@ -4851,40 +4908,15 @@ CPP;
 	private static function constant_compound_operand(ast_expression $value): bool
 	{
 		while ($value instanceof ast_cast_expression) {
-			if (!self::inert_scalar_conversion($value->type_def(), $value->conversion())) return false;
+			if (!Call_Arguments::inert_scalar_conversion($value->type_def(), $value->conversion())) return false;
 			$value = $value->operand;
 		}
 		if ($value instanceof ast_name_expression && !($value instanceof ast_qualified_data)) {
 			$constant = $value->declaration();
 			return $constant instanceof runtime_integer_constant || ($constant instanceof ast_constant_declaration
-				&& self::inert_literal_argument($constant->initializer, $constant->type_def(), $constant->initialization()));
+				&& Call_Arguments::inert_literal_argument($constant->initializer, $constant->type_def(), $constant->initialization()));
 		}
 		return $value instanceof ast_integer_expression || $value instanceof ast_float_expression || $value instanceof ast_keyword_expression;
-	}
-
-	/** Select an owned callback before any argument that can replace its storage. */
-	public static function snapshot_callable(ast_call_expression $call, callback_type_definition $signature): bool
-	{
-		if ($call->qualifier === call_qualifier::stored_value) return true;
-		if (!$call->callable_binding()?->type_def() instanceof owned_callable_type) return false;
-		foreach ($call->arguments as $position => $argument) {
-			if ($argument instanceof ast_name_expression) continue;
-			$slot = $call->named->slots[$position] ?? $position;
-			$tail = $signature->variadic_slot;
-			$type = $tail !== null && !($call->unpacked ?? false) && $position >= $tail
-				? $signature->inputs[$tail]->write_type() : $signature->inputs[$slot];
-			if (!self::inert_literal_argument($argument, $type, $call->conversion($position))) return true;
-		}
-		return false;
-	}
-
-	/** Literal initialization cannot observe a sibling when the prepared scalar conversion cannot fail. */
-	public static function inert_literal_argument(ast_expression $argument, type_definition $type, int $conversion): bool
-	{
-		// An owning conversion can allocate, and a lambda can snapshot a sibling's mutable storage.
-		if ($type instanceof owned_callable_type) return false;
-		return $argument instanceof ast_callable_reference || $argument instanceof ast_lambda_expression || (($argument instanceof ast_integer_expression || $argument instanceof ast_float_expression
-			|| $argument instanceof ast_keyword_expression) && self::inert_scalar_conversion($type, $conversion));
 	}
 
 	/** A synchronous reader can borrow a reference parameter as its collection operand. */
@@ -4897,18 +4929,6 @@ CPP;
 			return $collection_operand || $binding->mode === passing_mode::value;
 		}
 		return $binding !== null && $binding::class === ast_local_declaration::class;
-	}
-
-	/** Only plain, nonthrowing scalar conversions can move across an old-value read. */
-	private static function inert_scalar_conversion(type_definition $type, int $conversion): bool
-	{
-		if (!$type->cpp_trivial_value()) return false;
-		return match ($conversion) {
-			value_conversion::identity, value_conversion::boolean_integer, value_conversion::integer_boolean,
-			value_conversion::integer_widen, value_conversion::integer_proven, value_conversion::numeric_floating,
-			value_conversion::floating_boolean, value_conversion::floating_integer_proven => true,
-			default => false,
-		};
 	}
 
 	private static function imports(string $flavor): string

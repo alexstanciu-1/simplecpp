@@ -1,6 +1,7 @@
 """Nested lexical trait uses, diamond deduplication and transitive incremental invalidation."""
 from source_suffix import source_suffix
 import argparse
+import os
 from pathlib import Path
 import tempfile
 
@@ -27,6 +28,8 @@ def prove(work, flavor):
     main = s['infer']('h', 'new Host()') + f'echo {s["v"]}h{s["access"]}read(); return 8;'
     idle = s['function']('idle', 'int', [], 'return 0;')
     origin_error = f'right.{source_suffix(flavor)}:2:'
+    # Fresh inlines the inherited field default at new Host(); try1 materializes it in Host's unit.
+    initializer_unit = 'main' if os.environ.get('SCPP_LLVM_BACKEND') == 'fresh' else 'host'
     revisions(work, flavor, dict(core=core, left=left, right=right, top=top, host=host, main=main, idle=idle), [
         (None, None, b'4'), (None, None, b'4'),
         ('core', core.replace('=4', '=9'), b'9'),
@@ -46,7 +49,7 @@ def prove(work, flavor):
         ('host', klass('Host', 'use Both, Unused;'), 'Cyclic trait use: Unused'),
         ('host', host, b'4'),
     ], unaffected_source='idle.' + source_suffix(flavor),
-              **({'rebuilt': {1: [], 2: ['host']}, 'restart_before': (2,)} if '--llvm' in sys.argv else {}))
+              **({'rebuilt': {1: [], 2: [initializer_unit]}, 'restart_before': (2,)} if '--llvm' in sys.argv else {}))
 
 
 if __name__ == '__main__':

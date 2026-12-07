@@ -9,8 +9,31 @@ enum Plan_Kind: string
 	case integer = 'i64';
 	case predicate = 'i1';
 	case floating = 'double';
+	case uint32 = 'i32';
+	case uint8 = 'i8';
 	case address = 'ptr';
 	case record = 'record';
+	case function_pointer = 'function_pointer';
+
+	public function ir(): string
+	{
+		return $this === self::function_pointer ? 'ptr' : $this->value;
+	}
+
+	public function alignment(): int
+	{
+		return match ($this) {
+			self::uint8 => 1, self::uint32 => 4, default => 8,
+		};
+	}
+
+	public static function scalar(type_definition $type): self
+	{
+		if ($type instanceof callback_type_definition) return self::function_pointer;
+		return match ($type) {
+			type_uint8::instance() => self::uint8, type_uint32::instance() => self::uint32, type_float64::instance() => self::floating, default => self::integer,
+		};
+	}
 }
 
 /** Typed operand in one function's plan. */
@@ -94,6 +117,14 @@ final readonly class Plan_Call extends Plan_Step
 final readonly class Plan_Return extends Plan_Step
 {
 	public function __construct(public Plan_Value $value)
+	{
+	}
+}
+
+/** Compare two captured strong handles by allocation identity. */
+final readonly class Plan_Owner_Identity extends Plan_Step
+{
+	public function __construct(public Plan_Value $result, public Plan_Value $left, public Plan_Value $right)
 	{
 	}
 }

@@ -4,7 +4,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 if sys.argv[1] == '--llvm':
-    from llvm_writable_revisions import guard, revisions
+    from llvm_writable_revisions import guard, memcheck_prefix, revisions
 else:
     from collection_goal_native import guard, revisions
 
@@ -331,7 +331,7 @@ def index_admission(work):
 
 
 def index_owner(work):
-    main = """
+    api = """
         class Scores {
             public vector<int> $values;
             public function __construct(int $n) {$this->values[]=$n;}
@@ -339,11 +339,23 @@ def index_owner(work):
         }
         class Team {public ?Scores $scores;}
         function replace(Team $t):int {$t->scores=new Scores(9);echo "K";return 0;}
+        function change(Team $t):int {$t->scores->values[0]=6;echo "U";return 0;}
+        function failKey(Team $t):int {$t->scores=new Scores(4);echo "F";throw new Exception("X");}
         function pick(Team $t):?Team {return $t;}
-        $t=new Team();$t->scores=new Scores(7);
-        $n=pick($t)?->scores->values[replace($t)];echo "R",$n ?? 0;return 8;
     """
-    revisions(work, 'php', dict(main=main), [(None, None, b'KD7R7D9')])
+    main = """
+        $t=new Team();$t->scores=new Scores(7);
+        $n=pick($t)?->scores->values[replace($t)];echo "R",$n ?? 0;
+        echo pick($t)?->scores->values[change($t)] ?? 0;
+        try {echo pick($t)?->scores->values[failKey($t)] ?? 0;} catch (Exception $e) {echo $e->get_message();}
+        return 8;
+    """
+    expected = b'KD7R7U6FD6XD4'
+    revisions(work, 'php', dict(main=main, api=api), [
+        (None,None,expected), ('api',api.replace('echo "K"', 'echo "k"'),expected.replace(b'K',b'k')),
+        ('api',api,expected), (None,None,expected),
+    ], **({'restart_before': (2,), 'rebuilt': {1: ['api'], 2: ['api'], 3: []},
+           'executable_prefix':memcheck_prefix(work)} if sys.argv[1] == '--llvm' else {}))
 
 
 def repeated_index_owner(work):

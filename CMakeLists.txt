@@ -725,6 +725,115 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_exceptions.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_strings COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_strings.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    foreach(flavor IN ITEMS php cpp js)
+      add_test(NAME compiler_llvm_fresh_named_calls_${flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_named_calls.py functions ${flavor} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    foreach(flavor IN ITEMS php cpp js py)
+      add_test(NAME compiler_llvm_fresh_named_methods_${flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_named_calls.py methods ${flavor} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    endforeach()
+    add_test(NAME compiler_llvm_fresh_call_defaults COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_named_calls.py defaults php --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fresh_named_qualifier COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_named_calls.py qualifier php --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fresh_inline_ctor COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/inline_constructor_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fresh_keyed_input COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_input_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_keyed_input PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_llvm_fresh_keyed_records COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_records_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_keyed_records PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_llvm_fresh_owned_ternary COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/owned_ternary_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_owned_ternary PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_llvm_fresh_known_kind COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/known_kind_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_known_kind PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_known_kind COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/known_kind_parity.py)
+    add_test(NAME compiler_llvm_fresh_boxed_input COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/boxed_input_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_boxed_input PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_boxed_input COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/boxed_input_parity.py)
+    add_test(NAME compiler_llvm_fresh_abstract_dispatch COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/dispatch_quick.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_abstract_dispatch PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_llvm_fresh_vector_partial_construction COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/vector_partial_construction.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_vector_partial_construction PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_vector_partial_construction COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/vector_partial_construction.py)
+    add_test(NAME compiler_llvm_fresh_field_argument COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/field_argument_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_field_argument PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_field_argument COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/field_argument_parity.py)
+    add_test(NAME compiler_llvm_fresh_class_dispatch COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/class_dispatch_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_class_dispatch PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_class_dispatch COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/class_dispatch_parity.py)
+    add_test(NAME compiler_llvm_fresh_class_cast COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/class_cast_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_class_cast PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_class_cast COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/class_cast_parity.py)
+    add_test(NAME compiler_llvm_fresh_sibling_interfaces COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/interface_access_quick.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_sibling_interfaces PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_llvm_fresh_weak_interface COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_interface_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_weak_interface PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_weak_interface COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_interface_parity.py)
+    add_test(NAME compiler_llvm_fresh_weak_field COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_field_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_weak_field PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_weak_field COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_field_parity.py)
+    add_test(NAME compiler_llvm_fresh_base_layout COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/base_layout_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_base_layout PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_base_layout COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/base_layout_parity.py)
+    add_test(NAME compiler_llvm_fresh_base_constructor COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/base_constructor_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_base_constructor PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_base_constructor COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/base_constructor_parity.py)
+    add_test(NAME compiler_llvm_fresh_reset_slots COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/clean_native.py --slots --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_reset_slots PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_reset_slots COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/clean_native.py --slots)
+    add_test(NAME compiler_llvm_fresh_comparison_chain COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/comparison_chain_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_comparison_chain PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_comparison_chain COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/comparison_chain_parity.py)
+    foreach(guard_case chain mixed_failure terminal_void index_owner)
+      add_test(NAME compiler_llvm_fresh_guard_${guard_case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_nullsafe_call.py --llvm ${guard_case} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      set_tests_properties(compiler_llvm_fresh_guard_${guard_case} PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    endforeach()
+    add_test(NAME compiler_llvm_fresh_root_rethrow COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/root_rethrow_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_root_rethrow PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_llvm_fresh_pending_exception COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/pending_exception_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_pending_exception PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_llvm_fresh_nullable_write COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_field_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_nullable_write PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_llvm_fresh_nested_ctor COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/nested_constructor_parity.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    foreach(flavor IN ITEMS php cpp js)
+      add_test(NAME compiler_llvm_fresh_record_ctor_${flavor} COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_record_constructor_arguments.py ${flavor} --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+      set_tests_properties(compiler_llvm_fresh_record_ctor_${flavor} PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    endforeach()
     add_test(NAME compiler_llvm_fresh_flow COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_flow.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_vectors COMMAND ${Python3_EXECUTABLE} -B
@@ -733,6 +842,10 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_collection_fields.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_interfaces COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_interfaces.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fresh_data COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_data.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    add_test(NAME compiler_llvm_fresh_unsigned COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_unsigned.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_nullable COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/llvm_fresh_nullable.py ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_fresh_scalar COMMAND ${Python3_EXECUTABLE} -B
@@ -773,6 +886,12 @@ if(BUILD_TESTING)
       foreach(coalesce_case IN LISTS ARGN)
         add_test(NAME compiler_llvm_coalesce_${fixture}_${coalesce_case} COMMAND ${Python3_EXECUTABLE} -B
           ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_${fixture}_native.py --llvm ${coalesce_case} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+        if(fixture STREQUAL "hash" OR fixture STREQUAL "vector" OR fixture STREQUAL "collection_field")
+          set(fresh_test compiler_llvm_fresh_coalesce_${fixture}_${coalesce_case})
+          add_test(NAME ${fresh_test} COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_${fixture}_native.py --llvm ${coalesce_case} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+          set_tests_properties(${fresh_test} PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+        endif()
       endforeach()
     endfunction()
     scpp_llvm_coalesce_tests(field all)
@@ -807,6 +926,9 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/fixed_array_field_copy.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_php_source_paths COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_source_paths.py --llvm ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    add_test(NAME compiler_llvm_fresh_php_source_paths COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_source_paths.py --llvm ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
+    set_tests_properties(compiler_llvm_fresh_php_source_paths PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
     add_test(NAME compiler_llvm_php_destructuring COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_destructuring.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
     add_test(NAME compiler_llvm_default_consumers COMMAND ${Python3_EXECUTABLE} -B
@@ -896,6 +1018,26 @@ if(BUILD_TESTING)
       add_test(NAME compiler_cpp_${fixture} COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${fixture}.py)
     endforeach()
+    add_test(NAME compiler_llvm_fresh_writable_iteration_slots COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_iteration_slots.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_writable_iteration_slots PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_writable_iteration_slots COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_iteration_slots.py)
+    add_test(NAME compiler_llvm_fresh_string_byte_slots COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/string_byte_slots.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_string_byte_slots PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_string_byte_slots COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/string_byte_slots.py)
+    add_test(NAME compiler_llvm_fresh_scalar_globals COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scalar_global_storage.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_scalar_globals PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_scalar_globals COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scalar_global_storage.py)
+    add_test(NAME compiler_llvm_fresh_stateless_callable COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/stateless_owned_callable.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
+    set_tests_properties(compiler_llvm_fresh_stateless_callable PROPERTIES ENVIRONMENT "SCPP_LLVM_BACKEND=fresh;SCPP_LLVM_VERIFY_PLAN=1")
+    add_test(NAME compiler_cpp_stateless_callable COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/stateless_owned_callable.py)
     foreach(fixture static_owned_callables static_callable_properties computed_constants)
       add_test(NAME compiler_llvm_${fixture} COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/${fixture}_native.py --llvm all ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
@@ -1268,6 +1410,11 @@ if(BUILD_TESTING)
   endforeach()
   add_test(NAME compiler_named_construction_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/named_construction_native.py --quick)
   set_tests_properties(compiler_named_construction_native PROPERTIES TIMEOUT 180 ENVIRONMENT "XDEBUG_MODE=off")
+  add_test(NAME compiler_inline_ctor_parity_native COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/inline_constructor_parity.py)
+  add_test(NAME compiler_nested_ctor_parity_native COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/nested_constructor_parity.py)
+  add_test(NAME compiler_named_qualifier_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/named_arguments_native.py --qualifier)
   add_test(NAME compiler_named_arguments_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/named_arguments_native.py --quick)
   set_tests_properties(compiler_named_arguments_native PROPERTIES TIMEOUT 120 ENVIRONMENT "XDEBUG_MODE=off")
   add_test(NAME compiler_undefined_key_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/undefined_key_native.py --quick)
@@ -1621,7 +1768,7 @@ if(BUILD_TESTING)
       failed_store shallow_failure conversion_failure selection call_modes anchor bounds_string bounds_vector
       bounds_fixed bounds_hash terminal_void mixed_read nullsafe_write grouped_absent grouped_present factory_match factory_ternary
       arithmetic_failure predicate_after_write qualified_receiver declared_match declared_ternary signatures_match signatures_ternary
-      wrapper_coalesce handle_coalesce awaited_coalesce python_nested_write scalar_owner)
+      wrapper_coalesce handle_coalesce awaited_coalesce python_nested_write scalar_owner owning_field)
     if(TARGET scpp_llvm_worker AND SCPP_LLVM_TEST_DRIVER)
       add_test(NAME compiler_llvm_expression_path_${case} COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_access_paths.py --llvm ${case} ${PHP_EXECUTABLE} ${SCPP_LLVM_TEST_DRIVER} ${native_facts} $<TARGET_FILE:scpp_runtime> $<TARGET_FILE:scpp_llvm_worker>)
@@ -1670,6 +1817,11 @@ if(BUILD_TESTING)
   add_test(NAME compiler_coalesce_scope COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_scope.py)
   add_test(NAME compiler_prepared_index_roots COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/prepared_index_roots.php)
   add_test(NAME compiler_coalesce_assignment COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_assignment.php)
+  add_test(NAME compiler_keyed_input_parity_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_input_parity.py)
+  add_test(NAME compiler_keyed_records_parity_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/keyed_records_parity.py)
+  add_test(NAME compiler_owned_ternary_parity_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/owned_ternary_parity.py)
+  add_test(NAME compiler_root_rethrow_parity_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/root_rethrow_parity.py)
+  add_test(NAME compiler_pending_exception_parity_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/pending_exception_parity.py)
   add_test(NAME compiler_coalesce_field_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_field_native.py)
   add_test(NAME compiler_coalesce_hash_read COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_hash_read.py ${CMAKE_CXX_COMPILER})
   add_test(NAME compiler_coalesce_hash_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/coalesce_hash_native.py)

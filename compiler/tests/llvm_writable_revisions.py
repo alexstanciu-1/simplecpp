@@ -9,21 +9,33 @@ from extends_native import source_edit
 from source_suffix import source_suffix
 
 
-def guard(work, flavor, label, source, error, *, expected_stdout=b'', exception_type='std::exception'):
+def memcheck_prefix(work):
+    """Optionally execute each published revision under Memcheck, preserving its stdout/stderr oracle."""
+    if "--memcheck" not in sys.argv:
+        return ()
+    sys.argv.remove("--memcheck")
+    return ["valgrind", "--quiet", "--leak-check=full", "--errors-for-leak-kinds=definite,indirect,possible",
+            "--error-exitcode=97", f"--log-file={work}/memcheck-%p.log"]
+
+
+def guard(work, flavor, label, source, error, *, expected_stdout=b'', exception_type='std::exception', executable_prefix=()):
     """Check the executable's uncaught error, including effects before the exception."""
     directory = work / label
     directory.mkdir()
-    revisions(directory, flavor, {'main': source}, [(None, None, (1, expected_stdout, (error + '\n').encode()))])
+    revisions(directory, flavor, {'main': source}, [(None, None, (1, expected_stdout, (error + '\n').encode()))], executable_prefix=executable_prefix)
 
 
-def revisions(work, flavor, sources, edits, *, rebuilt=None, support_sources=None, restart_before=(), unaffected_source=None, unaffected_revisions=None):
+def revisions(work, flavor, sources, edits, *, rebuilt=None, support_sources=None, restart_before=(), unaffected_source=None, unaffected_revisions=None, runtime_modules=(), executable_prefix=()):
     _, scope, php, clang, facts, archive, worker = sys.argv[1:]
     if scope == 'single-unit' and len(sources) != 1:
         return
     app = work / flavor
     app.mkdir()
     suffix = '.' + source_suffix(flavor)
-    (app / 'module.json').write_text(json.dumps({'entry': 'main' + suffix}))
+    manifest = {'entry': 'main' + suffix}
+    if runtime_modules:
+        manifest['dependencies'] = {'runtime': {'modules': list(runtime_modules)}}
+    (app / 'module.json').write_text(json.dumps(manifest))
     for name, text in (support_sources or {}).items():
         source_edit(app / name, text)
     for name, text in sources.items():
@@ -64,7 +76,7 @@ def revisions(work, flavor, sources, edits, *, rebuilt=None, support_sources=Non
                         assert (report['compiled_objects'], report['linked']) == (len(units), bool(units)), report
                     exe = Path(report['executable'])
                     last_binary = exe, hashlib.sha256(exe.read_bytes()).digest()
-                    run = subprocess.run([report['executable']], capture_output=True, timeout=5)
+                    run = subprocess.run([*executable_prefix, report['executable']], capture_output=True, timeout=30 if executable_prefix else 5)
                     outcome = (8, expected, b'') if isinstance(expected, bytes) else expected
                     assert (run.returncode, run.stdout, run.stderr) == outcome, (work, run, outcome)
             finally:

@@ -1,0 +1,51 @@
+{
+  "baseline_commit": "67abd87e8a2b",
+  "host": "dev002",
+  "runs": {
+    "current_cpp": {
+      "tests": 1235,
+      "passed": 1227,
+      "failed": [
+        "checked_conversion_generation",
+        "hash_provider_exports",
+        "runtime_provider_application_cache",
+        "runtime_submodule_providers",
+        "numeric_contract",
+        "generator_parity",
+        "runtime_family_contract",
+        "scalar_contract"
+      ],
+      "seconds": 103.59
+    },
+    "middleware_cpp": {
+      "tests": 1235,
+      "passed": 1227,
+      "failed": [
+        "checked_conversion_generation",
+        "hash_provider_exports",
+        "runtime_provider_application_cache",
+        "runtime_submodule_providers",
+        "numeric_contract",
+        "generator_parity",
+        "runtime_family_contract",
+        "scalar_contract"
+      ],
+      "seconds": 97.56
+    },
+    "clean_baseline_generator_retest": {
+      "tests": 8,
+      "passed": 0,
+      "failed": [
+        "checked_conversion_generation",
+        "hash_provider_exports",
+        "runtime_provider_application_cache",
+        "runtime_submodule_providers",
+        "numeric_contract",
+        "generator_parity",
+        "runtime_family_contract",
+        "scalar_contract"
+      ],
+      "seconds": 4.27
+    }
+  }
+}

@@ -36,5 +36,5 @@ with tempfile.TemporaryDirectory() as work:
         (None,None,b"4,21"),
         ("main", "$a=select_rate(1); echo $a->charge(replace_rate($a,1)), total($a); return 8;", b"521"),
         ("main", "$a=select_rate(1); echo $a->charge(replace_rate($a,0)); return 8;", (1,b"",b"division_by_zero\n")),
-        ("main", "struct Choice { public ?Rate $policy; } $c Choice; $a=$c->policy; if ($a !== null) { return 1; } $c->policy=new Standard(); $copy=$c; $c->policy=null; echo total($copy->policy); return 8;", b"4"),
+        ("main", "struct Choice { public ?Rate $policy; } $c Choice; if ($c->policy !== null) { return 1; } $c->policy=new Standard(); $copy=$c; $c->policy=null; if ($copy->policy === null || $c->policy !== null) { return 7; } echo total($copy->policy); return 8;", b"4"),
     ], rebuilt={1:["provider"],2:[],3:["main"],4:["main"]}, restart_before=(1,))

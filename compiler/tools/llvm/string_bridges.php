@@ -44,7 +44,9 @@ function string_bridges(runtime_function $binding, array &$includes, array &$fun
 			$fresh_args = [];
 			foreach (array_slice($binding->parameters, 0, $arity) as $i => $type) {
 				$indirect = Native_Layout::managed($type) || $binding->is_reference($i);
-				$fresh_params[] = $indirect ? $type->cpp_type() . "* a$i" : ($type === type_float64::instance() ? "double v$i" : "int64_t v$i");
+				$fresh_params[] = $indirect ? $type->cpp_type() . "* a$i" : match ($type) {
+					type_float64::instance() => "double v$i", type_uint32::instance() => "uint32_t v$i", default => "int64_t v$i",
+				};
 				$fresh_args[] = $indirect ? "*a$i" : ($type === type_bool::instance() ? "(v$i != 0)" : "v$i");
 			}
 			if ($binding->full_arity_argument !== null && $arity === count($binding->parameters)) $fresh_args[] = $binding->full_arity_argument;
@@ -52,7 +54,9 @@ function string_bridges(runtime_function $binding, array &$includes, array &$fun
 			$fresh_expr = $symbol . '(' . implode(', ', $fresh_args) . ')';
 			$name_fresh = 'fresh_' . Fresh_Binding::name($binding, $arity);
 			$word = $result === type_int64::instance() || $result === type_bool::instance();
-			$return_fresh = $word ? 'int64_t' : ($result === type_float64::instance() ? 'double' : 'void');
+			$return_fresh = $word ? 'int64_t' : match ($result) {
+				type_float64::instance() => 'double', type_uint32::instance() => 'uint32_t', default => 'void',
+			};
 			if (Native_Layout::managed($result)) $fresh_expr = "new (out) " . $result->cpp_type() . "($fresh_expr)";
 			elseif ($return_fresh !== 'void') $fresh_expr = "return $fresh_expr";
 			$functions[$name_fresh] = "extern \"C\" $return_fresh $name_fresh(" . implode(', ', $fresh_params) . ") { $fresh_expr; }\n";
@@ -363,6 +367,7 @@ foreach ($types as $name => $type) {
 		if ($type instanceof counted_collection_type || $type instanceof vector_type_definition || $type instanceof hash_type_definition) {
 			foreach ([collection_cardinality::count, collection_cardinality::empty] as $op) {
 				$expr = $type->lower_cpp_cardinality($op, '(*d)');
+				if ($type instanceof boxed_type_definition) $functions[] = "extern \"C\" int64_t fresh_{$id}_{$op->name}(const $cpp* d) { return $expr; }\n";
 				$functions[] = "extern \"C\" void* scpp_llvm_cardinality_{$op->name}_$id(llvm_string_frame* frame, const $cpp* d) { return frame->own($expr); }\n";
 			}
 		}
@@ -376,7 +381,33 @@ foreach ($types as $name => $type) {
 			}
 		}
 		if ($type instanceof boxed_type_definition) {
+			$prefix = 'fresh_' . $type->name;
+			$short = $type->name;
+			$functions[] = "static_assert(sizeof($cpp) == 24 && alignof($cpp) <= 8);\n"
+				. "extern \"C\" void {$prefix}_default(void* dst) noexcept { new (dst) $cpp(); }\n"
+				. "extern \"C\" void {$prefix}_from_null(void* dst) noexcept { new (dst) $cpp(); }\n"
+				. "extern \"C\" void {$prefix}_copy(void* dst, const $cpp* src) noexcept { new (dst) $cpp(*src); }\n"
+				. "extern \"C\" void {$prefix}_replace($cpp* dst, $cpp* src) noexcept { *dst = std::move(*src); }\n"
+				. "extern \"C\" void {$prefix}_return(void* dst, $cpp* src) noexcept { new (dst) $cpp(std::move(*src)); src->~$short(); }\n"
+				. "extern \"C\" void {$prefix}_drop($cpp* src) noexcept { src->~$short(); }\n"
+				. "extern \"C\" void {$prefix}_append($cpp* dst, const $cpp* v) { dst->append(*v); }\n";
+			foreach (['container', 'python_list'] as $factory) {
+				$functions[] = "extern \"C\" void {$prefix}_$factory(void* dst) { new (dst) $cpp($cpp::$factory()); }\n";
+			}
+			foreach (['integer' => ['int64_t', 'v'], 'boolean' => ['int64_t', 'v != 0'], 'floating' => ['double', 'v'], 'string' => ['const scpp::string*', '*v']] as $kind => [$arg, $value]) {
+				$functions[] = "extern \"C\" void {$prefix}_from_$kind(void* dst, $arg v) { new (dst) $cpp($cpp::from_$kind($value)); }\n";
+			}
+			$functions[] = "extern \"C\" bool {$prefix}_python_contains(const $cpp* d, const $cpp* key) { return d->python_contains(*key); }\n";
+			$functions[] = "extern \"C\" bool {$prefix}_python_equal(const $cpp* a, const $cpp* b) { return a->python_equal(*b); }\n";
+			foreach (value_kind::cases() as $kind) {
+				$test = $type->lower_cpp_kind_test('(*src)', $kind);
+				$functions[] = "extern \"C\" int64_t {$prefix}_is_{$kind->name}(const $cpp* src) { return $test; }\n";
+			}
 			foreach (binary_operator::cases() as $op) {
+				if ($type->supports_compound($op) && $type->binary_result($op, $type) === $type) {
+					$name = 'boxed_' . $op->name . '_' . $id . '_' . $id;
+					$functions[] = "extern \"C\" void fresh_{$id}_compound_{$op->name}($cpp* v, const $cpp* rhs, int64_t mask) { *v = scpp::$name(*v, *rhs, static_cast<unsigned>(mask)); }\n";
+				}
 				foreach ([$type, type_null::instance(), type_bool::instance(), type_int64::instance(), type_float64::instance(), type_string::instance()] as $peer) {
 					foreach ([true, false] as $box_left) {
 						if (!$type->admits_pair($op, $peer, $box_left)) continue;
@@ -390,6 +421,7 @@ foreach ($types as $name => $type) {
 			foreach (update_operator::cases() as $op) {
 				if (!$type->supports_update($op)) continue;
 				$update = $type->lower_cpp_update($op, '(*v)', false);
+				$functions[] = "extern \"C\" void fresh_{$id}_update_{$op->name}($cpp* v) { $update; }\n";
 				$name = "scpp_llvm_update_{$id}_{$op->name}";
 				$functions[] = "extern \"C\" void $name($cpp* v) { $update; }\n";
 				$functions[] = "extern \"C\" void* {$name}_post(llvm_string_frame* frame, $cpp* v) { auto old = *v; $update; return frame->own(std::move(old)); }\n";
@@ -412,6 +444,20 @@ foreach ($types as $name => $type) {
 				$functions[] = "extern \"C\" void* scpp_llvm_next_{$mode}_$id(llvm_string_frame* frame, const $cpp* d, scpp::int64& iteration_position, scpp::int64 iteration_limit$args) { $cpp item; $transport if ($next) return frame->own(std::move(item)); return nullptr; }\n";
 			}
 			$functions[] = "extern \"C\" void scpp_llvm_set_transform_$id($cpp* d, const scpp::mixed* key, const $cpp* value) { if (scpp::is_int(*key)) d->set(key->get_integer(), *value); else d->set(key->get_string(), *value); }\n";
+			$probe = $type->lower_cpp_entry_presence('(*d)', '(*key)');
+			$functions[] = "extern \"C\" bool fresh_{$id}_entry_present(const $cpp* d, const scpp::boxed_text_key* key) { return $probe; }\n";
+			$functions[] = "extern \"C\" void fresh_{$id}_child(void* dst, const $cpp* d, const scpp::boxed_text_key* key) { d->source_check_container(); auto child = d->source_require(*key); child.source_check_container(); new (dst) $cpp(std::move(child)); }\n";
+			$functions[] = "extern \"C\" void fresh_{$id}_entry_read(void* dst, const $cpp* d, const scpp::boxed_text_key* key) { new (dst) $cpp(d->source_require(*key)); }\n"
+				. "extern \"C\" void fresh_{$id}_require_key(const $cpp* d, const scpp::boxed_text_key* key) { (void)d->source_require(*key); }\n";
+			$functions[] = "extern \"C\" void fresh_{$id}_tuple_slots_init($cpp** dst, int64_t n) { *dst = n ? new {$cpp}[n] : nullptr; }\n"
+				. "extern \"C\" void fresh_{$id}_tuple_slots_put($cpp** dst, int64_t i, const $cpp* v) { (*dst)[i] = *v; }\n"
+				. "extern \"C\" void fresh_{$id}_tuple_finish(void* dst, $cpp** items, int64_t n) { new (dst) $cpp($cpp::from_tuple(*items, n)); }\n"
+				. "extern \"C\" void fresh_{$id}_tuple_slots_drop($cpp** dst) noexcept { delete[] *dst; }\n";
+			$entry = "{$cpp}::keyed_entry";
+			$functions[] = "extern \"C\" void fresh_{$id}_entries_init($entry** dst, int64_t n) { *dst = new {$entry}[n]{}; }\n"
+				. "extern \"C\" void fresh_{$id}_entries_put($entry** dst, int64_t i, const scpp::boxed_text_key* key, const $cpp* v) { (*dst)[i] = {*key, *v}; }\n"
+				. "extern \"C\" void fresh_{$id}_entries_finish(void* dst, $entry** entries, int64_t n) { new (dst) $cpp($cpp::from_entries(*entries, n)); }\n"
+				. "extern \"C\" void fresh_{$id}_entries_drop($entry** dst) noexcept { delete[] *dst; }\n";
 			$entries = "std::vector<{$cpp}::keyed_entry>";
 			$functions[] = "extern \"C\" void* scpp_llvm_box_entries_$id(llvm_string_frame* frame, int64_t count) { $entries items; items.reserve(count); return frame->own(std::move(items)); }\n";
 			$functions[] = "extern \"C\" void scpp_llvm_box_entry_$id($entries* items, const scpp::boxed_text_key* key, const $cpp* value) { items->push_back({*key, *value}); }\n";
@@ -438,6 +484,21 @@ foreach ($types as $name => $type) {
 				$functions[] = "extern \"C\" void* scpp_llvm_require_entry_{$id}_$suffix(llvm_string_frame* frame, const $cpp* d, const " . $key_type->cpp_type()
 					. "* k) { return frame->own($required); }\n";
 				$present = $type->lower_cpp_key_presence('(*d)', '(*k)');
+				$text_key = $key_type === type_string::instance();
+				$input = $text_key ? 'const scpp::string* key' : 'int64_t key';
+				$operand = $text_key ? '*key' : 'key';
+				$read_key = $type->lower_cpp_index($key_read, '(*d)', $operand);
+				$functions[] = "extern \"C\" void fresh_{$id}_read_{$key_type->name}(void* dst, const $cpp* d, $input) { new (dst) $cpp($read_key); }\n";
+				$functions[] = "extern \"C\" void fresh_{$id}_python_read_{$key_type->name}(void* dst, const $cpp* d, $input) { new (dst) $cpp(d->python_read($operand)); }\n";
+				$functions[] = "extern \"C\" void fresh_{$id}_python_set_{$key_type->name}($cpp* d, $input, const $cpp* v) { d->python_set($operand, *v); }\n";
+				$native_key = $text_key ? 'scpp::boxed_key(*key)' : 'scpp::boxed_text_key{scpp::boxed_key(key), {}}';
+				$functions['fresh_key_' . $key_type->name] = "extern \"C\" void fresh_boxed_key_{$key_type->name}(void* dst, $input) { new (dst) scpp::boxed_text_key($native_key); }\n";
+				$functions['fresh_key_drop'] = "static_assert(sizeof(scpp::boxed_text_key) == 32 && alignof(scpp::boxed_text_key) <= 8);\n"
+					. "extern \"C\" void fresh_boxed_key_drop(scpp::boxed_text_key* key) noexcept { key->~boxed_text_key(); }\n";
+				$store = $type->lower_cpp_write('(*d)', '(*key)', '(*v)');
+				$functions['fresh_set_' . $id] = "extern \"C\" void fresh_{$id}_set($cpp* d, const scpp::boxed_text_key* key, const $cpp* v) { $store; }\n";
+				$test = $type->lower_cpp_key_presence('(*d)', $operand);
+				$functions[] = "extern \"C\" bool fresh_{$id}_has_{$key_type->name}(const $cpp* d, $input) { return $test; }\n";
 				$functions[] = "extern \"C\" void* scpp_llvm_has_key_{$id}_$suffix(llvm_string_frame* frame, const $cpp* d, const " . $key_type->cpp_type()
 					. "* k) { return frame->own(bool($present)); }\n";
 				$functions[] = "extern \"C\" void* scpp_llvm_get_{$id}_$suffix(llvm_string_frame* frame, const $cpp* d, const " . $key_type->cpp_type()
@@ -459,6 +520,13 @@ foreach ($types as $name => $type) {
 					$input->reset_preparation();
 					$input->settle_local($place);
 					$expr = $type->lower_cpp_membership($input, '(*key)', '(*d)', $includes);
+					$prefix = Native_Layout::vector($type);
+					if (in_array($prefix, ['vector_int64', 'vector_string', 'vector_float64', 'vector_bool_t'], true)
+						&& in_array($needle, [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)) {
+						$param = $needle === type_string::instance() ? 'const scpp::string* key' : ($needle === type_float64::instance() ? 'double key' : 'int64_t key');
+						$test = $type->lower_cpp_membership($input, $needle === type_string::instance() ? '(*key)' : 'key', '(*d)', $includes);
+						$functions[] = "extern \"C\" bool fresh_{$prefix}_contains_{$needle->name}(const $cpp* d, $param) { return $test; }\n";
+					}
 					$name = 'scpp_llvm_contains_' . $id . '_' . Llvm_String_Abi::type_id($needle);
 					$functions[] = "extern \"C\" void* $name(llvm_string_frame* frame, const $cpp* d, const " . $needle->cpp_type() . "* key) { return frame->own(bool($expr)); }\n";
 				}
@@ -568,6 +636,16 @@ foreach ($types as $name => $type) {
 				$expr = $dest->lower_cpp_conversion($conversion, '(*v)', $read, $type, $adapters);
 				foreach ($dest->conversion_headers($conversion) as $header) $headers[$header] = true;
 				$out = $dest->cpp_type();
+				if ($type instanceof boxed_type_definition && in_array($conversion, [value_conversion::unbox_explicit, value_conversion::unbox_typed, value_conversion::unbox_assignment], true)
+					&& in_array($dest, [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_uint32::instance(), type_string::instance()], true)) {
+					$name = "fresh_{$id}_extract_{$conversion}_{$dest->name}";
+					$return = match ($dest) {
+						type_float64::instance() => 'double', type_uint32::instance() => 'uint32_t', default => 'int64_t',
+					};
+					$output[$name] = $dest === type_string::instance()
+						? "extern \"C\" void $name(void* dst, const $cpp* v) { new (dst) $out($expr); }\n"
+						: "extern \"C\" $return $name(const $cpp* v) { return $expr; }\n";
+				}
 				$output[$symbol] = "extern \"C\" void* $symbol(llvm_string_frame* frame, const $cpp* v) { (void)v; return frame->own(static_cast<$out>($expr)); }\n";
 			}
 		}
@@ -596,6 +674,14 @@ foreach ($types as $left) foreach ($types as $right) {
 		if ($left === $right && $operator === binary_operator::identical && $carrier->family === 'nullable' && ($prefix = Native_Layout::carrier($carrier)) !== null) {
 			$cpp = $carrier->cpp_type();
 			$functions[] = "extern \"C\" bool fresh_{$prefix}_equal(const $cpp* a, const $cpp* b) { return $expr; }\n";
+		}
+		if ($left === $carrier && $right === $carrier->payload_type && $operator === binary_operator::identical && $carrier->family === 'nullable' && ($prefix = Native_Layout::carrier($carrier)) !== null) {
+			$cpp = $carrier->cpp_type();
+			$param = match ($right) {
+				type_bool::instance(), type_int64::instance() => 'int64_t value', type_float64::instance() => 'double value', default => 'const scpp::string* b',
+			};
+			$bind = $right === type_string::instance() ? '' : 'const ' . $right->cpp_type() . ' payload(value); const auto* b = &payload; ';
+			$functions[] = "extern \"C\" bool fresh_{$prefix}_payload_equal(const $cpp* a, $param) { $bind" . "return $expr; }\n";
 		}
 		$key = Llvm_String_Abi::peer($left, $right, $operator);
 		$functions[] = 'extern "C" void* ' . $key . '(llvm_string_frame* frame, const ' . $left->cpp_type()
@@ -675,7 +761,24 @@ foreach ($types as $carrier) {
 }
 foreach (Llvm_String_Abi::indexed_collections() as $vector) {
 	$prefix = Native_Layout::collection($vector);
-	if ($vector instanceof hash_type_definition && $prefix !== 'hash_string_string') continue;
+	if ($vector instanceof hash_type_definition && $vector instanceof keyed_initializer_type
+		&& in_array($vector->key_type, [type_int64::instance(), type_string::instance()], true)
+		&& in_array($vector->write_type(), [type_int64::instance(), type_string::instance()], true)) {
+		$binding = $vector->keyed_initialization();
+		$entry = $binding->element;
+		$cpp = $vector->cpp_type();
+		$text_key = $vector->key_type === type_string::instance();
+		$text_value = $vector->write_type() === type_string::instance();
+		$key = $text_key ? 'scpp::string* key' : 'int64_t key';
+		$input = $text_value ? 'scpp::string* value' : 'int64_t value';
+		$k = $text_key ? 'static_cast<scpp::string&&>(*key)' : 'key';
+		$v = $text_value ? 'static_cast<scpp::string&&>(*value)' : 'value';
+		$functions[] = "extern \"C\" void fresh_{$prefix}_input_init($entry** data, int64_t n) { *data = new {$entry}[n]{}; }\n"
+			. "extern \"C\" void fresh_{$prefix}_input_entry($entry** data, int64_t i, $key, $input) { (*data)[i] = { $k, $v }; }\n"
+			. "extern \"C\" void fresh_{$prefix}_input_finish(void* dst, $entry** data, int64_t n) { new (dst) $cpp($binding->factory(*data, n)); }\n"
+			. "extern \"C\" void fresh_{$prefix}_input_drop($entry** data) noexcept { delete[] *data; }\n";
+	}
+	if ($vector instanceof hash_type_definition && !in_array($prefix, ['hash_string_string','hash_int64_string','hash_string_int64'], true)) continue;
 	if ($prefix === null) continue;
 	$cpp = $vector->cpp_type();
 	$size = $vector instanceof hash_type_definition ? 8 : 24;
@@ -686,25 +789,47 @@ foreach (Llvm_String_Abi::indexed_collections() as $vector) {
 		. "extern \"C\" void fresh_{$prefix}_return(void* dst, $cpp* src) noexcept { new (dst) $cpp(static_cast<$cpp&&>(*src)); src->~$prefix(); }\n"
 		. "extern \"C\" void fresh_{$prefix}_drop($cpp* src) noexcept { src->~$prefix(); }\n";
 	if ($vector instanceof hash_type_definition) {
-		$functions[] = "extern \"C\" void fresh_{$prefix}_at(void* dst, const $cpp* src, const scpp::string* key) { new (dst) scpp::string(src->at(*key)); }\n"
-			. "extern \"C\" void fresh_{$prefix}_set($cpp* src, const scpp::string* key, const scpp::string* value) { src->set(*key,*value); }\n"
-			. "extern \"C\" int64_t fresh_{$prefix}_has(const $cpp* src, const scpp::string* key) { return src->has(*key); }\n"
-			. "extern \"C\" int64_t fresh_{$prefix}_remove($cpp* src, const scpp::string* key) { return src->remove(*key); }\n"
+		$word = $vector->write_type() === type_int64::instance();
+		$key = $vector->key_type === type_string::instance() ? 'const scpp::string* key' : 'int64_t key';
+		$k = $vector->key_type === type_string::instance() ? '*key' : 'key';
+		$get = $word ? "int64_t fresh_{$prefix}_at(const $cpp* src, $key) { return src->at($k); }"
+			: "void fresh_{$prefix}_at(void* dst, const $cpp* src, $key) { new (dst) scpp::string(src->at($k)); }";
+		$input = $word ? 'int64_t value' : 'const scpp::string* value';
+		$arg = $word ? 'value' : '*value';
+		$functions[] = "extern \"C\" $get\n"
+			. "extern \"C\" void fresh_{$prefix}_set($cpp* src, $key, $input) { src->set($k,$arg); }\n"
+			. "extern \"C\" int64_t fresh_{$prefix}_has(const $cpp* src, $key) { return src->has($k); }\n"
+			. "extern \"C\" int64_t fresh_{$prefix}_remove($cpp* src, $key) { return src->remove($k); }\n"
 			. "extern \"C\" int64_t fresh_{$prefix}_size(const $cpp* src) { return src->size(); }\n"
 			. "extern \"C\" int64_t fresh_{$prefix}_empty(const $cpp* src) { return src->empty(); }\n";
 		continue;
 	}
 	$text_element = $vector->write_type() === type_string::instance();
-	$input = $text_element ? 'const scpp::string* value' : 'int64_t value';
-	$value = $text_element ? '*value' : 'value';
+	$scalar = $vector->write_type() === type_float64::instance() ? 'double' : 'int64_t';
+	$input = $text_element ? 'const scpp::string* value' : "$scalar value";
+	$boolean = $vector->write_type() === type_bool::instance();
+	$value = $text_element ? '*value' : ($boolean ? '(value != 0)' : 'value');
 	$read = $vector->lower_cpp_element_read('(*src)', 'i');
 	$get = $text_element ? "void fresh_{$prefix}_at(void* dst, const $cpp* src, int64_t i) { new (dst) scpp::string($read); }"
-		: "int64_t fresh_{$prefix}_at(const $cpp* src, int64_t i) { return $read; }";
+		: "$scalar fresh_{$prefix}_at(const $cpp* src, int64_t i) { return $read; }";
+	$present = $vector->lower_cpp_entry_presence('(*src)', 'i');
+	$functions[] = "extern \"C\" void fresh_{$prefix}_check_index($cpp* src, int64_t i) { (void)($present); }\n";
 	$append = $vector->lower_cpp_append_value('(*dst)', $value);
 	$set = $vector->lower_cpp_write('(*dst)', 'i', $value);
 	$element = $vector->write_type()->cpp_type();
-	$functions[] = "extern \"C\" bool fresh_{$prefix}_next(const $cpp* src, int64_t* pos, int64_t limit, $element* v) { return src->iteration_next(*pos, limit, *v); }\n"
-		. "extern \"C\" bool fresh_{$prefix}_key_next(const $cpp* src, int64_t* pos, int64_t limit, int64_t* key, $element* v) { return src->iteration_next(*pos, limit, *key, *v); }\n";
+	if (!$boolean) {
+		$functions[] = "extern \"C\" bool fresh_{$prefix}_advance(const $cpp*, int64_t* pos, int64_t limit, int64_t* key) { if (*pos >= limit) return false; *key = (*pos)++; return true; }\n";
+		$functions[] = "extern \"C\" $element* fresh_{$prefix}_slot($cpp* src, int64_t i) { return &src->iteration_reference(i); }\n";
+	}
+	foreach ([false, true] as $keyed) {
+		$key_param = $keyed ? 'int64_t* key, ' : '';
+		$key_arg = $keyed ? '*key, ' : '';
+		$op = $keyed ? 'key_next' : 'next';
+		$out = $boolean ? 'int64_t' : $element;
+		$body = $boolean ? "bool item; if (!src->iteration_next(*pos, limit, {$key_arg}item)) return false; *v = item; return true;"
+			: "return src->iteration_next(*pos, limit, {$key_arg}*v);";
+		$functions[] = "extern \"C\" bool fresh_{$prefix}_$op(const $cpp* src, int64_t* pos, int64_t limit, {$key_param}$out* v) { $body }\n";
+	}
 	$functions[] = "extern \"C\" $get\n"
 		. "extern \"C\" void fresh_{$prefix}_append($cpp* dst, $input) { $append; }\n"
 		. "extern \"C\" void fresh_{$prefix}_set($cpp* dst, int64_t i, $input) { $set; }\n"

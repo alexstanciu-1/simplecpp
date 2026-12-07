@@ -2977,7 +2977,7 @@ final class Llvm_String_Body
 		for ($i = $position + 1; $i < count($site->arguments); ++$i) {
 			$parameter = $function->parameters[$site->named->slots[$i] ?? $i] ?? null;
 			if ($parameter !== null && $parameter->mode === passing_mode::value
-				&& !Cpp_Emitter::inert_literal_argument($site->arguments[$i], $parameter->type_def(), $site->conversion($i))) return true;
+				&& !Call_Arguments::inert_literal_argument($site->arguments[$i], $parameter->type_def(), $site->conversion($i))) return true;
 		}
 		return false;
 	}
@@ -3008,11 +3008,11 @@ final class Llvm_String_Body
 			unset($missing[$slot]);
 			if ($index === $position) continue;
 			$parameter = $function->parameters[$slot];
-			if ($parameter->mode !== passing_mode::value || !Cpp_Emitter::inert_literal_argument($argument, $parameter->type_def(), $site->conversion($index))) return false;
+			if ($parameter->mode !== passing_mode::value || !Call_Arguments::inert_literal_argument($argument, $parameter->type_def(), $site->conversion($index))) return false;
 		}
 		foreach ($missing as $parameter) {
 			if ($parameter->mode !== passing_mode::value || $parameter->default_value === null
-				|| !Cpp_Emitter::inert_literal_argument($parameter->default_value, $parameter->type_def(), $parameter->default_conversion())) return false;
+				|| !Call_Arguments::inert_literal_argument($parameter->default_value, $parameter->type_def(), $parameter->default_conversion())) return false;
 		}
 		return true;
 	}

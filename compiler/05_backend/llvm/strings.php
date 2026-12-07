@@ -43,17 +43,23 @@ final class Llvm_Strings
 		if ($source instanceof ast_cast_expression && in_array($source->conversion() & ~value_conversion::EXTRACT, [value_conversion::format_float64, value_conversion::format_int64, value_conversion::format_bool_t, value_conversion::stringable_text], true)) {
 			return self::format($plan, $expressions, $source->operand, $source->text_formatter, $layout, (bool)($source->conversion() & value_conversion::EXTRACT));
 		}
+		if ($source instanceof ast_string_expression || $source instanceof ast_struct_default) {
+			return self::bytes($plan, $layout, $source instanceof ast_string_expression ? $source->bytes() : '');
+		}
+		if (!$source instanceof ast_name_expression) Function_Plan::unsupported($source);
 		$value = $layout->slot($plan);
-		if ($source instanceof ast_name_expression) {
-			$args = [$value, $plan->address($source->local_binding())];
-			$plan->life->invoke($plan, new Plan_Native('string_copy', $args));
-		} elseif ($source instanceof ast_string_expression || $source instanceof ast_struct_default) {
-			$bytes = $source instanceof ast_string_expression ? $source->bytes() : '';
-			$name = 'bytes_' . hash('sha256', $bytes);
-			$plan->literals[$name] = $bytes;
-			$plan->life->invoke($plan, new Plan_Native('string_init', [$value, new Plan_Value(Plan_Kind::address, '@' . $name),
-				new Plan_Value(Plan_Kind::integer, (string)strlen($bytes))]));
-		} else Function_Plan::unsupported($source);
+		$plan->life->invoke($plan, new Plan_Native('string_copy', [$value, $plan->address($source->local_binding())]));
+		return $value;
+	}
+
+	/** Preserve the exact bytes for literal strings and prepared property names. */
+	public static function bytes(Function_Plan $plan, String_Layout $layout, string $bytes): Plan_Value
+	{
+		$value = $layout->slot($plan);
+		$name = 'bytes_' . hash('sha256', $bytes);
+		$plan->literals[$name] = $bytes;
+		$plan->life->invoke($plan, new Plan_Native('string_init', [$value, new Plan_Value(Plan_Kind::address, '@' . $name),
+			new Plan_Value(Plan_Kind::integer, (string)strlen($bytes))]));
 		return $value;
 	}
 
@@ -68,6 +74,31 @@ final class Llvm_Strings
 		$operand = $extract ? $expr->inspect_carrier($input, false) : $expr->operand($input);
 		$plan->life->invoke($plan, new Plan_Native(Fresh_Binding::name($formatter, 1), [$value, $operand]));
 		return $value;
+	}
+
+	/** Select the string before its key, keeping any receiver temporary through the checked operation. */
+	public static function index(Function_Plan $plan, Llvm_Expressions $expr, ast_index_expression|ast_index_assignment $site): ?Plan_Value
+	{
+		$depth = count($plan->life->live);
+		$source = $site->receiver;
+		if ($source instanceof ast_name_expression && $source->local_binding() !== null) $slot = $plan->address($source->local_binding());
+		elseif ($source instanceof ast_name_expression && $source->declaration() instanceof ast_global_declaration) $slot = $expr->global_place($source);
+		elseif ($source instanceof ast_field_expression && !$source->is_dynamic_key()) $slot = $expr->projection($source, true);
+		elseif ($site instanceof ast_index_expression) {
+			$slot = $expr->operand($source);
+			$plan->life->own($slot, $plan);
+		} else Function_Plan::unsupported($site);
+		$key = $expr->operand($site->index);
+		$result = null;
+		if ($site instanceof ast_index_assignment) {
+			$value = $expr->to_type($site->value, $site->conversion(), type_uint8::instance());
+			$plan->life->invoke($plan, new Plan_Native('string_set_byte', [$slot, $key, $value]));
+		} else {
+			$result = $plan->temporary(Plan_Kind::uint8);
+			$plan->life->invoke($plan, new Plan_Native('string_byte_at', [$slot, $key], $result));
+		}
+		$plan->life->close($plan, $depth);
+		return $result;
 	}
 
 	/** Release the temporary on normal and exceptional exits. */

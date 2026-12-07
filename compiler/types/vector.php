@@ -48,6 +48,18 @@ abstract class vector_type_definition extends type_definition implements readonl
 		$site->settle_binary(type_bool::instance(), $this);
 	}
 
+	/** A disjoint needle still evaluates both operands, but requires no scan. */
+	public function membership_can_match(type_definition $needle): bool
+	{
+		$element = $this->element_type;
+		if ($element === $needle) return true;
+		if ($element instanceof shared_record_type_definition || $element === type_null::instance()) {
+			return $needle instanceof shared_record_type_definition || $needle === type_null::instance();
+		}
+		return (type_registry::is_numeric_scalar($element) || $element === type_bool::instance())
+			&& (type_registry::is_numeric_scalar($needle) || $needle === type_bool::instance());
+	}
+
 	/**
 	 * Use the same cursor as foreach and return on the first match.
 	 * @param array<string,bool> $headers
@@ -58,6 +70,7 @@ abstract class vector_type_definition extends type_definition implements readonl
 		$item = $slot === null ? 'item' : 'item.value';
 		$type = $needle->type_def();
 		$element = $this->element_type;
+		if (!$this->membership_can_match($type)) return '((void)(' . $key . '), (void)(' . $receiver . '), false)';
 		if ($type instanceof shared_record_type_definition && $element instanceof shared_record_type_definition) {
 			$match = "($key).ptr == $item.ptr";
 		} elseif ($type === type_null::instance() && $element instanceof shared_record_type_definition) {
@@ -66,16 +79,13 @@ abstract class vector_type_definition extends type_definition implements readonl
 			$match = "($key).ptr == nullptr";
 		} elseif ($type === $element) {
 			$match = "$key == $item";
-		} elseif ((type_registry::is_numeric_scalar($element) || $element === type_bool::instance())
-			&& (type_registry::is_numeric_scalar($type) || $type === type_bool::instance())) {
+		} else {
 			if ($type === type_float64::instance() || $element === type_float64::instance()) {
 				// Compare without rounding the integer to float or converting an out-of-range float to int.
 				[$floating, $integer] = $type === type_float64::instance() ? [$key, $item] : [$item, $key];
 				$match = "$floating >= -0x1p63 && $floating < 0x1p63 && static_cast<scpp::int64>($floating) == $integer"
 					. " && static_cast<double>(static_cast<scpp::int64>($floating)) == $floating";
 			} else $match = "static_cast<scpp::int64>($key) == static_cast<scpp::int64>($item)";
-		} else {
-			return '((void)(' . $key . '), (void)(' . $receiver . '), false)';
 		}
 		$output = $slot ?? $element->cpp_type();
 		$next = $this->lower_cpp_iteration_next('sequence', 'item', null);

@@ -17,7 +17,7 @@ def build(work, source):
         _, _, php, clang, facts, archive = sys.argv[1:]
         driver = Path(__file__).resolve().parents[1] / 'tools/llvm/native_build.py'
         result = subprocess.run([sys.executable, driver, out, work / 'native', archive, '--project', app,
-            '--php', php, '--clang', clang, '--facts', facts, '--compile-flag=-O2'], check=True, capture_output=True)
+            '--php', php, '--clang', clang, '--facts', facts, '--compile-flag=-O2'], check=True, stdout=subprocess.PIPE)
         return json.loads(result.stdout)['executable']
     else:
         proc = service(app, out)

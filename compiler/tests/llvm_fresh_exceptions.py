@@ -41,3 +41,21 @@ raise_saved($error); return 8;'''
         (None,None,(1,b"3binary:A\0B",b"binary:A\0B\n")),
         ("provider","\n"+helper,(1,b"4binary:A\0B",b"binary:A\0B\n")),
     ], rebuilt={1:["provider"]}, restart_before=(1,))
+
+with tempfile.TemporaryDirectory() as scratch:
+    helper = provider + r'''
+function checked(int $mode):void {
+    $outer=new Tag(1);
+    try {
+        $inner=new Tag(2);
+        if ($mode === 0) { throw new Exception("A\0B"); }
+        echo 8/($mode-1);
+    } catch (Exception $error) { echo $error->get_message(),$outer->id; }
+    echo "E";
+}
+'''
+    main = 'checked(0); checked(2); return 8;'
+    revisions(Path(scratch), "php", dict(main=main,provider=helper), [
+        (None,None,b"D2A\0B1ED18D2ED1"),
+        ("main",main.replace("checked(2)", "checked(1)"),(1,b"D2A\0B1ED1D2D1",b"division_by_zero\n")),
+    ], rebuilt={1:["main"]}, restart_before=(1,))

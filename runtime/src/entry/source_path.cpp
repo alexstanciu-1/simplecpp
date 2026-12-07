@@ -2,6 +2,7 @@
 #include <scpp/string.hpp>
 #include "../output/string_frame.hpp"
 #include <filesystem>
+#include <new>
 #include <system_error>
 
 namespace scpp::php {
@@ -28,8 +29,16 @@ string source_path(const char* suffix)
 // Standalone IR uses the executable directory. Project links supply the displacement
 // to the source root in a separate object shared by all source-location reads.
 extern "C" const char scpp_llvm_source_root[] __attribute__((weak));
-extern "C" void* scpp_llvm_source_path(llvm_string_frame* frame, const char* path) {
+static scpp::string executable_source_path(const char* path) {
     std::filesystem::path suffix(scpp_llvm_source_root ? scpp_llvm_source_root : ".");
     suffix /= path;
-    return frame->own(scpp::php::source_path(suffix.c_str()));
+    return scpp::php::source_path(suffix.c_str());
+}
+
+extern "C" void* scpp_llvm_source_path(llvm_string_frame* frame, const char* path) {
+    return frame->own(executable_source_path(path));
+}
+
+extern "C" void fresh_source_path(void* destination, const char* path) {
+    new (destination) scpp::string(executable_source_path(path));
 }

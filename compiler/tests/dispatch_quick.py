@@ -2,7 +2,13 @@
 from pathlib import Path
 import tempfile
 
-from collection_goal_native import revisions
+import sys
+
+llvm = '--llvm' in sys.argv
+if llvm:
+    from llvm_writable_revisions import revisions
+else:
+    from collection_goal_native import revisions
 
 
 CONTRACT = 'interface Reader { public function read(int $n=1):int; }'
@@ -34,4 +40,4 @@ if __name__ == '__main__':
             (None, None, b'544'),
             ('leaf', 'class Leaf extends Base implements Reader {}', 'must implement'),
             ('leaf', LEAF.replace('adjusted($n)', 'adjusted($n + 10)'), b'151414'),
-        ])
+        ], **(dict(rebuilt={1: [], 3: ['leaf']}, restart_before=(3,)) if llvm else {}))
