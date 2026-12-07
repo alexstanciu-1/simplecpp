@@ -241,10 +241,27 @@ enum runtime_factory implements inferred_runtime_factory
 	case keyed_filter;
 }
 
+/** Published callback input, subject-specific adapters and their capture flags. */
+final class regex_callback_overload_row
+{
+	public readonly type_definition $input;
+	/** @var array<class-string,string> */
+	public readonly array $headers /** array<class-string,string> */;
+	public readonly int $flags /** int32 */;
+
+	/** @param array<class-string,string> $headers */
+	public function __construct(type_definition $input, array $headers /** array<class-string,string> */, int $flags /** int32 */)
+	{
+		$this->input = $input;
+		$this->headers = $headers;
+		$this->flags = $flags;
+	}
+}
+
 /** Published PHP callback row types, keyed by canonical source type name. */
 final readonly class regex_callback_overloads extends runtime_overloads
 {
-	/** @param array<string,array{type_definition,array<class-string,string>,int}> $rows
+	/** @param array<string,regex_callback_overload_row> $rows
 	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
 	 * @param array<class-string,type_definition> $pattern_inputs
 	 */
@@ -261,7 +278,7 @@ final readonly class regex_callback_overloads extends runtime_overloads
 		if ($variant === null) throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported callback row for ' . $this->name);
 		$subject ??= type_string::instance();
 		$result = $this->subjects[$subject::class] ?? throw new diagnostic($site->source(), $site->byte_start(), 'Unsupported subject type for ' . $this->name);
-		return new regex_callback_function($this->name, $variant[0], $this->table, $variant[1][$subject::class], true, $variant[2], $this->allowed_flags, $subject, $result, $pattern);
+		return new regex_callback_function($this->name, $variant->input, $this->table, $variant->headers[$subject::class], true, $variant->flags, $this->allowed_flags, $subject, $result, $pattern);
 	}
 }
 

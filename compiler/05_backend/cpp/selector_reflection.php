@@ -61,15 +61,15 @@ final class Model_Reflection
 	 */
 	private static function attributes(ast_node $owner, string $prefix, string $symbol, array &$members, string &$definitions): string
 	{
-		$bindings = $owner->root()->reflection_attributes[spl_object_id($owner)]['bindings'] ?? [];
+		$bindings = $owner->root()->reflection_attributes[spl_object_id($owner)]->bindings ?? [];
 		$entries = [];
-		foreach ($bindings as $i => [$decl,$values]) {
-			$native_model = $prefix . $decl->definition->cpp_type();
+		foreach ($bindings as $i => $binding) {
+			$native_model = $prefix . $binding->declaration->definition->cpp_type();
 			$forward = self::forward($native_model);
 			$type = "attribute<$native_model>";
 			$guard = 'SCPP_ATTRIBUTE_' . hash('sha256', $type);
 			$fields = $initializers = [];
-			foreach ($values as $key => $value) {
+			foreach ($binding->values as $key => $value) {
 				$native = is_string($value) ? 'std::string_view' : (is_bool($value) ? 'bool' : 'std::int64_t');
 				$fields[] = "$native " . Cpp_Identifier::source($key) . ';';
 				$initializers[] = is_string($value) ? 'std::string_view{' . Cpp_String_Literals::bytes($value) . ',' . strlen($value) . '}'

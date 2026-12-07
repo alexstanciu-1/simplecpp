@@ -31,6 +31,44 @@ final class cpp_indexed_mutation
 	}
 }
 
+/** Outer emission context restored after a synchronous closure body. */
+final class cpp_closure_emission_state
+{
+	public readonly ?Cpp_Finally_Exit $finally_exit;
+	public readonly ?Destination_Plan $destination;
+	public readonly ?ast_field_expression $byte_view;
+	/** @var array<string,bool> */
+	public readonly array $transfer_labels /** array<string,bool> */;
+	public readonly bool $async_body;
+	/** @var list<string> */
+	public readonly array $async_steps /** list<string> */;
+	public readonly int $async_owned_steps /** uint32 */;
+	public readonly int $suspensions /** uint32 */;
+
+	/** Retain the enclosing function state while emitting a synchronous body.
+	 * @param bool[] $transfer_labels
+	 * @param string[] $async_steps
+	 */
+	public function __construct(?Cpp_Finally_Exit $finally_exit,
+		?Destination_Plan $destination,
+		?ast_field_expression $byte_view,
+		array $transfer_labels /** array<string,bool> */,
+		bool $async_body,
+		array $async_steps /** list<string> */,
+		int $async_owned_steps /** uint32 */,
+		int $suspensions /** uint32 */)
+	{
+		$this->finally_exit = $finally_exit;
+		$this->destination = $destination;
+		$this->byte_view = $byte_view;
+		$this->transfer_labels = $transfer_labels;
+		$this->async_body = $async_body;
+		$this->async_steps = $async_steps;
+		$this->async_owned_steps = $async_owned_steps;
+		$this->suspensions = $suspensions;
+	}
+}
+
 /** Spells the already-selected entry exit conversion through the public runtime boundary. */
 final class Cpp_Exit
 {
@@ -4600,10 +4638,16 @@ CPP;
 		}
 		$header = '[' . implode(', ', $environment) . '](' . implode(', ', $parameters) . ') -> ' . $this->signature_type($signature->result, false) . ($lambda->returns_reference ? '&' : '');
 		// Both closure forms lower in a synchronous context, independent of the enclosing operand.
-		$outer = [$this->finally_exit, $this->destination, $this->byte_view, $this->transfer_labels,
-			$this->async_body, $this->async_steps, $this->async_owned_steps, $this->suspensions];
-		[$this->finally_exit, $this->destination, $this->byte_view, $this->transfer_labels,
-			$this->async_body, $this->async_steps, $this->async_owned_steps, $this->suspensions] = [null, null, null, [], false, [], 0, 0];
+		$outer = new cpp_closure_emission_state($this->finally_exit, $this->destination, $this->byte_view, $this->transfer_labels,
+			$this->async_body, $this->async_steps, $this->async_owned_steps, $this->suspensions);
+		$this->finally_exit = null;
+		$this->destination = null;
+		$this->byte_view = null;
+		$this->transfer_labels = [];
+		$this->async_body = false;
+		$this->async_steps = [];
+		$this->async_owned_steps = 0;
+		$this->suspensions = 0;
 		try {
 			if ($lambda->body instanceof ast_block) {
 				$lines = $this->statements($lambda->body, $declarations, $globals, $headers, $lambda);
@@ -4614,8 +4658,14 @@ CPP;
 			$result = $this->conversion($signature->result, $lambda->conversion, $body, $lambda->body);
 			return $header . ' { return ' . $result . '; }';
 		} finally {
-			[$this->finally_exit, $this->destination, $this->byte_view, $this->transfer_labels,
-				$this->async_body, $this->async_steps, $this->async_owned_steps, $this->suspensions] = $outer;
+			$this->finally_exit = $outer->finally_exit;
+			$this->destination = $outer->destination;
+			$this->byte_view = $outer->byte_view;
+			$this->transfer_labels = $outer->transfer_labels;
+			$this->async_body = $outer->async_body;
+			$this->async_steps = $outer->async_steps;
+			$this->async_owned_steps = $outer->async_owned_steps;
+			$this->suspensions = $outer->suspensions;
 		}
 	}
 

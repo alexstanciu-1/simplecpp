@@ -62,3 +62,25 @@ with tempfile.TemporaryDirectory() as tmp:
         if not succeeds:
             diagnostic = 'reflection must be a boolean' if options['reflection'] == 'yes' else 'Unknown reflection attribute'
             assert diagnostic in result.stderr, result
+
+    # Keep the annotated file alive while editing the registration in another file.
+    from app_namespace_native import artifacts, invoke, service
+    defs.write_text(definitions['js'])
+    path.write_text(models['js'] + '\nreturn 0;')
+    manifest.write_text(json.dumps({'entry':path.name,'sources':[path.name,defs.name],'reflection':True}))
+    output = root/'resident'
+    process = service(root, output)
+    try:
+        assert 'error' not in invoke(process)
+        original = artifacts(output)
+        assert original
+        defs.write_text(definitions['js'].replace('width:int', 'width:string'))
+        assert 'Wrong attribute argument type' in invoke(process)['error']
+        assert artifacts(output) == original
+        defs.write_text(definitions['js'])
+        assert 'error' not in invoke(process)
+        subprocess.run(cli+['project', root, facts, root/'fresh'], check=True, stdout=subprocess.DEVNULL)
+        assert artifacts(output) == artifacts(root/'fresh') == original
+    finally:
+        process.stdin.close()
+        process.wait()

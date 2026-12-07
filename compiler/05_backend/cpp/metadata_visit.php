@@ -13,10 +13,10 @@ final class Metadata_Visit
 	{
 		$source = $reflection . '::' . ($symbol === 'model' ? 'attributes' : $symbol . '.attributes');
 		if ($group === null) return $source;
-		$bindings = $owner->root()->reflection_attributes[spl_object_id($owner)]['bindings'] ?? [];
+		$bindings = $owner->root()->reflection_attributes[spl_object_id($owner)]->bindings ?? [];
 		$matches = [];
-		foreach ($bindings as $i => [,,$bound_group]) {
-			if ($group === $bound_group) $matches[] = "$source.entries[$i]";
+		foreach ($bindings as $i => $binding) {
+			if ($group === $binding->group) $matches[] = "$source.entries[$i]";
 		}
 		if ($matches === []) return '{}';
 		if (count($matches) === count($bindings)) return $source;

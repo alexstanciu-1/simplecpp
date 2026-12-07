@@ -26,8 +26,8 @@ final class Module_Loader
 	private array $documents /** array<string,\stdClass> */ = [];
 	/** @var string[] Unique module name -> canonical manifest. */
 	private array $paths /** array<string,string> */ = [];
-	/** @var mixed[][] */
-	private array $definitions /** array<string,array{root:string,type:string,sources:array<string,flavor>,dependencies:list<string>,manifest:string,artifacts:list<string>,entry?:string}> */ = [];
+	/** @var module_definition[] */
+	private array $definitions /** array<string,module_definition> */ = [];
 	private string $runtime;
 	private string $entry_manifest;
 	/** @var bool[] */
@@ -57,34 +57,34 @@ final class Module_Loader
 			throw new \RuntimeException('Built-in runtime manifest must be named runtime');
 		}
 		$this->activate($manifest, $runtime);
-		$this->definitions[$entry]['dependencies'][] = 'runtime';
+		$this->definitions[$entry]->dependencies[] = 'runtime';
 		foreach ($this->definitions as $name => $input) {
 			if ($name !== $entry) {
-				$this->dependency_roots[$input['root']] = true;
+				$this->dependency_roots[$input->root] = true;
 			}
 		}
-		$definition = &$this->definitions[$entry];
+		$definition = $this->definitions[$entry];
 		$generated = [];
 		$published_target = null;
 		if (property_exists($this->documents[$manifest], 'generator')) {
 			require_once __DIR__ . '/source_generator.php';
-			$generated = Source_Generator::run($definition['root'], $this->documents[$manifest]->generator, $published_target);
+			$generated = Source_Generator::run($definition->root, $this->documents[$manifest]->generator, $published_target);
 		}
-		$definition['sources'] = $this->sources($definition['root'], $definition['type'], $this->documents[$manifest]);
+		$definition->sources = $this->sources($definition->root, $definition->type, $this->documents[$manifest]);
 		foreach ($generated as $file) {
-			$flavor = $this->source_flavor($file, $definition['type']);
-			if ($flavor !== null) $definition['sources'][$file] ??= $flavor;
+			$flavor = $this->source_flavor($file, $definition->type);
+			if ($flavor !== null) $definition->sources[$file] ??= $flavor;
 		}
-		ksort($definition['sources'], \SORT_STRING);
-		if (!isset($definition['entry']))
+		ksort($definition->sources, \SORT_STRING);
+		if (!isset($definition->entry))
 		{
-			$matches = array_filter(array_keys($definition['sources']),
+			$matches = array_filter(array_keys($definition->sources),
 				static fn(string $source): bool => (dirname($source) === '.') &&
 				(pathinfo($source, \PATHINFO_FILENAME) === 'main'));
 			if (count($matches) !== 1) {
 				throw new \RuntimeException('Entry requires exactly one root-level main source: ' . $entry);
 			}
-			$definition['entry'] = array_values($matches)[0];
+			$definition->entry = array_values($matches)[0];
 		}
 		$root = property_exists($this->documents[$manifest], 'cpp_namespace')
 			? $this->documents[$manifest]->cpp_namespace : 'App';
@@ -98,7 +98,7 @@ final class Module_Loader
 		$session = Program_Loader::modules($this->definitions, $entry, true, array_keys($this->definitions),
 			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection);
 		if (isset($app->generator)) {
-			$session->generated_directory = $definition['root'] . '/' . $app->generator->output_dir;
+			$session->generated_directory = $definition->root . '/' . $app->generator->output_dir;
 			$session->generated_target = $published_target;
 		}
 		if (property_exists($app, 'expression_providers')) {
@@ -220,17 +220,15 @@ final class Module_Loader
 				throw new \RuntimeException('Invalid submodule path: ' . $alias);
 			}
 		}
-		$sources = [];
 		$artifacts = array_map(fn(string $artifact): string => $this->relative($root, $artifact),
 			$this->strings($document->artifacts ?? [], 'artifacts'));
-		$definition = ['manifest' => $path, 'root' => $root, 'type' => $type, 'sources' => $sources,
-			'dependencies' => [], 'artifacts' => $artifacts];
+		$definition = new module_definition($root, [], type: $type, manifest: $path, artifacts: $artifacts);
 		if (($path === $this->entry_manifest) && property_exists($document, 'entry')) {
 			if (!is_string($document->entry)) {
 				throw new \RuntimeException('entry must be a relative source path');
 			}
 			flavor::require_source_path($document->entry);
-			$definition['entry'] = $document->entry;
+			$definition->entry = $document->entry;
 		}
 		$this->documents[$path] = $document;
 		$this->paths[$name] = $path;
@@ -272,7 +270,7 @@ final class Module_Loader
 						throw new \RuntimeException('Dependency name does not match manifest: '
 							. $dependency);
 					}
-					$this->definitions[$name]['dependencies'][] = $dependency;
+					$this->definitions[$name]->dependencies[] = $dependency;
 					$modules = property_exists($options, 'modules') ? $options->modules : [];
 					$queue[] = new module_activation_request($target, $this->strings($modules, 'modules'));
 				}

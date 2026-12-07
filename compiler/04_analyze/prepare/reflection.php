@@ -61,12 +61,12 @@ final class Reflection_Preparation
 		$registry = [];
 		$work = [];
 		foreach ($files as $file) foreach ($file->reflection_attributes as $id => $entry) {
-			$node = $entry['node'];
-			$file->reflection_attributes[$id]['bindings'] = [];
+			$node = $entry->node;
+			$entry->bindings = [];
 			if ($node instanceof ast_instance_field && !($node->parent instanceof ast_record_declaration && $node->parent->is_data)) {
 				throw new diagnostic($file->source(), $node->byte_start(), 'Reflection attributes require a data model');
 			}
-			foreach ($entry['uses'] as $name => $use) {
+			foreach ($entry->uses as $name => $use) {
 				if ($name !== 'reflection.attribute') {
 					$work[] = new pending_attribute_use($file, $id, $name, $use);
 					continue;
@@ -100,7 +100,7 @@ final class Reflection_Preparation
 			$name = $pending->name;
 			$offset = $pending->use->offset;
 			$args = $pending->use->arguments;
-			$target = $file->reflection_attributes[$id]['node'] instanceof ast_record_declaration ? 'model' : 'property';
+			$target = $file->reflection_attributes[$id]->node instanceof ast_record_declaration ? 'model' : 'property';
 			if (!isset($registry[$name])) throw new diagnostic($file->source(), $offset, "Unknown reflection attribute $name");
 			$registration = $registry[$name];
 			$fields = $registration->fields;
@@ -116,7 +116,7 @@ final class Reflection_Preparation
 					'int64' => self::integer($expr),
 				};
 			}
-			$file->reflection_attributes[$id]['bindings'][] = [$registration->declaration,$values,explode('.', $name, 2)[0]];
+			$file->reflection_attributes[$id]->bindings[] = new resolved_attribute_binding($registration->declaration, $values, explode('.', $name, 2)[0]);
 		}
 	}
 
@@ -131,7 +131,7 @@ final class Reflection_Preparation
 		$matches = [];
 		foreach ($models as $model) {
 			$decl = $model->declaration;
-			$use = $decl->root()->reflection_attributes[spl_object_id($decl)]['uses'][$attribute] ?? null;
+			$use = $decl->root()->reflection_attributes[spl_object_id($decl)]->uses[$attribute] ?? null;
 			if ($use !== null) $matches[] = new reflection_model_match($model, $use->offset);
 		}
 		if ($matches === []) throw new \RuntimeException("Module $module requires exactly one model marked $attribute; found none");
@@ -147,8 +147,7 @@ final class Reflection_Preparation
 
 	private static function integer(ast_integer_expression $expr): int
 	{
-		type_registry::integer()->prepare_literal($expr);
-		return $expr->integer();
+		return type_registry::integer()->literal_value($expr->lexical_root()->tokens, $expr->start, $expr->end - 1);
 	}
 }
 

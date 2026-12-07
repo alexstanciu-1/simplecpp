@@ -652,7 +652,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
                     $provider = $runtime['regex']['callback_rows'][$row]['subjects'][$subject];
                     $headers[] = "type_{$runtimeTypes[$subject]}::class => '$provider'";
                 }
-                $rows[] = "type_$type::instance()->name => [type_$type::instance(), [" . implode(', ', $headers) . "], $flags]";
+                $rows[] = "type_$type::instance()->name => new regex_callback_overload_row(type_$type::instance(), [" . implode(', ', $headers) . "], $flags)";
             }
             $subjects = [];
             foreach ($binding['subjects'] as $subject => $result) {

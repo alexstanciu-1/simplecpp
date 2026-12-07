@@ -125,7 +125,7 @@ final class Parser
 	public function attach_attributes(ast_node $node, array $uses): void
 	{
 		foreach ($uses as $use) foreach ($use->arguments as $argument) $argument->attach($node);
-		$this->root->reflection_attributes[spl_object_id($node)] = ['node' => $node, 'uses' => $uses];
+		$this->root->reflection_attributes[spl_object_id($node)] = new declaration_attribute_entry($node, $uses);
 	}
 
 	/** Own one source parse and its local collection; failure exposes neither partial result. */

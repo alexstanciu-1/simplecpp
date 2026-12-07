@@ -3,6 +3,43 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Input inventory for one module before graph and source validation. */
+final class module_definition
+{
+	public readonly string $root;
+	/** @var array<string,flavor> */
+	public array $sources /** array<string,flavor> */;
+	/** @var list<string> */
+	public array $dependencies /** list<string> */;
+	public ?string $entry;
+	public readonly string $type;
+	public readonly ?string $manifest;
+	/** @var list<string> */
+	public readonly array $artifacts /** list<string> */;
+
+	/** Build an inventory before graph validation.
+	 * @param array<string,flavor> $sources
+	 * @param string[] $dependencies
+	 * @param string[] $artifacts
+	 */
+	public function __construct(string $root,
+		array $sources /** array<string,flavor> */,
+		array $dependencies /** list<string> */ = [],
+		?string $entry = null,
+		string $type = 'default',
+		?string $manifest = null,
+		array $artifacts /** list<string> */ = [])
+	{
+		$this->root = $root;
+		$this->sources = $sources;
+		$this->dependencies = $dependencies;
+		$this->entry = $entry;
+		$this->type = $type;
+		$this->manifest = $manifest;
+		$this->artifacts = $artifacts;
+	}
+}
+
 /** Validates root-relative project inventory and entry selection before individual source files are read. */
 final class Program_Loader
 {
@@ -28,8 +65,7 @@ final class Program_Loader
 	public static function inventory(string $root, string $entry,
 		array $requests /** array<string,flavor> */): compilation_session
 	{
-		return self::modules(['app' => ['root' => $root, 'sources' => $requests,
-					'dependencies' => [], 'entry' => $entry]], 'app');
+		return self::modules(['app' => new module_definition($root, $requests, entry: $entry)], 'app');
 	}
 
 	/**
@@ -43,20 +79,19 @@ final class Program_Loader
 		foreach ($sources as $path => $source) {
 			$requests[$path] = $source->flavor;
 		}
-		return self::modules(['app' => ['root' => '', 'sources' => $requests,
-					'dependencies' => [], 'entry' => $entry]], 'app', false);
+		return self::modules(['app' => new module_definition('', $requests, entry: $entry)], 'app', false);
 	}
 
 	/**
 	 * Resolve a selected dependency closure privately before publishing the session.
-	 * @param array<string,array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> $definitions
+	 * @param array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> $definitions
 	 * The caller selects disk validation; both paths create identical ownership records.
 	 *
 	 * $selected: additional activation roots.
 	 *
 	 * @param string[] $selected
 	 */
-	public static function modules(array $definitions /** array<string,array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
+	public static function modules(array $definitions /** array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
 		string $entry, bool $disk = true,
 		array $selected /** list<string> */ = [], string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, bool $reflection = false): compilation_session
 	{
@@ -79,13 +114,13 @@ final class Program_Loader
 
 	/**
 	 * Resolve one module in dependency order while the enclosing inventory build owns the traversal state.
-	 * @param array<string,array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> $definitions
+	 * @param array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> $definitions
 	 * @param module[] $modules
 	 * @param bool[] $active
 	 * @param bool[] $physical
 	 */
 	private static function visit_module(string $name,
-		array $definitions /** array<string,array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
+		array $definitions /** array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
 		bool $disk, array &$modules /** array<string,module> */, array &$active /** array<string,bool> */,
 		array &$physical /** array<string,bool> */): module
 	{
@@ -100,22 +135,26 @@ final class Program_Loader
 		}
 		$active[$name] = true;
 		$input = $definitions[$name];
-		$root = $disk ? realpath($input['root']) : $input['root'];
-		if (($root === false) || (($disk) && (!is_dir($root)))) {
-			throw new \RuntimeException('Source root is not a directory: ' . $input['root']);
+		if (is_array($input)) {
+			$input = new module_definition($input['root'], $input['sources'], $input['dependencies'],
+				$input['entry'] ?? null, $input['type'] ?? 'default', $input['manifest'] ?? null, $input['artifacts'] ?? []);
 		}
-		$type = $input['type'] ?? 'default';
+		$root = $disk ? realpath($input->root) : $input->root;
+		if (($root === false) || (($disk) && (!is_dir($root)))) {
+			throw new \RuntimeException('Source root is not a directory: ' . $input->root);
+		}
+		$type = $input->type;
 		if (!in_array($type, ['default', 'c++'], true)) {
 			throw new \RuntimeException('Unknown module type: ' . $type);
 		}
-		$module = new module($name, $root, $type, $input['manifest'] ?? null, $input['artifacts'] ?? []);
-		foreach ($input['dependencies'] as $dependency) {
+		$module = new module($name, $root, $type, $input->manifest, $input->artifacts);
+		foreach ($input->dependencies as $dependency) {
 			if (isset($module->dependencies[$dependency])) {
 				continue;
 			}
 			$module->dependencies[$dependency] = self::visit_module($dependency, $definitions, $disk, $modules, $active, $physical);
 		}
-		foreach ($input['sources'] as $path => $flavor)
+		foreach ($input->sources as $path => $flavor)
 		{
 			$path = (string) $path;
 			self::require_relative($path);
@@ -130,11 +169,11 @@ final class Program_Loader
 			}
 			$module->sources[$path] = $unit;
 		}
-		if (isset($input['entry'])) {
-			self::require_relative($input['entry']);
-			$module->entry = $module->sources[$input['entry']]
+		if (isset($input->entry)) {
+			self::require_relative($input->entry);
+			$module->entry = $module->sources[$input->entry]
 				?? throw new \RuntimeException('Selected entry is not in the source inventory: '
-				. $input['entry']);
+				. $input->entry);
 		}
 		unset($active[$name]);
 		$modules[$name] = $module;

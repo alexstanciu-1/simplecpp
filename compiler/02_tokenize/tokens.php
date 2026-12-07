@@ -3,6 +3,22 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Reusable result of one anchored host scan, including its original byte position. */
+final class scanned_word
+{
+	public string $text;
+	public int $start /** uint32 */;
+
+	/** Leave the error diagnostic to the caller, which knows the enclosing grammar. */
+	public function read(string $pattern, string $source, int $offset /** uint32 */): bool
+	{
+		if (preg_match($pattern, $source, $match, 0, $offset) !== 1) return false;
+		$this->text = $match[0];
+		$this->start = $offset;
+		return true;
+	}
+}
+
 /** UTF-8 bulk lexer for the PHP bootstrap; preserves byte spans and flavor-specific lexical rules. */
 final class Tokenizer
 {
@@ -107,7 +123,7 @@ final class Tokenizer
 			$start_offset = 5;
 		}
 		if ($source->expressions !== null && ($source->flavor === flavor::php || $source->flavor === flavor::js)) return $this->registered_tokens($start_offset);
-		$result = preg_match_all($pattern, $source->content, $matches, \PREG_OFFSET_CAPTURE, $start_offset);
+		$result = preg_match_all($pattern, $source->content, $matches, 0, $start_offset);
 		if ($result === false) {
 			if (preg_last_error() === \PREG_BAD_UTF8_ERROR) {
 				throw new diagnostic($source, self::invalid_utf8_offset($source->content),
@@ -130,20 +146,20 @@ final class Tokenizer
 		$segment = $at = $start;
 		$words = $tokens = $blocks = [];
 		$pending = null;
+		$scan = new scanned_word();
 		while ($at < $size) {
-			if (preg_match($pattern, $text, $match, 0, $at) !== 1) throw new diagnostic($source, $at, 'Tokenizer regular expression failed');
-			$word = $match[0];
-			$offset = $at;
-			$words[] = [$word,$at];
+			if (!$scan->read($pattern, $text, $at)) throw new diagnostic($source, $at, 'Tokenizer regular expression failed');
+			$word = $scan->text;
+			$words[] = $word;
 			$at += strlen($word);
 			if ($word === '{' && $pending !== null) {
 				foreach ($this->classified_tokens($words,$segment,$at)->tokens as $token) $tokens[] = $token;
 				$words = [];
 				$index = count($tokens) - 2;
 				if (Parser::provider_position($source,$tokens,$blocks,$index,$at)) {
-					$parsed = $providers[$pending]->parse($source,$offset);
+					$parsed = $providers[$pending]->parse($source,$scan->start);
 					if ($parsed->end <= $at || $parsed->end > $size || $text[$parsed->end - 1] !== '}') {
-						throw new diagnostic($source,$offset,'Provider must consume through its closing brace');
+						throw new diagnostic($source,$scan->start,'Provider must consume through its closing brace');
 					}
 					$blocks[$index] = $parsed;
 					$minimum = $at;
@@ -153,7 +169,7 @@ final class Tokenizer
 						if (!is_int($capture) || $capture < $minimum || $capture >= $parsed->end - 1
 							|| preg_match($local,$text,$name,0,$capture) !== 1 || $capture + strlen($name[0]) >= $parsed->end
 							|| (!$php && $source->flavor->word_kind($name[0]) !== token_kind::identifier)) {
-							throw new diagnostic($source,$offset,'Expected ordered local capture offsets inside provider expression');
+							throw new diagnostic($source,$scan->start,'Expected ordered local capture offsets inside provider expression');
 						}
 						$tokens[] = new token($capture,strlen($name[0]),$php ? token_kind::variable : token_kind::identifier);
 						$minimum = $capture + strlen($name[0]);
@@ -185,13 +201,14 @@ final class Tokenizer
 		$end = $start;
 		$parens = 0;
 		$braces = 0;
+		$scan = new scanned_word();
 		while ($end < $size) {
-			if (preg_match($pattern, $source->content, $match, 0, $end) !== 1) {
+			if (!$scan->read($pattern, $source->content, $end)) {
 				throw new diagnostic($source, $end, 'Tokenizer regular expression failed: ' . preg_last_error_msg());
 			}
-			$word = $match[0];
-			if ($end === $start && $word !== 'fn') throw new diagnostic($source, $start, 'Expected fn');
-			$words[] = [$word, $end];
+			$word = $scan->text;
+			if ($scan->start === $start && $word !== 'fn') throw new diagnostic($source, $start, 'Expected fn');
+			$words[] = $word;
 			$end += strlen($word);
 			// Header defaults can contain braces inside the parameter list.
 			if ($braces === 0 && $word === '(') ++$parens;
@@ -213,20 +230,19 @@ final class Tokenizer
 	}
 
 	/** Classify lexemes at original byte offsets for both whole files and embedded source.
-	 * @param array<int,array{string,int}> $words
+	 * All alternatives consume contiguous bytes, including trivia and unsupported code points.
+	 * @param list<string> $words
 	 */
-	private function classified_tokens(array $words /** list<array{string,uint32}> */, int $start_offset /** uint32 */, int $limit /** uint32 */): token_list
+	private function classified_tokens(array $words /** list<string> */, int $start_offset /** uint32 */, int $limit /** uint32 */): token_list
 	{
 		$source = $this->source;
 		$tokens = [];
 		$punctuation = self::$punctuation[$source->flavor->value];
 		$layout = $source->flavor === flavor::python ? new Python_Layout($source) : null;
 		$end = $start_offset;
-		foreach ($words as [$word, $start])
+		foreach ($words as $word)
 		{
-			if ($start !== $end) {
-				throw new diagnostic($source, $end, 'Unsupported token');
-			}
+			$start = $end;
 			$length = strlen($word);
 			$end = $start + $length;
 			$first = $word[0];

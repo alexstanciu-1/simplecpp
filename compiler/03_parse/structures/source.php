@@ -18,6 +18,40 @@ final class reflection_attribute_use
 	}
 }
 
+/** Authored declaration attributes and their current prepared bindings. */
+final class declaration_attribute_entry
+{
+	/** @var resolved_attribute_binding[] */
+	public array $bindings /** list<resolved_attribute_binding> */ = [];
+	public readonly ast_node $node;
+	/** @var array<string,reflection_attribute_use> */
+	public readonly array $uses /** array<string,reflection_attribute_use> */;
+
+	/** @param array<string,reflection_attribute_use> $uses */
+	public function __construct(ast_node $node, array $uses /** array<string,reflection_attribute_use> */)
+	{
+		$this->node = $node;
+		$this->uses = $uses;
+	}
+}
+
+/** Validated literal payload of a registered reflection attribute. */
+final class resolved_attribute_binding
+{
+	public readonly ast_record_declaration $declaration;
+	/** @var array<string,string|int|bool> */
+	public readonly array $values /** array<string,string|int|bool> */;
+	public readonly string $group;
+
+	/** @param array<string,string|int|bool> $values */
+	public function __construct(ast_record_declaration $declaration, array $values /** array<string,string|int|bool> */, string $group)
+	{
+		$this->declaration = $declaration;
+		$this->values = $values;
+		$this->group = $group;
+	}
+}
+
 /**
  * File root owns tokens and the ordered syntax inventory; its keyed indexes only reference declarations.
  *
@@ -31,7 +65,7 @@ final class reflection_attribute_use
 final class ast_file_node extends ast_node
 {
 	/** PROPERTIES */
-	/** @var array<int,array{node:ast_node,uses:array<string,reflection_attribute_use>,bindings?:array}> Sparse declarations indexed by syntax identity. */
+	/** @var array<int,declaration_attribute_entry> Sparse declarations indexed by syntax identity. */
 	public array $reflection_attributes = [];
 
 	/** Native shared-owning; retained token generation. */
