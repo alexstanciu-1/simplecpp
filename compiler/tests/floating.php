@@ -105,8 +105,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	rejects(fn() => $prepare($decl('float', 'rounded', '9223372036854775807')
 		. $decl('int', 'bad', $var('rounded')) . 'return 8;'), 'outside int64');
 	$minimum = $prepare('global ' . $decl('int', 'low', '-9223372036854775808.0') . 'return 8;');
-	verify($minimum->file->globals()[0]->type_def()->convert_constant(value_conversion::floating_integer_proven,
-		$minimum->file->globals()[0]->initializer->constant()) === PHP_INT_MIN, 'Exact int64 lower boundary');
+	verify($minimum->file->globals()[0]->type_def()->evaluate_constant(value_conversion::floating_integer_proven,
+		$minimum->file->globals()[0]->initializer) === PHP_INT_MIN, 'Exact int64 lower boundary');
 	rejects(fn() => $prepare($decl('float', 'bad', 'null') . 'return 8;'), 'conversion');
 	rejects(fn() => $prepare('return 8.0;'), 'requires int64');
 	if ($flavor !== flavor::php) rejects(fn() => $prepare('echo 8.0; return 8;'), 'Echo currently');

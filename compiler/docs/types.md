@@ -99,7 +99,7 @@ byte-for-byte with the default metadata, including the inventory version.
 - `prepare_literal()` validates a literal and attaches its value/type to the AST.
 - `prepare_conversion(value, context)` selects a packed `value_conversion` integer at a destination boundary.
 - `evaluate_constant(conversion, expression)` preserves source unknownness and derives the converted fact.
-- `convert_constant(conversion, value)` converts a supplied payload or returns `constant_evaluation::unavailable`.
+- Destination handlers receive the prepared source type and its known payload together. They can return `constant_evaluation::unavailable` even for a known source.
 - `supports_update()` and `lower_cpp_update()` admit and emit discarded-value updates.
 - `cpp_type()` and `lower_cpp_literal()` consume settled source facts.
 - `lower_cpp_conversion(conversion, expression)` emits the approved operation, without resolving types again.

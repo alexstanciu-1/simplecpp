@@ -1213,11 +1213,12 @@ $lower
 	}
 
 	/** Preserve unknown values; convert known payloads using the selected operation only. */
-	public function convert_scalar_constant(int \$conversion /** uint16 */, int|float|bool|null \$value /** int64|float64|bool|null */): int|float|bool|null|constant_evaluation /** int64|float64|bool|null|constant_evaluation */
+	public function convert_scalar_constant(int \$conversion /** uint16 */, ast_expression \$source): int|float|bool|null|constant_evaluation /** int64|float64|bool|null|constant_evaluation */
 	{
+		\$value = \$source->constant();
 		return match (\$conversion) {
 $constants
-			default => parent::convert_scalar_constant(\$conversion, \$value),
+			default => parent::convert_scalar_constant(\$conversion, \$source),
 		};
 	}
 $headers

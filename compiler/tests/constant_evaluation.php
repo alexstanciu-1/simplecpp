@@ -7,6 +7,8 @@ require_once __DIR__ . '/../boot.php';
 /** Test-only destination that declines evaluation without changing conversion admission. */
 final class test_constant_type extends type_definition
 {
+	public ?type_definition $last_source = null;
+
 	public function __construct()
 	{
 		parent::__construct('test_constant');
@@ -17,8 +19,9 @@ final class test_constant_type extends type_definition
 		return 'scpp::int64';
 	}
 
-	public function convert_scalar_constant(int $conversion /** uint16 */, int|float|bool|null $value /** int64|float64|bool|null */): int|float|bool|null|constant_evaluation /** int64|float64|bool|null|constant_evaluation */
+	public function convert_scalar_constant(int $conversion /** uint16 */, ast_expression $source): int|float|bool|null|constant_evaluation /** int64|float64|bool|null|constant_evaluation */
 	{
+		$this->last_source = $source->type_def();
 		return constant_evaluation::unavailable;
 	}
 }
@@ -82,6 +85,11 @@ foreach ([null, false, 0, PHP_INT_MAX, -0.0] as $value) {
 	$cast->settle_cast($source->type_def(), $identity);
 	verify($cast->constant_known() && $cast->constant() === $value, 'Known scalar lost');
 	if (is_float($value)) verify(pack('E', $cast->constant()) === pack('E', $value), 'Signed zero lost');
+}
+foreach ([false, 0] as $input) {
+	$source = new test_constant_expression($input, true);
+	verify($type->evaluate_constant(value_conversion::numeric_floating, $source) === constant_evaluation::unavailable
+		&& $type->last_source === $source->type_def(), 'Conversion lost its prepared source type');
 }
 $unknown = new test_constant_expression(null, false);
 verify(type_int64::instance()->evaluate_constant($identity, $unknown) === constant_evaluation::unavailable, 'Unknown became known null');

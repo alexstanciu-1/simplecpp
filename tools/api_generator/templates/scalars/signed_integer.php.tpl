@@ -98,7 +98,7 @@ final class type_@name@ extends type_definition@reset_interface@
 	public function lower_cpp_exact_argument(ast_expression $syntax, int $conversion /** uint16 */, string $operand, ?Cpp_Adapters $adapters = null): string
 	{
 		if ($syntax instanceof ast_integer_expression || $syntax instanceof ast_float_expression || $syntax instanceof ast_keyword_expression) {
-			$value = $this->convert_constant($conversion, $syntax->constant());
+			$value = $this->evaluate_constant($conversion, $syntax);
 			if (is_int($value)) {
 				return $value === self::MINIMUM ? @native_minimum@ : $value . @native_suffix@;
 			}

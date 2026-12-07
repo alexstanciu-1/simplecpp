@@ -70,9 +70,10 @@ final class Compilation_Inspection
 	/** Inspect the converted global initializer in both whole-program and per-file reports. @return mixed[] */
 	public static function global_row(ast_global_declaration $global): array /** array<string,mixed> */
 	{
-		$row = ['name' => $global->name(), 'type' => $global->type_def()->name];
+		$type = $global->type_def();
+		$row = ['name' => $global->name(), 'type' => $type->name];
 		if ($global->initializer === null) $row['initializer'] = null;
-		else self::write_scalar($row, 'initializer', $global->type_def()->evaluate_constant($global->initialization(), $global->initializer));
+		else self::write_scalar($row, 'initializer', $type, $type->evaluate_constant($global->initialization(), $global->initializer));
 		return $row;
 	}
 
@@ -223,9 +224,10 @@ final class Compilation_Inspection
 		if ($value instanceof ast_throw_expression) {
 			return ['kind' => 'throw', 'value' => self::value($value->operand)];
 		}
-		$row = ['type' => $value->type_def()->name];
+		$type = $value->type_def();
+		$row = ['type' => $type->name];
 		if ($value instanceof ast_await_expression) $row += ['kind' => 'await', 'operand' => self::value($value->operand)];
-		self::write_scalar($row, 'constant', $value->constant());
+		self::write_scalar($row, 'constant', $type, $value->constant());
 		$row['constant_known'] = $value->constant_known();
 		if ($value instanceof ast_construction_expression) {
 			$row['arguments'] = array_map(self::value(...), $value->arguments);
@@ -349,12 +351,14 @@ final class Compilation_Inspection
 		return $row;
 	}
 	/** Write the JSON field directly; its numeric strings must round-trip exactly. @param mixed[] $row */
-	private static function write_scalar(array &$row, string $key,
+	private static function write_scalar(array &$row, string $key, type_definition $type,
 		int|float|bool|null|constant_evaluation $value /** int64|float64|bool|null|constant_evaluation */): void
 	{
-		if (is_int($value)) $row[$key] = (string)$value;
-		elseif (is_float($value)) $row[$key] = type_float64::instance()->cpp_constant($value);
-		elseif (is_bool($value)) $row[$key] = $value;
-		else $row[$key] = null;
+		$row[$key] = $value === null || $value === constant_evaluation::unavailable ? null : match ($type->scalar_kind()) {
+			value_kind::integer => (string)$value,
+			value_kind::floating => type_float64::instance()->cpp_constant($value),
+			value_kind::boolean => $value,
+			default => throw new \LogicException('Unexpected scalar fact for ' . $type->name),
+		};
 	}
 }
