@@ -49,6 +49,7 @@ final readonly class lowered_destructor
 enum builtin_drop: string
 {
 	case string = 'string';
+	case vector = 'vector';
 	case weak = 'weak';
 	case shared = 'shared';
 	case unique = 'unique';

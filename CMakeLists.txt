@@ -808,6 +808,11 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_interpolation.py ${flavor} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
+  foreach(collection_case IN ITEMS vector_prices fixed_bytes)
+    add_test(NAME compiler_lowered_ir_${collection_case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case ${collection_case} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
   foreach(method_case IN ITEMS methods dispatch)
     add_test(NAME compiler_lowered_ir_${method_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py ${method_case} --php ${PHP_EXECUTABLE}

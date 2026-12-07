@@ -1,0 +1,27 @@
+function selected(int &$calls, int $index): int {
+    $calls += 1;
+    return $index;
+}
+function replacement(): int {
+    echo "W";
+    return 17;
+}
+$rows fixed_array<fixed_array<byte,3>,2> = [[0,1,2], [3,4,255]];
+$calls = 0;
+$row = $rows[selected($calls, 1)];
+$row[selected($calls, 0)] = 8;
+echo (int)$rows[1][0], ":", (int)$row[0], ":", (int)$row[2], ":", $calls;
+$empty fixed_array<byte,0> = [];
+echo ":", count($empty), ":";
+foreach ($empty as $nothing) { echo "unexpected"; }
+foreach ($rows as $k => $selected_row) {
+    $selected_row[0] = 9;
+    echo $k, (int)$selected_row[0], (int)$rows[$k][0], ":";
+}
+foreach ($rows[selected($calls, 0)] as $j => $b) {
+    if ($j === 0) { $rows[0][1] = 7; continue; }
+    echo (int)$b;
+}
+echo ":", $calls, ":";
+if (cli_argc() > 1) { $row[selected($calls, 3)] = replacement(); }
+return 0;

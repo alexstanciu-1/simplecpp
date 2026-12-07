@@ -1447,7 +1447,8 @@ CPP;
 				if ($resume === null && $output_type !== null) {
 					$lines[] = "\t" . $output_type . ' ' . $output . ';';
 				} elseif ($resume === null && (!$direct || $destination === $statement->value)) {
-					$lines[] = "\t" . $statement->value->type_def()->cpp_type() . ' ' . $output . '{};';
+					$output_value = $statement->value->type_def();
+					$lines[] = "\t" . ($output_value instanceof fixed_array_type ? $output_value->declarator($output) : $output_value->cpp_type() . ' ' . $output) . '{};';
 				}
 				$key = $statement->key === null ? null : $this->name($statement->key);
 				if ($resume === null && $key !== null) $lines[] = "\t" . $statement->key->type_def()->cpp_type() . ' ' . $key . '{};';

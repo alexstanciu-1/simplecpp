@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Inline byte storage, e.g. fixed_array<fixed_array<byte,5>,3>. Each dimension keeps its logical bound. */
-final class fixed_array_type extends type_definition implements container_type, subset_source, map_source, indexed_collection_type, index_write_type, counted_collection_type
+final class fixed_array_type extends type_definition implements iterable_type, container_type, subset_source, map_source, indexed_collection_type, index_write_type, counted_collection_type
 {
 	use indexed_entry_read;
 	use positional_subset;
@@ -94,6 +94,35 @@ final class fixed_array_type extends type_definition implements container_type, 
 		return $this->element;
 	}
 
+	public function iteration_method(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	public function iteration_key_type(): ?type_definition
+	{
+		return type_int64::instance();
+	}
+
+	public function lower_cpp_iteration_storage(bool $keyed): string
+	{
+		return 'scpp::int64 iteration_position{}; ';
+	}
+
+	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
+	{
+		return $prefix . 'iteration_position = 0;';
+	}
+
+	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
+	{
+		$position = $prefix . 'iteration_position';
+		$slot = "($receiver)[$position]";
+		$copy = $this->element instanceof self ? "__builtin_memmove($value, $slot, sizeof($value))" : "$value = $slot";
+		$publish_key = $key === null ? '' : "$key = $position, ";
+		return "$position < $this->extent && ($copy, $publish_key++$position, true)";
+	}
+
 	public function lower_cpp_value_cursor(string $receiver): string
 	{
 		$slot = $receiver . '[position++]';
@@ -148,6 +177,7 @@ final class fixed_array_type extends type_definition implements container_type, 
 		$local_copy = ($parent instanceof ast_local_declaration && !($parent->parent instanceof ast_for_statement))
 			|| ($parent instanceof ast_assignment_statement && !$parent->calculates_value());
 		if ($value->type_def() === $this && ($value instanceof ast_struct_default || $value instanceof ast_collection_expression
+			|| ($parent instanceof ast_foreach_statement && $parent->value === $value)
 			|| ($local_copy && ($value instanceof ast_name_expression || $value instanceof ast_index_expression || $value instanceof ast_field_expression)))) {
 			return value_conversion::identity;
 		}

@@ -110,6 +110,10 @@ sequence is preserved. Independent loops have independent integer positions.
 This value traversal protocol excludes concurrent mutation and escaping element
 references. These methods do not make arbitrary dangling native references safe.
 
+## Fixed arrays
+
+By-value traversal evaluates the receiver once and visits its logical extent in index order. Each iteration copies the current byte or the entire selected inline row before running the body. Changes to the copied row are independent. Writes to a later source element are visible when traversal reaches it. An empty dimension runs zero iterations. A requested positional key is an int64 index. A fresh row binding counts toward the ordinary inline frame limit. Writable element bindings remain restricted to their existing collection types.
+
 ## PHP writable vector and hash foreach
 
 In a synchronous body, `foreach ($items as &$item)` and

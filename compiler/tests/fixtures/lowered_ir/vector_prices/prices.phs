@@ -1,0 +1,19 @@
+function sum_prices(const vector<int> &$prices): int {
+    $sum = 0;
+    foreach ($prices as $price) {
+        $sum += $price;
+    }
+    return $sum;
+}
+
+function record_order(vector<int> &$prices): int {
+    $digits = 0;
+    foreach ($prices as $price) {
+        $digits = $digits * 10 + $price;
+        if ($price === 4) {
+            $prices[] = 1;
+            $prices[1] = 8;
+        }
+    }
+    return $digits;
+}

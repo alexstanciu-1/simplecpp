@@ -49,6 +49,9 @@ trait Scalar_Expressions
 			if ($value->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($value);
 			return $this->call($value->operand);
 		}
+		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof fixed_array_type && $value->type_def() === type_uint8::instance()) {
+			return $this->function->define(scalar_opcode::byte_load, [$this->fixed_source($value)]);
+		}
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() === type_string::instance()) return $this->string_byte($value);
 		if ($value instanceof ast_cast_expression) {
 			if ($value->type_def() === type_uint8::instance()) return $this->byte_operand($value->operand, $value->conversion());
@@ -78,7 +81,8 @@ trait Scalar_Expressions
 		}
 		if (!Lowered_Declarations::integer($value->type_def()) && !in_array($value->type_def(), [type_bool::instance(), type_uint8::instance()], true)) Scalar_Lowering::unsupported($value);
 		if ($value::class === ast_index_expression::class) {
-			return $this->function->define(scalar_opcode::pack_at, [$this->pack($value->receiver), $this->value($value->index)]);
+			$slot = $this->pack($value->receiver);
+			return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_at : scalar_opcode::pack_at, [$slot, $this->value($value->index)]);
 		}
 		if ($value instanceof ast_integer_expression) return $value->integer();
 		if ($value instanceof ast_name_expression && ($binding = $value->local_binding()) !== null) {

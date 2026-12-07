@@ -9,11 +9,54 @@ trait Scalar_Llvm_Packs
 	private const string PACK_DECLARATIONS = "%pack = type { ptr, i64 }\ndeclare ptr @scpp_scalar_element(ptr, i64, i64)\ndeclare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 	private int $next_access = 0;
 
+	private function fixed_instruction(scalar_instruction $step, array $args, Llvm_Control $flow, array $actions): string
+	{
+		$id = $step->result;
+		if ($step->op === scalar_opcode::byte_load) return "  %$id.byte = load i8, ptr $args[0]\n  %$id = zext i8 %$id.byte to i64\n";
+		if ($step->op === scalar_opcode::byte_store) {
+			$name = $flow->name('byte');
+			return "  %$name = trunc i64 $args[1] to i8\n  store i8 %$name, ptr $args[0]\n";
+		}
+		if ($step->op === scalar_opcode::bytes_zero) {
+			$this->scalar_helpers['bytes_zero'] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n";
+			return "  call void @llvm.memset.p0.i64(ptr $args[0], i8 0, i64 $args[1], i1 false)\n";
+		}
+		if ($step->op === scalar_opcode::bytes_copy) {
+			$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+			return "  call void @llvm.memmove.p0.p0.i64(ptr $args[0], ptr $args[1], i64 $args[2], i1 false)\n";
+		}
+		$this->scalar_helpers['fixed_check'] = "declare i64 @scpp_fixed_index(i64, i64)\n";
+		return $flow->call("i64 @scpp_fixed_index(i64 $args[1], i64 $args[2])", "$id.index", $actions)
+			. "  %$id.offset = mul i64 %$id.index, $args[3]\n  %$id = getelementptr inbounds i8, ptr $args[0], i64 %$id.offset\n";
+	}
+
 	/** Named pack values carry an address and count. The caller owns the temporary array through the call. @param lowered_cleanup_local[] $actions */
 	private function pack_instruction(scalar_instruction $step, Llvm_Control $flow, array $actions): string
 	{
 		$id = $step->result;
 		$args = array_map(self::operand(...), $step->arguments);
+		if ($step->op === scalar_opcode::vector_pack) {
+			$this->scalar_helpers['vec_size'] = "declare i64 @scpp_vec_size(ptr)\n";
+			$this->scalar_helpers['vec_read_all'] = "declare void @scpp_vec_read_all(ptr, ptr, i64)\n";
+			return "  %$id.size = call i64 @scpp_vec_size(ptr $args[0])\n  %$id.data = alloca i64, i64 %$id.size\n"
+				. $flow->call("void @scpp_vec_read_all(ptr $args[0], ptr %$id.data, i64 %$id.size)", '', $actions)
+				. "  %$id.base = insertvalue %pack poison, ptr %$id.data, 0\n  %$id = insertvalue %pack %$id.base, i64 %$id.size, 1\n";
+		}
+		$native = match ($step->op) {
+			scalar_opcode::vector_init => 'init', scalar_opcode::vector_copy => 'copy', scalar_opcode::vector_append => 'append',
+			scalar_opcode::vector_set => 'set', scalar_opcode::vector_at => 'at', scalar_opcode::vector_size => 'size',
+			scalar_opcode::vector_next => 'next', default => null,
+		};
+		if ($native !== null) {
+			$result = $native === 'next' ? 'zeroext i1' : ($id === '' ? 'void' : 'i64');
+			$types = array_map(static fn($v) => $v instanceof scalar_place ? 'ptr' : 'i64', $step->arguments);
+			$this->scalar_helpers['vec_' . $native] = "declare $result @scpp_vec_$native(" . implode(', ', $types) . ")\n";
+			if ($native === 'init' || $native === 'copy') $this->scalar_helpers['vec_drop'] = "declare void @scpp_vec_drop(ptr) nounwind\n";
+			$actual = array_map(static fn($t, $v) => "$t $v", $types, $args);
+			$call = "$result @scpp_vec_$native(" . implode(', ', $actual) . ')';
+			if ($native === 'next') return $flow->call($call, "$id.ready", $actions) . "  %$id = zext i1 %$id.ready to i64\n";
+			return $flow->call($call, $id, $actions);
+		}
 		if ($step->op === scalar_opcode::pack_size) return "  %$id = extractvalue %pack $args[0], 1\n";
 		if ($step->op === scalar_opcode::pack_at || $step->op === scalar_opcode::pack_set) {
 			$id = 'access' . $this->next_access++;

@@ -953,7 +953,7 @@ final class Preparation
 			throw new diagnostic($source, $statement->source_value->byte_start(),
 				$paired ? 'Python items traversal requires a typed hash' : 'JS for-in requires a typed hash');
 		}
-		if ($python && !$hash && !($source_type instanceof vector_type_definition || $source_type instanceof boxed_type_definition)) {
+		if ($python && !$hash && !($source_type instanceof vector_type_definition || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(), 'Python for requires a typed vector or hash, or a boxed collection');
 		}
 		if ($type === null && !$segment) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
@@ -989,6 +989,7 @@ final class Preparation
 			$this->dependencies?->watch($this->symbols->entry($output->declaration->symbol_key()), $this->owner);
 			$this->reserve_array_bytes($output->array_bytes(), $statement->value);
 		}
+		if ($output instanceof fixed_array_type && $destination === null) $this->reserve_array_bytes($output->bytes, $statement->value);
 		$statement->value->settle_type($output);
 		$statement->destination = $destination ?? $statement->value;
 		$statement->conversion = $statement->destination->type_def()->prepare_conversion($statement->value,

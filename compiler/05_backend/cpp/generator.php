@@ -237,7 +237,7 @@ CPP;
 		$output_type = $statement->keys_only ? null : $type->iteration_output_type();
 		$binding_type = $statement->value->type_def();
 		if ($output_type !== null) $fields .= $output_type . ' output{};';
-		elseif (!$this->iteration_direct($statement) || $statement->destination === $statement->value) $fields .= $binding_type->cpp_type() . ' output{};';
+		elseif (!$this->iteration_direct($statement) || $statement->destination === $statement->value) $fields .= ($binding_type instanceof fixed_array_type ? $binding_type->declarator('output') : $binding_type->cpp_type() . ' output') . '{};';
 		$key_type = $statement->key?->type_def() ?? ($type->iteration_method() !== null ? $type->iteration_key_type() : null);
 		if ($key_type !== null) $fields .= $key_type->cpp_type() . ' key{};';
 		$fields .= $type->lower_cpp_iteration_storage($statement->key !== null);

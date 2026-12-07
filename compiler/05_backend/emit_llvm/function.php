@@ -155,7 +155,12 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 
-			if (in_array($step->op, [scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
+			if (in_array($step->op, [scalar_opcode::bytes_index, scalar_opcode::byte_load, scalar_opcode::byte_store, scalar_opcode::bytes_copy, scalar_opcode::bytes_zero], true)) {
+				$args = array_map(self::operand(...), $step->arguments);
+				$text .= $this->fixed_instruction($step, $args, $flow, $actions);
+				continue;
+			}
+			if (in_array($step->op, [scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_pack, scalar_opcode::vector_append, scalar_opcode::vector_size, scalar_opcode::vector_at, scalar_opcode::vector_set, scalar_opcode::vector_next, scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
 				$this->uses_pack = true;
 				$text .= $this->pack_instruction($step, $flow, $actions);
 				continue;
@@ -261,6 +266,8 @@ trait Scalar_Llvm_Function
 	private static function storage_type(scalar_place $place): string
 	{
 		if (in_array($place->type, ['shared', 'weak', 'unique'], true)) return 'ptr';
+		if (str_starts_with($place->type, 'bytes_')) return '[' . substr($place->type, 6) . ' x i8]';
+		if ($place->type === 'vector') return '[4 x i64], align 8';
 		if ($place->type === 'string') return '[3 x i64], align 8';
 		return $place->type === 'i64' ? 'i64' : '%' . $place->type;
 	}

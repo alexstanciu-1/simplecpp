@@ -6,11 +6,11 @@ namespace scpp\compiler;
 /** Evaluate written operands before binding their results to positional ABI slots. */
 trait Scalar_Calls
 {
-	private function pack(ast_expression $source): string
+	private function pack(ast_expression $source): string|scalar_place
 	{
 		if (!$source instanceof ast_name_expression || $source->type_def() !== type_vector_int64::instance()) Scalar_Lowering::unsupported($source);
 		$slot = $this->locals[spl_object_id($source->local_def())] ?? null;
-		if (!is_string($slot)) Scalar_Lowering::unsupported($source);
+		if (!is_string($slot) && !($slot instanceof scalar_place && $slot->type === 'vector')) Scalar_Lowering::unsupported($source);
 		return $slot;
 	}
 
@@ -18,7 +18,8 @@ trait Scalar_Calls
 	private function pack_snapshot(ast_expression $source): string
 	{
 		if ($source::class !== ast_collection_expression::class) {
-			return $this->function->define(scalar_opcode::pack_copy, [$this->pack($source)]);
+			$slot = $this->pack($source);
+			return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_pack : scalar_opcode::pack_copy, [$slot]);
 		}
 		$elements = [];
 		foreach ($source->elements as $i => $element) {
@@ -45,7 +46,7 @@ trait Scalar_Calls
 	}
 
 	/** Consume prepared labels and defaults. Unpacking takes a private snapshot at its written position. */
-	private function call(ast_call_expression $site, ?scalar_place $destination = null): string|scalar_place
+	private function call(ast_call_expression $site, ?scalar_place $destination = null): int|string|scalar_place
 	{
 		if (($binding = $site->callable_binding()) !== null) {
 			if ($binding->type_def() instanceof owned_callable_type) return $this->invoke_owned($site, $binding);
@@ -59,7 +60,12 @@ trait Scalar_Calls
 			return $this->bound_call($site, Lowered_Callables::signature($binding->type_def(), $site), $destination, null, $target);
 		}
 		if ($site->cardinality === collection_cardinality::count) {
-			return $this->function->define(scalar_opcode::pack_size, [$this->pack($site->arguments[0])]);
+			if (($type = $site->arguments[0]->type_def()) instanceof fixed_array_type) {
+				$this->fixed_source($site->arguments[0]);
+				return $type->extent;
+			}
+			$slot = $this->pack($site->arguments[0]);
+			return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_size : scalar_opcode::pack_size, [$slot]);
 		}
 		$callee = $site->implementation();
 		if ($callee instanceof runtime_function && $callee->name() === 'strlen' && count($site->arguments) === 1
@@ -76,7 +82,7 @@ trait Scalar_Calls
 		}
 		if (!$callee instanceof ast_function_declaration || ($site->receiver !== null && !$callee->has_receiver())) Scalar_Lowering::unsupported($site);
 		$signature = $this->signatures[spl_object_id($callee)] ?? Scalar_Lowering::unsupported($site);
-		foreach ($signature->parameter_types as $i => $type) if ($type !== 'string' && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		foreach ($signature->parameter_types as $i => $type) if (!in_array($type, ['string', 'vector'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
 		if ($signature->owner_result_payload === null && $signature->output !== 'i64' && $signature->output !== 'string') $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
 		if ($signature->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($signature->output), $site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);

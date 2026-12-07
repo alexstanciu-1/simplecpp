@@ -39,7 +39,8 @@ final class Scalar_Lowering
 			elseif (($owner = Lowered_Declarations::owner($p->type_def())) !== null) {
 				$parameter_types[$i] = $owner instanceof unique_record_type_definition ? 'unique' : ($owner instanceof weak_record_type_definition ? 'weak' : 'shared');
 				$owner_payloads[$i] = $owner->payload->declaration->name();
-			} elseif ($p->type_def() === type_string::instance()) $parameter_types[$i] = 'string';
+			} elseif ($p->type_def() === type_vector_int64::instance() && $p->mode !== passing_mode::value) $parameter_types[$i] = 'vector';
+			elseif ($p->type_def() === type_string::instance()) $parameter_types[$i] = 'string';
 			elseif (!Lowered_Declarations::integer($p->type_def())) self::unsupported($p);
 			$inputs[] = match ($p->mode) {
 				passing_mode::value => 'value',

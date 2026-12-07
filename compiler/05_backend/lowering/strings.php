@@ -113,7 +113,7 @@ trait Lowered_String_Output
 {
 	private function literal_repeat(ast_expression $v): bool
 	{
-		return $v::class === ast_call_expression::class && $v->callable_binding() === null && $v->qualifier !== call_qualifier::stored_value && $v->implementation() instanceof runtime_function
+		return $v::class === ast_call_expression::class && $v->type_def() === type_string::instance() && $v->callable_binding() === null && $v->qualifier !== call_qualifier::stored_value && $v->implementation() instanceof runtime_function
 				&& $v->implementation()->name() === 'str_repeat' && $v->receiver === null
 				&& count($v->arguments) === 2 && $v->arguments[0] instanceof ast_string_expression
 				&& $v->conversion(0) === value_conversion::identity && $v->conversion(1) === value_conversion::identity

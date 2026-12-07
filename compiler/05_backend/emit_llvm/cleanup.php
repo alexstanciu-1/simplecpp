@@ -14,6 +14,7 @@ trait Llvm_Cleanup
 	{
 		$text = '';
 		foreach ($actions as $local) $text .= match ($local->destructor) {
+			builtin_drop::vector => "  call void @scpp_vec_drop(ptr %$local->name)\n",
 			builtin_drop::string => "  call void @scpp_string_drop(ptr %$local->name)\n",
 			builtin_drop::weak, builtin_drop::shared, builtin_drop::unique => "  call void @scpp_owner_drop_{$local->destructor->value}(ptr %$local->name)\n",
 			default => $local->destructor instanceof lowered_cursor_contract ? "  call void @cursor_close_{$local->destructor->name}(ptr %$local->name)\n" : "  call void @drop_{$local->destructor->record}()\n",

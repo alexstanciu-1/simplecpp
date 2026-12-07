@@ -42,6 +42,7 @@ final class Scalar_Cpp
 	private bool $uses_repeat = false;
 	private bool $uses_output = false;
 	private bool $throws = false;
+	private bool $uses_fixed = false;
 	private bool $uses_pack = false;
 	private bool $has_entry = false;
 	private bool $uses_arguments = false;
@@ -74,12 +75,13 @@ final class Scalar_Cpp
 		foreach ($fn->closures as $closure) $this->function($closure);
 		$this->uses_tasks = $this->uses_tasks || $fn->signature->async;
 		foreach ($fn->destructors as $drop) $this->destructor($drop);
-		if (in_array('pack', $fn->signature->inputs, true)) $this->uses_pack = true;
+		if (in_array('pack', $fn->signature->inputs, true) || in_array('vector', $fn->signature->parameter_types, true)) $this->uses_pack = true;
 		if ($fn->signature->name === '@entry') $this->has_entry = true;
 		if ($fn->signature->owner_payloads || $fn->signature->owner_result_payload !== null) $this->uses_owners = true;
 		if ($fn->signature->output === 'string' || in_array('string', $fn->signature->parameter_types, true)) $this->uses_repeat = true;
 		foreach ($fn->signatures as $name => $callee) {
 			if ($callee->owner_payloads || $callee->owner_result_payload !== null) $this->uses_owners = true;
+			if (in_array('vector', $callee->parameter_types, true)) $this->uses_pack = true;
 			if ($callee->output === 'string' || in_array('string', $callee->parameter_types, true)) $this->uses_repeat = true;
 			$this->declarations[$name] = self::signature($callee) . ";\n";
 		}
@@ -142,7 +144,7 @@ final class Scalar_Cpp
 	{
 		$scope = $this->cross_unit ? 'scpp_scalar' : '';
 		$entry = $this->cross_unit ? 'scpp_scalar::entry' : 'entry';
-		return ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
+		return ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_fixed ? "#include <scpp/fixed_array.hpp>\n" : '') . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
 			. ($this->uses_byte_conversion ? "#include <scpp/conversions.hpp>\n" : '')
 			. ($this->uses_repeat ? "#include <scpp/string.hpp>\n" : '') . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
 			. "SCPP_REQUIRE_ENTRY_TARGET(31);\nnamespace $scope {\n" . ($this->uses_cursors ? "struct cursor_frame { int64_t resume, live; scpp_ir::control* capture; };\n" : '') . $this->cleanup_types . $this->declarations() . implode('', $this->declarations) . $this->interface_tables() . $this->definitions

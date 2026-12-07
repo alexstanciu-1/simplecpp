@@ -16,6 +16,19 @@ enum scalar_opcode: string
 	case checked_byte = 'checked.byte';
 	case string_size = 'size.string';
 	case string_compare = 'compare.string';
+	case bytes_zero = 'zero.bytes';
+	case bytes_copy = 'copy.bytes';
+	case bytes_index = 'select.checked.bytes';
+	case byte_store = 'store.byte';
+	case byte_load = 'load.byte';
+	case vector_init = 'init.vector.i64';
+	case vector_append = 'append.vector.i64';
+	case vector_at = 'at.vector.i64';
+	case vector_set = 'set.vector.i64';
+	case vector_size = 'size.vector.i64';
+	case vector_next = 'next.vector.i64';
+	case vector_copy = 'copy.vector.i64';
+	case vector_pack = 'snapshot.vector.i64';
 	case pack = 'pack.i64';
 	case pack_copy = 'copy.pack.i64';
 	case pack_size = 'count.pack.i64';
@@ -33,8 +46,8 @@ enum scalar_opcode: string
 	public function may_throw(): bool
 	{
 		return match ($this) {
-			self::await_child, self::wait_child, self::timer, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
-			self::owner_present, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::multiply => false,
+			self::bytes_index, self::vector_append, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
+			self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::vector_size, self::vector_next, self::owner_present, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::multiply => false,
 		};
 	}
 }
@@ -241,8 +254,8 @@ final class scalar_function
 	/** @param list<int|string|scalar_place> $arguments */
 	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
 	{
-		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
-		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy)) $this->region->allocates_pack = true;
+		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
+		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
 		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect);
 		if ($callee !== null && $indirect === null) $this->signatures[$callee->name] = $callee;
 		return $result;

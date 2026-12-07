@@ -27,7 +27,13 @@ trait Scalar_Cpp_Function
 		$signature = self::signature($fn->signature);
 		$this->in_task = $fn->signature->async;
 		$text = "$signature {\n";
-		foreach ($fn->places as $place) if (!in_array($place->type, ['string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
+		foreach ($fn->places as $place) {
+			if (str_starts_with($place->type, 'bytes_')) {
+				$text .= "    unsigned char $place->name" . '[' . substr($place->type, 6) . "];\n";
+				continue;
+			}
+			if (!in_array($place->type, ['vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
+		}
 		$this->uses = new Cpp_Scalar_Uses($fn);
 		$this->expressions = [];
 		$steps = $fn->instructions;
@@ -128,7 +134,7 @@ trait Scalar_Cpp_Function
 					$text .= "    struct guard_$step->name { cursor_frame& frame; ~guard_$step->name() { cursor_close_{$step->destructor->name}(frame); } } close_$step->name{{$step->name}};\n";
 					continue;
 				}
-				if ($step->destructor === builtin_drop::string) continue;
+				if (in_array($step->destructor, [builtin_drop::string, builtin_drop::vector], true)) continue;
 				if ($step->destructor instanceof builtin_drop) {
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
@@ -215,7 +221,12 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			$args = array_map($this->value(...), $step->arguments);
-			if (in_array($step->op, [scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
+			if ($step->op === scalar_opcode::bytes_index) {
+				$this->uses_fixed = true;
+				$text .= "    auto* $step->result = $args[0] + scpp::fixed_array_index($args[1], $args[2]) * $args[3];\n";
+				continue;
+			}
+			if (in_array($step->op, [scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_pack, scalar_opcode::vector_append, scalar_opcode::vector_size, scalar_opcode::vector_at, scalar_opcode::vector_set, scalar_opcode::vector_next, scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
 				$this->uses_pack = true;
 				$text .= self::pack_instruction($step, $args);
 				continue;
@@ -223,6 +234,10 @@ trait Scalar_Cpp_Function
 			if (in_array($step->op, [scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true)) $this->uses_output = true;
 			if ($step->indirect?->type === 'method') $args[array_key_last($args)] = '&' . end($args);
 			$rhs = match ($step->op) {
+				scalar_opcode::byte_load => "*$args[0]",
+				scalar_opcode::byte_store => "*$args[0] = static_cast<unsigned char>($args[1])",
+				scalar_opcode::bytes_copy => "__builtin_memmove($args[0], $args[1], $args[2])",
+				scalar_opcode::bytes_zero => "__builtin_memset($args[0], 0, $args[1])",
 				scalar_opcode::string_at => "$args[0].byte_at($args[1])",
 				scalar_opcode::string_set => "$args[0].set_byte($args[1], $args[2])",
 				scalar_opcode::checked_byte => "scpp::checked_int64_to_uint8($args[0])",
@@ -338,6 +353,7 @@ trait Scalar_Cpp_Function
 	private static function record_parameter(string $kind, string $type): string
 	{
 		if (in_array($type, ['shared', 'weak', 'unique'], true)) return $kind === 'view' ? 'scpp_ir::control* const& ' : 'scpp_ir::control*& ';
+		if ($type === 'vector') return ($kind === 'view' ? 'const ' : '') . 'scpp::vector_int64& ';
 		if ($type === 'string') return ($kind === 'view' ? 'const ' : '') . 'scpp::string& ';
 		return match ($kind) {
 			'value' => "$type ",
