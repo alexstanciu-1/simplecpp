@@ -3,6 +3,34 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** C++ operand text and its ordered prerequisite statements at one evaluation point. */
+final class cpp_staged_operand
+{
+	public readonly string $expression;
+	/** @var string[] */
+	public readonly array $prerequisites /** list<string> */;
+
+	/** @param string[] $prerequisites */
+	public function __construct(string $expression, array $prerequisites /** list<string> */)
+	{
+		$this->expression = $expression;
+		$this->prerequisites = $prerequisites;
+	}
+}
+
+/** C++ expressions for reading an indexed target and storing its updated value. */
+final class cpp_indexed_mutation
+{
+	public readonly string $read_expression;
+	public readonly string $write_back_statement;
+
+	public function __construct(string $read_expression, string $write_back_statement)
+	{
+		$this->read_expression = $read_expression;
+		$this->write_back_statement = $write_back_statement;
+	}
+}
+
 /** Spells the already-selected entry exit conversion through the public runtime boundary. */
 final class Cpp_Exit
 {
@@ -223,12 +251,12 @@ final class Cpp_Emitter
 	private function chain_operand(ast_expression $operand, int $index, string &$steps, array &$global_references,
 		array &$declarations, array &$required_headers): string
 	{
-		[$expression, $before] = $this->staged_operand($operand, $global_references, $declarations, $required_headers);
-		if ($before !== []) $steps .= implode(' ', $before) . ' ';
+		$staged = $this->staged_operand($operand, $global_references, $declarations, $required_headers);
+		if ($staged->prerequisites !== []) $steps .= implode(' ', $staged->prerequisites) . ' ';
 		if ($operand instanceof ast_integer_expression || $operand instanceof ast_float_expression
-			|| $operand instanceof ast_keyword_expression) return $expression;
+			|| $operand instanceof ast_keyword_expression) return $staged->expression;
 		$name = 'chain_' . $index;
-		$steps .= 'const auto ' . $name . ' = ' . $expression . '; ';
+		$steps .= 'const auto ' . $name . ' = ' . $staged->expression . '; ';
 		return $name;
 	}
 
@@ -1236,15 +1264,14 @@ CPP;
 	 * @param ast_global_declaration[] $globals
 	 * @param ast_function_declaration[] $declarations
 	 * @param bool[] $headers
-	 * @return array{string,list<string>}
 	 */
 	private function staged_operand(ast_expression $operand, array &$globals, array &$declarations, array &$headers,
-		bool $condition = false, ?Cpp_Staged_Result $destination = null): array
+		bool $condition = false, ?Cpp_Staged_Result $destination = null): cpp_staged_operand
 	{
 		$start = count($this->async_steps);
 		$text = $condition ? $this->condition($operand, $globals, $declarations, $headers)
 			: $this->value($operand, $globals, $declarations, $headers, inside_scope: $destination !== null, destination: $destination);
-		return [$text, count($this->async_steps) === $start ? [] : array_splice($this->async_steps, $start)];
+		return new cpp_staged_operand($text, count($this->async_steps) === $start ? [] : array_splice($this->async_steps, $start));
 	}
 
 	/**
@@ -1680,16 +1707,16 @@ CPP;
 				$steps = [];
 				$place = $this->collection_root_place($root, $global_references, $declarations, $required_headers, $steps);
 				$parents = $this->boxed_path_keys($receiver, $key, $global_references, $declarations, $required_headers, $steps);
-				[$rhs, $before_rhs] = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
-				array_push($steps, ...$before_rhs);
+				$rhs = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+				array_push($steps, ...$rhs->prerequisites);
 				foreach ($type->conversion_headers($conversion) as $header) $required_headers[$header] = true;
-				$steps[] = 'auto element_value = ' . $type->lower_cpp_exact_argument($statement->value, $conversion, $rhs, $this->inline_adapters) . ';';
+				$steps[] = 'auto element_value = ' . $type->lower_cpp_exact_argument($statement->value, $conversion, $rhs->expression, $this->inline_adapters) . ';';
 				$steps[] = $type->lower_cpp_path_store($place, $parents, 'element_index', 'element_value');
 				$lines[] = $this->async_statement('{ ' . implode(' ', $steps) . ' }');
 			}
 			elseif ($statement instanceof ast_field_assignment) {
 				$before = $this->suspensions;
-				[$value, $rhs_steps] = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+				$value = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
 				if ($statement->target instanceof ast_qualified_data) {
 					$qualifier = $this->discard_qualifier($statement->target->receiver, $global_references, $declarations, $required_headers);
 					$lines[] = $this->async_statement($qualifier . ';');
@@ -1704,14 +1731,14 @@ CPP;
 					$this->async_steps[] = 'auto& write_target = field_owner.' . Cpp_Identifier::source($statement->target->field) . ';';
 					$field = 'write_target';
 				} else $field = $this->value($statement->target, $global_references, $declarations, $required_headers);
-				array_push($this->async_steps, ...$rhs_steps);
+				array_push($this->async_steps, ...$value->prerequisites);
 				$type = $statement->target->type_def();
 				foreach ($type->conversion_headers($statement->conversion) as $header) $required_headers[$header] = true;
 				if ($statement->transfer) {
 					$required_headers['utility'] = true;
-					$rhs = 'std::move(' . $value . ')';
+					$rhs = 'std::move(' . $value->expression . ')';
 				} else {
-					$rhs = $this->conversion($type, $statement->conversion, $value, $statement->value);
+					$rhs = $this->conversion($type, $statement->conversion, $value->expression, $statement->value);
 				}
 				$lines[] = $this->async_statement($field . ' = ' . $rhs . ';');
 			}
@@ -1722,11 +1749,12 @@ CPP;
 				if ($root !== null) {
 					$steps = [];
 					$row_place = $this->nested_collection_place($root, $statement->receiver, $global_references, $declarations, $required_headers, $steps);
-					[$inner, $before_inner] = $this->staged_operand($statement->index, $global_references, $declarations, $required_headers);
-					array_push($steps, ...$before_inner);
-					$steps[] = 'const auto element_index = ' . $type->lower_cpp_key($statement->index, $inner) . ';';
-					[$value, $before_value] = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
-					array_push($steps, ...$before_value);
+					$inner = $this->staged_operand($statement->index, $global_references, $declarations, $required_headers);
+					array_push($steps, ...$inner->prerequisites);
+					$steps[] = 'const auto element_index = ' . $type->lower_cpp_key($statement->index, $inner->expression) . ';';
+					$staged = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+					$value = $staged->expression;
+					array_push($steps, ...$staged->prerequisites);
 					$element = $type->write_type();
 					foreach ($element->conversion_headers($statement->conversion()) as $header) $required_headers[$header] = true;
 					$value = $element->lower_cpp_exact_argument($statement->value, $statement->conversion(), $value, $this->inline_adapters);
@@ -1738,42 +1766,44 @@ CPP;
 				}
 				if ($type instanceof boxed_type_definition && $statement->source()->flavor === flavor::python) {
 					// Python evaluates the RHS before the subscript target. Keep the selected dynamic owner through key effects.
-					[$value, $steps] = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+					$staged = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+					$value = $staged->expression;
+					$steps = $staged->prerequisites;
 					$conversion = $statement->conversion();
 					foreach ($type->conversion_headers($conversion) as $header) $required_headers[$header] = true;
 					$value = $type->lower_cpp_exact_argument($statement->value, $conversion, $value, $this->inline_adapters);
 					$steps[] = 'const auto slot_value = ' . $value . ';';
 					if ($type->mutates_referenced_value()) {
-						[$receiver, $before_target] = $this->staged_operand($statement->receiver, $global_references, $declarations, $required_headers);
-						array_push($steps, ...$before_target);
-						$steps[] = 'auto target = ' . $receiver . ';';
+						$receiver = $this->staged_operand($statement->receiver, $global_references, $declarations, $required_headers);
+						array_push($steps, ...$receiver->prerequisites);
+						$steps[] = 'auto target = ' . $receiver->expression . ';';
 					} else {
 						$receiver = $this->write_receiver($statement->receiver, $global_references, $declarations, $required_headers, $steps);
 						$steps[] = 'auto& target = ' . $receiver . ';';
 					}
-					[$key, $before_key] = $this->staged_operand($statement->index, $global_references, $declarations, $required_headers);
-					array_push($steps, ...$before_key);
-					$steps[] = 'target.python_set(' . $key . ', slot_value);';
+					$key = $this->staged_operand($statement->index, $global_references, $declarations, $required_headers);
+					array_push($steps, ...$key->prerequisites);
+					$steps[] = 'target.python_set(' . $key->expression . ', slot_value);';
 					$lines[] = $this->async_statement('{ ' . implode(' ', $steps) . ' }');
 					continue;
 				}
 				$steps = [];
 				$before = $this->suspensions;
 				$receiver = $this->write_receiver($statement->receiver, $global_references, $declarations, $required_headers, $steps);
-				[$key, $key_steps] = $this->staged_operand($statement->index, $global_references, $declarations, $required_headers);
-				[$value, $rhs_steps] = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+				$key = $this->staged_operand($statement->index, $global_references, $declarations, $required_headers);
+				$value = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
 				$suspends = $before !== $this->suspensions;
 				if ($suspends) {
 					$steps[] = 'auto&& write_target = ' . $receiver . ';';
 					$receiver = 'write_target';
-					array_push($steps, ...$key_steps);
+					array_push($steps, ...$key->prerequisites);
 				}
 				$conversion = $statement->conversion();
 				$destination = $type->write_type();
 				foreach ($destination->conversion_headers($conversion) as $header) {
 					$required_headers[$header] = true;
 				}
-				$store = $type->lower_cpp_store($statement, $receiver, $key, $value, $this->inline_adapters, $suspends ? implode(' ', $rhs_steps) : null);
+				$store = $type->lower_cpp_store($statement, $receiver, $key->expression, $value->expression, $this->inline_adapters, $suspends ? implode(' ', $value->prerequisites) : null);
 				$lines[] = $this->async_statement($steps === [] ? $store : '{ ' . implode(' ', $steps) . ' ' . $store . ' }');
 			}
 			elseif ($statement instanceof ast_append_statement) {
@@ -1806,7 +1836,9 @@ CPP;
 					$this->append_string_operand($statement->value, 'append_text', 0, $global_references, $declarations, $required_headers, $rhs_steps);
 					$value = 'static_cast<' . $statement->value->type_def()->cpp_type() . '&&>(append_text)';
 				} else {
-					[$value, $rhs_steps] = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+					$staged = $this->staged_operand($statement->value, $global_references, $declarations, $required_headers);
+					$value = $staged->expression;
+					$rhs_steps = $staged->prerequisites;
 				}
 				if ($root === null && $before !== $this->suspensions) {
 					$steps[] = 'auto&& write_target = ' . $receiver . ';';
@@ -2319,7 +2351,9 @@ CPP;
 			$present = $parents === [] ? $collection->lower_cpp_entry_presence($receiver, 'coalesce_key')
 				: $collection->lower_cpp_path_presence($receiver, $parents, 'coalesce_key');
 			$element = $collection->write_type();
-			[$value, $rhs] = $this->staged_operand($statement->value, $globals, $declarations, $headers);
+			$staged = $this->staged_operand($statement->value, $globals, $declarations, $headers);
+			$value = $staged->expression;
+			$rhs = $staged->prerequisites;
 			$conversion = $statement->conversion();
 			foreach ($element->conversion_headers($conversion) as $header) $headers[$header] = true;
 			$value = $element->lower_cpp_exact_argument($statement->value, $conversion, $value, $this->inline_adapters);
@@ -2344,12 +2378,13 @@ CPP;
 			$this->async_steps[] = 'auto& coalesce_target = ' . $place . ';';
 			$name = 'coalesce_target';
 		} else $name = $this->name($destination);
-		[$value, $rhs] = $this->staged_operand($statement->value, $globals, $declarations, $headers);
+		$staged = $this->staged_operand($statement->value, $globals, $declarations, $headers);
+		$rhs = $staged->prerequisites;
 		$conversion = $statement->conversion();
 		foreach ($type->conversion_headers($conversion) as $header) $headers[$header] = true;
 		if (!$field && $conversion === value_conversion::identity && $statement->value instanceof ast_name_expression && $statement->value->refers_to($destination)) {
 			$rhs[] = '(void)' . $name . ';';
-		} else $rhs[] = $name . ' = ' . $this->conversion($type, $conversion, $value, $statement->value) . ';';
+		} else $rhs[] = $name . ' = ' . $this->conversion($type, $conversion, $staged->expression, $statement->value) . ';';
 		return $this->async_statement('if (!(' . $type->lower_cpp_presence($name) . ')) { ' . implode(' ', $rhs) . ' }');
 	}
 
@@ -2386,11 +2421,12 @@ CPP;
 		}
 		$execution = $statement->execution_type();
 		$before = $this->suspensions;
-		[$right, $rhs_steps] = $this->staged_operand($statement->value, $global_references, $declarations, $headers);
+		$staged = $this->staged_operand($statement->value, $global_references, $declarations, $headers);
+		$right = $staged->expression;
 		if ($before !== $this->suspensions) {
 			$old = $this->compound_left($statement, $type, $name, $headers);
 			$steps[] = 'const auto ' . $snapshot_name . ' = ' . $old . ';';
-			array_push($this->async_steps, ...$steps, ...$rhs_steps);
+			array_push($this->async_steps, ...$steps, ...$staged->prerequisites);
 			return $name . ' = ' . $this->compound_result($statement, $type, $snapshot_name, $right, $headers);
 		}
 		$conversion = $statement->conversion();
@@ -2477,16 +2513,16 @@ CPP;
 	{
 		$target = $statement->target;
 		$steps = [];
-		[$old, $store] = $this->indexed_mutation($statement, 'compound_result', true, $globals, $declarations, $headers, $steps);
-		$steps[] = 'const auto compound_previous = ' . $this->compound_left($statement, $target->type_def(), $old, $headers) . ';';
-		[$right, $rhs_steps] = $this->staged_operand($statement->value, $globals, $declarations, $headers);
-		array_push($steps, ...$rhs_steps);
-		$result = $this->compound_result($statement, $target->type_def(), 'compound_previous', $right, $headers);
+		$mutation = $this->indexed_mutation($statement, 'compound_result', true, $globals, $declarations, $headers, $steps);
+		$steps[] = 'const auto compound_previous = ' . $this->compound_left($statement, $target->type_def(), $mutation->read_expression, $headers) . ';';
+		$right = $this->staged_operand($statement->value, $globals, $declarations, $headers);
+		array_push($steps, ...$right->prerequisites);
+		$result = $this->compound_result($statement, $target->type_def(), 'compound_previous', $right->expression, $headers);
 		// Runtime setters enforce exact C++ representations, including native literal/arithmetic result spellings.
 		$result = 'static_cast<' . $target->type_def()->cpp_type() . '>(' . $result . ')';
 		// Existing-element compounds must not recreate a key removed by RHS replacement.
 		$steps[] = 'const auto compound_result = ' . $result . ';';
-		$steps[] = $store;
+		$steps[] = $mutation->write_back_statement;
 		return '{ ' . implode(' ', $steps) . ' }';
 	}
 
@@ -2522,10 +2558,10 @@ CPP;
 		} else {
 			$place = $this->collection_root_place($root, $globals, $declarations, $headers, $steps);
 		}
-		[$outer, $before_outer] = $this->staged_operand($row->index, $globals, $declarations, $headers);
-		array_push($steps, ...$before_outer);
+		$outer = $this->staged_operand($row->index, $globals, $declarations, $headers);
+		array_push($steps, ...$outer->prerequisites);
 		$key = 'row_index_' . $row->end;
-		$steps[] = 'const auto ' . $key . ' = ' . $owner->type_def()->lower_cpp_key($row->index, $outer) . ';';
+		$steps[] = 'const auto ' . $key . ' = ' . $owner->type_def()->lower_cpp_key($row->index, $outer->expression) . ';';
 		return $owner->type_def()->lower_cpp_slot($place, $key);
 	}
 
@@ -2551,9 +2587,9 @@ CPP;
 			if (is_string($index)) {
 				$key = self::dynamic_field_key($index);
 			} else {
-				[$operand, $before] = $this->staged_operand($index, $globals, $declarations, $headers);
-				array_push($steps, ...$before);
-				$key = $row->type_def()->lower_cpp_key($index, $operand);
+				$operand = $this->staged_operand($index, $globals, $declarations, $headers);
+				array_push($steps, ...$operand->prerequisites);
+				$key = $row->type_def()->lower_cpp_key($index, $operand->expression);
 			}
 			$steps[] = "const auto $name = $key;";
 		}
@@ -2562,7 +2598,6 @@ CPP;
 
 	/**
 	 * Share owner retention and single key evaluation for indexed compounds and updates.
-	 * @return array{string,string} Prepared read expression and write-back statement.
 	 * @param ast_global_declaration[] $globals
 	 * @param ast_function_declaration[] $declarations
 	 * @param bool[] $headers
@@ -2570,7 +2605,7 @@ CPP;
 	 */
 	private function indexed_mutation(ast_index_compound|ast_index_update|ast_property_compound|ast_property_update $statement, string $result, bool $recheck, array &$globals /** array<string,ast_global_declaration> */,
 		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */,
-		array &$steps /** list<string> */): array
+		array &$steps /** list<string> */): cpp_indexed_mutation
 	{
 		$target = $statement->target;
 		$collection = $target->receiver->type_def();
@@ -2578,8 +2613,8 @@ CPP;
 		if ($root?->type_def() instanceof boxed_type_definition) {
 			$place = $this->collection_root_place($root, $globals, $declarations, $headers, $steps);
 			$parent_keys = $this->boxed_path_keys($target->receiver, $target instanceof ast_field_expression ? $target->field : $target->index, $globals, $declarations, $headers, $steps);
-			return [$collection->lower_cpp_path_read($place, $parent_keys, 'element_index'),
-				$collection->lower_cpp_path_store($place, $parent_keys, 'element_index', $result, true)];
+			return new cpp_indexed_mutation($collection->lower_cpp_path_read($place, $parent_keys, 'element_index'),
+				$collection->lower_cpp_path_store($place, $parent_keys, 'element_index', $result, true));
 		}
 		if ($root !== null) {
 			$place = $this->nested_collection_place($root, $target->receiver, $globals, $declarations, $headers, $steps);
@@ -2588,15 +2623,16 @@ CPP;
 			$steps[] = 'auto&& compound_collection = ' . $receiver . ';';
 			$place = 'compound_collection';
 		}
-		[$key, $key_steps] = $this->staged_operand($target->index, $globals, $declarations, $headers);
-		array_push($steps, ...$key_steps);
+		$staged = $this->staged_operand($target->index, $globals, $declarations, $headers);
+		$key = $staged->expression;
+		array_push($steps, ...$staged->prerequisites);
 		if (!($target->index instanceof ast_integer_expression)) {
 			$steps[] = 'const auto compound_key = ' . $key . ';';
 			$key = 'compound_key';
 		}
 		$read = $collection->lower_cpp_mutation_read($target->index, $place, $key);
 		$store = $collection->lower_cpp_replace($target->index, $place, $key, $result);
-		return [$read, ($recheck ? '(void)' . $read . '; ' : '') . $store];
+		return new cpp_indexed_mutation($read, ($recheck ? '(void)' . $read . '; ' : '') . $store);
 	}
 
 	/**
@@ -2616,9 +2652,9 @@ CPP;
 		$base = $this->write_receiver($receiver->receiver, $globals, $declarations, $headers, $steps);
 		$name = 'write_dimension_' . $receiver->end;
 		$steps[] = 'auto&& ' . $name . ' = ' . $base . ';';
-		[$key, $key_steps] = $this->staged_operand($receiver->index, $globals, $declarations, $headers);
-		array_push($steps, ...$key_steps);
-		return $receiver->receiver->type_def()->lower_cpp_index($receiver->index, $name, $key);
+		$key = $this->staged_operand($receiver->index, $globals, $declarations, $headers);
+		array_push($steps, ...$key->prerequisites);
+		return $receiver->receiver->type_def()->lower_cpp_index($receiver->index, $name, $key->expression);
 	}
 
 	/**
@@ -2632,10 +2668,10 @@ CPP;
 	{
 		$target = $statement->target;
 		$steps = [];
-		[$old, $store] = $this->indexed_mutation($statement, 'updated_element', false, $globals, $declarations, $headers, $steps);
-		$steps[] = 'auto updated_element = ' . $old . ';';
+		$mutation = $this->indexed_mutation($statement, 'updated_element', false, $globals, $declarations, $headers, $steps);
+		$steps[] = 'auto updated_element = ' . $mutation->read_expression . ';';
 		$steps[] = $target->type_def()->lower_cpp_update($statement->operator, 'updated_element', $statement->postfix) . ';';
-		$steps[] = $store;
+		$steps[] = $mutation->write_back_statement;
 		return '{ ' . implode(' ', $steps) . ' }';
 	}
 
@@ -2672,10 +2708,11 @@ CPP;
 					continue;
 				}
 				if ($conditional) {
-					[$test, $prerequisites] = $this->staged_operand($arm->labels[0], $globals, $declarations, $headers, condition: true);
-					if ($prerequisites !== []) {
+					$staged = $this->staged_operand($arm->labels[0], $globals, $declarations, $headers, condition: true);
+					$test = $staged->expression;
+					if ($staged->prerequisites !== []) {
 						$name = 'match_condition_' . $arm->start;
-						$code .= "bool $name; { " . implode(' ', $prerequisites) . " $name = $test; } ";
+						$code .= "bool $name; { " . implode(' ', $staged->prerequisites) . " $name = $test; } ";
 						$test = $name;
 					}
 				}
@@ -2738,8 +2775,9 @@ CPP;
 			return '{ ' . implode(' ', array_splice($this->async_steps, $start)) . ' ' . $raise . ' }';
 		}
 		if ($result !== null) {
-			[$operand, $steps] = $this->staged_operand($branch, $globals, $declarations, $headers, destination: $result);
-			$steps[] = $result->initialize($operand);
+			$staged = $this->staged_operand($branch, $globals, $declarations, $headers, destination: $result);
+			$steps = $staged->prerequisites;
+			$steps[] = $result->initialize($staged->expression);
 			return '{ ' . implode(' ', $steps) . ' break; }';
 		}
 		return 'return ' . $this->value($branch, $globals, $declarations, $headers) . ';';
@@ -2911,7 +2949,9 @@ CPP;
 				array_push($steps, ...$this->initialize_fixed_elements($element, $slot, $globals, $declarations, $headers));
 				continue;
 			}
-			[$operand, $before] = $this->staged_operand($element, $globals, $declarations, $headers);
+			$staged = $this->staged_operand($element, $globals, $declarations, $headers);
+			$operand = $staged->expression;
+			$before = $staged->prerequisites;
 			$conversion = $literal->element_conversion($i);
 			foreach ($element_type->conversion_headers($conversion) as $header) $headers[$header] = true;
 			$before[] = $element_type instanceof fixed_array_type ? "__builtin_memmove($slot, $operand, sizeof($slot));"
@@ -2947,18 +2987,19 @@ CPP;
 		foreach ($entries as $i => $entry) {
 			$step = [];
 			if ($keyed) {
-				[$key, $step] = $this->staged_operand($entry->key, $globals, $declarations, $headers);
-				$step[] = 'const auto input_key = ' . $type->lower_cpp_key($entry->key, $key) . ';';
+				$staged = $this->staged_operand($entry->key, $globals, $declarations, $headers);
+				$step = $staged->prerequisites;
+				$step[] = 'const auto input_key = ' . $type->lower_cpp_key($entry->key, $staged->expression) . ';';
 			}
 			$element = $keyed ? $entry->value : $entry;
 			$conversion = $keyed ? $entry->conversion : $literal->element_conversion($i);
-			[$operand, $prerequisites] = $this->staged_operand($element, $globals, $declarations, $headers);
-			array_push($step, ...$prerequisites);
+			$staged = $this->staged_operand($element, $globals, $declarations, $headers);
+			array_push($step, ...$staged->prerequisites);
 			foreach ($type->write_type()->conversion_headers($conversion) as $header) $headers[$header] = true;
 			if ($binding === null) {
-				$step[] = $type->lower_cpp_sequence_append($element, $conversion, $name, $operand, $this->inline_adapters) . ';';
+				$step[] = $type->lower_cpp_sequence_append($element, $conversion, $name, $staged->expression, $this->inline_adapters) . ';';
 			} else {
-				$converted = $type->write_type()->lower_cpp_exact_argument($element, $conversion, $operand, $this->inline_adapters);
+				$converted = $type->write_type()->lower_cpp_exact_argument($element, $conversion, $staged->expression, $this->inline_adapters);
 				$initializer = $keyed ? '{input_key, ' . $converted . '}' : '(' . $converted . ')';
 				$step[] = "::new (static_cast<void*>($name.data + $i)) $binding->element" . $initializer . "; ++$name.live;";
 			}
@@ -3079,7 +3120,9 @@ CPP;
 			$short = $value->when_true === null;
 			$before = $this->suspensions;
 			if ($short) {
-				[$operand, $setup] = $this->staged_operand($value->condition, $global_references, $declarations, $required_headers);
+				$condition_operand = $this->staged_operand($value->condition, $global_references, $declarations, $required_headers);
+				$operand = $condition_operand->expression;
+				$setup = $condition_operand->prerequisites;
 				$input = $value->condition->type_def();
 				$saved = 'tested_' . $value->start . '_' . $value->end;
 				$binding = $input->cpp_type() . ($value->condition instanceof ast_name_expression ? ' const& ' : ' ') . $saved;
@@ -3088,8 +3131,12 @@ CPP;
 			if ($this->async_body) {
 				$outer_owned = $this->async_owned_steps;
 				$result = $destination ?? new Cpp_Staged_Result($value_type, 'selection_' . $value->start . '_' . $value->end);
-				[$yes, $true_steps] = $short ? [$saved, []] : $this->staged_operand($value->when_true, $global_references, $declarations, $required_headers, destination: $value->true_conversion === value_conversion::identity ? $result : null);
-				[$no, $false_steps] = $this->staged_operand($value->when_false, $global_references, $declarations, $required_headers, destination: $value->false_conversion === value_conversion::identity ? $result : null);
+				$true_operand = $short ? new cpp_staged_operand($saved, []) : $this->staged_operand($value->when_true, $global_references, $declarations, $required_headers, destination: $value->true_conversion === value_conversion::identity ? $result : null);
+				$yes = $true_operand->expression;
+				$true_steps = $true_operand->prerequisites;
+				$false_operand = $this->staged_operand($value->when_false, $global_references, $declarations, $required_headers, destination: $value->false_conversion === value_conversion::identity ? $result : null);
+				$no = $false_operand->expression;
+				$false_steps = $false_operand->prerequisites;
 			} else {
 				$yes = $short ? $saved : $this->value($value->when_true, $global_references, $declarations, $required_headers);
 				$no = $this->value($value->when_false, $global_references, $declarations, $required_headers);
@@ -3282,12 +3329,15 @@ CPP;
 				foreach ($value_type->conversion_headers($conversion) as $header) $required_headers[$header] = true;
 				$steps = [];
 				if (!$list) {
-					[$key, $steps] = $this->staged_operand($item->key, $global_references, $declarations, $required_headers);
+					$staged = $this->staged_operand($item->key, $global_references, $declarations, $required_headers);
+					$key = $staged->expression;
+					$steps = $staged->prerequisites;
 					$key = $item->key->type_def()->lower_cpp_exact_argument($item->key, value_conversion::identity, $key);
 					$steps[] = "const auto key = $key;";
 				}
-				[$input, $before] = $this->staged_operand($operand, $global_references, $declarations, $required_headers);
-				array_push($steps, ...$before);
+				$staged = $this->staged_operand($operand, $global_references, $declarations, $required_headers);
+				$input = $staged->expression;
+				array_push($steps, ...$staged->prerequisites);
 				$input = $value_type->lower_cpp_exact_argument($operand, $conversion, $input, $this->inline_adapters);
 				$steps[] = $list ? "$box.append($input);" : "$box.set(key, $input);";
 				$entry = '{ ' . implode(' ', $steps) . ' } ';
@@ -3358,14 +3408,14 @@ CPP;
 				return 'scpp_byte_view.read(' . $this->value($value->index, $global_references, $declarations, $required_headers) . ')';
 			}
 			$before = $this->suspensions;
-			[$index, $key_steps] = $this->staged_operand($value->index, $global_references, $declarations, $required_headers);
+			$index = $this->staged_operand($value->index, $global_references, $declarations, $required_headers);
 			if ($before !== $this->suspensions) {
 				$steps = [];
 				$receiver = 'indexed_receiver_' . $value->start . '_' . $value->end;
 				$place = $this->retained_place($field, $global_references, $declarations, $required_headers, $steps, owner_name: $receiver . '_owner');
 				$snapshot = $value->source()->flavor === flavor::python && $type instanceof python_snapshot_index_read_type;
 				$steps[] = ($snapshot ? 'const auto ' : 'auto&& ') . $receiver . ' = ' . $place . ';';
-				array_push($this->async_steps, ...$steps, ...$key_steps);
+				array_push($this->async_steps, ...$steps, ...$index->prerequisites);
 			} else {
 				$base = $field;
 				while ($base instanceof ast_field_expression && $base->member_borrow === null) $base = $base->receiver;
@@ -3378,9 +3428,9 @@ CPP;
 					: $this->value($field, $global_references, $declarations, $required_headers);
 			}
 			if ($value->coalescing_lookup !== null) {
-				return $value->coalescing_lookup->lower_cpp_coalescing_lookup($value->index, $receiver, $index);
+				return $value->coalescing_lookup->lower_cpp_coalescing_lookup($value->index, $receiver, $index->expression);
 			}
-			return $type->lower_cpp_index($value->index, $receiver, $index);
+			return $type->lower_cpp_index($value->index, $receiver, $index->expression);
 		}
 		if ($value instanceof ast_interpolated_string) {
 			$type = $value->type_def();
@@ -3548,16 +3598,17 @@ CPP;
 			if ($value->operator->logical()) {
 				$left = $this->condition($value->left, $global_references, $declarations, $required_headers);
 				if ($this->async_body) {
-					[$right, $rhs] = $this->staged_operand($value->right, $global_references, $declarations, $required_headers, condition: true);
-					if ($before !== $this->suspensions && (!$value->operator->lazy() || $rhs !== [])) {
+					$staged = $this->staged_operand($value->right, $global_references, $declarations, $required_headers, condition: true);
+					$right = $staged->expression;
+					if ($before !== $this->suspensions && (!$value->operator->lazy() || $staged->prerequisites !== [])) {
 						$temp = 'logical_' . $value->start . '_' . $value->end;
 						$this->async_steps[] = "bool $temp = $left;";
 						if ($value->operator->lazy()) {
 							$guard = $value->operator === binary_operator::logical_and ? $temp : '!' . $temp;
-							$this->async_steps[] = "if ($guard) { " . implode(' ', $rhs) . " $temp = $right; }";
+							$this->async_steps[] = "if ($guard) { " . implode(' ', $staged->prerequisites) . " $temp = $right; }";
 							return $temp;
 						}
-						array_push($this->async_steps, ...$rhs);
+						array_push($this->async_steps, ...$staged->prerequisites);
 						return "($temp != ($right))";
 					}
 				} else $right = $this->condition($value->right, $global_references, $declarations, $required_headers);
@@ -4008,10 +4059,10 @@ CPP;
 		$result = $prefix . 'present';
 		$steps[] = 'bool ' . $result . ' = false;';
 		foreach (array_reverse($path) as $i => $access) {
-			[$key, $staged] = $this->staged_operand($access->index, $globals, $declarations, $headers);
-			array_push($steps, ...$staged);
+			$key = $this->staged_operand($access->index, $globals, $declarations, $headers);
+			array_push($steps, ...$key->prerequisites);
 			$index = $prefix . 'key_' . $i;
-			$steps[] = 'const auto ' . $index . ' = ' . $access->receiver->type_def()->lower_cpp_key($access->index, $key) . ';';
+			$steps[] = 'const auto ' . $index . ' = ' . $access->receiver->type_def()->lower_cpp_key($access->index, $key->expression) . ';';
 			$steps[] = 'if (' . $receiver . '.has(' . $index . ')) {';
 			$read = $receiver . '.at(' . $index . ')';
 			$receiver = $prefix . 'item_' . $i;
@@ -4381,11 +4432,11 @@ CPP;
 		if ($pack instanceof application_collection_type) $this->concrete_collections->request($pack);
 		for ($i = $start; $i < count($site->arguments); ++$i) {
 			$element = $site->arguments[$i];
-			[$operand, $prerequisites] = $this->staged_operand($element, $globals, $declarations, $headers);
-			array_push($steps, ...$prerequisites);
+			$operand = $this->staged_operand($element, $globals, $declarations, $headers);
+			array_push($steps, ...$operand->prerequisites);
 			$conversion = $site->conversion($i);
 			foreach ($pack->write_type()->conversion_headers($conversion) as $header) $headers[$header] = true;
-			$steps[] = $pack->lower_cpp_sequence_append($element, $conversion, $name, $operand, $this->inline_adapters) . ';';
+			$steps[] = $pack->lower_cpp_sequence_append($element, $conversion, $name, $operand->expression, $this->inline_adapters) . ';';
 		}
 		return $name;
 	}

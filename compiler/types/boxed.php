@@ -3,6 +3,21 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Checked C++ path to a boxed leaf and statements to publish modified children. */
+final class cpp_boxed_path_lookup
+{
+	public readonly string $lookup_statements;
+	public readonly string $leaf_container;
+	public readonly string $publish_statements;
+
+	public function __construct(string $lookup_statements, string $leaf_container, string $publish_statements)
+	{
+		$this->lookup_statements = $lookup_statements;
+		$this->leaf_container = $leaf_container;
+		$this->publish_statements = $publish_statements;
+	}
+}
+
 /** Canonical tagged scalar family. Runtime checks consume the actual payload, e.g. (int)$boxed. */
 abstract class boxed_type_definition extends type_definition implements indexed_mutation_type, conditional_index_store_type, membership_type
 {
@@ -120,9 +135,8 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 
 	/** Emit checked container selections and optional mixed child publication, in reverse order.
 	 * @param string[] $parent_keys
-	 * @return array{string,string,string} Lookup statements, leaf container, publication statements.
 	 */
-	private function lower_cpp_path_lookup(string $root, array $parent_keys, bool $write): array
+	private function lower_cpp_path_lookup(string $root, array $parent_keys, bool $write): cpp_boxed_path_lookup
 	{
 		$place = $root;
 		$lookup = $parent_keys === [] ? '' : "$root.source_check_container(); ";
@@ -133,7 +147,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 			if ($write && !$this->mutates_referenced_value()) $publish[] = $this->lower_cpp_write($place, $parent_key, $child) . ';';
 			$place = $child;
 		}
-		return [$lookup, $place, implode(' ', array_reverse($publish))];
+		return new cpp_boxed_path_lookup($lookup, $place, implode(' ', array_reverse($publish)));
 	}
 
 	/** A missing intermediate throws. Only the final entry may be missing or null.
@@ -141,9 +155,9 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	 */
 	public function lower_cpp_path_presence(string $root, array $parent_keys, string $key): string
 	{
-		[$lookup, $place] = $this->lower_cpp_path_lookup($root, $parent_keys, false);
-		$present = $this->lower_cpp_entry_presence($place, $key);
-		return "([&]() { $lookup return $present; }())";
+		$path = $this->lower_cpp_path_lookup($root, $parent_keys, false);
+		$present = $this->lower_cpp_entry_presence($path->leaf_container, $key);
+		return "([&]() { {$path->lookup_statements} return $present; }())";
 	}
 
 	/** Copy the existing leaf before any RHS effects.
@@ -151,8 +165,8 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	 */
 	public function lower_cpp_path_read(string $root, array $parent_keys, string $key): string
 	{
-		[$lookup, $place] = $this->lower_cpp_path_lookup($root, $parent_keys, false);
-		return "([&]() { $lookup return $place.source_require($key); }())";
+		$path = $this->lower_cpp_path_lookup($root, $parent_keys, false);
+		return "([&]() { {$path->lookup_statements} return {$path->leaf_container}.source_require($key); }())";
 	}
 
 	/** Resolve the path after operand effects. Publish mixed children back from leaf to root.
@@ -160,10 +174,11 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	 */
 	public function lower_cpp_path_store(string $root, array $parent_keys, ?string $key, string $value, bool $require_leaf = false): string
 	{
-		[$store, $place, $publish] = $this->lower_cpp_path_lookup($root, $parent_keys, true);
-		if ($require_leaf) $store .= "(void)$place.source_require($key); ";
-		$store .= ($key === null ? $this->lower_cpp_append_value($place, $value) : $this->lower_cpp_write($place, $key, $value)) . ';';
-		return $publish === '' ? $store : $store . ' ' . $publish;
+		$path = $this->lower_cpp_path_lookup($root, $parent_keys, true);
+		$store = $path->lookup_statements;
+		if ($require_leaf) $store .= "(void){$path->leaf_container}.source_require($key); ";
+		$store .= ($key === null ? $this->lower_cpp_append_value($path->leaf_container, $value) : $this->lower_cpp_write($path->leaf_container, $key, $value)) . ';';
+		return $path->publish_statements === '' ? $store : $store . ' ' . $path->publish_statements;
 	}
 
 	public function supports_inferred_local(): bool

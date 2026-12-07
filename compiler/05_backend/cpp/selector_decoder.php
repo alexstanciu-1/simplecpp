@@ -3,6 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** C++ scalar type and decoder expression for one selected field. */
+final class cpp_decoder_leaf
+{
+	public readonly string $cpp_type;
+	public readonly string $read_expression;
+
+	public function __construct(string $cpp_type, string $read_expression)
+	{
+		$this->cpp_type = $cpp_type;
+		$this->read_expression = $read_expression;
+	}
+}
+
 /** Emit one owned JSON projection type and reader per interned selection subtree. */
 final class Selector_Decoder
 {
@@ -34,7 +47,9 @@ final class Selector_Decoder
 					$cpp = "projection_$child";
 					$read = "read_$child(d)";
 				} else {
-					[$cpp,$read] = self::leaf($type);
+					$leaf = self::leaf($type);
+					$cpp = $leaf->cpp_type;
+					$read = $leaf->read_expression;
 				}
 				if ($optional) {
 					$cpp = "std::optional<$cpp>";
@@ -60,23 +75,21 @@ final class Selector_Decoder
 		return implode("\n", $lines);
 	}
 
-	/** Project numeric values in the declared integer width and reject narrowing overflow.
-	 * @return array{string,string} Native type and reader expression.
-	 */
-	private static function leaf(type_definition $type): array
+	/** Project numeric values in the declared integer width and reject narrowing overflow. */
+	private static function leaf(type_definition $type): cpp_decoder_leaf
 	{
 		$shape = $type->structural_encoding();
 		if ($shape === encoding_shape::signed_integer || $shape === encoding_shape::unsigned_integer) {
 			$reader = $shape === encoding_shape::signed_integer ? 'read_integer' : 'read_unsigned';
 			$cpp = $type->cpp_type();
-			return [$cpp,"detail::projection_integer<$cpp>(d,d.$reader())"];
+			return new cpp_decoder_leaf($cpp,"detail::projection_integer<$cpp>(d,d.$reader())");
 		}
-		if ($shape === encoding_shape::null_value) return ['std::nullptr_t', 'detail::read_null(d)'];
+		if ($shape === encoding_shape::null_value) return new cpp_decoder_leaf('std::nullptr_t', 'detail::read_null(d)');
 		return match ($type->scalar_kind()?->name) {
-			'boolean', 'bool_t', 'bool' => ['bool', 'd.read_boolean()'],
-			'float64', 'float', 'floating' => ['double','d.read_floating()'],
-			'integer', 'int64', 'int' => ['::scpp::int64','d.read_integer()'],
-			'string' => ['::scpp::string','d.read_string()'],
+			'boolean', 'bool_t', 'bool' => new cpp_decoder_leaf('bool', 'd.read_boolean()'),
+			'float64', 'float', 'floating' => new cpp_decoder_leaf('double','d.read_floating()'),
+			'integer', 'int64', 'int' => new cpp_decoder_leaf('::scpp::int64','d.read_integer()'),
+			'string' => new cpp_decoder_leaf('::scpp::string','d.read_string()'),
 			default => throw new \LogicException('Unclassified projected JSON leaf ' . $type->name),
 		};
 	}
