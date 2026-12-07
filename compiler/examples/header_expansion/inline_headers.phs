@@ -1,0 +1,42 @@
+// Port of Cpp_Emitter::inline_headers for standalone C++ inspection.
+function inline_headers(string $text, const hash<string,string> &$files): string {
+    $seen hash<bool,string> = [];
+    $output = "";
+    expand_header_text($text, $files, $seen, $output);
+    return $output;
+}
+
+// Match precisely the generated include spelling on one LF-delimited line.
+function header_include_path(string &$text, int $start, int $end): string {
+    if ($end - $start < 16 || (int)$text[$start] !== 35) return "";
+    if (substr($text, $start, 10) !== "#include \"" || substr($text, $end - 5, 5) !== ".hpp\"") return "";
+    for ($i = $start + 10; $i < $end - 5; ++$i) {
+        $c = (int)$text[$i];
+        if (!(($c >= 65 && $c <= 90) || ($c >= 97 && $c <= 122) || ($c >= 48 && $c <= 57)
+            || $c === 95 || $c === 46 || $c === 45)) return "";
+    }
+    return "units/" . substr($text, $start + 10, $end - $start - 11);
+}
+
+function expand_header_text(string &$text, const hash<string,string> &$files,
+    hash<bool,string> &$seen, string &$output): void {
+    $size = strlen($text);
+    $pending = 0;
+    $start = 0;
+    while ($start < $size) {
+        $end = $start;
+        while ($end < $size && (int)$text[$end] !== 10) { ++$end; }
+        $path = header_include_path($text, $start, $end);
+        if ($path !== "" && hash_contains($files, $path)) {
+            $output .= substr($text, $pending, $start - $pending);
+            $pending = $end;
+            if (!hash_contains($seen, $path)) {
+                $seen[$path] = true;
+                $child = str_replace("#pragma once\n", "", $files[$path]);
+                expand_header_text($child, $files, $seen, $output);
+            }
+        }
+        $start = $end + 1;
+    }
+    $output .= substr($text, $pending, $size - $pending);
+}
