@@ -1,0 +1,3 @@
+function bill_cycle(Billable $tariff, function<int(int)> $fee, int $n): int {
+    return $fee($tariff->cost($n));
+}

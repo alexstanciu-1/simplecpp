@@ -427,13 +427,13 @@ final class ast_field_assignment extends ast_statement
 final class ast_ownership_expression extends ast_expression
 {
 	public readonly ast_expression $operand;
-	public readonly bool $lock;
+	public readonly string $operation;
 
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand, bool $lock)
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand, string $operation)
 	{
 		parent::__construct($start, $end);
 		$this->operand = $operand;
-		$this->lock = $lock;
+		$this->operation = $operation;
 		$operand->attach($this);
 	}
 
@@ -441,10 +441,18 @@ final class ast_ownership_expression extends ast_expression
 	public function prepare(): void
 	{
 		$type = $this->operand->type_def();
-		if ($this->lock ? !($type instanceof weak_record_type_definition) : !($type instanceof shared_record_type_definition)) {
-			throw new diagnostic($this->source(), $this->byte_start(), $this->lock ? 'lock() requires weak<T>' : 'weak() requires shared<T>');
+		if ($this->operation === 'move') {
+			if (!$type instanceof unique_record_type_definition || !$this->operand instanceof ast_name_expression || $this->operand->local_binding() === null)
+				throw new diagnostic($this->source(), $this->byte_start(), 'move() requires a writable named unique owner');
+			Readonly_Access::write($this->operand);
+			$this->settle_value($type, null);
+			return;
 		}
-		$this->settle_value($this->lock ? $type->payload->shared : $type->payload->weak, null);
+		$lock = $this->operation === 'lock';
+		if ($lock ? !($type instanceof weak_record_type_definition) : !($type instanceof shared_record_type_definition)) {
+			throw new diagnostic($this->source(), $this->byte_start(), $lock ? 'lock() requires weak<T>' : 'weak() requires shared<T>');
+		}
+		$this->settle_value($lock ? $type->payload->shared : $type->payload->weak, null);
 	}
 }
 

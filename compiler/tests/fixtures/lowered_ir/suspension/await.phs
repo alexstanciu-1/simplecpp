@@ -1,0 +1,24 @@
+struct Target {
+    public int $id = 3;
+    public function read(int $offset): int { echo "M"; return $this->id + $offset; }
+    public function __destruct() { echo "D"; }
+}
+struct Holder { public shared<Target> $selected; }
+
+async function replace_target(shared<Holder> $holder, int $mode): int {
+    echo "S";
+    await async_sleep_ms(3 - $mode);
+    $next = new Target();
+    $next->id = 40;
+    $holder->selected = $next;
+    echo "R";
+    if ($mode === 2) { throw new Exception("child failed"); }
+    return 7;
+}
+
+async function run(int $mode): int {
+    $holder = new Holder();
+    if ($mode !== 4) { $holder->selected = new Target(); }
+    return $holder->selected->read(await replace_target($holder, $mode));
+}
+return await run(cli_argc());

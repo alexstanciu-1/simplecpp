@@ -6,13 +6,18 @@ namespace scpp\compiler;
 /** Render the ordered actions supplied by lowering on a normal or exceptional edge. */
 trait Llvm_Cleanup
 {
+	public bool $in_task = false;
 	public bool $has_landing_pad = false;
 
 	/** @param lowered_cleanup_local[] $actions */
 	public function drops(array $actions): string
 	{
 		$text = '';
-		foreach ($actions as $local) $text .= "  call void @drop_{$local->destructor->record}()\n";
+		foreach ($actions as $local) $text .= match ($local->destructor) {
+			builtin_drop::string => "  call void @scpp_string_drop(ptr %$local->name)\n",
+			builtin_drop::weak, builtin_drop::shared, builtin_drop::unique => "  call void @scpp_owner_drop_{$local->destructor->value}(ptr %$local->name)\n",
+			default => $local->destructor instanceof lowered_cursor_contract ? "  call void @cursor_close_{$local->destructor->name}(ptr %$local->name)\n" : "  call void @drop_{$local->destructor->record}()\n",
+		};
 		return $text;
 	}
 
@@ -21,11 +26,14 @@ trait Llvm_Cleanup
 	{
 		$prefix = $result === '' ? '  ' : "  %$result = ";
 		$drops = $this->drops($actions);
-		if ($drops === '') return $prefix . "call $invocation\n";
+		if ($drops === '' && !$this->in_task) return $prefix . "call $invocation\n";
 		$this->has_landing_pad = true;
 		$edge = $this->name('unwind');
+		$handler = $this->in_task ? "catch ptr null\n" . $drops . "  %$edge.object = extractvalue {ptr, i32} %$edge.ex, 0\n"
+			. "  call void @scpp_task_failure(ptr %promise, ptr %$edge.object)\n  br label %complete\n"
+			: "cleanup\n" . $drops . "  resume { ptr, i32 } %$edge.ex\n";
 		return $prefix . "invoke $invocation to label %$edge.ok unwind label %$edge\n"
-			. "$edge:\n  %$edge.ex = landingpad { ptr, i32 } cleanup\n" . $drops . "  resume { ptr, i32 } %$edge.ex\n$edge.ok:\n";
+			. "$edge:\n  %$edge.ex = landingpad { ptr, i32 } $handler" . "$edge.ok:\n";
 	}
 }
 
@@ -34,7 +42,10 @@ trait Llvm_Cleanup_Unit
 {
 	private string $literal_definitions = '';
 	private int $next_literal /** uint32 */ = 0;
+	private bool $uses_string_storage = false;
 	private bool $uses_repeat = false;
+	/** @var array<string,string> Private native declarations used by scalar output and checked byte operations. */
+	private array $scalar_helpers = [];
 	private bool $uses_output = false;
 	private bool $uses_echo = false;
 	private bool $uses_throw = false;
@@ -61,11 +72,14 @@ trait Llvm_Cleanup_Unit
 		$this->definitions .= "  ret void\n}\n";
 	}
 
+	/** Declare the native operations used by this unit’s cleanup and string expressions. */
 	private function cleanup_declarations(): string
 	{
 		return $this->literal_definitions . ($this->uses_echo ? "declare void @scpp_cleanup_echo(ptr, i64) nounwind\n" : '')
+			. ($this->uses_string_storage ? "declare i64 @scpp_string_size(ptr) nounwind\ndeclare i64 @scpp_string_compare(ptr, ptr) nounwind\ndeclare void @scpp_string_format_int64(ptr, i64)\ndeclare void @scpp_string_format_uint8(ptr, i64)\ndeclare void @scpp_string_format_bool(ptr, i64)\ndeclare void @scpp_string_copy(ptr, ptr)\ndeclare void @scpp_string_move(ptr, ptr) nounwind\ndeclare void @scpp_string_replace(ptr, ptr)\ndeclare void @scpp_string_append(ptr, ptr)\ndeclare void @scpp_string_bytes(ptr, ptr, i64)\ndeclare void @scpp_string_repeat(ptr, ptr, i64, i64)\ndeclare void @scpp_string_echo(ptr)\ndeclare void @scpp_string_drop(ptr) nounwind\n" : '')
 			. ($this->uses_repeat ? "declare void @scpp_output_repeat(ptr, i64, i64)\n" : '')
 			. ($this->uses_output ? "declare void @scpp_output_bytes(ptr, i64)\n" : '')
+			. implode('', $this->scalar_helpers)
 			. ($this->uses_throw ? "declare void @scpp_cleanup_throw(ptr, i64, i64, ptr) noreturn\n" : '')
 			. ($this->uses_personality ? "declare i32 @__gxx_personality_v0(...)\n" : '');
 	}

@@ -56,8 +56,15 @@ try {
 			$output = '';
 			foreach ($functions as $identity => $function) {
 				if ($emitter === null) $output .= "symbol $identity\n";
-				if ($function instanceof \scpp\compiler\structured_function_symbol) $function = $function->body;
+				if ($function instanceof \scpp\compiler\structured_function_symbol) {
+					if ($function->abstract) {
+						if ($emitter === null) $output .= "abstract method {$function->contract->name}\n";
+						continue;
+					}
+					$function = $function->body;
+				}
 				if ($emitter === null) $output .= $function->dump();
+				elseif ($function instanceof \scpp\compiler\lowered_generator) $emitter->generator($function);
 				elseif ($function instanceof \scpp\compiler\lowered_destructor) $emitter->destructor($function);
 				elseif ($function instanceof \scpp\compiler\structured_record_symbol || $function instanceof \scpp\compiler\lowered_constant) continue;
 				elseif ($function instanceof \scpp\compiler\lowered_global) $emitter->storage($function);

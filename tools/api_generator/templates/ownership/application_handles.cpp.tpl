@@ -1,6 +1,33 @@
 #pragma once
 #include <scpp/owner_access.hpp>
 namespace scpp {
+// Only the allocation site needs the complete payload type.
+template<class Owner, class Record>
+struct application_unique {
+    Record* ptr{};
+    void (*destroy)(Record*) noexcept{};
+    application_unique() noexcept = default;
+    application_unique(application_unique&& other) noexcept : ptr(other.ptr), destroy(other.destroy) { other.ptr = nullptr; }
+    application_unique& operator=(application_unique&& other) noexcept {
+        if (this != &other) {
+            auto* previous = ptr;
+            auto release = destroy;
+            ptr = other.ptr;
+            destroy = other.destroy;
+            other.ptr = nullptr;
+            if (previous) release(previous);
+        }
+        return *this;
+    }
+    ~application_unique() { if (ptr) destroy(ptr); }
+    Record* operator->() const { if (!ptr) throw_empty_owner(); return ptr; }
+    template<class... Args> static Owner make(Args&&... args) {
+        Owner result;
+        result.ptr = new Record(static_cast<Args&&>(args)...);
+        result.destroy = [](Record* payload) noexcept { delete payload; };
+        return result;
+    }
+};
 // Control and view may refer to different subobjects of the same allocation.
 template<class Record, bool Weak>
 struct application_handle {

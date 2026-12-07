@@ -1,0 +1,16 @@
+function show(int $mode): int {
+    $first string = str_repeat("A\0B", 64);
+    $count = 64;
+    if ($mode === 2) { $count = 0 - 1; }
+    $second string = str_repeat("C\0D", $count);
+    if ($mode === 3) { throw new Exception("after initialization"); }
+    echo $first, $second;
+    $copy string = $first;
+    $first = "new";
+    $first .= $copy;
+    $first .= $first;
+    $combined string = $copy . $first;
+    echo $combined;
+    return 17;
+}
+return show(cli_argc());

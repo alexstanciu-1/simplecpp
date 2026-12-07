@@ -1,0 +1,23 @@
+struct Target {
+    public int $id = 3;
+    public function read(int $offset): int { echo "M"; return $this->id + $offset; }
+    public function __destruct() { echo "D"; }
+}
+struct Holder { public shared<Target> $selected; }
+
+function replace_target(shared<Holder> $holder, int $mode): int {
+    echo "S";
+    $next = new Target();
+    $next->id = 40;
+    $holder->selected = $next;
+    echo "R";
+    if ($mode === 2) { throw new Exception("child failed"); }
+    return 7;
+}
+
+function run(int $mode): int {
+    $holder = new Holder();
+    $holder->selected = new Target();
+    return $holder->selected->read(replace_target($holder, $mode));
+}
+return run(cli_argc());

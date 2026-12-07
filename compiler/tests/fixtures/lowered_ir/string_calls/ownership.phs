@@ -1,0 +1,46 @@
+struct Seat { public int $n = 2; }
+function replace_seat(const shared<Seat> &$view, shared<Seat> &$writer): int {
+    $writer = new Seat();
+    $writer->n = 8;
+    return $view->n;
+}
+function replace_snapshot(shared<Seat> $seat): int {
+    $seat = new Seat();
+    return $seat->n;
+}
+function read_watch(weak<Seat> $watch): int {
+    $seat = lock($watch);
+    if ($seat === null) { return 0; }
+    return $seat->n;
+}
+struct Held { public function __destruct() { echo "H"; } }
+function fail_after_owner(): int { echo "F"; throw new Exception("second argument"); }
+function accept_held(shared<Held> $held, int $number): int { echo "C"; return $number; }
+function make_seat(int $n): shared<Seat> {
+    $seat = new Seat();
+    $seat->n = $n;
+    return $seat;
+}
+function watch_seat(shared<Seat> $seat): weak<Seat> { return weak($seat); }
+function make_held(int $fail): shared<Held> {
+    $value = new Held();
+    if ($fail === 1) { echo "F"; throw new Exception("in factory"); }
+    return $value;
+}
+function &select_seat(shared<Seat> &$slot): shared<Seat> { return $slot; }
+function rebind_seat(shared<Seat> &$slot): int {
+    $slot = make_seat(3);
+    return 41;
+}
+function capture_seat(shared<Seat> $slot): shared<Seat> { return $slot; }
+function verify_field_selection(): int {
+    $seat = make_seat(2);
+    $prior = $seat;
+    $seat->n = rebind_seat($seat);
+    if ($seat->n !== 41 || $prior->n !== 2) { return 0; }
+    $seat->n = 19;
+    $prior = $seat;
+    capture_seat($seat)->n = rebind_seat($seat);
+    if ($seat->n !== 3 || $prior->n !== 41) { return 0; }
+    return 1;
+}

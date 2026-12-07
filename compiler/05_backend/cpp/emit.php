@@ -645,9 +645,11 @@ CPP;
 			$includes['scpp/encoder.hpp'] = true;
 			$factory_declaration .= "\tstatic ::scpp::result_string scpp_escape_json_encode(const $owner&);\n";
 		}
+		$unique = Cpp_Identifier::split($payload->handle_name('unique'))[1];
+		$unique_decl = $payload->declaration->kind === record_kind::structure ? "struct $unique : ::scpp::application_unique<$unique, $record> {};\n" : '';
 		$presence = $payload->declaration->kind !== record_kind::structure ? "\tstatic $owner require($owner value);\n" : '';
 		$handles = <<<CPP
-struct $owner : ::scpp::application_handle<$record, false> {
+{$unique_decl}struct $owner : ::scpp::application_handle<$record, false> {
 	struct allocation;
 	$owner() noexcept = default;
 $factory_declaration$presence	explicit operator bool() const noexcept { return ptr != nullptr; }
@@ -3142,7 +3144,8 @@ CPP;
 			$type = $value->type_def();
 			$declarations[$type->name] = $type;
 			$operand = $this->value($value->operand, $global_references, $declarations, $required_headers);
-			return $value->lock ? '(' . $operand . ').lock()' : $type->cpp_type() . '(' . $operand . ')';
+			if ($value->operation === 'move') return $type->cpp_type() . '(static_cast<' . $type->cpp_type() . '&&>(' . $operand . '))';
+			return $value->operation === 'lock' ? '(' . $operand . ').lock()' : $type->cpp_type() . '(' . $operand . ')';
 		}
 		if ($value instanceof ast_this_expression) return 'scpp_self';
 		if ($value instanceof ast_construction_expression || ($value instanceof ast_call_expression && $value->constructed_record() !== null)) {
@@ -3247,7 +3250,7 @@ CPP;
 					return $property->symbol . '(' . $receiver . ')';
 				}
 			}
-			$access = $value->receiver->member_type() instanceof shared_record_type_definition ? '->' : '.';
+			$access = $value->receiver->member_type() instanceof shared_record_type_definition || $value->receiver->member_type() instanceof unique_record_type_definition ? '->' : '.';
 			return '(' . $receiver . ')' . $access . Cpp_Identifier::source($value->field)
 				. ($value->receiver->member_type() instanceof runtime_field_getters ? '()' : '');
 		}

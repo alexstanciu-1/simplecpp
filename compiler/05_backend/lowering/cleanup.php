@@ -3,21 +3,26 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** A fieldless value record's nonthrowing destructor. Each entry is one authored literal output operation. */
+/** An application record's nonthrowing destructor. Each entry is one authored literal output operation. */
 final readonly class lowered_destructor
 {
+	/** PROPERTIES */
 	public string $record;
+	public bool $has_fields;
 	/** @var string[] */
 	public array $outputs;
 
-	/** Lower each prepared echo operand once for this record. */
+	/** CONSTRUCTOR */
+	/** Publish the identity before lowering the destructor body. */
 	public function __construct(ast_record_declaration $record)
 	{
-		if ($record->kind !== record_kind::structure || $record->base_reference !== null || $record->fields
+		if ($record->kind !== record_kind::structure || $record->base_reference !== null
 			|| $record->definition->constructor() !== null) Scalar_Lowering::unsupported($record);
+		$this->has_fields = (bool)$record->fields;
 		$this->record = 'r_' . Lowered_Declarations::symbol($record->name());
 	}
 
+	/** METHODS */
 	/** Lower the prepared destructor body when materializing this generation. */
 	public function lower(ast_function_declaration $method): void
 	{
@@ -40,11 +45,26 @@ final readonly class lowered_destructor
 	}
 }
 
+/** Native lifetime operations for built-in storage. */
+enum builtin_drop: string
+{
+	case string = 'string';
+	case weak = 'weak';
+	case shared = 'shared';
+	case unique = 'unique';
+}
+
 /** Activate a destructor after default construction at this position in the lexical body. */
 final readonly class lowered_cleanup_local
 {
-	public function __construct(public lowered_destructor $destructor, public string $name)
+	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract $destructor, public string $name)
 	{
+	}
+
+	public function type_name(): string
+	{
+		if ($this->destructor instanceof lowered_cursor_contract) return 'cursor.' . $this->destructor->name;
+		return $this->destructor instanceof builtin_drop ? $this->destructor->value : $this->destructor->record;
 	}
 }
 
@@ -83,7 +103,7 @@ final readonly class lowered_cleanup_edge
 	/** @param lowered_cleanup_local[] $actions */
 	public static function names(array $actions): string
 	{
-		return '[' . implode(', ', array_map(static fn($v) => "$v->name:{$v->destructor->record}", $actions)) . ']';
+		return '[' . implode(', ', array_map(static fn($v) => $v->name . ':' . $v->type_name(), $actions)) . ']';
 	}
 }
 

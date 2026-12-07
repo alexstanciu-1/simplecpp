@@ -1,0 +1,21 @@
+function double_amount(int $amount): int { return $amount * 2; }
+function half_fee(int $amount): int { return $amount + 3; }
+function change(int &$one, int &$two): void { $one = 3; $two = $two + $one + 4; }
+function make_adjust(int $offset): function<int(int)> {
+    return function(int $n) use ($offset): int { return $n + $offset; };
+}
+function mark_operand(): int { echo "A"; return 3; }
+function make_change(int $inc): function<void(int&,int&)> {
+    return function(&$a, &$b) use ($inc) { $a = $a + $inc; $b = $b + $inc; };
+}
+struct CapturedRate {
+    public int $price = 14;
+    public function __destruct() { echo "D"; }
+}
+function tracked_rate(): function<int(int)> {
+    $rate = new CapturedRate();
+    return function(int $n) use ($rate): int {
+        if ($n === 0) { throw new Exception("rate failed"); }
+        return $rate->price + $n;
+    };
+}

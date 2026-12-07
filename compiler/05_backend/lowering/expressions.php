@@ -9,7 +9,12 @@ trait Scalar_Expressions
 	/** A named scalar first borrowed here acquires one stable slot for all later uses. */
 	private function reference(ast_expression $argument): scalar_place
 	{
+		if ($argument instanceof ast_this_expression) return $this->receiver ?? Scalar_Lowering::unsupported($argument);
 		if ($argument instanceof ast_qualified_data) Scalar_Lowering::unsupported($argument);
+		if ($argument instanceof ast_field_expression && (($owner = $argument->receiver->type_def()) instanceof shared_record_type_definition || $owner instanceof unique_record_type_definition)) {
+			$base = $this->function->require_owner($this->reference($argument->receiver), $this->declarations->layout($owner->payload, $this->function, true));
+			return $this->function->field($base, $argument->field);
+		}
 		if ($argument instanceof ast_field_expression && $argument->receiver->type_def() instanceof record_type_definition) {
 			return $this->function->field($this->reference($argument->receiver), $argument->field);
 		}
@@ -35,6 +40,21 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($value instanceof ast_object_access_expression && $value->test) {
+			$result = $this->function->place();
+			$this->scoped(fn() => $this->object_access($value, $this->owner_snapshot(builtin_drop::shared, $value->operand), $result));
+			return $this->function->load($result);
+		}
+		if ($value instanceof ast_await_expression) {
+			if ($value->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($value);
+			return $this->call($value->operand);
+		}
+		if ($value instanceof ast_index_expression && $value->receiver->type_def() === type_string::instance()) return $this->string_byte($value);
+		if ($value instanceof ast_cast_expression) {
+			if ($value->type_def() === type_uint8::instance()) return $this->byte_operand($value->operand, $value->conversion());
+			if ($value->type_def() === type_int64::instance() && $value->operand->type_def() === type_uint8::instance()
+				&& in_array($value->conversion(), [value_conversion::integer_proven, value_conversion::integer_widen], true)) return $this->value($value->operand);
+		}
 		if ($value instanceof ast_keyword_expression && in_array($value->word, ['true', 'false'], true)) return (int)($value->word === 'true');
 		if ($value instanceof ast_match_expression || $value instanceof ast_ternary_expression || $value instanceof ast_not_expression
 			|| ($value instanceof ast_binary_expression && ($value->operator->lazy() || self::predicate($value->operator) !== null))) {
@@ -56,7 +76,7 @@ trait Scalar_Expressions
 		if ($value->type_def() instanceof record_type_definition || $value instanceof ast_field_expression) {
 			return $this->function->load($this->reference($value));
 		}
-		if (!Lowered_Declarations::integer($value->type_def()) && $value->type_def() !== type_bool::instance()) Scalar_Lowering::unsupported($value);
+		if (!Lowered_Declarations::integer($value->type_def()) && !in_array($value->type_def(), [type_bool::instance(), type_uint8::instance()], true)) Scalar_Lowering::unsupported($value);
 		if ($value::class === ast_index_expression::class) {
 			return $this->function->define(scalar_opcode::pack_at, [$this->pack($value->receiver), $this->value($value->index)]);
 		}

@@ -803,6 +803,40 @@ if(BUILD_TESTING)
   add_test(NAME compiler_lowered_ir_cleanup COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_cleanup.py --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  foreach(flavor IN ITEMS phs cpp js)
+    add_test(NAME compiler_lowered_ir_interpolation_${flavor} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_interpolation.py ${flavor} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
+  foreach(method_case IN ITEMS methods dispatch)
+    add_test(NAME compiler_lowered_ir_${method_case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py ${method_case} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
+  add_test(NAME compiler_lowered_ir_callables COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py callables --llvm-only --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_generator COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_suspension.py generator --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  foreach(suspension_case IN ITEMS receiver await)
+    add_test(NAME compiler_lowered_ir_${suspension_case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_suspension.py ${suspension_case} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
+  add_test(NAME compiler_unique_preparation COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/unique_preparation.php)
+  add_test(NAME compiler_lowered_ir_unique_calls COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_string_calls.py --unique --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_string_calls COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_string_calls.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_string_lifetime COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_cleanup.py --string-lifetime --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_owner_lifetime COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_cleanup.py --owner-lifetime --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_lowered_ir_structured COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_structured.py --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -1530,6 +1564,9 @@ endif()
 if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
+    add_test(NAME compiler_lowered_ir_callables_all_backends COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py callables --optimize --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
     foreach(case terminal_index_call_recovery_vector terminal_index_call_recovery_hash)
       add_test(NAME compiler_php_nullsafe_call_${case} COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_nullsafe_call.py ${case})
     endforeach()

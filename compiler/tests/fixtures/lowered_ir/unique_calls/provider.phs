@@ -1,0 +1,19 @@
+struct Product { public int $price = 5; }
+function make_product(): unique<Product> { return new Product(); }
+function relay_product(unique<Product> $product): unique<Product> { return move($product); }
+function replace_product(unique<Product> &$target, unique<Product> &$source): void {
+    $target = move($source);
+}
+struct Guard { public function __destruct() { echo "G"; } }
+struct Tracked { public function __destruct() { echo "D"; } }
+function consume(unique<Tracked> $first, int $later): int { echo "C"; return $later; }
+function fail_later(): int { echo "F"; throw new Exception("later argument"); }
+function tracked_case(int $mode): int {
+    $source unique<Tracked> = new Tracked();
+    $previous unique<Tracked> = new Tracked();
+    $previous = move($source);
+    $guard Guard;
+    echo "R";
+    if ($mode === 3) { return consume(move($previous), fail_later()); }
+    return consume(move($previous), 19);
+}

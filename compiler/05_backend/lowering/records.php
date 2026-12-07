@@ -24,6 +24,14 @@ trait Lowered_Records
 			return;
 		}
 		$type = $source->type_def();
+		if ($source instanceof ast_struct_default && ($constructor = $type->constructor()) !== null) {
+			$signature = $this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($source);
+			$this->scoped(function () use ($source, $signature, $place, $type) {
+				$arguments = $this->arguments($source, $signature, true);
+				$this->invoke_constructor($type, $place, $signature, $arguments);
+			});
+			return;
+		}
 		$values = [];
 		$construction = $call ?? $source;
 		$fields = $call === null ? array_values($type->declaration->fields) : $type->declaration->data_constructor->parameters;
@@ -39,9 +47,30 @@ trait Lowered_Records
 	/** Initialize in field order after snapshotting written arguments in their evaluation order. @param array<string,int|string> $values */
 	private function initialize_fields(scalar_place $base, record_type_definition $type, array $values): void
 	{
+		if (($parent = $type->base()) !== null) $this->initialize_fields($this->function->field($base, lowered_layout::BASE), $parent, []);
+		$this->declared_fields($base, $type, $values);
+	}
+
+	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string> $values */
+	private function declared_fields(scalar_place $base, record_type_definition $type, array $values): void
+	{
+		foreach ($type->declaration->methods as $method) {
+			if (!$method->has_virtual_dispatch()) continue;
+			$slot = $this->function->field($base, '@method_' . $method->short_name);
+			if ($method->is_abstract) {
+				$this->function->instructions[] = new lowered_empty_field($slot);
+				continue;
+			}
+			$target = $this->signatures[spl_object_id($method)];
+			$this->function->signatures[$target->name] = $target;
+			$this->function->instructions[] = new lowered_method_binding($slot, $target);
+		}
 		foreach ($type->declaration->fields as $field) {
 			$place = $this->function->field($base, $field->short_name);
-			if (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
+			if ($place->type === 'shared') {
+				if ($field->initializer !== null || isset($values[$field->short_name])) Scalar_Lowering::unsupported($field);
+				$this->function->instructions[] = new lowered_empty_field($place);
+			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
 			elseif ($field->initializer !== null) {
 				if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);
 				$this->function->store($place, $this->value($field->initializer));

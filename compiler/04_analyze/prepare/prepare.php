@@ -1914,7 +1914,7 @@ final class Preparation
 			if (!($payload instanceof record_type_definition)) {
 				throw new diagnostic($syntax->source(), $syntax->target->byte_start(), 'Shared construction requires a record: ' . $syntax->target->name);
 			}
-			$this->construction($syntax, $payload->required, $initializing);
+			$this->construction($syntax, $destination instanceof unique_record_type_definition && $destination->payload === $payload ? $destination : $payload->required, $initializing);
 			return;
 		}
 		if ($syntax instanceof ast_nullsafe_member) {
@@ -1962,7 +1962,7 @@ final class Preparation
 				$syntax->settle_field($this->enum_projection($type, $guard->enum_property)->return_type_def());
 				return;
 			}
-			if ($type instanceof shared_record_type_definition) $type = $type->payload;
+			if ($type instanceof shared_record_type_definition || $type instanceof unique_record_type_definition) $type = $type->payload;
 			if ($type instanceof runtime_field_type) {
 				$field = $type->runtime_field($syntax->field);
 				if ($field === null || ($type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php)) throw $syntax->unknown_field($type);
@@ -2180,6 +2180,10 @@ final class Preparation
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Python identity requires two shared handles or a literal None on the right');
 				}
 				$syntax->settle_binary(type_bool::instance(), $left);
+				return;
+			}
+			if ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition) {
+				($left instanceof unique_record_type_definition ? $left : $right)->prepare_binary($syntax);
 				return;
 			}
 			if ($left instanceof shared_record_type_definition || $right instanceof shared_record_type_definition) {
@@ -3618,7 +3622,7 @@ final class Preparation
 		?symbol_entry $target = null): void
 	{
 		$shared = $site instanceof ast_new_expression || $site instanceof ast_call_expression || ($site instanceof ast_data_construction && $type instanceof shared_record_type_definition);
-		$payload = $type instanceof shared_record_type_definition && $shared ? $type->payload : $type;
+		$payload = $type instanceof record_handle_definition && $shared ? $type->payload : $type;
 		if ($payload instanceof record_type_definition && !($site instanceof ast_base_initialization)) $payload->require_complete_value($site, $shared);
 		$constructor = $payload instanceof record_type_definition ? $payload->constructor() : null;
 		if ($constructor === null && $site instanceof ast_data_construction) {

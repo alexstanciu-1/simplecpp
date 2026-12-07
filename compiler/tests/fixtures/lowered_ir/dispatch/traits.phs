@@ -1,0 +1,4 @@
+trait Surcharge {
+    private int $fee = 2;
+    public function total(): int { return parent::baseline() + $this->fee; }
+}

@@ -1,0 +1,59 @@
+"""Compile a multi-unit Category 7 case with each backend and compare exact results."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import argparse
+import os
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('case', choices=['methods', 'dispatch', 'callables'])
+# The isolated three-path callable fixture took 4.9 s even at -O0 on WSL.
+# Keep the LLVM execution and unwind check in default CTest. The full comparison is on demand.
+parser.add_argument('--llvm-only', action='store_true')
+parser.add_argument('--php', default='php')
+parser.add_argument('--clang', default='clang++-18')
+parser.add_argument('--optimize', action='store_true', help='Exercise optimizer-visible ownership fast paths at -O2')
+parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
+args = parser.parse_args()
+fixtures = root / 'compiler/tests/fixtures/lowered_ir'
+
+def check(mode, work, case):
+    source = fixtures / case
+    out = work / case / mode
+    subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, source, out], cwd=root,
+                   env={**os.environ, 'XDEBUG_MODE': 'off'}, check=True, stdout=subprocess.DEVNULL)
+    units = sorted(out.rglob('*.cpp'))
+    if mode == 'llvm':
+        units = sorted(out.glob('*.ll'))
+        for unit in units:
+            subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
+        units += [root / 'compiler/05_backend/emit_llvm/native' / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
+    exe = out / 'app'
+    subprocess.run([args.clang, '-O2' if args.optimize else '-O0', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
+                    *units, args.archive, '-o', exe], check=True)
+    cases = [([], (77, b'BCBC', b'')), (['fail'], (1, b'', b'negative charge\n')),
+                           (['base', 'fail'], (1, b'B', b'base failed\n')),
+                           (['empty', 'base', 'view'], (1, b'BC', b'ownership_empty_access\n'))]
+    if case == 'dispatch':
+        cases = [([], (0, b'5:15:16:R17:5S', b'')),
+                 (['empty'], (1, b'5:15:16', b'ownership_empty_access\n')),
+                 (['fail', 'audit'], (1, b'5:15:16:R17:5BW', b'weekend audit\n')),
+                 (['wrong', 'type', 'cast'], (1, b'5:15:16:R17:5', b'invalid_object_cast\n')),
+                 (['empty', 'source', 'type', 'cast'], (1, b'5:15:16:R17:5', b'invalid_object_cast\n')),
+                 (['empty', 'interface', 'before', 'argument', 'effects'], (1, b'5:15:16:R17:5', b'ownership_empty_access\n')),
+                 (['interface', 'view', 'with', 'wrong', 'concrete', 'type'], (1, b'5:15:16:R17:5', b'invalid_object_cast\n'))]
+    if case == 'callables':
+        cases = [([], (0, b'16:11:10:5:12:12:12:12:15:11:19DE', b'')),
+                 (['empty'], (1, b'16:11:10:5:12:12:12:12:15:11A', b'std::exception\n')),
+                 (['capture', 'failure'], (1, b'16:11:10:5:12:12:12:12:15:11:19D', b'rate failed\n'))]
+    for argv, expected in cases:
+        result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+        assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
+
+
+with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor(max_workers=3) as pool:
+    jobs = [pool.submit(check, mode, Path(work), args.case) for mode in (('llvm',) if args.llvm_only else ('current-cpp', 'cpp', 'llvm'))]
+    for job in jobs:
+        job.result()

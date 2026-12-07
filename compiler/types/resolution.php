@@ -107,7 +107,7 @@ final class Type_Resolution
 			}
 			return new generator_type_definition($function, $element, $key);
 		}
-		if (in_array($syntax->name, ['shared', 'weak'], true) && $syntax->first_child !== null) {
+		if (in_array($syntax->name, ['shared', 'weak', 'unique'], true) && $syntax->first_child !== null) {
 			if ($watcher === $function) $function->watch_signature($dependencies);
 			return self::handle($syntax, $symbols, $function->namespace, $watcher, $dependencies);
 		}
@@ -204,11 +204,16 @@ final class Type_Resolution
 		if ($child->next_sibling === null) {
 			$payload = self::named($child, $symbols, $namespace, $watcher, $dependencies);
 			if ($payload instanceof shared_record_type_definition && $payload->payload->declaration->kind !== record_kind::structure) {
+				if ($syntax->name === 'unique') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique owner requires a concrete struct payload');
 				if ($syntax->name === 'shared') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Classes already use shared storage');
 				if (!$payload->required) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Weak target requires a bare record type');
 				$payload = $payload->payload;
 			}
-			if ($payload instanceof record_type_definition) return $syntax->name === 'weak' ? $payload->weak : $payload->shared;
+			if ($payload instanceof record_type_definition) return match ($syntax->name) {
+				'weak' => $payload->weak,
+				'unique' => $payload->unique(),
+				default => $payload->shared,
+			};
 		}
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), ucfirst($syntax->name) . ' type requires one struct payload: ' . $syntax->spelling());
 	}
@@ -217,7 +222,7 @@ final class Type_Resolution
 	public static function named(ast_type_reference $syntax, scope $symbols, ?string $namespace, dependency_watcher $watcher,
 		?Dependency_Watches $dependencies, bool $allow_void = false): ?type_definition
 	{
-		if (in_array($syntax->name, ['shared', 'weak'], true) && $syntax->first_child !== null) {
+		if (in_array($syntax->name, ['shared', 'weak', 'unique'], true) && $syntax->first_child !== null) {
 			return self::handle($syntax, $symbols, $namespace, $watcher, $dependencies);
 		}
 		$optional = self::optional_type($syntax, $symbols, $namespace, $watcher, $dependencies);

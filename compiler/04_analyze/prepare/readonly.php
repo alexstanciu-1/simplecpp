@@ -11,7 +11,7 @@ final class Readonly_Access
 		$type = $site->receiver->member_type();
 		if ($type instanceof runtime_field_type) throw new diagnostic($site->source(), $site->byte_start(), 'Runtime properties are read-only');
 		if ($type instanceof type_segment_range) throw new diagnostic($site->source(), $site->byte_start(), 'Cannot modify a segment_range field');
-		if ($type instanceof shared_record_type_definition) $type = $type->payload;
+		if ($type instanceof shared_record_type_definition || $type instanceof unique_record_type_definition) $type = $type->payload;
 		return $type->field($site->field) ?? throw new \LogicException('Unresolved field');
 	}
 

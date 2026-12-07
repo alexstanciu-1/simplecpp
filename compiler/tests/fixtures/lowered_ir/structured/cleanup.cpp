@@ -6,22 +6,26 @@
 SCPP_REQUIRE_ENTRY_TARGET(31);
 namespace  {
 struct r_Outer {
-    ~r_Outer() noexcept {
+    ~r_Outer() noexcept { drop(); }
+    static void drop() noexcept {
         scpp::echo_bytes("O", 1);
     }
 };
 struct r_Inner {
-    ~r_Inner() noexcept {
+    ~r_Inner() noexcept { drop(); }
+    static void drop() noexcept {
         scpp::echo_bytes("I", 1);
     }
 };
 struct r_Last {
-    ~r_Last() noexcept {
+    ~r_Last() noexcept { drop(); }
+    static void drop() noexcept {
         scpp::echo_bytes("L", 1);
     }
 };
 struct r_Callee {
-    ~r_Callee() noexcept {
+    ~r_Callee() noexcept { drop(); }
+    static void drop() noexcept {
         scpp::echo_bytes("C", 1);
     }
 };

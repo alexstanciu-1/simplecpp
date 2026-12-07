@@ -198,7 +198,7 @@ final class Syntax_Inspection
 				'operand' => self::expression($expression->operand), 'span' => self::span($expression)];
 		}
 		if ($expression instanceof ast_ownership_expression) {
-			return ['kind' => $expression->lock ? 'lock' : 'weak', 'operand' => self::expression($expression->operand), 'span' => self::span($expression)];
+			return ['kind' => $expression->operation, 'operand' => self::expression($expression->operand), 'span' => self::span($expression)];
 		}
 		if (($expression instanceof ast_not_expression) || ($expression instanceof ast_isset_expression)) {
 			return ['kind' => $expression instanceof ast_isset_expression ? 'isset' : 'logical_not', 'operand' => self::expression($expression->operand),

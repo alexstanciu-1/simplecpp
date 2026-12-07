@@ -1,0 +1,80 @@
+symbol func:main
+@entry()
+  s0 = slot.cursor_frame
+  s1 = slot.shared
+  s2 = slot.i64
+  s3 = slot.i64
+  s4 = slot.i64
+  scope.enter
+  scope.enter
+  init.shared s1 = allocate r_Capture
+  live s1 drop shared at scope exit
+  open.cursor numbers s0 take s1
+  scope.leave ; drop [s1:shared]
+  live s0 drop cursor.numbers at scope exit
+  echo.bytes 41 ; unwind to caller [s0:cursor.numbers]
+  v0 = argument_count.i64() ; unwind to caller [s0:cursor.numbers]
+  if.eq v0, 1 {
+    scope.enter
+    return.proven_exit 0 ; drop [s0:cursor.numbers]
+    scope.leave
+  }
+next2:
+  v1 = call.i64 Q_cursor_next_numbers(&s0, &s2) ; unwind to caller [s0:cursor.numbers]
+  branch.ne v1, 0 -> item4, exhausted3
+item4:
+  scope.enter
+  v2 = load.i64 s2
+  echo.i64(v2) ; unwind to caller [s0:cursor.numbers]
+  jump exhausted3
+  scope.leave
+  jump next2
+exhausted3:
+  echo.bytes 42 ; unwind to caller [s0:cursor.numbers]
+  v3 = argument_count.i64() ; unwind to caller [s0:cursor.numbers]
+  if.eq v3, 2 {
+    scope.enter
+    return.proven_exit 0 ; drop [s0:cursor.numbers]
+    scope.leave
+  }
+next7:
+  v4 = call.i64 Q_cursor_next_numbers(&s0, &s3) ; unwind to caller [s0:cursor.numbers]
+  branch.ne v4, 0 -> item9, exhausted8
+item9:
+  scope.enter
+  v5 = load.i64 s3
+  echo.i64(v5) ; unwind to caller [s0:cursor.numbers]
+  scope.leave
+  jump next7
+exhausted8:
+  echo.bytes 58 ; unwind to caller [s0:cursor.numbers]
+next10:
+  v6 = call.i64 Q_cursor_next_numbers(&s0, &s4) ; unwind to caller [s0:cursor.numbers]
+  branch.ne v6, 0 -> item12, exhausted11
+item12:
+  scope.enter
+  echo.bytes 756e6578706563746564 ; unwind to caller [s0:cursor.numbers]
+  scope.leave
+  jump next10
+exhausted11:
+  return.proven_exit 0 ; drop [s0:cursor.numbers]
+  scope.leave ; drop [s0:cursor.numbers]
+  unreachable
+symbol class:Capture
+destructor r_Capture noexcept
+  echo.bytes 43
+symbol class:Local
+destructor r_Local noexcept
+  echo.bytes 4c
+symbol func:numbers
+generator numbers frame { resume, live, capture.shared }
+  resume 0
+    activate r_Local
+    echo.bytes 53
+    yield.i64 11 resume 1 close [r_Local, capture.shared]
+  resume 1
+    echo.bytes 52
+    yield.i64 22 resume 2 close [r_Local, capture.shared]
+  resume 2
+    echo.bytes 45
+    complete; close [r_Local, capture.shared]

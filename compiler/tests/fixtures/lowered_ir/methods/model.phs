@@ -1,0 +1,35 @@
+struct Charge {
+    public int $amount = 4;
+    public function __construct(int $initial = 4) {
+        if ($initial < 0) { throw new Exception("negative charge"); }
+        $this->amount = $initial;
+    }
+    public function add(int $delta): void { $this->amount = $this->amount + $delta; }
+    public function total(int $scale = 2): int { return $this->amount * $scale; }
+    public static function fee(): int { return 3; }
+}
+struct Room {
+    private int $number = 5;
+    public int $rate = 3;
+    public function __construct(int $rate = 3) { echo "B"; if ($rate === 0) { throw new Exception("base failed"); } $this->rate = $rate; }
+    public function room_number(): int { return $this->number; }
+}
+struct Suite extends Room {
+    private int $number = 7;
+    public int $base = 2;
+    public function __construct(int $rate = 6) { parent::__construct($rate); echo "C"; }
+    public function both_numbers(): int { return parent::room_number() + $this->number; }
+    public function suite_number(): int { return $this->number; }
+}
+struct Penthouse extends Suite { public int $floor = 8; }
+class Meter {
+    private int $reading = 3;
+    public function __construct(int $reading) { $this->reading = $reading; }
+    public function reading(): int { return $this->reading; }
+}
+class RoomMeter extends Meter {
+    public function verified(): int { return parent::reading(); }
+}
+function read_meter(Meter $meter): int { return $meter->reading(); }
+function inspect_meter(Meter $meter, int $token): int { return $token; }
+function mark_meter_argument(): int { echo "A"; return 1; }

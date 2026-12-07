@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Concrete allocations carry the identities they can be viewed through across units. */
+final readonly class lowered_object_access implements lowered_operation
+{
+	public function __construct(public scalar_place $owner, public string $target, public ?scalar_place $test_result)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return $this->test_result === null;
+	}
+}
+
+/** Obtain the callable in the concrete allocation's interface table. */
+final readonly class lowered_interface_lookup implements lowered_operation
+{
+	public function __construct(public scalar_place $owner, public scalar_signature $contract, public scalar_place $result)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Lower object access using the runtime identities published at allocation. */
+trait Lowered_Object_Views
+{
+	/** Register only identities needed by this body. */
+	private function runtime_identity(record_type_definition $type): string
+	{
+		$id = Lowered_Declarations::symbol($type->name);
+		$this->function->type_ids[$id] = true;
+		return $id;
+	}
+
+	/** Include the full base and interface closure once per concrete type in this body. */
+	private function allocated_type(record_type_definition $type): string
+	{
+		$id = $this->runtime_identity($type);
+		if (!isset($this->function->type_sets[$id])) {
+			$seen = [];
+			$pending = [$type];
+			while ($pending) {
+				$current = array_pop($pending);
+				$name = $this->runtime_identity($current);
+				if (isset($seen[$name])) continue;
+				$seen[$name] = true;
+				if (($parent = $current->base()) !== null) $pending[] = $parent;
+				foreach ($current->interfaces() as $interface) $pending[] = $interface;
+			}
+			$this->function->type_sets[$id] = array_keys($seen);
+			foreach ($type->interface_requirements() as $requirement) {
+				$implementation = $type;
+				while ($implementation !== null && ($method = $implementation->declaration->method($requirement->short_name)) === null) $implementation = $implementation->base();
+				if ($implementation === null || $method->is_abstract) Scalar_Lowering::unsupported($type->declaration);
+				$target = $this->signatures[spl_object_id($method)];
+				$contract = $this->signatures[spl_object_id($requirement)];
+				foreach ([$method, $requirement] as $decl) {
+					foreach ($decl->parameters as $p) if ($p->type_def() !== type_int64::instance() || $p->mode !== passing_mode::value) Scalar_Lowering::unsupported($p);
+				}
+				$this->declarations->layout($implementation, $this->function, true);
+				$this->function->signatures[$target->name] = $target;
+				$this->function->interface_ids[$contract->name] = true;
+				$this->function->implementations[$id][$contract->name] = $target;
+			}
+		}
+		return $id;
+	}
+
+	private function object_access(ast_object_access_expression $e, scalar_place $owner, ?scalar_place $result): void
+	{
+		$this->function->instructions[] = new lowered_object_access($owner, $this->runtime_identity($e->target_type()->payload), $result);
+	}
+}

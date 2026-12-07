@@ -2323,14 +2323,14 @@ final class Parser
 			$end = $this->cursor->take(token_kind::rparen, ')') + 1;
 			return new ast_object_access_expression($start, $end, $operand, $target, false);
 		}
-		if ($this->cursor->keyword('weak') || $this->cursor->keyword('lock')) {
+		if ($this->cursor->keyword('weak') || $this->cursor->keyword('lock') || $this->cursor->keyword('move')) {
 			$start = $this->cursor->position();
-			$lock = $this->cursor->keyword('lock');
-			$this->cursor->take_keyword($lock ? 'lock' : 'weak');
+			$operation = $this->cursor->tokens->text_at($start);
+			$this->cursor->take_keyword($operation);
 			$this->cursor->take(token_kind::lparen, '(');
 			$operand = $this->value();
 			$end = $this->cursor->take(token_kind::rparen, ')') + 1;
-			return new ast_ownership_expression($start, $end, $operand, $lock);
+			return new ast_ownership_expression($start, $end, $operand, $operation);
 		}
 		if (!$this->cursor->at_end() && ($this->cursor->tokens->text_at($this->cursor->position()) === 'isset')) {
 			$start = $this->cursor->position();

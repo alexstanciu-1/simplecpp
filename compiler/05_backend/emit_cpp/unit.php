@@ -5,11 +5,12 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/function.php';
 require_once __DIR__ . '/packs.php';
+require_once __DIR__ . '/generators.php';
 
 /** Render the scalar instruction stream as a standalone C++ unit against the existing runtime. */
 final class Scalar_Cpp
 {
-	use Scalar_Cpp_Function, Scalar_Cpp_Packs;
+	use Scalar_Cpp_Function, Scalar_Cpp_Packs, Cpp_Generators;
 
 	/** PROPERTIES */
 	/** @var array<string,string> */
@@ -19,11 +20,25 @@ final class Scalar_Cpp
 	private string $definitions = '';
 	/** @var array<string,lowered_layout> */
 	private array $layouts = [];
+	/** @var array<string,bool> */
+	private array $type_ids = [];
+	/** @var array<string,list<string>> */
+	private array $type_sets = [];
+	/** @var array<string,bool> */
+	private array $interface_ids = [];
+	/** @var array<string,array<string,scalar_signature>> */
+	private array $implementations = [];
+	/** @var array<string,lowered_layout> */
+	private array $owned_layouts = [];
 	/** @var array<string,scalar_place> */
 	private array $imports = [];
 	/** @var array<string,lowered_global> */
 	private array $storage = [];
 	private string $cleanup_types = '';
+	private bool $uses_tasks = false;
+	private bool $uses_owners = false;
+	private bool $uses_callable_check = false;
+	private bool $uses_byte_conversion = false;
 	private bool $uses_repeat = false;
 	private bool $uses_output = false;
 	private bool $throws = false;
@@ -37,11 +52,13 @@ final class Scalar_Cpp
 	}
 
 	/** METHODS */
+	/** Emit the nonthrowing destructor used by this unit. */
 	public function destructor(lowered_destructor $drop): void
 	{
 		if (isset($this->defined_drops[$drop->record])) return;
 		$this->defined_drops[$drop->record] = true;
-		$this->cleanup_types .= "struct $drop->record {\n    ~$drop->record() noexcept {\n";
+		$guard = $drop->has_fields ? 'cleanup_' . $drop->record : $drop->record;
+		$this->cleanup_types .= "struct $guard {\n    ~$guard() noexcept { drop(); }\n    static void drop() noexcept {\n";
 		foreach ($drop->outputs as $bytes) $this->cleanup_types .= '        scpp::echo_bytes(' . self::literal($bytes) . ', ' . strlen($bytes) . ");\n";
 		$this->cleanup_types .= "    }\n};\n";
 	}
@@ -54,11 +71,24 @@ final class Scalar_Cpp
 	/** Render one definition and record its direct dependencies. */
 	public function function(scalar_function $fn): void
 	{
+		foreach ($fn->closures as $closure) $this->function($closure);
+		$this->uses_tasks = $this->uses_tasks || $fn->signature->async;
 		foreach ($fn->destructors as $drop) $this->destructor($drop);
 		if (in_array('pack', $fn->signature->inputs, true)) $this->uses_pack = true;
 		if ($fn->signature->name === '@entry') $this->has_entry = true;
-		foreach ($fn->signatures as $name => $callee) $this->declarations[$name] = self::signature($callee) . ";\n";
+		if ($fn->signature->owner_payloads || $fn->signature->owner_result_payload !== null) $this->uses_owners = true;
+		if ($fn->signature->output === 'string' || in_array('string', $fn->signature->parameter_types, true)) $this->uses_repeat = true;
+		foreach ($fn->signatures as $name => $callee) {
+			if ($callee->owner_payloads || $callee->owner_result_payload !== null) $this->uses_owners = true;
+			if ($callee->output === 'string' || in_array('string', $callee->parameter_types, true)) $this->uses_repeat = true;
+			$this->declarations[$name] = self::signature($callee) . ";\n";
+		}
 		$this->layouts += $fn->layouts;
+		$this->type_ids += $fn->type_ids;
+		$this->type_sets += $fn->type_sets;
+		$this->interface_ids += $fn->interface_ids;
+		$this->implementations += $fn->implementations;
+		$this->owned_layouts += $fn->owned_layouts;
 		$this->imports += $fn->globals;
 		$this->definitions .= $this->definition($fn);
 	}
@@ -67,13 +97,43 @@ final class Scalar_Cpp
 	private function declarations(): string
 	{
 		$text = '';
+		foreach ($this->type_ids as $id => $_) $text .= "inline constexpr char type_$id = 0;\n";
+		foreach ($this->type_sets as $id => $ids) {
+			$text .= "inline constexpr const char* members_$id" . '[] = {' . implode(', ', array_map(static fn($v) => "&type_$v", $ids)) . ", nullptr};\n";
+		}
 		foreach ($this->layouts as $layout) {
 			$text .= "struct $layout->name {\n";
-			foreach ($layout->fields as $field => $type) $text .= '    ' . ($type === 'i64' ? 'int64_t' : $type) . " f_$field;\n";
+			foreach ($layout->fields as $field => $type) {
+				if ($type === 'method') {
+					$slot = $layout->slots[$field];
+					$text .= '    ' . ($slot->void ? 'void' : 'int64_t') . ' (*' . self::field_name($field) . ')(' . self::method_parameters($slot, false) . "void*);\n";
+				} else $text .= '    ' . self::result_type($type) . ' ' . self::field_name($field) . ";\n";
+			}
 			$text .= "};\n";
+		}
+		foreach ($this->owned_layouts as $layout) {
+			$text .= "inline void destroy_$layout->name([[maybe_unused]] void* raw) noexcept {\n";
+			if (isset($this->defined_drops[$layout->name])) $text .= "    cleanup_{$layout->name}::drop();\n";
+			foreach (array_reverse($layout->fields, true) as $field => $type) {
+				if ($type === 'shared') $text .= "    scpp_ir::drop_shared(static_cast<$layout->name*>(raw)->f_$field);\n";
+			}
+			$text .= "}\n";
 		}
 		foreach (array_diff_key($this->imports, $this->storage) as $place) $text .= "extern int64_t $place->name;\n";
 		foreach ($this->storage as $global) $text .= "int64_t $global->name = " . self::operand($global->initial) . ";\n";
+		return $text;
+	}
+
+	/** Emit each concrete table after its target functions have been declared. */
+	private function interface_tables(): string
+	{
+		$text = '';
+		foreach ($this->interface_ids as $name => $_) $text .= "inline constexpr char slot_$name = 0;\n";
+		foreach ($this->implementations as $id => $methods) {
+			$text .= "inline const scpp_ir::method_entry methods_$id" . "[] = {\n";
+			foreach ($methods as $name => $target) $text .= "    {&slot_$name, reinterpret_cast<scpp_ir::erased_method>(" . self::method_thunk($target) . ")},\n";
+			$text .= "    {nullptr, nullptr}\n};\n";
+		}
 		return $text;
 	}
 
@@ -82,13 +142,20 @@ final class Scalar_Cpp
 	{
 		$scope = $this->cross_unit ? 'scpp_scalar' : '';
 		$entry = $this->cross_unit ? 'scpp_scalar::entry' : 'entry';
-		return "#include <scpp/entry.hpp>\n" . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
+		return ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
+			. ($this->uses_byte_conversion ? "#include <scpp/conversions.hpp>\n" : '')
 			. ($this->uses_repeat ? "#include <scpp/string.hpp>\n" : '') . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
-			. "SCPP_REQUIRE_ENTRY_TARGET(31);\nnamespace $scope {\n" . $this->cleanup_types . $this->declarations() . implode('', $this->declarations) . $this->definitions
+			. "SCPP_REQUIRE_ENTRY_TARGET(31);\nnamespace $scope {\n" . ($this->uses_cursors ? "struct cursor_frame { int64_t resume, live; scpp_ir::control* capture; };\n" : '') . $this->cleanup_types . $this->declarations() . implode('', $this->declarations) . $this->interface_tables() . $this->definitions
 			. "}\n" . ($this->has_entry ? "int main(int argc, char** argv) { return scpp::run_entry_with_exceptions($entry, argc, argv); }\n" : '');
 	}
 
 	/** STATIC METHODS */
+	private static function field_name(string $field): string
+	{
+		if (str_starts_with($field, '@method_')) return substr($field, 1);
+		return $field === lowered_layout::BASE ? 'base' : 'f_' . $field;
+	}
+
 	/** Encode arbitrary prepared bytes as fixed-width octal escapes. */
 	private static function literal(string $bytes): string
 	{

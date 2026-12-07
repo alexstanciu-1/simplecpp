@@ -4,6 +4,12 @@ Doc Status: normative
 Scope: native runtime/API generation for registered concrete records. No source
 language admission or compiler adaptation is implemented by this slice.
 
+## Application struct ownership
+
+The source compiler also supports `unique<T>` for an exact concrete application struct. A typed unique local, value parameter or result selects unique construction for `new T()` in that destination. Inferred construction retains its existing shared semantics. A fresh unique result can initialize another unique destination. Transferring a named owner by value, including returning it, requires `move($owner)`. Moving empties the source slot. Reference parameters borrow the slot; a readonly reference cannot be moved from. Field access on an empty owner raises `ownership_empty_access`.
+
+Replacing an owner releases the previous payload exactly once. An argument consumed before a later argument throws is cleaned up before unwinding the caller's enclosing scope. Inheritance conversions belong to Category 7. A unique owner stored as an instance field requires a future move-only aggregate contract.
+
 ## Owners and publication
 
 `runtime/metadata/runtime.json` defines the supported ownership policy.

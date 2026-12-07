@@ -29,7 +29,7 @@ final class structured_function_symbol
 {
 	public scalar_function $body;
 
-	public function __construct(public readonly scalar_signature $contract)
+	public function __construct(public readonly scalar_signature $contract, public readonly bool $abstract = false)
 	{
 	}
 }

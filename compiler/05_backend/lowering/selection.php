@@ -37,6 +37,20 @@ trait Lowered_Selection
 		}
 		$this->scoped(function () use ($e, $yes, $no) {
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
+				if ((($e->left->type_def() instanceof shared_record_type_definition || $e->left->type_def() instanceof unique_record_type_definition) && $e->right->type_def() === type_null::instance())
+					|| (($e->right->type_def() instanceof shared_record_type_definition || $e->right->type_def() instanceof unique_record_type_definition) && $e->left->type_def() === type_null::instance())) {
+					$owner = $e->left->type_def() === type_null::instance() ? $e->right : $e->left;
+					$present = $this->function->define(scalar_opcode::owner_present, [$this->reference($owner)]);
+					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
+					return;
+				}
+				if ($e->left->type_def() === type_string::instance() && $e->right->type_def() === type_string::instance()) {
+					$left = $this->function->place('string');
+					$this->initialize_string($left, $e->left);
+					$cmp = $this->function->define(scalar_opcode::string_compare, [$left, $this->string_operand($e->right)]);
+					$this->function->instructions[] = new lowered_branch($predicate, $cmp, 0, $yes, $no);
+					return;
+				}
 				if (!Lowered_Declarations::integer($e->left->type_def()) || $e->left->type_def() !== $e->right->type_def()) Scalar_Lowering::unsupported($e);
 				$branch = new lowered_branch($predicate, $this->value($e->left), $this->value($e->right), $yes, $no);
 			} else $branch = new lowered_branch('ne', $this->value($e), 0, $yes, $no);

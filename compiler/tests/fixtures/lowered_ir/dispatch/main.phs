@@ -1,0 +1,33 @@
+$base = new Rate();
+$holiday = new HolidayRate();
+echo quoted($base), ":", quoted($holiday), ":", $holiday->price();
+$current = new CurrentRate();
+if (cli_argc() === 2) { return $current->selected->price(replace_rate($current)); }
+$current->selected = new HolidayRate();
+echo ":", $current->selected->price(replace_rate($current)), ":", quoted($current->selected);
+if (cli_argc() === 3) { audit_rate($base); audit_rate($holiday); }
+$rule = new LocalDiscount();
+if (discount($rule) !== 17 || regional_discount($rule) !== 15 || $rule->apply() !== 13) { return 81; }
+$small = new SmallService();
+$large = new LargeService();
+if ($small->total() !== 7 || $large->total() !== 12) { return 82; }
+$none ?Rate = null;
+if (weekend($base) !== 0 || weekend($holiday) !== 1 || weekend($none) !== 0) { return 83; }
+if (cli_argc() === 4) { $bad = downcast($base); }
+if (cli_argc() === 5) { $bad = downcast($none); }
+$view = downcast($holiday);
+$view->premium = 20;
+if ($holiday->premium !== 20) { return 84; }
+$county = new CountyTax();
+$flat = new FlatTax();
+if (tax_for($county) !== 21 || tax_for($flat) !== 5) { return 85; }
+$city = city_tax($county);
+if ($city->tax() !== 7) { return 86; }
+if (regional_tax($county) !== 29 || $county->visits !== 8) { return 87; }
+if (visit_tax(pick_tax($county)) !== 15 || visit_tax(pick_tax($flat)) !== 6) { return 88; }
+$selection = new TaxSelection();
+if (cli_argc() === 6) { return $selection->active->tax(change_tax($selection)); }
+if (cli_argc() === 7) { $wrong = city_tax($flat); }
+$selection->active = new CountyTax();
+if ($selection->active->tax(change_tax($selection)) !== 14 || tax_for($selection->active) !== 5) { return 89; }
+return 0;

@@ -1,0 +1,8 @@
+interface Billable { public function cost(int $n): int; }
+class Tariff implements Billable {
+    public int $factor = 2;
+    public override function cost(int $n): int { return $this->factor * $n; }
+}
+function fee_rule(int $fee): function<int(int)> {
+    return function(int $n) use ($fee): int { return $n + $fee; };
+}

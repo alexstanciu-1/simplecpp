@@ -8,7 +8,7 @@ import subprocess
 import time
 
 
-def measure(project, work, modes, emit, clang, archive, root, helpers):
+def measure(project, work, modes, emit, clang, archive, root, helpers, expected_exits=(90, 63, 3)):
     library = '-stdlib=' + os.environ.get('SCPP_BENCH_STDLIB', 'libc++')
     common = [clang, '-O2', '-g0', '-std=c++23', library, '-I', root / 'runtime/generated/public']
 
@@ -35,11 +35,11 @@ def measure(project, work, modes, emit, clang, archive, root, helpers):
         total_ms = (time.perf_counter_ns() - start) / 1e6
 
         def execute():
-            for n, expected in enumerate((90, 63, 3)):
+            for n, expected in enumerate(expected_exits):
                 r = subprocess.run([exe, *['arg'] * n], capture_output=True)
                 assert (r.returncode, r.stdout, r.stderr) == (expected, b'', b''), (mode, r)
 
-        execution_ms = statistics.median(timed(execute) for _ in range(9)) / 3
+        execution_ms = statistics.median(timed(execute) for _ in range(9)) / len(expected_exits)
         bc = [out / f'{i}.bc' for i in range(len(cpp))]
         frontend = timed(lambda: parallel([common + ['-emit-llvm', '-Xclang', '-disable-llvm-passes', '-c', p, '-o', b]
                                            for p, b in zip(cpp, bc)]))
