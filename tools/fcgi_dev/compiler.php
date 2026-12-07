@@ -29,9 +29,9 @@ while (($line = fgets(STDIN)) !== false) {
 			}
 		}
 		$project->run();
-		$result = Native_Build::run($bundle, $work . '/native', $config);
-		if ($result['exit_code'] !== 0) throw new RuntimeException($result['stdout'] . $result['stderr']);
-		$id = hash_file('sha256', $result['executable']);
+		$result = Native_Build::report($bundle, $work . '/native', $config);
+		if ($result->process->exit_code !== 0) throw new RuntimeException($result->process->stdout . $result->process->stderr);
+		$id = hash_file('sha256', $result->executable);
 		if ($id === false) throw new RuntimeException('Cannot identify linked executable');
 		$response = ['ready' => $id];
 	}

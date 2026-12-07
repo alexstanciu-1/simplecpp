@@ -1,0 +1,235 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Validated toolchain options. Relative cache and flag paths are interpreted in the native build directory. */
+final readonly class native_toolchain_configuration
+{
+	public string $cxx;
+	/** @var string[] */
+	public array $flags /** list<string> */;
+	/** @var string[] */
+	public array $link_flags /** list<string> */;
+	public ?string $cache;
+	public string $ninja;
+	public string $python;
+	public int $jobs /** uint32 */;
+
+	/**
+	 * @param string[] $flags
+	 * @param string[] $link_flags
+	 */
+	public function __construct(string $cxx,
+		array $flags /** list<string> */,
+		array $link_flags /** list<string> */,
+		?string $cache,
+		string $ninja,
+		string $python,
+		int $jobs /** uint32 */)
+	{
+		$this->cxx = $cxx;
+		$this->flags = $flags;
+		$this->link_flags = $link_flags;
+		$this->cache = $cache;
+		$this->ninja = $ninja;
+		$this->python = $python;
+		$this->jobs = $jobs;
+	}
+}
+
+/** Exit status and captured streams from a completed Ninja invocation. */
+final readonly class native_process_result
+{
+	public int $exit_code /** int32 */;
+	public string $stdout;
+	public string $stderr;
+
+	public function __construct(int $exit_code /** int32 */,
+		string $stdout,
+		string $stderr)
+	{
+		$this->exit_code = $exit_code;
+		$this->stdout = $stdout;
+		$this->stderr = $stderr;
+	}
+}
+
+/** Graph publication or completed native build with qualification timings. */
+final readonly class native_build_report
+{
+	/** PROPERTIES */
+	public ?string $graph;
+	public ?native_process_result $process;
+	public ?string $qualification;
+	public ?string $qualification_key;
+	public float $qualification_ms;
+	public float $native_ms;
+	public ?string $executable;
+
+	/** CONSTRUCTOR */
+	/** Retain the graph path or the completed process and its qualification measurements. */
+	private function __construct(?string $graph,
+		?native_process_result $process = null,
+		?string $qualification = null,
+		?string $qualification_key = null,
+		float $qualification_ms = 0.0,
+		float $native_ms = 0.0,
+		?string $executable = null)
+	{
+		$this->graph = $graph;
+		$this->process = $process;
+		$this->qualification = $qualification;
+		$this->qualification_key = $qualification_key;
+		$this->qualification_ms = $qualification_ms;
+		$this->native_ms = $native_ms;
+		$this->executable = $executable;
+	}
+
+	/** METHODS */
+	/** Preserve the host API and CLI field order. @return mixed[] */
+	public function fields(): array /** array<string,mixed> */
+	{
+		if ($this->graph !== null) return ['graph' => $this->graph];
+		$row = ['exit_code' => $this->process->exit_code, 'stdout' => $this->process->stdout, 'stderr' => $this->process->stderr,
+			'qualification' => $this->qualification, 'qualification_key' => $this->qualification_key,
+			'qualification_ms' => $this->qualification_ms, 'native_ms' => $this->native_ms];
+		if ($this->executable !== null) $row['executable'] = $this->executable;
+		return $row;
+	}
+
+	/** STATIC METHODS */
+	public static function graph(string $path): self
+	{
+		return new self($path);
+	}
+
+	public static function completed(native_process_result $process, ?string $qualification_key, float $qualification_ms,
+		float $native_ms, string $executable): self
+	{
+		return new self(null, $process, $qualification_key === null ? 'probe-gate' : 'in-process-cache', $qualification_key,
+			$qualification_ms, $native_ms, $process->exit_code === 0 ? $executable : null);
+	}
+}
+
+/** Project publication result. A rebuild carries a change map even when empty. */
+final readonly class project_build_report
+{
+	/** PROPERTIES */
+	public string $manifest;
+	public int $sources /** uint32 */;
+	public int $translation_units /** uint32 */;
+	public bool $rebuilt;
+	/** @var string[]|null */
+	public ?array $changes /** array<string,string>|null */;
+	public ?native_build_report $native;
+
+	/** CONSTRUCTOR */
+	/**
+	 * @param string[]|null $changes
+	 */
+	public function __construct(string $manifest,
+		int $sources /** uint32 */,
+		int $translation_units /** uint32 */,
+		bool $rebuilt,
+		?array $changes /** array<string,string>|null */ = null,
+		?native_build_report $native = null)
+	{
+		$this->manifest = $manifest;
+		$this->sources = $sources;
+		$this->translation_units = $translation_units;
+		$this->rebuilt = $rebuilt;
+		$this->changes = $changes;
+		$this->native = $native;
+	}
+
+	/** METHODS */
+	/** @return mixed[] */
+	public function fields(): array /** array<string,mixed> */
+	{
+		$row = ['manifest' => $this->manifest, 'sources' => $this->sources, 'translation_units' => $this->translation_units,
+			'rebuilt' => $this->rebuilt];
+		if ($this->changes !== null) $row['changes'] = $this->changes;
+		if ($this->native !== null) $row['native'] = $this->native->fields();
+		return $row;
+	}
+
+	public function with_native(native_build_report $native): self
+	{
+		return clone($this, ['native' => $native]);
+	}
+}
+
+/** Source outcomes in a successfully published frontend generation. */
+final class frontend_change_counts
+{
+	public int $added /** uint32 */;
+	public int $changed /** uint32 */;
+	public int $removed /** uint32 */;
+	public int $reused /** uint32 */;
+
+	public function __construct(int $added /** uint32 */,
+		int $changed /** uint32 */,
+		int $removed /** uint32 */,
+		int $reused /** uint32 */)
+	{
+		$this->added = $added;
+		$this->changed = $changed;
+		$this->removed = $removed;
+		$this->reused = $reused;
+	}
+}
+
+/** Status reply for an absent or live service, optionally carrying one frontend publication. */
+final readonly class frontend_service_status
+{
+	/** PROPERTIES */
+	public bool $running;
+	public ?int $pid /** int32 */;
+	public ?string $application;
+	public ?int $idle_seconds /** uint32 */;
+	public ?int $generation /** uint32 */;
+	public ?string $mode;
+	public ?float $frontend_ms;
+	public ?int $sources /** uint32 */;
+	public ?int $symbols /** uint32 */;
+	public ?frontend_change_counts $counts;
+
+	/** CONSTRUCTOR */
+	/** Keep daemon identity and update statistics only when the corresponding operation supplied them. */
+	public function __construct(bool $running,
+		?int $pid /** int32 */ = null,
+		?string $application = null,
+		?int $idle_seconds /** uint32 */ = null,
+		?int $generation /** uint32 */ = null,
+		?string $mode = null,
+		?float $frontend_ms = null,
+		?int $sources /** uint32 */ = null,
+		?int $symbols /** uint32 */ = null,
+		?frontend_change_counts $counts = null)
+	{
+		$this->running = $running;
+		$this->pid = $pid;
+		$this->application = $application;
+		$this->idle_seconds = $idle_seconds;
+		$this->generation = $generation;
+		$this->mode = $mode;
+		$this->frontend_ms = $frontend_ms;
+		$this->sources = $sources;
+		$this->symbols = $symbols;
+		$this->counts = $counts;
+	}
+
+	/** METHODS */
+	/** Omit fields which do not apply to this command. @return mixed[] */
+	public function fields(): array /** array<string,mixed> */
+	{
+		$row = ['running' => $this->running];
+		if ($this->pid === null) return $row;
+		$row += ['pid' => $this->pid, 'application' => $this->application, 'idle_seconds' => $this->idle_seconds,
+			'generation' => $this->generation];
+		if ($this->counts !== null) $row += ['mode' => $this->mode, 'frontend_ms' => $this->frontend_ms,
+			'sources' => $this->sources, 'symbols' => $this->symbols, 'counts' => $this->counts];
+		return $row;
+	}
+}

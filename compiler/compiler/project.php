@@ -63,6 +63,13 @@ final class Project_Compiler
 	 */
 	public function run_loaded(compilation_session $session, string $facts, string $directory, bool $force, array $optimize_functions /** list<string> */): array /** array<string,mixed> */
 	{
+		return $this->project_report($session, $facts, $directory, $force, $optimize_functions)->fields();
+	}
+
+	/** @param string[] $optimize_functions */
+	public function project_report(compilation_session $session, string $facts, string $directory, bool $force,
+		array $optimize_functions /** list<string> */): project_build_report
+	{
 		$stamps = Project_Changes::capture($session, $facts, $directory, $optimize_functions);
 		$decision = Cpp_Bundle::with_reader($directory,
 			static function (bool $present) use ($directory, $force, $stamps): project_reuse_decision {
@@ -90,12 +97,10 @@ final class Project_Compiler
 				}
 				Cpp_Bundle::confirm_inputs($directory, $previous, $decision->state->with_digests($retired));
 			}
-			return ['manifest' => $directory . '/manifest.json',
-				'sources' => count($cached->sources), 'translation_units' => count($cached->translation_units),
-				'rebuilt' => false];
+			return new project_build_report($directory . '/manifest.json', count($cached->sources), count($cached->translation_units), false);
 		}
 		if (!$force) $session->entry->expressions?->restore_sites($previous->manifest['build']['provider_sites'] ?? []);
-		return $this->compile($session, $facts, $directory, $stamps, $changes, $previous, $optimize_functions);
+		return $this->compile_report($session, $facts, $directory, $stamps, $changes, $previous, $optimize_functions);
 	}
 
 	/**
@@ -114,6 +119,17 @@ final class Project_Compiler
 	public function compile(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state = null,
 		array $changes /** array<string,string> */ = [],
 		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $optimize_functions = []): array /** array<string,mixed> */
+	{
+		return $this->compile_report($session, $facts, $directory, $state, $changes, $previous, $optimize_functions)->fields();
+	}
+
+	/** @param string[] $changes
+	 * @param mixed[]|cpp_bundle_snapshot|null $previous
+	 * @param string[] $optimize_functions
+	 */
+	private function compile_report(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state,
+		array $changes /** array<string,string> */, array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */,
+		array $optimize_functions /** list<string> */): project_build_report
 	{
 		$target = Native_Target::load($facts);
 		$read_started = time();
@@ -148,8 +164,6 @@ final class Project_Compiler
 			$state = $state->with_digests($digests);
 		}
 		Cpp_Bundle::write($directory, $output, $inputs, $state, $previous, $session->entry->expressions?->saved_sites() ?? []);
-		return ['manifest' => $directory . '/manifest.json',
-			'sources' => count($program->files), 'translation_units' => count($output->translation_units()), 'rebuilt' => true,
-			'changes' => $changes];
+		return new project_build_report($directory . '/manifest.json', count($program->files), count($output->translation_units()), true, $changes);
 	}
 }

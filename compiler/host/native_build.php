@@ -60,11 +60,17 @@ final class Native_Build
 	 */
 	public static function run(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): array /** array<string,mixed> */
 	{
+		return self::report($bundle, $directory, $config, $publish_only)->fields();
+	}
+
+	/** @param mixed[] $config Host configuration at the public API boundary. */
+	public static function report(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): native_build_report
+	{
 		$bundle = realpath($bundle);
 		if ($bundle === false) {
 			throw new \RuntimeException('Missing generated bundle');
 		}
-		return Cpp_Bundle::with_reader($bundle, static function (bool $present) use ($bundle, $directory, $config, $publish_only): array {
+		return Cpp_Bundle::with_reader($bundle, static function (bool $present) use ($bundle, $directory, $config, $publish_only): native_build_report {
 			if (!$present) throw new \RuntimeException('Missing generated bundle');
 			return self::run_with_bundle($bundle, $directory, $config, $publish_only);
 		});
@@ -73,10 +79,9 @@ final class Native_Build
 	/**
 	 * The reader reservation spans manifest interpretation and all Ninja reads.
 	 * @param array<string,mixed> $config
-	 * @return array<string,mixed>
 	 */
 	private static function run_with_bundle(string $bundle, string $directory,
-		array $config /** array<string,mixed> */, bool $publish_only): array /** array<string,mixed> */
+		array $config /** array<string,mixed> */, bool $publish_only): native_build_report
 	{
 		$manifest = Cpp_Bundle::read($bundle);
 		if (($manifest['translation_units'] ?? []) === []) {
@@ -90,20 +95,8 @@ final class Native_Build
 				throw new \RuntimeException('Missing absolute native input: ' . $path);
 			}
 		}
-		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs']) !== []) {
-			throw new \RuntimeException('Unknown native toolchain configuration field');
-		}
-		$flags = self::strings($config['flags'] ?? null, 'flags');
-		$link_flags = self::strings($config['link_flags'] ?? [], 'link_flags');
-		foreach ($flags as $flag) {
-			if (($flag === '-include-pch') || str_starts_with($flag, '-include-pch=') || ($flag === '-fpch-preprocess')) {
-				throw new \RuntimeException('Remove explicit PCH flags when using compiler-managed private headers');
-			}
-		}
-		$jobs = $config['jobs'] ?? 4;
-		if (!is_int($jobs) || ($jobs < 1) || ($jobs > 1024)) {
-			throw new \RuntimeException('Native jobs must be in 1..1024');
-		}
+		$toolchain = self::toolchain($config);
+		$flags = $toolchain->flags;
 		if (!is_dir($directory) && !@mkdir($directory, 0777, true)) {
 			throw new \RuntimeException('Cannot create native build directory');
 		}
@@ -136,31 +129,50 @@ final class Native_Build
 					}
 				}
 			}
-			return self::build($units, $libraries, $flags, $link_flags, $config, $directory, $jobs, $publish_only, $preambles);
+			return self::build($units, $libraries, $flags, $toolchain, $directory, $publish_only, $preambles);
 		}
 		finally {
 			chdir($previous);
 		}
 	}
 
-	/**
-	 * Resolve and use the same command context for cache lookup, probe and compilation. Publish only protected graphs.
+	/** @param mixed[] $config */
+	private static function toolchain(array $config /** array<string,mixed> */): native_toolchain_configuration
+	{
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs']) !== []) {
+			throw new \RuntimeException('Unknown native toolchain configuration field');
+		}
+		$flags = self::strings($config['flags'] ?? null, 'flags');
+		$link_flags = self::strings($config['link_flags'] ?? [], 'link_flags');
+		foreach ($flags as $flag) {
+			if (($flag === '-include-pch') || str_starts_with($flag, '-include-pch=') || ($flag === '-fpch-preprocess')) {
+				throw new \RuntimeException('Remove explicit PCH flags when using compiler-managed private headers');
+			}
+		}
+		$jobs = $config['jobs'] ?? 4;
+		if (!is_int($jobs) || ($jobs < 1) || ($jobs > 1024)) {
+			throw new \RuntimeException('Native jobs must be in 1..1024');
+		}
+		return new native_toolchain_configuration(self::string($config['cxx'] ?? null, 'cxx'), $flags, $link_flags,
+			isset($config['cache']) ? self::string($config['cache'], 'cache') : null, self::string($config['ninja'] ?? 'ninja', 'ninja'),
+			self::string($config['python'] ?? 'python3', 'python'), $jobs);
+	}
+
+	/** Build the graph using the same options for qualification and Ninja.
 	 * @param string[] $preambles
 	 * @param string[] $units
 	 * @param string[] $libraries
 	 * @param string[] $flags
-	 * @param string[] $link_flags
-	 * @param mixed[] $config
-	 * @return mixed[]
 	 */
 	private static function build(array $units /** list<string> */, array $libraries /** list<string> */,
-		array $flags /** list<string> */, array $link_flags /** list<string> */, array $config /** array<string,mixed> */,
-		string $directory, int $jobs /** uint32 */, bool $publish_only, array $preambles /** array<string,string> */): array /** array<string,mixed> */
+		array $flags /** list<string> */, native_toolchain_configuration $config,
+		string $directory, bool $publish_only, array $preambles /** array<string,string> */): native_build_report
 	{
-		$cxx = self::executable(self::string($config['cxx'] ?? null, 'cxx'));
-		$ninja = self::executable(self::string($config['ninja'] ?? 'ninja', 'ninja'));
-		$python = self::string($config['python'] ?? 'python3', 'python');
-		$cache = self::string($config['cache'] ?? $directory . '/qualification', 'cache');
+		$cxx = self::executable($config->cxx);
+		$ninja = self::executable($config->ninja);
+		$python = $config->python;
+		$link_flags = $config->link_flags;
+		$cache = $config->cache ?? $directory . '/qualification';
 		if (!str_starts_with($cache, '/')) {
 			$cache = $directory . '/' . $cache;
 		}
@@ -226,7 +238,7 @@ final class Native_Build
 		{
 			Cpp_Publication::write($directory . '/build.ninja', $graph);
 			if ($publish_only) {
-				return ['graph' => $directory . '/build.ninja'];
+				return native_build_report::graph($directory . '/build.ninja');
 			}
 			$start = hrtime(true);
 			$key = Qualification_Cache::lookup($cxx, $flags, $link_flags, $cache);
@@ -243,13 +255,8 @@ final class Native_Build
 				$invocation = $temporary;
 			}
 			$start = hrtime(true);
-			$result = self::execute([$ninja, '-j', (string) $jobs, '-f', $invocation], $directory);
-			$result += ['qualification' => $key === null ? 'probe-gate' : 'in-process-cache',
-				'qualification_key' => $key, 'qualification_ms' => $lookup_ms, 'native_ms' => (hrtime(true) - $start) / 1e6];
-			if ($result['exit_code'] === 0) {
-				$result['executable'] = $directory . '/program';
-			}
-			return $result;
+			$result = self::execute([$ninja, '-j', (string) $config->jobs, '-f', $invocation], $directory);
+			return native_build_report::completed($result, $key, $lookup_ms, (hrtime(true) - $start) / 1e6, $directory . '/program');
 		}
 		finally {
 			if (is_string($temporary) && is_file($temporary)) {
@@ -259,8 +266,8 @@ final class Native_Build
 		}
 	}
 
-	/** Files capture both streams without pipe deadlocks; the only warm invocation is Ninja. @param string[] $command @return mixed[] */
-	private static function execute(array $command /** list<string> */, string $directory): array /** array<string,mixed> */
+	/** Files capture both streams without pipe deadlocks; the only warm invocation is Ninja. @param string[] $command */
+	private static function execute(array $command /** list<string> */, string $directory): native_process_result
 	{
 		$out = tmpfile();
 		$err = tmpfile();
@@ -276,7 +283,10 @@ final class Native_Build
 			$status = proc_close($process);
 			rewind($out);
 			rewind($err);
-			return ['exit_code' => $status, 'stdout' => stream_get_contents($out), 'stderr' => stream_get_contents($err)];
+			$stdout = stream_get_contents($out);
+			$stderr = stream_get_contents($err);
+			if ($stdout === false || $stderr === false) throw new \RuntimeException('Cannot read native build output');
+			return new native_process_result($status, $stdout, $stderr);
 		}
 		finally {
 			fclose($out);

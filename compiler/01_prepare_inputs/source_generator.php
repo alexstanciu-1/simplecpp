@@ -3,6 +3,32 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Verified input fingerprint and output digests for a published generator directory. */
+final readonly class source_generator_state
+{
+	public string $key;
+	/** @var string[] */
+	public array $outputs /** array<string,string> */;
+
+	/**
+	 * @param string[] $outputs
+	 */
+	public function __construct(string $key,
+		array $outputs /** array<string,string> */)
+	{
+		$this->key = $key;
+		$this->outputs = $outputs;
+	}
+
+	/** Read one completed generation. A missing or unreadable state requires regeneration. */
+	public static function read(string $path): ?self
+	{
+		$row = json_decode((string)@file_get_contents($path), true);
+		return is_string($row['key'] ?? null) && is_array($row['outputs'] ?? null)
+			? new self($row['key'], $row['outputs']) : null;
+	}
+}
+
 /** Publish an application generator's complete source and metadata tree before discovery. */
 final class Source_Generator
 {
@@ -33,10 +59,10 @@ final class Source_Generator
 			$current = is_link($link) ? readlink($link) : false;
 			if ($current !== false && !preg_match('~^\.scpp-generations/gen-[0-9a-f]{24}/out$~D', $current)
 				|| $current === false && file_exists($link)) throw new \RuntimeException('Generator output directory is already occupied');
-			$state = $current === false ? null : json_decode((string)@file_get_contents(dirname("$root/$current") . '/state.json'), true);
-			if (($state['key'] ?? null) === $key && self::intact($link, $state['outputs'])) {
+			$state = $current === false ? null : source_generator_state::read(dirname("$root/$current") . '/state.json');
+			if ($state?->key === $key && self::intact($link, $state->outputs)) {
 				$published_target = $current;
-				return self::published($config->output_dir, $state['outputs']);
+				return self::published($config->output_dir, $state->outputs);
 			}
 			$name = 'gen-' . bin2hex(random_bytes(12));
 			$stage = "$base/$name";
@@ -50,7 +76,7 @@ final class Source_Generator
 				if (self::files($root, $config->inputs) !== $inputs || hash('sha256',serialize([$config,$exe,Project_Changes::digest($exe),$inputs])) !== $key) {
 					throw new \RuntimeException('Generator inputs changed during execution');
 				}
-				if (file_put_contents("$stage/state.json",json_encode(['key'=>$key,'outputs'=>$outputs],\JSON_THROW_ON_ERROR)) === false
+				if (file_put_contents("$stage/state.json",json_encode(new source_generator_state($key, $outputs),\JSON_THROW_ON_ERROR)) === false
 					|| !symlink(".scpp-generations/$name/out", "$base/$name.link") || !rename("$base/$name.link", $link)) throw new \RuntimeException('Cannot publish generator outputs');
 			} catch (\Throwable $error) {
 				self::discard($stage);

@@ -33,7 +33,7 @@ final class Frontend_Service
 			}
 			$socket = self::connect();
 			if (($socket === false) && ($command !== 'frontend')) {
-				return ['running' => false];
+				return (new frontend_service_status(false))->fields();
 			}
 			if ($socket === false)
 			{
@@ -139,15 +139,12 @@ final class Frontend_Service
 					}
 					$request = json_decode($line, true, flags: \JSON_THROW_ON_ERROR);
 					$command = $request['command'] ?? '';
-					$report = ['running' => true, 'pid' => getmypid(), 'application' => $root,
-						'idle_seconds' => $idle_seconds, 'generation' => $generation];
 					if ($command === 'frontend')
 					{
 						$start = hrtime(true);
 						$candidate = $compiler->frontend($root, $current);
 						$elapsed = (hrtime(true) - $start) / 1e6;
-						$counts = ['added' => 0, 'changed' => 0, 'removed' => count($candidate->removed_sources),
-							'reused' => 0];
+						$counts = new frontend_change_counts(0, 0, count($candidate->removed_sources), 0);
 						foreach ($candidate->entry->sources as $path => $unit)
 						{
 							if ($unit->status === change_status::none) {
@@ -155,17 +152,19 @@ final class Frontend_Service
 									|| ($unit->ast->tokens !== $current->entry->sources[$path]->ast->tokens)) {
 									throw new \LogicException('Frontend reuse lost AST/token identity');
 								}
-								$counts['reused']++;
+								$counts->reused++;
 							}
 							else {
-								$counts[$unit->status->name]++;
+								match ($unit->status) {
+									change_status::added => ++$counts->added,
+									change_status::changed => ++$counts->changed,
+									change_status::removed => ++$counts->removed,
+								};
 							}
 						}
-						$report += ['mode' => $current === null ? 'full' : 'incremental',
-							'frontend_ms' => $elapsed,
-							'sources' => count($candidate->entry->sources), 'symbols' => count($candidate->scope->declarations),
-							'counts' => $counts];
-						$report['generation'] = ++$generation;
+						$report = new frontend_service_status(true, getmypid(), $root, $idle_seconds, ++$generation,
+							$current === null ? 'full' : 'incremental', $elapsed, count($candidate->entry->sources),
+							count($candidate->scope->declarations), $counts);
 						// No external AST readers: after publication, this host can retire older generations.
 						$candidate->previous = null;
 						$candidate->removed_sources = [];
@@ -173,14 +172,14 @@ final class Frontend_Service
 						unset($candidate);
 						gc_collect_cycles();
 					}
-					elseif ($command === 'stop') {
-						$stop = true;
-						$report['running'] = false;
+					elseif ($command === 'status' || $command === 'stop') {
+						$stop = $command === 'stop';
+						$report = new frontend_service_status(!$stop, getmypid(), $root, $idle_seconds, $generation);
 					}
-					elseif ($command !== 'status') {
+					else {
 						throw new \RuntimeException('Unknown service command');
 					}
-					self::write($client, $report);
+					self::write($client, $report->fields());
 				}
 				catch (\Throwable $error) {
 					try {

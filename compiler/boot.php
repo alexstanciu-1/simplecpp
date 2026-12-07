@@ -7,6 +7,7 @@ if ((\PHP_VERSION_ID < 80500) || (\PHP_INT_SIZE !== 8)) {
 }
 
 require_once __DIR__ . '/host/regex.php';
+require_once __DIR__ . '/host/build_records.php';
 require_once __DIR__ . '/compiler/flavor.php';
 require_once __DIR__ . '/compiler/names.php';
 require_once __DIR__ . '/compiler/dependencies.php';

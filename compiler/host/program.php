@@ -36,10 +36,10 @@ final class Program_Command
 		$config = Native_Build::configuration($arguments[6]);
 		$session = (new Module_Loader())->load($arguments[2], $arguments[4]);
 		Native_Build::check_dependencies($session);
-		$report = (new Project_Compiler())->run_loaded($session, $arguments[3], $arguments[4], false, $options->functions);
-		$report['native'] = Native_Build::run($arguments[4], $arguments[5], $config);
-		self::report($report);
-		return $report['native']['exit_code'] === 0 ? 0 : 1;
+		$report = (new Project_Compiler())->project_report($session, $arguments[3], $arguments[4], false, $options->functions);
+		$native = Native_Build::report($arguments[4], $arguments[5], $config);
+		self::report($report->with_native($native)->fields());
+		return $native->process->exit_code === 0 ? 0 : 1;
 	}
 
 	/**
