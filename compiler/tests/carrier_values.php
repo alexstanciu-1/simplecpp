@@ -346,7 +346,7 @@ SCPP;
 				continue;
 			}
 			$stats = Incremental_Preparation::prepare($session, $target);
-			verify($stats['prepared'] === 2, 'Changed contract did not prepare observing body');
+			verify($stats->prepared === 2, 'Changed contract did not prepare observing body');
 			$files = $session->files();
 			$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session))->files;
 			$sources = [];
@@ -358,7 +358,7 @@ SCPP;
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex(($pair_check === '' ? '1' : '1101') . (string)((int)(float)$value + 5))];
 		}
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op failed to reuse bodies');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op failed to reuse bodies');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

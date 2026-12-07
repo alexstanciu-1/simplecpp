@@ -6,7 +6,7 @@ require_once __DIR__ . '/../boot.php';
 
 /**
  * Time only preparation and inspect the initializer, write, and local read before the return conversion.
- * @return array{compilation_session,float,array<string,int>}
+ * @return array{compilation_session,float,preparation_counts}
  */
 function measure(Project_Compiler $compiler, string $app, ?compilation_session $previous, bool $known): array
 {
@@ -37,7 +37,7 @@ try {
 		[$session, $cold, $all] = measure($compiler, $app, null, true);
 		file_put_contents($path, $changed);
 		[, $incremental, $dirty] = measure($compiler, $app, $session, false);
-		if ($all['prepared'] !== 9 || $dirty !== ['prepared' => 1, 'reused' => 8]) {
+		if ($all->prepared !== 9 || $dirty != new \scpp\compiler\preparation_counts(1, 8)) {
 			throw new \RuntimeException(json_encode([$all, $dirty]));
 		}
 		measure(new Project_Compiler(), $app, null, false);

@@ -3,6 +3,21 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A private method alias requested at a token in the consuming declaration. */
+final class trait_method_alias
+{
+	public readonly string $original_name;
+	public readonly string $alias_name;
+	public readonly int $adaptation_token /** uint32 */;
+
+	public function __construct(string $original_name, string $alias_name, int $adaptation_token /** uint32 */)
+	{
+		$this->original_name = $original_name;
+		$this->alias_name = $alias_name;
+		$this->adaptation_token = $adaptation_token;
+	}
+}
+
 /** Parse record members and preserve their declaration order and visibility. */
 final class Record_Syntax
 {
@@ -94,12 +109,12 @@ final class Record_Syntax
 
 	/**
 	 * @param ast_node[] $members
-	 * @param array<string,list<array{string,string,int}>> $aliases Original name, private alias and adaptation token position.
+	 * @param array<string,list<trait_method_alias>> $aliases Original name, private alias and adaptation token position.
 	 * @param ast_type_reference[] $uses
 	 * @return ast_instance_field[]
 	 */
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, array &$members /** list<ast_node> */, array &$uses /** array<string,ast_type_reference> */, array &$aliases /** array<string,list<array{string,string,int}>> */ = [], ?string $origin_name = null): array /** array<string,ast_instance_field> */
+		bool $derived, bool $trait, array &$members /** list<ast_node> */, array &$uses /** array<string,ast_type_reference> */, array &$aliases /** array<string,list<trait_method_alias>> */ = [], ?string $origin_name = null): array /** array<string,ast_instance_field> */
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;
@@ -140,7 +155,7 @@ final class Record_Syntax
 						}
 						$alias = $c->name(token_kind::identifier);
 						if (in_array($alias, ['__construct', '__destruct'], true) || ($flavor === flavor::js && in_array($alias, ['constructor', 'destructor'], true)) || ($flavor === flavor::cpp && $alias === $name)) throw new diagnostic($c->tokens->source, $c->offset(), 'Expected ordinary trait method alias');
-						$aliases[$use->name][] = [$original, $alias, $at];
+						$aliases[$use->name][] = new trait_method_alias($original, $alias, $at);
 						$c->take(token_kind::semicolon, '; after trait alias');
 					}
 					$c->take(token_kind::rbrace, '}');

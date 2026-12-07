@@ -163,18 +163,18 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		verify($caller->main()->body()->statements[2]->value->constant_known(), 'Value call lost local fact');
 		$write(true, '');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Passing-mode change did not invalidate caller');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Passing-mode change did not invalidate caller');
 		verify($session->entry->entry->ast === $caller && $session->scope->entry('func:f') === $symbol, 'Mode edit replaced caller or symbol');
 		verify(!$caller->main()->body()->statements[2]->value->constant_known(), 'Reference call retained local constant');
 		$write(true, $var('v') . '=12;');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'Body-only edit invalidated caller');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Body-only edit invalidated caller');
 		$write(false, '');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Mode repair failed');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Mode repair failed');
 		verify($caller->main()->body()->statements[2]->value->constant_known(), 'Value-mode repair lost fact');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op rebuilt');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op rebuilt');
 		file_put_contents($directory . '/main.' . $flavor->source_extension(), 'f(8); return 8;');
 		$session = $compiler->frontend($directory, $session);
 		Incremental_Preparation::prepare($session, $target);
@@ -184,7 +184,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'stable variable storage');
 		$write(false, '');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Invalid reference binding did not recover');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Invalid reference binding did not recover');
 		verify($session->entry->entry->ast === $literal_caller, 'Binding recovery reparsed caller');
 		// A parameter mode edit changes the caller's direct-addition proof.
 		file_put_contents($directory . '/main.' . $flavor->source_extension(),

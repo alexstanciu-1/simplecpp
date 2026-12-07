@@ -21,7 +21,7 @@ final class diagnostic extends \RuntimeException
 		$this->offset = $offset;
 
 		$location = $source->location($offset);
-		parent::__construct($source->path . ':' . $location['line'] . ':' . $location['column'] . ': ' . $message);
+		parent::__construct($source->path . ':' . $location->line . ':' . $location->column . ': ' . $message);
 	}
 
 	/** Preserve point diagnostics when a producer has only an insertion or error anchor. @return array<string,mixed> */

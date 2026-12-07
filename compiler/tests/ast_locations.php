@@ -121,7 +121,7 @@ foreach ([
 		$offset = $needle === null ? strlen($text) : strpos($text, $needle);
 		verify($error->offset === $offset, 'Diagnostic no longer points to original byte: ' . $error->getMessage());
 		$location = $error->source->location($offset);
-		verify(str_starts_with($error->getMessage(), 'diagnostic:' . $location['line'] . ':' . $location['column']
+		verify(str_starts_with($error->getMessage(), 'diagnostic:' . $location->line . ':' . $location->column
 				. ':'), 'Line/column changed');
 	}
 }

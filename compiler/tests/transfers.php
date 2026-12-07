@@ -136,20 +136,20 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unsupported condition type');
 		$write('bool', 'false');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Transfer recovery failed');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Transfer recovery failed');
 		verify(($session->entry->entry->ast === $caller) && ($caller->tokens === $tokens), 'Caller syntax replaced');
 		// Editing the caller reparses only that unit; the unchanged callee AST remains shared.
 		$callee = $session->scope->entry('func:predicate')->declaration();
 		file_put_contents($main, 'do { break; } while (predicate()); return 8;');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Transfer edit preparation');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Transfer edit preparation');
 		verify($session->scope->entry('func:predicate')->declaration() === $callee, 'Transfer edit reparsed callee');
 		file_put_contents($main, 'break; return 8;');
 		$session = $compiler->frontend($directory, $session);
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'requires an enclosing loop');
 		file_put_contents($main, 'while (true) { break; } return 8;');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Outside-loop recovery');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Outside-loop recovery');
 		$nested = 'while (true) { while (true) { break 002; } } return 8;';
 		foreach ([$nested, str_replace('002', str_repeat('9', 256), $nested), $nested] as $step => $text) {
 			file_put_contents($main, $text);
@@ -168,7 +168,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			verify($session->scope->entry('func:predicate')->declaration() === $callee, 'Depth edit reparsed unrelated function');
 		}
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op rebuilt');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op rebuilt');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

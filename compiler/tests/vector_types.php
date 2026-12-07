@@ -91,17 +91,17 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$compiler = new Project_Compiler();
 		$session = $compiler->frontend($directory);
 		$target = new entry_target(31);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Initial signatures');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Initial signatures');
 		$root = $session->entry->entry->ast;
 		$tokens = $root->tokens;
 		$slot = $session->scope->entry('func:inspect');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op reparsed types');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op reparsed types');
 		// Synthetic observer isolates signature invalidation without enabling vector value passing.
 		$session->dependency_watches->watch($slot, $root->main()->body());
 		$write('vector<string>');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Element-only change missed observer');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Element-only change missed observer');
 		verify($slot->declaration()->parameters[0]->type_def()->name === 'vector<string>', 'Stale element type');
 		$write('vector<byte>');
 		$session = $compiler->frontend($directory, $session);

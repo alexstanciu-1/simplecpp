@@ -148,7 +148,7 @@ final class Declaration_Diagnostics
 		$current = $node->lexical_root();
 		return new diagnostic($current->tokens->source, $current->byte_at($node->name_position()),
 			'Duplicate ' . $kind . ': ' . $node->name() . '; first declaration at '
-			. $source->path . ':' . $location['line'] . ':' . $location['column']);
+			. $source->path . ':' . $location->line . ':' . $location->column);
 	}
 
 	/**

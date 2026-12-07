@@ -68,7 +68,7 @@ try {
 				$start = hrtime(true);
 				try {
 					$stats = Incremental_Preparation::prepare($session, $target);
-					if (!$index || $stats['prepared'] !== 2) throw new RuntimeException('Unexpected recovery');
+					if (!$index || $stats->prepared !== 2) throw new RuntimeException('Unexpected recovery');
 				} catch (diagnostic_group $e) {
 					if ($index || !str_contains($e->getMessage(), $kind === 'direct' ? 'reference return' : 'signature mismatch')) throw $e;
 				}

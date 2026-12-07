@@ -113,7 +113,7 @@ try
 	$old_body = $session->scope->resolve('func:show')->body();
 	file_put_contents($directory . '/lib.phs', 'function show(): void { $s string = "new bytes"; echo $s; }');
 	$session = $compiler->frontend($directory, $session);
-	verify(Incremental_Preparation::prepare($session, new entry_target(31))['prepared'] === 1, 'String edit scope');
+	verify(Incremental_Preparation::prepare($session, new entry_target(31))->prepared === 1, 'String edit scope');
 	verify($session->entry->entry->ast === $caller, 'Unchanged caller reparsed');
 	$body = $session->scope->resolve('func:show')->body();
 	verify($body !== $old_body, 'Changed string body reused');

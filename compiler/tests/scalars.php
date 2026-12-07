@@ -138,7 +138,7 @@ try
 	$caller = $session->entry->entry->ast;
 	file_put_contents($directory . '/lib.phs', 'global $external = false;');
 	$session = $compiler->frontend($directory, $session);
-	verify(Incremental_Preparation::prepare($session, new entry_target(31))['prepared'] === 1, 'Inferred type change missed');
+	verify(Incremental_Preparation::prepare($session, new entry_target(31))->prepared === 1, 'Inferred type change missed');
 	verify($session->entry->entry->ast === $caller, 'Unchanged AST copied');
 	verify(array_values($caller->main()->body()->locals)[0]->initialization() === value_conversion::boolean_integer, 'Stale conversion cache');
 	file_put_contents($directory . '/lib.phs', 'global $external = null;');

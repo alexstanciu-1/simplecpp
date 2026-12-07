@@ -132,7 +132,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		verify($session->entry->entry->ast === $caller, 'Caller reparsed after signature change');
 		$write('int64', '8');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Unary recovery failed');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Unary recovery failed');
 		verify(($session->entry->entry->ast === $caller) && ($caller->tokens === $tokens), 'Caller syntax replaced');
 		// Native emission uses a fresh full preparation; incremental emission is outside this slice.
 		$sources = [];
@@ -144,13 +144,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$fixtures[$flavor->name . '_recovery'] = ['files' => $native_files, 'stdout_hex' => bin2hex('-8')];
 		$write('int64', '10');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'Body-only edit invalidated caller');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Body-only edit invalidated caller');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op rebuilt');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op rebuilt');
 		file_put_contents($directory . '/main.' . $flavor->source_extension(), 'echo + value(); return 8;');
 		$session = $compiler->frontend($directory, $session);
 		$changed = Incremental_Preparation::prepare($session, $target);
-		verify(($changed['prepared'] === 1) && ($changed['reused'] === 1), 'Sign edit rebuilt unchanged callee');
+		verify(($changed->prepared === 1) && ($changed->reused === 1), 'Sign edit rebuilt unchanged callee');
 		verify($session->entry->entry->ast !== $caller, 'Changed sign reused old syntax');
 
 	}

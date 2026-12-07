@@ -21,8 +21,10 @@ def timed_server(directory):
     code = project.read_text()
     assert code.count(line) == 1
     timed = directory/'project.php'
-    timed.write_text(code.replace(line, '$start = hrtime(true);\n' + line +
-                                  "\n$report['elapsed_ns'] = hrtime(true) - $start;"))
+    report_end = "'reused' => $report->reused]"
+    assert code.count(report_end) == 1
+    code = code.replace(line, '$start = hrtime(true);\n' + line + '\n$elapsed_ns = hrtime(true) - $start;')
+    timed.write_text(code.replace(report_end, "'reused' => $report->reused, 'elapsed_ns' => $elapsed_ns]"))
     boot = (ROOT/'compiler/boot.php').read_text()
     original = "__DIR__ . '/compiler/incremental_project.php'"
     assert boot.count(original) == 1

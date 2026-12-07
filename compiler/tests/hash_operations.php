@@ -224,7 +224,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			$stats = Incremental_Preparation::prepare($session, $target);
 			if ($step === 1) {
-				verify($stats['prepared'] === 2, 'Signature change did not reprepare hash consumer');
+				verify($stats->prepared === 2, 'Signature change did not reprepare hash consumer');
 			}
 			$files = $session->files();
 			$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
@@ -251,7 +251,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			new prepared_entry($root, $target), $session))->files;
 		verify($recovered === $fresh, 'Builtin recovery differs from fresh emission');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op lost prepared bodies');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op lost prepared bodies');
 		$library_ast = $session->scope->entry('func:number')->declaration();
 		foreach ([['string', '"text"', 'text'], ['string', '1', null], ['int', '18', '18']] as $step => [$element, $value, $expected]) {
 			file_put_contents($main, $decl('hash<' . $element . ',int>', 'values', '[]') . "$v" . '[0] = ' . $value

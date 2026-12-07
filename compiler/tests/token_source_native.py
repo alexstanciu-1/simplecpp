@@ -25,7 +25,7 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $encoded) {
     $list = new token_list($source, $tokens);
     for ($i = 0; $i <= strlen($source->content); ++$i) {
         $loc = $source->location($i);
-        echo $loc['line'] + (int)$argv[2], ':', $loc['column'], ';';
+        echo $loc->line + (int)$argv[2], ':', $loc->column, ';';
     }
     echo '|';
     foreach ($list->tokens as $i => $token) echo $token->offset, ':', $token->length, ':', $token->kind->value, ':', $list->text_at($i), ';';

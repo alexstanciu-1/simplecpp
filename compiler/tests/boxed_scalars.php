@@ -282,7 +282,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				}
 				$stats = Incremental_Preparation::prepare($session, $target);
 				if ($step === 1) {
-					verify($stats['prepared'] === 2, 'Signature change did not reprepare boxed consumer');
+					verify($stats->prepared === 2, 'Signature change did not reprepare boxed consumer');
 				}
 				$files = $session->files();
 				$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
@@ -296,7 +296,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				$fixtures[$flavor->name . ($containers ? '-container-incremental-' : '-incremental-') . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex($expected)];
 			}
 			$session = $compiler->frontend($directory, $session);
-			verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op lost prepared bodies');
+			verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op lost prepared bodies');
 
 		}
 		finally {

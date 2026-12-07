@@ -3,15 +3,24 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Prepared and reused body counts for one successful preparation pass. */
+final class preparation_counts
+{
+	public readonly int $prepared /** uint32 */;
+	public readonly int $reused /** uint32 */;
+
+	public function __construct(int $prepared /** uint32 */, int $reused /** uint32 */)
+	{
+		$this->prepared = $prepared;
+		$this->reused = $reused;
+	}
+}
+
 /** Rebuild dirty body caches after frontend publication; settles file completion for the existing emitter without lowering code. */
 final class Incremental_Preparation
 {
-	/**
-	 * Validate the published generation, then rebuild dirty body caches and report reuse.
-	 *
-	 * @return mixed[]
-	 */
-	public static function prepare(compilation_session $session, entry_target $target): array /** array{prepared:uint32,reused:uint32} */
+	/** Validate the published generation, then rebuild dirty body caches and report reuse. */
+	public static function prepare(compilation_session $session, entry_target $target): preparation_counts
 	{
 		$symbols = $session->scope ?? throw new \LogicException('Frontend publication is required');
 		if (!$session->is_current) {
@@ -43,7 +52,7 @@ final class Incremental_Preparation
 		$work = $session->preparation_work;
 		$entry = $files[$session->entry_key()];
 		$main = $entry->main();
-		$report = ['prepared' => 0, 'reused' => 0];
+		$prepared = 0;
 		$errors = [];
 		if ($main !== null) {
 			if (!$main->return_type_ready()) {
@@ -64,22 +73,22 @@ final class Incremental_Preparation
 				$exit = $function->is_implicit_entry ? $target : null;
 				try {
 					(new Preparation())->function_body($body, $symbols, $exit, $session->dependency_watches);
-					$report['prepared']++;
+					$prepared++;
 				}
 				catch (diagnostic $error) {
 					$errors[] = $error;
 				}
 			}
 		}
-		$report['reused'] = $work->body_count() - $report['prepared'];
+		$reused = $work->body_count() - $prepared;
 		if ($errors !== []) {
 			throw new diagnostic_group(Declaration_Diagnostics::ordered($errors));
 		}
 		$instances = $session->dependency_watches->called_methods();
 		if ($instances !== null) {
-			$prepared = $instances->prepare($symbols, $session->dependency_watches, $work);
-			$report['prepared'] += $prepared;
-			$report['reused'] += $instances->count() - $prepared;
+			$prepared_instances = $instances->prepare($symbols, $session->dependency_watches, $work);
+			$prepared += $prepared_instances;
+			$reused += $instances->count() - $prepared_instances;
 		}
 		$session->dependency_watches->validate_reference_calls();
 		foreach ($work->emission_sources() as $key => $_) {
@@ -87,6 +96,6 @@ final class Incremental_Preparation
 				$files[$key]->settle_preparation();
 			}
 		}
-		return $report;
+		return new preparation_counts($prepared, $reused);
 	}
 }

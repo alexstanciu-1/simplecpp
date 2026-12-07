@@ -162,7 +162,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$compiler = new Project_Compiler();
 		$session = $compiler->frontend($directory);
 		$target_layout = new entry_target(31);
-		verify(Incremental_Preparation::prepare($session, $target_layout) === ['prepared' => 3, 'reused' => 0], 'Cold imports');
+		verify(Incremental_Preparation::prepare($session, $target_layout) == new \scpp\compiler\preparation_counts(3, 0), 'Cold imports');
 		$caller = $session->entry->entry->ast;
 		$scope = $session->scope;
 		$key = 'func:Lib\ping';
@@ -176,7 +176,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		file_put_contents($lib_path, $library . ' // edited body generation');
 		$session = $compiler->frontend($directory, $session);
 		verify($session->entry->entry->ast === $caller, 'Unchanged importing AST replaced');
-		verify(Incremental_Preparation::prepare($session, $target_layout) === ['prepared' => 2, 'reused' => 1], 'Stable import invalidates caller');
+		verify(Incremental_Preparation::prepare($session, $target_layout) == new \scpp\compiler\preparation_counts(2, 1), 'Stable import invalidates caller');
 		verify($scope->resolve($key) !== $original && $call->function_def() === $scope->resolve($key),
 			'Reused call still points to the replaced declaration');
 		unset($original);
@@ -188,7 +188,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		file_put_contents($lib_path, $library);
 		$session = $compiler->frontend($directory, $session);
 		verify($session->scope->entry('func:Lib\ping') === $slot, 'Import target did not reactivate');
-		verify(Incremental_Preparation::prepare($session, $target_layout) === ['prepared' => 3, 'reused' => 0], 'Reactivation did not prepare caller');
+		verify(Incremental_Preparation::prepare($session, $target_layout) == new \scpp\compiler\preparation_counts(3, 0), 'Reactivation did not prepare caller');
 		verify($session->entry->entry->ast === $caller && $call->function_def() === $scope->resolve($key),
 			'Recovered call did not follow the reactivated entry');
 		$conflict_path = $directory . '/conflict.' . $flavor->source_extension();

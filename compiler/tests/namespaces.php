@@ -122,13 +122,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		file_put_contents($lib_path, wrap($flavor, 'Lib', $ping));
 		$compiler = new Project_Compiler();
 		$session = $compiler->frontend($directory);
-		verify(Incremental_Preparation::prepare($session, new entry_target(31)) === ['prepared' => 2, 'reused' => 0], 'Cold preparation');
+		verify(Incremental_Preparation::prepare($session, new entry_target(31)) == new \scpp\compiler\preparation_counts(2, 0), 'Cold preparation');
 		$caller = $session->entry->entry->ast;
 		$slot = $session->scope->entry('func:Lib\ping');
 		file_put_contents($lib_path, wrap($flavor, 'Lib', $ping) . ' // body-neutral edit');
 		$session = $compiler->frontend($directory, $session);
 		verify($session->entry->entry->ast === $caller, 'Unchanged caller AST was replaced');
-		verify(Incremental_Preparation::prepare($session, new entry_target(31)) === ['prepared' => 1, 'reused' => 1], 'Caller invalidated by equivalent contract');
+		verify(Incremental_Preparation::prepare($session, new entry_target(31)) == new \scpp\compiler\preparation_counts(1, 1), 'Caller invalidated by equivalent contract');
 		file_put_contents($lib_path, wrap($flavor, 'Elsewhere', $ping));
 		$session = $compiler->frontend($directory, $session);
 		verify(($slot->status === change_status::removed) && ($session->scope->resolve('func:Elsewhere\ping') !== null), 'Namespace rename did not remove/add');
@@ -137,7 +137,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		file_put_contents($lib_path, wrap($flavor, 'Lib', $ping));
 		$session = $compiler->frontend($directory, $session);
 		verify($session->scope->entry('func:Lib\ping') === $slot, 'Reintroduced namespace identity replaced');
-		verify(Incremental_Preparation::prepare($session, new entry_target(31)) === ['prepared' => 2, 'reused' => 0], 'Reintroduction did not repair caller');
+		verify(Incremental_Preparation::prepare($session, new entry_target(31)) == new \scpp\compiler\preparation_counts(2, 0), 'Reintroduction did not repair caller');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

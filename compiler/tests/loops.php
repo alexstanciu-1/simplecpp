@@ -141,20 +141,20 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$write('string', '""');
 		$session = $compiler->frontend($directory, $session);
 		$report = Incremental_Preparation::prepare($session, $target);
-		verify($report['prepared'] === 3, 'Condition type edit did not invalidate caller: ' . json_encode($report));
+		verify($report->prepared === 3, 'Condition type edit did not invalidate caller: ' . json_encode($report));
 		verify($session->entry->entry->ast === $caller && $nested->function_def() === $session->scope->entry('func:nested')->declaration(), 'Caller or stable target changed');
 		$write('string', '"00"');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'Body-only edit invalidated caller');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Body-only edit invalidated caller');
 		$write('null', 'null');
 		$session = $compiler->frontend($directory, $session);
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unsupported condition type');
 		$write('bool', 'false');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 3, 'Loop condition recovery failed');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 3, 'Loop condition recovery failed');
 		verify($session->entry->entry->ast === $caller, 'Recovery reparsed caller');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 3, 'No-op rebuilt loop');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 3, 'No-op rebuilt loop');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

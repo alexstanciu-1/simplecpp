@@ -199,7 +199,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Update RHS requires an initialized int64 local');
 		file_put_contents($lib, $fn('source', '', 'int64', 'return 10;'));
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Update recovery failed');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Update recovery failed');
 		verify(($session->entry->entry->ast === $caller) && ($caller->tokens === $tokens), 'Caller syntax replaced');
 		$sources = [];
 		$files = $session->files();
@@ -213,13 +213,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$fixtures[$flavor->name . '_recovery'] = ['files' => $native_files, 'stdout_hex' => bin2hex('10,11')];
 		file_put_contents($lib, $fn('source', '', 'int64', 'return 100;'));
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'Body-only edit invalidated caller');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Body-only edit invalidated caller');
 		file_put_contents($main, str_replace($x . '++', $x . '--', $postfix_main));
 		touch($main, time() + 2);
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Same-size operator edit not prepared');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Same-size operator edit not prepared');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op rebuilt');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op rebuilt');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

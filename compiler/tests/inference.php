@@ -107,7 +107,7 @@ try
 	$caller = $session->entry->entry->ast;
 	file_put_contents($directory . '/lib.phs', 'global $external=8.75;');
 	$session = $compiler->frontend($directory, $session);
-	verify(Incremental_Preparation::prepare($session, new entry_target(31))['prepared'] === 1, 'Inferred consumer not invalidated');
+	verify(Incremental_Preparation::prepare($session, new entry_target(31))->prepared === 1, 'Inferred consumer not invalidated');
 	verify($session->entry->entry->ast === $caller, 'Unchanged inferred consumer reparsed');
 	verify($caller->main()->body()->locals[0]->type_def() === type_registry::resolve('float'), 'Stale inferred type');
 }

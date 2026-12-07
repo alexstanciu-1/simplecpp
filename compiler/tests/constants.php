@@ -177,7 +177,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$handle = $session->scope->entry('const:VALUE');
 		file_put_contents($lib, $const('VALUE', 'int', '888'));
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Value change did not invalidate reader');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Value change did not invalidate reader');
 		verify($caller->main()->body()->statements[0]->values[0]->constant() === 888, 'Stale constant value');
 		verify(str_contains((new Cpp_Emitter())->emit(new prepared_entry($caller, $target)), 'var_x += 888LL;'),
 			'Compound retained the previous imported constant');
@@ -186,14 +186,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), $flavor === flavor::php ? 'compound' : 'Echo currently supports');
 		file_put_contents($lib, $const('VALUE', 'int64', '8'));
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Type recovery');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Type recovery');
 		file_put_contents($lib, '');
 		$session = $compiler->frontend($directory, $session);
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unknown');
 		verify($handle->declaration() === null, 'Removed constant not tombstoned');
 		file_put_contents($lib, $const('VALUE', 'int', '88'));
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Removal recovery');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Removal recovery');
 		verify(($session->scope->entry('const:VALUE') === $handle) && ($handle->declaration() !== null), 'Stable handle changed');
 		verify(($session->entry->entry->ast === $caller) && ($caller->tokens === $tokens), 'Caller syntax replaced');
 		$recovered = (new Cpp_Emitter())->emit(new prepared_entry($caller, $target));
@@ -203,9 +203,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			new prepared_entry($fresh->entry->entry->ast, $target)), 'Recovered constant compound differs from fresh output');
 		file_put_contents($lib, $const('VALUE', 'int', '88') . $const('OTHER', 'int', '999'));
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'Unrelated constant invalidated reader');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Unrelated constant invalidated reader');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'No-op rebuilt');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'No-op rebuilt');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

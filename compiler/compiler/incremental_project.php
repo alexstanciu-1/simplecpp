@@ -81,7 +81,7 @@ final class Incremental_Project
 		$this->output = $output;
 		$session->preparation_work->complete_emission();
 		Generation_Cleanup::close($session);
-		return ['preparation' => $report, 'emitted_sources' => $output->emitted_sources,
+		return ['preparation' => ['prepared' => $report->prepared, 'reused' => $report->reused], 'emitted_sources' => $output->emitted_sources,
 			'manifest' => $this->directory . '/manifest.json'];
 	}
 

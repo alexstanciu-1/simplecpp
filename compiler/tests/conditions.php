@@ -191,13 +191,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$caller = $session->entry->entry->ast;
 		$write('string', '"yes"');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Condition signature edit did not invalidate caller');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Condition signature edit did not invalidate caller');
 		verify($session->entry->entry->ast === $caller, 'Nested caller reparsed');
 		$condition = $caller->main()->body()->statements[0]->body->statements[1]->arms[0]->body->statements[0]->arms[0]->condition->value->operand->operand;
 		verify($condition->type_def()->name === 'string', 'Nested condition has stale type');
 		$write('string', '"false"');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'Body-only edit invalidated caller');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Body-only edit invalidated caller');
 		$write('null', 'null');
 		$session = $compiler->frontend($directory, $session);
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unsupported condition type');
@@ -206,7 +206,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unknown');
 		$write('bool', 'false');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Condition recovery failed');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Condition recovery failed');
 		verify($session->entry->entry->ast === $caller, 'Recovery reparsed caller');
 		$sources = [];
 		foreach ($session->files() as $path => $file) $sources[$path] = $file->source();
@@ -215,7 +215,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			new scpp\compiler\prepared_entry($caller, $target), $session);
 		verify(Cpp_Program::emit($fresh)->files == Cpp_Program::emit($retained)->files, 'Recovered block emission differs from fresh');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op rebuilt');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op rebuilt');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

@@ -3,6 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One-based line and byte column in a source snapshot, including EOF. */
+final class source_location
+{
+	public readonly int $line /** uint64 */;
+	public readonly int $column /** uint64 */;
+
+	public function __construct(int $line /** uint64 */, int $column /** uint64 */)
+	{
+		$this->line = $line;
+		$this->column = $column;
+	}
+}
+
 /** Immutable input snapshot; every downstream span refers to these exact bytes. */
 final readonly class source_file
 {
@@ -44,10 +57,8 @@ final readonly class source_file
 	 *
 	 * $offset: byte position including EOF.
 	 * Return: each in 1..0x100000000.
-	 *
-	 * @return mixed[]
 	 */
-	public function location(int $offset /** uint32 */): array /** array{line:uint64,column:uint64} */
+	public function location(int $offset /** uint32 */): source_location
 	{
 		if (($offset < 0) || ($offset > strlen($this->content))) {
 			throw new \OutOfRangeException('Source offset is outside its snapshot');
@@ -64,6 +75,6 @@ final readonly class source_file
 				$high = $middle;
 			}
 		}
-		return ['line' => $low + 1, 'column' => $offset - $this->line_starts[$low] + 1];
+		return new source_location($low + 1, $offset - $this->line_starts[$low] + 1);
 	}
 }

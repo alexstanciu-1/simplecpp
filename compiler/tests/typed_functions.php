@@ -227,12 +227,12 @@ try
 	$caller = $session->entry->entry->ast;
 	file_put_contents($directory . '/lib.phs', 'function f(float $value): float { return $value; }');
 	$session = $compiler->frontend($directory, $session);
-	verify(Incremental_Preparation::prepare($session, new entry_target(31))['prepared'] === 2, 'Signature edit did not invalidate caller');
+	verify(Incremental_Preparation::prepare($session, new entry_target(31))->prepared === 2, 'Signature edit did not invalidate caller');
 	verify($session->entry->entry->ast === $caller, 'Caller reparsed after signature edit');
 	verify($caller->main()->body()->locals[0]->initializer->conversion(0) === value_conversion::numeric_floating, 'Stale argument conversion');
 	file_put_contents($directory . '/lib.phs', 'function f(float $value): float { return 8.75; }');
 	$session = $compiler->frontend($directory, $session);
-	verify(Incremental_Preparation::prepare($session, new entry_target(31))['reused'] === 1, 'Body-only edit invalidated caller');
+	verify(Incremental_Preparation::prepare($session, new entry_target(31))->reused === 1, 'Body-only edit invalidated caller');
 }
 finally {
 	foreach (glob($directory . '/*') as $path) {

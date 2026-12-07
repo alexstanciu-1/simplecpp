@@ -210,13 +210,13 @@ final class Parser
 	/**
 	 * Materialize into the consumer's pending inventories before record construction.
 	 * @param array<string,list<ast_function_declaration>> $hooks
-	 * @param array<string,list<array{string,string,int}>> $aliases Original name, private alias and adaptation token position.
+	 * @param array<string,list<trait_method_alias>> $aliases Original name, private alias and adaptation token position.
 	 * @param ast_type_reference[] $uses
 	 * @param ast_instance_field[] $fields
 	 * @param ast_node[] $members
 	 */
 	public function contribute(string $consumer, array $uses /** array<string,ast_type_reference> */,
-		array $aliases /** array<string,list<array{string,string,int}>> */, array &$fields /** array<string,ast_instance_field> */, array &$members /** list<ast_node> */, array &$hooks /** array<string,list<ast_function_declaration>> */): void
+		array $aliases /** array<string,list<trait_method_alias>> */, array &$fields /** array<string,ast_instance_field> */, array &$members /** list<ast_node> */, array &$hooks /** array<string,list<ast_function_declaration>> */): void
 	{
 		if ($uses === []) return;
 		$context = $this->root->trait_context ??= new trait_file_context();
@@ -285,7 +285,10 @@ final class Parser
 				}
 				$members[] = $member;
 			}
-			foreach ($adaptations as [$original, $alias, $at]) {
+			foreach ($adaptations as $adaptation) {
+				$original = $adaptation->original_name;
+				$alias = $adaptation->alias_name;
+				$at = $adaptation->adaptation_token;
 				$method = $originals[$original] ?? throw new diagnostic($this->root->source(), $this->root->byte_at($at), 'Unknown trait method for alias: ' . $original);
 				if (isset($offered[$alias]) || isset($local[$alias])) throw new diagnostic($this->root->source(), $this->root->byte_at($at), 'Trait alias conflicts with method: ' . $alias);
 
@@ -311,7 +314,7 @@ final class Parser
 		$at = $source->location($file->byte_at($first->start));
 		$owners = ($first->trait_origin?->name() ?? $consumer) . ' and ' . $origin->name();
 		throw new diagnostic($origin->source(), $origin->root()->byte_at($next->start), 'Conflicting trait ' . $kind . ' '
-			. $next->short_name . ': ' . $owners . ' (first at ' . $source->path . ':' . $at['line'] . ':' . $at['column'] . ')');
+			. $next->short_name . ': ' . $owners . ' (first at ' . $source->path . ':' . $at->line . ':' . $at->column . ')');
 	}
 
 	/** Decode a numbered exit once. Depths larger than int64 still exceed every possible source nesting. */

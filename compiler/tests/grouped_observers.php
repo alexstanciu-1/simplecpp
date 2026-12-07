@@ -41,13 +41,13 @@ try {
 		verify($watches->observer_count($slot, $main_key) === 1, 'Entry source key mismatch');
 		verify($watches->has_external_observers($slot, $library_key), 'External readers missing');
 		$session = $compiler->frontend($app, $session);
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 0, 'reused' => 5], 'No-op invalidated bodies');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(0, 5), 'No-op invalidated bodies');
 		verify($watches->observer_count($slot) === 4, 'No-op lost retained groups');
 		// Movement retires the old source bucket and registers the replacement under the new key.
 		$moved = $app . '/moved.' . \scpp\compiler\flavor::from($flavor)->source_extension();
 		rename($foreign, $moved);
 		$session = $compiler->frontend($app, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Move preparation scope');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Move preparation scope');
 		$moved_key = $session->scope->resolve('func:other')->body()->dependency_source_key();
 		verify($watches->observer_count($slot, $foreign_key) === 0, 'Retired source bucket survived');
 		verify($watches->observer_count($slot, $moved_key) === 1, 'Moved source lost subscription');
@@ -81,7 +81,7 @@ try {
 		file_put_contents($library, $fn('value', '') . $local);
 		$session = $compiler->frontend($app, $session);
 		verify($session->scope->entry('func:value') === $slot, 'Recovery replaced stable symbol');
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 4, 'reused' => 0], 'Recovery work selection');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(4, 0), 'Recovery work selection');
 		verify($watches->observer_count($slot, $library_key) === 2 && $watches->observer_count($slot, $main_key) === 1,
 			'Recovery did not restore source grouping');
 		verify($watches->has_external_observers($slot, $library_key), 'Recovered external use missing');

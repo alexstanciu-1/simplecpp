@@ -135,7 +135,7 @@ try
 	$caller = $session->entry->entry->ast;
 	file_put_contents($directory . '/lib.phs', 'global $external = 8.75;');
 	$session = $compiler->frontend($directory, $session);
-	verify(Incremental_Preparation::prepare($session, new entry_target(31))['prepared'] === 1, 'Inferred float type did not invalidate');
+	verify(Incremental_Preparation::prepare($session, new entry_target(31))->prepared === 1, 'Inferred float type did not invalidate');
 	verify($session->entry->entry->ast === $caller, 'Unchanged caller reparsed');
 	verify(array_values($caller->main()->body()->locals)[0]->initialization() === value_conversion::floating_integer_checked, 'Stale conversion after float edit');
 }

@@ -23,12 +23,12 @@ foreach (range(0, 41) as $run) {
         $start = hrtime(true);
         $report = Incremental_Preparation::prepare($session, $target);
         $elapsed = hrtime(true) - $start;
-        if ($phase === 'edit' && ($report['prepared'] !== 1 || $report['reused'] === 0)) throw new RuntimeException(json_encode($report));
+        if ($phase === 'edit' && ($report->prepared !== 1 || $report->reused === 0)) throw new RuntimeException(json_encode($report));
         if ($run > 0) $samples[$phase][] = $elapsed;
         $bodies[$phase] = $report;
     }
 }
 foreach ($samples as $phase => $times) {
     sort($times);
-    printf("PHP reference %s prepared=%d reused=%d median_ms=%.4f\n", $phase, $bodies[$phase]['prepared'], $bodies[$phase]['reused'], $times[20]/1e6);
+    printf("PHP reference %s prepared=%d reused=%d median_ms=%.4f\n", $phase, $bodies[$phase]->prepared, $bodies[$phase]->reused, $times[20]/1e6);
 }

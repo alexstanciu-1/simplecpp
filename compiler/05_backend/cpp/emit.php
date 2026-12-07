@@ -4234,7 +4234,7 @@ CPP;
 			if ($argument instanceof ast_field_expression && $function instanceof ast_function_declaration
 				&& getenv('SCPP_EXPLAIN_FIELD_BORROWS') === '1') {
 				$source = $argument->source();
-				$line = $source->location($argument->byte_start())['line'];
+				$line = $source->location($argument->byte_start())->line;
 				$reason = $by_value ? 'by-value parameter, ordinary value conversion' : 'explicit reference, no field value copy, '
 					. ($argument->receiver instanceof ast_this_expression ? 'receiver already live' : 'retained shared owner');
 				if ($by_value && $conversion === value_conversion::identity) {
@@ -4814,7 +4814,7 @@ CPP;
 	private function exception_origin(ast_node $site): string
 	{
 		$source = $site->source();
-		$line = $source->location($site->byte_start())['line'];
+		$line = $source->location($site->byte_start())->line;
 		$operand = $this->partition_origins ? "\0L" . $line . "\0" : (string) $line;
 		return $operand . ', ' . Cpp_String_Literals::bytes($source->logical_path ?? $source->path);
 	}

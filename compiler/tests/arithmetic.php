@@ -131,13 +131,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		verify($session->entry->entry->ast === $caller, 'Caller reparsed after signature change');
 		$write('int64', '8');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Arithmetic recovery failed');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Arithmetic recovery failed');
 		verify($session->entry->entry->ast === $caller, 'Caller reparsed on recovery');
 		$write('int64', '800');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'Body-only edit invalidated caller');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Body-only edit invalidated caller');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op rebuilt');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op rebuilt');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

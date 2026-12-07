@@ -160,7 +160,7 @@ namespace {
                         'changed', 'moved' => ['prepared' => 1, 'reused' => 256],
                         'added' => ['prepared' => 1, 'reused' => 257],
                     };
-                    check($prepared_counts === $expected_preparation, 'Preparation reuse mismatch: ' . $scenario);
+                    check([$prepared_counts->prepared, $prepared_counts->reused] === array_values($expected_preparation), 'Preparation reuse mismatch: ' . $scenario);
                     $preparation_proofs[$scenario] = $prepared_counts;
                 }
                 $previous = $current;

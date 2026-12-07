@@ -3,6 +3,21 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Project and build flags in command-line order. */
+final class program_options
+{
+	public readonly bool $force;
+	/** @var string[] */
+	public readonly array $functions /** list<string> */;
+
+	/** @param string[] $functions */
+	public function __construct(bool $force, array $functions /** list<string> */)
+	{
+		$this->force = $force;
+		$this->functions = $functions;
+	}
+}
+
 /** Adapts the program CLI arguments into source inventory, preparation, C++ generation and bundle publication. */
 final class Program_Command
 {
@@ -13,7 +28,7 @@ final class Program_Command
 	public static function build(array $arguments /** list<string> */): int /** int32 */
 	{
 		$options = self::options(array_slice($arguments, 7));
-		if (count($arguments) < 7 || $options === null || $options['force']) {
+		if (count($arguments) < 7 || $options === null || $options->force) {
 			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--optimize-function=NAME ...]\n");
 			return 2;
 		}
@@ -21,7 +36,7 @@ final class Program_Command
 		$config = Native_Build::configuration($arguments[6]);
 		$session = (new Module_Loader())->load($arguments[2], $arguments[4]);
 		Native_Build::check_dependencies($session);
-		$report = (new Project_Compiler())->run_loaded($session, $arguments[3], $arguments[4], false, $options['functions']);
+		$report = (new Project_Compiler())->run_loaded($session, $arguments[3], $arguments[4], false, $options->functions);
 		$report['native'] = Native_Build::run($arguments[4], $arguments[5], $config);
 		self::report($report);
 		return $report['native']['exit_code'] === 0 ? 0 : 1;
@@ -42,14 +57,13 @@ final class Program_Command
 				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
-		return self::report((new Project_Compiler())->run($arguments[2], $arguments[3], $arguments[4], $options['force'], $options['functions']));
+		return self::report((new Project_Compiler())->run($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions));
 	}
 
 	/** Parse optional body selections shared by both project entry points.
 	 * @param string[] $flags
-	 * @return array{force:bool,functions:list<string>}|null
 	 */
-	private static function options(array $flags): ?array
+	private static function options(array $flags /** list<string> */): ?program_options
 	{
 		$force = false;
 		$functions = [];
@@ -58,7 +72,7 @@ final class Program_Command
 			elseif (str_starts_with($flag, '--optimize-function=') && ($name = substr($flag, strlen('--optimize-function='))) !== '') $functions[] = $name;
 			else return null;
 		}
-		return ['force' => $force, 'functions' => $functions];
+		return new program_options($force, $functions);
 	}
 
 	/**

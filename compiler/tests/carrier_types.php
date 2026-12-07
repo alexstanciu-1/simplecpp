@@ -105,7 +105,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			}
 			$stats = Incremental_Preparation::prepare($session, $target);
 			if ($step > 0 && $step < 4) {
-				verify($stats['prepared'] === 2, 'Carrier contract change missed observing body');
+				verify($stats->prepared === 2, 'Carrier contract change missed observing body');
 			}
 			verify($session->scope->entry('func:inspect') === $slot, 'Stable entry replaced');
 			$files = $session->files();
@@ -122,7 +122,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$session->dependency_watches->watch($slot, $root->main()->body());
 		}
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op reparsed signatures');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op reparsed signatures');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

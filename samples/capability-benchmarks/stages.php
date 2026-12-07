@@ -85,9 +85,9 @@ namespace {
                 $preparation = ms($start);
                 check(($error !== null) === ($scenario === 'signature_error'), 'Unexpected preparation outcome: ' . ($error ?? $scenario));
                 if ($error !== null) { check(str_contains($error, 'conversion'), 'Wrong signature error: ' . $error); }
-                if ($is_noop) { check($report['prepared'] === 0, 'No-op prepared bodies'); }
-                if ($scenario === 'body_edit') { check($report['prepared'] === 2, 'Body edit invalidated caller'); }
-                if ($scenario === 'recovery') { check($report['prepared'] === 3, 'Signature recovery did not rebuild caller'); }
+                if ($is_noop) { check($report->prepared === 0, 'No-op prepared bodies'); }
+                if ($scenario === 'body_edit') { check($report->prepared === 2, 'Body edit invalidated caller'); }
+                if ($scenario === 'recovery') { check($report->prepared === 3, 'Signature recovery did not rebuild caller'); }
                 $results['incremental'][$scenario][] = ['frontend_ms' => $frontend, 'prepare_ms' => $preparation,
                     'total_ms' => $frontend + $preparation, 'source_reads' => $GLOBALS['source_reads'],
                     'reused_asts' => $reused, 'bodies' => $report, 'diagnostic' => $error];

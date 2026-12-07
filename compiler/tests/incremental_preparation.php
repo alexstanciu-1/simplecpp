@@ -30,9 +30,9 @@ try
 		$session = $compiler->frontend($app);
 		$target = new entry_target(31);
 		/** Return: test report. */
-		$prepare = static fn(\scpp\compiler\compilation_session $session): array /** array<string,mixed> */ => Incremental_Preparation::prepare($session,
+		$prepare = static fn(\scpp\compiler\compilation_session $session): \scpp\compiler\preparation_counts => Incremental_Preparation::prepare($session,
 			$target);
-		verify($prepare($session) === ['prepared' => 3, 'reused' => 0], 'Initial cache construction');
+		verify($prepare($session) == new \scpp\compiler\preparation_counts(3, 0), 'Initial cache construction');
 		$symbols = $session->scope;
 		$slot = $symbols->entry('func:second');
 		$first_body = $symbols->resolve('func:first')->body();
@@ -57,14 +57,14 @@ try
 		}
 		catch (LogicException) {
 		}
-		verify($prepare($session) === ['prepared' => 0, 'reused' => 3], 'Unchanged caches rebuilt');
+		verify($prepare($session) == new \scpp\compiler\preparation_counts(0, 3), 'Unchanged caches rebuilt');
 		file_put_contents($second, $head('second') . '{ echo "changed"; }');
 		$session = $compiler->frontend($app, $session);
 		verify(($session->scope === $symbols) && ($symbols->entry('func:second') === $slot),
 			'Stable identity replaced');
 		verify(($slot->status === change_status::changed) && $first_body->is_prepared(),
 			'Body edit invalidated caller');
-		verify($prepare($session) === ['prepared' => 1, 'reused' => 2], 'Body-only preparation scope');
+		verify($prepare($session) == new \scpp\compiler\preparation_counts(1, 2), 'Body-only preparation scope');
 		verify(($call->function_def() !== $old_second) && ($call->function_def() === $slot->declaration()),
 			'Cached call did not follow new destination');
 		rename($second, $app . '/moved.' . \scpp\compiler\flavor::from($flavor)->source_extension());
@@ -72,7 +72,7 @@ try
 		$session = $compiler->frontend($app, $session);
 		verify(($symbols->entry('func:second') === $slot) && $first_body->is_prepared(),
 			'Move invalidated unchanged contract');
-		verify($prepare($session) === ['prepared' => 1, 'reused' => 2], 'Moved body preparation');
+		verify($prepare($session) == new \scpp\compiler\preparation_counts(1, 2), 'Moved body preparation');
 		unlink($second);
 		$session = $compiler->frontend($app, $session);
 		verify(($slot->status === change_status::removed) && ($slot->declaration() === null) && (!$first_body->is_prepared()),
@@ -96,7 +96,7 @@ try
 		$session = $compiler->frontend($app, $session);
 		verify(($symbols->entry('func:second') === $slot) && ($slot->status === change_status::added),
 			'Reactivation lost identity');
-		verify($prepare($session) === ['prepared' => 2, 'reused' => 1], 'Reactivation preparation scope');
+		verify($prepare($session) == new \scpp\compiler\preparation_counts(2, 1), 'Reactivation preparation scope');
 		if ($flavor !== 'cpp')
 		{
 			file_put_contents($second, $head('second', 'int') . '{ return; }');
@@ -111,7 +111,7 @@ try
 			}
 			file_put_contents($second, $head('second') . '{}');
 			$session = $compiler->frontend($app, $session);
-			verify($prepare($session) === ['prepared' => 2, 'reused' => 1], 'Signature repair');
+			verify($prepare($session) == new \scpp\compiler\preparation_counts(2, 1), 'Signature repair');
 		}
 		/** @var \scpp\compiler\ast_function_declaration $current_declaration */
 		$current_declaration = $slot->declaration();
@@ -133,7 +133,7 @@ try
 		$session = $compiler->frontend($app, $session);
 		verify(($session->dependency_watches->observer_count($slot) === 0) && (!$first_body->is_prepared()),
 			'Replaced body retained subscription/cache readiness');
-		verify($prepare($session) === ['prepared' => 2, 'reused' => 1], 'Rename/observer replacement');
+		verify($prepare($session) == new \scpp\compiler\preparation_counts(2, 1), 'Rename/observer replacement');
 		verify($session->dependency_watches->observer_count($other) === 1,
 			'Replacement body failed to subscribe');
 		$duplicate = $app . '/duplicate.' . \scpp\compiler\flavor::from($flavor)->source_extension();
@@ -149,8 +149,8 @@ try
 		}
 		unlink($duplicate);
 		$session = $compiler->frontend($app, $session);
-		verify($prepare($session) === ['prepared' => 1, 'reused' => 2], 'Ambiguity recovery');
-		verify(Incremental_Preparation::prepare($session, new entry_target(15)) === ['prepared' => 1, 'reused' => 2],
+		verify($prepare($session) == new \scpp\compiler\preparation_counts(1, 2), 'Ambiguity recovery');
+		verify(Incremental_Preparation::prepare($session, new entry_target(15)) == new \scpp\compiler\preparation_counts(1, 2),
 			'Entry target cache context ignored');
 		// A never-declared name also gets a stable identity and subscription during failed preparation.
 		file_put_contents($first, $head('first') . '{ absent(); }');
@@ -166,7 +166,7 @@ try
 		file_put_contents($second, $head('absent') . '{}');
 		$session = $compiler->frontend($app, $session);
 		verify($symbols->entry('func:absent') === $absent, 'First declaration replaced unresolved identity');
-		verify($prepare($session) === ['prepared' => 2, 'reused' => 1], 'Unknown-name repair');
+		verify($prepare($session) == new \scpp\compiler\preparation_counts(2, 1), 'Unknown-name repair');
 		unlink($first);
 		$session = $compiler->frontend($app, $session);
 		verify($session->dependency_watches->observer_count($absent) === 0,

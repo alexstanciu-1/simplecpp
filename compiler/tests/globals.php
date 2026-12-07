@@ -177,14 +177,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$compiler = new Project_Compiler();
 		$session = $compiler->frontend($directory);
 		$target = new entry_target(31);
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 1, 'reused' => 0], 'Cold globals');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(1, 0), 'Cold globals');
 		$caller = $session->entry->entry->ast;
 		$read = $caller->main()->body()->statements[0]->values[0];
 		$slot = $session->scope->entry('var:Lib\value');
 		$old = $read->declaration();
 		file_put_contents($lib_path, wrap($flavor, 'Lib', global_text($flavor, 'value', '100')));
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 0, 'reused' => 1], 'Initializer edit invalidated storage read');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(0, 1), 'Initializer edit invalidated storage read');
 		verify($session->entry->entry->ast === $caller, 'Unchanged caller replaced');
 		verify(($read->declaration() !== $old) && ($read->declaration()->initializer->integer() === 100), 'Read retained old declaration');
 		file_put_contents($lib_path, '// removed global');
@@ -202,7 +202,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		file_put_contents($lib_path, wrap($flavor, 'Lib', global_text($flavor, 'value', '12')));
 		$session = $compiler->frontend($directory, $session);
 		verify($session->scope->entry('var:Lib\value') === $slot, 'Global identity not reactivated');
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 1, 'reused' => 0], 'Reader not repaired');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(1, 0), 'Reader not repaired');
 		file_put_contents($lib_path, wrap($flavor, 'Lib', global_text($flavor, 'value', '1', 'vector')));
 		touch($lib_path, time() + 2);
 		$session = $compiler->frontend($directory, $session);

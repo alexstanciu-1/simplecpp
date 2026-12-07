@@ -54,7 +54,7 @@ try {
 		// No preparation between frontend generations must not lose newly parsed work.
 		$session = $compiler->frontend($app, $session);
 		verify(($session->preparation_work === $work) && ($work->pending_count() === 2), 'No-op lost pending work');
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 2, 'reused' => 0], 'Initial preparation');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(2, 0), 'Initial preparation');
 		verify(($work->pending_count() === 0) && ($work->pending() === []), 'Successful bodies/buckets stayed queued');
 		$caller = $session->entry->entry->ast->main()->body();
 		$callee = $session->scope->resolve('func:value')->body();
@@ -65,17 +65,17 @@ try {
 		$session->dependency_watches->dispatch();
 		$caller->invalidate_dependencies();
 		verify(($work->pending_count() === 1) && ($work->pending()[$main_key] ?? null)?->offsetExists($caller), 'Invalidation failed to deduplicate');
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 1, 'reused' => 1], 'Queued consumer selection');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(1, 1), 'Queued consumer selection');
 		$session = $compiler->frontend($app, $session);
 		verify($work->pending_count() === 0, 'No-op queued prepared bodies');
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 0, 'reused' => 2], 'No-op preparation');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(0, 2), 'No-op preparation');
 		file_put_contents($library, $constant('80') . $fn('value', 'return 9;'));
 		$session = $compiler->frontend($app, $session);
 		verify($work->pending_count() === 2, 'Constant change missed consumer/new body');
 		verify(!($work->pending()[$library_key] ?? null)?->offsetExists($callee), 'Retired body remained pending');
 		$callee->invalidate_dependencies();
 		verify($work->pending_count() === 2, 'Detached body rejoined queue');
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 2, 'reused' => 0], 'Constant change preparation');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(2, 0), 'Constant change preparation');
 		verify($caller->statements[1]->values[0]->constant() === 80, 'Constant fact not refreshed');
 		file_put_contents($library, $constant('80') . $fn('value', 'return 123;'));
 		$session = $compiler->frontend($app, $session);
@@ -99,7 +99,7 @@ try {
 		file_put_contents($added, $fn('missing', 'return 7;'));
 		$session = $compiler->frontend($app, $session);
 		verify(($work->body_count() === 3) && ($work->pending_count() === 2), 'Missing-name recovery work');
-		verify(Incremental_Preparation::prepare($session, $target) === ['prepared' => 2, 'reused' => 1], 'Missing-name recovery');
+		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(2, 1), 'Missing-name recovery');
 		// Global declaration failure leaves new work queued, including bodies without any watches yet.
 		file_put_contents($added, $constant('99') . $fn('missing', 'return 77;'));
 		$session = $compiler->frontend($app, $session);
@@ -127,7 +127,7 @@ try {
 		Function_Preparation::reset_body($caller);
 		verify($work->pending_count() === 1, 'Explicit reset bypassed scheduling');
 		Incremental_Preparation::prepare($session, $target);
-		verify(Incremental_Preparation::prepare($session, new entry_target(15)) === ['prepared' => 1, 'reused' => 2], 'Entry target omitted');
+		verify(Incremental_Preparation::prepare($session, new entry_target(15)) == new \scpp\compiler\preparation_counts(1, 2), 'Entry target omitted');
 		verify($work->pending_count() === 0, 'Target preparation stayed queued');
 		// Multiple bodies in one unit: complete peers without losing failed work or mutating a snapshot.
 		$grouped = $app . '/grouped.' . \scpp\compiler\flavor::from($flavor)->source_extension();
@@ -149,7 +149,7 @@ try {
 		verify(($work->body_count() === 5) && ($work->pending_count() === 2), 'Move duplicated work membership');
 		file_put_contents($moved, $fn('good', 'return 1;') . $fn('bad', 'return 100;'));
 		$session = $compiler->frontend($app, $session);
-		verify(Incremental_Preparation::prepare($session, new entry_target(15)) === ['prepared' => 2, 'reused' => 3], 'Grouped recovery');
+		verify(Incremental_Preparation::prepare($session, new entry_target(15)) == new \scpp\compiler\preparation_counts(2, 3), 'Grouped recovery');
 		verify($work->pending() === [], 'Recovered bucket was not removed');
 		unlink($moved);
 		$session = $compiler->frontend($app, $session);

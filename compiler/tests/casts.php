@@ -166,7 +166,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		verify($session->entry->entry->ast === $caller, 'Caller reparsed after signature change');
 		$write('float', '8.75');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'Cast recovery failed');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'Cast recovery failed');
 		verify(($session->entry->entry->ast === $caller) && ($caller->tokens === $tokens), 'Caller syntax replaced');
 		$sources = [];
 		foreach ($session->files() as $path => $file) {
@@ -177,12 +177,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$fixtures[$flavor->name . '_recovery'] = ['files' => $native_files, 'stdout_hex' => bin2hex('8')];
 		$write('float', '98.75');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'Body-only edit invalidated caller');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Body-only edit invalidated caller');
 		file_put_contents($main, 'echo (int) (bool) value(); return 8;');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Changed cast target not prepared');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Changed cast target not prepared');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op rebuilt');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op rebuilt');
 		// A constant used inside a cast remains an ordinary watched symbol, including value changes and tombstones.
 		$constant = static fn(string $value): string => $flavor === flavor::js
 			? 'const LIMIT: int = ' . $value . ';' : 'const int LIMIT = ' . $value . ';';
@@ -199,7 +199,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unknown');
 		file_put_contents($lib, $constant('9'));
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'Constant cast recovery');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Constant cast recovery');
 		verify($session->entry->entry->ast === $reader, 'Constant edit replaced reader AST');
 	}
 	finally {

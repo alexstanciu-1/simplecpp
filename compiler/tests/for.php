@@ -228,7 +228,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unknown');
 		$write('int64', $var('v') . '+1');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 2, 'For update recovery failed');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 2, 'For update recovery failed');
 		verify(($session->entry->entry->ast === $caller) && ($caller->tokens === $tokens), 'Caller syntax replaced');
 		$sources = [];
 		foreach ($session->files() as $path => $file) {
@@ -242,14 +242,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$fixtures[$flavor->name . '_recovery'] = ['files' => $native_files, 'stdout_hex' => ''];
 		$write('int64', $var('v') . '+100');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 1, 'Body edit invalidated caller');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Body edit invalidated caller');
 		file_put_contents($main, $loop('break;') . 'return 8;');
 		$callee = $session->scope->entry('func:step')->declaration();
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['prepared'] === 1, 'For source edit');
+		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'For source edit');
 		verify($session->scope->entry('func:step')->declaration() === $callee, 'Source edit replaced callee');
 		$session = $compiler->frontend($directory, $session);
-		verify(Incremental_Preparation::prepare($session, $target)['reused'] === 2, 'No-op rebuilt');
+		verify(Incremental_Preparation::prepare($session, $target)->reused === 2, 'No-op rebuilt');
 	}
 	finally {
 		foreach (glob($directory . '/*') as $path) {

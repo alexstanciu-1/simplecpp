@@ -118,7 +118,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 				continue;
 			}
 			$stats = Incremental_Preparation::prepare($session, $target);
-			if ($step === 1) check($stats['prepared'] === 2, 'Caller/signature invalidation must leave unrelated body reusable');
+			if ($step === 1) check($stats->prepared === 2, 'Caller/signature invalidation must leave unrelated body reusable');
 			$files = $session->files();
 			$output = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session),
 				$output, $session->preparation_work->emission_sources());
@@ -131,7 +131,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			check($incremental === $fresh, 'Recovery differs from fresh compilation');
 			$fixtures[$flavor->name . '-incremental-' . $step] = ['files' => $incremental, 'stdout_hex' => bin2hex((string)(int)(float)$value)];
 			$noop = Incremental_Preparation::prepare($session, $target);
-			check($noop['prepared'] === 0, 'No-op redoes preparation');
+			check($noop->prepared === 0, 'No-op redoes preparation');
 			$reused = Cpp_Program::emit(new prepared_program($session->entry_key(), $files, new prepared_entry($root, $target), $session), $output, $session->preparation_work->emission_sources());
 			check($reused->emitted_sources === [], 'No-op redoes emission');
 		}

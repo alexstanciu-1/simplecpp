@@ -106,7 +106,7 @@ try
 	$body = $session->scope->resolve('func:show')->body();
 	file_put_contents($directory . '/lib.phs', 'function show(): void { $n int=1; $n=19; echo $n; }');
 	$session = $compiler->frontend($directory, $session);
-	verify(Incremental_Preparation::prepare($session, new entry_target(31))['prepared'] === 1, 'Wrong incremental scope');
+	verify(Incremental_Preparation::prepare($session, new entry_target(31))->prepared === 1, 'Wrong incremental scope');
 	verify($session->entry->entry->ast === $caller, 'Caller reparsed');
 	$changed = $session->scope->resolve('func:show')->body();
 	verify($changed !== $body && $changed->statements[2]->values[0]->constant() === 19, 'Stale assignment cache');
