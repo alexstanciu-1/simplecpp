@@ -311,3 +311,8 @@ supports the ownership optimization at this site, with an inconclusive
 five-file latency effect. The experiment used a fixture-specific emitter
 in an isolated checkout; production lowering would need to establish the
 lender's lifetime and absence of mutation or escape for each eligible call.
+
+**Deferred debt.** Keep the by-value owner boundary in production. Revisit
+checked borrowing when a runtime profile shows significant owner traffic
+across hot calls. Use the invoice case to validate lender lifetime, empty
+access and unwind cleanup before generalizing the optimization.
