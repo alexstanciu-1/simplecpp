@@ -279,12 +279,14 @@ final class ast_file_node extends ast_node
 		return $this->static_implementations[$method->symbol_key()] ?? [];
 	}
 
-	/** Executable definitions in stable publication order. @return \Generator<ast_function_declaration> */
-	public function implementations(): \Generator
+	/** Visit executable definitions in stable publication order. @param \Closure(ast_function_declaration):void $visit */
+	public function visit_implementations(\Closure $visit): void
 	{
-		foreach ($this->functions() as $method) {
-			if ($method->is_static) yield from $this->static_implementations[$method->symbol_key()] ?? [];
-			else yield $method;
+		foreach ($this->declaration_nodes as $method) {
+			if (!($method instanceof ast_function_declaration) || $method->is_implicit_entry) continue;
+			if ($method->is_static) {
+				foreach ($this->static_implementations[$method->symbol_key()] ?? [] as $implementation) $visit($implementation);
+			} else $visit($method);
 		}
 	}
 

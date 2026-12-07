@@ -445,18 +445,13 @@ final class Reference_Call_Cycles
 		if ($this->errors !== []) throw new diagnostic_group(Declaration_Diagnostics::ordered($this->errors));
 	}
 
-	/** Resolve current-generation bodies lazily from watched symbols and concrete lexical invocations. */
-	private function callees(reference_call_node $body): \Generator
+	/** Follow one current-generation edge and update the component's low link. */
+	private function visit_edge(reference_call_node $callee, int $id /** uint64 */, int &$low /** size_t */, bool &$self_call): void
 	{
-		yield from $this->indirect[spl_object_id($body)] ?? [];
-		$targets = $this->targets[$body] ?? null;
-		if ($targets !== null) foreach ($targets as $symbol) {
-			if ($targets[$symbol] && ($callee = $symbol->declaration()?->optional_body()) !== null) yield $callee;
-		}
-		foreach ($this->closure_edges[$body] ?? [] as $target => $_) {
-			$callee = $target->cycle_callee();
-			if ($callee !== null) yield $callee;
-		}
+		$next = spl_object_id($callee);
+		if ($next === $id) $self_call = true;
+		if (!isset($this->order[$next])) $low = min($low, $this->visit($callee));
+		elseif (isset($this->active[$next])) $low = min($low, $this->order[$next]);
 	}
 
 	/** Pop one complete component at its lowest discovery index and diagnose its reference-return members. */
@@ -467,11 +462,16 @@ final class Reference_Call_Cycles
 		$this->stack[] = $body;
 		$this->active[$id] = true;
 		$self_call = false;
-		foreach ($this->callees($body) as $callee) {
-			$next = spl_object_id($callee);
-			if ($next === $id) $self_call = true;
-			if (!isset($this->order[$next])) $low = min($low, $this->visit($callee));
-			elseif (isset($this->active[$next])) $low = min($low, $this->order[$next]);
+		foreach ($this->indirect[$id] ?? [] as $callee) $this->visit_edge($callee, $id, $low, $self_call);
+		$targets = $this->targets[$body] ?? null;
+		if ($targets !== null) foreach ($targets as $symbol) {
+			if ($targets[$symbol] && ($callee = $symbol->declaration()?->optional_body()) !== null) {
+				$this->visit_edge($callee, $id, $low, $self_call);
+			}
+		}
+		foreach ($this->closure_edges[$body] ?? [] as $target => $_) {
+			$callee = $target->cycle_callee();
+			if ($callee !== null) $this->visit_edge($callee, $id, $low, $self_call);
 		}
 		if ($low === $this->order[$id]) {
 			$cyclic = $self_call || end($this->stack) !== $body;

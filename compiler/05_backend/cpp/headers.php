@@ -252,12 +252,13 @@ final class Cpp_Headers
 		foreach ($record->fields as $field) {
 			$type = $field->storage_type();
 			if ($type instanceof application_collection_type) {
-				foreach (self::collection_owners($type) as $payload) {
-					if ($emitter->source_owner($payload)) continue;
+				self::visit_collection_owners($type, function (record_type_definition $payload) use ($emitter, $root, $header, &$methods, &$headers, &$includes): bool {
+					if ($emitter->source_owner($payload)) return false;
 					$methods[$payload->name] ??= $emitter->owner_methods($payload->shared, $headers);
 					$child = $this->publish_record($payload->declaration, $emitter, $root);
 					if ($child !== $header) $includes[$child] = true;
-				}
+					return false;
+				});
 			}
 			if ($type instanceof record_handle_definition) {
 				if ($emitter->source_owner($type->payload)) continue;
@@ -302,9 +303,8 @@ final class Cpp_Headers
 			$type = $field->storage_type();
 			if ($type instanceof application_collection_type) {
 				$children[$this->publish_collection($type, $emitter, $root)] = true;
-				foreach (self::collection_owners($type) as $payload) {
-					if (!$emitter->source_owner($payload)) $needs_methods = true;
-				}
+				$needs_methods = $needs_methods || self::visit_collection_owners($type,
+					static fn(record_type_definition $payload): bool => !$emitter->source_owner($payload));
 			} elseif ($type instanceof record_handle_definition) {
 				$children[$emitter->owner_header($type->payload->shared, $this->files)] = true;
 				$this->owner_include();
@@ -335,10 +335,11 @@ final class Cpp_Headers
 		if (isset($this->files['units/' . $header])) return $header;
 		$includes = [$layout => true];
 		$methods = $headers = [];
-		foreach (self::collection_owners($type) as $payload) {
+		self::visit_collection_owners($type, function (record_type_definition $payload) use ($emitter, $root, &$methods, &$headers, &$includes): bool {
 			$includes[$this->publish_record($payload->declaration, $emitter, $root)] = true;
 			$methods[$payload->name] ??= $emitter->owner_methods($payload->shared, $headers);
-		}
+			return false;
+		});
 		$text = "#pragma once\n";
 		foreach ($includes as $path => $_) $text .= "#include \"$path\"\n";
 		foreach ($headers as $path => $_) $text .= "#include <$path>\n";
@@ -414,7 +415,7 @@ final class Cpp_Headers
 	private function collection_header_name(application_collection_type $type, string $root): string
 	{
 		if ($this->standalone_collection($type)) return Cpp_Identifier::artifact_key($type->cpp_type()) . '.hpp';
-		foreach (self::collection_owners($type) as $_) {
+		if (self::visit_collection_owners($type, static fn(record_type_definition $payload): bool => true)) {
 			return 'complete_' . Cpp_Identifier::artifact_key($type->cpp_type()) . '.hpp';
 		}
 		return 'field_' . Cpp_Identifier::artifact_key($type->cpp_type()) . '.hpp';
@@ -462,13 +463,16 @@ final class Cpp_Headers
 	}
 
 	/** STATIC METHODS */
-	/** Owner declarations suffice inside a concrete container. Publish their methods after the enclosing layout. */
-	private static function collection_owners(application_collection_type $type): \Generator
+	/** Walk nested collection owners in order, stopping when the visitor returns true.
+	 * @param \Closure(record_type_definition):bool $visit
+	 */
+	private static function visit_collection_owners(application_collection_type $type, \Closure $visit): bool
 	{
 		foreach ($type->concrete_types() as $argument) {
-			if ($argument instanceof record_handle_definition) yield $argument->payload;
-			elseif ($argument instanceof application_collection_type) yield from self::collection_owners($argument);
+			if ($argument instanceof record_handle_definition && $visit($argument->payload)) return true;
+			if ($argument instanceof application_collection_type && self::visit_collection_owners($argument, $visit)) return true;
 		}
+		return false;
 	}
 
 	public static function layout_header(ast_record_declaration $record): string

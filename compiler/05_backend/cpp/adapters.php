@@ -136,13 +136,13 @@ final class Cpp_Adapters
 		return 'scpp_adapter_' . $key . '(' . implode(', ', $arguments) . ')';
 	}
 
-	/** Complete dependency identities, consumed by the existing unit declaration planner. @return \Generator<type_definition> */
-	public function dependencies(): \Generator
+	/** Append result, body and parameter dependencies in declaration order. @param type_definition[] $types */
+	public function append_dependencies(array &$types /** list<type_definition> */): void
 	{
 		foreach ($this->requests as $request) {
-			yield $request->result;
-			yield from $request->body_types;
-			foreach ($request->parameters as $parameter) yield $parameter->type;
+			$types[] = $request->result;
+			foreach ($request->body_types as $type) $types[] = $type;
+			foreach ($request->parameters as $parameter) $types[] = $parameter->type;
 		}
 	}
 

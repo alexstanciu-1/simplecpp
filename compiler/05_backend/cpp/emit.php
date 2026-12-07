@@ -974,8 +974,9 @@ CPP;
 			}
 		}
 		$unit_flavor = null;
-		foreach ($file->implementations() as $function) {
-			if ($function->is_abstract) continue;
+		$file->visit_implementations(function (ast_function_declaration $function) use ($declarations, &$eligible, &$definitions, &$unit_flavor,
+			&$global_references, &$required_headers, &$keys, &$definition_scopes): void {
+			if ($function->is_abstract) return;
 			$name = self::function_name($function);
 			if ($function->is_constructor()) {
 				$owner = $function->parent->definition->shared;
@@ -999,7 +1000,7 @@ CPP;
 				$eligible = false;
 				$definitions[] = $this->generator_definition($function->return_type_def(), $declarations, $global_references, $required_headers);
 				$unit_flavor ??= $this->adapter_flavor;
-				continue;
+				return;
 			}
 			if ($function->is_async) $this->require_task($function->return_type_def(), $required_headers);
 			$this->async_body = $function->is_async;
@@ -1057,7 +1058,7 @@ CPP;
 				$definitions[] = $this->wait_signature($function, $required_headers) . "\n{\n\treturn sync_wait("
 					. $name . '(' . implode(', ', $arguments) . "));\n}\n";
 			}
-		}
+		});
 		if ($entry !== null) {
 			$this->adapter_flavor = null;
 			$body = $entry->body();
@@ -1066,7 +1067,9 @@ CPP;
 			$unit_flavor ??= $this->adapter_flavor;
 			$definitions[] = 'int ' . $entry_name . "()\n{\n" . $this->local_imports() . implode("\n", $lines) . "\n}\n";
 		}
-		foreach ($this->inline_adapters->dependencies() as $type) {
+		$complete = [];
+		$this->inline_adapters->append_dependencies($complete);
+		foreach ($complete as $type) {
 			if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
 		}
 		$private_prototypes = $prototype_scopes = [];
@@ -1084,8 +1087,8 @@ CPP;
 			}
 		}
 		$slot_headers = [];
-		$complete = [...$this->inline_adapters->dependencies(), ...$this->async_results];
-		foreach ($this->concrete_collections->dependencies() as $type) {
+		foreach ($this->async_results as $type) $complete[] = $type;
+		foreach ($this->concrete_collections->requested_types() as $collection) foreach ($collection->concrete_types() as $type) {
 			if ($type instanceof record_handle_definition && $this->source_owner($type->payload)) {
 				$slot_headers[$this->owner_header($type->payload->shared, $this->owner_files)] = true;
 			} else $complete[] = $type;
@@ -5031,20 +5034,19 @@ CPP;
 	{
 		return $integer === \PHP_INT_MIN ? '(-9223372036854775807LL - 1LL)' : (string)$integer . 'LL';
 	}
-	/** Each distinct inherited signature needs one override, even when multiple interfaces introduce it. */
-	private static function variance_bridges(ast_record_declaration $record): \Generator
+	/** First bridge for each inherited signature, in implementation order. @return method_adaptation[] */
+	private static function variance_bridges(ast_record_declaration $record): array /** array<string,method_adaptation> */
 	{
-		$bridges = $record->definition->interface_adaptations;
+		$bridges = [];
+		foreach ($record->definition->interface_adaptations as $bridge) {
+			$bridges[self::virtual_name($bridge->contract)] ??= $bridge;
+		}
 		foreach ($record->methods as $method) {
-			if ($method->adapted_base !== null) $bridges[] = new method_adaptation($method->adapted_base, $method);
+			if ($method->adapted_base !== null) {
+				$bridges[self::virtual_name($method->adapted_base)] ??= new method_adaptation($method->adapted_base, $method);
+			}
 		}
-		$seen = [];
-		foreach ($bridges as $bridge) {
-			$key = self::virtual_name($bridge->contract);
-			if (isset($seen[$key])) continue;
-			$seen[$key] = true;
-			yield $bridge;
-		}
+		return $bridges;
 	}
 
 	/** An inherited ordinary implementation may introduce its own dispatch slot alongside an adapted interface. */

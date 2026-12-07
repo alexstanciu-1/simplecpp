@@ -136,10 +136,10 @@ final class Cpp_Concrete_Collections
 		return array_map(static fn(string $name): string => Cpp_Identifier::forward('class', $name), $names);
 	}
 
-	/** @return \Generator<type_definition> Existing declaration planning supplies complete element types first. */
-	public function dependencies(): \Generator
+	/** Requested collections in dependency-first order. @return application_collection_type[] */
+	public function requested_types(): array /** array<string,application_collection_type> */
 	{
-		foreach ($this->types as $type) foreach ($type->concrete_types() as $argument) yield $argument;
+		return $this->types;
 	}
 
 	/** Guarded concrete definitions follow complete dependencies, just like existing inline adapters. @return string[] */

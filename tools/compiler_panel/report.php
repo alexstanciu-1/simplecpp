@@ -6,7 +6,7 @@ require_once __DIR__ . '/../../compiler/host/syntax.php';
 require_once __DIR__ . '/../../compiler/host/compilation.php';
 
 use scpp\compiler\{Program_Loader, flavor, Tokenizer, Parser, Symbol_Publication, Syntax_Inspection,
-	Compilation_Inspection, Program_Preparation, Native_Target, Cpp_Program, diagnostic_group, ast_global_declaration};
+	Compilation_Inspection, Program_Preparation, Native_Target, Cpp_Program, diagnostic_group, ast_function_declaration, ast_global_declaration};
 
 /** Records stage work separately from inspection serialization; failed stages retain prior reports. */
 final class Panel_Report
@@ -84,12 +84,12 @@ try {
 		static function ($p): array {
 			$result = ['entry' => Compilation_Inspection::program($p->entry), 'functions_by_file' => [], 'globals_by_file' => []];
 			foreach ($p->files as $path => $file) {
-				foreach ($file->implementations() as $function) {
+				$file->visit_implementations(static function (ast_function_declaration $function) use (&$result, $path): void {
 					$result['functions_by_file'][$path][] = ['name' => $function->name(),
 						'return_type' => $function->return_type_def()->name,
 						'called_type' => $function->instance?->called->declaration()->name(),
 						'body' => $function->optional_body() === null ? null : Compilation_Inspection::body($function->body())];
-				}
+				});
 				foreach ($file->globals() as $global) {
 					$result['globals_by_file'][$path][] = Compilation_Inspection::global_row($global);
 				}
