@@ -1,0 +1,50 @@
+enum PathKind:string {
+    case File = "__FILE__";
+    case Directory = "__DIR__";
+}
+
+interface NameBinding {
+    public function symbol_key(): string;
+}
+
+final class PathBinding implements NameBinding {
+    public readonly PathKind $kind;
+
+    public function __construct(PathKind $kind) {
+        $this->kind = $kind;
+    }
+
+    public override function symbol_key(): string {
+        return "const:" . enum_value($this->kind);
+    }
+}
+
+// A direct target is already an owning binding in the prepared name slot.
+function direct_target(NameBinding $binding): NameBinding {
+    return $binding;
+}
+
+enum FactoryKind {
+    case array_map = 1;
+    case array_filter = 2;
+    case in_array = 3;
+    case collection_map = 4;
+    case collection_filter = 5;
+    case sequence_map = 6;
+    case sequence_filter = 7;
+    case keyed_map = 8;
+    case keyed_filter = 9;
+}
+
+data struct FactoryDescriptor {
+    public FactoryKind $kind;
+
+    public function callback_position(): int {
+        if ($this->kind === FactoryKind::in_array) { return -1; }
+        return $this->kind === FactoryKind::array_map ? 0 : 1;
+    }
+
+    public function operation_name(): string {
+        return enum_name($this->kind);
+    }
+}
