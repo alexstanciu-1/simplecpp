@@ -50,9 +50,9 @@ final class Lowering_Publication
 					if (($type = $decl->return_type_def()) instanceof generator_type_definition) {
 						if ($type->iteration_key_type() !== null || $type->iteration_value_type() !== type_int64::instance()
 							|| $decl->parent instanceof ast_method_owner || count($decl->parameters) !== 1
-							|| $decl->parameters[0]->mode !== passing_mode::value || !$decl->parameters[0]->type_def() instanceof shared_record_type_definition) Scalar_Lowering::unsupported($decl);
+							|| $decl->parameters[0]->mode !== passing_mode::value || (!($decl->parameters[0]->type_def() instanceof shared_record_type_definition) && $decl->parameters[0]->type_def() !== type_vector_int64::instance())) Scalar_Lowering::unsupported($decl);
 						$key = $decl->symbol_key();
-						$contract = $this->layouts->cursors[$key] = new lowered_cursor_contract(Lowered_Declarations::symbol($decl->name()));
+						$contract = $this->layouts->cursors[$key] = new lowered_cursor_contract(Lowered_Declarations::symbol($decl->name()), $decl->parameters[0]->type_def() === type_vector_int64::instance());
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;
@@ -128,7 +128,7 @@ final class Lowering_Publication
 		$this->prepared->require_prepared();
 		foreach ($this->destructors as $name => $method) {
 			$drop = $this->layouts->destructors[$name];
-			if (!isset($drop->outputs)) $drop->lower($method);
+			if (!isset($drop->outputs)) $drop->lower($method, $this->layouts->required_layouts[$drop->record] ?? []);
 		}
 		foreach ($this->units as $unit) {
 			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) $symbol->lower($this->generators[$key], $this->layouts);

@@ -1,0 +1,140 @@
+#ifndef SCPP_IR_APPLICATION_HASH_HPP
+#define SCPP_IR_APPLICATION_HASH_HPP
+#include <scpp/detail/hash_storage.hpp>
+#include <scpp/owner_access.hpp>
+#include <scpp/vectors.hpp>
+#include <scpp/hashes.hpp>
+
+namespace scpp_ir {
+struct strong_key {
+    scpp::application_control* control;
+    explicit strong_key(scpp::application_control* value) noexcept : control(value) {
+        if (control) control->retain_strong();
+    }
+    strong_key(const strong_key& other) noexcept : strong_key(other.control) {}
+    strong_key(strong_key&& other) noexcept : control(other.control) { other.control = nullptr; }
+    ~strong_key() { if (control) control->release_strong(); }
+};
+struct owner_identity {
+    static uint64_t hash_key(const strong_key& key) noexcept { return scpp::detail::hash_pointer(key.control); }
+    static bool equal_key(const strong_key& a, const strong_key& b) noexcept { return a.control == b.control; }
+};
+struct integer_identity {
+    static uint64_t hash_key(int64_t key) noexcept { return scpp::detail::hash_integer(key); }
+    static bool equal_key(int64_t a, int64_t b) noexcept { return a == b; }
+};
+
+// These layouts contain integer fields. Moving an inline source record keeps
+// its fields readable by its destructor. Share the immutable move snapshot
+// until the transient source is destroyed; ordinary copies own separate bytes.
+struct record_bytes {
+    using destructor = void (*)(const void*) noexcept;
+    size_t width;
+    unsigned char* data;
+    destructor drop;
+    record_bytes(const void* src, size_t size, destructor cleanup = nullptr)
+        : width(size), data(new unsigned char[sizeof(size_t) + size] + sizeof(size_t)), drop(cleanup) {
+        ::new (scpp::detail::collection_slot{data - sizeof(size_t)}) size_t(1);
+        __builtin_memcpy(data, src, width);
+    }
+    record_bytes(const record_bytes& other) : record_bytes(other.data, other.width, other.drop) {}
+    record_bytes(record_bytes&& other) noexcept : width(other.width), data(other.data), drop(other.drop) { ++references(); }
+    record_bytes& operator=(record_bytes&& other) noexcept {
+        __builtin_memmove(data, other.data, width);
+        return *this;
+    }
+    ~record_bytes() {
+        if (drop) drop(data);
+        if (!--references()) delete[] (data - sizeof(size_t));
+    }
+private:
+    size_t& references() const noexcept { return *reinterpret_cast<size_t*>(data - sizeof(size_t)); }
+};
+
+inline void publish_hash_key(int64_t& key, const int64_t selected) noexcept { key = selected; }
+inline void publish_hash_key(scpp::application_control*& key, const strong_key& selected) noexcept {
+    auto* previous = key;
+    key = selected.control;
+    if (key) key->retain_strong();
+    if (previous) previous->release_strong();
+}
+inline void publish_hash_value(void* out, const record_bytes& value) noexcept {
+    __builtin_memcpy(out, value.data, value.width);
+}
+template<class V> void publish_hash_value(V* out, V& value) {
+    *out = static_cast<V&&>(value);
+}
+
+template<class K, class V, class Policy>
+class application_hash {
+    using table_type = scpp::detail::hash_table<K, V, Policy>;
+    table_type* table = nullptr;
+public:
+    application_hash() noexcept = default;
+    application_hash(const application_hash& other) : table(other.table ? new table_type(*other.table) : nullptr) {}
+    application_hash& operator=(const application_hash&) = delete;
+    ~application_hash() { delete table; }
+    void reserve(size_t count) {
+        if (!table) table = new table_type();
+        table->reserve_entries(count);
+    }
+    void take(application_hash& other) noexcept {
+        auto* previous = table;
+        table = other.table;
+        other.table = previous;
+    }
+    void insert_record(K key, const void* src, size_t width, record_bytes::destructor drop) {
+        record_bytes input(src, width);
+        table->insert_new(static_cast<K&&>(key), static_cast<V&&>(input));
+        table->at_slot(table->used - 1).value.drop = drop;
+    }
+    void set(K key, V value) {
+        if (!table) table = new table_type();
+        table->set(static_cast<K&&>(key), static_cast<V&&>(value));
+    }
+    const V& at(const K& key) const {
+        if (table) if (const V* found = table->find(key)) return *found;
+        scpp::detail::collection_bounds("hash_missing_key");
+    }
+    int64_t iteration_limit() const { return table ? table->physical_size() : 0; }
+    template<class KeyOut, class ValueOut>
+    bool advance(int64_t& pos, int64_t limit, KeyOut* key, ValueOut* out) const {
+        if (pos < 0 || limit < 0) scpp::detail::collection_bounds("iteration_bounds");
+        auto index = pos;
+        const auto* entry = table ? table->iteration_select(index, limit) : nullptr;
+        if (!entry) { pos = index; return false; }
+        if constexpr (__is_same(V, record_bytes)) {
+            publish_hash_value(out, entry->value);
+            if (key) publish_hash_key(*key, entry->key);
+        } else {
+            auto selected = entry->value;
+            if (key) publish_hash_key(*key, entry->key);
+            publish_hash_value(out, selected);
+        }
+        pos = index + 1;
+        return true;
+    }
+    template<class KeyOut>
+    bool select(int64_t& pos, int64_t limit, KeyOut* key) const {
+        if (pos < 0 || limit < 0) scpp::detail::collection_bounds("iteration_bounds");
+        const auto* entry = table ? table->iteration_select(pos, limit) : nullptr;
+        if (!entry) return false;
+        if (key) publish_hash_key(*key, entry->key);
+        ++pos;
+        return true;
+    }
+    V& current(int64_t pos) { return table_type::iteration_reference(table, pos); }
+    bool has(const K& key) const { return table && table->find(key); }
+    bool remove(const K& key) { return table && table->remove(key); }
+    int64_t size() const { return table ? table->size() : 0; }
+};
+template<class Table, class Key>
+void require_absent(const Table& table, const Key& key) {
+    if (table.has(key)) scpp::detail::collection_invalid("duplicate_initializer_key");
+}
+using owner_hash = application_hash<strong_key, int64_t, owner_identity>;
+using vector_hash = application_hash<int64_t, scpp::vector_int64, integer_identity>;
+using nested_hash = application_hash<int64_t, scpp::hash_int64_int64, integer_identity>;
+using record_hash = application_hash<int64_t, record_bytes, integer_identity>;
+}
+#endif

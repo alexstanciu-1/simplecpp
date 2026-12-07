@@ -59,7 +59,18 @@ trait Scalar_Calls
 			$target = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($site);
 			return $this->bound_call($site, Lowered_Callables::signature($binding->type_def(), $site), $destination, null, $target);
 		}
+		if ($site->receiver?->type_def() instanceof hash_type_definition && $site->name === 'remove' && count($site->arguments) === 1) {
+			$out = $this->function->place();
+			$this->scoped(function () use ($site, $out) {
+				$table = $this->reference($site->receiver);
+				$key = $this->hash_key($site->arguments[0]);
+				$this->function->store($out, $this->function->define(scalar_opcode::hash_remove, [$table, $key]));
+			});
+			return $this->function->load($out);
+		}
 		if ($site->cardinality === collection_cardinality::count) {
+			if ($site->arguments[0]->type_def() instanceof hash_type_definition)
+				return $this->function->define(scalar_opcode::hash_size, [$this->reference($site->arguments[0])]);
 			if (($type = $site->arguments[0]->type_def()) instanceof fixed_array_type) {
 				$this->fixed_source($site->arguments[0]);
 				return $type->extent;

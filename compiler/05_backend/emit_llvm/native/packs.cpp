@@ -30,3 +30,39 @@ extern "C" void scpp_vec_read_all(const vector_i64* v, int64_t* out, int64_t siz
 extern "C" int64_t scpp_fixed_index(int64_t index, int64_t limit) {
     return scpp::fixed_array_index(index, limit);
 }
+
+#include "../../native/sequence.hpp"
+using scpp_ir::sequence;
+using scpp_ir::sequence_layout;
+
+static_assert(sizeof(sequence) <= 32 && alignof(sequence) <= 8);
+extern "C" void scpp_seq_init(void* out, const sequence_layout* layout) { new (out) sequence(*layout); }
+extern "C" void scpp_seq_copy(void* out, const sequence* src) { new (out) sequence(*src); }
+extern "C" void scpp_seq_drop(sequence* v) noexcept { v->~sequence(); }
+extern "C" int64_t scpp_seq_size(const sequence* v) noexcept { return v->size(); }
+extern "C" void* scpp_seq_at(sequence* v, int64_t index, size_t width) { return v->slot(index, width); }
+extern "C" void scpp_seq_append_record(sequence* v, const void* src, scpp_ir::sequence_drop drop) {
+    scpp_ir::append_record(*v, src, drop);
+}
+extern "C" void scpp_seq_set_record(sequence* v, int64_t i, const void* src, size_t width, scpp_ir::sequence_drop drop) {
+    scpp_ir::set_record(*v, i, src, width, drop);
+}
+extern "C" const sequence_layout* scpp_seq_nested_layout() { return &scpp::detail::vector_element_layout<sequence>; }
+extern "C" const sequence_layout* scpp_seq_vector_layout() { return &scpp::detail::vector_element_layout<vector_i64>; }
+extern "C" void scpp_seq_append_nested(sequence* v, const sequence* src) { scpp_ir::append_sequence(*v, *src); }
+extern "C" void scpp_seq_set_nested(sequence* v, int64_t i, const sequence* src) { scpp_ir::set_sequence(*v, i, *src); }
+extern "C" void scpp_seq_append_vector(sequence* v, const vector_i64* src) { scpp_ir::append_sequence(*v, *src); }
+extern "C" void scpp_seq_set_vector(sequence* v, int64_t i, const vector_i64* src) { scpp_ir::set_sequence(*v, i, *src); }
+extern "C" void* scpp_seq_at_nested(sequence* v, int64_t i) { return v->slot(i, sizeof(sequence)); }
+extern "C" void* scpp_seq_at_vector(sequence* v, int64_t i) { return v->slot(i, sizeof(vector_i64)); }
+
+#include "../../native/generator_vector.hpp"
+using scpp_ir::generator_vector;
+extern "C" generator_vector* scpp_cursor_copy_vector(const vector_i64* src) { return new generator_vector(*src); }
+extern "C" void scpp_cursor_drop_vector(generator_vector* frame) noexcept { delete frame; }
+extern "C" void scpp_cursor_start_vector(generator_vector* frame) { frame->start(); }
+extern "C" bool scpp_cursor_next_vector(generator_vector* frame) { return frame->advance(); }
+extern "C" int64_t scpp_cursor_current_vector(const generator_vector* frame) noexcept { return frame->current; }
+
+extern "C" void scpp_vector_assign(scpp::vector_int64* dst, const scpp::vector_int64* src) { *dst = *src; }
+extern "C" void* scpp_vec_slot(scpp::vector_int64* vector, int64_t key) { return &vector->iteration_reference(key); }

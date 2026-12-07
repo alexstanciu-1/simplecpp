@@ -53,7 +53,7 @@ trait Lowered_Methods
 			$this->zero_payload($initial);
 			$tmp = $this->function->place($slot->type);
 			$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, $initial, $this->allocated_type($type));
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp->name);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
 			++$this->next_guard;
 			$receiver = $this->function->require_owner($tmp, $layout);
 			$this->invoke_constructor($type, $receiver, $signature, $arguments);

@@ -1,0 +1,19 @@
+$tax hash<int,string> = [];
+$tax["A\0B"] = 4;
+$tax["A"] = 7;
+$tax["A\0B"] = 9;
+echo $tax["A\0B"], ":";
+foreach ($tax as $key => $price) { echo $key, "=", $price, ";"; }
+$rates hash<int,int> = [];
+$rates[18] = 3;
+$rates[7] = 5;
+foreach ($rates as $key => &$rate) {
+    $rate++;
+    $rate += $key;
+    echo $rates[$key], ":";
+}
+$copy hash<int,string> = $tax;
+$copy["A"] = 31;
+echo $tax["A"], "/", $copy["A"], ":";
+if (cli_argc() > 1) { echo $tax["absent"]; }
+return 0;

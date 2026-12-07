@@ -32,7 +32,7 @@ trait Scalar_Cpp_Function
 				$text .= "    unsigned char $place->name" . '[' . substr($place->type, 6) . "];\n";
 				continue;
 			}
-			if (!in_array($place->type, ['vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
+			if (!in_array($place->type, ['hash_nested', 'hash_owner', 'hash_record', 'hash_vector', 'hash_string', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
 		}
 		$this->uses = new Cpp_Scalar_Uses($fn);
 		$this->expressions = [];
@@ -49,9 +49,27 @@ trait Scalar_Cpp_Function
 			if ($enclosing_braces && ($position === 0 || $position === array_key_last($steps))) continue;
 			// Native lexical lifetimes implement the lowered exit actions.
 			if ($step instanceof lowered_cleanup_edge) $step = $step->step;
+			if ($step instanceof lowered_vector_binding) {
+				$source = $this->value($step->source);
+				$text .= "    auto& {$step->slot->name} = $source.iteration_reference($step->index);\n";
+				continue;
+			}
+			if ($step instanceof lowered_hash_binding) {
+				$current = $step->table->name . '.current(' . $step->position->name . ')';
+				if (in_array($step->table->type, ['hash_string', 'hash_int64'], true))
+					$current = $step->table->name . '.iteration_reference(' . $step->position->name . ')';
+				if ($step->table->type === 'hash_record') $current = "*reinterpret_cast<{$step->slot->type}*>($current.data)";
+				$text .= "    auto& {$step->slot->name} = $current;\n";
+				continue;
+			}
+			if ($step instanceof lowered_sequence_op) {
+				$text .= $this->sequence_instruction($step);
+				continue;
+			}
 			if ($step instanceof lowered_cursor_open) {
 				$this->cursor_contract($step->contract);
-				$text .= "    {$step->frame->name} = {0, 0, scpp_ir::take({$step->capture->name})};\n";
+				$acquire = $step->contract->vector_capture ? "new scpp_ir::generator_vector({$step->capture->name})" : "scpp_ir::take({$step->capture->name})";
+				$text .= "    {$step->frame->name} = {0, 0, $acquire};\n";
 				continue;
 			}
 			if ($step instanceof lowered_interface_lookup) {
@@ -134,12 +152,13 @@ trait Scalar_Cpp_Function
 					$text .= "    struct guard_$step->name { cursor_frame& frame; ~guard_$step->name() { cursor_close_{$step->destructor->name}(frame); } } close_$step->name{{$step->name}};\n";
 					continue;
 				}
-				if (in_array($step->destructor, [builtin_drop::string, builtin_drop::vector], true)) continue;
+				if (in_array($step->destructor, [builtin_drop::string, builtin_drop::vector, builtin_drop::sequence, builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64], true)) continue;
 				if ($step->destructor instanceof builtin_drop) {
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
 				}
-				$text .= "    {$step->destructor->record} $step->name{};\n";
+				$guard = ($step->destructor->has_fields ? 'cleanup_' : '') . $step->destructor->record;
+				$text .= $step->destructor->has_fields ? "    $guard guard_$step->name{&$step->name};\n" : "    $guard $step->name{};\n";
 				continue;
 			}
 			if ($step instanceof lowered_repeat_output) {
@@ -221,6 +240,18 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			$args = array_map($this->value(...), $step->arguments);
+			if ($step->op === scalar_opcode::collection_assign) {
+				$text .= "    $args[0] = $args[1];\n";
+				continue;
+			}
+			if ($step->op === scalar_opcode::sequence_size) {
+				$text .= "    const int64_t $step->result = $args[0].size();\n";
+				continue;
+			}
+			if ($step->op->is_hash()) {
+				$text .= $this->hash_instruction($step, $args);
+				continue;
+			}
 			if ($step->op === scalar_opcode::bytes_index) {
 				$this->uses_fixed = true;
 				$text .= "    auto* $step->result = $args[0] + scpp::fixed_array_index($args[1], $args[2]) * $args[3];\n";

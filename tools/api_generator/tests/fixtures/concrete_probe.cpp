@@ -15,7 +15,7 @@ using bool_t = bool;
 // Test-only native type: forbidden default construction, observable lifetime and throwing copies.
 struct ProbeBase { int marker = 0; };
 struct alignas(64) Probe : ProbeBase {
-    static inline int live = 0, authored = 0, copies = 0, moves = 0, copy_budget = -1;
+    static inline int live = 0, authored = 0, copies = 0, moves = 0, drops = 0, copy_budget = -1;
     int value;
     Probe() = delete;
     explicit Probe(int n) : value(n) { assert(reinterpret_cast<std::uintptr_t>(this) % 64 == 0); ++live; ++authored; }
@@ -26,7 +26,8 @@ struct alignas(64) Probe : ProbeBase {
     }
     Probe(Probe&& other) noexcept : value(other.value) { assert(reinterpret_cast<std::uintptr_t>(this) % 64 == 0); ++live; ++moves; other.value = -1; }
     Probe& operator=(Probe&& other) noexcept { value = other.value; other.value = -1; return *this; }
-    ~Probe() noexcept { --live; }
+    ~Probe() noexcept { --live; ++drops; }
+    void scpp_escape_end_transport() noexcept { --live; }
 };
 static_assert(!std::is_standard_layout_v<Probe>);
 namespace detail { struct vector_access; }
@@ -151,11 +152,13 @@ int main() {
         assert(position == 1 && key == 0 && output.value.value == 5);
         Probe::copy_budget = -1;
         for (int i = 0; i < 100; ++i) values.append(Probe{i});
+        const int before_publish = Probe::drops;
         assert(values.iteration_next(position, 2, output) && output.value.value == 6);
+        assert(Probe::drops == before_publish);
         assert(!values.iteration_next(position, 2, output));
         values.clear(); assert(output.value.value == 6 && Probe::live == 1);
         auto moved = static_cast<ProbeVector::iteration_output&&>(output);
-        assert(moved.active && moved.value.value == 6);
+        assert(moved.active && !output.active && moved.value.value == 6);
         position = -1;
         try { values.iteration_next(position, 2, moved); assert(false); } catch (const std::out_of_range&) {}
     }
@@ -199,7 +202,7 @@ int main() {
         assert(!values.iteration_next(position, 3, output));
         values.clear(); assert(output.value.value == 12 && Probe::live == 1);
         auto moved = static_cast<scpp::ProbeConcreteHash::iteration_output&&>(output);
-        assert(moved.active && moved.value.value == 12);
+        assert(moved.active && !output.active && moved.value.value == 12);
     }
     assert(Probe::live == 0);
     const auto limit = scpp::detail::vector_capacity_limit(sizeof(Probe));

@@ -4,7 +4,7 @@ symbol func:main
   v1 = call.i64 test(v0)
   return.checked_exit v1
 symbol class:Ticket
-destructor r_Ticket noexcept
+destructor r_Ticket(ref self) noexcept
   echo.bytes 44
 symbol class:Seat
 record r_Seat { quantity }

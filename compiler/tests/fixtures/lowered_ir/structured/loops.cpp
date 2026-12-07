@@ -33,40 +33,40 @@ int64_t fn_nested(int64_t p0) {
     r_Counter s0;
     int64_t s1;
     int64_t s2;
-    int64_t s3;
+    int64_t s4;
     auto& v0 = s0.f_visits;
     v0 = INT64_C(0);
     s1 = p0;
     for (s2 = INT64_C(0); s2 < s1; ++s2) {
         {
+            scpp::vector_int64 s3;
             const int64_t v1 = s2;
-            scpp::vector_int64 v2;
-            v2.append(v1);
-            v2.append(INT64_C(1));
-            for (s3 = INT64_C(0); s3 < INT64_C(2); ++s3) {
-                const int64_t v3 = s3;
-                scpp::vector_int64 v4;
-                v4.append(v3);
-                v4.append(INT64_C(2));
-                auto& v5 = s0.f_visits;
-                auto& v6 = s0.f_visits;
-                const int64_t v7 = v6;
-                const int64_t v8 = v2.at(INT64_C(1));
-                const int64_t v9 = v7 + v8;
-                const int64_t v10 = v4.at(INT64_C(1));
-                v5 = (v9 + v10);
-                if (s3 == INT64_C(1)) {
+            s3.append(v1);
+            s3.append(INT64_C(1));
+            for (s4 = INT64_C(0); s4 < INT64_C(2); ++s4) {
+                scpp::vector_int64 s5;
+                const int64_t v2 = s4;
+                s5.append(v2);
+                s5.append(INT64_C(2));
+                auto& v3 = s0.f_visits;
+                auto& v4 = s0.f_visits;
+                const int64_t v5 = v4;
+                const int64_t v6 = s3.at(INT64_C(1));
+                const int64_t v7 = v5 + v6;
+                const int64_t v8 = s5.at(INT64_C(1));
+                v3 = (v7 + v8);
+                if (s4 == INT64_C(1)) {
                     goto advance0;
                 }
             }
-            auto& v13 = s0.f_visits;
-            auto& v14 = s0.f_visits;
-            v13 = (v14 + INT64_C(100));
+            auto& v11 = s0.f_visits;
+            auto& v12 = s0.f_visits;
+            v11 = (v12 + INT64_C(100));
         }
     advance0: ;
     }
-    auto& v17 = s0.f_visits;
-    return v17;
+    auto& v15 = s0.f_visits;
+    return v15;
 }
 }
 int main(int argc, char** argv) { return scpp::run_entry_with_exceptions(entry, argc, argv); }

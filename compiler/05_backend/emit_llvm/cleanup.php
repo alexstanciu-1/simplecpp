@@ -14,10 +14,12 @@ trait Llvm_Cleanup
 	{
 		$text = '';
 		foreach ($actions as $local) $text .= match ($local->destructor) {
+			builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64 => "  call void @scpp_{$local->destructor->value}_drop(ptr %$local->name)\n",
+			builtin_drop::sequence => "  call void @scpp_seq_drop(ptr %$local->name)\n",
 			builtin_drop::vector => "  call void @scpp_vec_drop(ptr %$local->name)\n",
 			builtin_drop::string => "  call void @scpp_string_drop(ptr %$local->name)\n",
 			builtin_drop::weak, builtin_drop::shared, builtin_drop::unique => "  call void @scpp_owner_drop_{$local->destructor->value}(ptr %$local->name)\n",
-			default => $local->destructor instanceof lowered_cursor_contract ? "  call void @cursor_close_{$local->destructor->name}(ptr %$local->name)\n" : "  call void @drop_{$local->destructor->record}()\n",
+			default => $local->destructor instanceof lowered_cursor_contract ? "  call void @cursor_close_{$local->destructor->name}(ptr %$local->name)\n" : "  call void @drop_{$local->destructor->record}(" . ($local->destructor->has_fields ? "ptr %$local->name" : "") . ")\n",
 		};
 		return $text;
 	}
@@ -65,8 +67,15 @@ trait Llvm_Cleanup_Unit
 	{
 		if (isset($this->defined_drops[$drop->record])) return;
 		$this->defined_drops[$drop->record] = true;
-		$this->definitions .= "define internal void @drop_$drop->record() nounwind {\n";
-		foreach ($drop->outputs as $bytes) {
+		$this->layouts += $drop->receiver_layouts;
+		$this->definitions .= "define internal void @drop_$drop->record(" . ($drop->has_fields ? "ptr %self" : "") . ") nounwind {\n";
+		foreach ($drop->outputs as $i => $bytes) {
+			if ($bytes instanceof lowered_drop_field) {
+				$this->scalar_helpers['int'] = "declare void @scpp_output_int(i64)\n";
+				$this->definitions .= "  %field$i = getelementptr %$drop->record, ptr %self, i32 0, i32 $bytes->index\n"
+					. "  %value$i = load i64, ptr %field$i\n  call void @scpp_output_int(i64 %value$i)\n";
+				continue;
+			}
 			$this->uses_echo = true;
 			$this->definitions .= '  call void @scpp_cleanup_echo(ptr ' . $this->literal($bytes) . ', i64 ' . strlen($bytes) . ")\n";
 		}

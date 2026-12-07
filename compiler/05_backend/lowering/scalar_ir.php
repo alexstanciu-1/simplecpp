@@ -21,10 +21,27 @@ enum scalar_opcode: string
 	case bytes_index = 'select.checked.bytes';
 	case byte_store = 'store.byte';
 	case byte_load = 'load.byte';
+	case hash_init = 'init.hash';
+	case hash_copy = 'copy.hash';
+	case hash_read = 'read.hash';
+	case hash_remove = 'remove.hash';
+	case hash_size = 'size.hash';
+	case hash_at = 'at.hash';
+	case hash_insert_record = 'insert.hash';
+	case hash_reserve = 'reserve.hash';
+	case hash_take = 'take.hash';
+	case hash_select = 'select.hash';
+	case hash_absent = 'require_absent.hash';
+	case hash_set = 'set.hash';
+	case hash_limit = 'iteration_limit.hash';
+	case hash_next_value = 'iteration_value.hash';
+	case hash_next = 'iteration_next.hash';
 	case vector_init = 'init.vector.i64';
 	case vector_append = 'append.vector.i64';
 	case vector_at = 'at.vector.i64';
 	case vector_set = 'set.vector.i64';
+	case collection_assign = 'assign.collection';
+	case sequence_size = 'size.sequence';
 	case vector_size = 'size.vector.i64';
 	case vector_next = 'next.vector.i64';
 	case vector_copy = 'copy.vector.i64';
@@ -43,11 +60,19 @@ enum scalar_opcode: string
 	case timer = 'await.timer';
 	case argument_count = 'argument_count.i64';
 
+	public function is_hash(): bool
+	{
+		return match ($this) {
+			self::hash_take, self::hash_init, self::hash_copy, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_remove, self::hash_size, self::hash_at, self::hash_absent, self::hash_set, self::hash_limit, self::hash_next_value, self::hash_next => true,
+			default => false,
+		};
+	}
+
 	public function may_throw(): bool
 	{
 		return match ($this) {
-			self::bytes_index, self::vector_append, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
-			self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::vector_size, self::vector_next, self::owner_present, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::multiply => false,
+			self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
+			self::hash_take, self::hash_size, self::hash_init, self::hash_limit, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::vector_size, self::vector_next, self::owner_present, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::multiply => false,
 		};
 	}
 }
@@ -64,7 +89,7 @@ final readonly class scalar_instruction implements lowered_operation
 
 	/** CONSTRUCTOR */
 	/** @param list<int|string|scalar_place> $arguments */
-	public function __construct(scalar_opcode $op, string $result, array $arguments, ?scalar_signature $callee, public ?scalar_place $indirect = null)
+	public function __construct(scalar_opcode $op, string $result, array $arguments, ?scalar_signature $callee, public ?scalar_place $indirect = null, public ?lowered_destructor $record_drop = null)
 	{
 		$this->op = $op;
 		$this->result = $result;
@@ -254,9 +279,10 @@ final class scalar_function
 	/** @param list<int|string|scalar_place> $arguments */
 	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
 	{
-		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
+		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::hash_read, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
 		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
-		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect);
+		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect,
+			in_array($op, [scalar_opcode::hash_set, scalar_opcode::hash_insert_record], true) && $arguments[0]->type === 'hash_record' ? ($this->destructors[$arguments[2]->type] ?? null) : null);
 		if ($callee !== null && $indirect === null) $this->signatures[$callee->name] = $callee;
 		return $result;
 	}
@@ -297,6 +323,11 @@ final class scalar_function
 		$result = new scalar_place('v' . $this->next_value++, $layout->fields[$field]);
 		$this->instructions[] = new lowered_projection($base, $layout, $index, $field, $result);
 		return $result;
+	}
+
+	public function temporary_place(string $type): scalar_place
+	{
+		return new scalar_place('v' . $this->next_value++, $type);
 	}
 
 	public function place(string $type = 'i64'): scalar_place
@@ -342,8 +373,21 @@ final class scalar_function
 					. ($op instanceof lowered_branch ? ' else ' . lowered_cleanup_edge::names($step->otherwise) : '') . "\n";
 				continue;
 			}
+			if ($step instanceof lowered_vector_binding) {
+				$source = $step->source instanceof scalar_place ? $step->source->name : $step->source;
+				$text .= "  {$step->slot->name} = borrow.vector $source at $step->index\n";
+				continue;
+			}
+			if ($step instanceof lowered_hash_binding) {
+				$text .= "  {$step->slot->name} = borrow.hash<{$step->slot->type}> {$step->table->name} at {$step->position->name}\n";
+				continue;
+			}
+			if ($step instanceof lowered_sequence_op) {
+				$text .= "  {$step->action->value}.sequence<$step->element> {$step->container->name} " . ($step->item?->name ?? '') . " index $step->index\n";
+				continue;
+			}
 			if ($step instanceof lowered_cursor_open) {
-				$text .= "  open.cursor {$step->contract->name} {$step->frame->name} take {$step->capture->name}\n";
+				$text .= "  open.cursor {$step->contract->name} {$step->frame->name} " . ($step->contract->vector_capture ? "copy" : "take") . " {$step->capture->name}\n";
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {

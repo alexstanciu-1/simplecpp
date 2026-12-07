@@ -277,7 +277,11 @@ The generated concrete output slot starts empty. Advancement selects and copies 
 leaves the previous output, key and position unchanged. No element-storage pointer escapes
 the advance call. Exhaustion leaves outputs unchanged. Existing bounds, holes, mutation
 and receiver-lifetime rules apply equally to reference outputs and construction-aware slots.
-The slot owns its copied value through normal loop completion and suspended-cursor cleanup.
+A by-value loop owns one published output. Selecting the first element starts its lifetime.
+Further advances assign that same output. Internal staging and cursor moves introduce
+no authored destructor calls. Break, return, throw, exhaustion and cursor close destroy
+the active output once, using its current fields. An empty traversal has no output to destroy.
+Stored collection elements retain their own lifetimes.
 
 ## Python indexed reads
 

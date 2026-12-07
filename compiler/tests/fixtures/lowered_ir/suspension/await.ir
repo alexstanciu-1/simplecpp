@@ -4,7 +4,7 @@ symbol func:main
   v1 = wait.child.i64 run(v0)
   return.checked_exit v1
 symbol class:Target
-destructor r_Target noexcept
+destructor r_Target(ref self) noexcept
   echo.bytes 44
 symbol method:Target::read
 Q_6_Target_member_4_read(i64 p0, place.r_Target p1)

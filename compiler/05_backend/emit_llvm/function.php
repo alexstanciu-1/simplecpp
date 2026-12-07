@@ -32,12 +32,37 @@ trait Scalar_Llvm_Function
 			}
 			if (!$flow->open) continue;
 			if ($step instanceof lowered_cleanup_local || $step instanceof lowered_string_result) continue;
+			if ($step instanceof lowered_vector_binding) {
+				$source = self::operand($step->source);
+				if ($step->source instanceof scalar_place) {
+					$this->scalar_helpers['vec_slot'] = "declare ptr @scpp_vec_slot(ptr, i64)\n";
+					$call = "ptr @scpp_vec_slot(ptr $source, i64 %$step->index)";
+				} else {
+					$id = $step->slot->name;
+					$text .= "  %$id.data = extractvalue %pack $source, 0\n  %$id.size = extractvalue %pack $source, 1\n";
+					$call = "ptr @scpp_scalar_element(ptr %$id.data, i64 %$id.size, i64 %$step->index)";
+				}
+				$text .= $flow->call($call, $step->slot->name, $actions);
+				continue;
+			}
+			if ($step instanceof lowered_hash_binding) {
+				$name = 'scpp_' . $step->table->type . '_current';
+				$this->scalar_helpers[$name] = "declare ptr @$name(ptr, ptr)\n";
+				$text .= $flow->call("ptr @$name(ptr %{$step->table->name}, ptr %{$step->position->name})", $step->slot->name, $actions);
+				continue;
+			}
+			if ($step instanceof lowered_sequence_op) {
+				$text .= $this->sequence_instruction($step, $flow, $actions);
+				continue;
+			}
 			if ($step instanceof lowered_cursor_open) {
 				$this->uses_cursors = $this->uses_owners = true;
 				$this->cursor_closes[$step->contract->name] ??= false;
 				$frame = $step->frame->name;
+				$acquire = $step->contract->vector_capture ? 'scpp_cursor_copy_vector' : 'scpp_owner_take';
+				if ($step->contract->vector_capture) $this->scalar_helpers[$acquire] = "declare ptr @$acquire(ptr)\n";
 				$text .= "  store %cursor_frame zeroinitializer, ptr %$frame\n  %capture_$frame = getelementptr %cursor_frame, ptr %$frame, i32 0, i32 2\n"
-					. "  %owned_$frame = call ptr @scpp_owner_take(ptr %{$step->capture->name})\n  store ptr %owned_$frame, ptr %capture_$frame\n";
+					. $flow->call("ptr @$acquire(ptr %{$step->capture->name})", "owned_$frame", $actions) . "  store ptr %owned_$frame, ptr %capture_$frame\n";
 				continue;
 			}
 			if ($step instanceof lowered_interface_lookup) {
@@ -160,6 +185,22 @@ trait Scalar_Llvm_Function
 				$text .= $this->fixed_instruction($step, $args, $flow, $actions);
 				continue;
 			}
+			if ($step->op === scalar_opcode::collection_assign) {
+				[$dst, $src] = $step->arguments;
+				$name = 'scpp_' . $dst->type . '_assign';
+				$this->scalar_helpers[$name] = "declare void @$name(ptr, ptr)\n";
+				$text .= $flow->call("void @$name(ptr %$dst->name, ptr %$src->name)", '', $actions);
+				continue;
+			}
+			if ($step->op === scalar_opcode::sequence_size) {
+				$this->scalar_helpers['sequence_size'] = "declare i64 @scpp_seq_size(ptr) nounwind\n";
+				$text .= "  %$step->result = call i64 @scpp_seq_size(ptr " . self::operand($step->arguments[0]) . ")\n";
+				continue;
+			}
+			if ($step->op->is_hash()) {
+				$text .= $this->hash_instruction($step, $flow, $actions);
+				continue;
+			}
 			if (in_array($step->op, [scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_pack, scalar_opcode::vector_append, scalar_opcode::vector_size, scalar_opcode::vector_at, scalar_opcode::vector_set, scalar_opcode::vector_next, scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
 				$this->uses_pack = true;
 				$text .= $this->pack_instruction($step, $flow, $actions);
@@ -267,7 +308,8 @@ trait Scalar_Llvm_Function
 	{
 		if (in_array($place->type, ['shared', 'weak', 'unique'], true)) return 'ptr';
 		if (str_starts_with($place->type, 'bytes_')) return '[' . substr($place->type, 6) . ' x i8]';
-		if ($place->type === 'vector') return '[4 x i64], align 8';
+		if (str_starts_with($place->type, 'hash_')) return 'ptr';
+		if ($place->type === 'sequence' || $place->type === 'vector') return '[4 x i64], align 8';
 		if ($place->type === 'string') return '[3 x i64], align 8';
 		return $place->type === 'i64' ? 'i64' : '%' . $place->type;
 	}

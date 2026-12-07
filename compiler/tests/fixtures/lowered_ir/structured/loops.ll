@@ -1,7 +1,10 @@
 %r_Counter = type { i64 }
 @g_base = global i64 2
-declare ptr @llvm.stacksave()
-declare void @llvm.stackrestore(ptr)
+declare void @scpp_vec_init(ptr)
+declare void @scpp_vec_drop(ptr) nounwind
+declare void @scpp_vec_append(ptr, i64)
+declare i64 @scpp_vec_at(ptr, i64)
+declare i32 @__gxx_personality_v0(...)
 %pack = type { ptr, i64 }
 declare ptr @scpp_scalar_element(ptr, i64, i64)
 declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)
@@ -45,11 +48,13 @@ advance0.end:
   %v4 = load i64, ptr %s1
   ret i64 %v4
 }
-define internal i64 @fn_nested(i64 %p0) {
+define internal i64 @fn_nested(i64 %p0) personality ptr @__gxx_personality_v0 {
   %s0 = alloca %r_Counter
   %s1 = alloca i64
   %s2 = alloca i64
-  %s3 = alloca i64
+  %s3 = alloca [4 x i64], align 8
+  %s4 = alloca i64
+  %s5 = alloca [4 x i64], align 8
   %v0 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
   store i64 0, ptr %v0
   store i64 %p0, ptr %s1
@@ -61,66 +66,85 @@ advance0.test:
   %cond.0 = icmp slt i64 %advance0.i, %advance0.limit
   br i1 %cond.0, label %advance0.body, label %advance0.end
 advance0.body:
-  %stack.1 = call ptr @llvm.stacksave()
+  call void @scpp_vec_init(ptr %s3)
   %v1 = load i64, ptr %s2
-  %v2.data = alloca i64, i64 2
-  %v2.0 = getelementptr i64, ptr %v2.data, i64 0
-  store i64 %v1, ptr %v2.0
-  %v2.1 = getelementptr i64, ptr %v2.data, i64 1
-  store i64 1, ptr %v2.1
-  %v2.base = insertvalue %pack poison, ptr %v2.data, 0
-  %v2 = insertvalue %pack %v2.base, i64 2, 1
-  store i64 0, ptr %s3
+  invoke void @scpp_vec_append(ptr %s3, i64 %v1) to label %unwind.1.ok unwind label %unwind.1
+unwind.1:
+  %unwind.1.ex = landingpad { ptr, i32 } cleanup
+  call void @scpp_vec_drop(ptr %s3)
+  resume { ptr, i32 } %unwind.1.ex
+unwind.1.ok:
+  invoke void @scpp_vec_append(ptr %s3, i64 1) to label %unwind.2.ok unwind label %unwind.2
+unwind.2:
+  %unwind.2.ex = landingpad { ptr, i32 } cleanup
+  call void @scpp_vec_drop(ptr %s3)
+  resume { ptr, i32 } %unwind.2.ex
+unwind.2.ok:
+  store i64 0, ptr %s4
   br label %advance1.test
 advance1.test:
-  %advance1.i = load i64, ptr %s3
-  %cond.2 = icmp slt i64 %advance1.i, 2
-  br i1 %cond.2, label %advance1.body, label %advance1.end
+  %advance1.i = load i64, ptr %s4
+  %cond.3 = icmp slt i64 %advance1.i, 2
+  br i1 %cond.3, label %advance1.body, label %advance1.end
 advance1.body:
-  %stack.3 = call ptr @llvm.stacksave()
-  %v3 = load i64, ptr %s3
-  %v4.data = alloca i64, i64 2
-  %v4.0 = getelementptr i64, ptr %v4.data, i64 0
-  store i64 %v3, ptr %v4.0
-  %v4.1 = getelementptr i64, ptr %v4.data, i64 1
-  store i64 2, ptr %v4.1
-  %v4.base = insertvalue %pack poison, ptr %v4.data, 0
-  %v4 = insertvalue %pack %v4.base, i64 2, 1
-  %v5 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
-  %v6 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
-  %v7 = load i64, ptr %v6
-  %access0.data = extractvalue %pack %v2, 0
-  %access0.size = extractvalue %pack %v2, 1
-  %access0.ptr = call ptr @scpp_scalar_element(ptr %access0.data, i64 %access0.size, i64 1)
-  %v8 = load i64, ptr %access0.ptr
+  call void @scpp_vec_init(ptr %s5)
+  %v2 = load i64, ptr %s4
+  invoke void @scpp_vec_append(ptr %s5, i64 %v2) to label %unwind.4.ok unwind label %unwind.4
+unwind.4:
+  %unwind.4.ex = landingpad { ptr, i32 } cleanup
+  call void @scpp_vec_drop(ptr %s5)
+  call void @scpp_vec_drop(ptr %s3)
+  resume { ptr, i32 } %unwind.4.ex
+unwind.4.ok:
+  invoke void @scpp_vec_append(ptr %s5, i64 2) to label %unwind.5.ok unwind label %unwind.5
+unwind.5:
+  %unwind.5.ex = landingpad { ptr, i32 } cleanup
+  call void @scpp_vec_drop(ptr %s5)
+  call void @scpp_vec_drop(ptr %s3)
+  resume { ptr, i32 } %unwind.5.ex
+unwind.5.ok:
+  %v3 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
+  %v4 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
+  %v5 = load i64, ptr %v4
+  %v6 = invoke i64 @scpp_vec_at(ptr %s3, i64 1) to label %unwind.6.ok unwind label %unwind.6
+unwind.6:
+  %unwind.6.ex = landingpad { ptr, i32 } cleanup
+  call void @scpp_vec_drop(ptr %s5)
+  call void @scpp_vec_drop(ptr %s3)
+  resume { ptr, i32 } %unwind.6.ex
+unwind.6.ok:
+  %v7 = add nsw i64 %v5, %v6
+  %v8 = invoke i64 @scpp_vec_at(ptr %s5, i64 1) to label %unwind.7.ok unwind label %unwind.7
+unwind.7:
+  %unwind.7.ex = landingpad { ptr, i32 } cleanup
+  call void @scpp_vec_drop(ptr %s5)
+  call void @scpp_vec_drop(ptr %s3)
+  resume { ptr, i32 } %unwind.7.ex
+unwind.7.ok:
   %v9 = add nsw i64 %v7, %v8
-  %access1.data = extractvalue %pack %v4, 0
-  %access1.size = extractvalue %pack %v4, 1
-  %access1.ptr = call ptr @scpp_scalar_element(ptr %access1.data, i64 %access1.size, i64 1)
-  %v10 = load i64, ptr %access1.ptr
-  %v11 = add nsw i64 %v9, %v10
-  store i64 %v11, ptr %v5
-  %v12 = load i64, ptr %s3
-  %cond.4 = icmp eq i64 %v12, 1
-  br i1 %cond.4, label %then2, label %join3
+  store i64 %v9, ptr %v3
+  %v10 = load i64, ptr %s4
+  %cond.8 = icmp eq i64 %v10, 1
+  br i1 %cond.8, label %then2, label %join3
 then2:
-  call void @llvm.stackrestore(ptr %stack.1)
+  call void @scpp_vec_drop(ptr %s5)
+  call void @scpp_vec_drop(ptr %s3)
   br label %advance0
 join3:
-  call void @llvm.stackrestore(ptr %stack.3)
+  call void @scpp_vec_drop(ptr %s5)
   br label %advance1
 advance1:
-  %advance1.old = load i64, ptr %s3
+  %advance1.old = load i64, ptr %s4
   %advance1.next = add nsw i64 %advance1.old, 1
-  store i64 %advance1.next, ptr %s3
+  store i64 %advance1.next, ptr %s4
   br label %advance1.test
 advance1.end:
-  %v13 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
-  %v14 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
-  %v15 = load i64, ptr %v14
-  %v16 = add nsw i64 %v15, 100
-  store i64 %v16, ptr %v13
-  call void @llvm.stackrestore(ptr %stack.1)
+  %v11 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
+  %v12 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
+  %v13 = load i64, ptr %v12
+  %v14 = add nsw i64 %v13, 100
+  store i64 %v14, ptr %v11
+  call void @scpp_vec_drop(ptr %s3)
   br label %advance0
 advance0:
   %advance0.old = load i64, ptr %s2
@@ -128,7 +152,7 @@ advance0:
   store i64 %advance0.next, ptr %s2
   br label %advance0.test
 advance0.end:
-  %v17 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
-  %v18 = load i64, ptr %v17
-  ret i64 %v18
+  %v15 = getelementptr %r_Counter, ptr %s0, i32 0, i32 0
+  %v16 = load i64, ptr %v15
+  ret i64 %v16
 }

@@ -3,21 +3,45 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** The caller owns the resume position, initialized locals and one shared capture. */
+/** The caller owns the resume position, initialized locals and the by-value capture. */
 final readonly class lowered_cursor_contract
 {
-	public function __construct(public string $name)
+	public function __construct(public string $name, public bool $vector_capture)
 	{
 	}
 }
 
-/** Straight-line value producer. Each yield ends a state; completion closes the frame. */
+/** A collection loop ends its advance state at a resolved exhausted destination. */
+final class generator_advance
+{
+	public int $exhausted;
+}
+
+enum generator_vector_step
+{
+	case start;
+	case yield_current;
+}
+
+/** Release the iteration scope before jumping back to its advance state. */
+final readonly class generator_backedge
+{
+	/** @param lowered_destructor[] $drops */
+	public function __construct(public int $target, public array $drops, public int $live)
+	{
+	}
+}
+
+/** Each yield ends a state. Completion closes the frame. */
 final class lowered_generator
 {
-	/** @var list<list<lowered_output|lowered_destructor|int>> */
+	/** @var list<list<lowered_output|lowered_destructor|generator_advance|generator_backedge|generator_vector_step|int>> */
 	public array $states = [];
 	/** @var list<lowered_destructor> Activation order of the fieldless frame locals. */
 	public array $locals = [];
+
+	/** @var int[] Parent cleanup chain for each activated local, zero means only the capture is live. */
+	public array $parents = [];
 
 	public function __construct(public readonly lowered_cursor_contract $contract)
 	{
@@ -28,7 +52,14 @@ final class lowered_generator
 	{
 		$fn->body()->require_prepared();
 		$state = [];
-		foreach ($fn->body()->statements as $s) {
+		$this->steps($fn->body()->statements, $fn->parameters[0], null, $declarations, $state, 0);
+		$this->states[] = $state;
+	}
+
+	private function steps(array $statements, ast_parameter_declaration $capture, ?ast_local_binding $element,
+		Lowered_Declarations $declarations, array &$state, int $live): void
+	{
+		foreach ($statements as $s) {
 			if ($s instanceof ast_echo_statement) {
 				foreach ($s->values as $v) {
 					if (!$v instanceof ast_string_expression) Scalar_Lowering::unsupported($v);
@@ -37,22 +68,42 @@ final class lowered_generator
 			} elseif ($s instanceof ast_local_declaration && $s->type_def() instanceof record_type_definition && $s->initializer instanceof ast_struct_default) {
 				$drop = $declarations->destructors[$s->type_def()->name] ?? Scalar_Lowering::unsupported($s);
 				if ($drop->has_fields) Scalar_Lowering::unsupported($s);
+				$this->parents[] = $live;
 				$this->locals[] = $state[] = $drop;
-			} elseif ($s instanceof ast_yield_statement && $s->key === null && $s->value instanceof ast_integer_expression && $s->conversion === value_conversion::identity) {
-				$state[] = $s->value->integer();
+				$live = count($this->locals);
+			} elseif ($s instanceof ast_foreach_statement && $this->contract->vector_capture && $element === null
+				&& $s->source_value instanceof ast_name_expression && $s->source_value->local_binding() === $capture
+				&& $s->key === null && $s->value::class === ast_produced_binding::class && $s->destination === $s->value
+				&& $s->conversion === value_conversion::identity) {
+				$state[] = generator_vector_step::start;
+				$this->states[] = $state;
+				$advance = new generator_advance();
+				$target = count($this->states);
+				$this->states[] = [$advance];
+				$state = [];
+				$first = count($this->locals);
+				$this->steps($s->body->statements, $capture, $s->value, $declarations, $state, $live);
+				$state[] = new generator_backedge($target, array_reverse(array_slice($this->locals, $first)), $live);
+				$this->states[] = $state;
+				$advance->exhausted = count($this->states);
+				$state = [];
+			} elseif ($s instanceof ast_yield_statement && $s->key === null && $s->conversion === value_conversion::identity) {
+				if ($s->value instanceof ast_integer_expression) $state[] = $s->value->integer();
+				elseif ($element !== null && $s->value instanceof ast_name_expression && $s->value->local_binding() === $element) $state[] = generator_vector_step::yield_current;
+				else Scalar_Lowering::unsupported($s);
 				$this->states[] = $state;
 				$state = [];
-			} elseif ($s instanceof ast_return_statement && $s->value === null) break;
+			} elseif ($s instanceof ast_return_statement && $s->value === null && $element === null) break;
 			else Scalar_Lowering::unsupported($s);
 		}
-		$this->states[] = $state;
 	}
 
 	/** Show continuation destinations and the cleanup required at each suspension. */
 	public function dump(): string
 	{
-		$text = "generator {$this->contract->name} frame { resume, live, capture.shared }\n";
-		$live = ['capture.shared'];
+		$capture = $this->contract->vector_capture ? 'capture.vector' : 'capture.shared';
+		$text = "generator {$this->contract->name} frame { resume, live, $capture }\n";
+		$live = [$capture];
 		foreach ($this->states as $i => $state) {
 			$text .= "  resume $i\n";
 			foreach ($state as $step) {
@@ -60,7 +111,11 @@ final class lowered_generator
 				elseif ($step instanceof lowered_destructor) {
 					array_unshift($live, $step->record);
 					$text .= "    activate $step->record\n";
-				} else $text .= "    yield.i64 $step resume " . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
+				} elseif ($step === generator_vector_step::start) $text .= "    start.vector\n";
+				elseif ($step instanceof generator_advance) $text .= "    next.vector body " . ($i + 1) . " exhausted $step->exhausted\n";
+				elseif ($step instanceof generator_backedge) {
+					$text .= "    drop [" . implode(', ', array_splice($live, 0, count($step->drops))) . "] resume $step->target\n";
+				} else $text .= "    yield.i64 " . ($step === generator_vector_step::yield_current ? "current" : $step) . " resume " . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
 			}
 		}
 		return $text . '    complete; close [' . implode(', ', $live) . "]\n";
@@ -76,7 +131,7 @@ final readonly class lowered_cursor_open implements lowered_operation
 
 	public function may_throw(): bool
 	{
-		return false;
+		return $this->contract->vector_capture;
 	}
 }
 
@@ -91,10 +146,11 @@ trait Lowered_Cursors
 		$contract = $this->declarations->cursors[$call->implementation()->symbol_key()] ?? Scalar_Lowering::unsupported($s);
 		$frame = $this->locals[spl_object_id($s)] = $this->function->place('cursor_frame');
 		$this->scoped(function () use ($call, $frame, $contract) {
-			$capture = $this->owner_snapshot(builtin_drop::shared, $call->arguments[0]);
+			$capture = $contract->vector_capture ? $this->pack($call->arguments[0]) : $this->owner_snapshot(builtin_drop::shared, $call->arguments[0]);
+			if (!$capture instanceof scalar_place) Scalar_Lowering::unsupported($call);
 			$this->function->instructions[] = new lowered_cursor_open($frame, $capture, $contract);
 		});
-		$this->function->instructions[] = new lowered_cleanup_local($contract, $frame->name);
+		$this->function->instructions[] = new lowered_cleanup_local($contract, $frame);
 		++$this->next_guard;
 	}
 

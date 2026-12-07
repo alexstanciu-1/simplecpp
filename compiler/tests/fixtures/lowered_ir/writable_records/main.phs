@@ -1,0 +1,38 @@
+struct Price { public int $cents = 4; }
+$p Price;
+$rows vector<Price> = [];
+$rows[] = $p;
+$rows[] = $p;
+foreach ($rows as $i => &$item) {
+    $old = $item;
+    $item->cents = 12;
+    $read = $rows[$i];
+    echo $i, "=", $old->cents, "/", $read->cents, ";";
+    if (cli_argc() > 1) { throw new Exception("iteration failed"); }
+}
+$entries hash<Price,int> = [2 => $p];
+foreach ($entries as $key => &$entry) {
+    $old = $entry;
+    $entry->cents = 19;
+    $stored = $entries[$key];
+    echo $old->cents, "/", $stored->cents;
+}
+$items vector<int> = [2];
+$table hash<vector<int>,int> = [1 => $items];
+foreach ($table as &$row) {
+    $replacement = $row;
+    $replacement[0] = 27;
+    $row = $replacement;
+    $again = $table[1];
+    echo "/", $again[0];
+}
+$rates hash<int,int> = [1 => 3];
+$rooms hash<hash<int,int>,int> = [5 => $rates];
+foreach ($rooms as &$rate) {
+    $updated = $rate;
+    $updated[1] = 31;
+    $rate = $updated;
+    $changed = $rooms[5];
+    echo "/", $changed[1];
+}
+return 0;

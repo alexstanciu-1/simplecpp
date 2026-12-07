@@ -1,0 +1,32 @@
+struct Price {
+    public int $cents = 4;
+    public function __destruct() { echo "P"; }
+}
+struct Scope { public function __destruct() { echo "S"; } }
+
+$price Price;
+$prices vector<Price> = [];
+$prices[] = $price;
+echo "|";
+$matrix vector<vector<Price>> = [];
+$matrix[] = $prices;
+$prices_copy = $matrix[0];
+$item = $prices_copy[0];
+$item->cents = 9;
+$old = $prices[0];
+echo $old->cents, ":";
+$prices_copy[0] = $item;
+$before = $matrix[0];
+$unchanged = $before[0];
+echo $unchanged->cents, ":";
+$matrix[0] = $prices_copy;
+$after = $matrix[0];
+$changed = $after[0];
+echo $changed->cents, "|";
+{
+    $scope Scope;
+    if (cli_argc() > 1) { throw new Exception("stop"); }
+    echo "ok";
+}
+echo "|";
+return 0;

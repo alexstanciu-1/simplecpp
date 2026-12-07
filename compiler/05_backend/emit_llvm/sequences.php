@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
+trait Llvm_Sequences
+{
+	private function sequence_instruction(lowered_sequence_op $s, Llvm_Control $flow, array $actions): string
+	{
+		$type = $s->element;
+		$slot = '%' . $s->container->name;
+		$item = '%' . ($s->item?->name ?? '');
+		$index = self::operand($s->index);
+		$kind = match ($type) { 'sequence' => 'nested', 'vector' => 'vector', default => 'record' };
+		$width = "ptrtoint (ptr getelementptr (%$type, ptr null, i32 1) to i64)";
+		$drop = $s->drop === null ? 'null' : '@drop_' . $type;
+		$prefix = '';
+		switch ($s->action) {
+			case sequence_action::initialize:
+				$layout = "@elements_$type";
+				if ($kind !== 'record') {
+					$layout = '%' . $flow->name('layout');
+					$this->scalar_helpers["layout_$kind"] = "declare ptr @scpp_seq_{$kind}_layout() nounwind\n";
+					$prefix = "  $layout = call ptr @scpp_seq_{$kind}_layout()\n";
+				} else {
+					$destroy = 'null';
+					if ($s->drop !== null) {
+						$destroy = "@drop_elements_$type";
+						$this->scalar_helpers[$destroy] = "define linkonce_odr void $destroy(ptr %data, i64 %count) nounwind {\nentry:\n  br label %test\ntest:\n  %n = phi i64 [%count, %entry], [%next, %body]\n  %empty = icmp eq i64 %n, 0\n  br i1 %empty, label %done, label %body\nbody:\n  %next = sub i64 %n, 1\n  %element = getelementptr %$type, ptr %data, i64 %next\n  call void $drop(ptr %element)\n  br label %test\ndone:\n  ret void\n}\n";
+					}
+					$alignment = "ptrtoint (ptr getelementptr ({ i8, %$type }, ptr null, i32 0, i32 1) to i64)";
+					$this->scalar_helpers[$layout] = "$layout = linkonce_odr constant { i64, i64, ptr, ptr, ptr, ptr } { i64 $width, i64 $alignment, ptr null, ptr null, ptr $destroy, ptr null }\n";
+				}
+				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
+				$name = 'init'; $args = ["ptr $slot", "ptr $layout"]; break;
+			case sequence_action::copy:
+				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
+				$name = 'copy'; $args = ["ptr $slot", "ptr $item"]; break;
+			case sequence_action::select:
+				$name = $kind === 'record' ? 'at' : 'at_' . $kind;
+				$args = ["ptr $slot", "i64 $index"];
+				if ($kind === 'record') $args[] = "i64 $width";
+				break;
+			case sequence_action::append:
+			case sequence_action::set:
+				$name = $s->action->value . '_' . $kind;
+				$args = ["ptr $slot"];
+				if ($s->action === sequence_action::set) $args[] = "i64 $index";
+				$args[] = "ptr $item";
+				if ($kind === 'record') {
+					if ($s->action === sequence_action::set) $args[] = "i64 $width";
+					$args[] = "ptr $drop";
+				}
+				break;
+		}
+		$result = $s->action === sequence_action::select ? 'ptr' : 'void';
+		$symbol = "$result @scpp_seq_$name";
+		$this->scalar_helpers[$symbol] = "declare $symbol(" . implode(', ', array_map(static fn($v) => explode(' ', $v, 2)[0], $args)) . ")\n";
+		return $prefix . $flow->call("$symbol(" . implode(', ', $args) . ')', $s->action === sequence_action::select ? $s->item->name : '', $actions);
+	}
+}

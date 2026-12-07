@@ -34,6 +34,7 @@ final class Cpp_Scalar_Uses
 				$this->body([$step->test]);
 				$this->body($step->body);
 			} elseif ($step instanceof lowered_repeat_output) $this->count($step->count);
+			elseif ($step instanceof lowered_vector_binding || $step instanceof lowered_sequence_op) $this->count($step->index);
 			elseif ($step instanceof lowered_exit || $step instanceof scalar_store) $this->count($step->value);
 			elseif ($step instanceof lowered_branch) {
 				$this->count($step->left);

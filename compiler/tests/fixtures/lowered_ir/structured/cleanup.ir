@@ -5,16 +5,16 @@ symbol func:main
   v2 = call.i64 exercise(v1)
   return.checked_exit v2
 symbol class:Outer
-destructor r_Outer noexcept
+destructor r_Outer(ref self) noexcept
   echo.bytes 4f
 symbol class:Inner
-destructor r_Inner noexcept
+destructor r_Inner(ref self) noexcept
   echo.bytes 49
 symbol class:Last
-destructor r_Last noexcept
+destructor r_Last(ref self) noexcept
   echo.bytes 4c
 symbol class:Callee
-destructor r_Callee noexcept
+destructor r_Callee(ref self) noexcept
   echo.bytes 43
 symbol func:fail_inside
 fail_inside()

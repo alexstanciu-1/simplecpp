@@ -9,6 +9,8 @@ trait Scalar_Expressions
 	/** A named scalar first borrowed here acquires one stable slot for all later uses. */
 	private function reference(ast_expression $argument): scalar_place
 	{
+		if ($argument instanceof ast_index_expression && $argument->receiver->type_def() instanceof vector_type_definition
+			&& $argument->receiver->type_def() !== type_vector_int64::instance()) return $this->sequence_source($argument);
 		if ($argument instanceof ast_this_expression) return $this->receiver ?? Scalar_Lowering::unsupported($argument);
 		if ($argument instanceof ast_qualified_data) Scalar_Lowering::unsupported($argument);
 		if ($argument instanceof ast_field_expression && (($owner = $argument->receiver->type_def()) instanceof shared_record_type_definition || $owner instanceof unique_record_type_definition)) {
@@ -45,6 +47,7 @@ trait Scalar_Expressions
 			$this->scoped(fn() => $this->object_access($value, $this->owner_snapshot(builtin_drop::shared, $value->operand), $result));
 			return $this->function->load($result);
 		}
+		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof hash_type_definition) return $this->hash_read($value);
 		if ($value instanceof ast_await_expression) {
 			if ($value->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($value);
 			return $this->call($value->operand);

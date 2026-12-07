@@ -6,8 +6,7 @@
     if (position < 0 || limit < 0) ::scpp::detail::collection_bounds("iteration_bounds");
     const auto* item = position < limit && has(position) ? &@iteration_item@ : nullptr;
     if (!item) return false;
-    auto selected = *item;
+    output.publish(*item);
     key = position++;
-    output.publish(static_cast<@e@&&>(selected));
     return true;
 }

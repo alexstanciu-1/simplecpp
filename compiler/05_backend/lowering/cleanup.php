@@ -3,14 +3,24 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** An application record's nonthrowing destructor. Each entry is one authored literal output operation. */
+/** An i64 projected from the receiver during destruction. */
+final readonly class lowered_drop_field
+{
+	public function __construct(public string $field, public int $index)
+	{
+	}
+}
+
+/** An application record's nonthrowing destructor. */
 final readonly class lowered_destructor
 {
 	/** PROPERTIES */
 	public string $record;
 	public bool $has_fields;
-	/** @var string[] */
+	/** @var list<string|lowered_drop_field> */
 	public array $outputs;
+	/** @var array<string,lowered_layout> Layouts needed by receiver projections. */
+	public array $receiver_layouts;
 
 	/** CONSTRUCTOR */
 	/** Publish the identity before lowering the destructor body. */
@@ -23,25 +33,33 @@ final readonly class lowered_destructor
 	}
 
 	/** METHODS */
-	/** Lower the prepared destructor body when materializing this generation. */
-	public function lower(ast_function_declaration $method): void
+	/** Lower the prepared destructor body when materializing this generation. @param array<string,lowered_layout> $layouts */
+	public function lower(ast_function_declaration $method, array $layouts): void
 	{
 		$outputs = [];
+		$layout = $layouts[$this->record] ?? null;
+		$reads_receiver = false;
 		$body = $method->body();
 		$body->require_prepared();
 		foreach ($body->statements as $s) {
 			if (!$s instanceof ast_echo_statement) Scalar_Lowering::unsupported($s);
 			foreach ($s->values as $v) {
-				if (!$v instanceof ast_string_expression) Scalar_Lowering::unsupported($v);
-				$outputs[] = $v->bytes();
+				if ($v instanceof ast_string_expression) $outputs[] = $v->bytes();
+				elseif ($v instanceof ast_field_expression && $v->receiver instanceof ast_this_expression
+					&& ($layout->fields[$v->field] ?? null) === 'i64') {
+					$outputs[] = new lowered_drop_field($v->field, $layout->indices[$v->field]);
+					$reads_receiver = true;
+				}
+				else Scalar_Lowering::unsupported($v);
 			}
 		}
+		$this->receiver_layouts = $reads_receiver ? $layouts : [];
 		$this->outputs = $outputs;
 	}
 
 	public function dump(): string
 	{
-		return "destructor $this->record noexcept\n" . implode('', array_map(static fn($v) => '  echo.bytes ' . bin2hex($v) . "\n", $this->outputs));
+		return "destructor $this->record(ref self) noexcept\n" . implode('', array_map(static fn($v) => $v instanceof lowered_drop_field ? "  echo.i64 self.$v->field\n" : '  echo.bytes ' . bin2hex($v) . "\n", $this->outputs));
 	}
 }
 
@@ -50,6 +68,13 @@ enum builtin_drop: string
 {
 	case string = 'string';
 	case vector = 'vector';
+	case sequence = 'sequence';
+	case hash_nested = 'hash_nested';
+	case hash_owner = 'hash_owner';
+	case hash_record = 'hash_record';
+	case hash_vector = 'hash_vector';
+	case hash_string = 'hash_string';
+	case hash_int64 = 'hash_int64';
 	case weak = 'weak';
 	case shared = 'shared';
 	case unique = 'unique';
@@ -58,8 +83,11 @@ enum builtin_drop: string
 /** Activate a destructor after default construction at this position in the lexical body. */
 final readonly class lowered_cleanup_local
 {
-	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract $destructor, public string $name)
+	public string $name;
+
+	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract $destructor, public scalar_place $receiver)
 	{
+		$this->name = $receiver->name;
 	}
 
 	public function type_name(): string

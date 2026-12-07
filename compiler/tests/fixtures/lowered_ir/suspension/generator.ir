@@ -61,10 +61,10 @@ exhausted11:
   scope.leave ; drop [s0:cursor.numbers]
   unreachable
 symbol class:Capture
-destructor r_Capture noexcept
+destructor r_Capture(ref self) noexcept
   echo.bytes 43
 symbol class:Local
-destructor r_Local noexcept
+destructor r_Local(ref self) noexcept
   echo.bytes 4c
 symbol func:numbers
 generator numbers frame { resume, live, capture.shared }

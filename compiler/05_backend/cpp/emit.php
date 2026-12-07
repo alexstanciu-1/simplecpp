@@ -280,6 +280,36 @@ CPP;
 			. ' : ' . $storage->cpp_type() . " {\n" . implode("\n", $lines) . "\n};\n") . $helper;
 	}
 
+	/** A moved iteration transport owns native subobjects but has no source-level destructor event. */
+	private function has_transport_destructor(record_type_definition $type, array &$visited = []): bool
+	{
+		if ($type->declaration->method('__destruct') !== null) return true;
+		$id = spl_object_id($type);
+		if (isset($visited[$id])) return false;
+		$visited[$id] = true;
+		$base = $type->base();
+		if ($base !== null && $this->has_transport_destructor($base, $visited)) return true;
+		foreach ($type->declaration->fields as $field) {
+			$member = $field->storage_type();
+			if ($member instanceof record_type_definition && $this->has_transport_destructor($member, $visited)) return true;
+		}
+		return false;
+	}
+
+	private function end_record_transport(ast_record_declaration $record): string
+	{
+		$members = [];
+		foreach (array_reverse($record->fields) as $field) $members[] = 'this->' . Cpp_Identifier::source($field->short_name);
+		if (($base = $record->definition->base()) !== null) $members[] = 'static_cast<' . $this->member_type($base) . '&>(*this)';
+		if (!$members) return "\tvoid scpp_escape_end_transport() noexcept {}";
+		$body = "\tvoid scpp_escape_end_transport() noexcept {\n"
+			. "\t\tauto end = []<class T>(T& member) noexcept {\n"
+			. "\t\t\tif constexpr (requires { member.scpp_escape_end_transport(); }) member.scpp_escape_end_transport();\n"
+			. "\t\t\telse if constexpr (requires { member.T::~T(); }) member.T::~T();\n\t\t};\n";
+		foreach ($members as $member) $body .= "\t\tend($member);\n";
+		return $body . "\t}";
+	}
+
 	/** Spell the payload layout shared by private units and published headers. @param bool[] $includes */
 	public function record_declaration(ast_record_declaration $node, array &$includes /** array<string,bool> */, ?string &$only_scope = null): string
 	{
@@ -382,6 +412,7 @@ CPP;
 		}
 		$virtual = $node->definition->polymorphic();
 		$authored = isset($node->methods['__destruct']);
+		if ($node->kind === record_kind::structure && $this->has_transport_destructor($node->definition)) $layout[] = $this->end_record_transport($node);
 		if ($virtual || $authored) {
 			$name = Cpp_Identifier::source($node->short_name);
 			$layout[] = "\t" . ($virtual ? 'virtual ' : '') . "~$name() noexcept" . ($authored ? ';' : ' = default;');

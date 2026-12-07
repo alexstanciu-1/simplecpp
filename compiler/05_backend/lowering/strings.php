@@ -151,7 +151,7 @@ trait Lowered_String_Output
 			$init = null;
 		} else Scalar_Lowering::unsupported($expr);
 		if ($init !== null) $this->function->instructions[] = $init;
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place->name);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
 		++$this->next_guard;
 	}
 

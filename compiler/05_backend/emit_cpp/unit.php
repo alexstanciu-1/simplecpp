@@ -5,11 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/function.php';
 require_once __DIR__ . '/packs.php';
+require_once __DIR__ . '/sequences.php';
+require_once __DIR__ . '/hashes.php';
 require_once __DIR__ . '/generators.php';
 
 /** Render the scalar instruction stream as a standalone C++ unit against the existing runtime. */
 final class Scalar_Cpp
 {
+	use Cpp_Sequences, Cpp_Hashes;
 	use Scalar_Cpp_Function, Scalar_Cpp_Packs, Cpp_Generators;
 
 	/** PROPERTIES */
@@ -42,6 +45,10 @@ final class Scalar_Cpp
 	private bool $uses_repeat = false;
 	private bool $uses_output = false;
 	private bool $throws = false;
+	private array $sequence_layouts = [];
+	private bool $uses_application_hashes = false;
+	private bool $uses_hashes = false;
+	private bool $uses_sequences = false;
 	private bool $uses_fixed = false;
 	private bool $uses_pack = false;
 	private bool $has_entry = false;
@@ -58,9 +65,16 @@ final class Scalar_Cpp
 	{
 		if (isset($this->defined_drops[$drop->record])) return;
 		$this->defined_drops[$drop->record] = true;
+		$this->layouts += $drop->receiver_layouts;
 		$guard = $drop->has_fields ? 'cleanup_' . $drop->record : $drop->record;
-		$this->cleanup_types .= "struct $guard {\n    ~$guard() noexcept { drop(); }\n    static void drop() noexcept {\n";
-		foreach ($drop->outputs as $bytes) $this->cleanup_types .= '        scpp::echo_bytes(' . self::literal($bytes) . ', ' . strlen($bytes) . ");\n";
+		$this->cleanup_types .= $drop->has_fields
+			? "struct $guard {\n    const void* receiver;\n    ~$guard() noexcept { drop(receiver); }\n    static void drop([[maybe_unused]] const void* self) noexcept {\n"
+			: "struct $guard {\n    ~$guard() noexcept { drop(); }\n    static void drop() noexcept {\n";
+		foreach ($drop->outputs as $out) {
+			$this->cleanup_types .= $out instanceof lowered_drop_field
+				? "        scpp::echo_int(static_cast<const $drop->record*>(self)->" . self::field_name($out->field) . ");\n"
+				: '        scpp::echo_bytes(' . self::literal($out) . ', ' . strlen($out) . ");\n";
+		}
 		$this->cleanup_types .= "    }\n};\n";
 	}
 
@@ -113,9 +127,10 @@ final class Scalar_Cpp
 			}
 			$text .= "};\n";
 		}
+		$text .= $this->cleanup_types;
 		foreach ($this->owned_layouts as $layout) {
 			$text .= "inline void destroy_$layout->name([[maybe_unused]] void* raw) noexcept {\n";
-			if (isset($this->defined_drops[$layout->name])) $text .= "    cleanup_{$layout->name}::drop();\n";
+			if (isset($this->defined_drops[$layout->name])) $text .= "    cleanup_{$layout->name}::drop(raw);\n";
 			foreach (array_reverse($layout->fields, true) as $field => $type) {
 				if ($type === 'shared') $text .= "    scpp_ir::drop_shared(static_cast<$layout->name*>(raw)->f_$field);\n";
 			}
@@ -144,10 +159,10 @@ final class Scalar_Cpp
 	{
 		$scope = $this->cross_unit ? 'scpp_scalar' : '';
 		$entry = $this->cross_unit ? 'scpp_scalar::entry' : 'entry';
-		return ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_fixed ? "#include <scpp/fixed_array.hpp>\n" : '') . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
+		return ($this->uses_vector_cursor ? file_get_contents(__DIR__ . '/../native/generator_vector.hpp') : '') . ($this->uses_application_hashes ? file_get_contents(__DIR__ . '/../native/application_hash.hpp') : '') . ($this->uses_hashes ? "#include <scpp/hashes.hpp>\n" : "") . ($this->uses_sequences ? file_get_contents(__DIR__ . '/../native/sequence.hpp') : '') . ($this->uses_tasks ? file_get_contents(__DIR__ . '/../native/task_i64.hpp') : '') . ($this->uses_owners ? file_get_contents(__DIR__ . '/../native/owner_support.hpp') : '') . ($this->uses_callable_check ? file_get_contents(__DIR__ . '/../native/callable_support.hpp') : '') . "#include <scpp/entry.hpp>\n" . ($this->uses_fixed ? "#include <scpp/fixed_array.hpp>\n" : '') . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
 			. ($this->uses_byte_conversion ? "#include <scpp/conversions.hpp>\n" : '')
 			. ($this->uses_repeat ? "#include <scpp/string.hpp>\n" : '') . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
-			. "SCPP_REQUIRE_ENTRY_TARGET(31);\nnamespace $scope {\n" . ($this->uses_cursors ? "struct cursor_frame { int64_t resume, live; scpp_ir::control* capture; };\n" : '') . $this->cleanup_types . $this->declarations() . implode('', $this->declarations) . $this->interface_tables() . $this->definitions
+			. "SCPP_REQUIRE_ENTRY_TARGET(31);\nnamespace $scope {\n" . ($this->uses_cursors ? "struct cursor_frame { int64_t resume, live; void* capture; };\n" : '') . $this->declarations() . implode('', $this->sequence_layouts) . implode('', $this->declarations) . $this->interface_tables() . $this->definitions
 			. "}\n" . ($this->has_entry ? "int main(int argc, char** argv) { return scpp::run_entry_with_exceptions($entry, argc, argv); }\n" : '');
 	}
 

@@ -6,6 +6,8 @@ namespace scpp\compiler;
 require_once __DIR__ . '/function.php';
 require_once __DIR__ . '/control.php';
 require_once __DIR__ . '/packs.php';
+require_once __DIR__ . '/sequences.php';
+require_once __DIR__ . '/hashes.php';
 require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/tasks.php';
@@ -13,6 +15,7 @@ require_once __DIR__ . '/tasks.php';
 /** Render scalar functions directly as LLVM IR. The native entry bridge supplies the runtime ABI. */
 final class Scalar_Llvm
 {
+	use Llvm_Sequences, Llvm_Hashes;
 	use Scalar_Llvm_Function, Scalar_Llvm_Packs, Llvm_Cleanup_Unit, Llvm_Owners, Llvm_Generators, Llvm_Tasks;
 
 	/** PROPERTIES */
@@ -92,7 +95,7 @@ final class Scalar_Llvm
 		}
 		foreach ($this->owned_layouts as $layout) {
 			$text .= "define internal void @destroy_$layout->name(ptr %raw) nounwind {\n";
-			if (isset($this->defined_drops[$layout->name])) $text .= "  call void @drop_$layout->name()\n";
+			if (isset($this->defined_drops[$layout->name])) $text .= "  call void @drop_$layout->name(ptr %raw)\n";
 			foreach (array_reverse($layout->fields, true) as $field => $type) {
 				if ($type !== 'shared') continue;
 				$i = $layout->indices[$field];
@@ -117,6 +120,6 @@ final class Scalar_Llvm
 		}
 		$pack = $this->uses_pack ? self::PACK_DECLARATIONS : '';
 		$stack = $this->uses_stack_scopes ? "declare ptr @llvm.stacksave()\ndeclare void @llvm.stackrestore(ptr)\n" : '';
-		return $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $this->cleanup_declarations() . $this->declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports . $this->definitions;
+		return $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $this->declarations() . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports . $this->definitions;
 	}
 }

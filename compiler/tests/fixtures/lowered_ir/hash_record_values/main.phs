@@ -1,0 +1,23 @@
+struct Price {
+    public int $cents = 4;
+    public function __destruct() { echo "D", $this->cents; }
+}
+$p Price;
+$q Price;
+$q->cents = 7;
+{
+    $key int = 5;
+    if (cli_argc() > 1) { $key = 2; }
+    $rows hash<Price,int> = [2 => $p, $key => $q];
+    echo "|";
+    $dup = $rows;
+    $read = $dup[2];
+    $read->cents = 3;
+    echo "r";
+    $dup[5] = $read;
+    echo "|";
+    $dup->remove(2);
+    echo "|";
+}
+echo "|";
+return 0;

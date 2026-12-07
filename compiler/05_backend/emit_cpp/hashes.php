@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Emit operations over the two native integer-value hash specializations. */
+trait Cpp_Hashes
+{
+	private function hash_instruction(scalar_instruction $step, array $args): string
+	{
+		$this->uses_hashes = true;
+		$kind = $step->arguments[0]->type;
+		$type = match ($kind) {
+			'hash_nested' => 'scpp_ir::nested_hash', 'hash_owner' => 'scpp_ir::owner_hash', 'hash_record' => 'scpp_ir::record_hash', 'hash_vector' => 'scpp_ir::vector_hash',
+			'hash_string' => 'scpp::hash_int64_string', 'hash_int64' => 'scpp::hash_int64_int64',
+		};
+		if ($step->op === scalar_opcode::hash_absent || str_starts_with($type, 'scpp_ir::')) $this->uses_application_hashes = true;
+		if ($kind === 'hash_owner' && in_array($step->op, [scalar_opcode::hash_absent, scalar_opcode::hash_at, scalar_opcode::hash_set, scalar_opcode::hash_remove], true))
+			$args[1] = "scpp_ir::strong_key($args[1])";
+		if ($kind === 'hash_record' && in_array($step->op, [scalar_opcode::hash_insert_record, scalar_opcode::hash_set], true)) {
+			$drop = $step->record_drop === null ? 'nullptr' : 'cleanup_' . $step->record_drop->record . '::drop';
+			if ($step->op === scalar_opcode::hash_insert_record) return "    $args[0].insert_record($args[1], &$args[2], sizeof($args[2]), $drop);\n";
+			$args[2] = "scpp_ir::record_bytes(&$args[2], sizeof($args[2]), $drop)";
+		}
+		if ($step->op === scalar_opcode::hash_select) {
+			$key_type = $kind === 'hash_owner' ? 'scpp::application_control*' : 'int64_t';
+			$key = isset($args[3]) ? "&$args[3]" : "static_cast<$key_type*>(nullptr)";
+			return "    const bool $step->result = $args[0].select($args[1], $args[2], $key);\n";
+		}
+		if (str_starts_with($type, 'scpp_ir::') && in_array($step->op, [scalar_opcode::hash_next, scalar_opcode::hash_next_value], true)) {
+			$key_type = $kind === 'hash_owner' ? 'scpp::application_control*' : 'int64_t';
+			$key = $step->op === scalar_opcode::hash_next ? "&$args[3]" : "static_cast<$key_type*>(nullptr)";
+			$out = end($args);
+			return "    const bool $step->result = $args[0].advance($args[1], $args[2], $key, &$out);\n";
+		}
+		return match ($step->op) {
+			scalar_opcode::hash_reserve => "    $args[0].reserve($args[1]);\n",
+			scalar_opcode::hash_take => "    $args[0].take($args[1]);\n",
+			scalar_opcode::hash_init => "    $type $args[0];\n",
+			scalar_opcode::hash_copy => "    $type $args[0]($args[1]);\n",
+			scalar_opcode::hash_absent => "    scpp_ir::require_absent($args[0], $args[1]);\n",
+			scalar_opcode::hash_set => "    $args[0].set($args[1], $args[2]);\n",
+			scalar_opcode::hash_at => "    const int64_t $step->result = $args[0].at($args[1]);\n",
+			scalar_opcode::hash_remove => "    [[maybe_unused]] const bool $step->result = $args[0].remove($args[1]);\n",
+			scalar_opcode::hash_size => "    const int64_t $step->result = $args[0].size();\n",
+			scalar_opcode::hash_read => $kind === 'hash_record'
+				? "    __builtin_memcpy(&$args[2], $args[0].at($args[1]).data, sizeof($args[2]));\n"
+				: "    $args[2] = $args[0].at($args[1]);\n",
+			scalar_opcode::hash_limit => "    const int64_t $step->result = $args[0].iteration_limit();\n",
+			scalar_opcode::hash_next => "    const bool $step->result = $args[0].iteration_next($args[1], $args[2], $args[3], $args[4]);\n",
+		};
+	}
+}

@@ -1,0 +1,34 @@
+struct Ticket {
+    public int $id = 4;
+    public function __destruct() { echo "D", $this->id; }
+}
+$table hash<int,shared<Ticket>> = [];
+$watch weak<Ticket>;
+{
+    $ticket = new Ticket();
+    $watch = weak($ticket);
+    $alias = $ticket;
+    $table[$ticket] = 17;
+    $table[$alias] = 19;
+    $other = new Ticket();
+    $table[$other] = 23;
+    echo count($table), ":", $table[$alias], "/", $table[$other], "|";
+    $other->id = 7;
+}
+echo "held|";
+foreach ($table as $k => $number) { echo $k->id, "=", $number, ";"; }
+foreach ($table as $number) { echo $number, ";"; }
+{
+    $key = lock($watch);
+    echo $table[$key], "|";
+}
+$table->remove(lock($watch));
+echo "|";
+$expired = lock($watch);
+if ($expired !== null) { return 81; }
+echo "expired|";
+$empty shared<Ticket>;
+$table[$empty] = 8;
+echo $table[$expired], "|";
+if (cli_argc() > 1) { throw new Exception("owners live"); }
+return 0;

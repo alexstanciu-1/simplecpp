@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes'], default='vector_prices')
+parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -39,9 +39,75 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
+        if args.case == 'await_vector':
+            helpers.append(native / 'tasks.cpp')
+        if args.case in ('owner_hash', 'yield_vector'):
+            helpers.append(native / 'owners.cpp')
+        if args.case in ('hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'writable_records', 'hash_record_values', 'hash_record_cleanup'):
+            helpers.append(native / 'hashes.cpp')
     exe = out / 'app'
     run([*clang, *units, *helpers, archive, '-o', exe])
     expected = b'20:9:0:489:4:7' if args.case == 'vector_prices' else b'3:8:255:2:0:090:193:72:3:'
+    if args.case == 'hash_record_values':
+        for argv, result in [([], (0, b'D7D4|rD3D3|D4|D3D3D4D7|D7D4', b'')),
+                             (['duplicate'], (1, b'D4D7D4D7D4', b'duplicate_initializer_key\n'))]:
+            p = subprocess.run([exe, *argv], capture_output=True)
+            assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case == 'writable_records':
+        for argv, result in [([], (0, b'0=4/12;1=4/12;4/19/27/31', b'')), (['throw'], (1, b'0=4/12;', b'iteration failed\n'))]:
+            p = subprocess.run([exe, *argv], capture_output=True)
+            assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case in ('traverse_records', 'hash_record_cleanup'):
+        cases = [(0, b'D4D7|0=41=7D9|D7D4D7', b''), (0, b'D4D7|0=4D9|D7D4D7', b''),
+                 (1, b'D4D7|0=4D9D7D4D7', b'iteration failed\n')]
+        if args.case == 'hash_record_cleanup':
+            cases = [(0, b'D4D4D7D7|1=42=7D9|D4D7D7', b''), (0, b'D4D4D7D7|1=4D9|D4D7D7', b''),
+                     (1, b'D4D4D7D7|1=4D9D4D7D7', b'iteration failed\n'), (0, b'D4D4D7D7|D4D7||D7', b'')]
+        for count, result in enumerate(cases):
+            p = subprocess.run([exe, *(['arg'] * count)], capture_output=True)
+            assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case == 'hash_literals':
+        cases = [(0, b'142536|5/7/5', b''), (1, b'141536', b'duplicate_initializer_key\n'),
+                 (1, b'141', b'price failed\n')]
+        for count, result in enumerate(cases):
+            p = subprocess.run([exe, *(['arg'] * count)], capture_output=True)
+            assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case == 'yield_vector':
+        for argc, (status, output, error) in enumerate([(0, b'4|D7D', b''), (0, b'4|D', b''),
+                                                       (1, b'4|D', b'consumer failed\n'), (0, b'', b'')]):
+            argv = ['arg'] * argc
+            p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+            assert (p.returncode, p.stdout, p.stderr) == (status, output, error), (mode, p)
+        return
+    if args.case in ('writable_vector', 'await_vector'):
+        cases = ([(0, b'0=12D1=13/8D|12/8/4/10/0', b''), (1, b'0=12D1=13/8D', b'iteration\n')]
+                 if args.case == 'writable_vector' else [(17, b'4/D9/D', b''), (1, b'4/D', b'after await\n')])
+        for argv, result in zip([[], ['fail']], cases):
+            p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+            assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case in ('owner_hash', 'value_hash'):
+        expected = b'2:19/23|held|4=19;7=23;19;23;19|D4|expired|8|D7' if args.case == 'owner_hash' else b'4/7:2|2/9|15/26|11233822:7|'
+        failure = b'owners live\n' if args.case == 'owner_hash' else b'hash_missing_key\n'
+        for argv, status, error in [([], 0, b''), (['fail'], 1, failure)]:
+            p = subprocess.run([exe, *argv], capture_output=True)
+            assert (p.returncode, p.stdout, p.stderr) == (status, expected, error), (mode, p)
+        return
+    if args.case == 'hash_prices':
+        for argv, status, error in [([], 0, b''), (['missing'], 1, b'hash_missing_key\n')]:
+            p = subprocess.run([exe, *argv], capture_output=True)
+            assert (p.returncode, p.stdout, p.stderr) == (status, b'9:A\0B=9;A=7;22:13:7/31:', error), (mode, p)
+        return
+    if args.case in ('record_vectors', 'record_vector_drop_order'):
+        prefix, drops = (b'P|4:P4:P9|', b'P' * 10) if args.case == 'record_vectors' else (b'4|4:94:9449|', b'9494449494944')
+        for argv, code, tail, error in [([], 0, b'okS|', b''), (['throw'], 1, b'S', b'stop\n')]:
+            p = subprocess.run([exe, *argv], capture_output=True)
+            assert (p.returncode, p.stdout, p.stderr) == (code, prefix + tail + drops, error), (mode, p)
+        return
     for argv, result, error in [([], 0, b''), (['bounds'], 1, b'sequence_index_out_of_range\n')]:
         p = subprocess.run([exe, *argv], capture_output=True)
         assert (p.returncode, p.stdout, p.stderr) == (result, expected, error), (mode, p)

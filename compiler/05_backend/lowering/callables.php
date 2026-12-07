@@ -101,7 +101,7 @@ trait Lowered_Closures
 		$this->function->owned_layouts[$env->name] = $env;
 		$tmp = $this->function->place('shared');
 		$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, $payload);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $tmp->name);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $tmp);
 		++$this->next_guard;
 		$allocated = $this->function->require_owner($tmp, $env);
 		foreach ($held as $i => $owner) {
@@ -121,7 +121,7 @@ trait Lowered_Closures
 			$source = $this->aliases[$binding->declaration_key()] ?? $this->locals[spl_object_id($binding)];
 			$selected = $this->function->place('shared');
 			$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::retain, $source, null, true);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected->name);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
 			++$this->next_guard;
 			$args = $this->arguments($site, $contract, false);
 			$header = $this->callable_header($contract);

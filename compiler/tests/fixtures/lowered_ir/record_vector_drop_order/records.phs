@@ -1,0 +1,5 @@
+struct Price {
+    public int $cents = 4;
+    public function __destruct() { echo $this->cents; }
+}
+struct Scope { public function __destruct() { echo "S"; } }

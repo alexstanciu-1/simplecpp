@@ -94,7 +94,7 @@ trait Lowered_Owners
 	{
 		$slot = $this->function->place($kind->value);
 		$this->write_owner($slot, $value, true);
-		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot->name);
+		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
 		++$this->next_guard;
 		return $slot;
 	}
