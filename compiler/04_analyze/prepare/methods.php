@@ -119,7 +119,7 @@ final class Method_Preparation
 				self::contract($implementation, $symbols, $dependencies);
 				$exact = self::compatible($implementation, $requirement, $symbols, $dependencies, $record);
 				if (!$exact && ($implementation->parent === $record->declaration || !$record->base()?->derives_from($requirement->parent->definition))) {
-					$adaptations[] = [$requirement, $implementation];
+					$adaptations[] = new method_adaptation($requirement, $implementation);
 				}
 				if ($implementation->is_private || $implementation->is_protected || $implementation->is_static) self::fail($implementation, 'Interface implementation must be public and nonstatic');
 			}

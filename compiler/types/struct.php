@@ -3,6 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Non-owning links from an inherited method contract to its selected implementation. */
+final class method_adaptation
+{
+	public readonly ast_function_declaration $contract;
+	public readonly ast_function_declaration $implementation;
+
+	public function __construct(ast_function_declaration $contract, ast_function_declaration $implementation)
+	{
+		$this->contract = $contract;
+		$this->implementation = $implementation;
+	}
+}
+
 /** Union field storage can be selected once every declared base chain is available. Native uint8. */
 enum record_layout_state: int
 {
@@ -59,9 +72,9 @@ final class record_type_definition extends type_definition implements dependency
 	public array $interface_forwards /** array<string,ast_function_declaration> */ = [];
 	/**
 	 * Prepared fact: distinct interface contracts paired with their selected implementation; native non-owning.
-	 * @var list<array{ast_function_declaration,ast_function_declaration}>
+	 * @var list<method_adaptation>
 	 */
-	public array $interface_adaptations /** list<array{ast_function_declaration,ast_function_declaration}> */ = [];
+	public array $interface_adaptations /** list<method_adaptation> */ = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(ast_record_declaration $declaration)

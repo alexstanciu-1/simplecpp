@@ -3,6 +3,21 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Manifest and submodule aliases queued during graph activation. */
+final class module_activation_request
+{
+	public readonly string $manifest_path;
+	/** @var string[] */
+	public readonly array $requested_modules /** list<string> */;
+
+	/** @param string[] $requested_modules */
+	public function __construct(string $manifest_path, array $requested_modules /** list<string> */)
+	{
+		$this->manifest_path = $manifest_path;
+		$this->requested_modules = $requested_modules;
+	}
+}
+
 /** Loads module.json graphs, e.g. dependencies.runtime.modules=["json"], before any source frontend runs. */
 final class Module_Loader
 {
@@ -226,12 +241,13 @@ final class Module_Loader
 	/** Expand activation independently of dependency edges; the common graph loader checks actual cycles. */
 	private function activate(string $entry, string $runtime): void
 	{
-		$queue = [[$entry, []], [$runtime, []]];
+		$queue = [new module_activation_request($entry, []), new module_activation_request($runtime, [])];
 		$expanded = [];
 		$activated = [];
 		for ($index = 0; $index < count($queue); ++$index)
 		{
-			[$path, $requested] = $queue[$index];
+			$path = $queue[$index]->manifest_path;
+			$requested = $queue[$index]->requested_modules;
 			$name = $this->read($path);
 			$document = $this->documents[$path];
 			if (!isset($expanded[$path]))
@@ -258,7 +274,7 @@ final class Module_Loader
 					}
 					$this->definitions[$name]['dependencies'][] = $dependency;
 					$modules = property_exists($options, 'modules') ? $options->modules : [];
-					$queue[] = [$target, $this->strings($modules, 'modules')];
+					$queue[] = new module_activation_request($target, $this->strings($modules, 'modules'));
 				}
 			}
 			foreach (array_unique($requested) as $alias)
@@ -269,8 +285,7 @@ final class Module_Loader
 				$key = $path . '::' . $alias;
 				if (!isset($activated[$key])) {
 					$activated[$key] = true;
-					$queue[] = [$this->manifest_path($this->relative(dirname($path), $document->modules->$alias)),
-						[]];
+					$queue[] = new module_activation_request($this->manifest_path($this->relative(dirname($path), $document->modules->$alias)), []);
 				}
 			}
 		}

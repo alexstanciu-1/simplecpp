@@ -3,6 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Relative C++ namespace and unqualified identifier of an application type. */
+final class cpp_name_parts
+{
+	public readonly string $scope;
+	public readonly string $local_name;
+
+	public function __construct(string $scope, string $local_name)
+	{
+		$this->scope = $scope;
+		$this->local_name = $local_name;
+	}
+}
+
 /** Exact source identity rules; e.g. Sub\ping in App resolves to App\Sub\ping, with no fallback search. */
 final class Source_Names
 {
@@ -71,25 +84,25 @@ final class Cpp_Identifier
 		return 'scpp_' . $family . '_' . Cpp_Emitter::qualified_path($value->name);
 	}
 
-	/** @return string[] Relative namespace and local identifier of a generated application type. */
-	public static function split(string $name): array
+	/** Split at the final native namespace separator. */
+	public static function split(string $name): cpp_name_parts
 	{
 		$offset = strrpos($name, '::');
-		return $offset === false ? ['', $name] : [substr($name, 0, $offset), substr($name, $offset + 2)];
+		return $offset === false ? new cpp_name_parts('', $name) : new cpp_name_parts(substr($name, 0, $offset), substr($name, $offset + 2));
 	}
 
 	/** Keep literal _ns_ in a namespace component distinct from a native scope separator. */
 	public static function artifact_key(string $name): string
 	{
-		[$scope, $local] = self::split($name);
-		if ($scope === '') return $local;
-		return Cpp_Emitter::qualified_path(str_replace('::', '\\', $scope)) . '_ns_' . $local;
+		$parts = self::split($name);
+		if ($parts->scope === '') return $parts->local_name;
+		return Cpp_Emitter::qualified_path(str_replace('::', '\\', $parts->scope)) . '_ns_' . $parts->local_name;
 	}
 
 	public static function forward(string $kind, string $name): string
 	{
-		[$scope, $local] = self::split($name);
-		return Cpp_Emitter::namespace_body($scope, "$kind $local;\n");
+		$parts = self::split($name);
+		return Cpp_Emitter::namespace_body($parts->scope, "$kind $parts->local_name;\n");
 	}
 
 	/** Preserve source spelling unless C++ reserves it or it could collide with an escape or runtime macro. */

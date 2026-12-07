@@ -438,10 +438,10 @@ CPP;
 				. '(' . implode(', ', $this->parameters($method, $includes, false)) . ')'
 				. ($method->is_override && !$method->introduces_slot ? ' override' : '') . ($method->is_final ? ' final' : '') . ($method->is_abstract ? ' = 0' : '') . ';';
 		}
-		foreach (self::variance_bridges($node) as [$contract, $implementation]) {
-			foreach ($contract->return_type_def()->cpp_headers() as $header) $includes[$header] = true;
-			$layout[] = "\t" . $this->member_type($contract->return_type_def()) . ' ' . self::virtual_name($contract)
-				. '(' . implode(', ', $this->parameters($contract, $includes, false, true)) . ') override;';
+		foreach (self::variance_bridges($node) as $bridge) {
+			foreach ($bridge->contract->return_type_def()->cpp_headers() as $header) $includes[$header] = true;
+			$layout[] = "\t" . $this->member_type($bridge->contract->return_type_def()) . ' ' . self::virtual_name($bridge->contract)
+				. '(' . implode(', ', $this->parameters($bridge->contract, $includes, false, true)) . ') override;';
 		}
 		$final_slots = [];
 		foreach ($node->definition->interface_forwards as $method) {
@@ -644,8 +644,10 @@ CPP;
 			foreach ($payload->constructor()?->parameters ?? [] as $parameter) self::visit_signature_type_dependencies($parameter->type_def(), $collect);
 		} else $forwards = $this->record_signature_forwards($payload->declaration);
 		$forwards = array_values($forwards);
-		[$scope, $owner] = Cpp_Identifier::split($type->cpp_type());
-		[, $weak] = Cpp_Identifier::split($type->payload->weak->cpp_type());
+		$parts = Cpp_Identifier::split($type->cpp_type());
+		$scope = $parts->scope;
+		$owner = $parts->local_name;
+		$weak = Cpp_Identifier::split($type->payload->weak->cpp_type())->local_name;
 		$same_scope = $scope === $payload->cpp_namespace();
 		$record = $same_scope ? $name : $payload->cpp_type();
 		if (!$same_scope) $forwards[] = self::namespace_body($payload->cpp_namespace(), "struct $name;\n");
@@ -747,7 +749,7 @@ $factory
 CPP;
 
 		if ($defining_source) {
-			[$scope] = Cpp_Identifier::split($owner);
+			$scope = Cpp_Identifier::split($owner)->scope;
 			return self::namespace_body($scope, $this->scoped_spelling("$allocation\n$encode\n$presence\n", $scope));
 		}
 		return <<<CPP
@@ -883,10 +885,10 @@ CPP;
 			if ($this->record_demand($node, dependency_use::record_decode)) {
 				$definitions[] = $this->decode_definition($node->definition, $declarations, $required_headers);
 			}
-			foreach (self::variance_bridges($node) as [$contract, $implementation]) {
-				$this->collect_signature_types($contract, $declarations);
-				$this->collect_signature_types($implementation, $declarations);
-				$definitions[] = $this->variance_forward($node, $contract, $implementation, $required_headers);
+			foreach (self::variance_bridges($node) as $bridge) {
+				$this->collect_signature_types($bridge->contract, $declarations);
+				$this->collect_signature_types($bridge->implementation, $declarations);
+				$definitions[] = $this->variance_forward($node, $bridge->contract, $bridge->implementation, $required_headers);
 			}
 			foreach ($node->definition->interface_forwards as $method) {
 				$declarations[self::function_name($method)] = $method;
@@ -896,7 +898,7 @@ CPP;
 			if ($this->source_owner($node->definition)) {
 				$owner = $node->definition->shared;
 				$declarations[$owner->name] = $owner;
-				[$definition_scopes[count($definitions)]] = Cpp_Identifier::split($owner->cpp_type());
+				$definition_scopes[count($definitions)] = Cpp_Identifier::split($owner->cpp_type())->scope;
 				$definitions[] = $this->owner_methods($owner, $required_headers, true);
 			}
 			$constructor = $node->definition->constructor();
@@ -1150,9 +1152,9 @@ CPP;
 		$preamble = $adapter_files === [] ? [] : $this->concrete_collections->forwards();
 		$preamble[] = $imports . $owner_types;
 		$scopes = [];
-		foreach ($layouts as [$scope, $declaration]) {
-			$scopes[count($preamble)] = $scope;
-			$preamble[] = $declaration;
+		foreach ($layouts as $layout) {
+			$scopes[count($preamble)] = $layout->scope;
+			$preamble[] = $layout->declaration;
 		}
 		$preamble[] = $owner_methods . $intersections;
 		foreach ($private_prototypes as $index => $declaration) {
@@ -1177,7 +1179,7 @@ CPP;
 
 	/**
 	 * Emit private definitions once, with complete embedded types before their parents.
-	 * @param array<int,array{string,string}> $layouts
+	 * @param list<cpp_scoped_declaration> $layouts
 	 * @param bool[] $seen
 	 * @param bool[] $unit_headers
 	 * @param shared_record_type_definition[] $owners
@@ -1196,7 +1198,7 @@ CPP;
 			return;
 		}
 		if ($record instanceof ast_enum_declaration) {
-			$layouts[] = ['', $this->enum_declaration($record, $runtime_headers)];
+			$layouts[] = new cpp_scoped_declaration('', $this->enum_declaration($record, $runtime_headers));
 			return;
 		}
 		if ($record->definition->base() !== null) {
@@ -1214,7 +1216,7 @@ CPP;
 			}
 		}
 		$declaration = $this->record_declaration($record, $runtime_headers, $scope);
-		$layouts[] = [$scope, $declaration];
+		$layouts[] = new cpp_scoped_declaration($scope, $declaration);
 	}
 
 	/**
@@ -1395,7 +1397,7 @@ CPP;
 					|| (!$continuing && $statement->target instanceof ast_while_else_statement)) {
 					if ($resume !== null) {
 						$loop = $resume->loops[array_key_last($resume->loops)];
-						$lines[] = $this->generator_cleanup($resume, $loop['depth']);
+						$lines[] = $this->generator_cleanup($resume, $loop->scope_depth);
 					}
 					$transfer = $this->labelled_transfer($statement);
 				}
@@ -1404,8 +1406,8 @@ CPP;
 				}
 				elseif ($resume !== null) {
 					$loop = $resume->loops[array_key_last($resume->loops)];
-					$lines[] = $this->generator_cleanup($resume, $loop['depth']);
-					if ($continuing && $loop['update'] !== null) $transfer = 'goto ' . $loop['update'] . ';';
+					$lines[] = $this->generator_cleanup($resume, $loop->scope_depth);
+					if ($continuing && $loop->update_label !== null) $transfer = 'goto ' . $loop->update_label . ';';
 				}
 				$lines[] = "\t" . $transfer;
 			}
@@ -1507,7 +1509,7 @@ CPP;
 					$converted = $this->conversion($destination->type_def(), $statement->conversion, $operand, $statement->value);
 					$lines[] = "\t" . $this->name($destination) . ' = ' . $converted . ';';
 				}
-				if ($resume !== null) $resume->loops[] = ['depth' => count($resume->scopes), 'update' => null];
+				if ($resume !== null) $resume->loops[] = new cpp_resume_loop(count($resume->scopes), null);
 				$first_initializer = $resume === null && $statement->keys_only && $type instanceof key_iterable_type
 					&& $this->matches_first_hash_read($statement) ? $type->lower_cpp_iteration_current_value($iteration_source) : null;
 				foreach ($this->loop_body_lines($statement, $declarations, $global_references, $required_headers, $function, $resume, $first_initializer) as $line) $lines[] = "\t" . $line;
@@ -1602,7 +1604,7 @@ CPP;
 						$lines[] = "\t" . $this->async_statement("if (!($condition)) break;");
 					} else $lines[] = "\t" . ($post_test ? 'do' : 'while (' . $condition . ')') . ' {';
 				}
-				if ($resume !== null) $resume->loops[] = ['depth' => count($resume->scopes), 'update' => $update_label];
+				if ($resume !== null) $resume->loops[] = new cpp_resume_loop(count($resume->scopes), $update_label);
 				foreach ($this->loop_body_lines($statement, $declarations, $global_references, $required_headers, $function, $resume) as $line) {
 					$lines[] = "\t" . $line;
 				}
@@ -4764,8 +4766,8 @@ CPP;
 		foreach ($record->definition->constructor()?->parameters ?? [] as $parameter) {
 			self::visit_signature_type_dependencies($parameter->type_def(), $collect);
 		}
-		foreach (self::variance_bridges($record) as [$contract, $implementation]) {
-			self::visit_signature_application_types($contract, $collect);
+		foreach (self::variance_bridges($record) as $bridge) {
+			self::visit_signature_application_types($bridge->contract, $collect);
 		}
 		foreach (array_merge($record->definition->effective_methods(), $record->definition->interface_forwards) as $method) {
 			if (!$method->has_virtual_dispatch() && !isset($record->definition->interface_forwards[$method->short_name])) continue;
@@ -4892,7 +4894,7 @@ CPP;
 			}
 			if (!str_starts_with($name, '::') && !str_starts_with($name, 'scpp::') && !str_starts_with($name, 'std::')
 				&& (preg_match('/::(?:fn|method|owner|weak|vector|hash)_/', $name)
-				|| $this->headers?->names_nominal($name) || $this->headers?->names_nominal(Cpp_Identifier::split($name)[0]))) {
+				|| $this->headers?->names_nominal($name) || $this->headers?->names_nominal(Cpp_Identifier::split($name)->scope))) {
 				return $root . $name . $call;
 			}
 			return $match[0];
@@ -4956,14 +4958,14 @@ CPP;
 	{
 		$bridges = $record->definition->interface_adaptations;
 		foreach ($record->methods as $method) {
-			if ($method->adapted_base !== null) $bridges[] = [$method->adapted_base, $method];
+			if ($method->adapted_base !== null) $bridges[] = new method_adaptation($method->adapted_base, $method);
 		}
 		$seen = [];
-		foreach ($bridges as [$contract, $method]) {
-			$key = self::virtual_name($contract);
+		foreach ($bridges as $bridge) {
+			$key = self::virtual_name($bridge->contract);
 			if (isset($seen[$key])) continue;
 			$seen[$key] = true;
-			yield [$contract, $method];
+			yield $bridge;
 		}
 	}
 

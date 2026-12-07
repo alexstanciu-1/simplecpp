@@ -3,6 +3,34 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** An existing local and its token position in a chain or parallel assignment. */
+final class assignment_target
+{
+	public readonly int $token /** uint32 */;
+	public readonly string $name;
+
+	public function __construct(int $token /** uint32 */, string $name)
+	{
+		$this->token = $token;
+		$this->name = $name;
+	}
+}
+
+/** One PHP destructuring destination with its written or positional key. */
+final class destructure_binding
+{
+	public readonly int $token /** uint32 */;
+	public readonly string $name;
+	public readonly ast_integer_expression|ast_string_expression $key;
+
+	public function __construct(int $token /** uint32 */, string $name, ast_integer_expression|ast_string_expression $key)
+	{
+		$this->token = $token;
+		$this->name = $name;
+		$this->key = $key;
+	}
+}
+
 /**
  * Parser extension point for flavor-specific statements and function headers; all flavors produce the same AST families.
  */
@@ -367,7 +395,7 @@ final class Parser
 			if ($keyed !== ($key !== null)) throw new diagnostic($c->tokens->source, $c->offset(), 'Cannot mix keyed and positional destructuring');
 			$at = $c->position();
 			$name = $c->binding_name(token_kind::variable);
-			$bindings[] = [$at, $name, $key ?? new ast_destructure_position($at, count($bindings))];
+			$bindings[] = new destructure_binding($at, $name, $key ?? new ast_destructure_position($at, count($bindings)));
 			if (!$c->is(token_kind::comma)) break;
 			$c->take(token_kind::comma, ',');
 		} while (!$c->is(token_kind::rbracket));
@@ -379,9 +407,11 @@ final class Parser
 		$collector->statement($source, count($statements));
 		$statements[] = $source;
 		$last = count($bindings) - 1;
-		foreach ($bindings as $i => [$at, $name, $key]) {
+		foreach ($bindings as $i => $binding) {
+			$at = $binding->token;
+			$name = $binding->name;
 			$receiver = new ast_name_expression($source->short_name, $at, $at + 1);
-			$read = new ast_destructure_read($receiver, $key, $at + 1, $i === $last);
+			$read = new ast_destructure_read($receiver, $binding->key, $at + 1, $i === $last);
 			$statement = $collector->has_local($name)
 				? new ast_assignment_statement($at, $end, $name, $read, assignment_intent::existing_binding)
 				: new ast_local_declaration($at, $end, $name, null, $read);
@@ -2603,7 +2633,7 @@ final class Parser
 			if (!$collector->has_local($name)) {
 				throw new diagnostic($c->tokens->source, $c->tokens->tokens[$at]->offset, 'Parallel assignment requires an existing local: ' . $name);
 			}
-			$targets[] = [$at, $name];
+			$targets[] = new assignment_target($at, $name);
 			if (!$c->is(token_kind::comma)) break;
 			$c->take(token_kind::comma, ',');
 		} while (!$c->is(token_kind::assign));
@@ -2622,26 +2652,27 @@ final class Parser
 	}
 
 	/** Snapshot expressions in source order before any write. A chain shares one snapshot across its targets.
-	 * @param array<int,array{int,string}> $targets
+	 * @param list<assignment_target> $targets
 	 * @param ast_expression[] $values */
 	private function python_assignment_block(Body_Collection $collector, array $targets, array $values): ast_block_statement
 	{
 		$end = $this->statement_end(token_kind::newline);
 		$statements = [];
 		foreach ($values as $i => $value) {
-			[$position, $destination] = $targets[$i];
-			$statements[] = new ast_assignment_snapshot($position, $value->end, $destination, $value);
+			$target = $targets[$i];
+			$statements[] = new ast_assignment_snapshot($target->token, $value->end, $target->name, $value);
 		}
 		$single = count($values) === 1;
-		foreach ($targets as $i => [$position, $name]) {
+		foreach ($targets as $i => $target) {
+			$position = $target->token;
 			$snapshot = $statements[$single ? 0 : $i];
 			$value = $snapshot->initializer;
 			$read = new ast_name_expression($snapshot->short_name, $value->start, $value->end);
-			$statements[] = new ast_assignment_statement($position, $end, $name, $read, assignment_intent::existing_binding);
+			$statements[] = new ast_assignment_statement($position, $end, $target->name, $read, assignment_intent::existing_binding);
 		}
 		$child = $collector->child();
 		foreach ($statements as $i => $statement) $child->statement($statement, $i);
-		return new ast_block_statement($child->block($targets[0][0], $end, $statements));
+		return new ast_block_statement($child->block($targets[0]->token, $end, $statements));
 	}
 
 	/** Collect standalone chain targets before constructing the ordered writes for this flavor. */
@@ -2657,11 +2688,11 @@ final class Parser
 				throw new diagnostic($cursor->tokens->source, $cursor->tokens->tokens[$position]->offset, 'Chained assignment requires an existing local: ' . $cursor->tokens->text_at($position));
 			}
 			if (!$cursor->next_is($name_kind) || ($cursor->tokens->tokens[$cursor->position() + 2]->kind ?? null) !== token_kind::assign) break;
-			$targets[] = [$position, $name];
+			$targets[] = new assignment_target($position, $name);
 			$cursor->take(token_kind::assign, '=');
 		}
 		if ($cursor->tokens->source->flavor === flavor::python) {
-			$targets[] = [$position, $name];
+			$targets[] = new assignment_target($position, $name);
 			$cursor->take(token_kind::assign, '=');
 			return $this->python_assignment_block($collector, $targets, [$this->assignment_value()]);
 		}
@@ -2669,11 +2700,11 @@ final class Parser
 		$end = $write->end;
 		$writes = [$write];
 		while ($targets !== []) {
-			[$outer, $destination] = array_pop($targets);
+			$outer = array_pop($targets);
 			$read = new ast_name_expression($name, $position, $position + 1);
-			$writes[] = new ast_assignment_statement($outer, $position + 1, $destination, $read, assignment_intent::existing_binding);
-			$name = $destination;
-			$position = $outer;
+			$writes[] = new ast_assignment_statement($outer->token, $position + 1, $outer->name, $read, assignment_intent::existing_binding);
+			$name = $outer->name;
+			$position = $outer->token;
 		}
 		$child = $collector->child();
 		foreach ($writes as $i => $statement) $child->statement($statement, $i);

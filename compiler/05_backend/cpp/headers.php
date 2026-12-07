@@ -3,6 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Declaration and complete definition of one grouped native async task. */
+final class cpp_grouped_task
+{
+	public readonly string $declaration;
+	public readonly string $definition;
+
+	public function __construct(string $declaration, string $definition)
+	{
+		$this->declaration = $declaration;
+		$this->definition = $definition;
+	}
+}
+
 /**
  * Plans per-unit headers from completed watch relations, without inspecting executable syntax.
  * Example: a function watched only in its own unit stays declared in that unit's .cpp.
@@ -21,7 +34,7 @@ final class Cpp_Headers
 	/** @var int[] Ephemeral lowering requirements from completed watch relations. */
 	private ?array $helper_uses /** array<string,uint16>|null */ = null;
 
-	/** @var array<string,array{declaration:string,definition:string}> Task fragments by private header path for this emission. */
+	/** @var array<string,cpp_grouped_task> Task fragments by private header path for this emission. */
 	private array $grouped_tasks = [];
 
 	/** CONSTRUCTOR */
@@ -180,13 +193,13 @@ final class Cpp_Headers
 		$path = async_task_binding::header_path($task);
 		$name = basename($path);
 		$parts = \Scpp\Api\asyncTaskParts(new cpp_concrete_type($type, $root), $task, $type !== type_void::instance(), $root, false);
-		$this->grouped_tasks[$path] = ['declaration' => $parts['declaration'],
-			'definition' => $prefix . "#include \"$name\"\n" . $parts['implementation']];
+		$this->grouped_tasks[$path] = new cpp_grouped_task($parts['declaration'],
+			$prefix . "#include \"$name\"\n" . $parts['implementation']);
 	}
 
 	public function grouped_declaration(string $path): ?string
 	{
-		return $this->grouped_tasks[$path]['declaration'] ?? null;
+		return $this->grouped_tasks[$path]->declaration ?? null;
 	}
 
 	/** Assemble live source-owned demand, including reused sources. @param string[] $adapters @return string[] */
@@ -196,7 +209,7 @@ final class Cpp_Headers
 		if ($live === []) return [];
 		ksort($live, \SORT_STRING);
 		return ['units/' . 'async_methods' . '.cpp' =>
-			"#include <coroutine>\n#include <scpp/async/frame.hpp>\n" . implode("\n", array_column($live, 'definition'))];
+			"#include <coroutine>\n#include <scpp/async/frame.hpp>\n" . implode("\n", array_map(static fn(cpp_grouped_task $task): string => $task->definition, $live))];
 	}
 
 	public function uses_helper(ast_function_declaration|ast_enum_declaration $node, dependency_use $use): bool

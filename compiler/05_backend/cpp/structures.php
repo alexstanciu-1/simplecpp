@@ -3,6 +3,32 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Lexical cleanup boundary and optional continue label for a suspended generator loop. */
+final class cpp_resume_loop
+{
+	public readonly int $scope_depth /** uint32 */;
+	public readonly ?string $update_label;
+
+	public function __construct(int $scope_depth /** uint32 */, ?string $update_label)
+	{
+		$this->scope_depth = $scope_depth;
+		$this->update_label = $update_label;
+	}
+}
+
+/** A private C++ layout fragment and the namespace used to assemble its preamble. */
+final class cpp_scoped_declaration
+{
+	public readonly string $scope;
+	public readonly string $declaration;
+
+	public function __construct(string $scope, string $declaration)
+	{
+		$this->scope = $scope;
+		$this->declaration = $declaration;
+	}
+}
+
 /** Complete candidate bundle; logical source membership is independent of physical output spelling. */
 final readonly class cpp_program_output
 {
@@ -94,6 +120,6 @@ final class cpp_resume_context
 	public int $loop_id /** uint32 */ = 0;
 	/** @var (ast_statement_block|ast_foreach_statement)[] Lexical scopes and suspended traversal resources. */
 	public array $scopes /** list<ast_statement_block|ast_foreach_statement> */ = [];
-	/** @var array[] Nearest loop supplies the scopes to leave and an optional for-update label. */
-	public array $loops /** list<array{depth:int,update:?string}> */ = [];
+	/** @var cpp_resume_loop[] Nearest loop supplies the scopes to leave and an optional for-update label. */
+	public array $loops /** list<cpp_resume_loop> */ = [];
 }
