@@ -91,11 +91,15 @@ final class Dependency_Watches
 	/** Edges involving a concrete closure, keyed by the actual calling body. */
 	private ?\WeakMap $closure_edges /** WeakMap<reference_call_node,WeakMap<reference_call_target,bool>>|null */ = null;
 
+	/** Launch expressions by declaring body. Resolve named workers through their live call symbols at validation. @var array<int,list<ast_call_expression>> */
+	private array $worker_batches /** array<int,list<ast_call_expression>> */ = [];
+	private bool $workers_checked = false;
+
 	/** Session-owned demand graph, allocated only by programs that call static methods. */
 	private ?Called_Methods $called_method_cache = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(public readonly ?mt_worker_roots $mt = null)
+	public function __construct()
 	{
 		$this->observers = new \SplObjectStorage();
 		$this->targets = new \SplObjectStorage();
@@ -192,6 +196,22 @@ final class Dependency_Watches
 		$this->reference_cycles_checked = true;
 	}
 
+	/** The launch belongs to this prepared body until replacement or retirement. */
+	public function worker_batch(ast_function_body $caller, ast_call_expression $batch): void
+	{
+		if (!$this->targets->offsetExists($caller)) $this->targets[$caller] = new \SplObjectStorage();
+		$this->worker_batches[spl_object_id($caller)][] = $batch;
+		$this->workers_checked = false;
+	}
+
+	/** Recheck from live launches after any body edit, even when its callable signature is stable. */
+	public function validate_workers(): void
+	{
+		if ($this->worker_batches === [] || $this->workers_checked) return;
+		Mt_Safety::check($this->worker_batches);
+		$this->workers_checked = true;
+	}
+
 	/** Replace a signature in its existing source bucket before delivering this publication's changes. */
 	public function replace_signature(ast_function_declaration $old, ast_function_declaration $new): void
 	{
@@ -236,6 +256,10 @@ final class Dependency_Watches
 			}
 		}
 		unset($this->reference_callers[$id], $this->callable_sites[$id]);
+		if ($this->worker_batches !== []) {
+			unset($this->worker_batches[$id]);
+			$this->workers_checked = false;
+		}
 		$cache = $this->called_method_cache;
 		if ($watcher instanceof ast_function_body && $cache !== null) $cache->forget($watcher);
 		$this->pending->offsetUnset($watcher);

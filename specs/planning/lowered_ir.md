@@ -53,5 +53,5 @@ The [December 7 experiment snapshot](https://github.com/alexstanciu-1/simplecpp/
 
 - Primitive integer owners are a general language feature. Port the parser, canonical types, runtime metadata and current C++ support together. Use the archived integer-owner call fixture to verify shared replacement, weak expiration and explicit unique transfer.
 - Review resident file detection independently. Develop's frontend reuse test accepts matching size and second-resolution mtime. The archived path also uses inode, ctime and conditional byte confirmation. Test same-size in-place edits and atomic replacement against cold compilation before selecting the shared fix.
-- Develop checks MT safety during whole-program preparation. The archive adds persistent worker roots and caller retirement for repeated checks in the LLVM project driver. Carry this over when a resident path needs it and can exercise an unchanged caller after a worker edit.
+- The archive used persistent worker roots and caller retirement in the LLVM project driver. The active PHP compiler now tracks launch sites by owning body in its dependency coordinator, with the same worker-safety check in fresh and resident preparation.
 - Selective preparation callbacks, middleware cache selection and fresh runtime entry points belong with their experimental consumers.

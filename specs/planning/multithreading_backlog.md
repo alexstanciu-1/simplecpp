@@ -20,7 +20,7 @@ Scheduling remains open. The proposed baseline is a serial check after preparati
 
 ## Run 1 for discussion — joined vector segments
 
-Use fresh compilation only. Proposed fixture: two workers each receive a range of inline records and a matching range of integer adjustments from a second vector. Each worker updates its records in place and returns a subtotal. The parent reads both results and the original records after join.
+The initial slice used fresh compilation. Its fixture: two workers each receive a range of inline records and a matching range of integer adjustments from a second vector. Each worker updates its records in place and returns a subtotal. The parent reads both results and the original records after join.
 
 - **Admission.** Use half-open ranges. Validate offset and length against the vector size without arithmetic overflow. Adjacent ranges are valid. Detect overlapping exclusive ranges even when submitted through different names for the same backing. An invalid request anywhere in the batch starts zero workers.
 - **Isolation.** Start with inline fields that carry independent values. A slot grant alone gives no exclusive access to a shared mutable pointee. Keep the parent containers unavailable to the caller through join. Reject any alias path the compiler and runtime cannot account for. A worker can update an element through its bounded view. Resizing the backing or retaining the view beyond join must fail.
@@ -78,6 +78,8 @@ inline record per partition. Use a scan returning `scanned`, `matched` and
 order even when workers finish out of order. A later variable-output example
 is a worker-owned vector of diagnostics per partition, merged after join.
 
-Track incremental MT safety separately (high complexity). The first acceptance
-case is a helper edit that changes an otherwise untouched worker's safety:
-incremental checking must give the same acceptance or diagnostic as a fresh compile.
+## Resident joined-worker safety
+
+Preparation records settled launch expressions under their declaring body. Replacing or retiring the body drops its launches. After changes, the coordinator resolves named launches through their current symbols and checks every reachable worker and helper once, before emission. A successful check is reusable across no-op preparation. A failed check remains pending, so a retry produces the same diagnostic until the program changes. The [resident regression](../../compiler/tests/incremental_mt_workers.py) compares diagnostics and emitted files with forced full builds; pass `--native` after the target facts path to build and execute the recovered program.
+
+A bounded WSL [preparation probe](probes/mt_preparation_cost.php) used the same 128 helper declarations in each case and edited one unrelated function. Median user + system CPU for preparation alone over 12 observations was 278 µs with no launch, 270.5 µs with one reachable worker, and 581.5 µs with one worker reaching 128 helpers. No-op medians were 169.5, 167 and 174.5 µs respectively. This is a local synthetic measurement; frontend, emission and linking were outside the timed region.

@@ -91,6 +91,7 @@ final class Incremental_Preparation
 			$reused += $instances->count() - $prepared_instances;
 		}
 		$session->dependency_watches->validate_reference_calls();
+		$session->dependency_watches->validate_workers();
 		foreach ($work->emission_sources() as $key => $_) {
 			if (isset($files[$key])) {
 				$files[$key]->settle_preparation();

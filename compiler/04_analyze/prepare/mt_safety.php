@@ -63,19 +63,32 @@ final class Mt_Rules
 /** Check each reachable body once, including mutually recursive direct helpers. */
 final class Mt_Safety
 {
-	/** Drain launch roots only after all bodies have settled. */
-	public static function check(mt_worker_roots $roots): void
+	/** Resolve the current worker bodies only after all signatures and bodies have settled. @param array<int,list<ast_call_expression>> $batches */
+	public static function check(array $batches /** array<int,list<ast_call_expression>> */): void
 	{
-		$pending = $roots->workers;
-		$roots->workers = [];
+		$pending = [];
+		foreach ($batches as $sites) {
+			foreach ($sites as $batch) {
+				foreach ($batch->arguments as $launch) {
+					$pending[] = $launch instanceof ast_inline_job ? $launch->receiver->body : $launch->implementation()->body();
+				}
+			}
+		}
 		$seen = [];
+		$errors = [];
 		while ($pending !== []) {
 			$body = array_pop($pending);
 			$id = spl_object_id($body);
 			if (isset($seen[$id])) continue;
 			$seen[$id] = true;
-			foreach (self::body($body) as $callee) $pending[] = $callee->body();
+			try {
+				foreach (self::body($body) as $callee) $pending[] = $callee->body();
+			} catch (diagnostic $error) {
+				$errors[] = $error;
+			}
 		}
+		// Registration order can change when one launch body is replaced.
+		if ($errors !== []) throw Declaration_Diagnostics::ordered($errors)[0];
 	}
 
 	/** Independent body check. Reads settled AST facts and returns only direct callees. @return ast_function_declaration[] */

@@ -3091,7 +3091,7 @@ final class Preparation
 	/** Provision a whole batch, exposing the iteration index only while preparing repeated bindings. */
 	private function joined_batch(ast_call_expression $call, ?string $initializing): void
 	{
-		if ($this->dependencies?->mt === null) throw new diagnostic($call->source(), $call->byte_start(), 'Joined segments require fresh compilation');
+		if ($this->dependencies === null) throw new diagnostic($call->source(), $call->byte_start(), 'Joined segments require program preparation');
 		Mt_Provisioning::batch($call, $this->symbols, $this->dependencies, $this->owner, function (ast_expression $arg, ?callback_type_definition $signature = null, bool $writable_segment = false) use ($initializing): void {
 			$this->value($arg, $initializing, allow_callback: $signature !== null, destination: $signature);
 			if ($writable_segment) $this->require_index_write_available($arg);

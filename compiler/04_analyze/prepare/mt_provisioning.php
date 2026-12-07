@@ -48,7 +48,6 @@ final class Mt_Provisioning
 					$with_index($launch->iteration, $bind);
 				} else $bind();
 				$prepare($launch->receiver, new callback_type_definition(type_int64::instance(), $inputs));
-				$dependencies->mt->workers[] = $launch->receiver->body;
 				$launch->settle_mt('inline_job', type_int64::instance());
 				continue;
 			}
@@ -65,11 +64,11 @@ final class Mt_Provisioning
 				$conversions[] = value_conversion::identity;
 			}
 			$dependencies->watch_call($symbol, $caller);
-			$dependencies->mt->workers[] = $worker->body();
 			$launch->settle_function($symbol, $conversions);
 		}
 		if ($batch->suspending_operands) self::reject($batch, 'Await batch inputs before the parallel block');
 		$batch->settle_mt('mt_join', type_registry::mt_join_result());
+		$dependencies->worker_batch($caller, $batch);
 	}
 
 	/** Infer inline parameters from the admitted element or match a declared worker parameter. */
@@ -116,11 +115,4 @@ final class Mt_Provisioning
 	{
 		throw new diagnostic($site->source(), $site->byte_start(), $message);
 	}
-}
-
-/** Fresh preparation owns this list until the safety coordinator consumes it. */
-final class mt_worker_roots
-{
-	/** @var ast_statement_block[] Worker bodies reached from launch sites. */
-	public array $workers /** list<ast_statement_block> */ = [];
 }
