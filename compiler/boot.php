@@ -12,6 +12,7 @@ require_once __DIR__ . '/compiler/names.php';
 require_once __DIR__ . '/compiler/dependencies.php';
 require_once __DIR__ . '/01_prepare_inputs/structures.php';
 require_once __DIR__ . '/01_prepare_inputs/expression_provider.php';
+require_once __DIR__ . '/01_prepare_inputs/provider_records.php';
 require_once __DIR__ . '/01_prepare_inputs/pipe_provider.php';
 require_once __DIR__ . '/types/availability.php';
 require_once __DIR__ . '/01_prepare_inputs/modules.php';

@@ -103,7 +103,7 @@ final class Expression_Providers
 	{
 		$cache = [];
 		foreach ($this->providers as $provider) {
-			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = $provider->files;
+			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = array_map(static fn(provider_file_cache|provider_block_cache $file): array => $file->fields(), $provider->files);
 		}
 		return $cache;
 	}

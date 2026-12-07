@@ -27,11 +27,11 @@ final class Pipe_Provider implements expression_provider
 	private int $sequence = 0;
 	/** @var array<string,string> Uploaded sources by logical path. */
 	private array $sources = [];
-	/** @var array<string,array|null> Sites awaiting body generation, keyed by assigned function name. */
+	/** @var array<string,provider_pending_generation|null> Sites awaiting body generation, keyed by assigned function name. */
 	private array $pending_sites = [];
-	/** @var array<string,array> Last published file records, indexed by logical source. */
+	/** @var array<string,array> Bundle-format baseline by logical source. Decode only entries selected for reuse. */
 	private array $baseline = [];
-	/** @var array<string,array> Current source identities, syntax metadata and typed bodies. */
+	/** @var array<string,provider_file_cache|provider_block_cache> Current source identities, syntax metadata and typed bodies. */
 	public private(set) array $files = [];
 	public bool $collecting = false;
 	/** @var array<string,array<string,array<int,bool>>> Possible saved lengths by source and byte prefix. */
@@ -56,10 +56,11 @@ final class Pipe_Provider implements expression_provider
 
 	/** METHODS */
 	/** Send queued frames without waiting between writes. Drain stdout concurrently so large replies cannot block the provider.
-	 * @param array[] $requests @return array[] */
+	 * @param provider_exchange_request[] $requests @return array[] */
 	private function exchange(array $requests): array
 	{
-		[$source,$offset] = $requests[0];
+		$source = $requests[0]->source;
+		$offset = $requests[0]->offset;
 		if ($this->process === null) {
 			$this->process = proc_open([$this->executable],[0 => ['pipe','r'],1 => ['pipe','w'],2 => STDERR],$this->pipes,$this->module_root);
 			if (!is_resource($this->process)) throw new diagnostic($source,$offset,'Cannot start provider ' . $this->provider_id);
@@ -67,21 +68,23 @@ final class Pipe_Provider implements expression_provider
 		}
 		$wire = '';
 		$first_id = $this->sequence + 1;
-		foreach ($requests as [,, $op,$fields]) {
-			$wire .= json_encode(['version'=>1,'id'=>++$this->sequence,'op'=>$op] + $fields,\JSON_THROW_ON_ERROR) . "\n";
+		foreach ($requests as $request) {
+			$wire .= json_encode(['version'=>1,'id'=>++$this->sequence,'op'=>$request->op] + $request->fields,\JSON_THROW_ON_ERROR) . "\n";
 		}
 		$sent = 0;
 		$pending = '';
 		$replies = [];
 		$deadline = microtime(true) + 60;
 		while (count($replies) < count($requests)) {
-			[$source,$offset,$op] = $requests[count($replies)];
+			$request = $requests[count($replies)];
+			$source = $request->source;
+			$offset = $request->offset;
 			$read = [$this->pipes[1]];
 			$write = $sent < strlen($wire) ? [$this->pipes[0]] : [];
 			$except = [];
 			$remaining = $deadline - microtime(true);
 			if ($remaining <= 0 || !stream_select($read,$write,$except,(int)$remaining,(int)(fmod($remaining,1.0)*1000000))) {
-				throw new diagnostic($source,$offset,'Provider request timed out: ' . $this->provider_id . ' ' . $op);
+				throw new diagnostic($source,$offset,'Provider request timed out: ' . $this->provider_id . ' ' . $request->op);
 			}
 			if ($write !== []) {
 				$count = @fwrite($this->pipes[0],substr($wire,$sent,65536));
@@ -101,7 +104,8 @@ final class Pipe_Provider implements expression_provider
 			foreach ($lines as $line) {
 				$index = count($replies);
 				if (!isset($requests[$index])) throw new diagnostic($source,$offset,'Unexpected extra provider response');
-				[$source,$offset] = $requests[$index];
+				$source = $requests[$index]->source;
+				$offset = $requests[$index]->offset;
 				$reply = json_decode($line,true);
 				if (!is_array($reply) || ($reply['id'] ?? null) !== $first_id + $index || ($reply['version'] ?? null) !== 1) {
 					throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id);
@@ -123,7 +127,7 @@ final class Pipe_Provider implements expression_provider
 	/** @param mixed[] $fields @return mixed[] */
 	private function request(source_file $source, int $offset, string $op, array $fields): array
 	{
-		return $this->exchange([[$source,$offset,$op,$fields]])[0];
+		return $this->exchange([new provider_exchange_request($source, $offset, $op, $fields)])[0];
 	}
 
 	/** @param array<string,array> $files */
@@ -139,17 +143,17 @@ final class Pipe_Provider implements expression_provider
 		if ($this->block_cache) return $this->parse_block($source,$key,$opening_brace);
 		if (!isset($this->files[$key])) {
 			$digest = hash('sha256',$source->flavor->value . "\0" . $source->content);
-			$this->files[$key] = ['digest'=>$digest,'syntax'=>[],'sites'=>[]];
+			$this->files[$key] = new provider_file_cache($digest);
 			if (($this->baseline[$key]['digest'] ?? null) !== $digest) unset($this->baseline[$key]);
 		}
 		$metadata = $this->baseline[$key]['syntax'][$opening_brace] ?? null;
 		if ($metadata !== null) {
-			$this->files[$key]['syntax'][$opening_brace] = $metadata;
-			return new pipe_syntax($metadata['end'],$metadata['captures'],null,$metadata['root_type'],$metadata['property'],$opening_brace);
+			$saved = new provider_saved_syntax($metadata['end'], $metadata['captures'], $metadata['root_type'], $metadata['property']);
+			$this->files[$key]->syntax[$opening_brace] = $saved;
+			return new pipe_syntax($saved->end, $saved->captures, null, $saved->root_type, $saved->property, $opening_brace);
 		}
 		$syntax = $this->parse_remote($source,$opening_brace);
-		$this->files[$key]['syntax'][$opening_brace] = ['end'=>$syntax->end,'captures'=>$syntax->captures,
-			'root_type'=>$syntax->root_type,'property'=>$syntax->property];
+		$this->files[$key]->syntax[$opening_brace] = new provider_saved_syntax($syntax->end, $syntax->captures, $syntax->root_type, $syntax->property);
 		return $syntax;
 	}
 
@@ -157,7 +161,7 @@ final class Pipe_Provider implements expression_provider
 	private function parse_block(source_file $source, string $key, int $opening): pipe_syntax
 	{
 		if (!isset($this->files[$key])) {
-			$this->files[$key] = ['flavor'=>$source->flavor->value,'blocks'=>[],'sites'=>[]];
+			$this->files[$key] = new provider_block_cache($source->flavor->value);
 			if (($this->baseline[$key]['flavor'] ?? null) !== $source->flavor->value) unset($this->baseline[$key]);
 			foreach ($this->baseline[$key]['blocks'] ?? [] as $saved) {
 				$this->block_lengths[$key][$saved['prefix']][$saved['length']] = true;
@@ -171,9 +175,9 @@ final class Pipe_Provider implements expression_provider
 			$id = hash('sha256',$text);
 			$saved = $this->baseline[$key]['blocks'][$id] ?? null;
 			if ($saved === null) continue;
-			$this->files[$key]['blocks'][$id] = $saved;
-			$captures = array_map(static fn(int $relative): int => $opening + $relative,$saved['captures']);
-			return new pipe_syntax($opening + $length,$captures,null,$saved['root_type'],$saved['property'],$opening,$id);
+			$block = $this->files[$key]->blocks[$id] ??= new provider_saved_block($length, $saved['prefix'], $saved['captures'], $saved['root_type'], $saved['property']);
+			$captures = array_map(static fn(int $relative): int => $opening + $relative, $block->captures);
+			return new pipe_syntax($opening + $block->length, $captures, null, $block->root_type, $block->property, $opening, $id);
 		}
 		$fresh = $this->parse_remote($source,$opening);
 		$text = substr($source->content,$opening,$fresh->end - $opening);
@@ -185,9 +189,8 @@ final class Pipe_Provider implements expression_provider
 			}
 			$relative[] = $at - $opening;
 		}
-		$this->files[$key]['blocks'][$id] = ['length'=>strlen($text),'prefix'=>strlen($text) < self::PREFIX_BYTES ? '' : $prefix,
-			'captures'=>$relative,
-			'root_type'=>$fresh->root_type,'property'=>$fresh->property];
+		$this->files[$key]->blocks[$id] = new provider_saved_block(strlen($text), strlen($text) < self::PREFIX_BYTES ? '' : $prefix,
+			$relative, $fresh->root_type, $fresh->property);
 		return new pipe_syntax($fresh->end,$fresh->captures,$fresh->payload,$fresh->root_type,$fresh->property,$opening,$id);
 	}
 
@@ -213,8 +216,8 @@ final class Pipe_Provider implements expression_provider
 		return new pipe_syntax($data['end'],$data['captures'],$data['handle'],$data['root_type'],$property,$opening_brace);
 	}
 
-	/** Assign the occurrence within its containing declaration; offsets only order sibling sites. @return string[] */
-	private function destination(ast_provider_call $site): array
+	/** Assign the occurrence within its containing declaration; offsets only order sibling sites. */
+	private function destination(ast_provider_call $site): provider_site_destination
 	{
 		$owner = $site;
 		while ($owner->parent !== null && !($owner instanceof ast_function_declaration)) $owner = $owner->parent;
@@ -248,34 +251,34 @@ final class Pipe_Provider implements expression_provider
 			$occurrence = [$ordinal];
 		}
 		$id = hash('sha256',serialize([$key,$declaration,$this->provider_id,$site->name,...$occurrence]));
-		return ['site'=>$id,'source'=>$key,'owner'=>$declaration,'companion'=>$key . '#generated.phs','function'=>'scpp_expr_' . $id];
+		return new provider_site_destination($id, $key, $declaration, $key . '#generated.phs', 'scpp_expr_' . $id);
 	}
 
 	public function bind(provider_syntax $syntax, scope $symbols, ast_call_expression $site): string
 	{
-		return $this->destination($site)['function'];
+		return $this->destination($site)->function;
 	}
 
 	/** Infer parameters in the host scope. Publish a signature for the discovery pass only. @param string[] $types */
 	public function generate(ast_provider_call $site, array $types, scope $symbols): void
 	{
 		$slot = $this->destination($site);
-		$name = $slot['function'];
+		$name = $slot->function;
 		$key = 'func:' . $name;
 		$existing = $symbols->resolve($key);
 		if ($existing !== null && array_key_exists($name,$this->pending_sites)) return;
 		if ($existing !== null) throw new diagnostic($site->source(),$site->byte_start(),'Generated function name collision');
 		$params = $written = [];
 		foreach ($types as $i => $type) {
-			$params[] = ['name'=>'arg' . $i,'type'=>$type,'capture'=>$site->arguments[$i]->name];
+			$params[] = new provider_capture_parameter('arg' . $i, $type, $site->arguments[$i]->name);
 			$written[] = type_registry::scalar_source_spelling($type) . ' $arg' . $i;
 		}
 		$syntax = $site->syntax;
-		$request = $slot + ['body_flavor'=>'php','result_property'=>$syntax->property,
-			'parameters'=>$params,'return_type'=>$syntax->root_type];
+		$payload = new provider_generation_payload($slot, $syntax->property, $params, $syntax->root_type);
+		$request = $payload->fields();
 		$signature = 'function ' . $name . '(' . implode(',',$written) . '): ' . $syntax->root_type;
 		$code = $signature . ' {}';
-		$file = (new Source_Frontend())->collect(new source_file($slot['companion'],$code,flavor::php),availability:$site->root()->type_availability);
+		$file = (new Source_Frontend())->collect(new source_file($slot->companion,$code,flavor::php),availability:$site->root()->type_availability);
 		$decl = $file->declarations[$key] ?? null;
 		if (!$decl instanceof ast_function_declaration || count($file->declaration_nodes) !== 1 || $file->main() !== null || $file->diagnostics !== []) {
 			throw new diagnostic($site->source(),$site->byte_start(),'Provider must supply one function body');
@@ -284,9 +287,9 @@ final class Pipe_Provider implements expression_provider
 		$symbols->publish_entry($key,$decl,true);
 		Function_Preparation::signature($decl,$symbols,$decl,null);
 		$digest = hash('sha256',serialize([$request,$signature]));
-		$saved = $this->baseline[$slot['source']]['sites'][$name] ?? null;
+		$saved = $this->baseline[$slot->source]['sites'][$name] ?? null;
 		if (($saved['digest'] ?? null) === $digest && is_string($saved['code'] ?? null)) {
-			$this->files[$slot['source']]['sites'][$name] = $saved;
+			$this->files[$slot->source]->sites[$name] = new provider_generated_site($digest, $saved['code']);
 			$this->pending_sites[$name] = null;
 			return;
 		}
@@ -300,25 +303,26 @@ final class Pipe_Provider implements expression_provider
 			$handle = $fresh->payload;
 		}
 		$request['handle'] = $handle;
-		$this->pending_sites[$name] = [[$site->source(),$site->byte_start(),'generate',$request],$signature,$digest];
+		$this->pending_sites[$name] = new provider_pending_generation(
+			new provider_exchange_request($site->source(), $site->byte_start(), 'generate', $request), $slot, $signature, $digest);
 	}
 
 	/** @param array<string,array<string,string>> $companions */
 	private function generate_bodies(array &$companions): void
 	{
-		$requests = array_column(array_filter($this->pending_sites),0);
+		$pending = array_values(array_filter($this->pending_sites));
+		$requests = array_map(static fn(provider_pending_generation $site): provider_exchange_request => $site->request, $pending);
 		$replies = $requests === [] ? [] : $this->exchange($requests);
-		foreach ($requests as $i => [$source,$offset,,$request]) {
+		foreach ($pending as $i => $site) {
 			$body = $replies[$i]['body'] ?? null;
-			if (!is_string($body)) throw new diagnostic($source,$offset,'Expected generated function body');
-			$name = $request['function'];
-			[, $signature, $digest] = $this->pending_sites[$name];
-			$this->files[$request['source']]['sites'][$name] = ['digest'=>$digest,'code'=>$signature . " {\n" . $body . "\n}\n"];
+			if (!is_string($body)) throw new diagnostic($site->request->source, $site->request->offset, 'Expected generated function body');
+			$slot = $site->destination;
+			$this->files[$slot->source]->sites[$slot->function] = new provider_generated_site($site->digest, $site->signature . " {\n" . $body . "\n}\n");
 		}
 		foreach ($this->files as $key => $file) {
-			foreach ($file['sites'] as $name => $record) {
+			foreach ($file->sites as $name => $record) {
 				$unit = $this->site_units ? "$key#$name.phs" : $key . '#generated.phs';
-				$companions[$unit][$name] = $record['code'];
+				$companions[$unit][$name] = $record->code;
 			}
 		}
 	}
