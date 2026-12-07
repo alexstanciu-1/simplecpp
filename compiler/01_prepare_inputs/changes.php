@@ -12,9 +12,8 @@ final class Project_Changes
 	 * Return: versioned saved input state.
 	 *
 	 * @param string[] $optimize_functions
-	 * @return mixed[]
 	 */
-	public static function capture(compilation_session $session, string $facts, string $output, array $optimize_functions = []): array /** array<string,mixed> */
+	public static function capture(compilation_session $session, string $facts, string $output, array $optimize_functions = []): project_input_snapshot
 	{
 		clearstatcache();
 		$files = [];
@@ -47,25 +46,23 @@ final class Project_Changes
 			foreach ($module === $session->entry ? $module->sources : [] as $unit) {
 				$path = $module->root . '/' . $unit->path;
 				self::file($path, $files);
-				$sources[$unit->path] = ['flavor' => $unit->flavor->value, ...$files[$path]];
+				$sources[$unit->path] = new project_source_stamp($unit->flavor, $files[$path], null);
 				$source_paths[$path] = true;
 			}
 			$dependencies = array_keys($module->dependencies);
 			sort($dependencies, \SORT_STRING);
 			ksort($sources, \SORT_STRING);
-			$modules[$name] = ['root' => $module->root, 'type' => $module->type,
-				'manifest' => $module->manifest, 'artifacts' => $module->artifacts, 'dependencies' => $dependencies,
-				'sources' => $sources];
+			$modules[$name] = new project_module_inputs($module->root, $module->type, $module->manifest, $module->artifacts,
+				$dependencies, $sources, $module === $session->entry ? $session->generated_target : null,
+				$module === $session->entry ? $module->expressions?->fingerprint : null);
 			if (($module === $session->entry) && ($module->manifest !== null)) {
 				self::file($module->manifest, $files);
 			}
 		}
-		if ($session->generated_target !== null) $modules[$session->entry->name]['generated_target'] = $session->generated_target;
 		if ($session->entry->expressions !== null) {
 			foreach ($session->entry->expressions->inputs as $path => $digest) {
 				if (self::digest($path) !== $digest) throw new \RuntimeException('Expression provider changed during compilation; retry');
 			}
-			$modules[$session->entry->name]['expression_version'] = $session->entry->expressions->fingerprint;
 		}
 		self::file($facts, $files);
 		self::scan(dirname(__DIR__), $files, null, $visited, true, $dependency_roots);
@@ -73,9 +70,8 @@ final class Project_Changes
 		ksort($other_inputs, \SORT_STRING);
 		ksort($modules, \SORT_STRING);
 		sort($optimize_functions, \SORT_STRING);
-		return ($optimize_functions === [] ? [] : ['optimize_functions' => array_values(array_unique($optimize_functions))])
-			+ ['version' => 5, 'php' => \PHP_VERSION, 'entry' => $session->entry_key(),
-			'reflection' => $session->reflection, 'general_api' => $session->type_availability->general_api, 'group_async_methods' => $session->group_async_methods, 'cpp_namespace' => $session->cpp_namespace, 'modules' => $modules, 'other_inputs' => $other_inputs];
+		return new project_input_snapshot(\PHP_VERSION, $session->entry_key(), $session->reflection, $session->type_availability->general_api,
+			$session->group_async_methods, $session->cpp_namespace, $modules, $other_inputs, array_values(array_unique($optimize_functions)));
 	}
 
 	/** The read second and the preceding second are ambiguous, as are future file timestamps. */
@@ -84,26 +80,22 @@ final class Project_Changes
 		return $mtime >= $read_started - 1;
 	}
 
-	/**
-	 * Read only selected sources whose last successful verification still needed confirmation.
-	 * @param array<string,mixed> $state
-	 * @param array<string,mixed>|null $baseline
-	 * @param array<string,list<string>> $settled
-	 */
-	public static function confirm(array &$state /** array<string,mixed> */, ?array $baseline /** array<string,mixed> */,
-		array &$settled /** array<string,list<string>> */): void
+	/** Confirm ambiguous source stamps on a private snapshot. @param string[][] $settled */
+	public static function confirm(project_input_snapshot $state, ?project_input_snapshot $baseline,
+		array &$settled /** array<string,list<string>> */): project_input_snapshot
 	{
-		foreach ($baseline['modules'] ?? [] as $name => $module) {
-			foreach ($module['sources'] as $path => $old) {
-				if (!isset($old['sha256'])) continue;
-				$source = $state['modules'][$name]['sources'][$path] ?? null;
-				if ($source === null || $old['mtime'] !== $source['mtime'] || $old['size'] !== $source['size']) continue;
+		$digests = [];
+		foreach ($baseline?->modules ?? [] as $name => $module) {
+			foreach ($module->sources as $path => $old) {
+				if ($old->sha256 === null) continue;
+				$source = $state->modules[$name]->sources[$path] ?? null;
+				if ($source === null || $old->stat->mtime !== $source->stat->mtime || $old->stat->size !== $source->stat->size) continue;
 				$started = time();
-				$disk_path = $state['modules'][$name]['root'] . '/' . $path;
-				$state['modules'][$name]['sources'][$path]['sha256'] = self::digest($disk_path);
-				if (!self::needs_confirmation($source['mtime'], $started)) $settled[$name][] = $path;
+				$digests[$name][$path] = self::digest($state->modules[$name]->root . '/' . $path);
+				if (!self::needs_confirmation($source->stat->mtime, $started)) $settled[$name][] = $path;
 			}
 		}
+		return $state->with_digests($digests);
 	}
 
 	public static function digest(string $path): string
@@ -113,41 +105,22 @@ final class Project_Changes
 		return $digest;
 	}
 
-	/**
-	 * Derive a temporary path index for comparisons; source identity is serialized only under its
-	 * module.
-	 *
-	 * $state: saved input state.
-	 * Return: absolute path -> source identity and stat.
-	 *
-	 * @param mixed[]|null $state
-	 * @return mixed[]
-	 */
-	private static function sources(?array $state /** array<string,mixed> */): array /** array<string,mixed> */
+	/** Index the captured sources by absolute path for this comparison. @return project_source_identity[] */
+	private static function sources(?project_input_snapshot $state): array /** array<string,project_source_identity> */
 	{
 		$result = [];
-		foreach ($state['modules'] ?? [] as $name => $module) {
-			foreach ($module['sources'] as $relative => $source) {
-				$result[$module['root'] . '/' . $relative] = ['module' => $name, 'root' => $module['root'],
-					'type' => $module['type'], 'path' => (string) $relative, ...$source];
+		foreach ($state?->modules ?? [] as $name => $module) {
+			foreach ($module->sources as $relative => $source) {
+				$result[$module->root . '/' . $relative] = new project_source_identity($name, $module->root,
+					$module->type, (string)$relative, $source);
 			}
 		}
 		return $result;
 	}
 
-	/**
-	 * Mark active units and retain removed units until the caller completes the rebuild.
-	 *
-	 * $current: captured state.
-	 * $previous: previous successful state.
-	 * Return: removed units.
-	 *
-	 * @param mixed[] $current
-	 * @param mixed[]|null $previous
-	 * @return source_unit[]
-	 */
-	public static function mark(compilation_session $session, array $current /** array<string,mixed> */,
-		?array $previous /** array<string,mixed> */): array /** list<source_unit> */
+	/** Mark active units and retain removed units until the caller completes the rebuild. @return source_unit[] */
+	public static function mark(compilation_session $session, project_input_snapshot $current,
+		?project_input_snapshot $previous): array /** list<source_unit> */
 	{
 		$current_sources = self::sources($current);
 		$previous_sources = self::sources($previous);
@@ -158,22 +131,22 @@ final class Project_Changes
 				continue;
 			}
 			$source = $current_sources[$path];
-			$unit->mtime = $source['mtime'];
-			$unit->size = $source['size'];
+			$unit->mtime = $source->stamp->stat->mtime;
+			$unit->size = $source->stamp->stat->size;
 			$unit->status = !isset($previous_sources[$path]) ? change_status::added
-				: ($previous_sources[$path] !== $source ? change_status::changed : change_status::none);
+				: (!$source->same_as($previous_sources[$path]) ? change_status::changed : change_status::none);
 		}
 		$removed = [];
 		foreach (array_diff_key($previous_sources, $current_sources) as $source)
 		{
-			$owner = $session->modules[$source['module']] ?? null;
-			if (($owner === null) || ($owner->root !== $source['root'])) {
-				$owner = new module($source['module'], $source['root'], $source['type']);
+			$owner = $session->modules[$source->module] ?? null;
+			if (($owner === null) || ($owner->root !== $source->root)) {
+				$owner = new module($source->module, $source->root, $source->type);
 			}
-			$unit = new source_unit($owner, $source['path'], flavor::from($source['flavor']));
+			$unit = new source_unit($owner, $source->path, $source->stamp->flavor);
 			$unit->status = change_status::removed;
-			$unit->mtime = $source['mtime'];
-			$unit->size = $source['size'];
+			$unit->mtime = $source->stamp->stat->mtime;
+			$unit->size = $source->stamp->stat->size;
 			$removed[] = $unit;
 		}
 		return $removed;
@@ -221,11 +194,11 @@ final class Project_Changes
 	 *
 	 * $visited: scan policy + canonical directory.
 	 *
-	 * @param mixed[][] $files
+	 * @param file_stat[] $files
 	 * @param bool[] $visited
 	 * @param bool[] $dependency_roots
 	 */
-	private static function scan(string $directory, array &$files /** array<string,array{mtime:int64,size:uint64}> */,
+	private static function scan(string $directory, array &$files /** array<string,file_stat> */,
 		?string $excluded, array &$visited /** array<string,bool> */,
 		bool $compiler = false, array $dependency_roots /** array<string,bool> */ = []): void
 	{
@@ -267,9 +240,9 @@ final class Project_Changes
 	/**
 	 * Capture one required input stamp, rejecting missing or unreadable files.
 	 *
-	 * @param mixed[][] $files
+	 * @param file_stat[] $files
 	 */
-	private static function file(string $path, array &$files /** array<string,array{mtime:int64,size:uint64}> */): void
+	private static function file(string $path, array &$files /** array<string,file_stat> */): void
 	{
 		if (isset($files[$path])) {
 			return;
@@ -278,6 +251,6 @@ final class Project_Changes
 		if ($stat === false) {
 			throw new \RuntimeException('Cannot stat project input: ' . $path);
 		}
-		$files[$path] = ['mtime' => $stat['mtime'], 'size' => $stat['size']];
+		$files[$path] = new file_stat($stat['mtime'], $stat['size']);
 	}
 }

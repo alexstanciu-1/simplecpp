@@ -174,12 +174,11 @@ final class Cpp_Bundle
 	 * Return: captured state.
 	 *
 	 * @param mixed[] $previous
-	 * @return mixed[]|null
 	 */
-	public static function baseline(array $previous /** array<string,mixed> */): ?array /** array<string,mixed> */
+	public static function baseline(array $previous /** array<string,mixed> */): ?project_input_snapshot
 	{
 		$state = $previous['build']['inputs'] ?? null;
-		return Project_Changes::valid($state) ? $state : null;
+		return project_input_snapshot::restore($state);
 	}
 
 	/**
@@ -189,12 +188,10 @@ final class Cpp_Bundle
 	 * $previous: validated manifest.
 	 * Return: manifest object shape.
 	 *
-	 * @param mixed[] $state
 	 * @param mixed[] $previous
-	 * @return mixed[]|null
 	 */
-	public static function reuse(string $directory, array $state /** array<string,mixed> */,
-		array $previous /** array<string,mixed> */): ?array /** array<string,mixed> */
+	public static function reuse(string $directory, project_input_snapshot $state,
+		array $previous /** array<string,mixed> */): ?cpp_published_inventory
 	{
 		$path = $directory . '/manifest.json';
 		if (is_link($directory) || is_link($path) || is_link($directory . '/units') || (!is_file($path))) {
@@ -202,7 +199,7 @@ final class Cpp_Bundle
 		}
 		$data = $previous;
 		if (($data === []) || (($data['format'] ?? null) !== self::FORMAT) || (($data['build']['lowering'] ?? null) !== self::LOWERING)
-			|| (($data['build']['inputs'] ?? null) !== $state)
+			|| (($data['build']['inputs'] ?? null) !== $state->fields())
 			|| (!is_array($data['build']['artifacts'] ?? null))
 			|| (!is_array($data['sources'] ?? null))) {
 			return null;
@@ -226,19 +223,29 @@ final class Cpp_Bundle
 				return null;
 			}
 		}
-		return $data;
+		if (!is_string($data['entry'] ?? null)) return null;
+		foreach (['artifact_names', 'shared_preambles', 'partitions', 'link_inputs', 'native_sources'] as $field) {
+			if (!is_array($data[$field] ?? [])) return null;
+		}
+		$partitions = [];
+		foreach ($data['partitions'] ?? [] as $source => $row) {
+			$part = Cpp_Partitions::restore($row);
+			if ($part === null) return null;
+			$partitions[$source] = $part;
+		}
+		return new cpp_published_inventory($data['format'], $data['entry'], $data['sources'], $data['translation_units'],
+			$data['headers'] ?? [], $data['artifact_names'] ?? [], $data['shared_preambles'] ?? [], $partitions,
+			$data['source_root'] ?? null, $data['link_inputs'] ?? [], $data['native_sources'] ?? []);
 	}
 
-	/** Retire confirmed source digests without touching generated C++ or acknowledging another writer's build.
-	 * @param array<string,mixed> $state
-	 */
-	public static function confirm_inputs(string $directory, cpp_bundle_snapshot $previous, array $state): void
+	/** Retire confirmed source digests without touching generated C++ or acknowledging another writer's build. */
+	public static function confirm_inputs(string $directory, cpp_bundle_snapshot $previous, project_input_snapshot $state): void
 	{
 		self::with_lock($directory, true, static function () use ($directory, $previous, $state): void {
 			$path = $directory . '/manifest.json';
 			if (!$previous->matches($path)) throw new \RuntimeException('Program bundle changed during confirmation: retry the build');
 			$data = $previous->manifest;
-			$data['build']['inputs'] = $state;
+			$data['build']['inputs'] = $state->fields();
 			Cpp_Publication::write($path, json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n", false);
 		});
 	}
@@ -253,11 +260,10 @@ final class Cpp_Bundle
 	 *
 	 * @param array<string,array> $provider_sites
 	 * @param string[] $inputs
-	 * @param mixed[]|null $state
 	 * @param mixed[]|cpp_bundle_snapshot|null $previous
 	 */
 	public static function write(string $directory, cpp_program_output $output,
-		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */ = null,
+		array $inputs /** list<string> */, ?project_input_snapshot $state = null,
 		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $provider_sites /** array<string,array> */ = []): void
 	{
 		$directory = rtrim($directory, '/');
@@ -290,11 +296,10 @@ final class Cpp_Bundle
 	 * The exclusive reservation spans staging, manifest commit, and cleanup of the previous files.
 	 * @param array<string,array> $provider_sites
 	 * @param list<string> $inputs
-	 * @param array<string,mixed>|null $state
 	 * @param array<string,mixed> $previous
 	 */
 	private static function write_locked(string $directory, cpp_program_output $output,
-		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */,
+		array $inputs /** list<string> */, ?project_input_snapshot $state,
 		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array> */): void
 	{
 		$manifest = $directory . '/manifest.json';
@@ -323,30 +328,23 @@ final class Cpp_Bundle
 				throw new \RuntimeException('Unowned program output collision: ' . $target);
 			}
 		}
-		$data = ['format' => self::FORMAT, 'entry' => $output->entry_path,
-			'sources' => (object) array_map($published, $output->source_units), 'translation_units' => array_map($published, $output->translation_units()),
-			'headers' => array_map($published, $output->headers()), 'artifact_names' => $names];
 		// The collection support PCH contains shared storage only. Select units already requesting it.
 		$vector_support = 'units/support_vector.hpp';
 		$consumers = [];
 		foreach ($output->source_adapters as $source => $adapters) {
-			if (!isset($output->partitions[$source]['header']) && in_array($vector_support, $adapters, true)) {
+			if (!(($output->partitions[$source] ?? null) instanceof cpp_split_partition) && in_array($vector_support, $adapters, true)) {
 				$consumers[] = $published($output->source_units[$source]);
 			}
 		}
-		if (count($consumers) >= 32) $data['shared_preambles'] = [$published($vector_support) => $consumers];
+		$partitions = [];
 		foreach ($output->partitions as $source => $part) {
-			foreach (['header','locations'] as $field) if (isset($part[$field])) $part[$field] = $published($part[$field]);
-			if (isset($part['files'])) $part['files'] = array_map($published, $part['files']);
-			$data['partitions'][$source] = $part;
+			$partitions[$source] = $part instanceof cpp_split_partition ? $part->published($names) : $part;
 		}
-		if ($output->source_root) $data['source_root'] = $output->source_root;
-		if ($output->link_inputs !== []) {
-			$data['link_inputs'] = $output->link_inputs;
-		}
-		if ($output->native_sources !== []) {
-			$data['native_sources'] = $output->native_sources;
-		}
+		$inventory = new cpp_published_inventory(self::FORMAT, $output->entry_path, array_map($published, $output->source_units),
+			array_map($published, $output->translation_units()), array_map($published, $output->headers()), $names,
+			count($consumers) >= 32 ? [$published($vector_support) => $consumers] : [], $partitions,
+			$output->source_root ?: null, $output->link_inputs, $output->native_sources);
+		$data = $inventory->fields();
 		$staged = [];
 		$backups = [];
 		$undo = [];
@@ -360,17 +358,17 @@ final class Cpp_Bundle
 			}
 			if ($state !== null) {
 				$artifacts = [];
-				foreach (array_merge($data['translation_units'], $data['headers']) as $path) {
+				foreach (array_merge($inventory->translation_units, $inventory->headers) as $path) {
 					$target = $directory . '/' . $path;
 					clearstatcache(true, $target);
 					$stat = @stat($staged[$target] ?? $target);
 					if ($stat === false) {
 						throw new \RuntimeException('Cannot stat staged artifact: ' . $path);
 					}
-					$artifacts[$path] = ['mtime' => $stat['mtime'], 'size' => $stat['size']];
+					$artifacts[$path] = new file_stat($stat['mtime'], $stat['size']);
 				}
-				$data['build'] = ['lowering' => self::LOWERING, 'inputs' => $state, 'metadata' => $data, 'artifacts' => $artifacts];
-				if ($provider_sites !== []) $data['build']['provider_sites'] = $provider_sites;
+				$build = new cpp_build_reuse_metadata(self::LOWERING, $state, $inventory, $artifacts, $provider_sites);
+				$data['build'] = $build->fields();
 			}
 			$text = json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n";
 			$manifest_stage = Cpp_Publication::stage($manifest, $text, false);

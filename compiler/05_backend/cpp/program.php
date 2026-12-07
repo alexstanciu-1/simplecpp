@@ -48,7 +48,7 @@ final class Cpp_Program
 				$bodies[$path] = $previous->files[$prior_path];
 				if (isset($previous->partitions[$path])) {
 					$partitions[$path] = $previous->partitions[$path];
-					foreach (($partitions[$path]['files'] ?? []) as $name) $partition_files[$name] = $previous->files[$name];
+					foreach (($partitions[$path]->files ?? []) as $name) $partition_files[$name] = $previous->files[$name];
 				}
 				$source_adapters[$path] = $previous->source_adapters[$path] ?? [];
 				foreach ($source_adapters[$path] as $adapter) {
@@ -60,15 +60,15 @@ final class Cpp_Program
 			$emitter = new Cpp_Emitter($headers, $root, $layouts, $destination_plans[$path] ?? [], $reflection);
 			$bodies[$path] = (string) $path === $program->entry_path
 				? $emitter->entry_body($program->entry) : $emitter->source_definitions($file);
-			$prior = $previous?->partitions[$path] ?? $prior_partitions[$path] ?? [];
 			if ($emitter->partition_keys !== [] && strlen($bodies[$path]) >= 131072) {
+				$prior = $previous?->partitions[$path] ?? Cpp_Partitions::restore($prior_partitions[$path] ?? null);
 				$digest = hash('sha256', $bodies[$path]);
-				if (strlen($bodies[$path]) >= 262144 || isset($prior['groups'])
-					|| (isset($prior['digest']) && $prior['digest'] !== $digest)) {
+				if (strlen($bodies[$path]) >= 262144 || $prior instanceof cpp_split_partition
+					|| ($prior instanceof cpp_unsplit_partition && $prior->digest !== $digest)) {
 					$partitions[$path] = Cpp_Partitions::split((string) $path, $root, $bodies[$path], $emitter,
-						$prior['groups'] ?? [], $partition_files);
+						$prior->groups ?? [], $partition_files);
 				} else {
-					$partitions[$path] = ['digest' => $digest];
+					$partitions[$path] = new cpp_unsplit_partition($digest);
 				}
 			}
 			$requested = $emitter->adapter_files();

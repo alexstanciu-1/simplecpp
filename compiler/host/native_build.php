@@ -126,10 +126,12 @@ final class Native_Build
 			}
 			foreach ($manifest['partitions'] ?? [] as $source => $partition) {
 				if (!isset($partition['header'])) continue;
-				$header = $partition['header'];
+				$plan = Cpp_Partitions::restore($partition);
+				if (!$plan instanceof cpp_split_partition) throw new \RuntimeException('Invalid partition plan');
+				$header = $plan->header;
 				if (!in_array($header, $manifest['headers'], true)) throw new \RuntimeException('Unknown partition header');
-				foreach ([$manifest['sources'][$source], ...$partition['files']] as $path) {
-					if ($path !== $header && $path !== ($partition['locations'] ?? null) && in_array($path, $manifest['translation_units'], true)) {
+				foreach ([$manifest['sources'][$source], ...$plan->files] as $path) {
+					if ($path !== $header && $path !== $plan->locations && in_array($path, $manifest['translation_units'], true)) {
 						$preambles[$bundle . '/' . $path] = $bundle . '/' . $header;
 					}
 				}

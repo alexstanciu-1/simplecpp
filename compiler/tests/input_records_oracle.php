@@ -18,12 +18,13 @@ if ($mode === 'capture') {
 	Cpp_Bundle::write($bundle, $output, [], $state);
 	// Inspect the actual temporary projection without widening the scanner API.
 	$index = new ReflectionMethod(Project_Changes::class, 'sources');
-	echo json_encode($index->invoke(null, $state), JSON_THROW_ON_ERROR);
+	echo json_encode(array_map(static fn($identity): array =>
+		['module' => $identity->module, 'root' => $identity->root, 'type' => $identity->type, 'path' => $identity->path] + $identity->stamp->fields(), $index->invoke(null, $state)), JSON_THROW_ON_ERROR);
 } elseif ($mode === 'compare') {
 	$expected = file_get_contents($manifest);
 	$state = json_decode($expected, true, flags: JSON_THROW_ON_ERROR)['build']['inputs'];
 	$state['modules']['app']['sources'] = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
-	Cpp_Bundle::write($bundle, $output, [], $state);
+	Cpp_Bundle::write($bundle, $output, [], \scpp\compiler\project_input_snapshot::restore($state));
 	if (file_get_contents($manifest) !== $expected) throw new RuntimeException('Persisted input bytes differ');
 } else {
 	throw new InvalidArgumentException($mode);

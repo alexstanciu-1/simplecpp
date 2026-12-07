@@ -34,12 +34,12 @@ final class Cpp_Artifact_Names
 			$stem = 'units/' . implode('/', array_map(self::component(...), $parts));
 			$wanted[$unit] = $stem . '.cpp';
 			$wanted[substr($unit, 0, -4) . '.hpp'] = $stem . '.hpp';
-			$part = $output->partitions[$source] ?? [];
-			if (!isset($part['header'])) continue;
-			$wanted[$part['header']] = $stem . '.preamble.hpp';
-			foreach ($part['files'] as $index => $key) {
-				if ($key === $part['header']) continue;
-				$wanted[$key] = $key === ($part['locations'] ?? null) ? $stem . '.lines.cpp' : $stem . '.part_' . $index . '.cpp';
+			$part = $output->partitions[$source] ?? null;
+			if (!$part instanceof cpp_split_partition) continue;
+			$wanted[$part->header] = $stem . '.preamble.hpp';
+			foreach ($part->files as $index => $key) {
+				if ($key === $part->header) continue;
+				$wanted[$key] = $key === ($part->locations ?? null) ? $stem . '.lines.cpp' : $stem . '.part_' . $index . '.cpp';
 			}
 		}
 		uksort($support, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));

@@ -14,6 +14,12 @@ final class file_stat
 		$this->mtime = $mtime;
 		$this->size = $size;
 	}
+
+	/** @return int[] */
+	public function fields(): array /** array<string,int> */
+	{
+		return ['mtime' => $this->mtime, 'size' => $this->size];
+	}
 }
 
 /**

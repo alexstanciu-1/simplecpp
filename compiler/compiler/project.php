@@ -64,17 +64,18 @@ final class Project_Compiler
 	public function run_loaded(compilation_session $session, string $facts, string $directory, bool $force, array $optimize_functions /** list<string> */): array /** array<string,mixed> */
 	{
 		$stamps = Project_Changes::capture($session, $facts, $directory, $optimize_functions);
-		[$previous, $cached, $state, $settled] = Cpp_Bundle::with_reader($directory,
-			static function (bool $present) use ($directory, $force, $stamps): array {
+		$decision = Cpp_Bundle::with_reader($directory,
+			static function (bool $present) use ($directory, $force, $stamps): project_reuse_decision {
 				$snapshot = $present ? Cpp_Bundle::snapshot($directory) : new cpp_bundle_snapshot([], null);
 				$baseline = Cpp_Bundle::baseline($snapshot->manifest);
-				$state = $stamps;
 				$settled = [];
-				Project_Changes::confirm($state, $baseline, $settled);
+				$state = Project_Changes::confirm($stamps, $baseline, $settled);
 				$cached = $force || $baseline === null ? null : Cpp_Bundle::reuse($directory, $state, $snapshot->manifest);
-				return [$snapshot, $cached, $state, $settled];
+				return new project_reuse_decision($snapshot, $baseline, $cached, $state, $settled);
 			});
-		$removed = Project_Changes::mark($session, $state, Cpp_Bundle::baseline($previous->manifest));
+		$previous = $decision->previous;
+		$cached = $decision->cached;
+		$removed = Project_Changes::mark($session, $decision->state, $decision->baseline);
 		$changes = [];
 		foreach (array_merge(array_values($session->units()), $removed) as $unit) {
 			if ($unit->status !== change_status::none) {
@@ -82,14 +83,15 @@ final class Project_Compiler
 			}
 		}
 		if ($cached !== null) {
-			if ($settled !== []) {
-				foreach ($settled as $name => $paths) {
-					foreach ($paths as $path) unset($state['modules'][$name]['sources'][$path]['sha256']);
+			if ($decision->settled !== []) {
+				$retired = [];
+				foreach ($decision->settled as $name => $paths) {
+					foreach ($paths as $path) $retired[$name][$path] = null;
 				}
-				Cpp_Bundle::confirm_inputs($directory, $previous, $state);
+				Cpp_Bundle::confirm_inputs($directory, $previous, $decision->state->with_digests($retired));
 			}
 			return ['manifest' => $directory . '/manifest.json',
-				'sources' => count($cached['sources']), 'translation_units' => count($cached['translation_units']),
+				'sources' => count($cached->sources), 'translation_units' => count($cached->translation_units),
 				'rebuilt' => false];
 		}
 		if (!$force) $session->entry->expressions?->restore_sites($previous->manifest['build']['provider_sites'] ?? []);
@@ -104,13 +106,12 @@ final class Project_Compiler
 	 * $previous: pinned previous bundle snapshot or validated inventory.
 	 * Return: compilation report; counts and source changes.
 	 *
-	 * @param mixed[]|null $state
 	 * @param string[] $changes
 	 * @param string[] $optimize_functions
 	 * @param mixed[]|cpp_bundle_snapshot|null $previous
 	 * @return mixed[]
 	 */
-	public function compile(compilation_session $session, string $facts, string $directory, ?array $state /** array<string,mixed> */ = null,
+	public function compile(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state = null,
 		array $changes /** array<string,string> */ = [],
 		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $optimize_functions = []): array /** array<string,mixed> */
 	{
@@ -128,22 +129,23 @@ final class Project_Compiler
 		foreach ($program->files as $file) {
 			$inputs[] = $file->tokens->source->path;
 		}
-		if (($state !== null) && (Project_Changes::capture($session, $facts, $directory, $optimize_functions) !== $state)) {
+		if (($state !== null) && (Project_Changes::capture($session, $facts, $directory, $optimize_functions)->fields() !== $state->fields())) {
 			throw new \RuntimeException('Project inputs changed during compilation; retry the build');
 		}
 		if ($state !== null) {
+			$digests = [];
 			foreach ($session->entry->sources as $unit) {
-				$source = &$state['modules'][$session->entry->name]['sources'][$unit->path];
-				if (!Project_Changes::needs_confirmation($source['mtime'], $read_started)) continue;
+				$source = $state->modules[$session->entry->name]->sources[$unit->path];
+				if (!Project_Changes::needs_confirmation($source->stat->mtime, $read_started)) continue;
 				$snapshot = $program->files[$session->source_key($unit)]->tokens->source;
 				$digest = hash('sha256', $snapshot->content);
 				$verified = time();
 				if (Project_Changes::digest($session->entry->root . '/' . $unit->path) !== $digest) {
 					throw new \RuntimeException('Project inputs changed during compilation; retry the build');
 				}
-				if (Project_Changes::needs_confirmation($source['mtime'], $verified)) $source['sha256'] = $digest;
+				if (Project_Changes::needs_confirmation($source->stat->mtime, $verified)) $digests[$session->entry->name][$unit->path] = $digest;
 			}
-			unset($source);
+			$state = $state->with_digests($digests);
 		}
 		Cpp_Bundle::write($directory, $output, $inputs, $state, $previous, $session->entry->expressions?->saved_sites() ?? []);
 		return ['manifest' => $directory . '/manifest.json',

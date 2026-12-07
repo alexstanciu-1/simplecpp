@@ -14,13 +14,22 @@ final class Cpp_Partitions
 		return str_contains($definition, "\0L") ? preg_replace(self::LINE, '$1', $definition) : $definition;
 	}
 
+	/** Reconstruct partition hints from the published manifest. */
+	public static function restore(mixed $row): cpp_split_partition|cpp_unsplit_partition|null
+	{
+		if (!is_array($row)) return null;
+		if (is_string($row['digest'] ?? null)) return new cpp_unsplit_partition($row['digest']);
+		if (!is_string($row['header'] ?? null) || !is_array($row['files'] ?? null)
+			|| !is_array($row['groups'] ?? []) || (isset($row['locations']) && !is_string($row['locations']))) return null;
+		return new cpp_split_partition($row['header'], $row['files'], $row['groups'] ?? [], $row['locations'] ?? null);
+	}
+
 	/** Preserve existing groups and place new signatures in the lightest group.
 	 * @param int[] $previous
 	 * @param string[] $files
-	 * @return mixed[]
 	 */
 	public static function split(string $path, string $root, string &$unit, Cpp_Emitter $emitter,
-		array $previous /** array<string,int> */, array &$files /** array<string,string> */): array /** array<string,mixed> */
+		array $previous /** array<string,int> */, array &$files /** array<string,string> */): cpp_split_partition
 	{
 		$definitions = $emitter->partition_definitions;
 		$keys = $emitter->partition_keys;
@@ -77,13 +86,13 @@ final class Cpp_Partitions
 				$files[$name] = $text;
 			}
 		}
-		$plan = ['header' => $header, 'files' => $names, 'groups' => $groups];
+		$location_file = null;
 		if ($locations !== '') {
 			$name = 'units/' . hash('sha256', "exception-lines\0" . $path) . '.cpp';
 			$files[$name] = Cpp_Emitter::namespace_body($root, $locations);
-			$plan['files'][] = $name;
-			$plan['locations'] = $name;
+			$names[] = $name;
+			$location_file = $name;
 		}
-		return $plan;
+		return new cpp_split_partition($header, $names, $groups, $location_file);
 	}
 }

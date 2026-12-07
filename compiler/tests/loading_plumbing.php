@@ -60,15 +60,15 @@ namespace
 		$GLOBALS['unresolved_path'] = $root . '/nested';
 		verify(realpath($root . '/out') === false, 'Expected absent output on first capture');
 		$state = Project_Changes::capture($session, $root . '/facts.json', $root . '/out');
-		verify(isset($state['other_inputs'][$root . '/nested/input.hpp']), 'Unresolved input mistaken for absent output');
+		verify(isset($state->other_inputs[$root . '/nested/input.hpp']), 'Unresolved input mistaken for absent output');
 		unset($GLOBALS['unresolved_path']);
 		verify($GLOBALS['directory_reads'][$root] === 1, 'Shared root scanned more than once');
-		verify((!isset($state['other_inputs'][$root . '/main.cpp']))
-			&& (!isset($state['other_inputs'][$root . '/helper.cpp'])),
+		verify((!isset($state->other_inputs[$root . '/main.cpp']))
+			&& (!isset($state->other_inputs[$root . '/helper.cpp'])),
 			'Source metadata duplicated in other inputs');
-		verify(isset($state['other_inputs'][$root . '/shared.hpp']), 'Shared header tracking lost');
-		verify($state['modules']['app']['sources']['main.cpp']['size'] === 9, 'Source record incomplete');
-		verify(Project_Changes::valid(json_decode(json_encode($state), true)),
+		verify(isset($state->other_inputs[$root . '/shared.hpp']), 'Shared header tracking lost');
+		verify($state->modules['app']->sources['main.cpp']->stat->size === 9, 'Source record incomplete');
+		verify(Project_Changes::valid(json_decode(json_encode($state->fields()), true)),
 			'Saved state does not round trip');
 		verify(!Project_Changes::valid(['version' => 2]), 'Old schema accepted');
 		$output = new cpp_program_output('app/main.cpp', ['app/main.cpp' => 'entry.cpp'], ['entry.cpp' => '// generated']);
@@ -76,7 +76,7 @@ namespace
 		$manifest = $root . '/out/manifest.json';
 		$previous = Cpp_Bundle::with_reader($root . '/out',
 			static fn(bool $present) => Cpp_Bundle::snapshot($root . '/out'));
-		verify(Cpp_Bundle::baseline($previous->manifest) === $state, 'Baseline changed');
+		verify(Cpp_Bundle::baseline($previous->manifest)->fields() === $state->fields(), 'Baseline changed');
 		verify(Cpp_Bundle::reuse($root . '/out', $state, $previous->manifest) !== null, 'Unchanged bundle not reusable');
 		Cpp_Bundle::write($root . '/out', $output, [], $state, $previous);
 		verify($GLOBALS['file_reads'][$manifest] === 1, 'Manifest reread during reuse or publication');
@@ -88,11 +88,11 @@ namespace
 			verify(str_contains($error->getMessage(), 'Program bundle changed'), $error->getMessage());
 		}
 		verify($GLOBALS['file_reads'][$manifest] === 1, 'Stale snapshot check reread the manifest');
-		verify(Project_Changes::capture($session, $root . '/facts.json', $root . '/out') === $state,
+		verify(Project_Changes::capture($session, $root . '/facts.json', $root . '/out')->fields() === $state->fields(),
 			'Output affected inputs');
 		verify($GLOBALS['directory_reads'][$root] === 2, 'Final capture reused stale scan state');
 		file_put_contents($root . '/shared.hpp', '// changed header');
-		verify(Project_Changes::capture($session, $root . '/facts.json', $root . '/out') !== $state,
+		verify(Project_Changes::capture($session, $root . '/facts.json', $root . '/out')->fields() !== $state->fields(),
 			'Shared header change missed');
 	}
 	finally
