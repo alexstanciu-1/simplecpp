@@ -37,6 +37,12 @@ require_once __DIR__ . '/selector_reflection.php';
 /** Emit one concrete traversal per reached record and one immutable plan per distinct selected subtree. */
 final class Selector_Writer
 {
+	/** Exact local lookup key for an ordered selector subtree. @param array<string,int> $members */
+	private static function subtree_key(string $type, array $members /** array<string,int> */): string
+	{
+		return serialize([$type, $members]);
+	}
+
 	/** Intern canonical subtrees, combine the demanded fields per type and publish a header.
 	 * @param array<string,list<prepared_selector_node>> $selections
 	 * @param array<string,string> $published_headers Private artifact key to published include path.
@@ -60,7 +66,7 @@ final class Selector_Writer
 					$model->fields[$name] = $nodes[$id];
 					$members[$name] = $plans[$id] ?? -1;
 				}
-				$key = serialize([$type->name, $members]);
+				$key = self::subtree_key($type->name, $members);
 				$plans[$i] = $shapes[$key] ??= count($shapes);
 				$entries[$plans[$i]] = new selector_plan_entry($type->name, $members);
 			}

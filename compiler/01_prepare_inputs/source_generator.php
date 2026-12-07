@@ -53,7 +53,7 @@ final class Source_Generator
 		if (!$lock || !flock($lock, \LOCK_EX)) throw new \RuntimeException('Cannot lock generator cache');
 		try {
 			$inputs = self::files($root, $config->inputs ?? null);
-			$key = hash('sha256', serialize([$config,$exe,Project_Changes::digest($exe),$inputs]));
+			$key = self::input_fingerprint($config, $exe, $inputs);
 			$link = "$root/$config->output_dir";
 			clearstatcache(true);
 			$current = is_link($link) ? readlink($link) : false;
@@ -73,7 +73,7 @@ final class Source_Generator
 				$process = proc_open([$exe,$request,"$stage/out"], [0=>['file','/dev/null','r'],1=>['file',"$stage/log",'a'],2=>['file',"$stage/log",'a']], $pipes, $root);
 				if (!is_resource($process) || proc_close($process) !== 0) throw new \RuntimeException('Source generator failed: ' . file_get_contents("$stage/log"));
 				$outputs = self::files("$stage/out", $config->outputs ?? null);
-				if (self::files($root, $config->inputs) !== $inputs || hash('sha256',serialize([$config,$exe,Project_Changes::digest($exe),$inputs])) !== $key) {
+				if (self::files($root, $config->inputs) !== $inputs || self::input_fingerprint($config, $exe, $inputs) !== $key) {
 					throw new \RuntimeException('Generator inputs changed during execution');
 				}
 				if (file_put_contents("$stage/state.json",json_encode(new source_generator_state($key, $outputs),\JSON_THROW_ON_ERROR)) === false
@@ -89,6 +89,12 @@ final class Source_Generator
 		} finally {
 			fclose($lock);
 		}
+	}
+
+	/** Identify the generator and its declared inputs before reuse and again before publication. @param array<string,string> $inputs */
+	private static function input_fingerprint(\stdClass $config, string $exe, array $inputs /** array<string,string> */): string
+	{
+		return hash('sha256', serialize([$config, $exe, Project_Changes::digest($exe), $inputs]));
 	}
 
 	/** Expand regular file globs, allowing an empty wildcard match after the last model is removed. @return array<string,string> */

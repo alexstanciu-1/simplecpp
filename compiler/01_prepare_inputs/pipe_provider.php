@@ -143,7 +143,7 @@ final class Pipe_Provider implements expression_provider
 		if ($this->block_cache) return $this->parse_block($source,$key,$opening_brace);
 		$file = $this->files[$key] ?? null;
 		if ($file === null) {
-			$digest = hash('sha256',$source->flavor->value . "\0" . $source->content);
+			$digest = self::file_fingerprint($source);
 			$this->files[$key] = $file = new provider_file_cache($digest);
 			if (($this->baseline[$key]['digest'] ?? null) !== $digest) unset($this->baseline[$key]);
 		} elseif (!($file instanceof provider_file_cache)) {
@@ -176,9 +176,8 @@ final class Pipe_Provider implements expression_provider
 		$prefix = bin2hex(substr($source->content,$opening,self::PREFIX_BYTES));
 		$lengths = ($this->block_lengths[$key][$prefix] ?? []) + ($this->block_lengths[$key][''] ?? []);
 		foreach ($lengths as $length => $_) {
-			$text = substr($source->content,$opening,$length);
-			if (strlen($text) !== $length) continue;
-			$id = hash('sha256',$text);
+			if ($length > strlen($source->content) - $opening) continue;
+			$id = self::block_fingerprint($source, $opening, $length);
 			$saved = $this->baseline[$key]['blocks'][$id] ?? null;
 			if ($saved === null) continue;
 			$block = $file->blocks[$id] ??= new provider_saved_block($length, $saved['prefix'], $saved['captures'], $saved['root_type'], $saved['property']);
@@ -186,8 +185,8 @@ final class Pipe_Provider implements expression_provider
 			return new pipe_syntax($opening + $block->length, $captures, null, $block->root_type, $block->property, $opening, $id);
 		}
 		$fresh = $this->parse_remote($source,$opening);
-		$text = substr($source->content,$opening,$fresh->end - $opening);
-		$id = hash('sha256',$text);
+		$length = $fresh->end - $opening;
+		$id = self::block_fingerprint($source, $opening, $length);
 		$relative = [];
 		foreach ($fresh->captures as $at) {
 			if (!is_int($at) || $at <= $opening || $at >= $fresh->end - 1) {
@@ -195,7 +194,7 @@ final class Pipe_Provider implements expression_provider
 			}
 			$relative[] = $at - $opening;
 		}
-		$file->blocks[$id] = new provider_saved_block(strlen($text), strlen($text) < self::PREFIX_BYTES ? '' : $prefix,
+		$file->blocks[$id] = new provider_saved_block($length, $length < self::PREFIX_BYTES ? '' : $prefix,
 			$relative, $fresh->root_type, $fresh->property);
 		return new pipe_syntax($fresh->end,$fresh->captures,$fresh->payload,$fresh->root_type,$fresh->property,$opening,$id);
 	}
@@ -247,17 +246,24 @@ final class Pipe_Provider implements expression_provider
 				}
 				$this->block_ranks[$key][$declaration] = $ranks;
 			}
-			$occurrence = [$block,$this->block_ranks[$key][$declaration][$site->start]];
+			$ordinal = $this->block_ranks[$key][$declaration][$site->start];
 		} else {
 			$ordinal = 0;
 			foreach ($root->tokens->expression_blocks as $position => $_) {
 				if ($position >= $site->start) break;
 				if ($position >= $owner->start && $root->tokens->text_at($position) === $site->name) ++$ordinal;
 			}
-			$occurrence = [$ordinal];
 		}
-		$id = hash('sha256',serialize([$key,$declaration,$this->provider_id,$site->name,...$occurrence]));
+		$id = $this->site_id($key, $declaration, $site->name, $block, $ordinal);
 		return new provider_site_destination($id, $key, $declaration, $key . '#generated.phs', 'scpp_expr_' . $id);
+	}
+
+	private function site_id(string $source, string $declaration, string $introducer, ?string $block, int $ordinal): string
+	{
+		$parts = [$source, $declaration, $this->provider_id, $introducer];
+		if ($block !== null) $parts[] = $block;
+		$parts[] = $ordinal;
+		return hash('sha256', serialize($parts));
 	}
 
 	public function bind(provider_syntax $syntax, scope $symbols, ast_call_expression $site): string
@@ -292,7 +298,7 @@ final class Pipe_Provider implements expression_provider
 		$file->scope->parent = $symbols;
 		$symbols->publish_entry($key,$decl,true);
 		Function_Preparation::signature($decl,$symbols,$decl,null);
-		$digest = hash('sha256',serialize([$request,$signature]));
+		$digest = self::generation_fingerprint($request, $signature);
 		$saved = $this->baseline[$slot->source]['sites'][$name] ?? null;
 		if (($saved['digest'] ?? null) === $digest && is_string($saved['code'] ?? null)) {
 			$this->files[$slot->source]->sites[$name] = new provider_generated_site($digest, $saved['code']);
@@ -334,6 +340,22 @@ final class Pipe_Provider implements expression_provider
 	}
 
 	/** STATIC METHODS */
+	private static function file_fingerprint(source_file $source): string
+	{
+		return hash('sha256', $source->flavor->value . "\0" . $source->content);
+	}
+
+	private static function block_fingerprint(source_file $source, int $opening, int $length): string
+	{
+		return hash('sha256', substr($source->content, $opening, $length));
+	}
+
+	/** The provider process handle is assigned after the reusable generation inputs are identified. @param array<string,mixed> $request */
+	private static function generation_fingerprint(array $request /** array<string,mixed> */, string $signature): string
+	{
+		return hash('sha256', serialize([$request, $signature]));
+	}
+
 	/** Discover signatures with ordinary host inference, then parse each companion as one ordinary source. @return array<string,ast_file_node> */
 	public static function companions(compilation_session $session, entry_target $target): array /** array<string,ast_file_node> */
 	{

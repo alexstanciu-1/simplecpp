@@ -74,7 +74,7 @@ final class Expression_Providers
 				$dependencies[$path] = Project_Changes::digest($path);
 			}
 			$inputs += $dependencies;
-			$identity = hash('sha256',serialize([1,$root,$name,$entry->provider,$dependencies,...($cache === 'block' ? [$cache] : [])]));
+			$identity = self::provider_identity($root, $name, $entry->provider, $dependencies, $cache);
 			$provider = $pipe ? new Pipe_Provider($script,$entry->provider,$root,$identity,$units === 'site', $cache === 'block') : require $script;
 			if (!$provider instanceof expression_provider) throw new \RuntimeException("Expected an expression_provider for $name");
 			$providers[$name] = $provider;
@@ -85,7 +85,7 @@ final class Expression_Providers
 			$inputs[$path] = Project_Changes::digest($path);
 		}
 		$this->inputs = $inputs;
-		$this->fingerprint = hash('sha256',serialize([$entries,$inputs,$selected,array_map(static fn(expression_provider $provider): bool => $provider instanceof Pipe_Provider,$providers)]));
+		$this->fingerprint = self::selection_fingerprint($entries, $inputs, $selected, $providers);
 	}
 
 	/** METHODS */
@@ -106,6 +106,21 @@ final class Expression_Providers
 			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = array_map(static fn(provider_source_cache $file): array => $file->fields(), $provider->files);
 		}
 		return $cache;
+	}
+
+	/** STATIC METHODS */
+	/** @param array<string,string> $dependencies */
+	private static function provider_identity(string $root, string $name, string $provider, array $dependencies /** array<string,string> */, string $cache): string
+	{
+		return hash('sha256', serialize([1, $root, $name, $provider, $dependencies, ...($cache === 'block' ? [$cache] : [])]));
+	}
+
+	/** @param array<string,string> $inputs @param array<string,string> $selected @param array<string,expression_provider> $providers */
+	private static function selection_fingerprint(\stdClass $entries, array $inputs /** array<string,string> */, array $selected /** array<string,string> */,
+		array $providers /** array<string,expression_provider> */): string
+	{
+		$pipe = array_map(static fn(expression_provider $provider): bool => $provider instanceof Pipe_Provider, $providers);
+		return hash('sha256', serialize([$entries, $inputs, $selected, $pipe]));
 	}
 }
 
