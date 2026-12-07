@@ -39,6 +39,7 @@ final class Symbol_Publication implements declaration_sink
 		if ($this->published) {
 			throw new \LogicException('Symbols already published');
 		}
+		/** @var array<int,bool> $complete */
 		$complete = [];
 		foreach ($files as $file) {
 			foreach ($file->published_declarations() as $declaration) {
@@ -59,6 +60,7 @@ final class Symbol_Publication implements declaration_sink
 		$this->collection->order(static fn(ast_node $a, ast_node $b): int /** int32 */ =>
 			strcmp($a->source()->path, $b->source()->path) ?: ($a->start <=> $b->start));
 		// Capture the dependency role before publication rewrites links on reused AST declarations.
+		/** @var array<string,ast_function_declaration> $old_functions */
 		$old_functions = [];
 		$old_contracts = ($dependencies !== null) && ($previous !== null) ? self::declaration_contracts($previous, old_functions: $old_functions) : [];
 		$scope = $this->collection->publish($previous);
@@ -100,7 +102,9 @@ final class Symbol_Publication implements declaration_sink
 		scope $scope, Dependency_Watches $dependencies): scope
 	{
 		$collection = new Scope_Collection($scope);
+		/** @var array<string,bool> $keys */
 		$keys = [];
+		/** @var array<int,bool> $removed */
 		$removed = [];
 		foreach ($retired as $file) {
 			foreach ($file->published_declarations() as $node) {
@@ -114,6 +118,7 @@ final class Symbol_Publication implements declaration_sink
 				$keys[$node->symbol_key()] = true;
 			}
 		}
+		/** @var array<string,ast_function_declaration> $old_functions */
 		$old_functions = [];
 		$old = self::declaration_contracts($scope, $keys, $old_functions);
 		$collection->publish_changes($removed, $keys, static fn(ast_node $a, ast_node $b): int /** int32 */ =>
@@ -145,12 +150,12 @@ final class Symbol_Publication implements declaration_sink
 
 	/**
 	 * Compare only supplied contracts and end the existing notification batch.
-	 * @param (string|null)[] $old
-	 * @param ast_function_declaration[] $old_functions
-	 * @param (string|null)[] $current
+	 * @param array<string,string|null> $old
+	 * @param array<string,ast_function_declaration> $old_functions
+	 * @param array<string,string|null> $current
 	 */
 	private static function notify(scope $scope, Dependency_Watches $dependencies,
-		array $old /** array<string,?string> */, array $current /** array<string,?string> */, array $old_functions): void
+		array $old /** array<string,?string> */, array $current /** array<string,?string> */, array $old_functions /** array<string,ast_function_declaration> */): void
 	{
 		foreach (array_unique(array_merge(array_keys($old), array_keys($current))) as $key) {
 			$entry = $scope->entry($key);
@@ -178,12 +183,13 @@ final class Symbol_Publication implements declaration_sink
 	 *
 	 * Return: null means ambiguous, absent key means missing.
 	 *
-	 * @param bool[]|null $keys Null requests the complete inventory for full publication.
-	 * @return (string|null)[]
-	 * @param ast_function_declaration[]|null $old_functions
+	 * @param array<string,bool>|null $keys Null requests the complete inventory for full publication.
+	 * @return array<string,string|null>
+	 * @param array<string,ast_function_declaration>|null $old_functions
 	 */
-	private static function declaration_contracts(scope $scope, ?array $keys /** array<string,bool>|null */ = null, ?array &$old_functions = null): array /** array<string,?string> */
+	private static function declaration_contracts(scope $scope, ?array $keys /** array<string,bool>|null */ = null, ?array &$old_functions /** array<string,ast_function_declaration>|null */ = null): array /** array<string,?string> */
 	{
+		/** @var array<string,string|null> $contracts */
 		$contracts = [];
 		foreach ($keys ?? $scope->declarations as $key => $_) {
 			$head = $scope->declarations[$key] ?? null;

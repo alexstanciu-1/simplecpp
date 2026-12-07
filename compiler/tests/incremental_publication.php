@@ -18,6 +18,22 @@ function verify(bool $ok, string $message): void
 		throw new RuntimeException($message);
 	}
 }
+/** Counts dependency notifications independently of preparation. */
+final class Publication_Observer implements \scpp\compiler\dependency_watcher
+{
+	public int $calls = 0;
+
+	public function dependency_source_key(): string
+	{
+		return 'observer';
+	}
+
+	public function invalidate_dependencies(): void
+	{
+		++$this->calls;
+	}
+}
+
 foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$make = static function (string $path, string $name) use ($flavor): \scpp\compiler\ast_file_node {
 		$header = $flavor === flavor::cpp ? 'void ' . $name . '()' : 'function ' . $name . '(): void';
@@ -63,6 +79,33 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		&& $entry->status === change_status::added, 'Stable reactivation');
 	verify($scope->entry('func:other') === $other_entry && $other_entry->declaration() === $other->functions()[0]
 		&& $other_entry->status === change_status::none, 'Unaffected symbol changed');
+	// Full publication with an unchanged head must still detect a shorter or replaced tail.
+	$pair = ['b' => $b, 'c' => $c, 'other' => $other];
+	Symbol_Publication::completed($pair, $scope);
+	verify($entry->status === change_status::changed && $nb->duplicate_element() === $nc, 'Full publication missed new tail');
+	Symbol_Publication::completed($pair, $scope);
+	verify($entry->status === change_status::none, 'Full publication changed an identical chain');
+	$c = $make('c', 'shared');
+	$pair['c'] = $c;
+	Symbol_Publication::completed($pair, $scope);
+	verify($entry->status === change_status::changed && $nb->duplicate_element() === $c->functions()[0],
+		'Full publication missed replaced tail');
+	Symbol_Publication::completed(['b' => $b, 'other' => $other], $scope);
+	verify($entry->status === change_status::changed && $entry->declaration() === $nb, 'Full publication missed removed tail');
+
+	// Absent and ambiguous both lack a fingerprint, but crossing that boundary must notify.
+	$observer = new Publication_Observer();
+	$watches->watch($entry, $observer);
+	Symbol_Publication::changes(['c' => $c], [], $scope, $watches);
+	Symbol_Publication::changes([], [$b, $c], $scope, $watches);
+	verify($observer->calls === 2 && $entry->status === change_status::removed, 'Ambiguous-to-absent notification');
+	Symbol_Publication::changes([], [], $scope, $watches);
+	verify($observer->calls === 2, 'Empty update notified an observer');
+	Symbol_Publication::changes(['c' => $c, 'b' => $b], [], $scope, $watches);
+	verify($observer->calls === 3 && $entry->status === change_status::added, 'Absent-to-ambiguous notification');
+	Symbol_Publication::changes([], [$b], $scope, $watches);
+	verify($observer->calls === 4 && $scope->entry('func:shared') === $entry && $entry->declaration() === $c->functions()[0],
+		'Removing ambiguous head did not restore surviving declaration');
 }
 echo "Changed-source publication: selective contracts, stable slots, duplicates and recovery passed for all flavors\n";
 }

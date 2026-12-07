@@ -16,7 +16,7 @@ final class Scope_Collection
 	 * Object-ID inventory, many distinct declarations are valid; native non-owning references; source
 	 * inventory retains nodes.
 	 *
-	 * @var ast_declaration_interface[]
+	 * @var array<int,ast_declaration_interface>
 	 */
 	private array $pending /** array<uint64,ast_declaration_interface> */ = [];
 	private bool $published = false;
@@ -45,7 +45,7 @@ final class Scope_Collection
 		$this->declare($declaration);
 	}
 
-	/** @return ast_declaration_interface[] */
+	/** @return array<int,ast_declaration_interface> */
 	public function inventory(): array /** array<uint64,ast_declaration_interface> */
 	{
 		return $this->pending;
@@ -72,8 +72,8 @@ final class Scope_Collection
 
 	/**
 	 * Replace only affected chains, preserving declarations from unchanged source roots in those chains.
-	 * @param bool[] $removed Retired declaration object identities.
-	 * @param bool[] $keys Affected symbol keys from retired and incoming declarations.
+	 * @param array<int,bool> $removed Retired declaration object identities.
+	 * @param array<string,bool> $keys Affected symbol keys from retired and incoming declarations.
 	 */
 	public function publish_changes(array $removed /** array<uint64,bool> */, array $keys /** array<string,bool> */,
 		callable $compare): scope
@@ -92,14 +92,15 @@ final class Scope_Collection
 
 	/**
 	 * Compare prior identities and rebuild only selected chains, or the complete index when keys are null.
-	 * @param bool[]|null $keys
+	 * @param array<string,bool>|null $keys
 	 */
 	private function publish_index(?scope $previous, bool $owns_duplicates, ?array $keys /** array<string,bool>|null */ = null): scope
 	{
 		$this->require_open();
 		$target = $previous ?? $this->scope;
-		/** @var ast_declaration_interface[] $heads */
+		/** @var array<string,ast_declaration_interface> $heads */
 		$heads = [];
+		/** @var array<string,ast_declaration_interface> $old_heads */
 		$old_heads = [];
 		if ($keys === null) {
 			$old_heads = $target->declarations;
@@ -111,22 +112,27 @@ final class Scope_Collection
 				}
 			}
 		}
+		/** @var array<string,ast_declaration_interface> $expected */
 		$expected = $old_heads;
+		/** @var array<string,bool> $changed */
 		$changed = [];
 		// Compare the old chains before rewriting any link; no candidate lists or AST copies.
 		foreach ($this->pending as $node)
 		{
 			$key = $node->symbol_key();
 			$heads[$key] ??= $node;
-			if (($expected[$key] ?? null) !== $node) {
+			$prior = $expected[$key] ?? null;
+			if ($prior !== $node) {
 				$changed[$key] = true;
 			}
-			$expected[$key] = ($expected[$key] ?? null)?->duplicate_element();
+			if ($prior !== null) {
+				$next = $prior->duplicate_element();
+				if ($next === null) unset($expected[$key]);
+				else $expected[$key] = $next;
+			}
 		}
-		foreach ($expected as $key => $node) {
-			if ($node !== null) {
-				$changed[$key] = true;
-			}
+		foreach ($expected as $key => $_) {
+			$changed[$key] = true;
 		}
 		if ($owns_duplicates)
 		{
@@ -140,7 +146,7 @@ final class Scope_Collection
 			foreach ($this->pending as $node) {
 				$node->clear_duplicate();
 			}
-			/** @var ast_declaration_interface[] $tails */
+			/** @var array<string,ast_declaration_interface> $tails */
 			$tails = [];
 			foreach ($this->pending as $node) {
 				$key = $node->symbol_key();

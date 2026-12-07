@@ -42,11 +42,11 @@ final class scope
 	public ?scope $parent;
 	/** Source namespace context; lexical children inherit it, without parent-namespace fallback. */
 	public readonly ?string $namespace;
-	/** @var ast_declaration_interface[] Published head references; native non-owning AST references. */
+	/** @var array<string,ast_declaration_interface> Published head references; native non-owning AST references. */
 	public array $declarations /** array<string,ast_declaration_interface> */ = [];
-	/** @var symbol_entry[] Stable identities including tombstones; native owning stable entries. */
+	/** @var array<string,symbol_entry> Stable identities including tombstones; native owning stable entries. */
 	private array $entries /** array<string,symbol_entry> */ = [];
-	/** @var symbol_entry[] Native non-owning index of live entries whose per-pass status needs resetting. */
+	/** @var array<string,symbol_entry> Native non-owning index of live entries whose per-pass status needs resetting. */
 	private array $recent_entries /** array<string,symbol_entry> */ = [];
 
 	/** Owned core nominal declaration, published before preparing application types. */
@@ -85,7 +85,7 @@ final class scope
 		return $this->entries[$key] ??= new symbol_entry();
 	}
 
-	/** @return symbol_entry[] */
+	/** @return array<string,symbol_entry> */
 	public function entries(): array /** array<string,symbol_entry> */
 	{
 		return $this->entries;
@@ -97,7 +97,7 @@ final class scope
 		return isset($this->entries[$key]) ? $this->entries[$key]->declaration() : null;
 	}
 
-	/** @return ast_declaration_interface[] */
+	/** @return array<string,ast_declaration_interface> */
 	public function heads(): array /** array<string,ast_declaration_interface> */
 	{
 		return $this->declarations;
