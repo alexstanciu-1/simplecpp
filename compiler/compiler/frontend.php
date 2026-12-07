@@ -50,7 +50,7 @@ final class Source_Frontend
 		return Program_Preparation::prepare('entry', ['entry' => $file], $target, $publication->publish(['entry' => $file]))->entry;
 	}
 
-	/** Publish the core prototype once per compilation before source-owned preparation jobs start. @param ast_file_node[] $changed */
+	/** Publish the core prototype once per compilation before source-owned preparation jobs start. @param array<string,ast_file_node> $changed */
 	public static function prepare_core_interfaces(scope $symbols, array $changed /** array<string,ast_file_node> */): void
 	{
 		if (Stringable_Contract::SOURCE === null) return;

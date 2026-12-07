@@ -32,7 +32,7 @@ final class Symbol_Publication implements declaration_sink
 	/**
 	 * The coordinator supplies the complete successful inventory; failed parses cannot publish candidates.
 	 *
-	 * @param ast_file_node[] $files
+	 * @param array<string,ast_file_node> $files
 	 */
 	public function publish(array $files /** array<string,ast_file_node> */, ?scope $previous = null, ?Dependency_Watches $dependencies = null): scope
 	{
@@ -80,7 +80,7 @@ final class Symbol_Publication implements declaration_sink
 	/**
 	 * In-memory analysis clients publish their already complete collections through the same owner.
 	 *
-	 * @param ast_file_node[] $files
+	 * @param array<string,ast_file_node> $files
 	 */
 	public static function completed(array $files /** array<string,ast_file_node> */, ?scope $previous = null, ?Dependency_Watches $dependencies = null): scope
 	{
@@ -95,8 +95,8 @@ final class Symbol_Publication implements declaration_sink
 
 	/**
 	 * Publish completed added/changed roots and withdraw replaced/removed roots; unchanged units are not inputs.
-	 * @param ast_file_node[] $files
-	 * @param ast_file_node[] $retired
+	 * @param array<string,ast_file_node> $files
+	 * @param list<ast_file_node> $retired
 	 */
 	public static function changes(array $files /** array<string,ast_file_node> */, array $retired /** list<ast_file_node> */,
 		scope $scope, Dependency_Watches $dependencies): scope
@@ -248,7 +248,7 @@ final class Symbol_Publication implements declaration_sink
 
 	/**
 	 * Supply current invalidation targets; the watch coordinator does not inspect source or body syntax.
-	 * @param ast_file_node[] $files
+	 * @param array<string,ast_file_node> $files
 	 * @return dependency_watcher[]
 	 */
 	private static function watchers(array $files /** array<string,ast_file_node> */): array /** list<dependency_watcher> */

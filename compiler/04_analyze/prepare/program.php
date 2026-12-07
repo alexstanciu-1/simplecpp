@@ -11,7 +11,7 @@ final class Program_Preparation
 	/**
 	 * Settle every signature before preparing any body; publish the program only after all bodies succeed.
 	 *
-	 * @param ast_file_node[] $files
+	 * @param array<string,ast_file_node> $files
 	 */
 	public static function prepare(string $entry_path, array $files /** array<string,ast_file_node> */,
 		entry_target $target, ?scope $symbols = null, ?compilation_session $session = null): prepared_program
@@ -89,7 +89,7 @@ final class Program_Preparation
 		return new prepared_program($entry_path, $files, $entry, $session, $dependencies);
 	}
 
-	/** Bind all owners before resolving field dependencies across source units. @param ast_file_node[] $files */
+	/** Bind all owners before resolving field dependencies across source units. @param array<string,ast_file_node> $files */
 	public static function layouts(array $files /** array<string,ast_file_node> */, scope $symbols, Dependency_Watches $dependencies,
 		?preparation_work $work = null, bool $reflection = false): void
 	{

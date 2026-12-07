@@ -141,7 +141,7 @@ final readonly class prepared_program
 	 */
 	public ?compilation_session $session;
 	public string $entry_path;
-	/** @var ast_file_node[] Native shared-owning source retention. */
+	/** @var array<string,ast_file_node> Native shared-owning source retention. */
 	public array $files /** array<string,ast_file_node> */;
 	/** Native owning; prepared entry handle. */
 	public prepared_entry $entry;
@@ -154,7 +154,7 @@ final readonly class prepared_program
 	/**
 	 * Retain the prepared inputs and capture their completion revisions for later validation.
 	 *
-	 * @param ast_file_node[] $files
+	 * @param array<string,ast_file_node> $files
 	 */
 	public function __construct(string $entry_path, array $files /** array<string,ast_file_node> */, prepared_entry $entry,
 		?compilation_session $session = null, ?Dependency_Watches $dependencies = null)

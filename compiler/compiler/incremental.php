@@ -37,6 +37,7 @@ final class Incremental_Frontend
 		if ($previous !== null && !$candidate->type_availability->same_as($previous->type_availability)) {
 			throw new \LogicException('Module availability changed; a full frontend rebuild is required');
 		}
+		/** @var array<string,source_unit> $old Prior units by filesystem path; unmatched units retire in traversal order. */
 		$old = [];
 		foreach ($previous?->entry->sources ?? [] as $unit) {
 			$old[$unit->module->root . '/' . $unit->path] = $unit;
@@ -55,9 +56,9 @@ final class Incremental_Frontend
 		$candidate->removed_sources = [];
 		clearstatcache();
 		$frontend = new Source_Frontend();
-		/** @var ast_file_node[] $retired */
+		/** @var list<ast_file_node> $retired */
 		$retired = [];
-		/** @var ast_file_node[] $changed */
+		/** @var array<string,ast_file_node> $changed */
 		$changed = [];
 		$has_traits = false;
 		try

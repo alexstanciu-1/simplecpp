@@ -45,7 +45,7 @@ final class compilation_session
 	public Dependency_Watches $dependency_watches;
 	/** Native shared-owning; one pending-body set follows the current session lineage. */
 	public preparation_work $preparation_work;
-	/** @var source_unit[] Removed records reference old ASTs; native owning records with shared-owning retained ASTs. */
+	/** @var list<source_unit> Removed records reference old ASTs; native owning records with shared-owning retained ASTs. */
 	public array $removed_sources /** list<source_unit> */ = [];
 
 	/** CONSTRUCTOR */
@@ -76,7 +76,7 @@ final class compilation_session
 	/**
 	 * References only: module membership remains the source-unit owner.
 	 *
-	 * @return source_unit[]
+	 * @return array<string,source_unit>
 	 */
 	public function units(): array /** array<string,source_unit> */
 	{
@@ -94,7 +94,7 @@ final class compilation_session
 	 *
 	 * Return: non-owning references.
 	 *
-	 * @return ast_file_node[]
+	 * @return array<string,ast_file_node>
 	 */
 	public function files(): array /** array<string,ast_file_node> */
 	{
@@ -123,7 +123,7 @@ final class module
 	public readonly string $type;
 	/** @var module[] Native non-owning references. */
 	public array $dependencies /** array<string,module> */ = [];
-	/** @var source_unit[] Native owning index. */
+	/** @var array<string,source_unit> Native owning index. */
 	public array $sources /** array<string,source_unit> */ = [];
 	/** Native non-owning reference; null for library modules. */
 	public ?source_unit $entry = null;

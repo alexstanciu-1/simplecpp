@@ -6,10 +6,11 @@ namespace scpp\compiler;
 /** Resolve reachable uses after source collection joins; replacements stay private until symbol publication succeeds. */
 final class Trait_Composition
 {
-	/** @param ast_file_node[] $files @return ast_file_node[] Only consumer roots whose bindings changed. */
+	/** @param array<string,ast_file_node> $files @return array<string,ast_file_node> Only consumer roots whose bindings changed. */
 	public static function replacements(array $files /** array<string,ast_file_node> */): array /** array<string,ast_file_node> */
 	{
 		$origins = [];
+		/** @var array<string,ast_file_node> $consumers */
 		$consumers = [];
 		foreach ($files as $key => $file) {
 			$context = $file->trait_context;

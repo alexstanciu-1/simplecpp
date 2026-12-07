@@ -92,7 +92,7 @@ final class Declaration_Diagnostics
 	/**
 	 * Gather once per declaration, including locals in every duplicate function body.
 	 *
-	 * @param ast_file_node[] $files
+	 * @param array<string,ast_file_node> $files
 	 * @return diagnostic[]
 	 */
 	public static function program(array $files /** array<string,ast_file_node> */, scope $symbols): array /** list<diagnostic> */

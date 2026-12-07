@@ -10,7 +10,7 @@ final class Import_Preparation
 	 * Function/constant imports share validation; no aliases are published as declarations.
 	 * Recheck each incremental pass so removed targets and new namespace conflicts cannot hide in cached bodies.
 	 *
-	 * @param ast_file_node[] $files
+	 * @param array<string,ast_file_node> $files
 	 */
 	public static function files(array $files /** array<string,ast_file_node> */, scope $symbols): void
 	{

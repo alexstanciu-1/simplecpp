@@ -54,9 +54,9 @@ final class reflection_model_match
 final class Reflection_Preparation
 {
 	/** Resolve registrations before binding attribute uses in any file.
-	 * @param ast_file_node[] $files
+	 * @param array<string,ast_file_node> $files
 	 */
-	public static function bind(array $files): void
+	public static function bind(array $files /** array<string,ast_file_node> */): void
 	{
 		$registry = [];
 		$work = [];

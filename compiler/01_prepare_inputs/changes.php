@@ -118,7 +118,7 @@ final class Project_Changes
 		return $result;
 	}
 
-	/** Mark active units and retain removed units until the caller completes the rebuild. @return source_unit[] */
+	/** Mark active units and retain removed units until the caller completes the rebuild. @return list<source_unit> */
 	public static function mark(compilation_session $session, project_input_snapshot $current,
 		?project_input_snapshot $previous): array /** list<source_unit> */
 	{
@@ -136,6 +136,7 @@ final class Project_Changes
 			$unit->status = !isset($previous_sources[$path]) ? change_status::added
 				: (!$source->same_as($previous_sources[$path]) ? change_status::changed : change_status::none);
 		}
+		/** @var list<source_unit> $removed */
 		$removed = [];
 		foreach (array_diff_key($previous_sources, $current_sources) as $source)
 		{

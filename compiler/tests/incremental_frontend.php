@@ -151,6 +151,44 @@ namespace
 			verify(array_keys($cold->scope->declarations) === array_keys($retry->scope->declarations),
 				'Incremental symbols differ from clean collection');
 		}
+		$app = $root . '/inventories';
+		mkdir($app);
+		file_put_contents($app . '/module.json', '{}');
+		$sources = [
+			'main.phs' => '$h = new Host(); echo $h->read(); return 8;',
+			'origin.phs' => 'trait Origin { public function read():int { return 1; } }',
+			'host.phs' => 'class Host { use Origin; }',
+			'a.phs' => 'function a():void {}',
+			'b.phs' => 'function b():void {}',
+		];
+		foreach ($sources as $path => $content) file_put_contents($app . '/' . $path, $content);
+		$first = $compiler->frontend($app);
+		$old = $first->files();
+		$noop = $compiler->frontend($app, $first);
+		verify($noop->files() === $old && $noop->removed_sources === [], 'No-op changed source keys, order or identity');
+		$key = static fn(string $path): string => $first->source_key($first->entry->sources[$path]);
+		file_put_contents($app . '/origin.phs', str_replace('return 1;', 'return 27;', $sources['origin.phs']));
+		unlink($app . '/b.phs');
+		unlink($app . '/a.phs');
+		$edited = $compiler->frontend($app, $noop);
+		$current = $edited->files();
+		$expected_removed = array_intersect_key($old, array_flip([$key('a.phs'), $key('b.phs')]));
+		verify(array_keys($current) === array_keys(array_diff_key($old, $expected_removed)), 'Edited source keys or order changed');
+		verify(array_map(static fn($unit) => $unit->ast, $edited->removed_sources) === array_values($expected_removed),
+			'Removed roots lost their original order or identity');
+		verify($current[$key('main.phs')] === $old[$key('main.phs')] && $current[$key('origin.phs')] !== $old[$key('origin.phs')]
+			&& $current[$key('host.phs')] !== $old[$key('host.phs')] && $GLOBALS['reads'][$app . '/host.phs'] === 1,
+			'Trait edit must replace the consumer root without rereading the consumer');
+		foreach (['origin.phs', 'a.phs', 'b.phs'] as $path) file_put_contents($app . '/' . $path, $sources[$path]);
+		$recovered = $compiler->frontend($app, $edited);
+		$fresh = $compiler->frontend($app);
+		verify(array_keys($recovered->files()) === array_keys($fresh->files()) && $recovered->removed_sources === [],
+			'Recovered source inventory differs from fresh collection');
+		foreach ($fresh->files() as $path => $file) {
+			verify(array_keys($recovered->files()[$path]->declarations) === array_keys($file->declarations),
+				'Recovered declarations differ from fresh collection at ' . $path);
+		}
+
 	}
 	finally
 	{

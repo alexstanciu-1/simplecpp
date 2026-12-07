@@ -328,8 +328,8 @@ final class Pipe_Provider implements expression_provider
 	}
 
 	/** STATIC METHODS */
-	/** Discover signatures with ordinary host inference, then parse each companion as one ordinary source. @return ast_file_node[] */
-	public static function companions(compilation_session $session, entry_target $target): array
+	/** Discover signatures with ordinary host inference, then parse each companion as one ordinary source. @return array<string,ast_file_node> */
+	public static function companions(compilation_session $session, entry_target $target): array /** array<string,ast_file_node> */
 	{
 		$providers = array_filter($session->entry->expressions->providers,static fn($p): bool => $p instanceof self);
 		if ($providers === []) return [];
@@ -340,6 +340,7 @@ final class Pipe_Provider implements expression_provider
 			$provider->collecting = true;
 		}
 		try {
+			/** @var array<string,ast_file_node> $discovery */
 			$discovery = [];
 			foreach ($files as $key => $file) $discovery[$key] = (new Parser($file->tokens,availability:$session->type_availability))->parse();
 			Program_Preparation::prepare($session->entry_key(),$discovery,$target);
