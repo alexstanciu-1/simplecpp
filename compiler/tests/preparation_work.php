@@ -64,7 +64,7 @@ try {
 		$session->dependency_watches->changed($session->scope->entry('func:value'));
 		$session->dependency_watches->dispatch();
 		$caller->invalidate_dependencies();
-		verify(($work->pending_count() === 1) && ($work->pending()[$main_key] ?? null)?->offsetExists($caller), 'Invalidation failed to deduplicate');
+		verify(($work->pending_count() === 1) && in_array($caller, $work->pending()[$main_key] ?? [], true), 'Invalidation failed to deduplicate');
 		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(1, 1), 'Queued consumer selection');
 		$session = $compiler->frontend($app, $session);
 		verify($work->pending_count() === 0, 'No-op queued prepared bodies');
@@ -72,14 +72,14 @@ try {
 		file_put_contents($library, $constant('80') . $fn('value', 'return 9;'));
 		$session = $compiler->frontend($app, $session);
 		verify($work->pending_count() === 2, 'Constant change missed consumer/new body');
-		verify(!($work->pending()[$library_key] ?? null)?->offsetExists($callee), 'Retired body remained pending');
+		verify(!in_array($callee, $work->pending()[$library_key] ?? [], true), 'Retired body remained pending');
 		$callee->invalidate_dependencies();
 		verify($work->pending_count() === 2, 'Detached body rejoined queue');
 		verify(Incremental_Preparation::prepare($session, $target) == new \scpp\compiler\preparation_counts(2, 0), 'Constant change preparation');
 		verify($caller->statements[1]->values[0]->constant() === 80, 'Constant fact not refreshed');
 		file_put_contents($library, $constant('80') . $fn('value', 'return 123;'));
 		$session = $compiler->frontend($app, $session);
-		verify(($work->pending_count() === 1) && !($work->pending()[$main_key] ?? null)?->offsetExists($caller), 'Body-only change queued consumer');
+		verify(($work->pending_count() === 1) && !in_array($caller, $work->pending()[$main_key] ?? [], true), 'Body-only change queued consumer');
 		Incremental_Preparation::prepare($session, $target);
 		// A parse failure must leave the successful generation and its queue intact.
 		$before = $session;
@@ -91,7 +91,7 @@ try {
 		$session = $compiler->frontend($app, $session);
 		$retry = $session->scope->resolve('func:value')->body();
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unknown function');
-		verify(($work->pending_count() === 1) && ($work->pending()[$library_key] ?? null)?->offsetExists($retry), 'Failed body lost retry');
+		verify(($work->pending_count() === 1) && in_array($retry, $work->pending()[$library_key] ?? [], true), 'Failed body lost retry');
 		rejects(fn() => Incremental_Preparation::prepare($session, $target), 'Unknown function');
 		$session = $compiler->frontend($app, $session);
 		verify($work->pending_count() === 1, 'No-op dropped failed work');
@@ -118,7 +118,7 @@ try {
 		file_put_contents($unused, $fn('unused', 'return 100;'));
 		$session = $compiler->frontend($app, $session);
 		verify(($work->body_count() === 4) && ($work->pending_count() === 1), 'Unprepared replacement count');
-		verify(!($work->pending()[$unused_key] ?? null)?->offsetExists($abandoned), 'Unprepared replacement retained old body');
+		verify(!in_array($abandoned, $work->pending()[$unused_key] ?? [], true), 'Unprepared replacement retained old body');
 		unlink($unused);
 		$session = $compiler->frontend($app, $session);
 		verify(($work->body_count() === 3) && ($work->pending_count() === 0), 'Unprepared removal retained work');
@@ -134,12 +134,20 @@ try {
 		file_put_contents($grouped, $fn('good', 'return 1;') . $fn('bad', 'return unknown();'));
 		$session = $compiler->frontend($app, $session);
 		$group_key = $session->source_key($session->entry->sources['grouped.' . \scpp\compiler\flavor::from($flavor)->source_extension()]);
+		$good = $session->scope->resolve('func:good')->body();
+		$bad = $session->scope->resolve('func:bad')->body();
+		Function_Preparation::reset_body($caller);
+		$work->enqueue($group_key, $good);
+		$expected = [$group_key => [$good, $bad], $main_key => [$caller]];
 		$snapshot = $work->pending();
-		verify((count($snapshot) === 1) && (count($snapshot[$group_key]) === 2), 'Bodies did not share one source bucket');
+		verify($snapshot === $expected, 'Duplicate enqueue changed body identity or order across sources');
+		$later = $session->scope->resolve('func:value')->body();
+		Function_Preparation::reset_body($later);
+		verify($snapshot === $expected && $work->pending() === $expected + [$library_key => [$later]],
+			'Work enqueued after selection changed the snapshot');
 		rejects(fn() => Incremental_Preparation::prepare($session, new entry_target(15)), 'Unknown function');
-		verify((count($work->pending()) === 1) && ($work->pending_count() === 1), 'Partial completion lost failed body');
-		verify(count($snapshot[$group_key]) === 2, 'Completion mutated snapshot bucket');
-		verify($session->scope->resolve('func:good')->body()->is_prepared(), 'Successful peer was not prepared');
+		verify($work->pending() === [$group_key => [$bad]], 'Partial completion lost failed work or kept completed bodies');
+		verify($snapshot === $expected && $good->is_prepared(), 'Completing live work changed the selected snapshot');
 		// Moving a failed source retires its old bucket; unchanged unit-record replacement keeps other keys stable.
 		$moved = $app . '/moved.' . \scpp\compiler\flavor::from($flavor)->source_extension();
 		rename($grouped, $moved);

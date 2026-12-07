@@ -257,14 +257,16 @@ final class preparation_work
 	}
 
 	/**
-	 * Clone each bucket so completion cannot alter snapshot iteration.
-	 * @return \SplObjectStorage<ast_function_body,null>[]
+	 * Retain the selected bodies in source and enqueue order for the duration of this pass.
+	 * @return array<string,list<ast_function_body>>
 	 */
-	public function pending(): array /** array<string,SplObjectStorage<ast_function_body,null>> */
+	public function pending(): array /** array<string,list<ast_function_body>> */
 	{
 		$snapshot = [];
 		foreach ($this->bodies as $source_key => $bucket) {
-			$snapshot[$source_key] = clone $bucket;
+			$bodies = [];
+			foreach ($bucket as $body) $bodies[] = $body;
+			$snapshot[$source_key] = $bodies;
 		}
 		return $snapshot;
 	}
