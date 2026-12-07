@@ -1,0 +1,70 @@
+// Bounded preparation state for the inline worker's temporary iteration binding.
+final class Input_Type {
+    public string $name;
+    public bool $scalar;
+    public function __construct(string $name, bool $scalar) {
+        $this->name = $name;
+        $this->scalar = $scalar;
+    }
+}
+final class Index_Frame {
+    public string $name;
+    public Input_Type $type;
+    public ?Index_Frame $parent;
+    public function __construct(string $name, Input_Type $type, ?Index_Frame $parent) {
+        $this->name = $name;
+        $this->type = $type;
+        $this->parent = $parent;
+    }
+}
+final class Worker_Scope {
+    public ?Index_Frame $index;
+    public hash<Input_Type,string> $guards;
+    public hash<Input_Type,string> $latest_writes;
+    public bool $unknown_initializers = false;
+
+    public function forget_values(): void {
+        $this->guards = [];
+        $this->latest_writes = [];
+        $this->unknown_initializers = true;
+    }
+}
+
+// Expression preparation and segment admission belong to the caller's existing type engine.
+interface Worker_Operand {
+    public function prepare(Worker_Scope $scope): Input_Type;
+    public function is_value(): bool;
+}
+
+function bind_worker_inputs(Worker_Scope $scope, const vector<Worker_Operand> &$operands,
+    bool $suspending, vector<Input_Type> &$inputs): void {
+    foreach ($operands as $operand) {
+        $type = $operand->prepare($scope);
+        if ($operand->is_value()) {
+            if ($suspending) { throw Exception::make("Await a scalar before binding it to an inline job"); }
+            if (!$type->scalar) { throw Exception::make("Inline job value binding requires a numeric or boolean scalar"); }
+        }
+        $inputs[] = $type;
+    }
+}
+
+// The caller has validated the each bound and passes only the remaining operands in source order.
+function worker_signature(Worker_Scope $scope, string $index, Input_Type $integer,
+    const vector<Worker_Operand> &$operands, bool $suspending): vector<Input_Type> {
+    $inputs vector<Input_Type> = [];
+    if ($index === "") {
+        bind_worker_inputs($scope, $operands, $suspending, $inputs);
+    } else {
+        $previous = $scope->index;
+        $scope->index = new Index_Frame($index, $integer, $previous);
+        $scope->forget_values();
+        try {
+            $inputs[] = $integer;
+            bind_worker_inputs($scope, $operands, $suspending, $inputs);
+        } finally {
+            $scope->index = $previous;
+            $scope->forget_values();
+        }
+    }
+    return $inputs;
+}

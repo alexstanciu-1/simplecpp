@@ -1,7 +1,7 @@
 # Assemble the bounded frontend from its canonical sources. Only the adapter is native C++.
 set(app ${CMAKE_CURRENT_BINARY_DIR}/app)
 set(examples ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-foreach(source IN ITEMS translated_path/frontend translated_path/function_ast retained_frontend/session
+foreach(source IN ITEMS translated_path/frontend translated_path/function_ast translated_path/ordered_paths retained_frontend/session
     retained_frontend/frontend_requests tokenizer/utf8 native_driver/build_inputs)
   get_filename_component(name ${source} NAME)
   configure_file(${examples}/${source}.phs ${app}/${name}.phs COPYONLY)

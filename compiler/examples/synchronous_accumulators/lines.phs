@@ -1,0 +1,18 @@
+// Cpp_Partitions::split uses NUL-L-digits-NUL, preserving the original digit spelling.
+function partition_line_slots(string $body, string $table, vector<string> &$lines): string {
+    $out = "";
+    $pending = 0;
+    $size = strlen($body);
+    for ($i = 0; $i + 2 < $size; ++$i) {
+        if ((int)$body[$i] !== 0 || (int)$body[$i + 1] !== 76) continue;
+        $digits = $i + 2;
+        $end = $digits;
+        while ($end < $size && (int)$body[$end] >= 48 && (int)$body[$end] <= 57) { ++$end; }
+        if ($end === $digits || $end === $size || (int)$body[$end] !== 0) continue;
+        $out .= substr($body, $pending, $i - $pending) . $table . "[" . (string)count($lines) . "]";
+        $lines[] = substr($body, $digits, $end - $digits);
+        $pending = $end + 1;
+        $i = $end;
+    }
+    return $out . substr($body, $pending, $size - $pending);
+}

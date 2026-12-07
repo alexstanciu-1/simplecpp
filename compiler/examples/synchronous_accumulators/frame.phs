@@ -1,0 +1,63 @@
+// Inputs are the type spellings and storage IDs selected by semantic preparation.
+final class Generator_Frame {
+    public hash<bool,string> $headers;
+    public vector<string> $types;
+    public vector<string> $flags;
+    public vector<string> $slots;
+    public vector<string> $moves;
+    private vector<string> $destructors;
+
+    public function use_type(string $identity, const vector<string> &$headers, bool $application): void {
+        foreach ($headers as $header) { $this->headers[$header] = true; }
+        if ($application) { $this->types[] = $identity; }
+    }
+
+    public function local(string $id, string $cpp): void {
+        $slot = "local_" . $id;
+        $this->binding($id, $slot, "using " . $slot . "_type = " . $cpp . ";");
+    }
+
+    public function iteration(int $start, string $fields): void {
+        $slot = "iteration_" . (string)$start;
+        $this->binding($slot, $slot, "struct " . $slot . "_type { " . $fields . " };");
+    }
+
+    private function binding(string $id, string $slot, string $declaration): void {
+        $type = $slot . "_type";
+        $storage = $slot . "_slot";
+        $live = "live_" . $id;
+        $this->flags[] = "bool " . $live . " = false;";
+        $this->slots[] = $declaration . " struct " . $storage . " { union { " . $type . " value; }; "
+            . $storage . "() {} ~" . $storage . "() {} }; " . $storage . " " . $slot . ";";
+        $this->moves[] = "if (other." . $live . ") { new (&" . $slot . ".value) " . $type
+            . "(static_cast<" . $type . "&&>(other." . $slot . ".value)); " . $live . " = true; }";
+        $this->destructors[] = "if (" . $live . ") { " . $live . " = false; " . $slot . ".value.~" . $type . "(); }";
+    }
+
+    // Parameter spellings and the yield signature are prepared outside the binding walk.
+    public function layout(string $name, string $arguments, string $parameters, string $values, string $outputs): string {
+        $move = "";
+        if (count($this->moves) > 0) {
+            $move = "try { " . implode("\n", $this->moves) . " } catch (...) { close(); throw; }";
+        }
+        return "struct " . $name . " {\n    struct arguments { " . $arguments . " };\n"
+            . "    unsigned int state = 0;\n    union { arguments storage; };\n    "
+            . implode("\n", $this->flags) . "\n    " . implode("\n", $this->slots) . "\n"
+            . "    explicit " . $name . "(" . $parameters . ") : storage{ " . $values . " } {}\n"
+            . "    " . $name . "(const " . $name . "&) = delete;\n    " . $name . "& operator=(const " . $name . "&) = delete;\n"
+            . "    " . $name . "(" . $name . "&& other) : state(other.state) {\n        if (state != ~0u) {\n"
+            . "            new (&storage) arguments(static_cast<arguments&&>(other.storage));\n            " . $move
+            . "\n            other.close();\n        }\n    }\n    ~" . $name . "() { close(); }\n"
+            . "    void close() noexcept {\n        if (state != ~0u) { state = ~0u; " . $this->cleanup()
+            . " storage.~arguments(); }\n    }\n    bool next(" . $outputs . ");\n};\n";
+    }
+
+    public function cleanup(): string {
+        $text = "";
+        for ($i = count($this->destructors); $i > 0; --$i) {
+            if ($text !== "") { $text .= "\n"; }
+            $text .= $this->destructors[$i - 1];
+        }
+        return $text;
+    }
+}

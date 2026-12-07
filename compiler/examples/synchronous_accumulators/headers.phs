@@ -1,0 +1,52 @@
+// The publication layer supplies the same resolved declarations and artifact paths as Cpp_Headers.
+final class Signature_Headers {
+    public hash<string,string> $owners;
+    public hash<bool,string> $records;
+    public hash<bool,string> $includes;
+    public hash<bool,string> $unit_headers;
+
+    public function forward(string $name, string $declaration): void {
+        $this->owners[$name] = $declaration;
+    }
+    public function record(string $header): void {
+        $this->records[$header] = true;
+    }
+    public function collection(string $name, string $declaration, bool $generator, string $header): void {
+        if ($generator) { $this->record($header); }
+        else { $this->forward($name, $declaration); }
+    }
+    public function handle(string $name, string $declaration, string $result, bool $generator,
+        string $record, string $owner, string $methods): void {
+        $this->forward($name, $declaration);
+        if ($result !== "") { $this->forward($result, "struct " . $result . ";"); }
+        if ($generator) {
+            $this->record($record);
+            $this->includes["scpp/owner_access.hpp"] = true;
+            $this->record($owner);
+            $this->forward($name, $methods);
+        }
+    }
+    public function include_block(string $shared_owner_header): string {
+        $text = header_includes($this->includes, true);
+        if (count($this->owners) > 0) { $text .= "#include \"" . $shared_owner_header . "\"\n"; }
+        return $text . header_includes($this->records, false);
+    }
+    // Called on collection visits in the separate source-unit dependency walk.
+    public function unit_collection(string $header): void {
+        $this->unit_headers[$header] = true;
+    }
+}
+
+// Publication sorts dependency keys after the walk, independent of discovery order.
+function header_includes(const hash<bool,string> &$set, bool $system): string {
+    $paths vector<string> = [];
+    foreach ($set as $path => $present) { $paths[] = $path; }
+    $scratch = $paths;
+    order_paths($paths, $scratch, 0, count($paths));
+    $text = "";
+    foreach ($paths as $path) {
+        if ($system) { $text .= "#include <" . $path . ">\n"; }
+        else { $text .= "#include \"" . $path . "\"\n"; }
+    }
+    return $text;
+}

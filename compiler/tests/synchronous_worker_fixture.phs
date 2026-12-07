@@ -1,0 +1,65 @@
+// A fixture operand observes the temporary iteration scope while being prepared.
+final class Test_Operand implements Worker_Operand {
+    private Input_Type $type;
+    private bool $value;
+    public function __construct(Input_Type $type, bool $value) {
+        $this->type = $type;
+        $this->value = $value;
+    }
+    public override function prepare(Worker_Scope $scope): Input_Type {
+        $frame = $scope->index;
+        if ($frame === null || $frame->name !== "part") { throw Exception::make("Missing worker index"); }
+        if (hash_contains($scope->guards, "before") || hash_contains($scope->latest_writes, "before")) {
+            throw Exception::make("Stale facts visible while binding worker");
+        }
+        $scope->guards["operand"] = $this->type;
+        $scope->latest_writes["operand"] = $this->type;
+        return $this->type;
+    }
+    public override function is_value(): bool { return $this->value; }
+}
+
+function worker_revisions(): void {
+    $integer = new Input_Type("int", true);
+    $segment = new Input_Type("segment<int>", false);
+    $scope = new Worker_Scope();
+    $outer = new Index_Frame("outer", $integer, null);
+    $scope->index = $outer;
+    $valid vector<Worker_Operand> = [];
+    $valid[] = new Test_Operand($segment, false);
+    $valid[] = new Test_Operand($integer, true);
+    $invalid = $valid;
+    $invalid[] = new Test_Operand($segment, true);
+    $scope->guards["before"] = $integer;
+    $scope->latest_writes["before"] = $integer;
+    $failed = false;
+    try {
+        worker_signature($scope, "part", $integer, $invalid, false);
+    } catch (Exception $error) {
+        if ($error->get_message() !== "Inline job value binding requires a numeric or boolean scalar") {
+            throw $error;
+        }
+        $failed = true;
+    }
+    if (!$failed || $scope->index !== $outer || count($scope->guards) !== 0 ||
+        count($scope->latest_writes) !== 0 || !$scope->unknown_initializers) {
+        throw Exception::make("Failed binding leaked scope or facts");
+    }
+    $signature = worker_signature($scope, "part", $integer, $valid, false);
+    $fresh = new Worker_Scope();
+    $clean = worker_signature($fresh, "part", $integer, $valid, false);
+    if ($scope->index !== $outer || count($scope->guards) !== 0 || count($signature) !== 3 ||
+        $signature[0] !== $integer || $signature[1] !== $segment || $signature[2] !== $integer) {
+        throw Exception::make("Recovered signature or scope changed");
+    }
+    foreach ($signature as $slot => $type) {
+        if ($type !== $clean[$slot]) { throw Exception::make("Recovery differs from fresh binding"); }
+    }
+    $plain = new Worker_Scope();
+    $plain->index = new Index_Frame("part", $integer, null);
+    $plain_signature = worker_signature($plain, "", $integer, $valid, false);
+    if (count($plain_signature) !== 2 || $plain_signature[0] !== $segment || $plain_signature[1] !== $integer
+        || !hash_contains($plain->guards, "operand") || $plain->unknown_initializers) {
+        throw Exception::make("Unindexed binding changed surrounding scope");
+    }
+}

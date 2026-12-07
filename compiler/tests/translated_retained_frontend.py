@@ -44,7 +44,7 @@ def frontend_project(work, *, socket_service=False):
     modules = ['filesystem'] if socket_service else ['filesystem', 'io']
     (tool/'module.json').write_text(json.dumps({'general_api': True, 'dependencies': {
         'runtime': {'modules': modules}}}))
-    frontend = ['frontend', 'function_ast']
+    frontend = ['frontend', 'function_ast', 'ordered_paths']
     session = ['session', 'frontend_requests']
     if socket_service:
         shutil.copyfile(examples/'retained_frontend/socket/main.phs', tool/'main.phs')
