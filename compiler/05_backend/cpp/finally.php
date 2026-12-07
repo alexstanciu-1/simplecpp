@@ -12,7 +12,7 @@ final class Cpp_Finally_Exit
 	private readonly ?string $type;
 	private readonly string $outcome;
 	/** Nonlocal destinations crossing this protected region, collected during private lowering. @var ast_loop_transfer[] */
-	public array $routes = [];
+	public array $routes /** array<string,ast_loop_transfer> */ = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(ast_try_statement $region, ?string $type, private readonly bool $coroutine)
@@ -24,7 +24,7 @@ final class Cpp_Finally_Exit
 	}
 
 	/** METHODS */
-	public function transfer_target(int $exit): ast_repeating_statement|ast_switch_statement|null
+	public function transfer_target(int $exit): ?ast_transfer_destination
 	{
 		return $exit === statement_completion::breaks ? $this->region->break_target : $this->region->continue_target;
 	}

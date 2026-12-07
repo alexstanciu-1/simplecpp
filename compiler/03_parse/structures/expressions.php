@@ -103,7 +103,7 @@ final class ast_comparison_chain extends ast_expression
 	public bool $suspends = false;
 
 	/** @param list<ast_binary_expression> $links */
-	public function __construct(int $start, int $end, public readonly array $links)
+	public function __construct(int $start, int $end, public readonly array $links /** list<ast_binary_expression> */)
 	{
 		parent::__construct($start, $end);
 		foreach ($links as $link) $link->attach($this);
@@ -296,7 +296,7 @@ final class ast_cast_expression extends ast_expression
 
 	/** PREP FACTS */
 	/** Prepared fact: selected target for an implicit PHP text consumer. */
-	public runtime_function|ast_function_declaration|null $text_formatter = null;
+	public ?callable_signature $text_formatter = null;
 	/** Prepared fact: generated conversion decision; null before preparation or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
 

@@ -421,13 +421,14 @@ function compilerModuleFunctionCases(?array $runtime, array $runtimeTypes): arra
             } else $runtimeCases[] = "\t\t\t'$key' => \$bindings[\$key] ??= $call,";
         }
         foreach ($overloads as $key => $group) {
-            $rows = $group['fixed'] ?? [];
+            $rows = [];
             $context = $group['context'];
             foreach ($group['variants'] as $arity => $variants) {
                 requireThat($context === null || isset($variants[$context]), "List context has no matching overload for $key");
                 $rows[] = "$arity => [" . implode(', ', $variants) . ']';
             }
             $selection = $context === null ? '' : ", list_context: type_{$runtimeTypes[$context]}::instance(), project_selector: true";
+            if (isset($group['fixed'])) $selection .= ', fixed: [' . implode(', ', $group['fixed']) . ']';
             $class = 'runtime_overloads';
             if (isset($group['rule_inputs'])) {
                 $class = 'rewrite_rule_overloads';

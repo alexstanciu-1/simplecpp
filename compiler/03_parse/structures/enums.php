@@ -18,11 +18,13 @@ final class ast_type_marker extends ast_expression
 /** One owned named case; its literal AST owns the checked backing value, e.g. case Number = 300. */
 final class ast_enum_case extends ast_node implements ast_declaration_interface, name_binding
 {
+	use direct_name_target;
+
 	use ast_declaration;
 
-	public readonly ast_integer_expression|ast_string_expression $initializer;
+	public readonly ast_key_literal $initializer;
 
-	public function __construct(string $name, ast_integer_expression|ast_string_expression $initializer, int $start /** uint32 */, int $end /** uint32 */)
+	public function __construct(string $name, ast_key_literal $initializer, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 		$this->short_name = $name;

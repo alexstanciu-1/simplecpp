@@ -12,7 +12,7 @@ namespace scpp\compiler;
  * ```
  * The node retains the token spelling 0008; preparation later checks and normalizes it to 8.
  */
-class ast_integer_expression extends ast_expression
+class ast_integer_expression extends ast_key_literal
 {
 	public function settle_integer(int $value /** int64 */): void
 	{
@@ -88,7 +88,7 @@ final class ast_keyword_expression extends ast_expression
  * ```
  * The expression stores value as its name; source tokens retain the leading dollar.
  */
-class ast_name_expression extends ast_expression
+class ast_name_expression extends ast_storage_root implements ast_take_output
 {
 	/** PROPERTIES */
 	public readonly string $name;
@@ -102,7 +102,7 @@ class ast_name_expression extends ast_expression
 	 * Prepared fact: local AST identity, stable source symbol or runtime constant; null until prepared.
 	 * Native non-owning; locals belong to body syntax, parameters to signatures, stable entries to the compilation scope.
 	 */
-	protected ast_local_binding|ast_object_access_expression|symbol_entry|runtime_integer_constant|php_source_path|ast_enum_case|null $binding = null;
+	protected ?prepared_name_target $binding = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -119,9 +119,9 @@ class ast_name_expression extends ast_expression
 
 	/** METHODS */
 	/** Snapshot the latest write or initializer; unknown suppresses stale facts after borrowing or through aliases. */
-	public function settle_local(ast_local_binding $local, ?ast_assignment_statement $write = null, bool $unknown = false, ?type_definition $view = null): void
+	public function settle_local(ast_local_binding $local, ?local_scalar_fact $write = null, bool $unknown = false, ?type_definition $view = null): void
 	{
-		if (($write !== null) && ($write->local_def() !== $local)) {
+		if ($write !== null && $write !== $local && (!($write instanceof ast_assignment_statement) || $write->local_def() !== $local)) {
 			throw new \LogicException('Read and latest write must refer to the same local');
 		}
 		$current = $write ?? $local;
@@ -189,15 +189,7 @@ class ast_name_expression extends ast_expression
 	/** Resolve a published declaration through its live identity; direct local links stay within the owning body. */
 	public function declaration(): name_binding
 	{
-		if ($this->binding instanceof ast_object_access_expression) return $this->binding->operand->declaration();
-		if ($this->binding instanceof ast_local_binding || $this->binding instanceof runtime_integer_constant || $this->binding instanceof php_source_path || $this->binding instanceof ast_enum_case) {
-			return $this->binding;
-		}
-		$declaration = $this->binding?->declaration();
-		if (!($declaration instanceof ast_literal_declaration)) {
-			throw new \LogicException('Name reference is not settled or was removed');
-		}
-		return $declaration;
+		return $this->binding?->bound_name() ?? throw new \LogicException('Name reference is not settled or was removed');
 	}
 
 	public function refers_to(ast_local_binding $local): bool
@@ -259,6 +251,9 @@ final class ast_ancestor_name extends ast_name_expression
  */
 class ast_local_declaration extends ast_statement implements ast_local_binding
 {
+	use direct_name_target;
+	use indirect_call_target;
+
 	use ast_declaration;
 
 	/** PROPERTIES */
@@ -471,7 +466,7 @@ final class ast_unset_statement extends ast_reset_statement
  * ```
  * PHP first writes become declarations during parsing; this node represents a write to an existing local.
  */
-class ast_assignment_statement extends ast_storage_write
+class ast_assignment_statement extends ast_storage_write implements local_scalar_fact
 {
 	/** PROPERTIES */
 	/** Native owning; assignment expression child. */
@@ -628,9 +623,9 @@ class ast_assignment_statement extends ast_storage_write
 /** Property compound, e.g. $p->x += 1; the target retains the selected field or static property. */
 final class ast_property_compound extends ast_assignment_statement
 {
-	public readonly ast_name_expression|ast_field_expression $target;
+	public readonly ast_storage_root $target;
 
-	public function __construct(ast_name_expression|ast_field_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
+	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
 	{
 		parent::__construct($target->start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $value, assignment_intent::existing_binding, $operator);
 		$this->target = $target;
@@ -678,9 +673,9 @@ class ast_update_statement extends ast_storage_write
 /** A discarded numeric update with a writable property target, e.g. ++$p->x. */
 final class ast_property_update extends ast_update_statement
 {
-	public readonly ast_field_expression|ast_name_expression $target;
+	public readonly ast_storage_root $target;
 
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_field_expression|ast_name_expression $target,
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_storage_root $target,
 		update_operator $operator, bool $postfix)
 	{
 		parent::__construct($start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $operator, $postfix);

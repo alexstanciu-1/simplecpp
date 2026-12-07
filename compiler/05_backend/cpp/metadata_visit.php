@@ -9,7 +9,7 @@ final class Metadata_Visit
 	/** Filter bound attributes during compilation and reuse the reflected payloads.
 	 * @param string[] $definitions
 	 */
-	private static function matches(ast_node $owner, string $reflection, string $symbol, ?string $group, string $id, array &$definitions): string
+	private static function matches(ast_node $owner, string $reflection, string $symbol, ?string $group, string $id, array &$definitions /** list<string> */): string
 	{
 		$source = $reflection . '::' . ($symbol === 'model' ? 'attributes' : $symbol . '.attributes');
 		if ($group === null) return $source;
@@ -27,7 +27,7 @@ final class Metadata_Visit
 	/** Relationships point into the same module inventory, including backward and weak edges.
 	 * @param array<string,int> $indices
 	 */
-	private static function target(type_definition $type, array $indices): string
+	private static function target(type_definition $type, array $indices /** array<string,int> */): string
 	{
 		if ($type instanceof native_sequence_type) $type = $type->write_type();
 		if ($type instanceof record_handle_definition) $type = $type->payload;
@@ -37,7 +37,7 @@ final class Metadata_Visit
 	/** Emit one schema per module and one prefiltered view for the requested group.
 	 * @param array<string,record_type_definition> $models
 	 */
-	public static function emit(array $models, string $prefix, string $module, ?string $group, ?record_type_definition $entry): string
+	public static function emit(array $models /** array<string,record_type_definition> */, string $prefix, string $module, ?string $group, ?record_type_definition $entry): string
 	{
 		foreach ([$module,$group] as $name) {
 			if ($name !== null && !preg_match('/^[A-Za-z_][A-Za-z_0-9]*$/D', $name)) throw new \RuntimeException('Expected metadata module or group identifier');
@@ -85,7 +85,7 @@ final class Metadata_Visit
 	}
 
 	/** Zero-sized tables use the same span conversion as populated tables. @param string[] $entries */
-	private static function table(string $type, string $name, array $entries): string
+	private static function table(string $type, string $name, array $entries /** list<string> */): string
 	{
 		return 'inline constexpr std::array<' . $type . ',' . count($entries) . "> $name{{" . implode(',', $entries) . '}};';
 	}

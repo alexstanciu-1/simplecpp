@@ -59,7 +59,7 @@ final class Model_Reflection
 	/** Emit typed immutable views of the registration fields; lookup is paid only by the caller that binds an attribute.
 	 * @param string[] $members
 	 */
-	private static function attributes(ast_node $owner, string $prefix, string $symbol, array &$members, string &$definitions): string
+	private static function attributes(ast_node $owner, string $prefix, string $symbol, array &$members /** list<string> */, string &$definitions): string
 	{
 		$bindings = $owner->root()->reflection_attributes[spl_object_id($owner)]->bindings ?? [];
 		$entries = [];
@@ -70,10 +70,17 @@ final class Model_Reflection
 			$guard = 'SCPP_ATTRIBUTE_' . hash('sha256', $type);
 			$fields = $initializers = [];
 			foreach ($binding->values as $key => $value) {
-				$native = is_string($value) ? 'std::string_view' : (is_bool($value) ? 'bool' : 'std::int64_t');
+				$native = match ($value->kind) {
+					value_kind::string => 'std::string_view',
+					value_kind::boolean => 'bool',
+					value_kind::integer => 'std::int64_t',
+				};
 				$fields[] = "$native " . Cpp_Identifier::source($key) . ';';
-				$initializers[] = is_string($value) ? 'std::string_view{' . Cpp_String_Literals::bytes($value) . ',' . strlen($value) . '}'
-					: (is_bool($value) ? ($value ? 'true' : 'false') : ($value === PHP_INT_MIN ? 'INT64_MIN' : (string)$value));
+				$initializers[] = match ($value->kind) {
+					value_kind::string => 'std::string_view{' . Cpp_String_Literals::bytes($value->text) . ',' . strlen($value->text) . '}',
+					value_kind::boolean => $value->boolean ? 'true' : 'false',
+					value_kind::integer => $value->integer === PHP_INT_MIN ? 'INT64_MIN' : (string)$value->integer,
+				};
 			}
 			$definitions .= "#ifndef $guard\n#define $guard\n$forward\nnamespace App::selected { template<> struct $type { "
 				. implode(' ', $fields) . " }; }\n#endif\n";

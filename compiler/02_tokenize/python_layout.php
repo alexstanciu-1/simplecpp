@@ -21,7 +21,7 @@ final class Python_Layout
 
 	/** METHODS */
 	/** @param token[] $tokens */
-	public function trivia(array &$tokens, string $word, int $offset): void
+	public function trivia(array &$tokens /** list<token> */, string $word, int $offset): void
 	{
 		if ($word === "\r") throw new diagnostic($this->source, $offset, 'Expected LF after carriage return');
 		if ($word !== "\n" && $word !== "\r\n") return;
@@ -33,7 +33,7 @@ final class Python_Layout
 	}
 
 	/** @param token[] $tokens */
-	public function before_token(array &$tokens, token_kind $kind, string $word, int $offset): void
+	public function before_token(array &$tokens /** list<token> */, token_kind $kind, string $word, int $offset): void
 	{
 		if (strpbrk($word, "\r\n") !== false) {
 			throw new diagnostic($this->source, $offset, 'Multiline Python strings are deferred');
@@ -56,7 +56,7 @@ final class Python_Layout
 	}
 
 	/** @param token[] $tokens */
-	private function indentation(array &$tokens, int $offset): void
+	private function indentation(array &$tokens /** list<token> */, int $offset): void
 	{
 		$width = $offset - $this->line_start;
 		$tab = strpos(substr($this->source->content, $this->line_start, $width), "\t");
@@ -74,7 +74,7 @@ final class Python_Layout
 	}
 
 	/** @param token[] $tokens */
-	public function finish(array &$tokens, int $offset): void
+	public function finish(array &$tokens /** list<token> */, int $offset): void
 	{
 		if ($this->closers !== []) throw new diagnostic($this->source, $offset, 'Unclosed Python delimiter');
 		if ($this->pending) $tokens[] = new token($offset, 0, token_kind::newline);

@@ -150,6 +150,13 @@ abstract class ast_node
 	}
 }
 
+/** Prepared dispatch visits a clause's labels in source order. Default clauses have none. */
+interface ast_dispatch_clause
+{
+	/** @return list<ast_expression> */
+	public function case_labels(): array;
+}
+
 /** Declaration families that can share a duplicate chain for the same symbol key. */
 enum declaration_duplicate_category: int /** uint8 */ {
 	case local_binding = 1;
@@ -190,18 +197,73 @@ interface ast_file_declaration extends ast_declaration_interface, ast_declaratio
 {
 }
 
+/** Lexically owned function, constant or static property declared inside a record. */
+interface ast_record_member extends ast_file_declaration
+{
+	public function attach(ast_node $parent): void;
+}
+
+/** One source fragment in the ordered parts of an interpolated string. */
+interface ast_interpolation_part
+{
+	public function attach(ast_node $parent): void;
+	public function reset_preparation(): void;
+}
+
+/** An authored or parser-produced output slot in a take expression. */
+interface ast_take_output
+{
+	public function attach(ast_node $parent): void;
+	public function reset_preparation(): void;
+}
+
+/** A lexical block or traversal owning resources in a suspended generator. */
+interface ast_resume_scope
+{
+	public function lexical_root(): ast_file_node;
+}
+
+/** Resolve a prepared name without pinning a declaration replaced by a later edit. */
+interface prepared_name_target
+{
+	public function bound_name(): ?name_binding;
+}
+
+/** Locals, cases and runtime constants are already their own resolved identity. */
+trait direct_name_target
+{
+	public function bound_name(): name_binding
+	{
+		return $this;
+	}
+}
+
 /** Identity of a prepared value name, including runtime constants such as STR_PAD_LEFT. */
-interface name_binding
+interface name_binding extends prepared_name_target
 {
 	public function symbol_key(): string;
 }
 
-/** Shared mutable body storage contract for local declarations and by-value parameters. */
-interface ast_local_binding extends ast_declaration_interface, ast_declaration_site, name_binding {
-	public function storage_id(): int /** uint32 */;
-	public function type_def(): type_definition;
+/** Prepared local initializer or assignment fact; known null is distinct from an unknown value. */
+interface local_scalar_fact
+{
 	public function constant(): int|float|bool|null /** int64|float64|bool|null */;
 	public function constant_known(): bool;
+}
+
+/** Local callable values and explicit wait producers carry identity for indirect invocation. */
+trait indirect_call_target
+{
+	public function direct_signature(): ?callable_signature
+	{
+		return null;
+	}
+}
+
+/** Shared mutable body storage contract for local declarations and by-value parameters. */
+interface ast_local_binding extends prepared_call_target, local_scalar_fact, ast_declaration_interface, ast_declaration_site, name_binding {
+	public function storage_id(): int /** uint32 */;
+	public function type_def(): type_definition;
 }
 
 /**
@@ -261,6 +323,15 @@ trait ast_declaration
 	}
 }
 
+/** The closure owns one body node, either a value expression or an authored block. */
+interface ast_closure_body
+{
+	public int $end /** uint32 */ {
+		get;
+	}
+	public function attach(ast_node $parent): void;
+}
+
 /**
  * Base for value-producing source syntax; parsing preserves intent while preparation resolves its meaning.
  *
@@ -270,7 +341,7 @@ trait ast_declaration
  * ```
  * Only 8 is the expression; the enclosing return is a statement.
  */
-abstract class ast_expression extends ast_node
+abstract class ast_expression extends ast_node implements ast_closure_body
 {
 	/** Prepared fact: checked projection selected for this occurrence as an arrow receiver. */
 	public ?carrier_type_definition $member_borrow = null;
@@ -363,6 +434,63 @@ enum import_kind: int /** uint8 */ {
 	case symbol = 1;
 	case function_only = 2;
 	case constant_only = 3;
+}
+
+/** Both forms of an authored record body own the fields attached by record parsing. */
+abstract class ast_field_owner extends ast_node
+{
+	/** @var ast_instance_field[] */
+	public readonly array $fields /** array<string,ast_instance_field> */;
+}
+
+/** Await and nullsafe expressions admitted by the dedicated discard statement. */
+abstract class ast_discardable_expression extends ast_expression {
+}
+
+/** An authored name, field or subscript in the receiver of an indexed write. */
+abstract class ast_index_path extends ast_expression {
+}
+
+/** A local or a field anchoring a checked path across evaluation of its keys and RHS. */
+abstract class ast_storage_root extends ast_index_path {
+}
+
+/** Integer or string literal supplying an enum backing value or a destructuring key. */
+abstract class ast_key_literal extends ast_expression {
+}
+
+/** A function or construction site owns its written arguments in evaluation order. */
+abstract class ast_invocation_expression extends ast_expression
+{
+	/** @var ast_expression[] */
+	public readonly array $arguments /** list<ast_expression> */;
+}
+
+/** Source position identifies the lexical destination of a prepared break or continue. */
+interface ast_transfer_destination
+{
+	public int $start /** uint32 */ {
+		get;
+	}
+}
+
+/** Checked indices and members retain their receiver in a continuous access chain. */
+interface ast_chain_site
+{
+	public ?ast_expression $receiver {
+		get;
+	}
+}
+
+/** The first guarded step is always a field access or member invocation. */
+interface ast_member_site extends ast_chain_site
+{
+}
+
+/** The authored occurrence owns either a written field name or a key expression. */
+interface boxed_key_site
+{
+	public function index_operand(): ?ast_expression;
 }
 
 /**

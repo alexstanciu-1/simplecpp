@@ -12,7 +12,7 @@ namespace scpp\compiler;
  * ```
  * The expression retains quoted source spelling; preparation decodes the newline.
  */
-class ast_string_expression extends ast_expression
+class ast_string_expression extends ast_key_literal
 {
 	/** Prepared fact: decoded bytes; null means unprepared, empty string is valid. */
 	protected ?string $decoded_bytes = null;
@@ -78,7 +78,7 @@ abstract class ast_string_token_slice extends ast_string_expression
 }
 
 /** Literal bytes between insertion markers. */
-final class ast_interpolation_text extends ast_string_token_slice {
+final class ast_interpolation_text extends ast_string_token_slice implements ast_interpolation_part {
 }
 
 /** Quoted key decoded by ordinary single-quoted literal rules. */
@@ -89,7 +89,7 @@ final class ast_interpolation_key extends ast_string_token_slice {
 trait ast_interpolation_conversion
 {
 	/** Prepared fact: selected target for an implicit PHP text consumer. */
-	public runtime_function|ast_function_declaration|null $text_formatter = null;
+	public ?callable_signature $text_formatter = null;
 	/** Prepared fact: scalar-to-string operation, cleared for incremental re-preparation. */
 	private ?int $conversion /** uint16|null */ = null;
 
@@ -124,7 +124,7 @@ trait ast_interpolation_conversion
 }
 
 /** Local or parameter insertion; its name span points inside the quoted token. */
-final class ast_interpolation_name extends ast_name_expression
+final class ast_interpolation_name extends ast_name_expression implements ast_interpolation_part
 {
 	use ast_string_part_range;
 	use ast_interpolation_conversion;
@@ -138,7 +138,7 @@ final class ast_interpolation_name extends ast_name_expression
 }
 
 /** A braced PHP insertion whose value comes from an ordinary indexed read. */
-final class ast_interpolation_index extends ast_index_expression
+final class ast_interpolation_index extends ast_index_expression implements ast_interpolation_part
 {
 	use ast_interpolation_conversion;
 
@@ -154,7 +154,7 @@ final class ast_interpolation_index extends ast_index_expression
 }
 
 /** PHP "{$row->name}" formats one declared field using ordinary member access. */
-final class ast_interpolation_field extends ast_field_expression
+final class ast_interpolation_field extends ast_field_expression implements ast_interpolation_part
 {
 	use ast_interpolation_conversion;
 
@@ -172,11 +172,11 @@ final class ast_interpolation_field extends ast_field_expression
 /** Ordered text and local references that produce one owned string, e.g. "Hello $name". */
 final class ast_interpolated_string extends ast_expression
 {
-	/** @var (ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field)[] */
-	public readonly array $parts /** list<ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field> */;
+	/** @var ast_interpolation_part[] */
+	public readonly array $parts /** list<ast_interpolation_part> */;
 
-	/** @param (ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field)[] $parts */
-	public function __construct(int $token /** uint32 */, array $parts /** list<ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field> */)
+	/** @param ast_interpolation_part[] $parts */
+	public function __construct(int $token /** uint32 */, array $parts /** list<ast_interpolation_part> */)
 	{
 		parent::__construct($token, $token + 1);
 		$this->parts = $parts;

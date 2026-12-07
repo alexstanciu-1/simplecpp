@@ -1,0 +1,369 @@
+baseline_file	line	declaration	category	contract	disposition
+compiler/01_prepare_inputs/changes.php	16	$optimize_functions	list	list<string>	annotated
+compiler/01_prepare_inputs/expression_provider.php	19	$captures	list	list<int>	annotated
+compiler/01_prepare_inputs/expression_provider.php	23	$captures	list	list<int>	annotated
+compiler/01_prepare_inputs/expression_provider.php	36	$providers	map	array<string,expression_provider>	annotated
+compiler/01_prepare_inputs/expression_provider.php	38	$inputs	map	array<string,string>	annotated
+compiler/01_prepare_inputs/expression_provider.php	94	$cache	external boundary	persisted provider site cache; file and block mode have distinct wire layouts	preserved
+compiler/01_prepare_inputs/expression_provider.php	102	return	external boundary	persisted provider site cache; file and block mode have distinct wire layouts	preserved
+compiler/01_prepare_inputs/expression_provider.php	106	return	external boundary	persisted provider site cache; file and block mode have distinct wire layouts	preserved
+compiler/01_prepare_inputs/modules.php	33	$companions	map	array<string,ast_file_node>	annotated
+compiler/01_prepare_inputs/pipe_provider.php	10	$captures	list	list<int>	annotated
+compiler/01_prepare_inputs/pipe_provider.php	26	$pipes	external boundary	open process pipes by descriptor number; host owns and closes each stream	preserved
+compiler/01_prepare_inputs/pipe_provider.php	29	$sources	map	array<string,string>	annotated
+compiler/01_prepare_inputs/pipe_provider.php	31	$pending_sites	map	array<string,provider_pending_generation|null>	annotated
+compiler/01_prepare_inputs/pipe_provider.php	33	$baseline	external boundary	persisted provider site cache; file and block mode have distinct wire layouts	preserved
+compiler/01_prepare_inputs/pipe_provider.php	35	$files	map	array<string,provider_file_cache|provider_block_cache>	annotated
+compiler/01_prepare_inputs/pipe_provider.php	38	$block_lengths	map	array<string,array<string,array<int,bool>>>	annotated
+compiler/01_prepare_inputs/pipe_provider.php	40	$block_ranks	map	array<string,array<string,array<int,int>>>	annotated
+compiler/01_prepare_inputs/pipe_provider.php	60	$requests	list	list<provider_exchange_request>	annotated
+compiler/01_prepare_inputs/pipe_provider.php	60	return	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/pipe_provider.php	128	$fields	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/pipe_provider.php	128	return	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/pipe_provider.php	134	$files	external boundary	persisted provider site cache; file and block mode have distinct wire layouts	preserved
+compiler/01_prepare_inputs/pipe_provider.php	263	$types	list	list<string>	annotated
+compiler/01_prepare_inputs/pipe_provider.php	311	$companions	map	array<string,array<string,string>>	annotated
+compiler/01_prepare_inputs/project_records.php	23	return	external boundary	project input snapshot v5 or nested source/module record	preserved
+compiler/01_prepare_inputs/project_records.php	74	return	external boundary	project input snapshot v5 or nested source/module record	preserved
+compiler/01_prepare_inputs/project_records.php	78	return	external boundary	project input snapshot v5 or nested source/module record	preserved
+compiler/01_prepare_inputs/project_records.php	142	return	external boundary	project input snapshot v5 or nested source/module record	preserved
+compiler/01_prepare_inputs/project_records.php	148	return	external boundary	project input snapshot v5 or nested source/module record	preserved
+compiler/01_prepare_inputs/project_records.php	149	return	external boundary	project input snapshot v5 or nested source/module record	preserved
+compiler/01_prepare_inputs/project_records.php	181	$stat	record	array{mtime:int,size:int}	annotated
+compiler/01_prepare_inputs/provider_records.php	28	return	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/provider_records.php	49	return	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/provider_records.php	77	return	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/provider_records.php	80	return	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/provider_records.php	91	$fields	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/provider_records.php	94	$fields	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/provider_records.php	142	return	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/provider_records.php	172	return	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/provider_records.php	191	return	external boundary	provider protocol v1 request/reply or serialized parameter record	preserved
+compiler/01_prepare_inputs/provider_records.php	212	return	external boundary	provider file/block cache or a nested syntax/site wire record	preserved
+compiler/01_prepare_inputs/provider_records.php	214	return	external boundary	provider file/block cache or a nested syntax/site wire record	preserved
+compiler/01_prepare_inputs/provider_records.php	215	return	external boundary	provider file/block cache or a nested syntax/site wire record	preserved
+compiler/01_prepare_inputs/provider_records.php	234	return	external boundary	provider file/block cache or a nested syntax/site wire record	preserved
+compiler/01_prepare_inputs/provider_records.php	236	return	external boundary	provider file/block cache or a nested syntax/site wire record	preserved
+compiler/01_prepare_inputs/provider_records.php	237	return	external boundary	provider file/block cache or a nested syntax/site wire record	preserved
+compiler/01_prepare_inputs/source_generator.php	36	return	list	list<string>	annotated
+compiler/01_prepare_inputs/source_generator.php	95	return	map	array<string,string>	annotated
+compiler/01_prepare_inputs/source_generator.php	113	$outputs	map	array<string,string>	annotated
+compiler/01_prepare_inputs/source_generator.php	122	$outputs	map	array<string,string>	annotated
+compiler/01_prepare_inputs/source_generator.php	122	return	list	list<string>	annotated
+compiler/02_tokenize/python_layout.php	24	$tokens	list	list<token>	annotated
+compiler/02_tokenize/python_layout.php	36	$tokens	list	list<token>	annotated
+compiler/02_tokenize/python_layout.php	59	$tokens	list	list<token>	annotated
+compiler/02_tokenize/python_layout.php	77	$tokens	list	list<token>	annotated
+compiler/02_tokenize/structures.php	213	$expression_blocks	map	array<int,provider_syntax|true>	annotated
+compiler/02_tokenize/structures.php	217	$expression_blocks	map	array<int,provider_syntax|true>	annotated
+compiler/02_tokenize/tokens.php	349	return	list	list<token_kind>	annotated
+compiler/03_parse/parser.php	88	return	map	array<string,reflection_attribute_use>	annotated
+compiler/03_parse/parser.php	125	$uses	map	array<string,reflection_attribute_use>	annotated
+compiler/03_parse/parser.php	744	$statements	list	list<ast_statement>	annotated
+compiler/03_parse/parser.php	1197	$labels	map	array<int,string>	annotated
+compiler/03_parse/parser.php	2658	$targets	list	list<assignment_target>	annotated
+compiler/03_parse/parser.php	2658	$values	list	list<ast_expression>	annotated
+compiler/03_parse/parser.php	2738	$tokens	list	list<token>	annotated
+compiler/03_parse/parser.php	2738	$blocks	map	array<int,provider_syntax>	annotated
+compiler/03_parse/structures/blocks.php	115	$arms	list	list<ast_switch_arm>	annotated
+compiler/03_parse/structures/blocks.php	284	$slots	list	list<ast_local_binding>	annotated
+compiler/03_parse/structures/blocks.php	287	$outputs	list	list<ast_name_expression|ast_produced_binding>	annotated
+compiler/03_parse/structures/expressions.php	106	$links	list	list<ast_binary_expression>	annotated
+compiler/03_parse/structures/functions.php	137	$parameters	list	list<ast_parameter_declaration>	annotated
+compiler/03_parse/structures/functions.php	512	$inputs	list	list<ast_expression>	annotated
+compiler/03_parse/structures/functions.php	512	$binding_kinds	list	list<string>	annotated
+compiler/03_parse/structures/functions.php	523	$jobs	list	list<ast_expression>	annotated
+compiler/03_parse/structures/functions.php	584	$parameters	list	list<T>	annotated
+compiler/03_parse/structures/functions.php	584	return	list	list<T>	annotated
+compiler/03_parse/structures/functions.php	603	$operands	list	list<T>	annotated
+compiler/03_parse/structures/functions.php	603	return	list	list<T>	annotated
+compiler/03_parse/structures/functions.php	1196	$arguments	list	list<ast_name_expression>	annotated
+compiler/03_parse/structures/selector.php	26	$fields	list	list<selector_occurrence>	annotated
+compiler/03_parse/structures/selector.php	29	$fields	list	list<selector_occurrence>	annotated
+compiler/03_parse/structures/selector.php	47	$fields	list	list<selector_occurrence>	annotated
+compiler/03_parse/structures/source.php	69	$reflection_attributes	map	array<int,declaration_attribute_entry>	annotated
+compiler/03_parse/structures/source.php	242	return	map	array<int,ast_function_declaration>	annotated
+compiler/04_analyze/prepare/called_methods.php	27	$pairs	map	array<string,called_method_instance>	annotated
+compiler/04_analyze/prepare/called_methods.php	29	$edges	map	array<int,array<string,called_method_instance>>	annotated
+compiler/04_analyze/prepare/called_methods.php	31	$roots	map	array<int,string>	annotated
+compiler/04_analyze/prepare/called_methods.php	109	$todo	map	array<string,called_method_instance>	annotated
+compiler/04_analyze/prepare/called_methods.php	109	$external	map	array<string,bool>	annotated
+compiler/04_analyze/prepare/destination.php	24	return	list	list<ast_field_assignment>	annotated
+compiler/04_analyze/prepare/destination.php	81	$names	list	list<string>	annotated
+compiler/04_analyze/prepare/destination.php	81	$previous	map	array<string,array<string,Destination_Plan>>	annotated
+compiler/04_analyze/prepare/destination.php	81	return	map	array<string,array<string,Destination_Plan>>	annotated
+compiler/04_analyze/prepare/prepare.php	37	$take_ready	map	array<int,bool>	annotated
+compiler/04_analyze/prepare/prepare.php	39	$take_status	map	array<int,int>	annotated
+compiler/04_analyze/prepare/prepare.php	41	$take_borrowed	map	array<int,bool>	annotated
+compiler/04_analyze/prepare/prepare.php	45	$position_indexes	list	list<ast_call_expression>	annotated
+compiler/04_analyze/prepare/prepare.php	70	$outward	map	array<int,bool>	annotated
+compiler/04_analyze/prepare/prepare.php	76	$switch_break_states	map	array<int,array<string,int>>	annotated
+compiler/04_analyze/prepare/prepare.php	2512	$rule_types	map	array<class-string,type_definition>	annotated
+compiler/04_analyze/prepare/prepare.php	2753	$seen	map	array<string,bool>	annotated
+compiler/04_analyze/prepare/prepare.php	2753	$path	list	list<string>	annotated
+compiler/04_analyze/prepare/prepare.php	2779	$seen	map	array<int,bool>	annotated
+compiler/04_analyze/prepare/prepare.php	2823	$leaves	map	array<class-string<type_definition>,bool|runtime_function>	annotated
+compiler/04_analyze/prepare/prepare.php	2823	$seen	map	array<string,bool>	annotated
+compiler/04_analyze/prepare/prepare.php	3987	$records	map	array<string,record_type_definition>	annotated
+compiler/04_analyze/prepare/prepare.php	4033	$joined	map	array<string,int>	annotated
+compiler/04_analyze/prepare/prepare.php	4033	$incoming	map	array<string,int>	annotated
+compiler/04_analyze/prepare/prepare.php	4033	return	map	array<string,int>	annotated
+compiler/04_analyze/prepare/reflection.php	126	$models	map	array<string,record_type_definition>	annotated
+compiler/04_analyze/prepare/reflection.php	157	return	map	array<string,ast_instance_field>	annotated
+compiler/04_analyze/prepare/selector.php	36	return	list	list<prepared_selector_node>	annotated
+compiler/04_analyze/prepare/selector.php	71	$nodes	list	list<prepared_selector_node>	annotated
+compiler/04_analyze/prepare/selector.php	92	$nodes	list	list<prepared_selector_node>	annotated
+compiler/04_analyze/prepare/selector.php	92	$active	map	array<string,bool>	annotated
+compiler/04_analyze/prepare/selector.php	119	$nodes	list	list<prepared_selector_node>	annotated
+compiler/04_analyze/prepare/selector.php	119	$ordered	list	list<prepared_selector_node>	annotated
+compiler/05_backend/cpp/artifact_names.php	10	$previous	map	array<string,string>	annotated
+compiler/05_backend/cpp/artifact_names.php	97	$paths	map	array<string,string>	annotated
+compiler/05_backend/cpp/artifact_names.php	99	$match	list	list<string>	annotated
+compiler/05_backend/cpp/bundle.php	13	$manifest	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle.php	19	$manifest	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle.php	131	return	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle.php	137	return	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle.php	178	$previous	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle.php	194	$previous	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle.php	267	$previous (array arm)	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle.php	303	$previous	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle_records.php	59	return	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle_records.php	129	return	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle_records.php	135	return	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle_records.php	175	return	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/bundle_records.php	178	return	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/05_backend/cpp/concrete.php	43	return	list	list<string>	annotated
+compiler/05_backend/cpp/concrete.php	71	$operation_headers	map	array<string,string>	annotated
+compiler/05_backend/cpp/concrete.php	93	$writes	list	list<ast_field_assignment>	annotated
+compiler/05_backend/cpp/concrete.php	93	$inputs	list	list<string>	annotated
+compiler/05_backend/cpp/concrete.php	132	return	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	98	$partition_scopes	map	array<int,string>	annotated
+compiler/05_backend/cpp/emit.php	135	$transfer_labels	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	141	$owner_files	map	array<string,string>	annotated
+compiler/05_backend/cpp/emit.php	147	$async_results	map	array<string,type_definition>	annotated
+compiler/05_backend/cpp/emit.php	160	$used_binding_names	map	array<int,array<string,bool>>	annotated
+compiler/05_backend/cpp/emit.php	203	$global_references	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	204	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	204	$required_headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	217	$required_headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	232	$required_headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	289	$global_references	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	290	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	290	$required_headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	576	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	660	$files	map	array<string,string>	annotated
+compiler/05_backend/cpp/emit.php	1227	$layouts	list	list<cpp_scoped_declaration>	annotated
+compiler/05_backend/cpp/emit.php	1291	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	1308	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	1308	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	1308	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	1326	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	1327	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	1327	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	1327	$steps	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	2074	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2074	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2074	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2075	return	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	2093	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2093	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2093	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2093	return	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	2165	$arms	list	list<ast_switch_arm|ast_match_arm>	annotated
+compiler/05_backend/cpp/emit.php	2165	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2165	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2165	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2193	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2193	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2193	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2372	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2372	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2372	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2575	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2576	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2576	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2576	$steps	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	2592	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2593	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2593	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2593	$steps	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	2615	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2616	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2616	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2616	$steps	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	2616	return	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	2831	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2831	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2831	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2982	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	2982	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	2982	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	2982	return	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	3011	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	3011	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	3011	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	3058	$global_references	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	3058	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	3058	$required_headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	3091	$statement_setup	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	4085	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	4085	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	4085	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	4121	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	4121	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	4121	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	4196	$statement_setup	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	4420	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	4420	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	4420	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	4468	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	4468	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	4468	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	4468	$steps	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	4618	$globals	map	array<string,ast_global_declaration>	annotated
+compiler/05_backend/cpp/emit.php	4618	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	4618	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	4673	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/emit.php	4804	return	map	array<string,string>	annotated
+compiler/05_backend/cpp/emit.php	4830	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/emit.php	4933	$match	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	4987	$statements	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	4993	$steps	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	4993	$statement_setup	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	5036	$match	list	list<string>	annotated
+compiler/05_backend/cpp/emit.php	5077	$forwards	map	array<string,string>	annotated
+compiler/05_backend/cpp/emit.php	5094	return	map	array<string,string>	annotated
+compiler/05_backend/cpp/emit.php	5200	$fragments	map	array<K,string>; K is the same key type for this invocation	annotated
+compiler/05_backend/cpp/emit.php	5200	$scopes	map	array<K,string>; K is the same key type for this invocation	annotated
+compiler/05_backend/cpp/emit.php	5248	$match	list	list<string>	annotated
+compiler/05_backend/cpp/finally.php	15	$routes	map	array<string,ast_loop_transfer>	annotated
+compiler/05_backend/cpp/headers.php	32	$nominal_names	map	array<string,bool>	annotated
+compiler/05_backend/cpp/headers.php	38	$grouped_tasks	map	array<string,cpp_grouped_task>	annotated
+compiler/05_backend/cpp/headers.php	206	$adapters	map	array<string,string>	annotated
+compiler/05_backend/cpp/headers.php	206	return	map	array<string,string>	annotated
+compiler/05_backend/cpp/metadata_visit.php	12	$definitions	list	list<string>	annotated
+compiler/05_backend/cpp/metadata_visit.php	30	$indices	map	array<string,int>	annotated
+compiler/05_backend/cpp/metadata_visit.php	40	$models	map	array<string,record_type_definition>	annotated
+compiler/05_backend/cpp/metadata_visit.php	88	$entries	list	list<string>	annotated
+compiler/05_backend/cpp/partitions.php	67	$match	list	list<string>	annotated
+compiler/05_backend/cpp/record_decoder.php	110	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/record_decoder.php	110	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/record_encoder.php	30	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/record_encoder.php	47	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/record_encoder.php	59	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/record_encoder.php	74	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/record_encoder.php	90	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/record_encoder.php	90	$headers	map	array<string,bool>	annotated
+compiler/05_backend/cpp/record_encoder.php	116	$declarations	map	array<string,ast_declaration_interface|type_definition>	annotated
+compiler/05_backend/cpp/record_fields.php	10	$lookup	list	list<string>	annotated
+compiler/05_backend/cpp/record_fields.php	10	$cases	list	list<string>	annotated
+compiler/05_backend/cpp/record_fields.php	10	return	list	list<string>	annotated
+compiler/05_backend/cpp/selector_decoder.php	27	$entries	map	array<int,selector_plan_entry>	annotated
+compiler/05_backend/cpp/selector_decoder.php	27	$models	map	array<string,selector_model>	annotated
+compiler/05_backend/cpp/selector_decoder.php	27	$roots	map	array<string,int>	annotated
+compiler/05_backend/cpp/selector_reflection.php	62	$members	list	list<string>	annotated
+compiler/05_backend/cpp/selector_writer.php	11	$fields	map	array<string,prepared_selector_node>	annotated
+compiler/05_backend/cpp/selector_writer.php	44	$selections	map	array<string,list<prepared_selector_node>>	annotated
+compiler/05_backend/cpp/selector_writer.php	44	$published_headers	map	array<string,string>	annotated
+compiler/05_backend/cpp/selector_writer.php	210	$writers	map	array<string,string>	annotated
+compiler/05_backend/cpp/strings.php	13	$headers	map	array<string,bool>	annotated
+compiler/compiler/dependencies.php	32	enum_helper_uses	list	list<dependency_use>	already typed
+compiler/compiler/dependencies.php	63	$reference_callers	map	array<int,ast_function_body>	annotated
+compiler/compiler/dependencies.php	65	$callable_sites	map	array<int,list<ast_lambda_expression|ast_callable_reference|ast_call_expression>>	annotated
+compiler/compiler/dependencies.php	331	$order	map	array<int,int>	annotated
+compiler/compiler/dependencies.php	333	$active	map	array<int,bool>	annotated
+compiler/compiler/dependencies.php	335	$stack	list	list<ast_function_body|ast_lambda_expression|owned_callable_type|callback_type_definition>	annotated
+compiler/compiler/dependencies.php	337	$errors	list	list<diagnostic>	annotated
+compiler/compiler/dependencies.php	340	$indirect	map	array<int,array<int,ast_function_body|ast_lambda_expression|owned_callable_type|callback_type_definition>>	annotated
+compiler/compiler/dependencies.php	358	$roots	map	array<int,ast_function_body>	annotated
+compiler/compiler/dependencies.php	358	$sites	map	array<int,list<ast_lambda_expression|ast_callable_reference|ast_call_expression>>	annotated
+compiler/compiler/diagnostics.php	28	return	external boundary	structured diagnostic for host output	preserved
+compiler/compiler/diagnostics.php	44	$diagnostics	list	non-empty-list<diagnostic>	already typed
+compiler/compiler/diagnostics.php	51	$diagnostics	list	non-empty-list<diagnostic>	already typed
+compiler/compiler/incremental_project.php	18	$destination_plans	map	array<string,array<string,Destination_Plan>>	annotated
+compiler/compiler/incremental_project.php	20	$provider_sites	external boundary	persisted provider site cache; file and block mode have distinct wire layouts	preserved
+compiler/compiler/incremental_project.php	42	return	external boundary	public build/preparation report	preserved
+compiler/compiler/incremental_project.php	59	return	external boundary	public build/preparation report	preserved
+compiler/compiler/incremental_project.php	75	return	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/compiler/project.php	53	$optimize_functions	list	list<string>	annotated
+compiler/compiler/project.php	53	return	external boundary	public build/preparation report	preserved
+compiler/compiler/project.php	64	return	external boundary	public build/preparation report	preserved
+compiler/compiler/project.php	121	$previous (array arm)	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/compiler/project.php	121	$optimize_functions	list	list<string>	annotated
+compiler/compiler/project.php	121	return	external boundary	public build/preparation report	preserved
+compiler/compiler/project.php	131	$previous (array arm)	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/compiler/symbols.php	222	return	record	positional signature contract (type, passing mode, optional default source text)	preserved
+compiler/host/build_records.php	91	return	external boundary	public build/preparation report	preserved
+compiler/host/build_records.php	148	return	external boundary	public build/preparation report	preserved
+compiler/host/build_records.php	225	return	external boundary	public build/preparation report	preserved
+compiler/host/cli.php	120	return	external boundary	structured diagnostic for host output	preserved
+compiler/host/compilation.php	14	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	31	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	34	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	49	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	56	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	62	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	71	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	84	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	116	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	126	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	131	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	183	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	221	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	269	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/compilation.php	352	$row	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/frontend_service.php	21	return	external boundary	frontend service wire message	preserved
+compiler/host/frontend_service.php	252	$message	external boundary	frontend service wire message	preserved
+compiler/host/native_build.php	37	return	external boundary	native host config or build report	preserved
+compiler/host/native_build.php	61	$config	external boundary	native host config or build report	preserved
+compiler/host/native_build.php	61	return	external boundary	native host config or build report	preserved
+compiler/host/native_build.php	67	$config	external boundary	native host config or build report	preserved
+compiler/host/native_build.php	84	$config	external boundary	native host config or build report	preserved
+compiler/host/native_build.php	140	$config	external boundary	native host config or build report	preserved
+compiler/host/program.php	119	$result	external boundary	public build/preparation report	preserved
+compiler/host/selector.php	14	$paths	list	list<string>	annotated
+compiler/host/selector.php	56	$args	list	list<string>	annotated
+compiler/host/selector.php	124	return	external boundary	published bundle manifest, nested artifact record or optional pinned snapshot	preserved
+compiler/host/syntax.php	14	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	25	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	59	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	63	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	67	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	79	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	89	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	103	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	192	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	209	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	219	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	288	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	316	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/host/syntax.php	327	return	external boundary	public syntax or preparation inspection row (preserve variant fields)	preserved
+compiler/types/async.php	24	$headers	map	array<string,bool>	annotated
+compiler/types/async.php	24	$application_results	map	array<string,type_definition>	annotated
+compiler/types/boxed.php	54	$headers	map	array<string,bool>	annotated
+compiler/types/boxed.php	139	$parent_keys	list	list<string>	annotated
+compiler/types/boxed.php	156	$parent_keys	list	list<string>	annotated
+compiler/types/boxed.php	166	$parent_keys	list	list<string>	annotated
+compiler/types/boxed.php	175	$parent_keys	list	list<string>	annotated
+compiler/types/definition.php	53	return	map	array<string,type_definition>	annotated
+compiler/types/definition.php	55	return	map	array<string,string>	annotated
+compiler/types/definition.php	58	return	list	list<string>	annotated
+compiler/types/definition.php	65	$values	map	array<string,string>	annotated
+compiler/types/definition.php	280	$lines	list	list<string>	annotated
+compiler/types/definition.php	313	$headers	map	array<string,bool>	annotated
+compiler/types/definition.php	322	$headers	map	array<string,bool>	annotated
+compiler/types/hash.php	45	$headers	map	array<string,bool>	annotated
+compiler/types/hash.php	62	$methods	map	array<string,runtime_function|null>	annotated
+compiler/types/hash.php	73	return	map	array<string,type_definition>	annotated
+compiler/types/hash.php	79	return	map	array<string,string>	annotated
+compiler/types/hash.php	91	return	list	list<string>	annotated
+compiler/types/position_index.php	37	return	list	list<string>	annotated
+compiler/types/position_index.php	89	$allowed	map	array<int,bool>	annotated
+compiler/types/runtime.php	113	$by_arity	map	array<int,array<class-string<type_definition>,runtime_function>>	annotated
+compiler/types/runtime.php	114	$rule_types	map	array<class-string,type_definition>	annotated
+compiler/types/runtime.php	138	$encoders	map	array<class-string<type_definition>,runtime_function>	annotated
+compiler/types/runtime.php	158	$sequences	map	array<class-string<type_definition>,string>	annotated
+compiler/types/runtime.php	268	$rows	map	array<string,regex_callback_overload_row>	annotated
+compiler/types/runtime.php	268	$subjects	map	array<class-string,type_definition>	annotated
+compiler/types/runtime.php	268	$pattern_inputs	map	array<class-string,type_definition>	annotated
+compiler/types/vector.php	55	$headers	map	array<string,bool>	annotated

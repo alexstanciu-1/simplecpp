@@ -21,7 +21,7 @@ final class Destination_Plan
 
 	/** METHODS */
 	/** @return ast_field_assignment[]|null Null means ordinary lowering. */
-	public function writes(ast_statement $statement): ?array
+	public function writes(ast_statement $statement): ?array /** list<ast_field_assignment> */
 	{
 		return $this->sites[$statement] ?? null;
 	}
@@ -78,7 +78,7 @@ final class Destination_Plan
 	 * @param string[] $names @param array<string,array<string,self>> $previous
 	 * @return array<string,array<string,self>> Keyed by source path and function name.
 	 */
-	public static function select(prepared_program $program, array $names, array $previous = []): array
+	public static function select(prepared_program $program, array $names /** list<string> */, array $previous /** array<string,array<string,Destination_Plan>> */ = []): array /** array<string,array<string,Destination_Plan>> */
 	{
 		if ($names === []) return [];
 		$symbols = $program->entry->file->scope->parent;

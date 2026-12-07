@@ -52,7 +52,7 @@ abstract class vector_type_definition extends type_definition implements readonl
 	 * Use the same cursor as foreach and return on the first match.
 	 * @param array<string,bool> $headers
 	 */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers): string
+	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string
 	{
 		$slot = $this->iteration_output_type();
 		$item = $slot === null ? 'item' : 'item.value';

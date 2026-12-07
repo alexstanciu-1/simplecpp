@@ -10,7 +10,7 @@ final class Cpp_String_Literals
 	 * Compare a stable byte-string place against constant bytes, without constructing a string.
 	 * @param array<string,bool> $headers
 	 */
-	public static function equal_bytes(string $subject, string $bytes, array &$headers): string
+	public static function equal_bytes(string $subject, string $bytes, array &$headers /** array<string,bool> */): string
 	{
 		$length = strlen($bytes);
 		$size_test = $subject . '.size() == ' . $length;

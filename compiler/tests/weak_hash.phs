@@ -1,4 +1,34 @@
 class Node { public int $id = 7; }
+interface ast_interface { public function token():int; }
+interface alternate_view { public function token():int; }
+class SyntaxNode implements ast_interface, alternate_view {
+    public override function token():int { return 7; }
+}
+class Fact { public int $value = 42; }
+
+function seed_interface(weak_hash<Fact,ast_interface> &$cache, Fact $fact):weak<SyntaxNode> {
+    $node = new SyntaxNode();
+    $key ast_interface = $node;
+    $cache[$key] = weak($fact);
+    $alternate alternate_view = $node;
+    $alias ast_interface = object_cast($alternate,ast_interface::class);
+    if ($cache->lock($alias) !== $fact) { throw new Exception("interface lookup"); }
+    $cache[$alias] = weak($fact);
+    return weak($node);
+}
+function interface_keys():int {
+    $cache weak_hash<Fact,ast_interface> = [];
+    $fact ?Fact = new Fact();
+    $observer = seed_interface($cache,$fact);
+    if (lock($observer) === null || count($cache) !== 1) { return 20; }
+    foreach ($cache as $key => $live) {
+        if ($key->token() !== 7 || $live !== $fact) { return 21; }
+    }
+    $fact = null;
+    if (count($cache) !== 0 || lock($observer) === null) { return 22; }
+    if ($cache->prune_expired() !== 1 || lock($observer) !== null) { return 23; }
+    return 0;
+}
 function seed(weak_hash<Node,string> &$cache, hash<weak<Node>,string> &$raw):void {
     $gone = new Node();
     $cache["gone"] = weak($gone);
@@ -48,4 +78,6 @@ function test():int {
     if (!hash_contains($ordinary,"zero") || count($ordinary) !== 1 || $ordinary["zero"] !== 0) { return 8; }
     return 0;
 }
-return test();
+$status = test();
+if ($status !== 0) { return $status; }
+return interface_keys();

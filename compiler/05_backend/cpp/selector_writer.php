@@ -8,7 +8,7 @@ final class selector_model
 {
 	public readonly record_type_definition $type;
 	/** @var array<string,prepared_selector_node> */
-	public array $fields = [];
+	public array $fields /** array<string,prepared_selector_node> */ = [];
 
 	public function __construct(record_type_definition $type)
 	{
@@ -41,7 +41,7 @@ final class Selector_Writer
 	 * @param array<string,list<prepared_selector_node>> $selections
 	 * @param array<string,string> $published_headers Private artifact key to published include path.
 	 */
-	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App', array $published_headers = []): string
+	public static function emit(array $selections /** array<string,list<prepared_selector_node>> */, string $catalog = 'projection', string $namespace = 'App', array $published_headers /** array<string,string> */ = []): string
 	{
 		$models = $shapes = $roots = $body = $entries = $slots = $writers = $relations = $options = $cases = [];
 		$prefix = $namespace === '' ? '::' : '::' . $namespace . '::';
@@ -207,7 +207,7 @@ CPP;
 	/** Lower one prepared field and its optional occurrence-specific relationship edge.
 	 * @param array<string,string> $writers
 	 */
-	private static function field(string $name, int $slot, prepared_selector_node $field, array $writers, ?int $edge, string $descriptor): string
+	private static function field(string $name, int $slot, prepared_selector_node $field, array $writers /** array<string,string> */, ?int $edge, string $descriptor): string
 	{
 		$body = [];
 		$read = 'value.' . Cpp_Identifier::source($name);

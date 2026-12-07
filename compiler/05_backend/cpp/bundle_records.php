@@ -3,8 +3,15 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Either partition state publishes its versioned manifest fields. */
+interface cpp_partition
+{
+	/** @return array<string,mixed> */
+	public function fields(): array;
+}
+
 /** Digest retained until an eligible translation unit changes. */
-final readonly class cpp_unsplit_partition
+final readonly class cpp_unsplit_partition implements cpp_partition
 {
 	public string $digest;
 
@@ -21,7 +28,7 @@ final readonly class cpp_unsplit_partition
 }
 
 /** Stable definition groups and output paths for one partitioned source. */
-final readonly class cpp_split_partition
+final readonly class cpp_split_partition implements cpp_partition
 {
 	/** PROPERTIES */
 	public string $header;
@@ -80,8 +87,8 @@ final readonly class cpp_published_inventory
 	public array $artifact_names /** array<string,string> */;
 	/** @var string[][] */
 	public array $shared_preambles /** array<string,list<string>> */;
-	/** @var (cpp_split_partition|cpp_unsplit_partition)[] */
-	public array $partitions /** array<string,cpp_split_partition|cpp_unsplit_partition> */;
+	/** @var cpp_partition[] */
+	public array $partitions /** array<string,cpp_partition> */;
 	public ?string $source_root;
 	/** @var string[] */
 	public array $link_inputs /** list<string> */;
@@ -95,7 +102,7 @@ final readonly class cpp_published_inventory
 	 * @param string[] $headers
 	 * @param string[] $artifact_names
 	 * @param string[][] $shared_preambles
-	 * @param (cpp_split_partition|cpp_unsplit_partition)[] $partitions
+	 * @param cpp_partition[] $partitions
 	 * @param string[] $link_inputs
 	 * @param string[] $native_sources
 	 */
@@ -106,7 +113,7 @@ final readonly class cpp_published_inventory
 		array $headers /** list<string> */,
 		array $artifact_names /** array<string,string> */,
 		array $shared_preambles /** array<string,list<string>> */,
-		array $partitions /** array<string,cpp_split_partition|cpp_unsplit_partition> */,
+		array $partitions /** array<string,cpp_partition> */,
 		?string $source_root,
 		array $link_inputs /** list<string> */,
 		array $native_sources /** list<string> */)
@@ -132,7 +139,7 @@ final readonly class cpp_published_inventory
 			'translation_units' => $this->translation_units, 'headers' => $this->headers, 'artifact_names' => $this->artifact_names];
 		if ($this->shared_preambles !== []) $row['shared_preambles'] = $this->shared_preambles;
 		if ($this->partitions !== []) $row['partitions'] = array_map(
-			static fn(cpp_split_partition|cpp_unsplit_partition $part): array => $part->fields(), $this->partitions);
+			static fn(cpp_partition $part): array => $part->fields(), $this->partitions);
 		if ($this->source_root !== null) $row['source_root'] = $this->source_root;
 		if ($this->link_inputs !== []) $row['link_inputs'] = $this->link_inputs;
 		if ($this->native_sources !== []) $row['native_sources'] = $this->native_sources;

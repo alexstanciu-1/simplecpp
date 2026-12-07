@@ -15,7 +15,7 @@ final class Incremental_Project
 	/** Native owning; last successfully published text, not a second AST or preparation model. */
 	private ?cpp_program_output $output = null;
 	/** @var array<string,array<string,Destination_Plan>> Last successfully published selection. */
-	private array $destination_plans = [];
+	private array $destination_plans /** array<string,array<string,Destination_Plan>> */ = [];
 	/** @var array<string,array> Handle-free provider records from the last successful build. */
 	private array $provider_sites = [];
 	private readonly Project_Compiler $compiler;

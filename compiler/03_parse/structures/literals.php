@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Shared typed literal initializer and preparation readiness for namespace constants and global storage. */
-abstract class ast_literal_declaration extends ast_node implements ast_file_declaration, name_binding
+abstract class ast_literal_declaration extends ast_node implements ast_record_member, name_binding
 {
+	use direct_name_target;
+
 	use ast_declaration;
 
 	/** PROPERTIES */

@@ -94,6 +94,24 @@ namespace
 		file_put_contents($root . '/shared.hpp', '// changed header');
 		verify(Project_Changes::capture($session, $root . '/facts.json', $root . '/out')->fields() !== $state->fields(),
 			'Shared header change missed');
+		// Legacy content comparison accepts the same bytes after replacement; the pinned handle above rejected it.
+		Cpp_Bundle::write($root . '/out', $output, [], $state, $previous->manifest);
+		try {
+			Cpp_Bundle::write($root . '/out', $output, [], $state, []);
+			throw new \LogicException('An explicitly empty prior manifest was treated as absent');
+		} catch (\RuntimeException $error) {
+			verify(str_contains($error->getMessage(), 'Program bundle changed'), $error->getMessage());
+		}
+
+		file_put_contents($root . '/module.json', '{"name":"app"}');
+		file_put_contents($root . '/nested/item.cpp', '// discovered source');
+		$GLOBALS['unresolved_path'] = $root . '/nested';
+		$loader = new \scpp\compiler\Module_Loader();
+		$missing = $loader->load($root, $root . '/no-output-yet');
+		verify(!isset($missing->entry->sources['nested/item.cpp']), 'Two unresolved directory paths must still compare equal');
+		$known = $loader->load($root, $root . '/out');
+		verify(isset($known->entry->sources['nested/item.cpp']), 'An unresolved input is distinct from a resolved output');
+		unset($GLOBALS['unresolved_path']);
 	}
 	finally
 	{
@@ -103,6 +121,7 @@ namespace
 			}
 			rmdir($root . '/out');
 		}
+		if (is_file($root . '/nested/item.cpp')) unlink($root . '/nested/item.cpp');
 		unlink($root . '/nested/input.hpp');
 		rmdir($root . '/nested');
 		foreach (glob($root . '/*') as $path) {

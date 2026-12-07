@@ -4,8 +4,9 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Interned (authored method, called type) pair. Both symbols survive declaration replacement. */
-final class called_method_instance
+final class called_method_instance implements named_callable_target
 {
+	/** PROPERTIES */
 	public readonly symbol_entry $method;
 	public readonly symbol_entry $called;
 	/** Private working body, created by the defining-unit preparation pass on first reachable demand. */
@@ -13,10 +14,27 @@ final class called_method_instance
 	/** Publication fact derived from reachable callers in other source units. */
 	public bool $external = false;
 
+	/** CONSTRUCTOR */
 	public function __construct(symbol_entry $method, symbol_entry $called)
 	{
 		$this->method = $method;
 		$this->called = $called;
+	}
+
+	/** METHODS */
+	public function direct_signature(): ?callable_signature
+	{
+		return $this->method->declaration();
+	}
+
+	public function callable_implementation(): ?ast_function_declaration
+	{
+		return $this->implementation;
+	}
+
+	public function cycle_callee(): ?reference_call_node
+	{
+		return $this->implementation?->optional_body();
 	}
 }
 
@@ -24,11 +42,11 @@ final class called_method_instance
 final class Called_Methods
 {
 	/** @var called_method_instance[] Stable pair inventory for this session lineage. */
-	private array $pairs = [];
+	private array $pairs /** array<string,called_method_instance> */ = [];
 	/** @var array<int,array<string,called_method_instance>> Outgoing calls only for bodies with static calls. */
-	private array $edges = [];
+	private array $edges /** array<int,array<string,called_method_instance>> */ = [];
 	/** @var array<int,string> Source keys of nonstatic callers with at least one demand. */
-	private array $roots = [];
+	private array $roots /** array<int,string> */ = [];
 	private bool $dirty = false;
 
 	/** Intern the selection and record its caller before any body is materialized. */
@@ -106,7 +124,7 @@ final class Called_Methods
 	 * @param called_method_instance[] $todo
 	 * @param bool[] $external
 	 */
-	private function enqueue(int $id, string $source, array &$todo, array &$external): void
+	private function enqueue(int $id, string $source, array &$todo /** array<string,called_method_instance> */, array &$external /** array<string,bool> */): void
 	{
 		foreach ($this->edges[$id] ?? [] as $key => $pair) {
 			$todo[$key] = $pair;

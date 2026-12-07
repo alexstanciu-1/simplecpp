@@ -23,10 +23,10 @@ final class ast_field_selector extends ast_expression
 {
 	public readonly string $name;
 	/** @var list<selector_occurrence> */
-	public readonly array $fields;
+	public readonly array $fields /** list<selector_occurrence> */;
 
 	/** @param list<selector_occurrence> $fields */
-	private function __construct(string $name, array $fields, int $start /** uint32 */, int $end /** uint32 */)
+	private function __construct(string $name, array $fields /** list<selector_occurrence> */, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 		$this->fields = $fields;
@@ -44,7 +44,7 @@ final class ast_field_selector extends ast_expression
 	/** Dots extend the current path and commas return to the group's parent.
 	 * @param list<selector_occurrence> $fields
 	 */
-	private static function group(Syntax_Cursor $cursor, int $parent, array &$fields): void
+	private static function group(Syntax_Cursor $cursor, int $parent, array &$fields /** list<selector_occurrence> */): void
 	{
 		$cursor->take(token_kind::lbrace, '{ before selector fields');
 		do {

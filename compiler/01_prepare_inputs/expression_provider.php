@@ -16,11 +16,11 @@ readonly class provider_syntax
 {
 	public int $end;
 	/** @var int[] */
-	public array $captures;
+	public array $captures /** list<int> */;
 	public mixed $payload;
 
 	/** @param int[] $captures */
-	public function __construct(int $end, array $captures, mixed $payload)
+	public function __construct(int $end, array $captures /** list<int> */, mixed $payload)
 	{
 		$this->end = $end;
 		$this->captures = $captures;
@@ -33,9 +33,9 @@ final class Expression_Providers
 {
 	/** PROPERTIES */
 	/** @var array<string,expression_provider> */
-	public readonly array $providers;
+	public readonly array $providers /** array<string,expression_provider> */;
 	/** @var array<string,string> */
-	public readonly array $inputs;
+	public readonly array $inputs /** array<string,string> */;
 	public readonly string $fingerprint;
 
 	/** CONSTRUCTOR */
@@ -103,7 +103,7 @@ final class Expression_Providers
 	{
 		$cache = [];
 		foreach ($this->providers as $provider) {
-			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = array_map(static fn(provider_file_cache|provider_block_cache $file): array => $file->fields(), $provider->files);
+			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = array_map(static fn(provider_source_cache $file): array => $file->fields(), $provider->files);
 		}
 		return $cache;
 	}

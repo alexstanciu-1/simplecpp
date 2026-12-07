@@ -95,7 +95,7 @@ final class Cpp_Emitter
 	/** @var string[] Ordered definitions for source units eligible for private native partitions. */
 	public array $partition_definitions /** array<int,string> */ = [];
 	/** @var string[] Source namespaces indexed by partition definition position. */
-	public array $partition_scopes = [];
+	public array $partition_scopes /** array<int,string> */ = [];
 	/** Complete preamble for partitions, independent of namespace grouping in the whole unit. */
 	public string $partition_preamble = '';
 	/** @var string[] Native signatures indexed by their position among definitions. */
@@ -132,19 +132,19 @@ final class Cpp_Emitter
 	/** Owning lowering context for the innermost protected callable collecting exits. */
 	private ?Cpp_Finally_Exit $finally_exit = null;
 	/** Labels requested only by emitted transfers and consumed at their lexical destinations. @var bool[] */
-	private array $transfer_labels = [];
+	private array $transfer_labels /** array<string,bool> */ = [];
 	/** Private demand collected during this source unit’s existing lowering walk. */
 	private Cpp_Adapters $inline_adapters;
 	private bool $uses_source_path = false;
 	private bool $uses_application_handles = false;
 	/** @var string[] Typed owner declarations requested by this unit. */
-	private array $owner_files = [];
+	private array $owner_files /** array<string,string> */ = [];
 	/** Native non-owning during emission of the selected function. */
 	private ?Destination_Plan $destination = null;
 	/** Private concrete type demand, sharing the source adapter publication and cleanup boundary. */
 	private Cpp_Concrete_Collections $concrete_collections;
 	/** Concrete task demand for the current unit. @var array<string,type_definition> */
-	private array $async_results = [];
+	private array $async_results /** array<string,type_definition> */ = [];
 
 	/** @var int[] Private lowering requirements; no prepared AST mutation. */
 	private array $enum_helpers /** array<string,uint8> */ = [];
@@ -157,7 +157,7 @@ final class Cpp_Emitter
 	/** @var string[] Emission-local native spelling per source binding, with a separate collision set per function. */
 	private array $binding_names /** array<int,string> */ = [];
 	/** @var array<int,array<string,bool>> */
-	private array $used_binding_names = [];
+	private array $used_binding_names /** array<int,array<string,bool>> */ = [];
 
 	/** CONSTRUCTOR */
 	/** @param cpp_generator_layout[] $generator_layouts
@@ -197,11 +197,11 @@ final class Cpp_Emitter
 	/**
 	 * Lower a literal or apply the same prepared formatting for echo and string construction.
 	 * @param array<string,ast_global_declaration> $global_references
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $required_headers
 	 */
-	private function interpolation_part(ast_expression $part, type_definition $type, array &$global_references,
-		array &$declarations, array &$required_headers): string
+	private function interpolation_part(ast_expression $part, type_definition $type, array &$global_references /** array<string,ast_global_declaration> */,
+		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */): string
 	{
 		$value = $this->value($part, $global_references, $declarations, $required_headers);
 		if ($part instanceof ast_interpolation_text) return $value;
@@ -214,7 +214,7 @@ final class Cpp_Emitter
 	/** Keep a strong receiver through user code, including replacement of its original slot.
 	 * @param array<string,bool> $required_headers
 	 */
-	private function formatted_text(runtime_function|ast_function_declaration $target, ast_expression $site, string $operand, array &$required_headers): string
+	private function formatted_text(callable_signature $target, ast_expression $site, string $operand, array &$required_headers /** array<string,bool> */): string
 	{
 		$type = $site->type_def();
 		if ($type instanceof carrier_type_definition) $operand = $type->lower_cpp_extract($operand);
@@ -229,7 +229,7 @@ final class Cpp_Emitter
 	 * Apply the prepared conversions and publish the operation's runtime dependencies.
 	 * @param array<string,bool> $required_headers
 	 */
-	private function binary_operands(ast_binary_expression $value, string &$left, string &$right, array &$required_headers): void
+	private function binary_operands(ast_binary_expression $value, string &$left, string &$right, array &$required_headers /** array<string,bool> */): void
 	{
 		$type = $value->execution_type();
 		if ($value->left_conversion !== value_conversion::identity) {
@@ -283,11 +283,11 @@ final class Cpp_Emitter
 	/**
 	 * A chain can carry scalar literals verbatim. Capture other values before later operands can change them.
 	 * @param array<string,ast_global_declaration> $global_references
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $required_headers
 	 */
-	private function chain_operand(ast_expression $operand, int $index, string &$steps, array &$global_references,
-		array &$declarations, array &$required_headers): string
+	private function chain_operand(ast_expression $operand, int $index, string &$steps, array &$global_references /** array<string,ast_global_declaration> */,
+		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */): string
 	{
 		$staged = $this->staged_operand($operand, $global_references, $declarations, $required_headers);
 		if ($staged->prerequisites !== []) $steps .= implode(' ', $staged->prerequisites) . ' ';
@@ -573,7 +573,7 @@ CPP;
 	}
 
 	/** An ordinary blocking entry shares the producer's prepared parameter declarations. @param bool[] $headers */
-	private function wait_signature(ast_function_declaration $node, array &$headers, bool $prototype = false): string
+	private function wait_signature(ast_function_declaration $node, array &$headers /** array<string,bool> */, bool $prototype = false): string
 	{
 		foreach ($node->return_type_def()->cpp_headers() as $header) $headers[$header] = true;
 		return $node->return_type_def()->cpp_type() . ' ' . self::function_name($node) . 'wait(' . implode(', ', $this->parameters($node, $headers, false, prototype: $prototype)) . ')';
@@ -657,7 +657,7 @@ CPP;
 	}
 
 	/** Publish the pointer-sized owner independently of its payload layout. @param string[] $files */
-	public function owner_header(shared_record_type_definition $type, array &$files): string
+	public function owner_header(shared_record_type_definition $type, array &$files /** array<string,string> */): string
 	{
 		$name = self::handle_header_name($type->payload);
 		$path = 'units/' . $name;
@@ -887,6 +887,8 @@ CPP;
 	/** Assemble local definitions and deterministic forward declarations without a shared naming registry. */
 	private function unit(?prepared_entry $entry, ast_file_node $file, string $entry_name): string
 	{
+		$this->binding_names = [];
+		$this->used_binding_names = [];
 		$this->partition_keys = [];
 		$this->partition_names = [];
 		$this->partition_definitions = [];
@@ -895,7 +897,7 @@ CPP;
 		$this->concrete_collections = new Cpp_Concrete_Collections($this->root, $this->headers?->source_root !== null);
 		$this->async_results = [];
 		$this->uses_source_path = false;
-		$declarations = [];
+		$declarations = new cpp_declaration_requirements();
 		$definitions = [];
 		$definition_scopes = [];
 		$keys = [];
@@ -915,7 +917,7 @@ CPP;
 		}
 		foreach ($file->declaration_nodes as $node) {
 			if (!($node instanceof ast_type_declaration)) continue;
-			$declarations[$node->symbol_key()] = $node;
+			$declarations->syntax($node->symbol_key(), $node);
 			if (!($node instanceof ast_record_declaration)) continue;
 			if ($this->record_demand($node, dependency_use::record_encode)) {
 				$definitions[] = $this->encode_definition($node->definition, $declarations, $required_headers);
@@ -929,13 +931,13 @@ CPP;
 				$definitions[] = $this->variance_forward($node, $bridge->contract, $bridge->implementation, $required_headers);
 			}
 			foreach ($node->definition->interface_forwards as $method) {
-				$declarations[self::function_name($method)] = $method;
+				$declarations->syntax(self::function_name($method), $method);
 				$this->collect_signature_types($method, $declarations);
 				$definitions[] = $this->interface_forward($node, $method, $required_headers);
 			}
 			if ($this->source_owner($node->definition)) {
 				$owner = $node->definition->shared;
-				$declarations[$owner->name] = $owner;
+				$declarations->type($owner->name, $owner);
 				$definition_scopes[count($definitions)] = Cpp_Identifier::split($owner->cpp_type())->scope;
 				$definitions[] = $this->owner_methods($owner, $required_headers, true);
 			}
@@ -943,7 +945,7 @@ CPP;
 			if ($constructor !== null && !$node->is_abstract) {
 				// Each payload's source owns its factory, including inherited constructor contracts.
 				$owner = $node->definition->shared;
-				$declarations[$owner->name] = $owner;
+				$declarations->type($owner->name, $owner);
 				$this->collect_signature_types($constructor, $declarations);
 				$definitions[] = $this->allocation_factory($owner, $required_headers);
 			}
@@ -967,7 +969,7 @@ CPP;
 					$definitions[] = $owner->payload->cpp_type() . '::' . $name . '() : ' . $name . '(' . implode(', ', $defaults) . ") {}\n";
 				}
 			} elseif (!$function->is_destructor()) {
-				$declarations[$name] = $function;
+				$declarations->syntax($name, $function);
 			}
 			$this->adapter_flavor = null;
 			if ($function->return_type_def() instanceof generator_type_definition) {
@@ -1046,14 +1048,14 @@ CPP;
 		}
 		$private_prototypes = $prototype_scopes = [];
 		$unit_headers = [];
-		foreach ($declarations as $node) {
+		foreach ($declarations->syntax as $node) {
 			if (!($node instanceof ast_function_declaration) || !($node->return_type_def() instanceof generator_type_definition)) continue;
 			$this->visit_application_types($node, function (type_definition $type) use (&$unit_headers): void {
 				if ($type instanceof application_collection_type) $unit_headers[$this->headers->collection_header($type, $this->root)] = true;
 			});
 		}
 		// Calls and definitions need complete value and handle types even when only the signature names them.
-		foreach ($declarations as $function) {
+		foreach ($declarations->syntax as $function) {
 			if ($function instanceof ast_function_declaration) {
 				$this->collect_signature_types($function, $declarations);
 			}
@@ -1066,13 +1068,13 @@ CPP;
 			} else $complete[] = $type;
 		}
 		foreach ($complete as $type) {
-			if ($type instanceof record_handle_definition || $type instanceof intersection_type_definition) $declarations[$type->name] = $type;
-			elseif ($type instanceof record_type_definition || $type instanceof enum_type_definition) $declarations[$type->declaration->symbol_key()] = $type->declaration;
+			if ($type instanceof record_handle_definition || $type instanceof intersection_type_definition) $declarations->type($type->name, $type);
+			elseif ($type instanceof record_type_definition || $type instanceof enum_type_definition) $declarations->syntax($type->declaration->symbol_key(), $type->declaration);
 			foreach ($type->cpp_headers() as $include) $required_headers[$include] = true;
 		}
 		$unit_headers += $slot_headers;
 		foreach ($global_references as $property) {
-			if ($property->parent instanceof ast_record_declaration) $declarations[$property->parent->symbol_key()] = $property->parent;
+			if ($property->parent instanceof ast_record_declaration) $declarations->syntax($property->parent->symbol_key(), $property->parent);
 		}
 		foreach ($file->declaration_nodes as $node) {
 			if (!($node instanceof ast_enum_declaration)) continue;
@@ -1086,28 +1088,31 @@ CPP;
 				$definitions[] = $this->enum_helper($node->definition, $use);
 			}
 		}
-		ksort($declarations, \SORT_STRING);
+		$declaration_keys = $declarations->ordered_keys();
 		$records = [];
 		$layouts = [];
 		$intersections = '';
 		$owners = [];
-		foreach ($declarations as $node) {
+		foreach ($declaration_keys as $key) {
+			$node = $declarations->syntax[$key] ?? null;
 			if (!($node instanceof ast_enum_declaration)) continue;
 			$this->type_prototypes($node, $records, $unit_headers, $required_headers, $layouts, $owners);
 		}
-		foreach ($declarations as $function) {
+		foreach ($declaration_keys as $key) {
+			$type = $declarations->types[$key] ?? null;
+			if ($type instanceof intersection_type_definition) {
+				$owners[$type->base->payload->name] = $type->base;
+				$owners[$type->capability->payload->name] = $type->capability;
+				$intersections .= 'struct ' . $type->cpp_type() . ' { ' . $type->base->cpp_type() . ' base; '
+					. $type->capability->payload->cpp_type() . "* capability{}; };\n";
+				continue;
+			}
+			if ($type instanceof record_handle_definition) {
+				$owners[$type->payload->name] = $type->payload->shared;
+				continue;
+			}
+			$function = $declarations->syntax[$key];
 			if ($function instanceof ast_enum_declaration) continue;
-			if ($function instanceof intersection_type_definition) {
-				$owners[$function->base->payload->name] = $function->base;
-				$owners[$function->capability->payload->name] = $function->capability;
-				$intersections .= 'struct ' . $function->cpp_type() . ' { ' . $function->base->cpp_type() . ' base; '
-					. $function->capability->payload->cpp_type() . "* capability{}; };\n";
-				continue;
-			}
-			if ($function instanceof record_handle_definition) {
-				$owners[$function->payload->name] = $function->payload->shared;
-				continue;
-			}
 			if ($function instanceof ast_record_declaration) {
 				$this->type_prototypes($function, $records, $unit_headers, $required_headers, $layouts, $owners);
 				continue;
@@ -1224,7 +1229,7 @@ CPP;
 	 * @param bool[] $runtime_headers
 	 */
 	private function type_prototypes(ast_type_declaration $record, array &$seen /** array<string,bool> */,
-		array &$unit_headers /** array<string,bool> */, array &$runtime_headers /** array<string,bool> */, array &$layouts,
+		array &$unit_headers /** array<string,bool> */, array &$runtime_headers /** array<string,bool> */, array &$layouts /** list<cpp_scoped_declaration> */,
 		array &$owners /** array<string,shared_record_type_definition> */): void
 	{
 		$key = $record->symbol_key();
@@ -1260,11 +1265,11 @@ CPP;
 	/**
 	 * Render the admitted test through its generated type handler; no backend type admission.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function condition(ast_expression $condition, array &$global_references /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */): string
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$type = $condition->type_def();
 		$direct = false;
@@ -1288,7 +1293,7 @@ CPP;
 	/** Apply the source truth test to an emitted expression or a saved selection operand.
 	 * @param bool[] $headers
 	 */
-	private function operand_condition(type_definition $type, string $operand, bool $negated, array &$headers): string
+	private function operand_condition(type_definition $type, string $operand, bool $negated, array &$headers /** array<string,bool> */): string
 	{
 		foreach ($type->condition_headers() as $header) {
 			$headers[$header] = true;
@@ -1302,10 +1307,10 @@ CPP;
 	/**
 	 * Keep an operand's prerequisite statements together until its evaluation point.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
-	private function staged_operand(ast_expression $operand, array &$globals, array &$declarations, array &$headers,
+	private function staged_operand(ast_expression $operand, array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */,
 		bool $condition = false, ?Cpp_Staged_Result $destination = null): cpp_staged_operand
 	{
 		$start = count($this->async_steps);
@@ -1319,12 +1324,12 @@ CPP;
 	 * concatenation's operands before its sibling runs. Empty string construction
 	 * and moving a returned string into its destination are both nonthrowing.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param list<string> $steps
 	 */
-	private function append_string_operand(ast_expression $value, string $slot, int $depth, array &$globals,
-		array &$declarations, array &$headers, array &$steps): void
+	private function append_string_operand(ast_expression $value, string $slot, int $depth, array &$globals /** array<string,ast_global_declaration> */,
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */, array &$steps /** list<string> */): void
 	{
 		$inner = [];
 		if (self::string_concat($value)) {
@@ -1358,13 +1363,13 @@ CPP;
 	/**
 	 * Lower already resolved statements and retain only contract-derived external declarations.
 	 *
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $global_references
 	 * @param bool[] $required_headers
 	 * @return string[]
 	 * Producer context is private lowering state; ordinary functions retain native automatic cleanup.
 	 */
-	private function statements(ast_statement_block $body, array &$declarations /** array<string,ast_function_declaration> */,
+	private function statements(ast_statement_block $body, cpp_declaration_requirements $declarations,
 		array &$global_references /** array<string,ast_global_declaration> */,
 		array &$required_headers /** array<string,bool> */, ?statement_return_target $function = null,
 		?cpp_resume_context $resume = null, ?string $first_initializer = null): array /** list<string> */
@@ -1479,7 +1484,7 @@ CPP;
 				$source_type = $statement->source_value->type_def();
 				$type = $source_type->iteration();
 				$python_box = $type instanceof boxed_type_definition && $statement->source()->flavor === flavor::python;
-				if ($source_type instanceof generator_type_definition) $declarations[self::function_name($source_type->function)] = $source_type->function;
+				if ($source_type instanceof generator_type_definition) $declarations->syntax(self::function_name($source_type->function), $source_type->function);
 				foreach ([$source_type, $statement->value->type_def(), $statement->destination->type_def(), $statement->key?->type_def()] as $used) {
 					if ($used !== null) foreach ($used->cpp_headers() as $header) $required_headers[$header] = true;
 				}
@@ -1520,7 +1525,7 @@ CPP;
 					. $type->lower_cpp_iteration_initialize($iteration_source, $prefix);
 				if ($method !== null) {
 					$name = self::function_name($method);
-					$declarations[$name] = $method;
+					$declarations->syntax($name, $method);
 					if ($key === null && $type->iteration_key_type() !== null) {
 						$key = $resume === null ? 'iteration_key' : $prefix . 'key';
 						$key_type = $type->iteration_key_type();
@@ -1735,12 +1740,12 @@ CPP;
 				if ($statement instanceof ast_index_assignment) {
 					$root = $statement->prepared_root;
 					$receiver = $statement->receiver;
-					$key = $statement->index;
+					$key = $statement;
 					$conversion = $statement->conversion();
 				} else {
 					$root = $statement->target->key_write_root;
 					$receiver = $statement->target->receiver;
-					$key = $statement->target->field;
+					$key = $statement->target;
 					$conversion = $statement->conversion;
 				}
 				$type = $receiver->type_def();
@@ -2066,13 +2071,13 @@ CPP;
 	}
 
 	/** Keep a continue landing outside body locals, immediately before the native update or test.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 * @return string[]
 	 */
-	private function loop_body_lines(ast_repeating_statement $loop, array &$declarations, array &$globals, array &$headers,
-		statement_return_target $function, ?cpp_resume_context $resume, ?string $first_initializer = null): array
+	private function loop_body_lines(ast_repeating_statement $loop, cpp_declaration_requirements $declarations, array &$globals /** array<string,ast_global_declaration> */, array &$headers /** array<string,bool> */,
+		statement_return_target $function, ?cpp_resume_context $resume, ?string $first_initializer = null): array /** list<string> */
 	{
 		$body = $this->statements($loop->body, $declarations, $globals, $headers, $function, $resume, $first_initializer);
 		if ($this->transfer_labels === []) return $body;
@@ -2084,13 +2089,13 @@ CPP;
 
 	/**
 	 * Lower entry selection independently of clause order, then let native switch handle transfers.
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,ast_global_declaration> $globals
 	 * @param array<string,bool> $headers
 	 * @return list<string>
 	 */
 	private function switch_lines(ast_switch_statement $syntax, statement_return_target $function,
-		array &$declarations, array &$globals, array &$headers): array
+		cpp_declaration_requirements $declarations, array &$globals /** array<string,ast_global_declaration> */, array &$headers /** array<string,bool> */): array /** list<string> */
 	{
 		$type = $syntax->subject->type_def();
 		$labels = $type->dispatch_label_type();
@@ -2156,18 +2161,17 @@ CPP;
 
 	/**
 	 * Select a clause before executing its body. A miss index is outside the clause index domain.
-	 * @param list<ast_switch_arm|ast_match_arm> $arms
+	 * @param list<ast_dispatch_clause> $arms
 	 * @param array<string,ast_global_declaration> $globals
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $headers
 	 */
 	private function carrier_clause_index(carrier_type_definition $carrier, constant_dispatch $dispatch, string $operand,
-		array $arms, array &$globals, array &$declarations, array &$headers): string
+		array $arms /** list<ast_dispatch_clause> */, array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$cases = [];
 		foreach ($arms as $index => $arm) {
-			$labels = $arm instanceof ast_switch_arm ? ($arm->condition === null ? [] : [$arm->condition]) : $arm->labels;
-			foreach ($labels as $label) {
+			foreach ($arm->case_labels() as $label) {
 				if ($dispatch === constant_dispatch::byte_equality) {
 					$test = Cpp_String_Literals::equal_bytes('payload', constant_dispatch::string_label_bytes($label), $headers);
 					$cases[] = 'if (' . $test . ') return ' . $index . ';';
@@ -2187,10 +2191,10 @@ CPP;
 
 	/**
 	 * @param array<string,ast_global_declaration> $globals
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $headers
 	 */
-	private function native_case(ast_expression $label, constant_dispatch $dispatch, array &$globals, array &$declarations, array &$headers): string
+	private function native_case(ast_expression $label, constant_dispatch $dispatch, array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		if ($dispatch === constant_dispatch::enum_switch) return $this->value($label, $globals, $declarations, $headers);
 		$integer = constant_dispatch::integer_label($label) ?? throw new \LogicException('Invalid prepared integer label');
@@ -2199,13 +2203,13 @@ CPP;
 
 	/**
 	 * Enclose the entire protected operation. A finalizer thrown from the outer handler replaces its pending exception.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 * @return string[]
 	 */
 	private function exception_region(ast_try_statement $syntax, statement_return_target $function,
-		array &$declarations /** array<string,ast_function_declaration> */,
+		cpp_declaration_requirements $declarations,
 		array &$globals /** array<string,ast_global_declaration> */, array &$headers /** array<string,bool> */): array /** list<string> */
 	{
 		if ($syntax->finalizer === null) {
@@ -2276,13 +2280,13 @@ CPP;
 
 	/**
 	 * Lower sibling native blocks; only the typed handler binds the language exception transport.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 * @return string[]
 	 */
 	private function protected_region(ast_try_statement $syntax, statement_return_target $function,
-		array &$declarations /** array<string,ast_function_declaration> */,
+		cpp_declaration_requirements $declarations,
 		array &$globals /** array<string,ast_global_declaration> */, array &$headers /** array<string,bool> */): array /** list<string> */
 	{
 		$saved = 'saved_exception_' . $syntax->start;
@@ -2366,10 +2370,10 @@ CPP;
 	/**
 	 * Keep the selected field alive through the presence test and stage fallback work inside its branch.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
-	private function conditional_assignment(ast_assignment_statement $statement, array &$globals, array &$declarations, array &$headers): string
+	private function conditional_assignment(ast_assignment_statement $statement, array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		if ($statement instanceof ast_index_compound) {
 			$entry = $statement->target;
@@ -2431,12 +2435,12 @@ CPP;
 	/**
 	 * A statement owns its snapshot locally. A for update assigns to storage supplied by its loop.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function compound(ast_assignment_statement $statement,
 		array &$global_references /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */, ?string &$snapshot, string $snapshot_name = 'compound_previous'): string
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */, ?string &$snapshot, string $snapshot_name = 'compound_previous'): string
 	{
 		if ($statement instanceof ast_index_compound || ($statement instanceof ast_property_compound && $statement->target instanceof ast_field_expression && $statement->target->key_write_root !== null)) return $this->indexed_compound($statement, $global_references, $declarations, $headers);
 		$property = $statement instanceof ast_property_compound;
@@ -2545,11 +2549,11 @@ CPP;
 	/**
 	 * Snapshot the selected collection/key/value, never an element address across a potentially mutating RHS.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function indexed_compound(ast_index_compound|ast_property_compound $statement, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */): string
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$target = $statement->target;
 		$steps = [];
@@ -2568,12 +2572,12 @@ CPP;
 
 	/** Select the field before key effects and keep its owner alive through write-back.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
-	private function collection_root_place(ast_name_expression|ast_field_expression $root, array &$globals,
-		array &$declarations, array &$headers, array &$steps): string
+	private function collection_root_place(ast_storage_root $root, array &$globals /** array<string,ast_global_declaration> */,
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */, array &$steps /** list<string> */): string
 	{
 		if ($root instanceof ast_field_expression) {
 			$field = $this->retained_place($root, $globals, $declarations, $headers, $steps);
@@ -2585,12 +2589,12 @@ CPP;
 
 	/** Stage indices from the root outward. The returned slot expression rechecks the path at each access.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
-	private function nested_collection_place(ast_name_expression|ast_field_expression $root, ast_index_expression $row, array &$globals,
-		array &$declarations, array &$headers, array &$steps): string
+	private function nested_collection_place(ast_storage_root $root, ast_index_expression $row, array &$globals /** array<string,ast_global_declaration> */,
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */, array &$steps /** list<string> */): string
 	{
 		$owner = $row->receiver;
 		if ($owner instanceof ast_index_expression) {
@@ -2608,24 +2612,25 @@ CPP;
 	/** Save each normalized boxed key before evaluating the next operand.
 	 * @return string[] Saved intermediate key names in root-to-leaf order.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
-	private function boxed_path_keys(ast_expression $row, ast_expression|string|null $leaf, array &$globals,
-		array &$declarations, array &$headers, array &$steps): array
+	private function boxed_path_keys(ast_expression $row, ?boxed_key_site $leaf, array &$globals /** array<string,ast_global_declaration> */,
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */, array &$steps /** list<string> */): array /** list<string> */
 	{
 		$keys = [];
 		while ($row instanceof ast_index_expression || ($row instanceof ast_field_expression && $row->is_dynamic_key())) {
-			$keys['parent_key_' . $row->end] = $row instanceof ast_index_expression ? $row->index : $row->field;
+			$keys['parent_key_' . $row->end] = $row;
 			$row = $row->receiver;
 		}
 		$keys = array_reverse($keys, true);
 		$parent_keys = array_keys($keys);
 		if ($leaf !== null) $keys['element_index'] = $leaf;
-		foreach ($keys as $name => $index) {
-			if (is_string($index)) {
-				$key = self::dynamic_field_key($index);
+		foreach ($keys as $name => $site) {
+			$index = $site->index_operand();
+			if ($index === null) {
+				$key = self::dynamic_field_key($site->field);
 			} else {
 				$operand = $this->staged_operand($index, $globals, $declarations, $headers);
 				array_push($steps, ...$operand->prerequisites);
@@ -2639,12 +2644,12 @@ CPP;
 	/**
 	 * Share owner retention and single key evaluation for indexed compounds and updates.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
 	private function indexed_mutation(ast_index_compound|ast_index_update|ast_property_compound|ast_property_update $statement, string $result, bool $recheck, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */,
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */,
 		array &$steps /** list<string> */): cpp_indexed_mutation
 	{
 		$target = $statement->target;
@@ -2652,7 +2657,7 @@ CPP;
 		$root = $target instanceof ast_field_expression ? $target->key_write_root : $statement->prepared_root;
 		if ($root?->type_def() instanceof boxed_type_definition) {
 			$place = $this->collection_root_place($root, $globals, $declarations, $headers, $steps);
-			$parent_keys = $this->boxed_path_keys($target->receiver, $target instanceof ast_field_expression ? $target->field : $target->index, $globals, $declarations, $headers, $steps);
+			$parent_keys = $this->boxed_path_keys($target->receiver, $target, $globals, $declarations, $headers, $steps);
 			return new cpp_indexed_mutation($collection->lower_cpp_path_read($place, $parent_keys, 'element_index'),
 				$collection->lower_cpp_path_store($place, $parent_keys, 'element_index', $result, true));
 		}
@@ -2678,12 +2683,12 @@ CPP;
 	/**
 	 * Select each destination subscript before evaluating the next key.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
 	private function write_receiver(ast_expression $receiver, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */,
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */,
 		array &$steps /** list<string> */): string
 	{
 		if (!($receiver instanceof ast_index_expression)) {
@@ -2700,11 +2705,11 @@ CPP;
 	/**
 	 * Apply generated updates to a copied element, then store it; no element address escapes.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function indexed_update(ast_index_update|ast_property_update $statement, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */): string
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$target = $statement->target;
 		$steps = [];
@@ -2718,11 +2723,11 @@ CPP;
 	/**
 	 * Emit one subject evaluation and lazy return arms; the surrounding context owns any result conversion.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function match_selection(ast_match_expression $match, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */, ?Cpp_Staged_Result $result = null): string
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */, ?Cpp_Staged_Result $result = null): string
 	{
 		$conditional = ast_match_expression::is_condition_subject($match->subject);
 		$type = $match->subject->type_def();
@@ -2787,11 +2792,11 @@ CPP;
 	/**
 	 * Use the prepared root view and unified native transport for all throws.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function throw_call(ast_throw_expression $throw, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */): string
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$root = type_registry::exception();
 		foreach ($root->cpp_headers() as $header) $headers[$header] = true;
@@ -2802,11 +2807,11 @@ CPP;
 	/**
 	 * Exit only the selected lazy branch, with its value or the language throw.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function selection_exit(ast_expression $branch, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */, ?Cpp_Staged_Result $result = null): string
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */, ?Cpp_Staged_Result $result = null): string
 	{
 		if ($branch instanceof ast_throw_expression) {
 			$start = count($this->async_steps);
@@ -2825,10 +2830,10 @@ CPP;
 
 	/** Lower one discarded header action with the ordinary call or binding emitter.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
-	private function for_action(ast_statement $item, array &$globals, array &$declarations, array &$headers,
+	private function for_action(ast_statement $item, array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */,
 		?string &$snapshot, string $snapshot_name = 'compound_previous'): string
 	{
 		$snapshot = null;
@@ -2839,12 +2844,12 @@ CPP;
 	/**
 	 * Render a binding without its delimiter and report any required prior read to its enclosing statement or loop.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function binding(ast_local_declaration|ast_storage_write $statement,
 		array &$global_references /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */, ?string &$snapshot, string $snapshot_name = 'compound_previous',
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */, ?string &$snapshot, string $snapshot_name = 'compound_previous',
 		?string $operand_override = null, bool $borrow_snapshot = false): string
 	{
 		$snapshot = null;
@@ -2870,9 +2875,9 @@ CPP;
 			$type = $statement->type_def();
 			if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
 			if ($type instanceof record_type_definition) {
-				$declarations[$type->declaration->symbol_key()] = $type->declaration;
+				$declarations->syntax($type->declaration->symbol_key(), $type->declaration);
 			}
-			if ($type instanceof record_handle_definition) $declarations[$type->name] = $type;
+			if ($type instanceof record_handle_definition) $declarations->type($type->name, $type);
 			$conversion = $statement->initialization();
 			$value = $statement->initializer;
 			if ($type instanceof fixed_array_type) {
@@ -2974,12 +2979,12 @@ CPP;
 	/**
 	 * Fill inline dimensions in their enclosing declaration, in source order. Only byte leaves hold values.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @return string[]
 	 */
 	private function initialize_fixed_elements(ast_collection_expression $literal, string $target,
-		array &$globals, array &$declarations, array &$headers): array
+		array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): array /** list<string> */
 	{
 		$element_type = $literal->type_def()->element;
 		$steps = [];
@@ -3004,11 +3009,11 @@ CPP;
 	/**
 	 * Populate private input in the coroutine so each conversion finishes before the next entry starts.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
-	private function suspending_collection(ast_keyed_collection_expression|ast_collection_expression $literal,
-		array &$globals, array &$declarations, array &$headers): string
+	private function suspending_collection(ast_collection_literal $literal,
+		array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$type = $literal->type_def();
 		$keyed = $literal instanceof ast_keyed_collection_expression;
@@ -3052,10 +3057,10 @@ CPP;
 	/**
 	 * Release a nested operand's staged owners before evaluating the next sibling.
 	 * @param array<string,ast_global_declaration> $global_references
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $required_headers
 	 */
-	private function scoped_async_operand(ast_expression $value, array &$global_references, array &$declarations, array &$required_headers,
+	private function scoped_async_operand(ast_expression $value, array &$global_references /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */,
 		bool &$reorderable, bool $typed_initializer, bool $logical_root, bool $bare_comparison, ?Cpp_Staged_Result $destination): string
 	{
 		$start = count($this->async_steps);
@@ -3081,14 +3086,14 @@ CPP;
 	 * $bare_comparison: the condition accepts an unparenthesized comparison (not the operand of !).
 	 * $reorderable: output proof for this subtree, computed during lowering, never retained in preparation.
 	 * True permits unsequenced evaluation only alongside other proven subtrees; calls always remain false.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 * @param ast_global_declaration[] $global_references
 	 * @param list<string>|null $statement_setup
 	 */
 	private function value(ast_expression $value, array &$global_references /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$required_headers /** array<string,bool> */,
-		bool &$reorderable = false, bool $typed_initializer = false, bool $logical_root = false, bool $bare_comparison = false, bool $borrow_result = false, bool $inside_scope = false, ?Cpp_Staged_Result $destination = null, ?array &$statement_setup = null): string
+		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */,
+		bool &$reorderable = false, bool $typed_initializer = false, bool $logical_root = false, bool $bare_comparison = false, bool $borrow_result = false, bool $inside_scope = false, ?Cpp_Staged_Result $destination = null, ?array &$statement_setup /** list<string> */ = null): string
 	{
 		if ($value === $this->guarded_receiver) {
 			$reorderable = true;
@@ -3101,7 +3106,7 @@ CPP;
 		}
 		$reorderable = false;
 		$value_type = $value->type_def();
-		if ($value_type instanceof record_handle_definition) $declarations[$value_type->name] = $value_type;
+		if ($value_type instanceof record_handle_definition) $declarations->type($value_type->name, $value_type);
 		if ($value instanceof ast_take_expression) {
 			$input = $this->value($value->input, $global_references, $declarations, $required_headers);
 			$slot = $value->slots[0];
@@ -3115,13 +3120,13 @@ CPP;
 		}
 		if ($value_type instanceof record_result_type_definition) {
 			$payload = $value_type->payload_type;
-			if ($payload instanceof shared_record_type_definition) $declarations[$payload->name] = $payload;
+			if ($payload instanceof shared_record_type_definition) $declarations->type($payload->name, $payload);
 			$record = $payload instanceof shared_record_type_definition ? $payload->payload : $payload;
-			$declarations[$record->declaration->symbol_key()] = $record->declaration;
+			$declarations->syntax($record->declaration->symbol_key(), $record->declaration);
 		}
 		if ($value_type instanceof enum_type_definition || $value_type instanceof nullable_enum_type_definition) {
 			$enum = $value_type instanceof nullable_enum_type_definition ? $value_type->payload_type : $value_type;
-			$declarations[$enum->declaration->symbol_key()] = $enum->declaration;
+			$declarations->syntax($enum->declaration->symbol_key(), $enum->declaration);
 		}
 		if ($value_type instanceof record_handle_definition || $value_type instanceof record_type_definition) {
 			++$this->record_expressions;
@@ -3138,7 +3143,7 @@ CPP;
 			$callee = $producer->function_def();
 			$name = self::function_name($callee);
 			$task_name = $suspends ? $this->require_task($callee->return_type_def(), $required_headers) : null;
-			$declarations[$name] = $callee;
+			$declarations->syntax($name, $callee);
 			$call = $this->invocation($producer, $callee, $suspends ? $name : $name . 'wait',
 				$callee->return_type_def(), $global_references, $declarations, $required_headers,
 				$task_name, $statement_setup);
@@ -3227,7 +3232,7 @@ CPP;
 		}
 		if ($value instanceof ast_ownership_expression) {
 			$type = $value->type_def();
-			$declarations[$type->name] = $type;
+			$declarations->type($type->name, $type);
 			$operand = $this->value($value->operand, $global_references, $declarations, $required_headers);
 			return $value->lock ? '(' . $operand . ').lock()' : $type->cpp_type() . '(' . $operand . ')';
 		}
@@ -3246,7 +3251,7 @@ CPP;
 				$message = $this->value($value->arguments[0], $global_references, $declarations, $required_headers);
 				return $type->factory->symbol . '(' . $message . ', ' . $this->exception_origin($value) . ')';
 			}
-			if ($shared) $declarations[$type->name] = $type;
+			if ($shared) $declarations->type($type->name, $type);
 			if ($value->arguments === [] && !$shared) return '{}';
 			$record = $shared ? $type->payload : $type;
 			$constructor = $record->constructor();
@@ -3276,7 +3281,7 @@ CPP;
 					$read = $helper->symbol . '(' . $owner->lower_cpp_extract('owner') . ')';
 				} else {
 					$receiver_type = $receiver->member_type();
-					if ($receiver_type instanceof shared_record_type_definition) $declarations[$receiver_type->payload->declaration->symbol_key()] = $receiver_type->payload->declaration;
+					if ($receiver_type instanceof shared_record_type_definition) $declarations->syntax($receiver_type->payload->declaration->symbol_key(), $receiver_type->payload->declaration);
 					$read = 'owner->' . Cpp_Identifier::source($member->field);
 				}
 				$present = $this->conversion($value_type, $value->conversion, $read, $member);
@@ -3295,7 +3300,7 @@ CPP;
 			} else {
 				$method = $member->implementation();
 				$name = self::function_name($method);
-				$declarations[$name] = $method;
+				$declarations->syntax($name, $method);
 				$selected = $this->invocation($member, $method, $name, $member->type_def(), $global_references, $declarations, $required_headers,
 					selected_receiver: '*owner.operator->()');
 			}
@@ -3340,8 +3345,8 @@ CPP;
 		}
 		if (($value instanceof ast_collection_expression || $value instanceof ast_keyed_collection_expression) && $value->record_call !== null) {
 			$record = $value_type instanceof shared_record_type_definition ? $value_type->payload : $value_type;
-			if ($value_type instanceof shared_record_type_definition) $declarations[$value_type->name] = $value_type;
-			$declarations[$record->declaration->symbol_key()] = $record->declaration;
+			if ($value_type instanceof shared_record_type_definition) $declarations->type($value_type->name, $value_type);
+			$declarations->syntax($record->declaration->symbol_key(), $record->declaration);
 			$constructor = $record->constructor();
 			$name = $value_type->cpp_type();
 			if ($constructor !== null) {
@@ -3718,7 +3723,7 @@ CPP;
 		if ($value instanceof ast_callable_reference) {
 			$function = $value->implementation();
 			$name = self::function_name($function);
-			$declarations[$name] = $function;
+			$declarations->syntax($name, $function);
 			$reorderable = true;
 			return '&' . $name;
 		}
@@ -3754,9 +3759,9 @@ CPP;
 				if ($value_type instanceof application_collection_type) $this->concrete_collections->request($value_type);
 				if ($function instanceof record_decode_function || $function instanceof record_encode_function) {
 					$target = $function->target;
-					$declarations[$target->declaration->symbol_key()] = $target->declaration;
+					$declarations->syntax($target->declaration->symbol_key(), $target->declaration);
 					$owner = $function instanceof record_encode_function ? $function->parameters[0] : $target->default_type();
-					if ($owner instanceof shared_record_type_definition) $declarations[$owner->name] = $owner;
+					if ($owner instanceof shared_record_type_definition) $declarations->type($owner->name, $owner);
 				}
 				if ($function instanceof dump_function) {
 					$type = $function->parameters[0];
@@ -3934,7 +3939,7 @@ CPP;
 				return self::staged_call($call, $steps, '', $statement_setup);
 			}
 			$name = self::function_name($function);
-			$declarations[$name] = $function;
+			$declarations->syntax($name, $function);
 			$result = $function->return_type_def();
 			// For a complete two-argument call the prepared slots form their own inverse.
 			$reversed = count($value->arguments) === 2 && count($function->parameters) === 2 && ($value->named->slots[0] ?? 0) === 1;
@@ -3985,11 +3990,11 @@ CPP;
 	/**
 	 * Emit the bound declaration independently of its written qualifier.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 */
 	private function name_value(ast_name_expression $value, array &$global_references /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$required_headers /** array<string,bool> */,
+		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */,
 		bool &$reorderable = false): string
 	{
 		$declaration = $value->declaration();
@@ -4039,14 +4044,14 @@ CPP;
 		return $name;
 	}
 
-	/** Project a prepared union read through the successful guard or its proven complement. @param ast_declaration_interface[] $declarations */
-	private function union_pointer(ast_name_expression $value, ast_local_binding $local, array &$declarations /** array<string,ast_declaration_interface> */): ?string
+	/** Project a prepared union read through the successful guard or its proven complement. @param cpp_declaration_requirements $declarations */
+	private function union_pointer(ast_name_expression $value, ast_local_binding $local, cpp_declaration_requirements $declarations): ?string
 	{
 		if (($guard = $value->guard()) !== null) return 'scpp_guard_' . $guard->start;
 		$arm = $value->type_def();
 		if (!($arm instanceof shared_record_type_definition) || $arm === $local->type_def()->base) return null;
 		$record = $arm->payload->declaration;
-		$declarations[$record->symbol_key()] = $record;
+		$declarations->syntax($record->symbol_key(), $record);
 		return 'static_cast<' . $arm->payload->cpp_type() . '*>(' . $this->name($local) . '.view)';
 	}
 
@@ -4054,11 +4059,11 @@ CPP;
 	 * End an effectful qualifier's full expression before the selected read or call.
 	 * @param string[] $steps
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function qualified_operand(ast_expression $receiver, string $operand, array &$steps /** list<string> */,
-		array &$globals /** array<string,ast_global_declaration> */, array &$declarations /** array<string,ast_function_declaration> */,
+		array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations,
 		array &$headers /** array<string,bool> */): string
 	{
 		$discard = $this->discard_qualifier($receiver, $globals, $declarations, $headers);
@@ -4071,18 +4076,18 @@ CPP;
 
 	/**
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function discard_qualifier(ast_expression $receiver, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */): string
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		return 'static_cast<void>(' . $this->value($receiver, $globals, $declarations, $headers) . ')';
 	}
 
 	/** Probe each index once, evaluating later keys only inside successful outer lookups.
-	 * @param ast_global_declaration[] $globals @param ast_function_declaration[] $declarations @param bool[] $headers */
-	private function indexed_callable_presence(ast_isset_expression $test, array &$globals, array &$declarations, array &$headers): string
+	 * @param ast_global_declaration[] $globals @param cpp_declaration_requirements $declarations @param bool[] $headers */
+	private function indexed_callable_presence(ast_isset_expression $test, array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$path = [];
 		$base = $test->operand;
@@ -4117,13 +4122,13 @@ CPP;
 		return '([&]() { ' . implode(' ', $steps) . ' return ' . $result . '; }())';
 	}
 
-	/** Emit a direct checked borrow at a source member access. @param bool[] $headers @param ast_global_declaration[] $globals @param ast_function_declaration[] $declarations */
-	private function member_operand(ast_expression $receiver, array &$globals, array &$declarations, array &$headers): string
+	/** Emit a direct checked borrow at a source member access. @param bool[] $headers @param ast_global_declaration[] $globals @param cpp_declaration_requirements $declarations */
+	private function member_operand(ast_expression $receiver, array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$receiver_type = $receiver->member_type();
 		if ($receiver_type instanceof shared_record_type_definition) {
 			$payload = $receiver_type->payload->declaration;
-			$declarations[$payload->symbol_key()] = $payload;
+			$declarations->syntax($payload->symbol_key(), $payload);
 		}
 		$raw = $this->value($receiver, $globals, $declarations, $headers, borrow_result: true);
 		return $receiver->member_borrow?->lower_cpp_borrow($raw) ?? $raw;
@@ -4132,12 +4137,12 @@ CPP;
 	/**
 	 * Select a receiver or writable field and retain its nearest enclosing allocation across operand effects.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
 	private function retained_place(ast_expression $receiver, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */,
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */,
 		array &$steps /** list<string> */, ?bool &$inline_storage = null, string $owner_name = 'receiver_owner', bool $full_expression = false): string
 	{
 		if ($receiver instanceof ast_index_expression && $receiver->receiver->type_def() instanceof fixed_array_type) {
@@ -4187,13 +4192,13 @@ CPP;
 	/**
 	 * Emit one prepared source invocation with the ordinary conversion and left-to-right argument rules.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 * @param list<string>|null $statement_setup
 	 */
-	private function invocation(ast_call_expression|ast_construction_expression $value, ast_function_declaration|ast_lambda_expression|callback_type_definition|runtime_function|data_constructor_signature $function,
+	private function invocation(ast_invocation_expression $value, ast_function_declaration|ast_lambda_expression|callback_type_definition|runtime_function|data_constructor_signature $function,
 		string $name, type_definition $result, array &$global_references /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$required_headers /** array<string,bool> */, ?string $native_result = null, ?array &$statement_setup = null,
+		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */, ?string $native_result = null, ?array &$statement_setup /** list<string> */ = null,
 		?string $selected_receiver = null): string
 	{
 		$steps = [];
@@ -4413,11 +4418,11 @@ CPP;
 	/**
 	 * Consume the selected typed traversal; its operand temporaries live through the entire loop.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function collection_transform(ast_call_expression $call, collection_transform_function $function,
-		array &$globals, array &$declarations, array &$headers): string
+		array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$callback_first = $function->name() === 'array_map';
 		$input = $call->arguments[$callback_first ? 1 : 0];
@@ -4460,12 +4465,12 @@ CPP;
 	/**
 	 * Fill one owned pack in source order, sharing append and conversion lowering with base construction.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param list<string> $steps
 	 */
-	private function variadic_pack(ast_call_expression|ast_construction_expression $site, int $start, sequence_initializer_type $pack,
-		array &$globals, array &$declarations, array &$headers, array &$steps): string
+	private function variadic_pack(ast_invocation_expression $site, int $start, sequence_initializer_type $pack,
+		array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */, array &$steps /** list<string> */): string
 	{
 		$name = 'pack_' . $site->start . '_' . $site->end;
 		$steps[] = $pack->lower_cpp_empty_local($name) . ';';
@@ -4481,24 +4486,24 @@ CPP;
 		return $name;
 	}
 
-	/** Collect declarations for a callable's result and inputs even when the local starts absent. @param (ast_declaration_interface|type_definition)[] $declarations */
-	private function callable_dependencies(callback_type_definition $signature, array &$declarations /** array<string,ast_declaration_interface|type_definition> */): void
+	/** Collect declarations for a callable's result and inputs even when the local starts absent. @param cpp_declaration_requirements $declarations */
+	private function callable_dependencies(callback_type_definition $signature, cpp_declaration_requirements $declarations): void
 	{
-		self::visit_signature_type_dependencies($signature, function (type_definition $component) use (&$declarations): void {
+		self::visit_signature_type_dependencies($signature, function (type_definition $component) use ($declarations): void {
 			if ($component instanceof application_collection_type) $this->concrete_collections->request($component);
-			elseif ($component instanceof enum_type_definition || $component instanceof record_type_definition) $declarations[$component->declaration->symbol_key()] = $component->declaration;
-			else $declarations[$component->name] = $component;
+			elseif ($component instanceof enum_type_definition || $component instanceof record_type_definition) $declarations->syntax($component->declaration->symbol_key(), $component->declaration);
+			else $declarations->type($component->name, $component);
 		});
 	}
 
 	/**
 	 * Snapshot caller operands, materialize grants with stable storage, then submit one joined batch.
 	 * @param ast_global_declaration[] $global_references
-	 * @param (ast_declaration_interface|type_definition)[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 */
 	private function joined_batch(ast_call_expression $value, array &$global_references /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_declaration_interface|type_definition> */, array &$required_headers /** array<string,bool> */): string
+		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */): string
 	{
 		$required_headers['scpp/mt_segments.hpp'] = true;
 		$jobs = [];
@@ -4533,7 +4538,7 @@ CPP;
 			} else {
 				$worker = $launch->implementation();
 				$name = self::function_name($worker);
-				$declarations[$name] = $worker;
+				$declarations->syntax($name, $worker);
 				$this->collect_signature_types($worker, $declarations);
 			}
 			$args = [];
@@ -4612,10 +4617,10 @@ CPP;
 	/**
 	 * Emit the concrete closure in place, with its own expression and result conversion.
 	 * @param array<string,ast_global_declaration> $globals
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $headers
 	 */
-	private function lambda(ast_lambda_expression $lambda, array &$globals, array &$declarations, array &$headers): string
+	private function lambda(ast_lambda_expression $lambda, array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$type = $lambda->type_def();
 		$signature = $type->signature;
@@ -4669,14 +4674,14 @@ CPP;
 		}
 	}
 
-	/** Calls and definitions use complete record types. @param (ast_declaration_interface|record_handle_definition)[] $declarations */
-	private function collect_signature_types(ast_function_declaration $function, array &$declarations): void
+	/** Calls and definitions use complete record types. @param cpp_declaration_requirements $declarations */
+	private function collect_signature_types(ast_function_declaration $function, cpp_declaration_requirements $declarations): void
 	{
-		$collect = function (type_definition $type, bool $collection_slot = false) use (&$declarations): void {
+		$collect = function (type_definition $type, bool $collection_slot = false) use ($declarations): void {
 			if ($collection_slot && $type instanceof record_handle_definition && $this->source_owner($type->payload)) return;
 			if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
-			elseif ($type instanceof record_type_definition || $type instanceof enum_type_definition) $declarations[$type->declaration->symbol_key()] = $type->declaration;
-			else $declarations[$type->name] = $type;
+			elseif ($type instanceof record_type_definition || $type instanceof enum_type_definition) $declarations->syntax($type->declaration->symbol_key(), $type->declaration);
+			else $declarations->type($type->name, $type);
 		};
 		if ($this->headers?->declaration_header($function) !== null) {
 			self::visit_signature_application_types($function, $collect);
@@ -4695,11 +4700,11 @@ CPP;
 	/**
 	 * Braced base initialization sequences converted arguments without a temporary base payload.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	private function base_initializer(ast_base_initialization $site, array &$globals /** array<string,ast_global_declaration> */,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */): string
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		if ($site->type_def() === type_void::instance()) return '';
 		/** @var record_type_definition $base */
@@ -4801,7 +4806,7 @@ CPP;
 	}
 
 	/** @return string[] Parameter types need only forward declarations in the native payload and owner declarations. */
-	private function record_signature_forwards(ast_record_declaration $record): array
+	private function record_signature_forwards(ast_record_declaration $record): array /** array<string,string> */
 	{
 		$forwards = [];
 		$collect = self::signature_forward_collector($forwards);
@@ -4827,7 +4832,7 @@ CPP;
 	}
 
 	/** Request the complete promise through the resolved type's task publication. @param bool[] $headers */
-	private function require_task(type_definition $result, array &$headers): string
+	private function require_task(type_definition $result, array &$headers /** array<string,bool> */): string
 	{
 		return $result->async_task()->require_definition($this->root, $result, $headers, $this->async_results);
 	}
@@ -4930,7 +4935,7 @@ CPP;
 		$local = $scope . '::';
 		$tokens = '~(?:"[^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+"|\'(?:\\\\.|[^\'\\\\])*\'|//[^\n]*|/\*[\s\S]*?\*/)(*SKIP)(*F)|'
 			. '(?<![a-zA-Z0-9_:])((?:::)?(?:[a-zA-Z_]\w*::)+[a-zA-Z_]\w*)(\(\)|\()?~';
-		return preg_replace_callback($tokens, function (array $match) use ($root, $local, $body): string {
+		return preg_replace_callback($tokens, function (array $match /** list<string> */) use ($root, $local, $body): string {
 			$name = $match[1];
 			$relative = str_starts_with($name, $root) ? substr($name, strlen($root)) : $name;
 			$call = $match[2] ?? '';
@@ -4984,13 +4989,13 @@ CPP;
 	}
 
 	/** @param list<string> $statements */
-	private static function string_append_block(array $statements): string
+	private static function string_append_block(array $statements /** list<string> */): string
 	{
 		return "{\n\t" . str_replace("\n", "\n\t", implode("\n", $statements)) . "\n}";
 	}
 
 	/** @param list<string> $steps @param ?list<string> $statement_setup */
-	private static function staged_call(string $call, array $steps, string $return_clause, ?array &$statement_setup): string
+	private static function staged_call(string $call, array $steps /** list<string> */, string $return_clause, ?array &$statement_setup /** list<string> */): string
 	{
 		if ($statement_setup !== null) {
 			$statement_setup = $steps;
@@ -5033,7 +5038,7 @@ CPP;
 	{
 		$seen = [];
 		$expand = static function (string $body) use (&$expand, &$seen, $files): string {
-			return preg_replace_callback('/^#include "([A-Za-z0-9_.-]+\.hpp)"$/m', static function (array $match) use (&$expand, &$seen, $files): string {
+			return preg_replace_callback('/^#include "([A-Za-z0-9_.-]+\.hpp)"$/m', static function (array $match /** list<string> */) use (&$expand, &$seen, $files): string {
 				$path = 'units/' . $match[1];
 				if (!isset($files[$path])) return $match[0];
 				if (isset($seen[$path])) return '';
@@ -5074,7 +5079,7 @@ CPP;
 
 	/** Collect the native declarations needed to name a signature before its component definitions.
 	 * @param string[] $forwards */
-	private static function signature_forward_collector(array &$forwards): \Closure
+	private static function signature_forward_collector(array &$forwards /** array<string,string> */): \Closure
 	{
 		return static function (type_definition $type) use (&$forwards): void {
 			if ($type instanceof intersection_type_definition) {
@@ -5091,7 +5096,7 @@ CPP;
 	}
 
 	/** @return string[] Forwards for a callable whose arguments can include its enclosing collection. */
-	public static function callable_forwards(owned_callable_type $type): array
+	public static function callable_forwards(owned_callable_type $type): array /** array<string,string> */
 	{
 		$forwards = [];
 		self::visit_signature_type_dependencies($type, self::signature_forward_collector($forwards));
@@ -5196,8 +5201,11 @@ CPP;
 		return "using namespace ::scpp::types;\nusing namespace ::scpp::$flavor;\n";
 	}
 
-	/** Join adjacent emitter-owned namespace blocks without touching their contents. @param string[] $fragments @param string[] $scopes */
-	public static function join_scoped(array $fragments, array $scopes, ?string &$only_scope = null): string
+	/** Join adjacent emitter-owned namespace blocks without touching their contents.
+	 * @template K of array-key
+	 * @param array<K,string> $fragments @param array<K,string> $scopes Sparse scopes use the same positions or symbols as their fragments.
+	 */
+	public static function join_scoped(array $fragments /** array<K,string> */, array $scopes /** array<K,string> */, ?string &$only_scope = null): string
 	{
 		$chunks = [];
 		$only_scope = '';
@@ -5245,7 +5253,7 @@ CPP;
 	private static function name_component(string $name): string
 	{
 		return preg_replace_callback('/Z|[^A-Za-z0-9_]|^[_0-9]|_(?=_|$|(?:ns|m|by)(?:_|$))/',
-			static fn(array $match): string => 'Z' . bin2hex($match[0]), $name);
+			static fn(array $match /** list<string> */): string => 'Z' . bin2hex($match[0]), $name);
 	}
 
 	public static function qualified_name(ast_declaration_interface $declaration): string

@@ -178,7 +178,7 @@ final readonly class project_input_snapshot
 			$modules[$name] = new project_module_inputs($module['root'], $module['type'], $module['manifest'] ?? null,
 				$module['artifacts'], $module['dependencies'], $sources, $module['generated_target'] ?? null, $module['expression_version'] ?? null);
 		}
-		$other = array_map(static fn(array $stat): file_stat => new file_stat($stat['mtime'], $stat['size']), $row['other_inputs']);
+		$other = array_map(static fn(array $stat /** array{mtime:int,size:int} */): file_stat => new file_stat($stat['mtime'], $stat['size']), $row['other_inputs']);
 		return new self($row['php'], $row['entry'], $row['reflection'], $row['general_api'], $row['group_async_methods'],
 			$row['cpp_namespace'], $modules, $other, $row['optimize_functions'] ?? []);
 	}

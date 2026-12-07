@@ -19,9 +19,9 @@ final class ast_echo_statement extends ast_statement
 	public readonly array $values /** list<ast_expression> */;
 
 	/** Prepared fact: only operands requiring an implicit formatter have entries, indexed in source order.
-	 * @var array<int,runtime_function|ast_function_declaration>
+	 * @var array<int,callable_signature>
 	 */
-	public array $formatters /** array<uint32,runtime_function|ast_function_declaration> */ = [];
+	public array $formatters /** array<uint32,callable_signature> */ = [];
 
 	/**
 	 * @param ast_expression[] $values

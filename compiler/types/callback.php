@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** A callable signature owned by its declaring parameter, with canonical component types. */
-final class callback_type_definition extends type_definition
+final class callback_type_definition extends type_definition implements reference_call_node
 {
 	/**
 	 * @param type_definition[] $inputs
@@ -17,6 +17,11 @@ final class callback_type_definition extends type_definition
 		$name = $result->name . ($reference_origin === null ? '' : '&');
 		foreach ($inputs as $i => $input) $name .= ',' . $this->input_spelling($i);
 		parent::__construct('callback<' . $name . '>');
+	}
+
+	public function cycle_return_target(): ?statement_return_target
+	{
+		return null;
 	}
 
 	public function input_spelling(int $index): string
@@ -179,7 +184,7 @@ final class callable_signature_index
 }
 
 /** Explicit callable storage owns a copy of its target and has an absent default state. */
-final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type
+final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type, reference_call_node
 {
 	use collection_specializations;
 	use concrete_value_storage;
@@ -189,6 +194,11 @@ final class owned_callable_type extends type_definition implements presence_test
 		$inputs = [];
 		foreach ($signature->inputs as $i => $input) $inputs[] = $signature->input_spelling($i);
 		parent::__construct('function<' . $signature->result->name . $signature->result_suffix() . '(' . implode(',', $inputs) . ')>');
+	}
+
+	public function cycle_return_target(): ?statement_return_target
+	{
+		return null;
 	}
 
 	public function matches(type_definition $other): bool

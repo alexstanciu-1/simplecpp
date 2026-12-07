@@ -42,7 +42,7 @@ final class ast_call_statement extends ast_statement
 }
 
 /** Direct task consumption, such as return await read_value(). */
-final class ast_await_expression extends ast_expression
+final class ast_await_expression extends ast_discardable_expression
 {
 	public readonly ast_call_expression $operand;
 
@@ -66,9 +66,9 @@ final class ast_await_expression extends ast_expression
 /** Discard an awaited call or a nullsafe invocation at a statement boundary. */
 final class ast_discard_statement extends ast_statement
 {
-	public readonly ast_await_expression|ast_nullsafe_member $value;
+	public readonly ast_discardable_expression $value;
 
-	public function __construct(ast_await_expression|ast_nullsafe_member $value, int $end /** uint32 */)
+	public function __construct(ast_discardable_expression $value, int $end /** uint32 */)
 	{
 		parent::__construct($value->start, $end);
 		$this->value = $value;
@@ -104,14 +104,14 @@ enum call_qualifier: int /** uint8 */
 final class ast_callable_reference extends ast_expression
 {
 	/** Native non-owning stable symbol or selected static implementation. */
-	private symbol_entry|called_method_instance|null $target = null;
+	private ?named_callable_target $target = null;
 
 	public function __construct(public readonly string $name, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 	}
 
-	public function settle_target(symbol_entry|called_method_instance $target, callback_type_definition $signature): void
+	public function settle_target(named_callable_target $target, callback_type_definition $signature): void
 	{
 		$this->target = $target;
 		$this->settle_value($signature, null);
@@ -119,7 +119,7 @@ final class ast_callable_reference extends ast_expression
 
 	public function implementation(): ast_function_declaration
 	{
-		return ($this->target instanceof called_method_instance ? $this->target->implementation : $this->target?->declaration())
+		return $this->target?->callable_implementation()
 			?? throw new \LogicException('Callback target is not settled');
 	}
 
@@ -134,7 +134,7 @@ final class ast_callable_reference extends ast_expression
 interface statement_return_target
 {
 	/** @var ast_parameter_declaration[] */
-	public array $parameters {
+	public array $parameters /** list<ast_parameter_declaration> */ {
 		get;
 	}
 	public bool $returns_reference {
@@ -184,7 +184,7 @@ final class ast_closure_capture extends ast_local_declaration
 }
 
 /** Owns the signature and body while its enclosing function owns incremental preparation. */
-final class ast_lambda_expression extends ast_expression implements statement_return_target
+final class ast_lambda_expression extends ast_expression implements statement_return_target, reference_call_node, reference_call_target
 {
 	use ast_parameter_list;
 
@@ -208,7 +208,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** CONSTRUCTOR */
 	/** @param ast_parameter_declaration[] $parameters @param ast_closure_capture[] $captures */
 	public function __construct(int $start /** uint32 */, public readonly array $parameters /** list<ast_parameter_declaration> */,
-		public readonly ?ast_type_reference $result, public readonly ast_expression|ast_block $body, public readonly array $captures /** list<ast_closure_capture> */ = [],
+		public readonly ?ast_type_reference $result, public readonly ast_closure_body $body, public readonly array $captures /** list<ast_closure_capture> */ = [],
 		public readonly bool $explicit_receiver = false, public readonly bool $returns_reference = false)
 	{
 		parent::__construct($start, $body->end);
@@ -219,6 +219,16 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	}
 
 	/** METHODS */
+	public function cycle_return_target(): ?statement_return_target
+	{
+		return $this;
+	}
+
+	public function cycle_callee(): ?reference_call_node
+	{
+		return $this;
+	}
+
 	public function return_type_def(): type_definition
 	{
 		return $this->type_def()->signature->result;
@@ -250,8 +260,10 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 }
 
 /** A named invocation owns arguments and their conversion facts; example: identity("hello"). */
-class ast_call_expression extends ast_expression
+class ast_call_expression extends ast_invocation_expression implements ast_member_site, prepared_call_target
 {
+	use indirect_call_target;
+
 	/** PROPERTIES */
 	public readonly string $name;
 	/** Written member separator; JS dotted names may resolve to namespace functions. */
@@ -260,8 +272,6 @@ class ast_call_expression extends ast_expression
 	public readonly ?ast_expression $receiver;
 	/** Written lexical qualifier, retained independently of the name used in lookup. */
 	public readonly call_qualifier $qualifier;
-	/** @var ast_expression[] Native owning arguments in source order. */
-	public readonly array $arguments /** list<ast_expression> */;
 
 	/** PREP FACTS */
 	/** Prepared fact: fixed ancestor implementation on the current instance; false before preparation/reset. */
@@ -278,7 +288,7 @@ class ast_call_expression extends ast_expression
 	public private(set) ?string $segment_borrow = null;
 
 	/** Prepared fact: native non-owning target binding or direct producer operand; null before preparation or after reset. */
-	private symbol_entry|runtime_function|called_method_instance|ast_local_binding|ast_call_expression|null $function_symbol = null;
+	private ?prepared_call_target $function_symbol = null;
 	/** @var int[] Prepared fact: approved positional conversions; empty before preparation or after reset. */
 	private array $conversions /** list<uint16> */ = [];
 
@@ -419,13 +429,9 @@ class ast_call_expression extends ast_expression
 		return $this->function_symbol instanceof ast_local_binding ? $this->function_symbol : null;
 	}
 
-	public function function_def(): ast_function_declaration|runtime_function
+	public function function_def(): callable_signature
 	{
-		if ($this->function_symbol instanceof runtime_function) {
-			return $this->function_symbol;
-		}
-		if ($this->function_symbol instanceof called_method_instance) return $this->function_symbol->method->declaration();
-		return ($this->function_symbol instanceof symbol_entry ? $this->function_symbol->declaration() : null) ?? throw new \LogicException('Call target is not settled or was removed');
+		return $this->function_symbol?->direct_signature() ?? throw new \LogicException('Call target is not settled or was removed');
 	}
 
 	/** Return the caller's bound slot when this call yields a reference to one argument. */
@@ -446,7 +452,7 @@ class ast_call_expression extends ast_expression
 	}
 
 	/** Lower only after the coordinator has settled all reachable implementations. */
-	public function implementation(): ast_function_declaration|runtime_function
+	public function implementation(): callable_signature
 	{
 		return $this->function_symbol instanceof called_method_instance ? $this->function_symbol->implementation : $this->function_def();
 	}
@@ -509,7 +515,7 @@ final class ast_job_repetition extends ast_call_expression
 final class ast_inline_job extends ast_call_expression
 {
 	/** @param ast_expression[] $inputs @param list<string> $binding_kinds Written access mode for each operand. */
-	public function __construct(ast_lambda_expression $worker, array $inputs, public readonly array $binding_kinds, public readonly ?ast_produced_binding $iteration)
+	public function __construct(ast_lambda_expression $worker, array $inputs /** list<ast_expression> */, public readonly array $binding_kinds /** list<string> */, public readonly ?ast_produced_binding $iteration)
 	{
 		parent::__construct($worker->start, $worker->end, 'job', null, $inputs, $worker);
 		$iteration?->attach($this);
@@ -520,7 +526,7 @@ final class ast_inline_job extends ast_call_expression
 final class ast_parallel_expression extends ast_call_expression
 {
 	/** @param ast_expression[] $jobs */
-	public function __construct(int $start, int $end, array $jobs, ?ast_expression $workers)
+	public function __construct(int $start, int $end, array $jobs /** list<ast_expression> */, ?ast_expression $workers)
 	{
 		parent::__construct($start, $end, 'parallel', null, $jobs, $workers);
 	}
@@ -541,7 +547,7 @@ final class Named_Arguments
 
 	/** METHODS */
 	/** Resolve against the current published signature. Only explicit operands can consume a slot. */
-	public function bind_slots(ast_call_expression|ast_construction_expression $site, ast_function_declaration|runtime_function|ast_lambda_expression|data_constructor_signature $function,
+	public function bind_slots(ast_invocation_expression $site, ast_function_declaration|runtime_function|ast_lambda_expression|data_constructor_signature $function,
 		?int $variadic = null): void
 	{
 		$names = [];
@@ -581,7 +587,7 @@ final class Named_Arguments
 	 * @param T[] $parameters
 	 * @return T[]
 	 */
-	public function evaluation_parameters(array $parameters): array
+	public function evaluation_parameters(array $parameters /** list<T> */): array /** list<T> */
 	{
 		return array_map(static fn(int $slot) => $parameters[$slot], $this->slots);
 	}
@@ -600,7 +606,7 @@ final class Named_Arguments
 	 * @param T[] $operands
 	 * @return T[]
 	 */
-	public function parameter_order(array $operands): array
+	public function parameter_order(array $operands /** list<T> */): array /** list<T> */
 	{
 		$ordered = $operands;
 		foreach ($this->slots as $index => $slot) $ordered[$slot] = $operands[$index];
@@ -645,7 +651,7 @@ final class ast_named_call extends ast_call_expression
  * ```
  * The body owns the echo and return statements, local collection and completed body facts.
  */
-final class ast_function_body extends ast_statement_block implements dependency_watcher
+final class ast_function_body extends ast_statement_block implements dependency_watcher, reference_call_node
 {
 	/** PROPERTIES */
 	/** Native non-owning queue reference; null outside incremental ownership or after retirement. */
@@ -668,6 +674,11 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public int $name_lookups /** uint32 */ = 0;
 
 	/** METHODS */
+	public function cycle_return_target(): ?statement_return_target
+	{
+		return $this->parent;
+	}
+
 	/** Attach only after successful frontend publication; null retires replaced or removed syntax. */
 	public function attach_preparation_work(?preparation_work $work, string $source_key = ''): void
 	{
@@ -840,7 +851,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
  * ```
  * short_name is ping, return_type_reference names void, and return_type_def() is unavailable until declaration preparation.
  */
-final class ast_function_declaration extends ast_node implements ast_file_declaration, dependency_watcher, callable_signature, statement_return_target
+final class ast_function_declaration extends ast_node implements ast_record_member, dependency_watcher, callable_signature, statement_return_target
 {
 	use ast_declaration { name as private namespace_name; }
 	use ast_parameter_list;
@@ -1193,7 +1204,7 @@ final class ast_provider_call extends ast_call_expression
 	public readonly provider_syntax $syntax;
 
 	/** @param ast_name_expression[] $arguments */
-	public function __construct(int $start, int $end, string $name, array $arguments, provider_syntax $syntax)
+	public function __construct(int $start, int $end, string $name, array $arguments /** list<ast_name_expression> */, provider_syntax $syntax)
 	{
 		parent::__construct($start,$end,$name,null,$arguments);
 		$this->syntax = $syntax;

@@ -6,6 +6,8 @@ namespace scpp\compiler;
 /** PHP source location selected at preparation and anchored to the executable at startup. */
 enum php_source_path: string implements name_binding
 {
+	use direct_name_target;
+
 	case file = '__FILE__';
 	case directory = '__DIR__';
 
@@ -18,6 +20,8 @@ enum php_source_path: string implements name_binding
 /** Published integer literal from runtime metadata, e.g. PHP STR_PAD_LEFT. */
 final readonly class runtime_integer_constant implements name_binding
 {
+	use direct_name_target;
+
 	private string $key;
 	public int $value /** int64 */;
 

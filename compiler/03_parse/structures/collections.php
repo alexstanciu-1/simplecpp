@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Contextual keyed record invocation is discarded whenever its literal is prepared again. */
-trait record_literal_preparation
+abstract class ast_collection_literal extends ast_expression
 {
 	public ?ast_data_construction $record_call = null;
 
@@ -16,10 +16,8 @@ trait record_literal_preparation
 }
 
 /** Typed [] or [a, b] initializer; owns ordered syntax and uses the destination's collection contract. */
-class ast_collection_expression extends ast_expression
+class ast_collection_expression extends ast_collection_literal
 {
-	use record_literal_preparation;
-
 	/** PROPERTIES */
 	/** @var ast_expression[] Native owning elements, in source order. */
 	public readonly array $elements /** list<ast_expression> */;
@@ -83,11 +81,8 @@ final class ast_keyed_entry extends ast_node
 }
 
 /** Nonempty bracket-keyed input; duplicates remain ordered syntax, never a PHP map. */
-final class ast_keyed_collection_expression extends ast_expression
+final class ast_keyed_collection_expression extends ast_collection_literal
 {
-	use record_literal_preparation;
-
-
 	/** @var ast_keyed_entry[] Native owning entries. */
 	public readonly array $entries /** list<ast_keyed_entry> */;
 
@@ -109,7 +104,7 @@ final class ast_keyed_collection_expression extends ast_expression
 }
 
 /** Value-copy indexed read, e.g. values[0]; owns its receiver and index, never represents mutable element storage. */
-class ast_index_expression extends ast_expression
+class ast_index_expression extends ast_index_path implements boxed_key_site, ast_chain_site
 {
 	/** PROPERTIES */
 	/** Native owning receiver expression. */
@@ -155,9 +150,14 @@ class ast_index_expression extends ast_expression
 		$this->settle_value($type, null);
 	}
 
+	public function index_operand(): ?ast_expression
+	{
+		return $this->index;
+	}
+
 	/** STATIC METHODS */
 	/** Computed names share the boxed path rooted in a local or stable declared dynamic field. */
-	public static function boxed_path_root(ast_expression $row, bool $computed_key = false): ast_name_expression|ast_field_expression|null
+	public static function boxed_path_root(ast_expression $row, bool $computed_key = false): ?ast_storage_root
 	{
 		if ($row->source()->flavor === flavor::python) return null;
 		$root = $row;
@@ -178,7 +178,7 @@ class ast_index_expression extends ast_expression
 	}
 
 	/** Find local or instance-field storage reached through checked collection slots. */
-	public static function nested_collection_root(ast_expression $row): ast_name_expression|ast_field_expression|null
+	public static function nested_collection_root(ast_expression $row): ?ast_storage_root
 	{
 		if (!($row instanceof ast_index_expression)) return null;
 		$root = $row;
@@ -191,7 +191,7 @@ class ast_index_expression extends ast_expression
 	}
 
 	/** Keep inline paths rooted in local storage or in a retainable receiver. */
-	public static function collection_storage_root(ast_expression $root): ast_name_expression|ast_field_expression|null
+	public static function collection_storage_root(ast_expression $root): ?ast_storage_root
 	{
 		$base = $root;
 		while ($base instanceof ast_field_expression && $base->shares_receiver_storage()) {
@@ -222,19 +222,19 @@ final class ast_append_statement extends ast_statement
 {
 	/** PROPERTIES */
 	/** Native owning receiver; preparation requires a writable local, field or indexed local path. */
-	public readonly ast_name_expression|ast_field_expression|ast_index_expression $receiver;
+	public readonly ast_index_path $receiver;
 	/** Native owning appended value. */
 	public readonly ast_expression $value;
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
-	public ast_name_expression|ast_field_expression|null $prepared_root = null;
+	public ?ast_storage_root $prepared_root = null;
 	/** Prepared fact: checked element conversion; null until preparation succeeds or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
-	public function __construct(ast_name_expression|ast_field_expression|ast_index_expression $receiver, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_index_path $receiver, ast_expression $value, int $end /** uint32 */)
 	{
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
@@ -244,7 +244,7 @@ final class ast_append_statement extends ast_statement
 	}
 
 	/** METHODS */
-	public function settle_append(int $conversion /** uint16 */, ast_name_expression|ast_field_expression|null $prepared_root): void
+	public function settle_append(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
 	{
 		$this->conversion = $conversion;
 		$this->prepared_root = $prepared_root;
@@ -263,11 +263,11 @@ final class ast_append_statement extends ast_statement
 }
 
 /** Keyed store, e.g. values["count"] = 8; owns syntax and retains the approved value conversion. */
-class ast_index_assignment extends ast_statement
+class ast_index_assignment extends ast_statement implements boxed_key_site
 {
 	/** PROPERTIES */
 	/** Native owning writable storage expression. */
-	public readonly ast_name_expression|ast_field_expression|ast_index_expression $receiver;
+	public readonly ast_index_path $receiver;
 	/** Native owning key expression. The receiver binding determines store argument ordering. */
 	public readonly ast_expression $index;
 	/** Native owning assigned expression. */
@@ -275,13 +275,13 @@ class ast_index_assignment extends ast_statement
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
-	public ast_name_expression|ast_field_expression|null $prepared_root = null;
+	public ?ast_storage_root $prepared_root = null;
 	/** Prepared fact: value conversion; null before successful preparation or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
-	public function __construct(ast_name_expression|ast_field_expression|ast_index_expression $receiver, ast_expression $index, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_index_path $receiver, ast_expression $index, ast_expression $value, int $end /** uint32 */)
 	{
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
@@ -293,7 +293,7 @@ class ast_index_assignment extends ast_statement
 	}
 
 	/** METHODS */
-	public function settle_write(int $conversion /** uint16 */, ast_name_expression|ast_field_expression|null $prepared_root): void
+	public function settle_write(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
 	{
 		$this->conversion = $conversion;
 		$this->prepared_root = $prepared_root;
@@ -309,6 +309,11 @@ class ast_index_assignment extends ast_statement
 		$this->conversion = null;
 		$this->prepared_root = null;
 	}
+
+	public function index_operand(): ?ast_expression
+	{
+		return $this->index;
+	}
 }
 
 /** PHP $d->{name()} = rhs() uses a string name on local dynamic storage and the ordinary ordered indexed store. */
@@ -319,7 +324,7 @@ final class ast_computed_member_assignment extends ast_index_assignment {
 trait prepared_index_mutation
 {
 	/** Prepared fact: storage selected before evaluating the keys. */
-	public ast_name_expression|ast_field_expression|null $prepared_root = null;
+	public ?ast_storage_root $prepared_root = null;
 
 	public function reset_preparation(): void
 	{

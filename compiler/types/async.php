@@ -21,7 +21,7 @@ final readonly class async_task_binding
 	 * @param array<string,bool> $headers
 	 * @param array<string,type_definition> $application_results
 	 */
-	public function require_definition(string $root, type_definition $type, array &$headers, array &$application_results): string
+	public function require_definition(string $root, type_definition $type, array &$headers /** array<string,bool> */, array &$application_results /** array<string,type_definition> */): string
 	{
 		$name = $this->cpp_name($root);
 		$headers['coroutine'] = true;

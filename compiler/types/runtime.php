@@ -3,8 +3,16 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Runtime call preparation checks module availability for fixed and overloaded bindings. */
+interface published_runtime_call
+{
+	public ?string $required_module {
+		get;
+	}
+}
+
 /** Immutable published function signature and C++ binding, e.g. strlen(string): int. */
-readonly class runtime_function implements callable_signature
+readonly class runtime_function implements callable_signature, published_runtime_call, prepared_call_target
 {
 	/** PROPERTIES */
 	private string $source_name;
@@ -69,6 +77,11 @@ readonly class runtime_function implements callable_signature
 		return !$this->is_reference($slot) && ($this->php_exact_inputs & (1 << $slot)) === 0;
 	}
 
+	public function direct_signature(): callable_signature
+	{
+		return $this;
+	}
+
 	public function name(): string
 	{
 		return $this->source_name;
@@ -87,18 +100,21 @@ readonly class runtime_function implements callable_signature
 }
 
 /** Published runtime signatures selected by arity and one exact operand type: number_format or boxed has/remove. */
-readonly class runtime_overloads
+readonly class runtime_overloads implements published_runtime_call
 {
-	/** @var array<int,runtime_function|array<class-string<type_definition>,runtime_function>> */
-	public array $by_arity /** array<uint32,runtime_function|array<class-string<type_definition>,runtime_function>> */;
+	/** @var array<int,array<class-string<type_definition>,runtime_function>> */
+	public array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */;
+	/** @var array<int,runtime_function> Arity-only bindings whose selector operand is omitted. */
+	public array $fixed /** array<uint32,runtime_function> */;
 	/** Operand selecting the overload; receiver methods count the receiver as operand zero. */
 	public int $argument_index /** uint32 */;
 	public bool $receiver_method;
 
-	/** @param array<int,runtime_function|array<class-string<type_definition>,runtime_function>> $by_arity */
-	public function __construct(array $by_arity /** array<uint32,runtime_function|array<class-string<type_definition>,runtime_function>> */, int $argument_index /** uint32 */ = 0, bool $receiver_method = false, public ?type_definition $list_context = null, public ?string $required_module = null, public bool $project_selector = false)
+	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity @param array<int,runtime_function> $fixed */
+	public function __construct(array $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */, int $argument_index /** uint32 */ = 0, bool $receiver_method = false, public ?type_definition $list_context = null, public ?string $required_module = null, public bool $project_selector = false, array $fixed /** array<uint32,runtime_function> */ = [])
 	{
 		$this->by_arity = $by_arity;
+		$this->fixed = $fixed;
 		$this->argument_index = $argument_index;
 		$this->receiver_method = $receiver_method;
 	}
@@ -108,12 +124,13 @@ readonly class runtime_overloads
 final readonly class rewrite_rule_overloads extends runtime_overloads
 {
 	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity
+	 * @param array<int,runtime_function> $fixed
 	 * @param array<class-string<type_definition>,type_definition> $rule_types
 	 */
-	public function __construct(array $by_arity, int $argument_index, type_definition $list_context, bool $project_selector,
-		string $required_module, public array $rule_types, public string $rule_header)
+	public function __construct(array $by_arity /** array<int,array<class-string<type_definition>,runtime_function>> */, int $argument_index, type_definition $list_context, bool $project_selector,
+		string $required_module, public array $rule_types /** array<class-string,type_definition> */, public string $rule_header, array $fixed /** array<uint32,runtime_function> */ = [])
 	{
-		parent::__construct($by_arity, $argument_index, list_context: $list_context, required_module: $required_module, project_selector: $project_selector);
+		parent::__construct($by_arity, $argument_index, list_context: $list_context, required_module: $required_module, project_selector: $project_selector, fixed: $fixed);
 	}
 }
 
@@ -135,7 +152,7 @@ final readonly class dump_function extends runtime_function
 final readonly class json_encoder_overloads extends runtime_overloads
 {
 	/** @param array<class-string<type_definition>,runtime_function> $encoders */
-	public function __construct(array $encoders, public string $record_header)
+	public function __construct(array $encoders /** array<class-string<type_definition>,runtime_function> */, public string $record_header)
 	{
 		parent::__construct([1 => $encoders], required_module: 'runtime-json');
 	}
@@ -155,7 +172,7 @@ final readonly class record_encode_function extends runtime_function
 final readonly class json_decoder_contract extends runtime_overloads
 {
 	/** @param array<class-string<type_definition>,string> $sequences */
-	public function __construct(public string $header, public array $sequences = [])
+	public function __construct(public string $header, public array $sequences /** array<class-string<type_definition>,string> */ = [])
 	{
 		parent::__construct([], required_module: 'runtime-json');
 	}
@@ -265,7 +282,7 @@ final readonly class regex_callback_overloads extends runtime_overloads
 	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
 	 * @param array<class-string,type_definition> $pattern_inputs
 	 */
-	public function __construct(private string $name, public bool $table, private int $allowed_flags, private array $rows, private array $subjects, public array $pattern_inputs)
+	public function __construct(private string $name, public bool $table, private int $allowed_flags, private array $rows /** array<string,regex_callback_overload_row> */, private array $subjects /** array<class-string,type_definition> */, public array $pattern_inputs /** array<class-string,type_definition> */)
 	{
 		parent::__construct([], argument_index: $table ? 0 : 1,
 			list_context: isset($subjects[type_vector_string::class]) ? type_vector_string::instance() : null, required_module: 'runtime-regex');

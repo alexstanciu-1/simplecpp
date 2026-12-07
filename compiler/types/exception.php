@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Canonical core Exception handle; source descendants reach it through settled nominal ancestry. */
-final class type_exception extends type_definition
+final class type_exception extends inheritable_type_definition
 {
 	/** PROPERTIES */
 	public readonly runtime_function $factory;
@@ -24,6 +24,11 @@ final class type_exception extends type_definition
 	}
 
 	/** METHODS */
+	public function exception_descendant(): bool
+	{
+		return true;
+	}
+
 	public function cpp_type(): string
 	{
 		return $this->handle;

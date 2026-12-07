@@ -129,11 +129,11 @@ CPP;
 	}
 
 	/** Emit one producer's factory and resume body. No synthetic syntax or copied prepared statements.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 */
-	private function generator_definition(generator_type_definition $type, array &$declarations /** array<string,ast_function_declaration> */,
+	private function generator_definition(generator_type_definition $type, cpp_declaration_requirements $declarations,
 		array &$globals /** array<string,ast_global_declaration> */, array &$headers /** array<string,bool> */): string
 	{
 		$function = $type->function;
@@ -250,12 +250,12 @@ CPP;
 	}
 
 	/** Rebuild receiver access from its current frame; never retain a pointer into a movable cursor.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 */
 	private function generator_iteration_receiver(ast_foreach_statement $statement, string $prefix,
-		array &$globals /** array<string,ast_global_declaration> */, array &$declarations /** array<string,ast_function_declaration> */,
+		array &$globals /** array<string,ast_global_declaration> */, cpp_declaration_requirements $declarations,
 		array &$headers /** array<string,bool> */): string
 	{
 		$capture = $this->generator_iteration_capture($statement->source_value);
@@ -277,12 +277,12 @@ CPP;
 
 	/**
 	 * Output temporaries end before the resume label; no automatic initialization is crossed.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 */
 	private function generator_yield(ast_yield_statement $statement, generator_type_definition $type, cpp_resume_context $resume,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$globals /** array<string,ast_global_declaration> */,
+		cpp_declaration_requirements $declarations, array &$globals /** array<string,ast_global_declaration> */,
 		array &$headers /** array<string,bool> */): string
 	{
 		$body = "{\n";

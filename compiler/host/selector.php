@@ -11,7 +11,7 @@ require_once __DIR__ . '/../05_backend/cpp/selector_writer.php';
 final class Selector_Command
 {
 	/** Return a versioned syntax tree for each catalog file, preserving occurrences and byte spans. @param list<string> $paths */
-	public static function trees(array $paths): int
+	public static function trees(array $paths /** list<string> */): int
 	{
 		if ($paths === []) {
 			fwrite(\STDERR, "Expected selector files\n");
@@ -53,7 +53,7 @@ final class Selector_Command
 	/** Publish only after all catalog entries pass preparation.
 	 * @param string[] $args
 	 */
-	public static function run(array $args): int
+	public static function run(array $args /** list<string> */): int
 	{
 		$flavor = flavor::tryFrom($args[2] ?? '');
 		$reflection_only = $args[1] === 'reflection';

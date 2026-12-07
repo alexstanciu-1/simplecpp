@@ -12,6 +12,30 @@ interface dependency_watcher {
 	public function invalidate_dependencies(): void;
 }
 
+/** Bodies and signature groups share graph identity. Only authored reference returns contribute diagnostics. */
+interface reference_call_node
+{
+	public function cycle_return_target(): ?statement_return_target;
+}
+
+/** Resolve a closure call against the current generation when validating the graph. */
+interface reference_call_target
+{
+	public function cycle_callee(): ?reference_call_node;
+}
+
+/** A prepared call borrows one target. Only direct calls have a declared function signature. */
+interface prepared_call_target
+{
+	public function direct_signature(): ?callable_signature;
+}
+
+/** Late resolution follows the current declaration of a named callable after an edit. */
+interface named_callable_target extends reference_call_target, prepared_call_target
+{
+	public function callable_implementation(): ?ast_function_declaration;
+}
+
 /** Optional emission requirements on an existing symbol/watch relation; native uint16 mask bits. */
 enum dependency_use: int
 {
@@ -60,12 +84,12 @@ final class Dependency_Watches
 	private \SplObjectStorage $pending /** SplObjectStorage<dependency_watcher,null> */;
 
 	/** @var array<int,ast_function_body> Roots containing named or concrete closure reference returns. */
-	private array $reference_callers = [];
-	/** @var array<int,list<ast_lambda_expression|ast_callable_reference|ast_call_expression>> Sites owned by each live prepared body. */
-	private array $callable_sites = [];
+	private array $reference_callers /** array<int,ast_function_body> */ = [];
+	/** @var array<int,list<ast_expression>> Sites owned by each live prepared body. */
+	private array $callable_sites /** array<int,list<ast_expression>> */ = [];
 	private bool $reference_cycles_checked = false;
 	/** Edges involving a concrete closure, keyed by the actual calling body. */
-	private ?\WeakMap $closure_edges /** WeakMap<ast_node,WeakMap<ast_node|symbol_entry|called_method_instance,bool>>|null */ = null;
+	private ?\WeakMap $closure_edges /** WeakMap<reference_call_node,WeakMap<reference_call_target,bool>>|null */ = null;
 
 	/** Session-owned demand graph, allocated only by programs that call static methods. */
 	private ?Called_Methods $called_method_cache = null;
@@ -150,7 +174,7 @@ final class Dependency_Watches
 	}
 
 	/** Only an invocation connects the caller to a concrete closure or its body to a named callee. */
-	public function closure_call(ast_function_body|ast_lambda_expression $caller, ast_lambda_expression|symbol_entry|called_method_instance $target): void
+	public function closure_call(reference_call_node $caller, reference_call_target $target): void
 	{
 		$this->closure_edges ??= new \WeakMap();
 		$edges = $this->closure_edges[$caller] ??= new \WeakMap();
@@ -203,8 +227,15 @@ final class Dependency_Watches
 	/** Remove all subscriptions and any queued notification before rebuilding or abandoning a watcher. */
 	public function forget(dependency_watcher $watcher): void
 	{
-		unset($this->reference_callers[spl_object_id($watcher)], $this->callable_sites[spl_object_id($watcher)]);
-		if ($this->closure_edges !== null) unset($this->closure_edges[$watcher]);
+		$id = spl_object_id($watcher);
+		if ($this->closure_edges !== null) {
+			unset($this->closure_edges[$watcher]);
+			// A reader can keep retired syntax alive after its outgoing calls cease to be current.
+			foreach ($this->callable_sites[$id] ?? [] as $site) {
+				if ($site instanceof ast_lambda_expression) unset($this->closure_edges[$site]);
+			}
+		}
+		unset($this->reference_callers[$id], $this->callable_sites[$id]);
 		$cache = $this->called_method_cache;
 		if ($watcher instanceof ast_function_body && $cache !== null) $cache->forget($watcher);
 		$this->pending->offsetUnset($watcher);
@@ -328,16 +359,16 @@ final class Reference_Call_Cycles
 {
 	/** PROPERTIES */
 	/** @var array<int,int> Discovery order by graph node identity. */
-	private array $order = [];
+	private array $order /** array<int,int> */ = [];
 	/** @var array<int,bool> Nodes still on the component stack. */
-	private array $active = [];
-	/** @var object[] Nodes awaiting component assignment. */
-	private array $stack = [];
+	private array $active /** array<int,bool> */ = [];
+	/** @var list<reference_call_node> Nodes awaiting component assignment. */
+	private array $stack /** list<reference_call_node> */ = [];
 	/** @var diagnostic[] Cycle members with reference results. */
-	private array $errors = [];
+	private array $errors /** list<diagnostic> */ = [];
 
-	/** @var array<int,array<int,object>> Caller-to-group and group-to-target adjacency for this validation. */
-	private array $indirect = [];
+	/** @var array<int,array<int,reference_call_node>> Caller-to-group and group-to-target adjacency for this validation. */
+	private array $indirect /** array<int,array<int,reference_call_node>> */ = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(private readonly \SplObjectStorage $targets, private readonly ?\WeakMap $closure_edges)
@@ -345,17 +376,17 @@ final class Reference_Call_Cycles
 	}
 
 	/** METHODS */
-	private function edge(object $from, object $to): void
+	private function edge(reference_call_node $from, reference_call_node $to): void
 	{
 		$this->indirect[spl_object_id($from)][spl_object_id($to)] = $to;
 	}
 
 	/**
 	 * Build one graph node per exact signature and callable representation before checking recursive components.
-	 * @param ast_function_body[] $roots
+	 * @param array<int,ast_function_body> $roots
 	 * @param array<int,list<ast_expression>> $sites
 	 */
-	public function validate(array $roots, array $sites): void
+	public function validate(array $roots /** array<int,ast_function_body> */, array $sites /** array<int,list<ast_expression>> */): void
 	{
 		// Keep both canonical identities live while edges are indexed, including pointer-only targets.
 		$groups = [];
@@ -391,7 +422,7 @@ final class Reference_Call_Cycles
 	}
 
 	/** Resolve current-generation bodies lazily from watched symbols and concrete lexical invocations. */
-	private function callees(object $body): \Generator
+	private function callees(reference_call_node $body): \Generator
 	{
 		yield from $this->indirect[spl_object_id($body)] ?? [];
 		$targets = $this->targets[$body] ?? null;
@@ -399,17 +430,13 @@ final class Reference_Call_Cycles
 			if ($targets[$symbol] && ($callee = $symbol->declaration()?->optional_body()) !== null) yield $callee;
 		}
 		foreach ($this->closure_edges[$body] ?? [] as $target => $_) {
-			$callee = match (true) {
-				$target instanceof ast_lambda_expression => $target,
-				$target instanceof called_method_instance => $target->implementation?->optional_body(),
-				default => $target->declaration()?->optional_body(),
-			};
+			$callee = $target->cycle_callee();
 			if ($callee !== null) yield $callee;
 		}
 	}
 
 	/** Pop one complete component at its lowest discovery index and diagnose its reference-return members. */
-	private function visit(object $body): int
+	private function visit(reference_call_node $body): int
 	{
 		$id = spl_object_id($body);
 		$low = $this->order[$id] = count($this->order);
@@ -427,8 +454,8 @@ final class Reference_Call_Cycles
 			do {
 				$member = array_pop($this->stack);
 				unset($this->active[spl_object_id($member)]);
-				$function = $member instanceof ast_function_body ? $member->parent : $member;
-				if ($cyclic && $function instanceof statement_return_target && $function->returns_reference) {
+				$function = $cyclic ? $member->cycle_return_target() : null;
+				if ($function?->returns_reference) {
 					$this->errors[] = new diagnostic($function->source(), $function->byte_start(),
 						'Recursive reference return is unsupported: ' . ($function instanceof ast_lambda_expression ? 'closure' : $function->name()));
 				}

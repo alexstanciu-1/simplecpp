@@ -51,7 +51,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	}
 
 	/** @param array<string,bool> $headers */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers): string
+	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string
 	{
 		if ($needle->type_def() !== $this) $key = $this->box_cpp($needle, $key);
 		return '(' . $receiver . ').python_contains(' . $key . ')';
@@ -136,7 +136,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	/** Emit checked container selections and optional mixed child publication, in reverse order.
 	 * @param string[] $parent_keys
 	 */
-	private function lower_cpp_path_lookup(string $root, array $parent_keys, bool $write): cpp_boxed_path_lookup
+	private function lower_cpp_path_lookup(string $root, array $parent_keys /** list<string> */, bool $write): cpp_boxed_path_lookup
 	{
 		$place = $root;
 		$lookup = $parent_keys === [] ? '' : "$root.source_check_container(); ";
@@ -153,7 +153,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	/** A missing intermediate throws. Only the final entry may be missing or null.
 	 * @param string[] $parent_keys
 	 */
-	public function lower_cpp_path_presence(string $root, array $parent_keys, string $key): string
+	public function lower_cpp_path_presence(string $root, array $parent_keys /** list<string> */, string $key): string
 	{
 		$path = $this->lower_cpp_path_lookup($root, $parent_keys, false);
 		$present = $this->lower_cpp_entry_presence($path->leaf_container, $key);
@@ -163,7 +163,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	/** Copy the existing leaf before any RHS effects.
 	 * @param string[] $parent_keys
 	 */
-	public function lower_cpp_path_read(string $root, array $parent_keys, string $key): string
+	public function lower_cpp_path_read(string $root, array $parent_keys /** list<string> */, string $key): string
 	{
 		$path = $this->lower_cpp_path_lookup($root, $parent_keys, false);
 		return "([&]() { {$path->lookup_statements} return {$path->leaf_container}.source_require($key); }())";
@@ -172,7 +172,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	/** Resolve the path after operand effects. Publish mixed children back from leaf to root.
 	 * @param string[] $parent_keys Saved C++ key names in source order.
 	 */
-	public function lower_cpp_path_store(string $root, array $parent_keys, ?string $key, string $value, bool $require_leaf = false): string
+	public function lower_cpp_path_store(string $root, array $parent_keys /** list<string> */, ?string $key, string $value, bool $require_leaf = false): string
 	{
 		$path = $this->lower_cpp_path_lookup($root, $parent_keys, true);
 		$store = $path->lookup_statements;

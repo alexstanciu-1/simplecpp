@@ -34,15 +34,15 @@ final class Preparation
 	private array $local_frames /** list<array<string,ast_local_binding>> */ = [];
 	/** Initializer facts are unavailable after a branch barrier unless re-established by a local write. */
 	/** Definitely initialized fresh payloads by binding identity. @var bool[] */
-	private array $take_ready = [];
+	private array $take_ready /** array<int,bool> */ = [];
 	/** Status storage ID to its payload. A true bool or an absent Exception proves initialization. @var int[] */
-	private array $take_status = [];
+	private array $take_status /** array<int,int> */ = [];
 	/** Status slots reachable through another name. @var bool[] */
-	private array $take_borrowed = [];
+	private array $take_borrowed /** array<int,bool> */ = [];
 	/** Allocated only for a body that contains a native retaining call. */
 	private ?Bound_Slots $bound_slots = null;
 	/** @var ast_call_expression[] Scoped indexes to verify once the body is settled. */
-	private array $position_indexes = [];
+	private array $position_indexes /** list<ast_call_expression> */ = [];
 	private bool $unknown_initializers = false;
 	private ?ast_lambda_expression $enclosing_lambda = null;
 	private bool $borrows_receiver = false;
@@ -52,11 +52,11 @@ final class Preparation
 	/**
 	 * Latest completed writes; null means unknown after a mutable borrow or update, absent means original initializer.
 	 * Transient non-owning body-local index; no alias graph or callee effects are retained.
-	 * @var (ast_assignment_statement|ast_local_declaration|null)[]
+	 * @var (local_scalar_fact|null)[]
 	 */
-	private array $latest_writes /** array<uint32,ast_assignment_statement|ast_local_declaration|null> */ = [];
-	/** Dominating test or remaining union arm by local storage ID. @var (ast_object_access_expression|shared_record_type_definition)[] */
-	private array $guards /** array<uint32,ast_object_access_expression|shared_record_type_definition> */ = [];
+	private array $latest_writes /** array<uint32,local_scalar_fact|null> */ = [];
+	/** Dominating test or remaining union arm by local storage ID. @var narrowed_record_view[] */
+	private array $guards /** array<uint32,narrowed_record_view> */ = [];
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	private array $guard_reads /** array<uint32,uint32> */ = [];
 	private int $statement_visits /** uint32 */ = 0;
@@ -67,13 +67,13 @@ final class Preparation
 	/** Active writable collection loops, keyed by canonical local storage ID in this callable. @var array<int,true> */
 	private array $iterated_collections /** array<uint32,bool> */ = [];
 	/** Reachable nonlocal exits, keyed by destination token and direction. @var bool[] */
-	private array $outward = [];
+	private array $outward /** array<int,bool> */ = [];
 	/** Current finalizer boundary for lexical transfer checks. */
 	private ?ast_block $finalizer_block = null;
 	/** Nearest active switch; the later opening token selects the innermost break target. */
 	private ?ast_switch_statement $switch = null;
-	/** Readonly constructor states joined at each destination switch. @var array<int,int>[] */
-	private array $switch_break_states = [];
+	/** Readonly constructor states joined at each destination switch. @var array<int,array<string,int>> */
+	private array $switch_break_states /** array<int,array<string,int>> */ = [];
 	/** Inherited by nested statements inside a finalizer. */
 	private bool $in_finalizer = false;
 	/** Permission is lexical and restored before each sibling finally region. */
@@ -637,7 +637,7 @@ final class Preparation
 		return $flags;
 	}
 
-	private function break_target(): ast_repeating_statement|ast_switch_statement|null
+	private function break_target(): ?ast_transfer_destination
 	{
 		if ($this->switch !== null && ($this->loop === null || $this->switch->start > $this->loop->start)) return $this->switch;
 		return $this->loop;
@@ -1127,7 +1127,7 @@ final class Preparation
 	}
 
 	/** A mutation through a value-copy row requires a path back to writable storage. */
-	private function prepare_index_mutation(ast_index_compound|ast_index_update $statement): ast_name_expression|ast_field_expression|null
+	private function prepare_index_mutation(ast_index_compound|ast_index_update $statement): ?ast_storage_root
 	{
 		$receiver = $statement->target->receiver;
 		$this->value($statement->target);
@@ -1419,7 +1419,7 @@ final class Preparation
 	}
 
 	/** Check writable instance paths and qualified static members for all property writes. */
-	private function writable_property(ast_name_expression|ast_field_expression $root, ?ast_field_assignment $assignment = null, bool $payload = false, bool $conditional_field = false): ?ast_instance_field
+	private function writable_property(ast_storage_root $root, ?ast_field_assignment $assignment = null, bool $payload = false, bool $conditional_field = false): ?ast_instance_field
 	{
 		if ($root instanceof ast_name_expression) {
 			if ($root instanceof ast_called_type_name && $payload) throw new diagnostic($root->source(), $root->byte_start(), 'Indexed late-static property writes are deferred');
@@ -1580,7 +1580,7 @@ final class Preparation
 	}
 
 	/** Resolve a contextual construction target before applying PHP/JS defaults. */
-	private function literal(ast_collection_expression|ast_keyed_collection_expression $syntax, ?type_definition $type, ?string $initializing, ?ast_expression $prepared_key = null): void
+	private function literal(ast_collection_literal $syntax, ?type_definition $type, ?string $initializing, ?ast_expression $prepared_key = null): void
 	{
 		$syntax->suspends = false;
 		$syntax->record_call = null;
@@ -1623,7 +1623,7 @@ final class Preparation
 	}
 
 	/** Bind a keyed literal against the same typed inputs used by constructor invocation. */
-	private function record_literal(ast_collection_expression|ast_keyed_collection_expression $literal, record_type_definition $record, type_definition $type, ?string $initializing): void
+	private function record_literal(ast_collection_literal $literal, record_type_definition $record, type_definition $type, ?string $initializing): void
 	{
 		if ($literal instanceof ast_collection_expression && $literal->elements !== []) {
 			throw new diagnostic($literal->source(), $literal->byte_start(), 'Data construction requires named inputs');
@@ -2363,9 +2363,9 @@ final class Preparation
 					$syntax->settle_guard($guard, narrow: true);
 					return true;
 				}
-				$view = $guard ?? $type->receiver_view($syntax);
+				$view = $guard?->target_type() ?? $type->receiver_view($syntax);
 			}
-			$syntax->settle_local($binding, $write instanceof ast_assignment_statement ? $write : null, $unknown, $view);
+			$syntax->settle_local($binding, $write, $unknown, $view);
 			return true;
 		}
 		if ($syntax->parent instanceof ast_closure_capture) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Capture requires an initialized local: ' . $name);
@@ -2410,7 +2410,7 @@ final class Preparation
 	 * @param int[] $writes Local storage IDs invalidated by the call.
 	 */
 	private function bind_reference(ast_expression $argument, type_definition $type, array &$writes /** list<uint32> */, bool $readonly = false,
-		ast_function_declaration|ast_lambda_expression|callback_type_definition|null $target = null, string $label = ''): void
+		?ast_function_declaration $target = null, string $label = ''): void
 	{
 		$storage = $argument instanceof ast_name_expression ? $argument->declaration() : null;
 		if (!$readonly && ($storage instanceof ast_constant_declaration || $storage instanceof runtime_integer_constant)) {
@@ -2418,7 +2418,7 @@ final class Preparation
 		}
 		if (!($storage instanceof ast_local_binding)) {
 			// A declared whole field has stable storage while its selected receiver lives.
-			if ($argument instanceof ast_field_expression && $target instanceof ast_function_declaration
+			if ($argument instanceof ast_field_expression && $target !== null
 				&& !$target->is_async && !$target->returns_reference && !$target->is_constructor()
 				&& !$target->has_virtual_dispatch()
 				&& !($target->return_type_def() instanceof generator_type_definition)) {
@@ -2438,7 +2438,7 @@ final class Preparation
 				($label === '' ? 'Reference argument requires stable variable storage: a named local or parameter'
 				: $label . 'requires a writable ' . $type->name . ' variable (named local or parameter), received ' . $argument->type_def()->name));
 		}
-		if (ast_writable_element::origin($storage) !== null && (!($target instanceof ast_function_declaration)
+		if (ast_writable_element::origin($storage) !== null && ($target === null
 			|| $target->parent instanceof ast_method_owner || $target->is_async || $target->returns_reference)) {
 			throw new diagnostic($argument->source(), $argument->byte_start(), $label . 'Writable foreach element cannot bind a reference parameter');
 		}
@@ -2509,7 +2509,7 @@ final class Preparation
 	}
 
 	/** Resolve a literal from its key or list shape before choosing an ordered rewrite overload. @param array<class-string,type_definition> $rule_types */
-	private function rewrite_input(array $rule_types, ast_expression $argument, bool $typed): type_definition
+	private function rewrite_input(array $rule_types /** array<class-string,type_definition> */, ast_expression $argument, bool $typed): type_definition
 	{
 		if ($argument instanceof ast_keyed_collection_expression) {
 			$key = $argument->entries[0]->key;
@@ -2529,7 +2529,7 @@ final class Preparation
 	}
 
 	/** Validate supplied runtime arguments against their generated signature. */
-	private function runtime_call(ast_call_expression $call, runtime_function|runtime_overloads $runtime, ?ast_expression $prepared = null): void
+	private function runtime_call(ast_call_expression $call, published_runtime_call $runtime, ?ast_expression $prepared = null): void
 	{
 		if ($call->unpacked ?? false) throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires a variadic target');
 		if ($runtime instanceof json_decoder_contract) $runtime = $this->record_decoder($call, $runtime);
@@ -2588,12 +2588,10 @@ final class Preparation
 			return;
 		}
 		if ($runtime instanceof runtime_overloads) {
-			$variants = $runtime->by_arity[count($operands)] ?? null;
+			$arity = count($operands);
+			$variants = $runtime->by_arity[$arity] ?? null;
 			if ($variants === null) {
-				throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . $call->name);
-			}
-			if ($variants instanceof runtime_function) {
-				$runtime = $variants;
+				$runtime = $runtime->fixed[$arity] ?? throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . $call->name);
 			} else {
 				$selection_index = $runtime->argument_index;
 				$selected = $operands[$selection_index];
@@ -2732,7 +2730,7 @@ final class Preparation
 	}
 
 	/** Select PHP's additional text conversions while keeping existing scalar and boxed rules. */
-	private function prepare_formatter(ast_expression $value, bool $cast = false): runtime_function|ast_function_declaration|null
+	private function prepare_formatter(ast_expression $value, bool $cast = false): ?callable_signature
 	{
 		if ($value->source()->flavor !== flavor::php) return null;
 		$type = $value->type_def();
@@ -2750,7 +2748,7 @@ final class Preparation
 	}
 
 	/** Validate and watch each embedded value schema once per cast. @param bool[] $seen @param string[] $path */
-	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, array &$seen, array &$path): void
+	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, array &$seen /** array<string,bool> */, array &$path /** list<string> */): void
 	{
 		if (isset($seen[$record->name])) return;
 		$seen[$record->name] = true;
@@ -2776,7 +2774,7 @@ final class Preparation
 
 	/** Check the recursive capability once per type, including layout dependencies across record boundaries.
 	 * @param bool[] $seen */
-	private function require_encoding(type_definition $type, ast_expression $site, array &$seen, ?string $field = null): void
+	private function require_encoding(type_definition $type, ast_expression $site, array &$seen /** array<int,bool> */, ?string $field = null): void
 	{
 		if (isset($seen[spl_object_id($type)])) return;
 		$seen[spl_object_id($type)] = true;
@@ -2818,9 +2816,9 @@ final class Preparation
 	}
 
 	/** Check the declared fields of every reachable schema and subscribe the call to layout changes.
-	 * @param array<class-string<type_definition>,bool|runtime_function> $leaves
+	 * @param array<class-string<type_definition>,runtime_function> $leaves
 	 * @param bool[] $seen */
-	private function check_encode_schema(record_type_definition $record, array $leaves, ast_expression $site, array &$seen, string $format): void
+	private function check_encode_schema(record_type_definition $record, array $leaves /** array<class-string<type_definition>,runtime_function> */, ast_expression $site, array &$seen /** array<string,bool> */, string $format): void
 	{
 		if (isset($seen[$record->name])) return;
 		$seen[$record->name] = true;
@@ -3609,7 +3607,7 @@ final class Preparation
 	}
 
 	/** Inline and shared construction use the same published signature and argument checks. */
-	private function construction(ast_construction_expression|ast_call_expression $site, type_definition $type, ?string $initializing,
+	private function construction(ast_invocation_expression $site, type_definition $type, ?string $initializing,
 		?symbol_entry $target = null): void
 	{
 		$shared = $site instanceof ast_new_expression || $site instanceof ast_call_expression || ($site instanceof ast_data_construction && $type instanceof shared_record_type_definition);
@@ -3835,7 +3833,7 @@ final class Preparation
 	}
 
 	/** Share arity, conversions and reference effects between functions and constructors. @return int[] */
-	private function bind_arguments(ast_call_expression|ast_construction_expression $call, ast_function_declaration|ast_lambda_expression|callback_type_definition|data_constructor_signature $function,
+	private function bind_arguments(ast_invocation_expression $call, ast_function_declaration|ast_lambda_expression|callback_type_definition|data_constructor_signature $function,
 		?string $initializing): array /** list<uint16> */
 	{
 		$supplied = count($call->arguments);
@@ -3888,7 +3886,8 @@ final class Preparation
 			}
 			$mode = $parameter instanceof ast_instance_field ? passing_mode::value : ($parameter?->mode ?? $function->input_mode($slot));
 			if ($mode !== passing_mode::value) {
-				$this->bind_reference($argument, $type, $writes, $mode === passing_mode::readonly_reference, $function);
+				$this->bind_reference($argument, $type, $writes, $mode === passing_mode::readonly_reference,
+					$function instanceof ast_function_declaration ? $function : null);
 				$conversions[] = value_conversion::identity;
 			}
 			else {
@@ -3984,7 +3983,7 @@ final class Preparation
 
 	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records */
 	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
-		dependency_watcher $owner, array &$records, bool $json = false): void
+		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false): void
 	{
 		if (isset($records[$record->name])) return;
 		$records[$record->name] = $record;
@@ -4030,7 +4029,7 @@ final class Preparation
 	 * @param array<string,int> $incoming
 	 * @return array<string,int>
 	 */
-	private static function join_initialization(?array $joined, array $incoming): array
+	private static function join_initialization(?array $joined /** array<string,int> */, array $incoming /** array<string,int> */): array /** array<string,int> */
 	{
 		if ($joined === null) return $incoming;
 		foreach ($incoming as $name => $state) if ($joined[$name] !== $state) $joined[$name] = 2;

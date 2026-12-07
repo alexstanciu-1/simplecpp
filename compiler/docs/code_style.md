@@ -35,6 +35,12 @@ host/test harnesses retain Python syntax and four-space indentation.
   native PHP declarations cannot express them. Do not import converter annotations,
   mandatory storage wrappers, `object_cast` patterns or block-local declaration
   restrictions solely to satisfy the retired conversion workflow.
+- Give each internal collection one key type and one payload contract. Use a
+  nullable payload when absence belongs to the entry, and distinguish an absent
+  key from a stored null when both are meaningful. Keep probe or traversal state
+  on the operation. For genuine alternatives use a common interface with the
+  operations the consumer needs, or a closed record with an explicit kind.
+  Validate heterogeneous protocol fields at their ingress and preserve their wire format.
 - Qualify external exceptions and constants; use short names for same-namespace
   types. Use explicit object receivers and owning-class qualification for static
   members. Do not introduce ambiguous implicit state access.

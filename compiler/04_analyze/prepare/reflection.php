@@ -110,10 +110,10 @@ final class Reflection_Preparation
 			foreach ($fields as $key => $type) {
 				$expr = $args[$key];
 				if (type_registry::literal_type($expr) !== $type) throw new diagnostic($file->source(), $offset, "Wrong attribute argument type for $name.$key");
-				$values[$key] = match ($type->name) {
-					'string' => String_Literals::decode($expr),
-					'bool_t' => $expr->word === 'true',
-					'int64' => self::integer($expr),
+				$values[$key] = match ($type->scalar_kind()) {
+					value_kind::string => reflection_argument_value::text(String_Literals::decode($expr)),
+					value_kind::boolean => reflection_argument_value::boolean($expr->word === 'true'),
+					value_kind::integer => reflection_argument_value::integer(self::integer($expr)),
 				};
 			}
 			$file->reflection_attributes[$id]->bindings[] = new resolved_attribute_binding($registration->declaration, $values, explode('.', $name, 2)[0]);
@@ -123,7 +123,7 @@ final class Reflection_Preparation
 	/** Resolve one directly annotated model across the prepared module, anchoring every conflicting use.
 	 * @param array<string,record_type_definition> $models
 	 */
-	public static function require_one(array $models, string $module, string $attribute): record_type_definition
+	public static function require_one(array $models /** array<string,record_type_definition> */, string $module, string $attribute): record_type_definition
 	{
 		if ($attribute === 'reflection.attribute' || !preg_match('/^[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)+$/D', $attribute)) {
 			throw new \RuntimeException('Expected an exact registered attribute name for --require-one');
@@ -154,7 +154,7 @@ final class Reflection_Preparation
 /** Base fields precede derived fields; the nearest declaration owns a hidden name.
  * @return array<string,ast_instance_field>
  */
-function selector_fields_in_order(record_type_definition $record): array
+function selector_fields_in_order(record_type_definition $record): array /** array<string,ast_instance_field> */
 {
 	$local = $record->declaration->fields;
 	$base = $record->base();

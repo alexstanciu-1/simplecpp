@@ -21,9 +21,9 @@ final class destructure_binding
 {
 	public readonly int $token /** uint32 */;
 	public readonly string $name;
-	public readonly ast_integer_expression|ast_string_expression $key;
+	public readonly ast_key_literal $key;
 
-	public function __construct(int $token /** uint32 */, string $name, ast_integer_expression|ast_string_expression $key)
+	public function __construct(int $token /** uint32 */, string $name, ast_key_literal $key)
 	{
 		$this->token = $token;
 		$this->name = $name;
@@ -60,6 +60,8 @@ final class Parser
 	private ?array $lambda_names /** array<string,bool>|null */ = null;
 	/** Active only while parsing a PHP arrow expression. */
 	private ?Arrow_Captures $arrow = null;
+	/** Candidate introducer during an ambiguous provider-prefix parse. */
+	private ?int $provider_probe /** ?uint32 */ = null;
 	private bool $started = false;
 	private bool $integer_initializer = false;
 	/** @var array<string,array<string,ast_trait_declaration>> Consumer-specific binding plan supplied after the source join. */
@@ -85,7 +87,7 @@ final class Parser
 	/** Read dotted attribute names and named literal arguments, preserving source anchors.
 	 * @return array<string,reflection_attribute_use>
 	 */
-	public function reflection_attributes(): array
+	public function reflection_attributes(): array /** array<string,reflection_attribute_use> */
 	{
 		$c = $this->cursor;
 		$uses = [];
@@ -122,7 +124,7 @@ final class Parser
 	}
 
 	/** @param array<string,reflection_attribute_use> $uses */
-	public function attach_attributes(ast_node $node, array $uses): void
+	public function attach_attributes(ast_node $node, array $uses /** array<string,reflection_attribute_use> */): void
 	{
 		foreach ($uses as $use) foreach ($use->arguments as $argument) $argument->attach($node);
 		$this->root->reflection_attributes[spl_object_id($node)] = new declaration_attribute_entry($node, $uses);
@@ -741,7 +743,7 @@ final class Parser
 	/** Consume the terminator and exclude Python dedent lookahead from the source span.
 	 * @param ast_statement[] $statements
 	 */
-	private function close_suite(token_kind $close, array $statements): int /** uint32 */
+	private function close_suite(token_kind $close, array $statements /** list<ast_statement> */): int /** uint32 */
 	{
 		$position = $this->cursor->take($close, $close->label());
 		return $close === token_kind::dedent ? $statements[array_key_last($statements)]->end : $position + 1;
@@ -1194,7 +1196,7 @@ final class Parser
 	 * @param string[]|null $labels
 	 * @return ast_expression[]
 	 */
-	private function arguments(?array &$labels = null, ?bool &$unpacked = null): array /** list<ast_expression> */
+	private function arguments(?array &$labels /** array<int,string> */ = null, ?bool &$unpacked = null): array /** list<ast_expression> */
 	{
 		$this->cursor->take(token_kind::lparen, '(');
 		$arguments = [];
@@ -1605,7 +1607,7 @@ final class Parser
 	}
 
 	/** Parse the discarded write or update on an already selected property. */
-	private function property_write(ast_field_expression|ast_name_expression $target): ast_statement
+	private function property_write(ast_storage_root $target): ast_statement
 	{
 		$this->check_write_receiver($target);
 		if ($this->cursor->is(token_kind::increment) || $this->cursor->is(token_kind::decrement)) {
@@ -1627,7 +1629,7 @@ final class Parser
 	}
 
 	/** Parse ordered bracket entries, Python dictionary keys or PHP/JS brace property names. */
-	private function collection_literal(bool $dictionary): ast_collection_expression|ast_keyed_collection_expression
+	private function collection_literal(bool $dictionary): ast_collection_literal
 	{
 		$c = $this->cursor;
 		$open = $dictionary ? token_kind::lbrace : token_kind::lbracket;
@@ -1730,7 +1732,7 @@ final class Parser
 	}
 
 	/** Finish a plain indexed store, retaining computed spelling for string-key admission. */
-	private function index_store(ast_name_expression|ast_field_expression|ast_index_expression $receiver, ?ast_expression $index,
+	private function index_store(ast_index_path $receiver, ?ast_expression $index,
 		token_kind $terminator, bool $computed): ast_statement
 	{
 		$this->cursor->take(token_kind::assign, '=');
@@ -1795,7 +1797,7 @@ final class Parser
 	}
 
 	/** Read the field or method after a consumed instance access operator. */
-	private function instance_member(ast_expression $receiver): ast_field_expression|ast_call_expression
+	private function instance_member(ast_expression $receiver): ast_member_site
 	{
 		$name = $this->cursor->name(($this->cursor->keyword('data') || $this->cursor->keyword('lock')) ? token_kind::keyword : token_kind::identifier);
 		return $this->cursor->is(token_kind::lparen) ? $this->call_arguments($receiver->start, $name, token_kind::member, $receiver)
@@ -2061,9 +2063,8 @@ final class Parser
 	}
 
 	/** Consume only host captures. Provider punctuation never enters the host expression grammar. */
-	private function provider_expression(provider_syntax|true $syntax): ast_expression
+	private function provider_expression(provider_syntax $syntax): ast_expression
 	{
-		if ($syntax === true) throw new provider_position_found();
 		$c = $this->cursor;
 		$start = $c->position();
 		$name = $c->name(token_kind::identifier);
@@ -2270,7 +2271,9 @@ final class Parser
 		$c = $this->cursor;
 		$this->check_php_directive();
 		if ($this->take_start()) return $this->take_expression();
-		$provided = $c->tokens->expression_blocks[$c->position()] ?? null;
+		$position = $c->position();
+		if ($this->provider_probe === $position) throw new provider_position_found();
+		$provided = $c->tokens->expression_blocks[$position] ?? null;
 		if ($provided !== null) return $this->provider_expression($provided);
 		$block = $this->keyword_block_start();
 		if ($block !== null) return $this->keyword_block($block);
@@ -2542,7 +2545,8 @@ final class Parser
 	private function expression_statement_start(): bool
 	{
 		$flavor = $this->cursor->tokens->source->flavor;
-		return isset($this->cursor->tokens->expression_blocks[$this->cursor->position()]) || $this->keyword_block_start() !== null || $this->names->call_start() || $this->cursor->is(token_kind::lparen) || ($this->cursor->is(token_kind::keyword)
+		$position = $this->cursor->position();
+		return $this->provider_probe === $position || isset($this->cursor->tokens->expression_blocks[$position]) || $this->keyword_block_start() !== null || $this->names->call_start() || $this->cursor->is(token_kind::lparen) || ($this->cursor->is(token_kind::keyword)
 				&& (in_array($this->cursor->tokens->text_at($this->cursor->position()), ['new', 'lock', 'object_cast', 'match'], true)
 					|| ($this->cursor->next_is(token_kind::lparen) && $this->cursor->keyword('weak'))))
 			|| ($flavor !== flavor::cpp && $this->cursor->is($flavor === flavor::php ? token_kind::variable : token_kind::identifier)
@@ -2655,7 +2659,7 @@ final class Parser
 	/** Snapshot expressions in source order before any write. A chain shares one snapshot across its targets.
 	 * @param list<assignment_target> $targets
 	 * @param ast_expression[] $values */
-	private function python_assignment_block(Body_Collection $collector, array $targets, array $values): ast_block_statement
+	private function python_assignment_block(Body_Collection $collector, array $targets /** list<assignment_target> */, array $values /** list<ast_expression> */): ast_block_statement
 	{
 		$end = $this->statement_end(token_kind::newline);
 		$statements = [];
@@ -2735,14 +2739,15 @@ final class Parser
 	/** Only ambiguous introducers need a prefix parse, e.g. a function return type before its body.
 	 * @param token[] $tokens @param array<int,provider_syntax> $blocks
 	 */
-	public static function provider_position(source_file $source, array $tokens, array $blocks, int $index, int $end): bool
+	public static function provider_position(source_file $source, array $tokens /** list<token> */, array $blocks /** array<int,provider_syntax> */, int $index, int $end): bool
 	{
 		$previous = $tokens[$index - 1] ?? null;
 		if ($previous === null || in_array($previous->kind,[token_kind::assign,token_kind::lparen,token_kind::lbracket],true)
 			|| ($previous->kind === token_kind::keyword && substr($source->content,$previous->offset,$previous->length) === 'return')) return true;
-		$blocks[$index] = true;
+		$parser = new self(new token_list($source,$tokens,$end,$blocks));
+		$parser->provider_probe = $index;
 		try {
-			(new self(new token_list($source,$tokens,$end,$blocks)))->parse();
+			$parser->parse();
 		}
 		catch (provider_position_found) {
 			return true;

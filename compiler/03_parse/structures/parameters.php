@@ -6,6 +6,9 @@ namespace scpp\compiler;
 /** A function-owned typed parameter, indexed as body storage: function f(int &$value): void. */
 final class ast_parameter_declaration extends ast_node implements ast_local_binding
 {
+	use direct_name_target;
+	use indirect_call_target;
+
 	use ast_declaration;
 
 	/** PROPERTIES */

@@ -5,8 +5,41 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/artifact_names.php';
 
+/** Prior contents used for planning and checked again under the exclusive publication lock. */
+interface cpp_bundle_prior
+{
+	/** @var mixed[] */
+	public array $manifest /** array<string,mixed> */ {
+		get;
+	}
+
+	/** @return mixed[] The current manifest once the caller's expectation has been verified. */
+	public function checked_manifest(string $directory): array;
+}
+
+/** Legacy callers compare decoded manifest contents, including a supplied empty inventory. */
+final readonly class cpp_manifest_contents implements cpp_bundle_prior
+{
+	/** @var mixed[] */
+	public array $manifest /** array<string,mixed> */;
+
+	/** @param mixed[] $manifest */
+	public function __construct(array $manifest /** array<string,mixed> */)
+	{
+		$this->manifest = $manifest;
+	}
+
+	/** @return mixed[] */
+	public function checked_manifest(string $directory): array /** array<string,mixed> */
+	{
+		$current = Cpp_Bundle::read($directory);
+		if ($current !== $this->manifest) throw new \RuntimeException('Program bundle changed during compilation: retry the build');
+		return $current;
+	}
+}
+
 /** Keeps the validated manifest and pins its inode until a candidate writer checks it. */
-final readonly class cpp_bundle_snapshot
+final readonly class cpp_bundle_snapshot implements cpp_bundle_prior
 {
 	/** PROPERTIES */
 	/** @var mixed[] Validated manifest, empty when no bundle has been published. */
@@ -37,6 +70,13 @@ final readonly class cpp_bundle_snapshot
 		$current = @stat($path);
 		return $saved !== false && $current !== false
 			&& $saved['dev'] === $current['dev'] && $saved['ino'] === $current['ino'];
+	}
+
+	/** @return mixed[] */
+	public function checked_manifest(string $directory): array /** array<string,mixed> */
+	{
+		if (!$this->matches($directory . '/manifest.json')) throw new \RuntimeException('Program bundle changed during compilation: retry the build');
+		return $this->manifest;
 	}
 
 	/** The manifest stream has one owner. */
@@ -266,6 +306,13 @@ final class Cpp_Bundle
 		array $inputs /** list<string> */, ?project_input_snapshot $state = null,
 		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $provider_sites /** array<string,array> */ = []): void
 	{
+		self::write_expected($directory, $output, $inputs, $state, is_array($previous) ? new cpp_manifest_contents($previous) : $previous, $provider_sites);
+	}
+
+	/** @param string[] $inputs @param array<string,array> $provider_sites */
+	public static function write_expected(string $directory, cpp_program_output $output, array $inputs /** list<string> */,
+		?project_input_snapshot $state, ?cpp_bundle_prior $previous, array $provider_sites /** array<string,array> */): void
+	{
 		$directory = rtrim($directory, '/');
 		if (($directory === '') || is_link($directory) || is_link($directory . '/units')
 			|| is_link($directory . '/manifest.json')) {
@@ -279,15 +326,7 @@ final class Cpp_Bundle
 			if (is_link($manifest) || is_link($directory . '/units')) {
 				throw new \RuntimeException('Expected a dedicated nonsymlink program output directory');
 			}
-			if ($previous instanceof cpp_bundle_snapshot) {
-				$matches = $previous->matches($manifest);
-				$current = $previous->manifest;
-			}
-			else {
-				$current = self::read($directory);
-				$matches = $previous === null || $previous === $current;
-			}
-			if (!$matches) throw new \RuntimeException('Program bundle changed during compilation: retry the build');
+			$current = $previous?->checked_manifest($directory) ?? self::read($directory);
 			self::write_locked($directory, $output, $inputs, $state, $current, $provider_sites);
 		});
 	}

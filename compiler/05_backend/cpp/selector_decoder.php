@@ -24,7 +24,7 @@ final class Selector_Decoder
 	 * @param array<string,selector_model> $models
 	 * @param array<string,int> $roots
 	 */
-	public static function emit(array $entries, array $models, array $roots): string
+	public static function emit(array $entries /** array<int,selector_plan_entry> */, array $models /** array<string,selector_model> */, array $roots /** array<string,int> */): string
 	{
 		$lines = [];
 		foreach ($entries as $id => $entry) {

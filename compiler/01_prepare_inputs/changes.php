@@ -13,7 +13,7 @@ final class Project_Changes
 	 *
 	 * @param string[] $optimize_functions
 	 */
-	public static function capture(compilation_session $session, string $facts, string $output, array $optimize_functions = []): project_input_snapshot
+	public static function capture(compilation_session $session, string $facts, string $output, array $optimize_functions /** list<string> */ = []): project_input_snapshot
 	{
 		clearstatcache();
 		$files = [];

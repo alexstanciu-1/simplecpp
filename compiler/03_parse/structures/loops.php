@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Any repeating statement owns a lexical body and can be the target of a loop transfer. */
-abstract class ast_repeating_statement extends ast_statement
+abstract class ast_repeating_statement extends ast_statement implements ast_transfer_destination
 {
 	public readonly ast_block $body;
 
@@ -85,7 +85,7 @@ abstract class ast_loop_transfer extends ast_statement
 	private readonly int $exit_depth /** int64 */;
 
 	/** Prepared fact: native non-owning target; null until resolved or after invalidation. */
-	public ast_switch_statement|ast_repeating_statement|null $target = null;
+	public ?ast_transfer_destination $target = null;
 
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, int $depth /** int64 */)
 	{
@@ -115,7 +115,7 @@ final class ast_continue_statement extends ast_loop_transfer
 }
 
 /** foreach (items as key => value) owns its source, produced bindings and braced body. */
-final class ast_foreach_statement extends ast_repeating_statement
+final class ast_foreach_statement extends ast_repeating_statement implements ast_resume_scope
 {
 	/** PROPERTIES */
 	public readonly ast_expression $source_value;

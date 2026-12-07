@@ -35,16 +35,51 @@ final class declaration_attribute_entry
 	}
 }
 
+/** One validated reflection argument. The prepared scalar kind selects the active field. */
+final readonly class reflection_argument_value
+{
+	/** PROPERTIES */
+	public value_kind $kind;
+	public string $text;
+	public int $integer;
+	public bool $boolean;
+
+	/** CONSTRUCTOR */
+	private function __construct(value_kind $kind, string $text = '', int $integer = 0, bool $boolean = false)
+	{
+		$this->kind = $kind;
+		$this->text = $text;
+		$this->integer = $integer;
+		$this->boolean = $boolean;
+	}
+
+	/** STATIC METHODS */
+	public static function text(string $value): self
+	{
+		return new self(value_kind::string, text: $value);
+	}
+
+	public static function integer(int $value): self
+	{
+		return new self(value_kind::integer, integer: $value);
+	}
+
+	public static function boolean(bool $value): self
+	{
+		return new self(value_kind::boolean, boolean: $value);
+	}
+}
+
 /** Validated literal payload of a registered reflection attribute. */
 final class resolved_attribute_binding
 {
 	public readonly ast_record_declaration $declaration;
-	/** @var array<string,string|int|bool> */
-	public readonly array $values /** array<string,string|int|bool> */;
+	/** @var array<string,reflection_argument_value> */
+	public readonly array $values /** array<string,reflection_argument_value> */;
 	public readonly string $group;
 
-	/** @param array<string,string|int|bool> $values */
-	public function __construct(ast_record_declaration $declaration, array $values /** array<string,string|int|bool> */, string $group)
+	/** @param array<string,reflection_argument_value> $values */
+	public function __construct(ast_record_declaration $declaration, array $values /** array<string,reflection_argument_value> */, string $group)
 	{
 		$this->declaration = $declaration;
 		$this->values = $values;
@@ -66,7 +101,7 @@ final class ast_file_node extends ast_node
 {
 	/** PROPERTIES */
 	/** @var array<int,declaration_attribute_entry> Sparse declarations indexed by syntax identity. */
-	public array $reflection_attributes = [];
+	public array $reflection_attributes /** array<int,declaration_attribute_entry> */ = [];
 
 	/** Native shared-owning; retained token generation. */
 	public readonly token_list $tokens;
@@ -239,7 +274,7 @@ final class ast_file_node extends ast_node
 	}
 
 	/** @return ast_function_declaration[] Published implementations of one static method. */
-	public function static_implementations(ast_function_declaration $method): array
+	public function static_implementations(ast_function_declaration $method): array /** array<int,ast_function_declaration> */
 	{
 		return $this->static_implementations[$method->symbol_key()] ?? [];
 	}

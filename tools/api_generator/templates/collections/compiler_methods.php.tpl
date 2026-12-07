@@ -1,4 +1,4 @@
-	public function runtime_method(string $name): runtime_function|runtime_overloads|null
+	public function runtime_method(string $name): ?published_runtime_call
 	{
 		return match ($name) {
 @bindings@

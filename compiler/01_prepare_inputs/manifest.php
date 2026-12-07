@@ -32,7 +32,7 @@ final class Module_Loader
 	private string $entry_manifest;
 	/** @var bool[] */
 	private array $dependency_roots /** array<string,bool> */ = [];
-	private string|false $output_directory = false;
+	private ?string $output_directory = null;
 
 	/** CONSTRUCTOR */
 	public function __construct(?string $runtime = null)
@@ -44,7 +44,8 @@ final class Module_Loader
 	/** Each invocation reloads configuration and discovery; generated inventories are never input caches. */
 	public function load(string $path, ?string $output_directory = null): compilation_session
 	{
-		$this->output_directory = $output_directory === null ? false : realpath($output_directory);
+		$resolved = $output_directory === null ? false : realpath($output_directory);
+		$this->output_directory = $resolved === false ? null : $resolved;
 		$this->documents = [];
 		$this->paths = [];
 		$this->definitions = [];
@@ -362,7 +363,8 @@ final class Module_Loader
 			}
 			if (is_dir($absolute))
 			{
-				if ((realpath($absolute) === $this->output_directory) || isset($this->dependency_roots[realpath($absolute)])) {
+				$resolved = realpath($absolute);
+				if (($resolved === false ? null : $resolved) === $this->output_directory || isset($this->dependency_roots[$resolved])) {
 					continue;
 				}
 				if ((!in_array(strtolower($entry), ['build', 'generated', 'vendor', 'node_modules'],

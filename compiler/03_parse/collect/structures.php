@@ -12,7 +12,7 @@ interface declaration_sink {
  * Stable identity within one scope; one head reference retains error-only duplicates through the
  * declaring scope chain.
  */
-final class symbol_entry
+final class symbol_entry implements named_callable_target, prepared_name_target
 {
 	public change_status $status = change_status::removed;
 	/** Native non-owning; declaration lifetime belongs to its source AST. */
@@ -23,6 +23,27 @@ final class symbol_entry
 		$this->status = $head === null ? change_status::removed
 			: ($this->head === null ? change_status::added : ((($changed) || ($this->head !== $head)) ? change_status::changed : change_status::none));
 		$this->head = $head;
+	}
+
+	public function bound_name(): ?name_binding
+	{
+		$declaration = $this->declaration();
+		return $declaration instanceof ast_literal_declaration ? $declaration : null;
+	}
+
+	public function direct_signature(): ?callable_signature
+	{
+		return $this->declaration();
+	}
+
+	public function callable_implementation(): ?ast_function_declaration
+	{
+		return $this->declaration();
+	}
+
+	public function cycle_callee(): ?reference_call_node
+	{
+		return $this->declaration()?->optional_body();
 	}
 
 	public function declaration(): ?ast_declaration_interface

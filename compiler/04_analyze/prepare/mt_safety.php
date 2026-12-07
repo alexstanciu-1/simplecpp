@@ -70,11 +70,11 @@ final class Mt_Safety
 		$roots->workers = [];
 		$seen = [];
 		while ($pending !== []) {
-			$function = array_pop($pending);
-			$id = spl_object_id($function);
+			$body = array_pop($pending);
+			$id = spl_object_id($body);
 			if (isset($seen[$id])) continue;
 			$seen[$id] = true;
-			array_push($pending, ...self::body($function instanceof ast_lambda_expression ? $function->body : $function->body()));
+			foreach (self::body($body) as $callee) $pending[] = $callee->body();
 		}
 	}
 

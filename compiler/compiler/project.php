@@ -50,7 +50,7 @@ final class Project_Compiler
 	 * @param string[] $optimize_functions
 	 * @return mixed[]
 	 */
-	public function run(string $path, string $facts, string $directory, bool $force = false, array $optimize_functions = []): array /** array<string,mixed> */
+	public function run(string $path, string $facts, string $directory, bool $force = false, array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
 	{
 		$session = (new Module_Loader($this->runtime))->load($path, $directory);
 		return $this->run_loaded($session, $facts, $directory, $force, $optimize_functions);
@@ -118,24 +118,24 @@ final class Project_Compiler
 	 */
 	public function compile(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state = null,
 		array $changes /** array<string,string> */ = [],
-		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $optimize_functions = []): array /** array<string,mixed> */
+		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
 	{
-		return $this->compile_report($session, $facts, $directory, $state, $changes, $previous, $optimize_functions)->fields();
+		return $this->compile_report($session, $facts, $directory, $state, $changes,
+			is_array($previous) ? new cpp_manifest_contents($previous) : $previous, $optimize_functions)->fields();
 	}
 
 	/** @param string[] $changes
-	 * @param mixed[]|cpp_bundle_snapshot|null $previous
 	 * @param string[] $optimize_functions
 	 */
 	private function compile_report(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state,
-		array $changes /** array<string,string> */, array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */,
+		array $changes /** array<string,string> */, ?cpp_bundle_prior $previous,
 		array $optimize_functions /** list<string> */): project_build_report
 	{
 		$target = Native_Target::load($facts);
 		$read_started = time();
 		$program = (new Program_Frontend())->prepare($session, $target);
 		$output = Cpp_Program::emit($program, destination_plans: Destination_Plan::select($program, $optimize_functions),
-			prior_partitions: ($previous instanceof cpp_bundle_snapshot ? $previous->manifest : $previous)['partitions'] ?? []);
+			prior_partitions: $previous?->manifest['partitions'] ?? []);
 		$inputs = [$facts];
 		foreach ($session->modules as $module) {
 			if ($module->manifest !== null) {
@@ -163,7 +163,7 @@ final class Project_Compiler
 			}
 			$state = $state->with_digests($digests);
 		}
-		Cpp_Bundle::write($directory, $output, $inputs, $state, $previous, $session->entry->expressions?->saved_sites() ?? []);
+		Cpp_Bundle::write_expected($directory, $output, $inputs, $state, $previous, $session->entry->expressions?->saved_sites() ?? []);
 		return new project_build_report($directory . '/manifest.json', count($program->files), count($output->translation_units()), true, $changes);
 	}
 }

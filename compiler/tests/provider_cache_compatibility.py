@@ -26,7 +26,9 @@ def verify(work, mode, baseline, facts):
     main.write_text('data struct App { public int $value; }\nfunction seed(): int { return 7; }\nreturn 0;')
     queries = app / 'queries.phs'
     queries.write_text('function first(): App { $id = seed(); return query { $id }; }\n'
-                       'function second(): App { $id = 2; return query { $id }; }')
+                       'function second(): App { $id = 2; return pick(1, query { $id }); }\n'
+                       'function pick(int $n, App $value): App { return $value; }\n'
+                       'class query {} function ordinary(query $value): query { return $value; }')
     log = work / 'requests'
     env = dict(os.environ, REQUEST_LOG=str(log), XDEBUG_MODE='off',
                SCPP_EXPRESSION_PROVIDERS=json.dumps({'fixture': {'executable': str(provider)}}))

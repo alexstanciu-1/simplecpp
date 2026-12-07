@@ -1,0 +1,103 @@
+pre_batch_location	declaration	slot	previous_php_type	applied_php_type	layout_rule
+compiler/01_prepare_inputs/manifest.php:35	Module_Loader	$output_directory	string|false	?string	Normalized host outcome
+compiler/03_parse/parser.php:24	destructure_binding	$key	ast_integer_expression|ast_string_expression	ast_key_literal	Typed role
+compiler/03_parse/parser.php:26	destructure_binding::__construct	$key	ast_integer_expression|ast_string_expression	ast_key_literal	Typed role
+compiler/03_parse/parser.php:1610	Parser::property_write	$target	ast_field_expression|ast_name_expression	ast_storage_root	Typed role
+compiler/03_parse/parser.php:1632	Parser::collection_literal	return	ast_collection_expression|ast_keyed_collection_expression	ast_collection_literal	Typed role
+compiler/03_parse/parser.php:1735	Parser::index_store	$receiver	ast_name_expression|ast_field_expression|ast_index_expression	ast_index_path	Typed role
+compiler/03_parse/parser.php:1800	Parser::instance_member	return	ast_field_expression|ast_call_expression	ast_member_site	Typed role
+compiler/03_parse/structs.php:25	Record_Syntax::read	return	ast_record_declaration|ast_trait_declaration	ast_field_owner	Typed role
+compiler/03_parse/structures/abstract.php:235	local_scalar_fact::constant	return	int|float|bool|null	int|float|bool|null	Inline scalar fact
+compiler/03_parse/structures/abstract.php:321	ast_expression	$constant	int|float|bool|null	int|float|bool|null	Inline scalar fact
+compiler/03_parse/structures/abstract.php:356	ast_expression::constant	return	int|float|bool|null	int|float|bool|null	Inline scalar fact
+compiler/03_parse/structures/abstract.php:369	ast_expression::settle_value	$constant	int|float|bool|null|constant_evaluation	int|float|bool|null|constant_evaluation	Inline scalar fact
+compiler/03_parse/structures/blocks.php:261	ast_try_statement	$break_target	ast_repeating_statement|ast_switch_statement|null	?ast_transfer_destination	Nullable existing target
+compiler/03_parse/structures/collections.php:105	ast_keyed_collection_expression::settle_collection	$type	(type_definition&keyed_initializer_type)|boxed_type_definition	(type_definition&keyed_initializer_type)|boxed_type_definition	Closed input set, borrowed for the operation
+compiler/03_parse/structures/collections.php:160	ast_index_expression::boxed_path_root	return	ast_name_expression|ast_field_expression|null	?ast_storage_root	Typed role
+compiler/03_parse/structures/collections.php:181	ast_index_expression::nested_collection_root	return	ast_name_expression|ast_field_expression|null	?ast_storage_root	Typed role
+compiler/03_parse/structures/collections.php:194	ast_index_expression::collection_storage_root	return	ast_name_expression|ast_field_expression|null	?ast_storage_root	Typed role
+compiler/03_parse/structures/collections.php:225	ast_append_statement	$receiver	ast_name_expression|ast_field_expression|ast_index_expression	ast_index_path	Typed role
+compiler/03_parse/structures/collections.php:231	ast_append_statement	$prepared_root	ast_name_expression|ast_field_expression|null	?ast_storage_root	Nullable existing target
+compiler/03_parse/structures/collections.php:237	ast_append_statement::__construct	$receiver	ast_name_expression|ast_field_expression|ast_index_expression	ast_index_path	Typed role
+compiler/03_parse/structures/collections.php:247	ast_append_statement::settle_append	$prepared_root	ast_name_expression|ast_field_expression|null	?ast_storage_root	Nullable existing target
+compiler/03_parse/structures/collections.php:270	ast_index_assignment	$receiver	ast_name_expression|ast_field_expression|ast_index_expression	ast_index_path	Typed role
+compiler/03_parse/structures/collections.php:278	ast_index_assignment	$prepared_root	ast_name_expression|ast_field_expression|null	?ast_storage_root	Nullable existing target
+compiler/03_parse/structures/collections.php:284	ast_index_assignment::__construct	$receiver	ast_name_expression|ast_field_expression|ast_index_expression	ast_index_path	Typed role
+compiler/03_parse/structures/collections.php:296	ast_index_assignment::settle_write	$prepared_root	ast_name_expression|ast_field_expression|null	?ast_storage_root	Nullable existing target
+compiler/03_parse/structures/collections.php:322	prepared_index_mutation	$prepared_root	ast_name_expression|ast_field_expression|null	?ast_storage_root	Nullable existing target
+compiler/03_parse/structures/common.php:105	ast_name_expression	$binding	ast_local_binding|ast_object_access_expression|symbol_entry|runtime_integer_constant|php_source_path|ast_enum_case|null	?prepared_name_target	Nullable existing target
+compiler/03_parse/structures/common.php:276	ast_local_declaration	$constant	int|float|bool|null	int|float|bool|null	Inline scalar fact
+compiler/03_parse/structures/common.php:331	ast_local_declaration::settle_type	$constant	int|float|bool|null|constant_evaluation	int|float|bool|null|constant_evaluation	Inline scalar fact
+compiler/03_parse/structures/common.php:349	ast_local_declaration::constant	return	int|float|bool|null	int|float|bool|null	Inline scalar fact
+compiler/03_parse/structures/common.php:604	ast_assignment_statement::constant	return	int|float|bool|null	int|float|bool|null	Inline scalar fact
+compiler/03_parse/structures/common.php:631	ast_property_compound	$target	ast_name_expression|ast_field_expression	ast_storage_root	Typed role
+compiler/03_parse/structures/common.php:633	ast_property_compound::__construct	$target	ast_name_expression|ast_field_expression	ast_storage_root	Typed role
+compiler/03_parse/structures/common.php:681	ast_property_update	$target	ast_field_expression|ast_name_expression	ast_storage_root	Typed role
+compiler/03_parse/structures/common.php:683	ast_property_update::__construct	$target	ast_field_expression|ast_name_expression	ast_storage_root	Typed role
+compiler/03_parse/structures/constants.php:62	ast_constant_declaration::constant	return	int|float|bool|null	int|float|bool|null	Inline scalar fact
+compiler/03_parse/structures/enums.php:23	ast_enum_case	$initializer	ast_integer_expression|ast_string_expression	ast_key_literal	Typed role
+compiler/03_parse/structures/enums.php:25	ast_enum_case::__construct	$initializer	ast_integer_expression|ast_string_expression	ast_key_literal	Typed role
+compiler/03_parse/structures/functions.php:69	ast_discard_statement	$value	ast_await_expression|ast_nullsafe_member	ast_discardable_expression	Typed role
+compiler/03_parse/structures/functions.php:71	ast_discard_statement::__construct	$value	ast_await_expression|ast_nullsafe_member	ast_discardable_expression	Typed role
+compiler/03_parse/structures/functions.php:107	ast_callable_reference	$target	symbol_entry|called_method_instance|null	?named_callable_target	Nullable existing target
+compiler/03_parse/structures/functions.php:114	ast_callable_reference::settle_target	$target	symbol_entry|called_method_instance	named_callable_target	Typed role
+compiler/03_parse/structures/functions.php:211	ast_lambda_expression::__construct	$body	ast_expression|ast_block	ast_closure_body	Owned syntax child
+compiler/03_parse/structures/functions.php:291	ast_call_expression	$function_symbol	symbol_entry|runtime_function|called_method_instance|ast_local_binding|ast_call_expression|null	?prepared_call_target	Nullable existing target
+compiler/03_parse/structures/functions.php:432	ast_call_expression::function_def	return	ast_function_declaration|runtime_function	callable_signature	Typed role
+compiler/03_parse/structures/functions.php:459	ast_call_expression::implementation	return	ast_function_declaration|runtime_function	callable_signature	Typed role
+compiler/03_parse/structures/functions.php:554	Named_Arguments::bind_slots	$site	ast_call_expression|ast_construction_expression	ast_invocation_expression	Typed role
+compiler/03_parse/structures/functions.php:554	Named_Arguments::bind_slots	$function	ast_function_declaration|runtime_function|ast_lambda_expression|data_constructor_signature	ast_function_declaration|runtime_function|ast_lambda_expression|data_constructor_signature	Closed input set, borrowed for the operation
+compiler/03_parse/structures/loops.php:88	ast_loop_transfer	$target	ast_switch_statement|ast_repeating_statement|null	?ast_transfer_destination	Nullable existing target
+compiler/03_parse/structures/parameters.php:97	ast_parameter_declaration::constant	return	int|float|bool|null	int|float|bool|null	Inline scalar fact
+compiler/03_parse/structures/structs.php:92	ast_instance_field::attach_all	$owner	ast_record_declaration|ast_trait_declaration	ast_field_owner	Typed role
+compiler/03_parse/structures/structs.php:303	ast_field_expression	$key_write_root	ast_name_expression|ast_field_expression|null	?ast_storage_root	Nullable existing target
+compiler/03_parse/structures/structs.php:353	ast_nullsafe_member	$operand	ast_field_expression|ast_call_expression|ast_index_expression	ast_chain_site	Typed role
+compiler/03_parse/structures/structs.php:359	ast_nullsafe_member::__construct	$operand	ast_field_expression|ast_call_expression|ast_index_expression	ast_chain_site	Typed role
+compiler/03_parse/structures/structs.php:361	ast_nullsafe_member::__construct	$guarded_member	ast_field_expression|ast_call_expression	ast_member_site	Typed role
+compiler/03_parse/structures/structs.php:394	ast_field_assignment	$target	ast_field_expression|ast_name_expression	ast_storage_root	Typed role
+compiler/03_parse/structures/structs.php:407	ast_field_assignment::__construct	$target	ast_field_expression|ast_name_expression	ast_storage_root	Typed role
+compiler/03_parse/structures/structs.php:454	ast_this_expression::settle_receiver	$record	record_type_definition|enum_type_definition	record_type_definition|enum_type_definition	Closed input set, borrowed for the operation
+compiler/04_analyze/prepare/functions.php:382	Function_Preparation::reference_return_origin	$declaration	ast_function_declaration|ast_lambda_expression	statement_return_target	Typed role
+compiler/04_analyze/prepare/prepare.php:640	Preparation::break_target	return	ast_repeating_statement|ast_switch_statement|null	?ast_transfer_destination	Typed role
+compiler/04_analyze/prepare/prepare.php:1130	Preparation::prepare_index_mutation	return	ast_name_expression|ast_field_expression|null	?ast_storage_root	Typed role
+compiler/04_analyze/prepare/prepare.php:1130	Preparation::prepare_index_mutation	$statement	ast_index_compound|ast_index_update	ast_index_compound|ast_index_update	Closed input set, borrowed for the operation
+compiler/04_analyze/prepare/prepare.php:1422	Preparation::writable_property	$root	ast_name_expression|ast_field_expression	ast_storage_root	Typed role
+compiler/04_analyze/prepare/prepare.php:1583	Preparation::literal	$syntax	ast_collection_expression|ast_keyed_collection_expression	ast_collection_literal	Typed role
+compiler/04_analyze/prepare/prepare.php:1626	Preparation::record_literal	$literal	ast_collection_expression|ast_keyed_collection_expression	ast_collection_literal	Typed role
+compiler/04_analyze/prepare/prepare.php:2413	Preparation::bind_reference	$target	ast_function_declaration|ast_lambda_expression|callback_type_definition|null	?ast_function_declaration	Nullable existing target
+compiler/04_analyze/prepare/prepare.php:2532	Preparation::runtime_call	$runtime	runtime_function|runtime_overloads	published_runtime_call	Typed role
+compiler/04_analyze/prepare/prepare.php:3082	Preparation::async_producer	$site	ast_await_expression|ast_call_expression	ast_await_expression|ast_call_expression	Closed input set, borrowed for the operation
+compiler/04_analyze/prepare/prepare.php:3610	Preparation::construction	$site	ast_construction_expression|ast_call_expression	ast_invocation_expression	Typed role
+compiler/04_analyze/prepare/prepare.php:3836	Preparation::bind_arguments	$call	ast_call_expression|ast_construction_expression	ast_invocation_expression	Typed role
+compiler/04_analyze/prepare/prepare.php:3836	Preparation::bind_arguments	$function	ast_function_declaration|ast_lambda_expression|callback_type_definition|data_constructor_signature	ast_function_declaration|ast_lambda_expression|callback_type_definition|data_constructor_signature	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/bundle.php:267	Cpp_Bundle::write	$previous	array|cpp_bundle_snapshot|null	array|cpp_bundle_snapshot|null	PHP compatibility boundary
+compiler/05_backend/cpp/emit.php:2555	Cpp_Emitter::indexed_compound	$statement	ast_index_compound|ast_property_compound	ast_index_compound|ast_property_compound	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/emit.php:2579	Cpp_Emitter::collection_root_place	$root	ast_name_expression|ast_field_expression	ast_storage_root	Typed role
+compiler/05_backend/cpp/emit.php:2596	Cpp_Emitter::nested_collection_place	$root	ast_name_expression|ast_field_expression	ast_storage_root	Typed role
+compiler/05_backend/cpp/emit.php:2619	Cpp_Emitter::boxed_path_keys	$leaf	ast_expression|string|null	?boxed_key_site	Typed role
+compiler/05_backend/cpp/emit.php:2650	Cpp_Emitter::indexed_mutation	$statement	ast_index_compound|ast_index_update|ast_property_compound|ast_property_update	ast_index_compound|ast_index_update|ast_property_compound|ast_property_update	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/emit.php:2710	Cpp_Emitter::indexed_update	$statement	ast_index_update|ast_property_update	ast_index_update|ast_property_update	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/emit.php:2849	Cpp_Emitter::binding	$statement	ast_local_declaration|ast_storage_write	ast_local_declaration|ast_storage_write	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/emit.php:2969	Cpp_Emitter::binding_initialization	$statement	ast_local_declaration|ast_storage_write	ast_local_declaration|ast_storage_write	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/emit.php:3014	Cpp_Emitter::suspending_collection	$literal	ast_keyed_collection_expression|ast_collection_expression	ast_collection_literal	Typed role
+compiler/05_backend/cpp/emit.php:4198	Cpp_Emitter::invocation	$value	ast_call_expression|ast_construction_expression	ast_invocation_expression	Typed role
+compiler/05_backend/cpp/emit.php:4198	Cpp_Emitter::invocation	$function	ast_function_declaration|ast_lambda_expression|callback_type_definition|runtime_function|data_constructor_signature	ast_function_declaration|ast_lambda_expression|callback_type_definition|runtime_function|data_constructor_signature	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/emit.php:4471	Cpp_Emitter::variadic_pack	$site	ast_call_expression|ast_construction_expression	ast_invocation_expression	Typed role
+compiler/05_backend/cpp/finally.php:27	Cpp_Finally_Exit::transfer_target	return	ast_repeating_statement|ast_switch_statement|null	?ast_transfer_destination	Typed role
+compiler/05_backend/cpp/generator.php:74	Cpp_Generator::plan_generator	$local	ast_local_declaration|ast_foreach_statement	ast_local_declaration|ast_foreach_statement	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/generator.php:150	Cpp_Generator::generator_definition	$local	ast_local_declaration|ast_foreach_statement	ast_local_declaration|ast_foreach_statement	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/generator.php:194	Cpp_Generator::generator_destroy	$local	ast_local_declaration|ast_foreach_statement	ast_local_declaration|ast_foreach_statement	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/headers.php:215	Cpp_Headers::uses_helper	$node	ast_function_declaration|ast_enum_declaration	ast_function_declaration|ast_enum_declaration	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/headers.php:330	Cpp_Headers::publish_value_header	$type	record_type_definition|application_collection_type	record_type_definition|application_collection_type	Closed input set, borrowed for the operation
+compiler/05_backend/cpp/object_access.php:10	Cpp_Object_Access::request	$source	shared_record_type_definition|class_union_type_definition	shared_record_type_definition|class_union_type_definition	Closed input set, borrowed for the operation
+compiler/compiler/dependencies.php:155	Dependency_Watches::callable_site	$site	ast_lambda_expression|ast_callable_reference|ast_call_expression	ast_lambda_expression|ast_callable_reference|ast_call_expression	Closed input set, borrowed for the operation
+compiler/compiler/project.php:121	Project_Compiler::compile	$previous	array|cpp_bundle_snapshot|null	array|cpp_bundle_snapshot|null	PHP compatibility boundary
+compiler/compiler/project.php:131	Project_Compiler::compile_report	$previous	array|cpp_bundle_snapshot|null	?cpp_bundle_prior	Typed role
+compiler/host/compilation.php:184	Compilation_Inspection::binding	$statement	ast_local_declaration|ast_storage_write|ast_call_statement	ast_local_declaration|ast_storage_write|ast_call_statement	Closed input set, borrowed for the operation
+compiler/host/compilation.php:355	Compilation_Inspection::write_scalar	$value	int|float|bool|null|constant_evaluation	int|float|bool|null|constant_evaluation	Inline scalar fact
+compiler/types/availability.php:30	type_availability::runtime_function	return	runtime_function|runtime_overloads|inferred_runtime_factory|null	published_runtime_call|inferred_runtime_factory|null	Published binding or deferred factory
+compiler/types/definition.php:726	type_definition::runtime_method	return	runtime_function|runtime_overloads|null	?published_runtime_call	Typed role
+compiler/types/definition.php:1165	type_definition::evaluate_constant	return	int|float|bool|null|constant_evaluation	int|float|bool|null|constant_evaluation	Inline scalar fact
+compiler/types/definition.php:1206	type_definition::convert_scalar_constant	return	int|float|bool|null|constant_evaluation	int|float|bool|null|constant_evaluation	Inline scalar fact
+compiler/types/struct.php:65	record_type_definition	$base_type	self|type_exception|null	?inheritable_type_definition	Nullable existing target
+compiler/types/struct.php:908	shared_record_type_definition::convert_scalar_constant	return	int|float|bool|null|constant_evaluation	int|float|bool|null|constant_evaluation	Inline scalar fact

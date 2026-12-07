@@ -194,14 +194,22 @@ final class provider_generated_site
 	}
 }
 
+/** Common generation state of one cached provider source. */
+abstract class provider_source_cache
+{
+	/** @var provider_generated_site[] */
+	public array $sites /** array<string,provider_generated_site> */ = [];
+
+	/** @return array<string,mixed> Published bundle fields. */
+	abstract public function fields(): array;
+}
+
 /** Published file-mode parse and generation records for one source. */
-final class provider_file_cache
+final class provider_file_cache extends provider_source_cache
 {
 	public readonly string $digest;
 	/** @var provider_saved_syntax[] */
 	public array $syntax /** array<uint32,provider_saved_syntax> */ = [];
-	/** @var provider_generated_site[] */
-	public array $sites /** array<string,provider_generated_site> */ = [];
 
 	public function __construct(string $digest)
 	{
@@ -217,13 +225,11 @@ final class provider_file_cache
 }
 
 /** Published block-mode parse and generation records for one source. */
-final class provider_block_cache
+final class provider_block_cache extends provider_source_cache
 {
 	public readonly string $flavor;
 	/** @var provider_saved_block[] */
 	public array $blocks /** array<string,provider_saved_block> */ = [];
-	/** @var provider_generated_site[] */
-	public array $sites /** array<string,provider_generated_site> */ = [];
 
 	public function __construct(string $flavor)
 	{

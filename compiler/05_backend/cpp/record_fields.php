@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final class Record_Field_Loop
 {
 	/** @param string[] $lookup @param string[] $cases @return string[] */
-	public static function emit(array $lookup, array $cases): array
+	public static function emit(array $lookup /** list<string> */, array $cases /** list<string> */): array /** list<string> */
 	{
 		$lines = [];
 		$mask = '{}';

@@ -346,7 +346,7 @@ final class Tokenizer
 	/** Longest-prefix order shared by the bootstrap lexer and translated scanner emitter.
 	 * @return token_kind[]
 	 */
-	public static function punctuation_kinds(flavor $flavor): array
+	public static function punctuation_kinds(flavor $flavor): array /** list<token_kind> */
 	{
 		$kinds = [];
 		foreach (self::PUNCTUATION as $kind) {

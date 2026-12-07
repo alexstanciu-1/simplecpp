@@ -26,8 +26,8 @@ trait Cpp_Record_Encoder
 			. "        else ($read).$method(out);\n    }\n    out.end_array();";
 	}
 
-	/** @param mixed[] $declarations */
-	private function encode_value(type_definition $type, string $source, array &$declarations): string
+	/** @param cpp_declaration_requirements $declarations */
+	private function encode_value(type_definition $type, string $source, cpp_declaration_requirements $declarations): string
 	{
 		if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
 		return match ($type->structural_encoding()) {
@@ -43,8 +43,8 @@ trait Cpp_Record_Encoder
 		};
 	}
 
-	/** @param mixed[] $declarations */
-	private function encode_optional(carrier_type_definition $type, string $source, array &$declarations): string
+	/** @param cpp_declaration_requirements $declarations */
+	private function encode_optional(carrier_type_definition $type, string $source, cpp_declaration_requirements $declarations): string
 	{
 		$present = $type->lower_cpp_presence('slot');
 		$write = $this->encode_value($type->payload_type, 'payload', $declarations);
@@ -55,12 +55,12 @@ trait Cpp_Record_Encoder
 			. "if (out.stable_record_elements()) visit($borrow); else visit($copy); }($source);";
 	}
 
-	/** @param mixed[] $declarations */
-	private function encode_sequence(vector_type_definition $type, string $source, array &$declarations): string
+	/** @param cpp_declaration_requirements $declarations */
+	private function encode_sequence(vector_type_definition $type, string $source, cpp_declaration_requirements $declarations): string
 	{
 		$leaf = $type->write_type();
 		if ($leaf->structural_encoding() === encoding_shape::record) {
-			$declarations[$leaf->declaration->symbol_key()] = $leaf->declaration;
+			$declarations->syntax($leaf->declaration->symbol_key(), $leaf->declaration);
 			return self::record_vector_walk($type, $source);
 		}
 		$count = $type->lower_cpp_cardinality(collection_cardinality::count, 'values');
@@ -70,8 +70,8 @@ trait Cpp_Record_Encoder
 	}
 
 	/** A stable encoder borrows the selected slot. An external encoder may mutate the source from a callback.
-	 * @param mixed[] $declarations */
-	private function encode_mapping(hash_type_definition $type, string $source, array &$declarations): string
+	 * @param cpp_declaration_requirements $declarations */
+	private function encode_mapping(hash_type_definition $type, string $source, cpp_declaration_requirements $declarations): string
 	{
 		$count = $type->lower_cpp_cardinality(collection_cardinality::count, 'values');
 		$init = $type->lower_cpp_iteration_storage(true) . $type->lower_cpp_iteration_initialize('values');
@@ -86,8 +86,8 @@ trait Cpp_Record_Encoder
 			. "if (out.stable_record_elements()) visit(values.scpp_escape_read_slot(iteration_position)); else visit($copy); } out.end_object(); }($source);";
 	}
 
-	/** @param mixed[] $declarations @param bool[] $headers */
-	private function encode_definition(record_type_definition $record, array &$declarations, array &$headers): string
+	/** @param cpp_declaration_requirements $declarations @param bool[] $headers */
+	private function encode_definition(record_type_definition $record, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$name = $record->cpp_type();
 		$method = self::encode_method($record);
@@ -112,16 +112,16 @@ trait Cpp_Record_Encoder
 			. "    return ::scpp::json::encode_fields(&value, &scpp_escape_encode_fields);\n}\n";
 	}
 
-	/** A shared view is borrowed for the visit; the encoder owns ancestor detection and null output. @param mixed[] $declarations */
-	private function encode_record(type_definition $leaf, string $value, array &$declarations): string
+	/** A shared view is borrowed for the visit; the encoder owns ancestor detection and null output. @param cpp_declaration_requirements $declarations */
+	private function encode_record(type_definition $leaf, string $value, cpp_declaration_requirements $declarations): string
 	{
 		if ($leaf->structural_encoding() === encoding_shape::owner) {
 			$nested = $leaf->payload;
-			$declarations[$leaf->name] = $leaf;
-			$declarations[$nested->declaration->symbol_key()] = $nested->declaration;
+			$declarations->type($leaf->name, $leaf);
+			$declarations->syntax($nested->declaration->symbol_key(), $nested->declaration);
 			return "out.owned(($value).view, &" . $nested->cpp_type() . '::scpp_escape_encode_fields);';
 		}
-		$declarations[$leaf->declaration->symbol_key()] = $leaf->declaration;
+		$declarations->syntax($leaf->declaration->symbol_key(), $leaf->declaration);
 		return "($value)." . self::encode_method($leaf) . '(out);';
 	}
 }

@@ -34,7 +34,7 @@ final class position_index_type extends type_definition
 	}
 
 	/** @return string[] */
-	public function cpp_headers(): array
+	public function cpp_headers(): array /** list<string> */
 	{
 		return [self::HEADER];
 	}
@@ -86,7 +86,7 @@ final class position_index_type extends type_definition
 
 	/** Collect stable occurrences for the scope sweep. @param bool[] $allowed */
 	private static function observations(ast_statement_block $block, ast_local_declaration $index, ?ast_local_binding $ids,
-		ast_call_expression $factory, array &$allowed): void
+		ast_call_expression $factory, array &$allowed /** array<int,bool> */): void
 	{
 		foreach ($block->references as $read) {
 			$use = $read->parent;

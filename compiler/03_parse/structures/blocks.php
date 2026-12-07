@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Common owning statement sequence and lexical scope; function bodies add completion and dependency state. */
-abstract class ast_statement_block extends ast_node
+abstract class ast_statement_block extends ast_node implements ast_resume_scope
 {
 	/** Native owning; body declaration scope. */
 	public readonly scope $scope;
@@ -43,7 +43,7 @@ abstract class ast_statement_block extends ast_node
 }
 
 /** A nested braced lexical body: if (flag) { int value = 8; }. */
-final class ast_block extends ast_statement_block
+final class ast_block extends ast_statement_block implements ast_closure_body
 {
 }
 
@@ -102,17 +102,23 @@ final class ast_if_statement extends ast_branch_statement
 }
 
 /** A case or default label and its statement body. */
-final class ast_switch_arm extends ast_branch_arm
+final class ast_switch_arm extends ast_branch_arm implements ast_dispatch_clause
 {
 	/** Prepared flow fact for an explicit native fallthrough annotation. */
 	public bool $falls_through = false;
+
+	/** @return list<ast_expression> */
+	public function case_labels(): array
+	{
+		return $this->condition === null ? [] : [$this->condition];
+	}
 }
 
 /** A switch subject and its ordered case bodies. */
-final class ast_switch_statement extends ast_branch_statement
+final class ast_switch_statement extends ast_branch_statement implements ast_transfer_destination
 {
 	/** @param list<ast_switch_arm> $arms */
-	public function __construct(int $start, int $end, public readonly ast_expression $subject, array $arms)
+	public function __construct(int $start, int $end, public readonly ast_expression $subject, array $arms /** list<ast_switch_arm> */)
 	{
 		parent::__construct($start, $end, $arms);
 		$subject->attach($this);
@@ -120,8 +126,11 @@ final class ast_switch_statement extends ast_branch_statement
 }
 
 /** Lexical storage populated by a foreach or catch header. */
-class ast_produced_binding extends ast_expression implements ast_local_binding
+class ast_produced_binding extends ast_expression implements ast_local_binding, ast_take_output
 {
+	use direct_name_target;
+	use indirect_call_target;
+
 	use ast_declaration;
 
 	/** PROPERTIES */
@@ -252,7 +261,7 @@ final class ast_try_statement extends ast_statement
 	public readonly array $handlers /** list<ast_catch_clause> */;
 	public readonly ?ast_block $finalizer;
 	/** Prepared non-owning destinations of transfers escaping the protected operation. */
-	public ast_repeating_statement|ast_switch_statement|null $break_target = null;
+	public ?ast_transfer_destination $break_target = null;
 	public ?ast_repeating_statement $continue_target = null;
 
 	/** PREP FACTS */
@@ -281,10 +290,10 @@ final class ast_try_statement extends ast_statement
 final class ast_take_expression extends ast_expression
 {
 	/** Prepared destinations in source order. @var ast_local_binding[] */
-	public array $slots = [];
+	public array $slots /** list<ast_local_binding> */ = [];
 
-	/** @param (ast_name_expression|ast_produced_binding)[] $outputs */
-	public function __construct(int $start, public readonly ast_expression $input, public readonly array $outputs)
+	/** @param ast_take_output[] $outputs */
+	public function __construct(int $start, public readonly ast_expression $input, public readonly array $outputs /** list<ast_take_output> */)
 	{
 		parent::__construct($start, $input->end);
 		$input->attach($this);

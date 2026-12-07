@@ -25,7 +25,7 @@ enum record_layout_state: int
 }
 
 /** Nominal record payload/layout identity, distinct from its source value storage contract. */
-final class record_type_definition extends type_definition implements dependency_watcher, iterable_type
+final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type
 {
 	use nominal_async_task;
 	use collection_specializations;
@@ -47,11 +47,10 @@ final class record_type_definition extends type_definition implements dependency
 	private ?symbol_entry $symbol = null;
 	private string $source_key = '';
 
-	/**
-	 * Live parameter contracts keyed by the other nominal record: an interface for intersections, a class for unions.
-	 * @var \WeakMap<record_type_definition,\WeakReference<intersection_type_definition|class_union_type_definition>>|null
-	 */
-	private ?\WeakMap $parameter_contracts = null;
+	/** @var \WeakMap<record_type_definition,\WeakReference<intersection_type_definition>>|null */
+	private ?\WeakMap $intersections = null;
+	/** @var \WeakMap<record_type_definition,\WeakReference<class_union_type_definition>>|null */
+	private ?\WeakMap $class_unions = null;
 
 	/** PREP FACTS */
 	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
@@ -63,7 +62,7 @@ final class record_type_definition extends type_definition implements dependency
 	/** Prepared fact: abstract/interface obligations checked after signatures; cleared with nominal layout invalidation. */
 	public bool $method_contract_ready = false;
 	/** Prepared fact: the single resolved base, null for no base or invalidated layout. */
-	private self|type_exception|null $base_type = null;
+	private ?inheritable_type_definition $base_type = null;
 	/** Prepared fact: non-owning validated traversal method; null for absent or invalidated contract. */
 	private ?ast_function_declaration $iterator = null;
 	/** Prepared fact: non-owning direct interface edges, owned by this declaration generation. @var record_type_definition[] */
@@ -95,11 +94,11 @@ final class record_type_definition extends type_definition implements dependency
 	/** Share the nominal pair while signatures retain it. Both cache links are weak across generations. */
 	public function intersection(shared_record_type_definition $capability): intersection_type_definition
 	{
-		$this->parameter_contracts ??= new \WeakMap();
-		$type = ($this->parameter_contracts[$capability->payload] ?? null)?->get();
+		$this->intersections ??= new \WeakMap();
+		$type = ($this->intersections[$capability->payload] ?? null)?->get();
 		if ($type === null) {
 			$type = new intersection_type_definition($this->required, $capability);
-			$this->parameter_contracts[$capability->payload] = \WeakReference::create($type);
+			$this->intersections[$capability->payload] = \WeakReference::create($type);
 		}
 		return $type;
 	}
@@ -116,11 +115,11 @@ final class record_type_definition extends type_definition implements dependency
 			$peer = $peer === null ? $this : $peer->base();
 		}
 		if ($base === null) return null;
-		$this->parameter_contracts ??= new \WeakMap();
-		$type = ($this->parameter_contracts[$other] ?? null)?->get();
+		$this->class_unions ??= new \WeakMap();
+		$type = ($this->class_unions[$other] ?? null)?->get();
 		if ($type === null || $type->base !== $base->required) {
 			$type = new class_union_type_definition($this, $other, $base->required);
-			$this->parameter_contracts[$other] = \WeakReference::create($type);
+			$this->class_unions[$other] = \WeakReference::create($type);
 		}
 		return $type;
 	}
@@ -449,7 +448,7 @@ final class record_type_definition extends type_definition implements dependency
 	/** Source inheritance follows the existing nominal links to the canonical runtime root. */
 	public function exception_descendant(): bool
 	{
-		return $this->base_type instanceof type_exception || ($this->base()?->exception_descendant() ?? false);
+		return $this->base_type?->exception_descendant() ?? false;
 	}
 
 	/** Default construction must satisfy the effective authored or synthesized contract. */
@@ -760,7 +759,7 @@ final class weak_record_type_definition extends record_handle_definition
 }
 
 /** Exact record owner contract: explicit shared<Struct>, required Class or optional ?Class. */
-final class shared_record_type_definition extends record_handle_definition
+final class shared_record_type_definition extends record_handle_definition implements narrowed_record_view
 {
 	use collection_specializations;
 	use hash_key_specializations;
@@ -778,6 +777,11 @@ final class shared_record_type_definition extends record_handle_definition
 	}
 
 	/** METHODS */
+	public function target_type(): self
+	{
+		return $this;
+	}
+
 	public function structural_encoding(): ?encoding_shape
 	{
 		return encoding_shape::owner;

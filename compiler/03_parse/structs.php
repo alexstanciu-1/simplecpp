@@ -21,8 +21,8 @@ final class trait_method_alias
 /** Parse record members and preserve their declaration order and visibility. */
 final class Record_Syntax
 {
-	/** Parse members in source order. @param (ast_function_declaration|ast_constant_declaration|ast_global_declaration)[] $members */
-	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_function_declaration|ast_constant_declaration|ast_global_declaration> */): ast_record_declaration|ast_trait_declaration
+	/** Parse members in source order. @param ast_record_member[] $members */
+	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */): ast_field_owner
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;

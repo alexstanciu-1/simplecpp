@@ -40,7 +40,7 @@ final readonly class cpp_concrete_type implements \Scpp\Api\ConcreteType, \Scpp\
 	}
 
 	/** @return string[] Runtime declaration dependencies; application dependencies use the existing declaration planner. */
-	public function headers(): array
+	public function headers(): array /** list<string> */
 	{
 		return $this->type->cpp_headers();
 	}
@@ -68,7 +68,7 @@ final class Cpp_Concrete_Collections
 	/** @var application_collection_type[] Native non-owning, only specializations used by this source emission. */
 	private array $types /** array<string,application_collection_type> */ = [];
 	/** @var string[] Private helper headers requested by this source. */
-	private array $operation_headers = [];
+	private array $operation_headers /** array<string,string> */ = [];
 	private readonly string $root;
 
 	/** CONSTRUCTOR */
@@ -90,7 +90,7 @@ final class Cpp_Concrete_Collections
 	/** Request the provider-owned definition once per concrete type in this unit.
 	 * @param ast_field_assignment[] $writes @param string[] $inputs
 	 */
-	public function destination_append(destination_append_type $type, array $writes, string $receiver, array $inputs): string
+	public function destination_append(destination_append_type $type, array $writes /** list<ast_field_assignment> */, string $receiver, array $inputs /** list<string> */): string
 	{
 		$this->request($type);
 		$name = $type->cpp_type();
@@ -129,7 +129,7 @@ final class Cpp_Concrete_Collections
 	}
 
 	/** @return string[] Individually scoped declarations for the unit preamble. */
-	public function forwards(): array
+	public function forwards(): array /** list<string> */
 	{
 		$names = array_keys($this->types);
 		sort($names, \SORT_STRING);

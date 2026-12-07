@@ -42,7 +42,7 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	}
 
 	/** @param array<string,bool> $headers */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers): string
+	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string
 	{
 		$binding = $this->presence_function();
 		$headers[$binding->header] = true;
@@ -59,7 +59,7 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	/** PROPERTIES */
 	private readonly hash_type_definition $storage;
 	/** @var array<string,runtime_function|null> */
-	private array $methods = [];
+	private array $methods /** array<string,runtime_function|null> */ = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $record, type_definition $key)
@@ -70,13 +70,13 @@ final class weak_hash_type extends hash_type_definition implements application_c
 
 	/** METHODS */
 	/** @return array<string,type_definition> */
-	public function concrete_types(): array
+	public function concrete_types(): array /** array<string,type_definition> */
 	{
 		return $this->storage->concrete_types();
 	}
 
 	/** @return array<string,string> */
-	public function recipe_arguments(): array
+	public function recipe_arguments(): array /** array<string,string> */
 	{
 		return ['enable_weak_cache' => '1', 'weak_owner' => $this->iteration_value_type()->cpp_type()]
 			+ $this->storage->recipe_arguments();
@@ -88,7 +88,7 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	}
 
 	/** @return list<string> */
-	public function cpp_headers(): array
+	public function cpp_headers(): array /** list<string> */
 	{
 		return $this->storage->cpp_headers();
 	}

@@ -33,7 +33,7 @@ final class prepared_selector_node
 /** Bind a selector to a prepared record schema. Occurrences sharing a prefix point to one output node.
  * @return list<prepared_selector_node>
  */
-function selected_fields(ast_file_node $schema, ast_field_selector $selector): array
+function selected_fields(ast_file_node $schema, ast_field_selector $selector): array /** list<prepared_selector_node> */
 {
 	$record = $schema->declarations[$selector->root()->type_key($selector->name)] ?? null;
 	if (!($record instanceof ast_record_declaration)) {
@@ -68,7 +68,7 @@ function selected_fields(ast_file_node $schema, ast_field_selector $selector): a
 /** Resolve an occurrence once, whether it came from a wildcard or a named path.
  * @param list<prepared_selector_node> $nodes
  */
-function selector_child(array &$nodes, int $parent, string $name, ast_field_selector $selector, int $offset): int
+function selector_child(array &$nodes /** list<prepared_selector_node> */, int $parent, string $name, ast_field_selector $selector, int $offset): int
 {
 	if (isset($nodes[$parent]->children[$name])) return $nodes[$parent]->children[$name];
 	$owner = $nodes[$parent]->type;
@@ -89,7 +89,7 @@ function selector_child(array &$nodes, int $parent, string $name, ast_field_sele
  * @param list<prepared_selector_node> $nodes
  * @param array<string,bool> $active
  */
-function selector_expand(array &$nodes, int $parent, ast_field_selector $selector, int $offset, bool $recursive, array $active): void
+function selector_expand(array &$nodes /** list<prepared_selector_node> */, int $parent, ast_field_selector $selector, int $offset, bool $recursive, array $active /** array<string,bool> */): void
 {
 	$model = $nodes[$parent]->type;
 	if (!$model instanceof record_type_definition || !$model->declaration->is_data) {
@@ -116,7 +116,7 @@ function selector_expand(array &$nodes, int $parent, ast_field_selector $selecto
  * @param list<prepared_selector_node> $nodes
  * @param list<prepared_selector_node> $ordered
  */
-function canonical_subtree(array $nodes, int $id, string $path, array &$ordered): int
+function canonical_subtree(array $nodes /** list<prepared_selector_node> */, int $id, string $path, array &$ordered /** list<prepared_selector_node> */): int
 {
 	$index = count($ordered);
 	$node = $nodes[$id];

@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final readonly class pipe_syntax extends provider_syntax
 {
 	/** @param int[] $captures */
-	public function __construct(int $end, array $captures, ?string $handle, public string $root_type, public ?string $property, public int $opening /** uint32 */, public ?string $block_id = null)
+	public function __construct(int $end, array $captures /** list<int> */, ?string $handle, public string $root_type, public ?string $property, public int $opening /** uint32 */, public ?string $block_id = null)
 	{
 		parent::__construct($end,$captures,$handle);
 	}
@@ -26,18 +26,18 @@ final class Pipe_Provider implements expression_provider
 	private array $pipes = [];
 	private int $sequence = 0;
 	/** @var array<string,string> Uploaded sources by logical path. */
-	private array $sources = [];
+	private array $sources /** array<string,string> */ = [];
 	/** @var array<string,provider_pending_generation|null> Sites awaiting body generation, keyed by assigned function name. */
-	private array $pending_sites = [];
+	private array $pending_sites /** array<string,provider_pending_generation|null> */ = [];
 	/** @var array<string,array> Bundle-format baseline by logical source. Decode only entries selected for reuse. */
 	private array $baseline = [];
-	/** @var array<string,provider_file_cache|provider_block_cache> Current source identities, syntax metadata and typed bodies. */
-	public private(set) array $files = [];
+	/** @var array<string,provider_source_cache> Current source identities, syntax metadata and typed bodies. */
+	public private(set) array $files /** array<string,provider_source_cache> */ = [];
 	public bool $collecting = false;
 	/** @var array<string,array<string,array<int,bool>>> Possible saved lengths by source and byte prefix. */
-	private array $block_lengths = [];
+	private array $block_lengths /** array<string,array<string,array<int,bool>>> */ = [];
 	/** @var array<string,array<string,array<int,int>>> Duplicate occurrence ranks by file, declaration and call token. */
-	private array $block_ranks = [];
+	private array $block_ranks /** array<string,array<string,array<int,int>>> */ = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(private readonly string $executable, private readonly string $provider_id, private readonly string $module_root, public readonly string $identity, private readonly bool $site_units = false, private readonly bool $block_cache = true)
@@ -57,7 +57,7 @@ final class Pipe_Provider implements expression_provider
 	/** METHODS */
 	/** Send queued frames without waiting between writes. Drain stdout concurrently so large replies cannot block the provider.
 	 * @param provider_exchange_request[] $requests @return array[] */
-	private function exchange(array $requests): array
+	private function exchange(array $requests /** list<provider_exchange_request> */): array
 	{
 		$source = $requests[0]->source;
 		$offset = $requests[0]->offset;
@@ -141,31 +141,37 @@ final class Pipe_Provider implements expression_provider
 	{
 		$key = $source->logical_path ?? $source->path;
 		if ($this->block_cache) return $this->parse_block($source,$key,$opening_brace);
-		if (!isset($this->files[$key])) {
+		$file = $this->files[$key] ?? null;
+		if ($file === null) {
 			$digest = hash('sha256',$source->flavor->value . "\0" . $source->content);
-			$this->files[$key] = new provider_file_cache($digest);
+			$this->files[$key] = $file = new provider_file_cache($digest);
 			if (($this->baseline[$key]['digest'] ?? null) !== $digest) unset($this->baseline[$key]);
+		} elseif (!($file instanceof provider_file_cache)) {
+			throw new \LogicException('Provider cache mode changed within one source');
 		}
 		$metadata = $this->baseline[$key]['syntax'][$opening_brace] ?? null;
 		if ($metadata !== null) {
 			$saved = new provider_saved_syntax($metadata['end'], $metadata['captures'], $metadata['root_type'], $metadata['property']);
-			$this->files[$key]->syntax[$opening_brace] = $saved;
+			$file->syntax[$opening_brace] = $saved;
 			return new pipe_syntax($saved->end, $saved->captures, null, $saved->root_type, $saved->property, $opening_brace);
 		}
 		$syntax = $this->parse_remote($source,$opening_brace);
-		$this->files[$key]->syntax[$opening_brace] = new provider_saved_syntax($syntax->end, $syntax->captures, $syntax->root_type, $syntax->property);
+		$file->syntax[$opening_brace] = new provider_saved_syntax($syntax->end, $syntax->captures, $syntax->root_type, $syntax->property);
 		return $syntax;
 	}
 
 	/** Reuse only a provider-certified complete block. The lexer has already located the current introducer. */
 	private function parse_block(source_file $source, string $key, int $opening): pipe_syntax
 	{
-		if (!isset($this->files[$key])) {
-			$this->files[$key] = new provider_block_cache($source->flavor->value);
+		$file = $this->files[$key] ?? null;
+		if ($file === null) {
+			$this->files[$key] = $file = new provider_block_cache($source->flavor->value);
 			if (($this->baseline[$key]['flavor'] ?? null) !== $source->flavor->value) unset($this->baseline[$key]);
 			foreach ($this->baseline[$key]['blocks'] ?? [] as $saved) {
 				$this->block_lengths[$key][$saved['prefix']][$saved['length']] = true;
 			}
+		} elseif (!($file instanceof provider_block_cache)) {
+			throw new \LogicException('Provider cache mode changed within one source');
 		}
 		$prefix = bin2hex(substr($source->content,$opening,self::PREFIX_BYTES));
 		$lengths = ($this->block_lengths[$key][$prefix] ?? []) + ($this->block_lengths[$key][''] ?? []);
@@ -175,7 +181,7 @@ final class Pipe_Provider implements expression_provider
 			$id = hash('sha256',$text);
 			$saved = $this->baseline[$key]['blocks'][$id] ?? null;
 			if ($saved === null) continue;
-			$block = $this->files[$key]->blocks[$id] ??= new provider_saved_block($length, $saved['prefix'], $saved['captures'], $saved['root_type'], $saved['property']);
+			$block = $file->blocks[$id] ??= new provider_saved_block($length, $saved['prefix'], $saved['captures'], $saved['root_type'], $saved['property']);
 			$captures = array_map(static fn(int $relative): int => $opening + $relative, $block->captures);
 			return new pipe_syntax($opening + $block->length, $captures, null, $block->root_type, $block->property, $opening, $id);
 		}
@@ -189,7 +195,7 @@ final class Pipe_Provider implements expression_provider
 			}
 			$relative[] = $at - $opening;
 		}
-		$this->files[$key]->blocks[$id] = new provider_saved_block(strlen($text), strlen($text) < self::PREFIX_BYTES ? '' : $prefix,
+		$file->blocks[$id] = new provider_saved_block(strlen($text), strlen($text) < self::PREFIX_BYTES ? '' : $prefix,
 			$relative, $fresh->root_type, $fresh->property);
 		return new pipe_syntax($fresh->end,$fresh->captures,$fresh->payload,$fresh->root_type,$fresh->property,$opening,$id);
 	}
@@ -260,7 +266,7 @@ final class Pipe_Provider implements expression_provider
 	}
 
 	/** Infer parameters in the host scope. Publish a signature for the discovery pass only. @param string[] $types */
-	public function generate(ast_provider_call $site, array $types, scope $symbols): void
+	public function generate(ast_provider_call $site, array $types /** list<string> */, scope $symbols): void
 	{
 		$slot = $this->destination($site);
 		$name = $slot->function;
@@ -308,7 +314,7 @@ final class Pipe_Provider implements expression_provider
 	}
 
 	/** @param array<string,array<string,string>> $companions */
-	private function generate_bodies(array &$companions): void
+	private function generate_bodies(array &$companions /** array<string,array<string,string>> */): void
 	{
 		$pending = array_values(array_filter($this->pending_sites));
 		$requests = array_map(static fn(provider_pending_generation $site): provider_exchange_request => $site->request, $pending);

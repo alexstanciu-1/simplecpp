@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** One owned match arm, e.g. Kind::Word => classify(); an empty label list denotes default. */
-final class ast_match_arm extends ast_node
+final class ast_match_arm extends ast_node implements ast_dispatch_clause
 {
 	/** @var ast_expression[] Labels in written order. */
 	public readonly array $labels /** list<ast_expression> */;
@@ -19,6 +19,12 @@ final class ast_match_arm extends ast_node
 		$this->result = $result;
 		foreach ($labels as $label) $label->attach($this);
 		$result->attach($this);
+	}
+
+	/** @return list<ast_expression> */
+	public function case_labels(): array
+	{
+		return $this->labels;
 	}
 }
 

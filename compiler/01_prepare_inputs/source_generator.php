@@ -33,7 +33,7 @@ final readonly class source_generator_state
 final class Source_Generator
 {
 	/** @return list<string> Published module-relative output paths. */
-	public static function run(string $root, mixed $config, ?string &$published_target): array
+	public static function run(string $root, mixed $config, ?string &$published_target): array /** list<string> */
 	{
 		if (!$config instanceof \stdClass || array_diff(array_keys(get_object_vars($config)), ['executable','inputs','output_dir','outputs'])
 			|| !is_string($config->executable ?? null) || !is_string($config->output_dir ?? null)
@@ -92,7 +92,7 @@ final class Source_Generator
 	}
 
 	/** Expand regular file globs, allowing an empty wildcard match after the last model is removed. @return array<string,string> */
-	private static function files(string $root, mixed $patterns): array
+	private static function files(string $root, mixed $patterns): array /** array<string,string> */
 	{
 		if (!is_array($patterns) || !array_is_list($patterns)) throw new \RuntimeException('Generator paths require a list');
 		$files = [];
@@ -110,7 +110,7 @@ final class Source_Generator
 	}
 
 	/** A deleted or edited published file triggers regeneration. @param array<string,string> $outputs */
-	private static function intact(string $root, array $outputs): bool
+	private static function intact(string $root, array $outputs /** array<string,string> */): bool
 	{
 		foreach ($outputs as $path => $digest) {
 			if (!is_file("$root/$path") || Project_Changes::digest("$root/$path") !== $digest) return false;
@@ -119,7 +119,7 @@ final class Source_Generator
 	}
 
 	/** @param array<string,string> $outputs @return list<string> */
-	private static function published(string $directory, array $outputs): array
+	private static function published(string $directory, array $outputs /** array<string,string> */): array /** list<string> */
 	{
 		return array_map(static fn(string $path): string => "$directory/$path", array_keys($outputs));
 	}

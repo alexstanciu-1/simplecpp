@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final class Cpp_Artifact_Names
 {
 	/** @param string[] $previous @return string[] */
-	public static function paths(cpp_program_output $output, array $previous): array /** array<string,string> */
+	public static function paths(cpp_program_output $output, array $previous /** array<string,string> */): array /** array<string,string> */
 	{
 		$wanted = [];
 		$support = [];
@@ -94,9 +94,9 @@ final class Cpp_Artifact_Names
 	/** Generated quoted includes initially identify sibling artifacts in the emitter's private namespace.
 	 * @param string[] $paths
 	 */
-	public static function includes(string $text, string $unit, array $paths): string
+	public static function includes(string $text, string $unit, array $paths /** array<string,string> */): string
 	{
-		return preg_replace_callback('/^#include "([A-Za-z0-9_.-]+\.hpp)"$/m', static function (array $match) use ($unit, $paths): string {
+		return preg_replace_callback('/^#include "([A-Za-z0-9_.-]+\.hpp)"$/m', static function (array $match /** list<string> */) use ($unit, $paths): string {
 			$target = $paths['units/' . $match[1]] ?? null;
 			if ($target === null) return $match[0];
 			$directory = dirname($unit);

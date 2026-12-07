@@ -106,11 +106,11 @@ private:
 CPP;
 	}
 
-	/** Emit one definition in the schema's owning unit. @param mixed[] $declarations @param bool[] $headers */
-	private function decode_definition(record_type_definition $record, array &$declarations, array &$headers): string
+	/** Emit one definition in the schema's owning unit. @param cpp_declaration_requirements $declarations @param bool[] $headers */
+	private function decode_definition(record_type_definition $record, cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */): string
 	{
 		$value = $record->default_type();
-		if ($value instanceof shared_record_type_definition) $declarations[$value->name] = $value;
+		if ($value instanceof shared_record_type_definition) $declarations->type($value->name, $value);
 		$name = $value->cpp_type();
 		$text_reader = 'read_leaf_record';
 		$contract = runtime_functions::resolve('php:func:json_decode_as');
@@ -126,8 +126,8 @@ CPP;
 			if ($nested instanceof record_type_definition) {
 				// Nested construction can run authored code before the parent finishes reading.
 				$text_reader = 'read_record';
-				$declarations[$nested->declaration->symbol_key()] = $nested->declaration;
-				if ($leaf instanceof shared_record_type_definition) $declarations[$leaf->name] = $leaf;
+				$declarations->syntax($nested->declaration->symbol_key(), $nested->declaration);
+				if ($leaf instanceof shared_record_type_definition) $declarations->type($leaf->name, $leaf);
 				$read = $leaf->cpp_type() . '::' . self::decode_method($nested) . '(d)';
 			} else $read = 'd.' . $leaf->structural_reader() . '()';
 			if ($nested instanceof record_type_definition && $type === $leaf) {

@@ -50,19 +50,19 @@ interface application_collection_type
 {
 	public static function concrete_recipe(): string;
 	/** @return type_definition[] Native non-owning canonical recipe arguments. */
-	public function concrete_types(): array;
+	public function concrete_types(): array /** array<string,type_definition> */;
 	/** @return string[] Transient recipe substitutions, not retained preparation facts. */
-	public function recipe_arguments(): array;
+	public function recipe_arguments(): array /** array<string,string> */;
 	public function cpp_type(): string;
 	/** @return string[] */
-	public function cpp_headers(): array;
+	public function cpp_headers(): array /** list<string> */;
 }
 
 /** Concrete provider whose separate helper can construct a completed aggregate in spare storage. */
 interface destination_append_type extends application_collection_type, appendable_collection_type
 {
 	/** @param string[] $values Native helper template substitutions. */
-	public function destination_append_definition(array $values): string;
+	public function destination_append_definition(array $values /** array<string,string> */): string;
 }
 
 /** Dense private storage supports the checked, loop-local self-append cursor. */
@@ -277,7 +277,7 @@ interface iterable_type
 interface writable_iteration_type
 {
 	/** Begin traversal with a private selected key independent of the source loop variable. @param string[] $lines */
-	public function lower_cpp_writable_iteration_open(array &$lines, string $receiver, int $loop_start): void;
+	public function lower_cpp_writable_iteration_open(array &$lines /** list<string> */, string $receiver, int $loop_start): void;
 	public function lower_cpp_writable_iteration_close(): string;
 	public function lower_cpp_iteration_read(string $receiver, int $loop_start): string;
 	public function lower_cpp_iteration_replace(string $receiver, int $loop_start, string $value): string;
@@ -310,7 +310,7 @@ interface membership_type
 {
 	public function prepare_membership(ast_binary_expression $site): void;
 	/** @param array<string,bool> $headers */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers): string;
+	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string;
 }
 
 /** Probe a normalized key without insertion and observe the selected value's presence. */
@@ -319,7 +319,7 @@ interface indexed_presence_type
 	public function supports_indexed_presence(): bool;
 	public function lower_cpp_key(ast_expression $syntax, string $key): string;
 	/** Publish the selected overload before emitting the caller. @param array<string,bool> $headers */
-	public function require_entry_probe(Cpp_Concrete_Collections $collections, array &$headers): void;
+	public function require_entry_probe(Cpp_Concrete_Collections $collections, array &$headers /** array<string,bool> */): void;
 }
 
 /** An application specialization supplies the associated key and native probe for a private overload. */
@@ -723,7 +723,7 @@ abstract class type_definition
 	}
 
 	/** Generated native member signature on this canonical type, independent of concrete publication location. */
-	public function runtime_method(string $name): runtime_function|runtime_overloads|null
+	public function runtime_method(string $name): ?published_runtime_call
 	{
 		return $name === Stringable_Contract::METHOD ? $this->native_string_formatter() : null;
 	}
@@ -1260,4 +1260,10 @@ abstract class type_definition
 		}
 		return 'static_cast<' . $parameter . '>(' . $value . ')';
 	}
+}
+
+/** Nominal source bases and the built-in exception root share one inheritance link. */
+abstract class inheritable_type_definition extends type_definition
+{
+	abstract public function exception_descendant(): bool;
 }

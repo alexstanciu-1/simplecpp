@@ -95,13 +95,19 @@ final class Program_Loader
 		string $entry, bool $disk = true,
 		array $selected /** list<string> */ = [], string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, bool $reflection = false): compilation_session
 	{
+		$definition = static function (string $name) use ($definitions): ?module_definition {
+			$input = $definitions[$name] ?? null;
+			if (!is_array($input)) return $input;
+			return new module_definition($input['root'], $input['sources'], $input['dependencies'],
+				$input['entry'] ?? null, $input['type'] ?? 'default', $input['manifest'] ?? null, $input['artifacts'] ?? []);
+		};
 		/** @var module[] $modules */
 		$modules = [];
 		$active = [];
 		$physical = [];
-		$main = self::visit_module($entry, $definitions, $disk, $modules, $active, $physical);
+		$main = self::visit_module($entry, $definition, $disk, $modules, $active, $physical);
 		foreach ($selected as $name) {
-			self::visit_module($name, $definitions, $disk, $modules, $active, $physical);
+			self::visit_module($name, $definition, $disk, $modules, $active, $physical);
 		}
 		if ($main->type !== 'default') {
 			throw new \RuntimeException('Executable entry must be a default module');
@@ -113,14 +119,14 @@ final class Program_Loader
 	}
 
 	/**
-	 * Resolve one module in dependency order while the enclosing inventory build owns the traversal state.
-	 * @param array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> $definitions
+	 * Resolve one module in dependency order. The boundary adapter reads only reached definitions.
+	 * @param \Closure(string):?module_definition $definition
 	 * @param module[] $modules
 	 * @param bool[] $active
 	 * @param bool[] $physical
 	 */
 	private static function visit_module(string $name,
-		array $definitions /** array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
+		\Closure $definition,
 		bool $disk, array &$modules /** array<string,module> */, array &$active /** array<string,bool> */,
 		array &$physical /** array<string,bool> */): module
 	{
@@ -130,15 +136,10 @@ final class Program_Loader
 		if (isset($modules[$name])) {
 			return $modules[$name];
 		}
-		if ((preg_match('/^[A-Za-z_][A-Za-z0-9_.-]*$/D', $name) !== 1) || (!isset($definitions[$name]))) {
+		if ((preg_match('/^[A-Za-z_][A-Za-z0-9_.-]*$/D', $name) !== 1) || (($input = $definition($name)) === null)) {
 			throw new \RuntimeException('Unknown or invalid module: ' . $name);
 		}
 		$active[$name] = true;
-		$input = $definitions[$name];
-		if (is_array($input)) {
-			$input = new module_definition($input['root'], $input['sources'], $input['dependencies'],
-				$input['entry'] ?? null, $input['type'] ?? 'default', $input['manifest'] ?? null, $input['artifacts'] ?? []);
-		}
 		$root = $disk ? realpath($input->root) : $input->root;
 		if (($root === false) || (($disk) && (!is_dir($root)))) {
 			throw new \RuntimeException('Source root is not a directory: ' . $input->root);
@@ -152,7 +153,7 @@ final class Program_Loader
 			if (isset($module->dependencies[$dependency])) {
 				continue;
 			}
-			$module->dependencies[$dependency] = self::visit_module($dependency, $definitions, $disk, $modules, $active, $physical);
+			$module->dependencies[$dependency] = self::visit_module($dependency, $definition, $disk, $modules, $active, $physical);
 		}
 		foreach ($input->sources as $path => $flavor)
 		{

@@ -3,8 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Record type proven for a local by a successful test or the complementary union arm. */
+interface narrowed_record_view
+{
+	public function target_type(): shared_record_type_definition;
+}
+
 /** One checked class access, e.g. object_cast($n, Leaf::class) or $n instanceof Leaf. */
-final class ast_object_access_expression extends ast_expression
+final class ast_object_access_expression extends ast_expression implements narrowed_record_view, prepared_name_target
 {
 	/** PROPERTIES */
 	public readonly ast_expression $operand;
@@ -37,6 +43,11 @@ final class ast_object_access_expression extends ast_expression
 		$this->target_type = $target;
 		$this->dynamic_check = $dynamic;
 		$this->settle_value($this->test ? type_bool::instance() : $target, null);
+	}
+
+	public function bound_name(): name_binding
+	{
+		return $this->operand->declaration();
 	}
 
 	public function target_type(): shared_record_type_definition

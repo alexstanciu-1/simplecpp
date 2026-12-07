@@ -3,6 +3,35 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Borrowed syntax and canonical types needed by one unit. Both families share the output key namespace. */
+final class cpp_declaration_requirements
+{
+	/** @var array<string,ast_declaration_interface> */
+	public private(set) array $syntax = [];
+	/** @var array<string,type_definition> */
+	public private(set) array $types = [];
+
+	public function syntax(string $key, ast_declaration_interface $declaration): void
+	{
+		unset($this->types[$key]);
+		$this->syntax[$key] = $declaration;
+	}
+
+	public function type(string $key, type_definition $type): void
+	{
+		unset($this->syntax[$key]);
+		$this->types[$key] = $type;
+	}
+
+	/** @return list<string> Preserve unit-wide lexical ordering across both families. */
+	public function ordered_keys(): array
+	{
+		$keys = array_merge(array_keys($this->syntax), array_keys($this->types));
+		sort($keys, \SORT_STRING);
+		return $keys;
+	}
+}
+
 /** Lexical cleanup boundary and optional continue label for a suspended generator loop. */
 final class cpp_resume_loop
 {
@@ -51,13 +80,13 @@ final readonly class cpp_program_output
 
 	/** @var string[][] Native owning source -> requested adapter header paths; retained text lives in files. */
 	public array $source_adapters /** array<string,list<string>> */;
-	/** @var (cpp_split_partition|cpp_unsplit_partition)[] Logical sources eligible for promotion or already assigned to native parts. */
-	public array $partitions /** array<string,cpp_split_partition|cpp_unsplit_partition> */;
+	/** @var cpp_partition[] Logical sources eligible for promotion or already assigned to native parts. */
+	public array $partitions /** array<string,cpp_partition> */;
 
 	/** CONSTRUCTOR */
 	/**
 	 * @param string[] $source_namespaces
-	 * @param (cpp_split_partition|cpp_unsplit_partition)[] $partitions
+	 * @param cpp_partition[] $partitions
 	 * @param string[][] $source_adapters
 	 * @param string[] $source_units
 	 * @param string[] $files
@@ -66,7 +95,7 @@ final readonly class cpp_program_output
 	 * @param string[] $link_inputs
 	 */
 	public function __construct(string $entry_path, array $source_units /** array<string,string> */,
-		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public bool $reflection = false, array $partitions /** array<string,cpp_split_partition|cpp_unsplit_partition> */ = [], public array $source_namespaces /** array<string,string> */ = [])
+		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public bool $reflection = false, array $partitions /** array<string,cpp_partition> */ = [], public array $source_namespaces /** array<string,string> */ = [])
 	{
 		$this->source_root = $source_root;
 		$this->entry_path = $entry_path;
@@ -118,8 +147,8 @@ final class cpp_resume_context
 {
 	public int $state /** uint32 */ = 0;
 	public int $loop_id /** uint32 */ = 0;
-	/** @var (ast_statement_block|ast_foreach_statement)[] Lexical scopes and suspended traversal resources. */
-	public array $scopes /** list<ast_statement_block|ast_foreach_statement> */ = [];
+	/** @var ast_resume_scope[] Lexical scopes and suspended traversal resources. */
+	public array $scopes /** list<ast_resume_scope> */ = [];
 	/** @var cpp_resume_loop[] Nearest loop supplies the scopes to leave and an optional for-update label. */
 	public array $loops /** list<cpp_resume_loop> */ = [];
 }

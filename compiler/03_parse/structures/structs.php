@@ -89,7 +89,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 
 	/** STATIC METHODS */
 	/** Attach each declared field, including erroneous duplicates retained for diagnostics. @param ast_instance_field[] $fields */
-	public static function attach_all(array $fields /** array<string,ast_instance_field> */, ast_record_declaration|ast_trait_declaration $owner): void
+	public static function attach_all(array $fields /** array<string,ast_instance_field> */, ast_field_owner $owner): void
 	{
 		foreach ($fields as $field) {
 			for ($node = $field; $node !== null; $node = $node->duplicate_element()) {
@@ -100,7 +100,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 }
 
 /** Source-owned class or struct, with one nominal payload and original member owners. */
-final class ast_record_declaration extends ast_node implements ast_method_owner
+final class ast_record_declaration extends ast_field_owner implements ast_method_owner
 {
 	use ast_declaration;
 	use ast_methods;
@@ -108,8 +108,6 @@ final class ast_record_declaration extends ast_node implements ast_method_owner
 	/** PROPERTIES */
 	/** @var array<string,list<ast_function_declaration>> Bodyless trait requirements grouped by effective method name. */
 	public readonly array $trait_hooks /** array<string,list<ast_function_declaration>> */;
-	/** @var ast_instance_field[] Fields in layout order, indexed by spelling. */
-	public readonly array $fields /** array<string,ast_instance_field> */;
 	/** @var ast_constant_declaration[] Public constants indexed independently of fields and methods. */
 	public readonly array $constants /** array<string,ast_constant_declaration> */;
 	/** @var ast_global_declaration[] Static properties share one storage location per declaring type. */
@@ -133,10 +131,10 @@ final class ast_record_declaration extends ast_node implements ast_method_owner
 	 * @param array<string,list<ast_function_declaration>> $hooks
 	 * @param ast_type_reference[] $interface_references
 	 * @param ast_instance_field[] $fields
-	 * @param (ast_function_declaration|ast_constant_declaration|ast_global_declaration)[] $members All occurrences in source order before duplicate publication.
+	 * @param ast_record_member[] $members All occurrences in source order before duplicate publication.
 	 */
 	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
-		int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_function_declaration|ast_constant_declaration|ast_global_declaration> */ = [],
+		int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_record_member> */ = [],
 		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, array $interface_references /** list<ast_type_reference> */ = [], bool $final = false, array $hooks /** array<string,list<ast_function_declaration>> */ = [], bool $data = false, ?int $name_at = null)
 	{
 		parent::__construct($start, $end);
@@ -196,17 +194,11 @@ final class ast_record_declaration extends ast_node implements ast_method_owner
 }
 
 /** Ordered initialization operands and their prepared conversions; the payload owns the constructor declaration. */
-abstract class ast_construction_expression extends ast_expression
+abstract class ast_construction_expression extends ast_invocation_expression
 {
-	/** PROPERTIES */
-	/** @var ast_expression[] Written arguments in evaluation order. */
-	public readonly array $arguments /** list<ast_expression> */;
-
-	/** PREP FACTS */
 	/** Prepared fact: positional conversions. @var int[]. */
 	private array $conversions /** list<uint16> */ = [];
 
-	/** CONSTRUCTOR */
 	/** @param ast_expression[] $arguments */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */ = [],
 		public readonly ?Named_Arguments $named = null, public readonly bool $unpacked = false)
@@ -216,7 +208,6 @@ abstract class ast_construction_expression extends ast_expression
 		if (!($this instanceof ast_data_construction)) foreach ($arguments as $argument) $argument->attach($this);
 	}
 
-	/** METHODS */
 	/** @param int[] $conversions */
 	public function settle_construction(type_definition $type, array $conversions /** list<uint16> */): void
 	{
@@ -291,7 +282,7 @@ final class ast_new_expression extends ast_construction_expression
 }
 
 /** Whole-value field access, e.g. $p->x or p.x. */
-class ast_field_expression extends ast_expression
+class ast_field_expression extends ast_storage_root implements boxed_key_site, ast_member_site
 {
 	/** PROPERTIES */
 	/** Native owning receiver. */
@@ -300,7 +291,7 @@ class ast_field_expression extends ast_expression
 
 	/** PREP FACTS */
 	/** Prepared fact: destination for a named dynamic store, cleared on incremental reset. */
-	public ast_name_expression|ast_field_expression|null $key_write_root = null;
+	public ?ast_storage_root $key_write_root = null;
 
 	/** CONSTRUCTOR */
 	public function __construct(ast_expression $receiver, string $field, int $end /** uint32 */)
@@ -344,21 +335,26 @@ class ast_field_expression extends ast_expression
 	{
 		$this->settle_value($type, null);
 	}
+
+	public function index_operand(): ?ast_expression
+	{
+		return null;
+	}
 }
 
 /** A PHP ?-> guards member access and any consecutive checked indices. */
-final class ast_nullsafe_member extends ast_expression
+final class ast_nullsafe_member extends ast_discardable_expression
 {
 	/** PROPERTIES */
-	public readonly ast_field_expression|ast_call_expression|ast_index_expression $operand;
+	public readonly ast_chain_site $operand;
 	/** Prepared enum helper for a guarded case property; null for ordinary member access. */
 	public ?dependency_use $enum_property = null;
 	public int $conversion /** uint16 */ = value_conversion::identity;
 
 	/** CONSTRUCTOR */
-	public function __construct(ast_field_expression|ast_call_expression|ast_index_expression $operand,
+	public function __construct(ast_chain_site $operand,
 		/** Non-owning first member of the run owned by $operand. */
-		public readonly ast_field_expression|ast_call_expression $guarded_member)
+		public readonly ast_member_site $guarded_member)
 	{
 		parent::__construct($operand->start, $operand->end);
 		$this->operand = $operand;
@@ -391,7 +387,7 @@ final class ast_field_assignment extends ast_statement
 {
 	/** PROPERTIES */
 	/** Native owning instance selection or qualified static property name. */
-	public readonly ast_field_expression|ast_name_expression $target;
+	public readonly ast_storage_root $target;
 	/** Native owning assigned expression. */
 	public readonly ast_expression $value;
 
@@ -404,7 +400,7 @@ final class ast_field_assignment extends ast_statement
 	public ?int $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(ast_field_expression|ast_name_expression $target, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_storage_root $target, ast_expression $value, int $end /** uint32 */)
 	{
 		parent::__construct($target->start, $end);
 		$this->target = $target;

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../host/compilation.php';
+require_once __DIR__ . '/retention/identity.php';
 use scpp\compiler\{Project_Compiler, Incremental_Preparation, entry_target, change_status, diagnostic_group};
 function verify(bool $ok, string $message): void
 {
@@ -14,6 +15,9 @@ $root = sys_get_temp_dir() . '/scpp-stable-symbols-' . bin2hex(random_bytes(8));
 mkdir($root);
 try
 {
+	verify_identity_retirement($root . '/identity');
+	verify_identity_emission();
+	verify_canonical_types();
 	foreach (['php', 'cpp', 'js'] as $flavor)
 	{
 		$app = $root . '/' . $flavor;

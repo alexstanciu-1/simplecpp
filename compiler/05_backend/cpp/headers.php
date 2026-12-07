@@ -29,13 +29,13 @@ final class Cpp_Headers
 	private array $files /** array<string,string> */ = [];
 	public readonly ?string $source_root;
 	/** @var array<string,bool> Native payload and enum spellings used for foreign type qualification. */
-	private array $nominal_names = [];
+	private array $nominal_names /** array<string,bool> */ = [];
 
 	/** @var int[] Ephemeral lowering requirements from completed watch relations. */
 	private ?array $helper_uses /** array<string,uint16>|null */ = null;
 
 	/** @var array<string,cpp_grouped_task> Task fragments by private header path for this emission. */
-	private array $grouped_tasks = [];
+	private array $grouped_tasks /** array<string,cpp_grouped_task> */ = [];
 
 	/** CONSTRUCTOR */
 	/** Plan completed declarations; null creates an empty standalone planner. @param cpp_generator_layout[] $layouts */
@@ -203,7 +203,7 @@ final class Cpp_Headers
 	}
 
 	/** Assemble live source-owned demand, including reused sources. @param string[] $adapters @return string[] */
-	public function grouped_methods_unit(array $adapters): array
+	public function grouped_methods_unit(array $adapters /** array<string,string> */): array /** array<string,string> */
 	{
 		$live = array_intersect_key($this->grouped_tasks, $adapters);
 		if ($live === []) return [];

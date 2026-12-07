@@ -209,12 +209,12 @@ final readonly class token_list
 	public array $tokens /** list<token> */;
 	/** Exclusive byte end of the scanned input. */
 	public int $byte_end /** uint32 */;
-	/** @var array<int,provider_syntax|true> Parsed blocks by introducer token, or a parser position probe. */
-	public array $expression_blocks;
+	/** @var array<int,provider_syntax> Parsed blocks by introducer token. */
+	public array $expression_blocks /** array<int,provider_syntax> */;
 
 	/** CONSTRUCTOR */
-	/** @param token[] $tokens @param array<int,provider_syntax|true> $expression_blocks */
-	public function __construct(source_file $source, array $tokens /** list<token> */, ?int $byte_end /** uint32 */ = null, array $expression_blocks = [])
+	/** @param token[] $tokens @param array<int,provider_syntax> $expression_blocks */
+	public function __construct(source_file $source, array $tokens /** list<token> */, ?int $byte_end /** uint32 */ = null, array $expression_blocks /** array<int,provider_syntax> */ = [])
 	{
 		$this->expression_blocks = $expression_blocks;
 		$this->source = $source;

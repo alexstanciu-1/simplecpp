@@ -15,7 +15,7 @@ final class Cpp_Partitions
 	}
 
 	/** Reconstruct partition hints from the published manifest. */
-	public static function restore(mixed $row): cpp_split_partition|cpp_unsplit_partition|null
+	public static function restore(mixed $row): ?cpp_partition
 	{
 		if (!is_array($row)) return null;
 		if (is_string($row['digest'] ?? null)) return new cpp_unsplit_partition($row['digest']);
@@ -64,7 +64,7 @@ final class Cpp_Partitions
 				$id = $emitter->partition_names[$index] ?? "helper:$index";
 				$table = 'scpp_lines_' . Cpp_Emitter::qualified_path($path . ':' . $id);
 				$lines = [];
-				$definition = preg_replace_callback(self::LINE, static function (array $match) use (&$lines, $table): string {
+				$definition = preg_replace_callback(self::LINE, static function (array $match /** list<string> */) use (&$lines, $table): string {
 					$slot = count($lines);
 					$lines[] = $match[1];
 					return $table . '[' . $slot . ']';
