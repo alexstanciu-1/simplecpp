@@ -20,6 +20,7 @@ try
 	verify_identity_retirement($root . '/identity');
 	verify_identity_emission();
 	verify_canonical_types();
+	verify_registry_identity($root . '/registry');
 	foreach (['php', 'cpp', 'js'] as $flavor)
 	{
 		$app = $root . '/' . $flavor;

@@ -110,3 +110,55 @@ function verify_canonical_types(): void
 		verify($replacement !== null && $replacement === $resolve(), "$family did not republish after expiry");
 	}
 }
+
+/** Independently prepared sessions share built-ins and live callable types, even with separate syntax trees. */
+function verify_registry_identity(string $app): void
+{
+	mkdir($app);
+	file_put_contents($app . '/module.json', '{}');
+	file_put_contents($app . '/main.phs', 'function failure():Exception {return new Exception("stop");}
+		function span():segment_range {return balanced_range(8,2,1);}
+		function reader(vector<function<bool(string,int,float)>> $readers, function<bool(string,int,float)> $direct):void {}
+		return 8;');
+	$prepare = static function () use ($app): compilation_session {
+		$session = (new Project_Compiler())->frontend($app);
+		Incremental_Preparation::prepare($session, new entry_target(31));
+		return $session;
+	};
+	$reader_type = static fn(compilation_session $session): scpp\compiler\type_definition =>
+		$session->scope->resolve('func:reader')->parameters[0]->type_def()->iteration_value_type();
+	$old = $prepare();
+	// Hold only the callable weakly here so releasing the sessions tests the interner itself.
+	$observed = WeakReference::create($reader_type($old));
+	$current = $prepare();
+	$exception = $old->scope->resolve('func:failure')->return_type_def();
+	$factory = $exception->factory;
+	$range = $old->scope->resolve('func:span')->return_type_def();
+	$check = static function (compilation_session $session) use ($exception, $factory, $range): void {
+		$failure = $session->scope->resolve('func:failure');
+		$constructed = $failure->body()->statements[0]->value->type_def();
+		verify($failure->return_type_def() === $exception && $constructed === $exception
+			&& $constructed->factory === $factory && $factory->return_type_def() === $exception,
+			'Exception declaration, construction and factory lost canonical identity');
+		$span = $session->scope->resolve('func:span');
+		$call = $span->body()->statements[0]->value;
+		verify($span->return_type_def() === $range && $call->type_def() === $range
+			&& $call->runtime_binding()->return_type_def() === $range, 'balanced_range result differs from the declared range');
+	};
+	verify($old->scope->resolve('func:reader') !== $current->scope->resolve('func:reader'), 'Expected independent syntax trees');
+	verify($reader_type($old)->matches($current->scope->resolve('func:reader')->parameters[1]->type_def()),
+		'Standalone callable did not match the equivalent collection element signature');
+	$check($old);
+	$check($current);
+	verify($observed->get() === $reader_type($current), 'Equivalent live signatures did not share a callable type');
+	unset($current);
+	gc_collect_cycles();
+	verify($observed->get() === $reader_type($old), 'Releasing the second session invalidated the first');
+	unset($old);
+	gc_collect_cycles();
+	verify($observed->get() === null, 'Registry retained the callable after both sessions were released');
+	$recreated = $prepare();
+	$peer = $prepare();
+	$check($recreated);
+	verify($reader_type($recreated) === $reader_type($peer), 'Recreated callable failed to intern');
+}
