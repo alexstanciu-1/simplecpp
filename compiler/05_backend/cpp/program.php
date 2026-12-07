@@ -58,19 +58,20 @@ final class Cpp_Program
 			}
 			$emitted[] = (string) $path;
 			$emitter = new Cpp_Emitter($headers, $root, $layouts, $destination_plans[$path] ?? [], $reflection);
-			$bodies[$path] = (string) $path === $program->entry_path
+			$unit_text = (string) $path === $program->entry_path
 				? $emitter->entry_body($program->entry) : $emitter->source_definitions($file);
-			if ($emitter->partition_keys !== [] && strlen($bodies[$path]) >= 131072) {
+			if ($emitter->partition_keys !== [] && strlen($unit_text) >= 131072) {
 				$prior = $previous?->partitions[$path] ?? Cpp_Partitions::restore($prior_partitions[$path] ?? null);
-				$digest = hash('sha256', $bodies[$path]);
-				if (strlen($bodies[$path]) >= 262144 || $prior instanceof cpp_split_partition
+				$digest = hash('sha256', $unit_text);
+				if (strlen($unit_text) >= 262144 || $prior instanceof cpp_split_partition
 					|| ($prior instanceof cpp_unsplit_partition && $prior->digest !== $digest)) {
-					$partitions[$path] = Cpp_Partitions::split((string) $path, $root, $bodies[$path], $emitter,
+					$partitions[$path] = Cpp_Partitions::split((string) $path, $root, $unit_text, $emitter,
 						$prior->groups ?? [], $partition_files);
 				} else {
 					$partitions[$path] = new cpp_unsplit_partition($digest);
 				}
 			}
+			$bodies[$path] = $unit_text;
 			$requested = $emitter->adapter_files();
 			$source_adapters[$path] = array_keys($requested);
 			foreach ($requested as $adapter => $text) self::merge_adapter($adapter_files, $adapter, $text);
