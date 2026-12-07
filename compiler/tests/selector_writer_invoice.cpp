@@ -1,6 +1,6 @@
+#include "writer.hpp"
+#include "writer.hpp"
 #include "model.cpp"
-#include "writer.hpp"
-#include "writer.hpp"
 #include <cassert>
 namespace invoice = sales::orm::selectors::catalog_invoice;
 using namespace App::selected;

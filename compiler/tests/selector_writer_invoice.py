@@ -25,13 +25,21 @@ with tempfile.TemporaryDirectory() as directory:
     shallow.write_text('return InvoiceData::{*};')
     recursive=w/'recursive.phs'
     recursive.write_text('return InvoiceData::{**};')
-    header=subprocess.check_output(cli+['selector-writer','project',w,facts,'invoice',full,narrow,shallow,recursive])
-    (w/'writer.hpp').write_bytes(header)
     subprocess.run(cli+['project',w,facts,w/'out'],check=True)
+    writer = cli + ['selector-writer', 'project', w, facts, 'invoice']
+    bundle = f'--bundle={w}/out'
+    header = subprocess.check_output(writer + [full, narrow, shallow, recursive, bundle])
+    (w/'writer.hpp').write_bytes(header)
     manifest=json.loads((w/'out/manifest.json').read_text())
+    root_only = subprocess.check_output(writer + [narrow, bundle])
+    for name in ('InvoiceData', 'DeliveryNoteData', 'InvoiceItemData'):
+        published = manifest['artifact_names'][f'units/record_{name}.hpp']
+        include = f'#include "{published}"'.encode()
+        assert header.splitlines().count(include) == 1
+        assert (include in root_only.splitlines()) == (name == 'InvoiceData')
     units={Path(key).name: w/'out'/path for key,path in manifest['sources'].items()}
     unit=units[model.name]
     (w/'model.cpp').write_text(f'#include "{unit}"\n')
     subprocess.run([sys.argv[1],'-std=c++23','-stdlib=libc++','-fuse-ld=mold','-I',root/'runtime/generated/public',
-                    '-I',w,Path(__file__).with_suffix('.cpp'),units['children.phs'],build/'libscpp_json.a',build/'libscpp_runtime.a','-o',w/'test'],check=True)
+                    '-I',w,'-I',w/'out',Path(__file__).with_suffix('.cpp'),units['children.phs'],build/'libscpp_json.a',build/'libscpp_runtime.a','-o',w/'test'],check=True)
     subprocess.run([w/'test'],check=True)

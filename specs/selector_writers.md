@@ -8,10 +8,10 @@ Doc Status: normative
 
 ```sh
 php compiler/main.php selector-writer project path/to/module.json \
-    build/clang/native-layout/facts.json invoice narrow.phs full.phs > invoice_writer.hpp
+    build/clang/native-layout/facts.json invoice narrow.phs full.phs --bundle=path/to/generated > invoice_writer.hpp
 ```
 
-For a single model source, replace `project path/to/module.json` with its flavor and file path, for example `php model.phs`. Use the same target facts and model revision for the catalog and native application. Include the generated catalog after the application's complete model declarations. The build requires the JSON-enabled runtime headers. JSON consumers link the JSON and core runtime libraries.
+For a single model source, replace `project path/to/module.json` with its flavor and file path, for example `php model.phs`. Use the same target facts and model revision for the catalog and native application. Build the model first and pass its generated output directory with `--bundle`. Add that directory to the C++ include path. The catalog includes the published layout for each reached model using its manifest path. Include any source-private model definitions before the catalog. For consumers that already supply all complete model declarations, the bundle argument is optional. The build requires the JSON-enabled runtime headers. JSON consumers link the JSON and core runtime libraries.
 
 ```cpp
 namespace invoice = App::selectors::catalog_invoice;

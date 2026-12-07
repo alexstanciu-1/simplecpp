@@ -129,7 +129,7 @@ final class Compiler_Cli
 			. "Usage: php main.php <tokens|parse|collect> <cpp|php|js|py> <file>\n"
 			. "       php main.php reflection <flavor|project> <model|module> <facts.json> [module [group] [--require-one=attribute.name]]\n"
 			. "       php main.php selector-tree <selection.phs> [...]\n"
-			. "       php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n"
+			. "       php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...] [--bundle=<generated-dir>]\n"
 			. "       php main.php frontend <app-dir> [status|stop]\n"
 			. "       php main.php prepare <flavor> <file> <native-facts.json>\n"
 			. "       php main.php cpp <flavor> <file> <native-facts.json> <output.cpp>\n"

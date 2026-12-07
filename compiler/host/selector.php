@@ -57,6 +57,11 @@ final class Selector_Command
 	{
 		$flavor = flavor::tryFrom($args[2] ?? '');
 		$reflection_only = $args[1] === 'reflection';
+		$bundle = null;
+		if (!$reflection_only && str_starts_with(end($args), '--bundle=')) {
+			$bundle = substr(array_pop($args), strlen('--bundle='));
+			if ($bundle === '') throw new \RuntimeException('Expected selector model bundle directory');
+		}
 		$attribute = null;
 		$option = '--require-one=';
 		if ($reflection_only && str_starts_with(end($args), $option)) {
@@ -64,7 +69,7 @@ final class Selector_Command
 		}
 		if (($attribute !== null && !isset($args[5])) || ($reflection_only ? (count($args) < 5 || count($args) > 7) : count($args) < 7) || ($flavor === null && $args[2] !== 'project')) {
 			if ($reflection_only) fwrite(\STDERR, "Usage: php main.php reflection <flavor|project> <model|module> <facts.json> [module [group] [--require-one=attribute.name]]\n");
-			else fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n");
+			else fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...] [--bundle=<generated-dir>]\n");
 			return 2;
 		}
 		$frontend = new Source_Frontend();
@@ -114,7 +119,13 @@ final class Selector_Command
 			throw new diagnostic($expression->source(), $expression->byte_start(), 'Expected a record selector root');
 		}
 		ksort($selections, SORT_STRING);
-		fwrite(\STDOUT, Selector_Writer::emit($selections, $name, $namespace));
+		$headers = [];
+		if ($bundle !== null) {
+			$manifest = Cpp_Bundle::with_reader($bundle, static fn(bool $present): array => $present ? Cpp_Bundle::read($bundle) : []);
+			if (!isset($manifest['artifact_names'])) throw new \RuntimeException('Expected a published model bundle with artifact names: ' . $bundle);
+			$headers = array_intersect($manifest['artifact_names'], $manifest['headers']);
+		}
+		fwrite(\STDOUT, Selector_Writer::emit($selections, $name, $namespace, $headers));
 		return 0;
 	}
 }

@@ -11,8 +11,9 @@ final class Selector_Writer
 {
 	/** Intern canonical subtrees, combine the demanded fields per type and publish a header.
 	 * @param array<string,array<int,array<string,mixed>>> $selections
+	 * @param array<string,string> $published_headers Private artifact key to published include path.
 	 */
-	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App'): string
+	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App', array $published_headers = []): string
 	{
 		$models = $shapes = $roots = $body = $entries = $slots = $writers = $relations = $options = $cases = [];
 		$prefix = $namespace === '' ? '::' : '::' . $namespace . '::';
@@ -38,7 +39,12 @@ final class Selector_Writer
 			}
 			$roots[$alias] = $plans[0];
 		}
+		$layout_includes = [];
 		foreach ($models as $model => $data) {
+			$record = $data['type']->declaration;
+			$layout = $published_headers['units/' . Cpp_Headers::layout_header($record)]
+				?? $published_headers['units/' . Cpp_Headers::record_header($record)] ?? null;
+			if ($layout !== null) $layout_includes[] = '#include "' . $layout . '"';
 			$slots[$model] = array_flip(array_keys(selector_fields_in_order($data['type'])));
 			$writers[$model] = 'write_' . count($body);
 			$args = 'const ' . $prefix . $data['type']->cpp_type() . '& value, const plan& p, visitor& out, location at';
@@ -91,7 +97,8 @@ final class Selector_Writer
 		$cases = implode(' ', $cases);
 		$definitions = implode("\n", array_merge($initializers, $body));
 		$readers = Selector_Decoder::emit($entries,$models,$roots);
-		$id = hash('sha256', $definitions . $readers . $options . $catalog);
+		$includes = implode("\n", $layout_includes);
+		$id = hash('sha256', $includes . $definitions . $readers . $options . $catalog);
 		$catalog_namespace = $namespace === '' ? 'selectors' : $namespace . '::selectors';
 		$support = Model_Reflection::support() . file_get_contents(__DIR__ . '/selector_rows.hpp');
 		$nominal = $root->record_result()->cpp_type();
@@ -100,6 +107,7 @@ final class Selector_Writer
 		return <<<CPP
 #ifndef SCPP_SELECTOR_CATALOG_$id
 #define SCPP_SELECTOR_CATALOG_$id
+$includes
 $support
 $reflection
 $forward

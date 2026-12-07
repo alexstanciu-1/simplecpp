@@ -270,7 +270,7 @@ final class Cpp_Headers
 	private function publish_layout(ast_record_declaration $record, Cpp_Emitter $emitter, string $root): string
 	{
 		$header = self::record_header($record);
-		$layout = 'layout_' . Cpp_Emitter::qualified_name($record) . '.hpp';
+		$layout = self::layout_header($record);
 		if (isset($this->files['units/' . $layout])) return $layout;
 		if (isset($this->files['units/' . $header])) return $header;
 		$children = [];
@@ -423,7 +423,7 @@ final class Cpp_Headers
 			$header = $record instanceof ast_enum_declaration ? 'enum_' . Cpp_Emitter::qualified_name($record) . '.hpp' : self::record_header($record);
 			if ($record instanceof ast_record_declaration && ($record->is_data || (!$record->is_final && count($record->methods['__construct']->parameters ?? []) > 1))) {
 				// A foreign caller can add or retire a concrete decoder, result or constructor entry point.
-				$layout = 'layout_' . Cpp_Emitter::qualified_name($record) . '.hpp';
+				$layout = self::layout_header($record);
 				foreach ([$header, $layout] as $path) {
 					if (($this->files['units/' . $path] ?? null) !== ($previous->files['units/' . $path] ?? null)) return true;
 				}
@@ -458,7 +458,12 @@ final class Cpp_Headers
 		}
 	}
 
-	private static function record_header(ast_record_declaration $record): string
+	public static function layout_header(ast_record_declaration $record): string
+	{
+		return 'layout_' . Cpp_Emitter::qualified_name($record) . '.hpp';
+	}
+
+	public static function record_header(ast_record_declaration $record): string
 	{
 		return 'record_' . Cpp_Emitter::qualified_name($record) . '.hpp';
 	}
