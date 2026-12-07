@@ -153,6 +153,7 @@ final class Parser
 		$declarations = new Scope_Collection($this->root->scope);
 		$grammar = $this->grammar();
 		$statements = [];
+		/** @var list<ast_file_declaration> $nodes */
 		$nodes = [];
 		$imports = [];
 		while (!$this->cursor->at_end() && (!$braced || !$this->cursor->is(token_kind::rbrace)))
@@ -226,7 +227,7 @@ final class Parser
 			$declarations->import($main);
 			array_unshift($nodes, $main);
 		}
-		/** @var (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $heads */
+		/** @var array<string,ast_file_declaration> $heads */
 		$heads = $declarations->publish_references()->heads();
 		if (isset($heads['func:main'])) {
 			$heads = ['func:main' => $heads['func:main']] + $heads;

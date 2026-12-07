@@ -13,13 +13,13 @@ final class Declaration_Diagnostics
 	/**
 	 * Completed bodies are available now; diagnostics never prevent parsing later declarations.
 	 *
-	 * @param (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $nodes
+	 * @param ast_file_declaration[] $nodes
 	 * @return diagnostic[]
 	 */
-	public static function file(array $nodes /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */): array /** list<diagnostic> */
+	public static function file(array $nodes /** list<ast_file_declaration> */): array /** list<diagnostic> */
 	{
 		$errors = [];
-		/** @var (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $first */
+		/** @var array<string,ast_file_declaration> $first */
 		$first = [];
 		foreach ($nodes as $node)
 		{
@@ -46,9 +46,9 @@ final class Declaration_Diagnostics
 	{
 		$errors = [];
 		foreach ($symbols->declarations as $head) {
-			/** @var ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration $head */
+			/** @var ast_file_declaration $head */
 			for ($node = $head->duplicate_element(); $node !== null; $node = $node->duplicate_element()) {
-				/** @var ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration $node */
+				/** @var ast_file_declaration $node */
 				$errors[] = self::duplicate($node, $head, self::kind($node));
 			}
 		}
@@ -126,7 +126,7 @@ final class Declaration_Diagnostics
 	}
 
 	/** Diagnostic label for a published declaration. */
-	private static function kind(ast_declaration_interface $node): string
+	private static function kind(ast_file_declaration $node): string
 	{
 		return match (true) {
 			$node instanceof ast_record_declaration => 'struct',

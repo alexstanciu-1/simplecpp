@@ -15,10 +15,11 @@ See [the scalar contract](../../specs/compiler_scalars_v0_2.md). Direct namespac
 - `ast_global_declaration` owns its name/namespace, optional written type and scalar
   initializer child. The prepared type and initialization conversion are on the declaration; the checked literal
   value is on its initializer. There is no duplicate prepared-global record.
-- `ast_file_node.declaration_nodes` and `declarations` now contain functions and
-  globals. Private implicit main remains first when present. `globals()` and
-  `published_declarations()` provide filtered views, not additional retained inventories.
-- `Symbol_Publication` publishes both kinds through the existing compilation scope.
+- `ast_file_declaration` supplies symbol identity and the source location of the declared name
+  for functions, globals, constants and nominal types. The file's ordered `declaration_nodes`
+  list retains every occurrence, including published members. Its `declarations` map references
+  the first occurrence of each symbol. When present, implicit main is first in the list.
+- `Symbol_Publication` consumes `published_declarations()`, which omits implicit main.
   Global keys are `var:qualified_name`; function keys remain `func:qualified_name`.
   Compilation scope owns global duplicate chains; file indexes only reference them.
 - `Global_Syntax` owns the small flavor-specific declaration syntax.

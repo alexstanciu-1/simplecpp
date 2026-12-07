@@ -91,4 +91,46 @@ $file = $frontend->parse(new source_file('many', str_repeat('void f() {} ', 1000
 verify((count($file->functions()) === 1000) && (count($file->diagnostics) === 999), 'Long chain lost declarations');
 $file = $frontend->parse(new source_file('scopes', 'void f() { int x=1; } void g() { int x=2; }', flavor::cpp));
 verify($file->diagnostics === [], 'Local names leaked across scopes');
+// The file inventory retains source order and all occurrences; its published view omits implicit main.
+$declarations = <<<'SRC'
+function value():int {return 5;}
+global $counter int = 2;
+const int LIMIT = 7;
+struct Box {
+    public int $field;
+    public const int SIZE = 1;
+    public static int $count = 0;
+    public function read():int {return 3;}
+}
+SRC;
+$keys = ['func:value', 'var:counter', 'const:LIMIT', 'class:Box', 'const:Box::SIZE', 'var:Box::count', 'method:Box::read'];
+$parse = static fn(string $path, string $text) => $frontend->collect(new source_file($path, $text, flavor::php));
+$a = $parse('a.phs', $declarations . "\n" . $declarations . "\nreturn 8;");
+$b = $parse('b.phs', $declarations);
+$key_of = static fn(\scpp\compiler\ast_file_declaration $node): string => $node->symbol_key();
+verify(array_map($key_of, $a->declaration_nodes) === ['func:main', ...$keys, ...$keys], 'Incorrect file inventory');
+verify(array_map($key_of, $a->published_declarations()) === [...$keys, ...$keys], 'Incorrect publication inventory');
+verify(count($a->diagnostics) === count($keys), 'Missing same-file duplicate diagnostics');
+foreach ($keys as $index => $key) {
+	verify($a->declarations[$key] === $a->declaration_nodes[$index + 1], 'File index lost first occurrence: ' . $key);
+}
+$scope = Symbol_Publication::completed(['b' => $b, 'a' => $a]);
+verify(!isset($scope->declarations['func:main']), 'Implicit entry escaped its file');
+$entries = [];
+foreach ($keys as $index => $key) {
+	$head = $a->declarations[$key];
+	$second = $a->declaration_nodes[1 + count($keys) + $index];
+	verify($scope->declarations[$key] === $head && $head->duplicate_element() === $second
+		&& $second->duplicate_element() === $b->declarations[$key], 'Wrong duplicate chain: ' . $key);
+	$entries[$key] = $scope->entry($key);
+}
+$errors = Declaration_Diagnostics::published($scope);
+verify(count($errors) === 2 * count($keys), 'Missing cross-file duplicate diagnostics');
+$watches = new \scpp\compiler\Dependency_Watches();
+Symbol_Publication::changes([], [$a], $scope, $watches);
+foreach ($entries as $key => $entry) {
+	verify($scope->entry($key) === $entry && $entry->declaration() === $b->declarations[$key]
+		&& $a->declarations[$key]->duplicate_element() === null, 'Removing a file left a stale head: ' . $key);
+}
+verify(Declaration_Diagnostics::published($scope) === [], 'Surviving declarations are ambiguous');
 echo "Duplicate chains, retained syntax, batched errors, deterministic publication and preparation barrier passed\n";

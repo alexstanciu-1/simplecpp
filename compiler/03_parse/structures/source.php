@@ -84,11 +84,11 @@ final class ast_file_node extends ast_node
 	/**
 	 * Source declaration inventory, including methods owned by their struct; independent of live duplicate chains.
 	 *
-	 * @var (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[]
+	 * @var ast_file_declaration[]
 	 */
-	public readonly array $declaration_nodes /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */;
-	/** @var (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] Symbol key -> node; native non-owning first-reference index. */
-	public readonly array $declarations /** array<string,ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */;
+	public readonly array $declaration_nodes /** list<ast_file_declaration> */;
+	/** @var ast_file_declaration[] Symbol key -> node; native non-owning first-reference index. */
+	public readonly array $declarations /** array<string,ast_file_declaration> */;
 
 	/** @var ast_import[] Native owning import occurrences; repeats remain inspectable syntax. */
 	public readonly array $imports /** list<ast_import> */;
@@ -162,13 +162,13 @@ final class ast_file_node extends ast_node
 	 *
 	 * $declarations: first references.
 	 *
-	 * @param (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $declarations
-	 * @param (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $nodes
+	 * @param ast_file_declaration[] $declarations
+	 * @param ast_file_declaration[] $nodes
 	 * @param diagnostic[] $diagnostics
 	 * @param ast_import[] $imports
 	 */
-	public function complete(array $declarations /** array<string,ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */,
-		array $nodes /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */, array $diagnostics /** list<diagnostic> */ = [],
+	public function complete(array $declarations /** array<string,ast_file_declaration> */,
+		array $nodes /** list<ast_file_declaration> */, array $diagnostics /** list<diagnostic> */ = [],
 		array $imports /** list<ast_import> */ = []): void
 	{
 		foreach ($nodes as $declaration) {
@@ -260,11 +260,11 @@ final class ast_file_node extends ast_node
 			static fn(ast_node $node): bool => $node instanceof ast_global_declaration));
 	}
 
-	/** @return (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] */
-	public function published_declarations(): array /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */
+	/** @return ast_file_declaration[] */
+	public function published_declarations(): array /** list<ast_file_declaration> */
 	{
 		return array_values(array_filter($this->declaration_nodes,
-			static fn(ast_node $node): bool => !($node instanceof ast_function_declaration) || (!$node->is_implicit_entry)));
+			static fn(ast_file_declaration $node): bool => !($node instanceof ast_function_declaration) || (!$node->is_implicit_entry)));
 	}
 
 	/** Imports affect only complete unqualified names, never namespace prefixes or rooted paths. */

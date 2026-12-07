@@ -185,6 +185,11 @@ interface ast_declaration_site
 	public function lexical_root(): ast_file_node;
 }
 
+/** A declaration in the file inventory, including published members and the implicit entry. */
+interface ast_file_declaration extends ast_declaration_interface, ast_declaration_site
+{
+}
+
 /** Identity of a prepared value name, including runtime constants such as STR_PAD_LEFT. */
 interface name_binding
 {
@@ -427,7 +432,7 @@ enum update_operator: int
 
 
 /** A published nominal application type; struct layout and enum cases keep their distinct owners. */
-interface ast_type_declaration extends ast_declaration_interface, ast_declaration_site
+interface ast_type_declaration extends ast_file_declaration
 {
 	public function type_definition(): type_definition;
 }

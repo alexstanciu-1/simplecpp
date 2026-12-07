@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 /** Discovery is a notification, not permission to consume an unfinished declaration. */
 interface declaration_sink {
-	public function discovered(ast_declaration_interface $declaration): void;
+	public function discovered(ast_file_declaration $declaration): void;
 }
 
 /**

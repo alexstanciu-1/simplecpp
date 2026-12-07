@@ -19,13 +19,10 @@ final class Symbol_Publication implements declaration_sink
 
 	/** METHODS */
 	/** Read only the initialized header; discovery must never inspect the still-unfinished body. */
-	public function discovered(ast_declaration_interface $declaration): void
+	public function discovered(ast_file_declaration $declaration): void
 	{
 		if ($this->published) {
 			throw new \LogicException('Cannot notify a completed symbol publication');
-		}
-		if (!($declaration instanceof ast_function_declaration) && !($declaration instanceof ast_literal_declaration) && !($declaration instanceof ast_type_declaration)) {
-			throw new \LogicException('Unsupported file declaration in symbol publication');
 		}
 		if (!($declaration instanceof ast_function_declaration) || (!$declaration->is_implicit_entry)) {
 			$this->collection->import($declaration);
