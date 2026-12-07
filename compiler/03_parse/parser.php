@@ -55,7 +55,7 @@ final class Parser
 
 	/** METHODS */
 	/** Read dotted attribute names and named literal arguments, preserving source anchors.
-	 * @return array<string,array{int,array<string,ast_expression>}>
+	 * @return array<string,reflection_attribute_use>
 	 */
 	public function reflection_attributes(): array
 	{
@@ -88,15 +88,15 @@ final class Parser
 			if ($object) $c->take(token_kind::rbrace, '}');
 			$c->take(token_kind::rparen, ')');
 			if (!$js) $c->take(token_kind::rbracket, ']');
-			$uses[$name] = [$offset, $args];
+			$uses[$name] = new reflection_attribute_use($offset, $args);
 		}
 		return $uses;
 	}
 
-	/** @param array<string,array{int,array<string,ast_expression>}> $uses */
+	/** @param array<string,reflection_attribute_use> $uses */
 	public function attach_attributes(ast_node $node, array $uses): void
 	{
-		foreach ($uses as [, $arguments]) foreach ($arguments as $argument) $argument->attach($node);
+		foreach ($uses as $use) foreach ($use->arguments as $argument) $argument->attach($node);
 		$this->root->reflection_attributes[spl_object_id($node)] = ['node' => $node, 'uses' => $uses];
 	}
 

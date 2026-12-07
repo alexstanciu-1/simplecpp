@@ -31,9 +31,9 @@ final class Selector_Command
 					throw new diagnostic($file->tokens->source, 0, 'Expected return Type::{fields};');
 				}
 				$nodes = [];
-				foreach ($expr->fields as [$index,$parent]) {
-					$token = $file->tokens->tokens[$index];
-					$nodes[] = ['name'=>$file->tokens->text_at($index), 'parent'=>$parent,
+				foreach ($expr->fields as $occurrence) {
+					$token = $file->tokens->tokens[$occurrence->token];
+					$nodes[] = ['name'=>$file->tokens->text_at($occurrence->token), 'parent'=>$occurrence->parent,
 						'start'=>$token->offset, 'end'=>$token->offset + $token->length];
 				}
 				$row['tree'] = ['root'=>$expr->name, 'start'=>$expr->byte_start(), 'end'=>$expr->byte_end(), 'nodes'=>$nodes];

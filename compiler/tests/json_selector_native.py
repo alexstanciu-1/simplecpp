@@ -28,6 +28,10 @@ return 0;''')
     (work/'selected.hpp').write_bytes(header)
     selector.write_text('return Customer::{Towns.{Name},Codes,Active,Address.City.Name,Id,Address.{City.{Name}},};')
     assert subprocess.check_output(command)==header
+    selector.write_text('return Customer::{**};')
+    recursive = subprocess.check_output(command)
+    selector.write_text('return Customer::{Towns.Name,**,Id,Address.City.Name,**};')
+    assert subprocess.check_output(command) == recursive
     for fields,msg in [('Unknown','No selectable public field'),('Address','Select explicit fields'),
                        ('Address,Address.City.Name','Select explicit fields'),('','selector field'),
                        ('Address..Name','selector field'),('Id.Name','No selectable public field')]:

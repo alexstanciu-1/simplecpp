@@ -3,6 +3,34 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Fields reached across every selection of this record in a catalog. */
+final class selector_model
+{
+	public readonly record_type_definition $type;
+	/** @var array<string,prepared_selector_node> */
+	public array $fields = [];
+
+	public function __construct(record_type_definition $type)
+	{
+		$this->type = $type;
+	}
+}
+
+/** One interned selection plan with child plan indices (-1 for scalar leaves). */
+final class selector_plan_entry
+{
+	public readonly string $model_name;
+	/** @var array<string,int> */
+	public readonly array $members /** array<string,int> */;
+
+	/** @param array<string,int> $members */
+	public function __construct(string $model_name, array $members /** array<string,int> */)
+	{
+		$this->model_name = $model_name;
+		$this->members = $members;
+	}
+}
+
 require_once __DIR__ . '/selector_decoder.php';
 require_once __DIR__ . '/selector_reflection.php';
 
@@ -10,56 +38,56 @@ require_once __DIR__ . '/selector_reflection.php';
 final class Selector_Writer
 {
 	/** Intern canonical subtrees, combine the demanded fields per type and publish a header.
-	 * @param array<string,array<int,array<string,mixed>>> $selections
+	 * @param array<string,list<prepared_selector_node>> $selections
 	 * @param array<string,string> $published_headers Private artifact key to published include path.
 	 */
 	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App', array $published_headers = []): string
 	{
 		$models = $shapes = $roots = $body = $entries = $slots = $writers = $relations = $options = $cases = [];
 		$prefix = $namespace === '' ? '::' : '::' . $namespace . '::';
-		$root = reset($selections)[0]['type'];
+		$root = reset($selections)[0]->type;
 		foreach ($selections as $alias => $nodes) {
 			$plans = [];
-			if ($nodes[0]['type'] !== $root) throw new \RuntimeException('Selector catalog requires a common root');
+			if ($nodes[0]->type !== $root) throw new \RuntimeException('Selector catalog requires a common root');
 			if (!preg_match('/^[A-Za-z_][A-Za-z_0-9]*$/D', $alias)) throw new \RuntimeException('Selector name must be an identifier: ' . $alias);
 			for ($i = count($nodes) - 1; $i >= 0; --$i) {
 				$node = $nodes[$i];
-				if (!$node['type'] instanceof record_type_definition) continue;
-				$type = $node['type'];
-				$models[$type->name]['fields'] ??= [];
+				if (!$node->type instanceof record_type_definition) continue;
+				$type = $node->type;
+				$model = $models[$type->name] ??= new selector_model($type);
 				$members = [];
-				foreach ($node['children'] as $name => $id) {
-					$models[$type->name]['fields'][$name] = $nodes[$id];
+				foreach ($node->children as $name => $id) {
+					$model->fields[$name] = $nodes[$id];
 					$members[$name] = $plans[$id] ?? -1;
 				}
-				$models[$type->name]['type'] = $type;
 				$key = serialize([$type->name, $members]);
 				$plans[$i] = $shapes[$key] ??= count($shapes);
-				$entries[$plans[$i]] = [$type->name, $members];
+				$entries[$plans[$i]] = new selector_plan_entry($type->name, $members);
 			}
 			$roots[$alias] = $plans[0];
 		}
 		$layout_includes = [];
 		foreach ($models as $model => $data) {
-			$record = $data['type']->declaration;
+			$record = $data->type->declaration;
 			$layout = $published_headers['units/' . Cpp_Headers::layout_header($record)]
 				?? $published_headers['units/' . Cpp_Headers::record_header($record)] ?? null;
 			if ($layout !== null) $layout_includes[] = '#include "' . $layout . '"';
-			$slots[$model] = array_flip(array_keys(selector_fields_in_order($data['type'])));
+			$slots[$model] = array_flip(array_keys(selector_fields_in_order($data->type)));
 			$writers[$model] = 'write_' . count($body);
-			$args = 'const ' . $prefix . $data['type']->cpp_type() . '& value, const plan& p, visitor& out, location at';
+			$args = 'const ' . $prefix . $data->type->cpp_type() . '& value, const plan& p, visitor& out, location at';
 			$body[] = 'inline void ' . $writers[$model] . "($args);";
 			$relations[$model] = [];
-			foreach ($data['fields'] as $name => $field) {
-				if ($field['type'] instanceof record_type_definition) $relations[$model][$name] = count($relations[$model]);
+			foreach ($data->fields as $name => $field) {
+				if ($field->type instanceof record_type_definition) $relations[$model][$name] = count($relations[$model]);
 			}
 		}
 		$initializers = [];
 		$reflection = '';
-		foreach ($entries as $id => [$model, $members]) {
+		foreach ($entries as $id => $entry) {
+			$model = $entry->model_name;
 			$words = array_fill(0, intdiv(($slots[$model] ? max($slots[$model]) : 0), 32) + 1, 0);
 			$children = array_fill(0, count($relations[$model]), 'nullptr');
-			foreach ($members as $name => $target) {
+			foreach ($entry->members as $name => $target) {
 				$slot = $slots[$model][$name];
 				$words[intdiv($slot, 32)] |= 1 << ($slot % 32);
 				if ($target >= 0) $children[$relations[$model][$name]] = "&p_$target";
@@ -70,21 +98,21 @@ final class Selector_Writer
 			$initializers[] = "inline constexpr plan p_$id{bits_$id,$edges};";
 		}
 		foreach ($models as $model => $data) {
-			$cpp = $prefix . $data['type']->cpp_type();
+			$cpp = $prefix . $data->type->cpp_type();
 			$label = Cpp_String_Literals::bytes($model);
-			$is_data = $data['type']->declaration->is_data;
-			if ($is_data) $reflection .= Model_Reflection::emit($data['type'], $prefix);
-			else foreach ($data['fields'] as $name => $entry) {
+			$is_data = $data->type->declaration->is_data;
+			if ($is_data) $reflection .= Model_Reflection::emit($data->type, $prefix);
+			else foreach ($data->fields as $name => $entry) {
 				$symbol = 'property_' . Cpp_Identifier::source($name);
-				$args = Model_Reflection::property_arguments($model,$name,$entry['field'],$slots[$model][$name]);
+				$args = Model_Reflection::property_arguments($model,$name,$entry->field,$slots[$model][$name]);
 				$body[] = "inline constexpr property {$writers[$model]}_$symbol{{$args}};";
 			}
 			$body[] = "inline void {$writers[$model]}(const $cpp& value, const plan& p, visitor& out, location at) {";
 			$body[] = "    out.begin_object(at,$label,&value);";
 			foreach ($slots[$model] as $name => $slot) {
-				if (!isset($data['fields'][$name])) continue;
+				if (!isset($data->fields[$name])) continue;
 				$descriptor = ($is_data ? "reflection<$cpp>::" : $writers[$model] . '_') . 'property_' . Cpp_Identifier::source($name);
-				$body[] = self::field($name, $slot, $data['fields'][$name], $writers, $relations[$model][$name] ?? null, $descriptor);
+				$body[] = self::field($name, $slot, $data->fields[$name], $writers, $relations[$model][$name] ?? null, $descriptor);
 			}
 			$body[] = '    out.end_object();';
 			$body[] = '}';
@@ -177,14 +205,13 @@ CPP;
 	}
 
 	/** Lower one prepared field and its optional occurrence-specific relationship edge.
-	 * @param array<string,mixed> $field
 	 * @param array<string,string> $writers
 	 */
-	private static function field(string $name, int $slot, array $field, array $writers, ?int $edge, string $descriptor): string
+	private static function field(string $name, int $slot, prepared_selector_node $field, array $writers, ?int $edge, string $descriptor): string
 	{
 		$body = [];
 		$read = 'value.' . Cpp_Identifier::source($name);
-		$storage = $field['storage'];
+		$storage = $field->storage_type;
 		$list = $storage instanceof native_sequence_type;
 		$index = $list ? 'i' : '-1';
 		$body[] = "    if (p.has($slot)) {";
@@ -196,13 +223,13 @@ CPP;
 			$read = "detail::read_slot($read,i,[&]() -> decltype(auto) { return $item; })";
 		}
 		$body[] = "        const auto& v = $read;";
-		if ($field['type'] instanceof record_type_definition) {
-			$child = $writers[$field['type']->name];
-			$value = $field['handle'] ? '*v.operator->()' : 'v';
+		if ($field->type instanceof record_type_definition) {
+			$child = $writers[$field->type->name];
+			$value = $field->shared_handle ? '*v.operator->()' : 'v';
 			$action = "$child($value,*p.children[$edge],out,{&$descriptor,$index});";
-			if ($field['handle'] && !$field['handle']->required) $action = "if (v) $action else out.absent({&$descriptor,$index});";
+			if ($field->shared_handle && !$field->shared_handle->required) $action = "if (v) $action else out.absent({&$descriptor,$index});";
 		} else {
-			$type = $field['type'];
+			$type = $field->type;
 			$optional = $type instanceof carrier_type_definition;
 			$value = $optional ? $type->lower_cpp_borrow('v') : 'v';
 			$shape = ($optional ? $type->payload_type : $type)->structural_encoding();

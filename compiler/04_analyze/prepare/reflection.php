@@ -3,6 +3,53 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** An authored attribute awaiting the module registration pass. */
+final class pending_attribute_use
+{
+	public readonly ast_file_node $file;
+	public readonly int $node_id /** uint64 */;
+	public readonly string $name;
+	public readonly reflection_attribute_use $use;
+
+	public function __construct(ast_file_node $file, int $node_id /** uint64 */, string $name, reflection_attribute_use $use)
+	{
+		$this->file = $file;
+		$this->node_id = $node_id;
+		$this->name = $name;
+		$this->use = $use;
+	}
+}
+
+/** Validated attribute target and named field types from the registering record. */
+final class reflection_attribute_registration
+{
+	public readonly string $target;
+	public readonly ast_record_declaration $declaration;
+	/** @var array<string,type_definition> */
+	public readonly array $fields /** array<string,type_definition> */;
+
+	/** @param array<string,type_definition> $fields */
+	public function __construct(string $target, ast_record_declaration $declaration, array $fields /** array<string,type_definition> */)
+	{
+		$this->target = $target;
+		$this->declaration = $declaration;
+		$this->fields = $fields;
+	}
+}
+
+/** A model selected by an attribute and the byte offset for ambiguity diagnostics. */
+final class reflection_model_match
+{
+	public readonly record_type_definition $model;
+	public readonly int $offset /** uint32 */;
+
+	public function __construct(record_type_definition $model, int $offset /** uint32 */)
+	{
+		$this->model = $model;
+		$this->offset = $offset;
+	}
+}
+
 /** Validate registrations and bind literal applications across the prepared module. */
 final class Reflection_Preparation
 {
@@ -19,11 +66,13 @@ final class Reflection_Preparation
 			if ($node instanceof ast_instance_field && !($node->parent instanceof ast_record_declaration && $node->parent->is_data)) {
 				throw new diagnostic($file->source(), $node->byte_start(), 'Reflection attributes require a data model');
 			}
-			foreach ($entry['uses'] as $name => [$offset, $args]) {
+			foreach ($entry['uses'] as $name => $use) {
 				if ($name !== 'reflection.attribute') {
-					$work[] = [$file, $id, $name, $offset, $args];
+					$work[] = new pending_attribute_use($file, $id, $name, $use);
 					continue;
 				}
+				$offset = $use->offset;
+				$args = $use->arguments;
 				if (!$node instanceof ast_record_declaration || count($args) !== 2
 					|| !($args['name'] ?? null) instanceof ast_string_expression || !($args['target'] ?? null) instanceof ast_string_expression) {
 					throw new diagnostic($file->source(), $offset, 'Expected attribute registration with name and target');
@@ -42,14 +91,20 @@ final class Reflection_Preparation
 					}
 					$fields[$field->short_name] = $field->type_def();
 				}
-				$registry[$key] = [$target,$node,$fields];
+				$registry[$key] = new reflection_attribute_registration($target, $node, $fields);
 			}
 		}
-		foreach ($work as [$file, $id, $name, $offset, $args]) {
+		foreach ($work as $pending) {
+			$file = $pending->file;
+			$id = $pending->node_id;
+			$name = $pending->name;
+			$offset = $pending->use->offset;
+			$args = $pending->use->arguments;
 			$target = $file->reflection_attributes[$id]['node'] instanceof ast_record_declaration ? 'model' : 'property';
 			if (!isset($registry[$name])) throw new diagnostic($file->source(), $offset, "Unknown reflection attribute $name");
-			[$expected,$declaration,$fields] = $registry[$name];
-			if ($expected !== $target) throw new diagnostic($file->source(), $offset, "Wrong attribute target for $name");
+			$registration = $registry[$name];
+			$fields = $registration->fields;
+			if ($registration->target !== $target) throw new diagnostic($file->source(), $offset, "Wrong attribute target for $name");
 			if (array_diff_key($args,$fields) || array_diff_key($fields,$args)) throw new diagnostic($file->source(), $offset, "Wrong attribute arguments for $name");
 			$values = [];
 			foreach ($fields as $key => $type) {
@@ -61,7 +116,7 @@ final class Reflection_Preparation
 					'int64' => self::integer($expr),
 				};
 			}
-			$file->reflection_attributes[$id]['bindings'][] = [$declaration,$values,explode('.', $name, 2)[0]];
+			$file->reflection_attributes[$id]['bindings'][] = [$registration->declaration,$values,explode('.', $name, 2)[0]];
 		}
 	}
 
@@ -77,13 +132,14 @@ final class Reflection_Preparation
 		foreach ($models as $model) {
 			$decl = $model->declaration;
 			$use = $decl->root()->reflection_attributes[spl_object_id($decl)]['uses'][$attribute] ?? null;
-			if ($use !== null) $matches[] = [$model,$use[0]];
+			if ($use !== null) $matches[] = new reflection_model_match($model, $use->offset);
 		}
 		if ($matches === []) throw new \RuntimeException("Module $module requires exactly one model marked $attribute; found none");
-		if (count($matches) === 1) return $matches[0][0];
+		if (count($matches) === 1) return $matches[0]->model;
 		$errors = [];
-		foreach ($matches as [$model,$offset]) {
-			$errors[] = new diagnostic($model->declaration->source(), $offset,
+		foreach ($matches as $match) {
+			$model = $match->model;
+			$errors[] = new diagnostic($model->declaration->source(), $match->offset,
 				"Module $module requires exactly one model marked $attribute; conflicting model {$model->name}");
 		}
 		throw new diagnostic_group($errors);

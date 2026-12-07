@@ -108,8 +108,8 @@ final class Syntax_Inspection
 		}
 		if ($expression instanceof ast_field_selector) {
 			$fields = [];
-			foreach ($expression->fields as [$token, $parent, $explicit]) {
-				$fields[] = ['name' => $expression->root()->tokens->text_at($token), 'parent' => $parent, 'explicit' => $explicit];
+			foreach ($expression->fields as $occurrence) {
+				$fields[] = ['name' => $expression->root()->tokens->text_at($occurrence->token), 'parent' => $occurrence->parent, 'explicit' => $occurrence->explicit];
 			}
 			return ['kind' => 'field_selector', 'name' => $expression->name, 'fields' => $fields, 'span' => self::span($expression)];
 		}

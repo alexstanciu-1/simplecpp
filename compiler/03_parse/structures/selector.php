@@ -3,14 +3,29 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One authored selector component and its parent occurrence (-1 for a root component). */
+final class selector_occurrence
+{
+	public readonly int $token /** uint32 */;
+	public readonly int $parent /** int64 */;
+	public readonly bool $explicit;
+
+	public function __construct(int $token /** uint32 */, int $parent /** int64 */, bool $explicit)
+	{
+		$this->token = $token;
+		$this->parent = $parent;
+		$this->explicit = $explicit;
+	}
+}
+
 /** One static selection. Each occurrence records its field token, parent occurrence and explicit leaf bit. */
 final class ast_field_selector extends ast_expression
 {
 	public readonly string $name;
-	/** @var array<int,array{int,int,bool}> */
+	/** @var list<selector_occurrence> */
 	public readonly array $fields;
 
-	/** @param array<int,array{int,int,bool}> $fields */
+	/** @param list<selector_occurrence> $fields */
 	private function __construct(string $name, array $fields, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
@@ -27,7 +42,7 @@ final class ast_field_selector extends ast_expression
 	}
 
 	/** Dots extend the current path and commas return to the group's parent.
-	 * @param array<int,array{int,int,bool}> $fields
+	 * @param list<selector_occurrence> $fields
 	 */
 	private static function group(Syntax_Cursor $cursor, int $parent, array &$fields): void
 	{
@@ -37,12 +52,12 @@ final class ast_field_selector extends ast_expression
 			while (true) {
 				if ($cursor->is(token_kind::star) || $cursor->is(token_kind::power)) {
 					$kind = $cursor->is(token_kind::star) ? token_kind::star : token_kind::power;
-					$fields[] = [$cursor->take($kind, 'selector wildcard'), $owner, false];
+					$fields[] = new selector_occurrence($cursor->take($kind, 'selector wildcard'), $owner, false);
 					break;
 				}
 				$at = $cursor->take(token_kind::identifier, 'selector field');
 				$end = !$cursor->is(token_kind::dot);
-				$fields[] = [$at, $owner, $end];
+				$fields[] = new selector_occurrence($at, $owner, $end);
 				if ($end) break;
 				$owner = array_key_last($fields);
 				$cursor->take(token_kind::dot, '.');

@@ -20,16 +20,18 @@ final class cpp_decoder_leaf
 final class Selector_Decoder
 {
 	/** Share projected readers between catalog entries with the same subtree.
-	 * @param array<int,array{string,array<string,int>}> $entries
-	 * @param array<string,array{type:record_type_definition,fields:array}> $models
+	 * @param array<int,selector_plan_entry> $entries
+	 * @param array<string,selector_model> $models
 	 * @param array<string,int> $roots
 	 */
 	public static function emit(array $entries, array $models, array $roots): string
 	{
 		$lines = [];
-		foreach ($entries as $id => [$model,$selected]) {
+		foreach ($entries as $id => $entry) {
+			$model = $models[$entry->model_name];
+			$selected = $entry->members;
 			$fields = $lookup = $cases = $finish = [];
-			foreach (selector_fields_in_order($models[$model]['type']) as $name => $field) {
+			foreach (selector_fields_in_order($model->type) as $name => $field) {
 				if ($field->is_private || $field->is_protected) continue;
 				$slot = count($lookup);
 				$spelling = Cpp_String_Literals::bytes($name);
@@ -38,10 +40,10 @@ final class Selector_Decoder
 					$cases[] = "    case $slot: d.skip_value(); break;";
 					continue;
 				}
-				$node = $models[$model]['fields'][$name];
+				$node = $model->fields[$name];
 				$child = $selected[$name];
-				$type = $node['type'];
-				$optional = $type instanceof carrier_type_definition || ($node['handle'] && !$node['handle']->required);
+				$type = $node->type;
+				$optional = $type instanceof carrier_type_definition || ($node->shared_handle && !$node->shared_handle->required);
 				if ($type instanceof carrier_type_definition) $type = $type->payload_type;
 				if ($child >= 0) {
 					$cpp = "projection_$child";
@@ -56,7 +58,7 @@ final class Selector_Decoder
 					$read = "(d.take_null() ? $cpp{} : $cpp{std::in_place,$read})";
 				}
 				$member = Cpp_Identifier::source($name);
-				if ($node['storage'] instanceof native_sequence_type) {
+				if ($node->storage_type instanceof native_sequence_type) {
 					$cpp = "std::vector<$cpp>";
 					$store = "d.begin_array(); auto& values = result.$member.emplace(); while (d.next_element()) values.emplace_back($read);";
 				} else $store = "result.$member.emplace($read);";

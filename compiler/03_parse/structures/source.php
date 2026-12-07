@@ -3,6 +3,21 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Authored attribute offset and named literal arguments attached to one declaration. */
+final class reflection_attribute_use
+{
+	public readonly int $offset /** uint32 */;
+	/** @var array<string,ast_expression> */
+	public readonly array $arguments /** array<string,ast_expression> */;
+
+	/** @param array<string,ast_expression> $arguments */
+	public function __construct(int $offset /** uint32 */, array $arguments /** array<string,ast_expression> */)
+	{
+		$this->offset = $offset;
+		$this->arguments = $arguments;
+	}
+}
+
 /**
  * File root owns tokens and the ordered syntax inventory; its keyed indexes only reference declarations.
  *
@@ -16,7 +31,7 @@ namespace scpp\compiler;
 final class ast_file_node extends ast_node
 {
 	/** PROPERTIES */
-	/** @var array<int,array{node:ast_node,uses:array,bindings?:array}> Sparse declarations indexed by syntax identity. */
+	/** @var array<int,array{node:ast_node,uses:array<string,reflection_attribute_use>,bindings?:array}> Sparse declarations indexed by syntax identity. */
 	public array $reflection_attributes = [];
 
 	/** Native shared-owning; retained token generation. */

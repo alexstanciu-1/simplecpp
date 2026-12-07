@@ -139,8 +139,8 @@ $qualified = $frontend->parse(new source_file('selector', 'return Shop\Customer:
 $selector = $qualified->main()->body()->statements[0]->value;
 check($selector instanceof \scpp\compiler\ast_field_selector && $selector->name === 'Shop\Customer', 'Qualified selector');
 $occurrences = [];
-foreach ($selector->fields as [$token, $parent, $explicit]) {
-	$occurrences[] = [$qualified->tokens->text_at($token), $parent, $explicit];
+foreach ($selector->fields as $occurrence) {
+	$occurrences[] = [$qualified->tokens->text_at($occurrence->token), $occurrence->parent, $occurrence->explicit];
 }
 check($occurrences === [['Address', -1, true], ['Address', -1, false], ['City', 1, false], ['Name', 2, true]],
 	'Selector retains explicit leaves, repeated prefixes and grouped path parents');
