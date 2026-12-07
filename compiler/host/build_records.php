@@ -156,7 +156,7 @@ final readonly class project_build_report
 
 	public function with_native(native_build_report $native): self
 	{
-		return clone($this, ['native' => $native]);
+		return new self($this->manifest, $this->sources, $this->translation_units, $this->rebuilt, $this->changes, $native);
 	}
 }
 

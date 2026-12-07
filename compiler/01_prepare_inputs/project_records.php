@@ -89,7 +89,8 @@ final readonly class project_module_inputs
 			$stamp = $sources[$path];
 			$sources[$path] = new project_source_stamp($stamp->flavor, $stamp->stat, $digest);
 		}
-		return clone($this, ['sources' => $sources]);
+		return new self($this->root, $this->type, $this->manifest, $this->artifacts, $this->dependencies,
+			$sources, $this->generated_target, $this->expression_version);
 	}
 }
 
@@ -155,7 +156,8 @@ final readonly class project_input_snapshot
 		if ($digests === []) return $this;
 		$modules = $this->modules;
 		foreach ($digests as $name => $paths) $modules[$name] = $modules[$name]->with_digests($paths);
-		return clone($this, ['modules' => $modules]);
+		return new self($this->php, $this->entry, $this->reflection, $this->general_api, $this->group_async_methods,
+			$this->cpp_namespace, $modules, $this->other_inputs, $this->optimize_functions);
 	}
 
 	/** STATIC METHODS */
