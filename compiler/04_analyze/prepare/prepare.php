@@ -654,7 +654,7 @@ final class Preparation
 		$outer = $this->switch;
 		$this->switch = $syntax;
 		$entry = $this->constructor_initialization?->states;
-		$seen = [];
+		$seen = new seen_case_labels();
 		$default = false;
 		$exits = 0;
 		$last = statement_completion::fallthrough;
@@ -692,26 +692,21 @@ final class Preparation
 		return ($exits & ~statement_completion::breaks) | ($after ? statement_completion::fallthrough : 0);
 	}
 
-	/**
-	 * Check label type and uniqueness against the switch subject.
-	 * @param array<int|string,bool> $seen
-	 */
-	private function case_label(ast_expression $label, type_definition $type, constant_dispatch $dispatch, array &$seen, string $construct): void
+	/** Check label type and uniqueness against the prepared selection subject. */
+	private function case_label(ast_expression $label, type_definition $type, constant_dispatch $dispatch, seen_case_labels $seen, string $construct): void
 	{
 		if ($label->type_def() !== $type) throw new diagnostic($label->source(), $label->byte_start(), $construct . ' label type must equal subject type');
 		if ($dispatch === constant_dispatch::integer_switch) {
 			$integer = constant_dispatch::integer_label($label) ?? throw $this->invalid_case_label($label, $construct);
-			$duplicate = isset($seen[$integer]);
-			$seen[$integer] = true;
+			$added = $seen->add_integer($integer);
 		} else {
 			$key = match ($dispatch) {
 				constant_dispatch::enum_switch => constant_dispatch::enum_case_name($label),
 				constant_dispatch::byte_equality => constant_dispatch::string_label_bytes($label),
 			} ?? throw $this->invalid_case_label($label, $construct);
-			$duplicate = isset($seen[$key]);
-			$seen[$key] = true;
+			$added = $seen->add_string($key);
 		}
-		if ($duplicate) throw new diagnostic($label->source(), $label->byte_start(), 'Duplicate ' . strtolower($construct) . ' label');
+		if (!$added) throw new diagnostic($label->source(), $label->byte_start(), 'Duplicate ' . strtolower($construct) . ' label');
 	}
 
 	private function invalid_case_label(ast_expression $label, string $construct): diagnostic
@@ -1819,7 +1814,7 @@ final class Preparation
 			if (!$conditional && $dispatch === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Match subject requires constant-label dispatch or literal true');
 			}
-			$seen = [];
+			$seen = $conditional ? null : new seen_case_labels();
 			$default = null;
 			$result = null;
 			foreach ($syntax->arms as $arm) {
@@ -1830,7 +1825,7 @@ final class Preparation
 				}
 				foreach ($arm->labels as $label) {
 					$this->value($label, $initializing);
-					if (!$conditional) $this->case_label($label, $type, $dispatch, $seen, 'Match');
+					if ($seen !== null) $this->case_label($label, $type, $dispatch, $seen, 'Match');
 					elseif ($label->type_def() !== $type) throw new diagnostic($label->source(), $label->byte_start(), 'Match label type must equal subject type');
 				}
 				$this->selection_result($arm->result, $result, $initializing, 'Match');

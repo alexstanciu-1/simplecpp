@@ -3,6 +3,31 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One selection's duplicate labels. The subject's dispatch uses only one of these sets. */
+final class seen_case_labels
+{
+	/** @var array<int,bool> */
+	private array $integers /** array<int64,bool> */ = [];
+	/** @var array<string,bool> */
+	private array $names /** array<string,bool> */ = [];
+
+	public function add_integer(int $value /** int64 */): bool
+	{
+		if (isset($this->integers[$value])) return false;
+		$this->integers[$value] = true;
+		return true;
+	}
+
+	public function add_string(string $value): bool
+	{
+		// PHP coerces decimal array keys to integers. A fixed prefix preserves arbitrary bytes.
+		$key = ':' . $value;
+		if (isset($this->names[$key])) return false;
+		$this->names[$key] = true;
+		return true;
+	}
+}
+
 /** Transient possible block exits; e.g. if (flag) break; yields fallthrough | breaks. Native uint8 flags. */
 final class statement_completion
 {
