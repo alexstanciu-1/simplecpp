@@ -42,6 +42,11 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce && self::carrier_name($value->left->type_def()) !== null) return $this->coalesce_scalar($value);
+		if ($value instanceof ast_isset_expression && self::carrier_name($value->operand->type_def()) !== null) return $this->function->load($this->function->field($this->carrier_operand($value->operand), 'present'));
+		if ($value instanceof ast_cast_expression && $value->type_def() === type_int64::instance() && ($value->conversion() & value_conversion::EXTRACT) && self::carrier_name($value->operand->type_def()) !== null) return $this->carrier_extract($value->operand);
+		if (self::carrier_name($value->type_def()) !== null) return $this->function->load($this->carrier_operand($value));
+		if ($value instanceof ast_cast_expression && $value->type_def() === type_int64::instance() && $value->operand->type_def() === type_bool::instance()) return $this->value($value->operand);
 		if ($value instanceof ast_object_access_expression && $value->test) {
 			$result = $this->function->place();
 			$this->scoped(fn() => $this->object_access($value, $this->owner_snapshot(builtin_drop::shared, $value->operand), $result));
@@ -57,6 +62,7 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() === type_string::instance()) return $this->string_byte($value);
 		if ($value instanceof ast_cast_expression) {
+			if ($value->type_def() === type_int64::instance() && self::box_kind($value->operand->type_def()) !== null) return $this->box_to_integer($value->operand);
 			if ($value->type_def() === type_uint8::instance()) return $this->byte_operand($value->operand, $value->conversion());
 			if ($value->type_def() === type_int64::instance() && $value->operand->type_def() === type_uint8::instance()
 				&& in_array($value->conversion(), [value_conversion::integer_proven, value_conversion::integer_widen], true)) return $this->value($value->operand);

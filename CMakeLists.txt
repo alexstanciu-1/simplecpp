@@ -808,6 +808,9 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_interpolation.py ${flavor} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
+  add_test(NAME compiler_lowered_ir_conditional COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   foreach(collection_case IN ITEMS vector_prices fixed_bytes record_vectors record_vector_drop_order hash_prices owner_hash value_hash hash_literals traverse_records hash_record_values hash_record_cleanup writable_records writable_vector await_vector yield_vector)
     add_test(NAME compiler_lowered_ir_${collection_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case ${collection_case} --php ${PHP_EXECUTABLE}

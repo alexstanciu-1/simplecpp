@@ -1,0 +1,98 @@
+"""Compare the Category 9 outcomes and optionally benchmark generated providers in paired rounds."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import random
+from statistics import median
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+fixture = root / 'compiler/tests/fixtures/lowered_ir/conditional_values'
+native = root / 'compiler/05_backend/emit_llvm/native'
+modes = ['current-cpp', 'cpp', 'llvm']
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--php', default='php')
+parser.add_argument('--clang', default='clang++-18')
+parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
+parser.add_argument('--benchmark', action='store_true')
+parser.add_argument('--check-leaks', action='store_true')
+options = parser.parse_args()
+clang = [options.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
+archive = options.archive
+
+
+def run(cmd):
+    return subprocess.check_output(cmd, cwd=root, env={**os.environ, 'XDEBUG_MODE': 'off'})
+
+
+def verify(work, mode):
+    out = work / mode
+    stats = json.loads(run([options.php, 'compiler/tools/lowered_ir.php', mode, fixture, out]))
+    objects = []
+    providers = {}
+    helpers = []
+    units = sorted(out.rglob('*.ll' if mode == 'llvm' else '*.cpp'))
+    if mode == 'llvm':
+        for unit in units:
+            run(['opt-18', '-passes=verify', '-disable-output', unit])
+        helpers = [native / n for n in ('entry.cpp', 'cleanup.cpp', 'boxed.cpp')]
+    for i, unit in enumerate(units + helpers):
+        obj = out / f'unit{i}.o'
+        run([*clang, '-c', unit, '-o', obj])
+        objects.append(obj)
+        if options.benchmark and unit in units:
+            for line in run(['nm', '--defined-only', obj]).decode().splitlines():
+                for workload in ('category_cycles', 'nullable_cycles'):
+                    if ' T ' in line and workload in line:
+                        providers[workload] = obj, line.split()[-1]
+    exe = out / 'app'
+    run([*clang, *objects, archive, *(['-fsanitize=leak'] if options.check_leaks else []), '-o', exe])
+    prefix = b'0:0;17:1;7:1;10:31:3899:42:1:2610:8:A\0B:17:0'
+    for argv, status, error in [([], 0, b''), (['key'], 1, b'boxed_scalar_kind\n'),
+                                (['false', 'sentinel'], 1, b'carrier_no_value\n'),
+                                (['binary'] * 3, 1, b'boxed_scalar_kind\n'),
+                                (['null'] * 4, 1, b'boxed_scalar_kind\n')]:
+        p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+        assert (p.returncode, p.stdout, p.stderr) == (status, prefix, error), (mode, p)
+    if options.benchmark:
+        for workload in ('category_cycles', 'nullable_cycles'):
+            obj, symbol = providers[workload]
+            run([*clang, '-DCYCLES="' + symbol + '"', '-DNULLABLE=' + str(int(workload == 'nullable_cycles')),
+                 fixture.parent / 'conditional_bench.cpp', obj, *(objects[-2:] if mode == 'llvm' else []),
+                 archive, '-o', out / workload])
+    return stats
+
+
+with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor(max_workers=3) as pool:
+    work = Path(temp)
+    for mode, stats in zip(modes, pool.map(lambda m: verify(work, m), modes)):
+        print(mode, 'verified', json.dumps(stats))
+    if options.benchmark:
+        for workload in ('category_cycles', 'nullable_cycles'):
+            samples = {mode: [] for mode in modes}
+            order = modes[:]
+            rng = random.Random(901)
+            for i in range(16):
+                rng.shuffle(order)
+                for mode in order:
+                    ns = int(run([work / mode / workload, '100000']))
+                    if i:
+                        samples[mode].append(ns / 1e6)
+            for mode, values in samples.items():
+                print(f'{workload} {mode}: {median(values):.3f} ms per 100,000 iterations')
+
+        # Isolate PHP emission from native compilation and the parallel verification phase.
+        stages = ['publication_ns', 'body_ns', 'emit_ns', 'total_ns', 'process_peak_bytes']
+        results = {m: {stage: [] for stage in stages} for m in modes}
+        for i in range(12):
+            rng.shuffle(order)
+            for mode in order:
+                obs = json.loads(run([options.php, 'compiler/tools/lowered_ir.php', mode, fixture, work / mode]))
+                if i:
+                    for stage in stages:
+                        results[mode][stage].append(obs[stage])
+        for mode, series in results.items():
+            print(mode, 'paired PHP medians', {s: median(v) for s, v in series.items()})

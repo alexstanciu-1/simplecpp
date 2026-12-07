@@ -7,6 +7,8 @@ require_once __DIR__ . '/scalar_ir.php';
 require_once __DIR__ . '/expressions.php';
 require_once __DIR__ . '/declarations.php';
 require_once __DIR__ . '/records.php';
+require_once __DIR__ . '/carriers.php';
+require_once __DIR__ . '/boxed.php';
 require_once __DIR__ . '/calls.php';
 require_once __DIR__ . '/callables.php';
 require_once __DIR__ . '/methods.php';
@@ -29,7 +31,7 @@ final class Scalar_Function_Lowering
 	use Scalar_Calls, Lowered_Methods, Lowered_Object_Views, Lowered_Closures;
 	use Structured_Lowering;
 	use Lowered_Control, Lowered_Cursors, Lowered_Collections, Lowered_Hashes, Lowered_Sequences, Lowered_Fixed_Arrays;
-	use Lowered_Records;
+	use Lowered_Records, Lowered_Carriers, Lowered_Boxes;
 
 	/** PROPERTIES */
 	private scalar_function $function;
@@ -78,7 +80,7 @@ final class Scalar_Function_Lowering
 		}
 		// Reserve local storage for assignments; incoming references already designate their storage.
 		foreach ($body->statements as $statement) {
-			if ($statement::class !== ast_assignment_statement::class || $statement->local_def()->type_def() === type_string::instance() || Lowered_Declarations::handle($statement->local_def()->type_def()) || $statement->local_def()->type_def() instanceof fixed_array_type) continue;
+			if ($statement::class !== ast_assignment_statement::class || self::carrier_name($statement->local_def()->type_def()) !== null || self::box_kind($statement->local_def()->type_def()) !== null || $statement->local_def()->type_def() === type_string::instance() || Lowered_Declarations::handle($statement->local_def()->type_def()) || $statement->local_def()->type_def() instanceof fixed_array_type) continue;
 			if ($statement->local_def()->type_def() === type_uint8::instance()) {
 				$this->locals[spl_object_id($statement->local_def())] ??= $this->function->place();
 				continue;
@@ -94,7 +96,7 @@ final class Scalar_Function_Lowering
 		foreach ($body->statements as $s) {
 			if ($s::class !== ast_local_declaration::class) continue;
 			$type = $s->type_def();
-			if ($type instanceof hash_type_definition || $type instanceof generator_type_definition || $type instanceof vector_type_definition || $type === type_string::instance() || Lowered_Declarations::handle($type)
+			if (self::box_kind($type) !== null || $type instanceof hash_type_definition || $type instanceof generator_type_definition || $type instanceof vector_type_definition || $type === type_string::instance() || Lowered_Declarations::handle($type)
 				|| ($type instanceof record_type_definition && isset($this->declarations->destructors[$type->declaration->name()]))) {
 				$owned_root = true;
 				break;
@@ -148,6 +150,29 @@ final class Scalar_Function_Lowering
 				$this->record_vector_loop($statement);
 				continue;
 			}
+			if ($statement instanceof ast_local_declaration && ($kind = self::box_kind($statement->type_def())) !== null) {
+				$this->box_local($statement, $kind);
+				continue;
+			}
+			if ($statement::class === ast_assignment_statement::class && ($carrier = self::carrier_name($statement->local_def()->type_def())) !== null) {
+				if ($statement->operator !== null) Scalar_Lowering::unsupported($statement);
+				$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
+				$this->function->store($slot, $this->carrier_value($carrier, $statement->value, $statement->conversion()));
+				continue;
+			}
+			if ($statement::class === ast_assignment_statement::class && self::box_kind($statement->local_def()->type_def()) !== null && $statement->operator === null && $statement->value->type_def() === $statement->local_def()->type_def()) {
+				$this->function->define(scalar_opcode::box_assign, [$this->locals[spl_object_id($statement->local_def())], $this->reference($statement->value)]);
+				continue;
+			}
+			if ($statement instanceof ast_append_statement && self::box_kind($statement->receiver->type_def()) !== null) {
+				if ($statement->value->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($statement);
+				$this->function->define(scalar_opcode::box_append, [$this->reference($statement->receiver), $this->value($statement->value)]);
+				continue;
+			}
+			if ($statement::class === ast_index_assignment::class && self::box_kind($statement->receiver->type_def()) !== null) {
+				$this->box_set($statement);
+				continue;
+			}
 			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof hash_type_definition) {
 				$this->hash_local($statement);
 				continue;
@@ -176,6 +201,12 @@ final class Scalar_Function_Lowering
 			if ($statement instanceof ast_local_declaration) unset($this->aliases[$statement->declaration_key()]);
 			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof lambda_type_definition && $statement->initializer instanceof ast_lambda_expression) {
 				$this->locals[spl_object_id($statement)] = $this->closure($statement->initializer);
+				continue;
+			}
+			if ($statement instanceof ast_local_declaration && ($carrier = self::carrier_name($statement->type_def())) !== null) {
+				$place = $this->function->place($carrier);
+				$this->locals[spl_object_id($statement)] = $place;
+				$this->function->store($place, $this->carrier_value($carrier, $statement->initializer, $statement->initialization()));
 				continue;
 			}
 			if ($statement::class === ast_local_declaration::class && (Lowered_Declarations::integer($statement->type_def()) || $statement->type_def() === type_bool::instance())
@@ -285,6 +316,11 @@ final class Scalar_Function_Lowering
 				if ($this->function->signature->return_origin !== null) {
 					$this->function->return_value = $this->reference($statement->value);
 					$this->function->return_kind = scalar_return::reference;
+					continue;
+				}
+				if (self::carrier_layout_name($this->function->signature->output)) {
+					$this->function->return_value = $this->carrier_value($this->function->signature->output, $statement->value, $statement->conversion());
+					$this->function->return_kind = scalar_return::integer;
 					continue;
 				}
 				if ($this->function->signature->owner_result()) {

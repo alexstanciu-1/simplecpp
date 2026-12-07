@@ -8,6 +8,24 @@ require_once __DIR__ . '/control_ir.php';
 /** Scalar instructions produce i64 values. Direct calls can also borrow i64 places. */
 enum scalar_opcode: string
 {
+	case carrier_checked = 'extract.checked.carrier';
+	case box_append = 'append_integer.box';
+	case box_size = 'count.box';
+	case box_has_index = 'has_index.box';
+	case box_floating = 'float64_bits.box';
+	case box_to_string = 'extract_string.box';
+	case box_boolean = 'boolean.box';
+	case box_null = 'null.box';
+	case box_string = 'string.box';
+	case box_assign = 'assign.box';
+	case box_set_index = 'set_index.box';
+	case box_read_index = 'read_index.box';
+	case box_container = 'container.box';
+	case box_integer = 'integer.box';
+	case box_copy = 'copy.box';
+	case box_read = 'read_integer.box';
+	case box_set = 'set_integer.box';
+	case box_extract = 'extract_integer.box';
 	case owner_present = 'present.owner';
 	case echo_int = 'echo.i64';
 	case echo_php_bool = 'echo.php_bool';
@@ -60,6 +78,11 @@ enum scalar_opcode: string
 	case timer = 'await.timer';
 	case argument_count = 'argument_count.i64';
 
+	public function is_boxed(): bool
+	{
+		return str_ends_with($this->value, '.box');
+	}
+
 	public function is_hash(): bool
 	{
 		return match ($this) {
@@ -71,8 +94,8 @@ enum scalar_opcode: string
 	public function may_throw(): bool
 	{
 		return match ($this) {
-			self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
-			self::hash_take, self::hash_size, self::hash_init, self::hash_limit, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::vector_size, self::vector_next, self::owner_present, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::multiply => false,
+			self::box_append, self::box_size, self::box_has_index, self::box_to_string, self::box_set_index, self::box_read_index, self::box_string, self::carrier_checked, self::box_container, self::box_set, self::box_extract, self::box_read, self::hash_insert_record, self::hash_reserve, self::hash_select, self::hash_read, self::hash_remove, self::hash_at, self::hash_copy, self::hash_absent, self::hash_set, self::hash_next_value, self::hash_next, self::bytes_index, self::collection_assign, self::vector_append, self::vector_at, self::vector_set, self::vector_pack, self::vector_copy, self::await_child, self::wait_child, self::timer, self::string_at, self::string_set, self::checked_byte, self::echo_int, self::echo_php_bool, self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
+			self::box_floating, self::box_assign, self::box_boolean, self::box_null, self::box_copy, self::box_integer, self::hash_take, self::hash_size, self::hash_init, self::hash_limit, self::bytes_zero, self::bytes_copy, self::byte_load, self::byte_store, self::vector_init, self::sequence_size, self::vector_size, self::vector_next, self::owner_present, self::string_size, self::string_compare, self::pack_size, self::add, self::subtract, self::multiply => false,
 		};
 	}
 }
@@ -279,7 +302,7 @@ final class scalar_function
 	/** @param list<int|string|scalar_place> $arguments */
 	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
 	{
-		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::hash_read, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
+		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::box_append, scalar_opcode::box_floating, scalar_opcode::box_to_string, scalar_opcode::box_assign, scalar_opcode::box_string, scalar_opcode::box_boolean, scalar_opcode::box_null, scalar_opcode::box_container, scalar_opcode::box_integer, scalar_opcode::box_copy, scalar_opcode::box_set, scalar_opcode::box_set_index, scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::hash_read, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
 		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
 		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect,
 			in_array($op, [scalar_opcode::hash_set, scalar_opcode::hash_insert_record], true) && $arguments[0]->type === 'hash_record' ? ($this->destructors[$arguments[2]->type] ?? null) : null);

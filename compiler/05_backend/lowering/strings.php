@@ -123,7 +123,10 @@ trait Lowered_String_Output
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr): void
 	{
-		if ($expr instanceof ast_string_expression) $init = new lowered_string_init($place, $expr->bytes(), null);
+		if ($expr instanceof ast_cast_expression && self::box_kind($expr->operand->type_def()) !== null && $expr->conversion() === value_conversion::unbox_explicit) {
+			$this->function->define(scalar_opcode::box_to_string, [$this->reference($expr->operand), $place]);
+			$init = null;
+		} elseif ($expr instanceof ast_string_expression) $init = new lowered_string_init($place, $expr->bytes(), null);
 		elseif ($this->literal_repeat($expr)) $init = new lowered_string_init($place, $expr->arguments[0]->bytes(), $this->value($expr->arguments[1]));
 		elseif ($expr instanceof ast_interpolated_string) {
 			foreach ($expr->parts as $i => $part) {

@@ -1,0 +1,42 @@
+$calls int = 0;
+echo read_quantity(optional_quantity(0), $calls), ":", $calls, ";";
+echo read_quantity(optional_quantity(0 - 1), $calls), ":", $calls, ";";
+echo read_quantity(optional_quantity(7), $calls), ":", $calls, ";";
+$success = optional_flag(false);
+$missing = optional_flag(true);
+echo (int)isset($success), (int)isset($missing);
+$boxed mixed = 31;
+echo ":", (int)$boxed;
+$m mixed = [];
+$m["q"] = 3;
+$d dynamic = [];
+$d["q"] = 3;
+$mc = $m;
+$dc = $d;
+$mc["q"] = 8;
+$dc["q"] = 9;
+echo ":", (int)$m["q"], (int)$mc["q"], (int)$d["q"], (int)$dc["q"];
+if ($success) { echo "unexpected"; }
+if ($missing) { echo "unexpected"; }
+$dc[0] = 4;
+$replacement dynamic = [];
+$replacement[0] = 2;
+$dc = $replacement;
+echo ":", (int)$d[0], (int)$dc[0];
+$b mixed = true;
+$text dynamic = "A\0B";
+$n mixed = null;
+echo ":", (int)$b;
+$packed mixed = [];
+$packed[] = 5;
+$packed[] = 6;
+echo ":", count($packed), (int)$packed[1], (int)$packed->has(0), (int)$packed->has(2);
+$fr dynamic = 8.75;
+$v ?int = 12;
+replace_quantity($v);
+echo ":", (int)$fr, ":", (string)$text, ":", read_quantity($v, $calls), ":", read_quantity(0, $calls);
+if (cli_argc() > 4) { echo (int)$n; }
+if (cli_argc() > 3) { echo (int)$text; }
+if (cli_argc() > 2) { echo (int)$missing; }
+if (cli_argc() > 1) { echo (int)$m["absent"]; }
+return 0;

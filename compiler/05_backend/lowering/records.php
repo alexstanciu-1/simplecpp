@@ -9,7 +9,9 @@ trait Lowered_Records
 	/** Register the layouts used by this definition or direct call. */
 	private function signature_layouts(ast_function_declaration $fn): void
 	{
+		if (($name = self::carrier_name($fn->return_type_def())) !== null) $this->carrier_layout($name);
 		foreach ($fn->parameters as $p) {
+			if (($name = self::carrier_name($p->type_def())) !== null) $this->carrier_layout($name);
 			if ($p->type_def() instanceof record_type_definition) $this->declarations->layout($p->type_def(), $this->function);
 		}
 		if ($fn->return_type_def() instanceof record_type_definition) $this->declarations->layout($fn->return_type_def(), $this->function);

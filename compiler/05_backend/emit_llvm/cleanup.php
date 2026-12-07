@@ -14,7 +14,7 @@ trait Llvm_Cleanup
 	{
 		$text = '';
 		foreach ($actions as $local) $text .= match ($local->destructor) {
-			builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64 => "  call void @scpp_{$local->destructor->value}_drop(ptr %$local->name)\n",
+			builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64 => "  call void @scpp_{$local->destructor->value}_drop(ptr %$local->name)\n",
 			builtin_drop::sequence => "  call void @scpp_seq_drop(ptr %$local->name)\n",
 			builtin_drop::vector => "  call void @scpp_vec_drop(ptr %$local->name)\n",
 			builtin_drop::string => "  call void @scpp_string_drop(ptr %$local->name)\n",

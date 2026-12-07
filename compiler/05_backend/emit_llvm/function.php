@@ -3,11 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/boxed.php';
 require_once __DIR__ . '/structured.php';
 
 /** Render individual function definitions and their operands. */
 trait Scalar_Llvm_Function
 {
+	use Llvm_Boxes;
+
 	/** Emit the prepared operations and terminator for one function. */
 	private function definition(scalar_function $fn): string
 	{
@@ -185,6 +188,16 @@ trait Scalar_Llvm_Function
 				$text .= $this->fixed_instruction($step, $args, $flow, $actions);
 				continue;
 			}
+			if ($step->op->is_boxed()) {
+				$text .= $this->box_instruction($step, $flow, $actions);
+				continue;
+			}
+			if ($step->op === scalar_opcode::carrier_checked) {
+				$this->scalar_helpers['carrier_checked'] = "declare i64 @scpp_carrier_checked(i64, i64)\n";
+				$args = array_map(static fn($v) => 'i64 ' . self::operand($v), $step->arguments);
+				$text .= $flow->call('i64 @scpp_carrier_checked(' . implode(', ', $args) . ')', $step->result, $actions);
+				continue;
+			}
 			if ($step->op === scalar_opcode::collection_assign) {
 				[$dst, $src] = $step->arguments;
 				$name = 'scpp_' . $dst->type . '_assign';
@@ -310,7 +323,7 @@ trait Scalar_Llvm_Function
 		if (str_starts_with($place->type, 'bytes_')) return '[' . substr($place->type, 6) . ' x i8]';
 		if (str_starts_with($place->type, 'hash_')) return 'ptr';
 		if ($place->type === 'sequence' || $place->type === 'vector') return '[4 x i64], align 8';
-		if ($place->type === 'string') return '[3 x i64], align 8';
+		if (in_array($place->type, ['mixed', 'dynamic', 'string'], true)) return '[3 x i64], align 8';
 		return $place->type === 'i64' ? 'i64' : '%' . $place->type;
 	}
 

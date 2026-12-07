@@ -23,6 +23,12 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
+		if (self::carrier_name($e->type_def()) !== null) {
+			// Both supported layouts initialize the payload to zero on the absent path.
+			$value = $this->carrier_operand($e);
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($this->function->field($value, 'payload')), 0, $yes, $no);
+			return;
+		}
 		if ($e instanceof ast_not_expression) {
 			$this->condition($e->operand, $no, $yes);
 			return;

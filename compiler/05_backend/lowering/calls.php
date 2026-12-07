@@ -68,7 +68,11 @@ trait Scalar_Calls
 			});
 			return $this->function->load($out);
 		}
+		if ($site->receiver !== null && self::box_kind($site->receiver->type_def()) !== null && $site->name === 'has' && count($site->arguments) === 1 && $site->arguments[0]->type_def() === type_int64::instance()) {
+			return $this->function->define(scalar_opcode::box_has_index, [$this->reference($site->receiver), $this->value($site->arguments[0])]);
+		}
 		if ($site->cardinality === collection_cardinality::count) {
+			if (self::box_kind($site->arguments[0]->type_def()) !== null) return $this->function->define(scalar_opcode::box_size, [$this->reference($site->arguments[0])]);
 			if ($site->arguments[0]->type_def() instanceof hash_type_definition)
 				return $this->function->define(scalar_opcode::hash_size, [$this->reference($site->arguments[0])]);
 			if (($type = $site->arguments[0]->type_def()) instanceof fixed_array_type) {
@@ -93,8 +97,11 @@ trait Scalar_Calls
 		}
 		if (!$callee instanceof ast_function_declaration || ($site->receiver !== null && !$callee->has_receiver())) Scalar_Lowering::unsupported($site);
 		$signature = $this->signatures[spl_object_id($callee)] ?? Scalar_Lowering::unsupported($site);
-		foreach ($signature->parameter_types as $i => $type) if (!in_array($type, ['string', 'vector'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
-		if ($signature->owner_result_payload === null && $signature->output !== 'i64' && $signature->output !== 'string') $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
+		foreach ([...$signature->parameter_types, $signature->output] as $type) {
+			if (self::carrier_layout_name($type)) $this->carrier_layout($type);
+		}
+		foreach ($signature->parameter_types as $i => $type) if (!isset($this->function->layouts[$type]) && !in_array($type, ['string', 'vector'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && $signature->output !== 'i64' && $signature->output !== 'string') $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
 		if ($signature->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($signature->output), $site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
 		if ($callee->has_receiver()) return $this->method_call($site, $signature);
@@ -127,6 +134,10 @@ trait Scalar_Calls
 		foreach ($site->arguments as $i => $operand) {
 			$slot = $site->named->slots[$i] ?? $i;
 			$conversion = $site->conversion($i);
+			if (self::carrier_layout_name($signature->parameter_types[$slot] ?? '') && $signature->inputs[$slot] === 'value') {
+				$args[$slot] = $this->carrier_value($signature->parameter_types[$slot], $operand, $conversion);
+				continue;
+			}
 			if ($conversion !== value_conversion::identity) {
 				// Concrete base subobjects start at offset zero. The snapshot keeps the original allocation alive.
 				$source = Lowered_Declarations::owner($operand->type_def());

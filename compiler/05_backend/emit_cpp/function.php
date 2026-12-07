@@ -3,13 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/boxed.php';
 require_once __DIR__ . '/folding.php';
 require_once __DIR__ . '/conditions.php';
 
 /** Render individual function definitions and their operands. */
 trait Scalar_Cpp_Function
 {
-	use Cpp_Conditions;
+	use Cpp_Conditions, Cpp_Boxes;
 
 	private Cpp_Scalar_Uses $uses;
 	private bool $in_task = false;
@@ -32,7 +33,7 @@ trait Scalar_Cpp_Function
 				$text .= "    unsigned char $place->name" . '[' . substr($place->type, 6) . "];\n";
 				continue;
 			}
-			if (!in_array($place->type, ['hash_nested', 'hash_owner', 'hash_record', 'hash_vector', 'hash_string', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
+			if (!in_array($place->type, ['mixed', 'dynamic', 'hash_nested', 'hash_owner', 'hash_record', 'hash_vector', 'hash_string', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
 		}
 		$this->uses = new Cpp_Scalar_Uses($fn);
 		$this->expressions = [];
@@ -152,7 +153,7 @@ trait Scalar_Cpp_Function
 					$text .= "    struct guard_$step->name { cursor_frame& frame; ~guard_$step->name() { cursor_close_{$step->destructor->name}(frame); } } close_$step->name{{$step->name}};\n";
 					continue;
 				}
-				if (in_array($step->destructor, [builtin_drop::string, builtin_drop::vector, builtin_drop::sequence, builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64], true)) continue;
+				if (in_array($step->destructor, [builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::string, builtin_drop::vector, builtin_drop::sequence, builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64], true)) continue;
 				if ($step->destructor instanceof builtin_drop) {
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
@@ -240,6 +241,15 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			$args = array_map($this->value(...), $step->arguments);
+			if ($step->op->is_boxed()) {
+				$text .= $this->box_instruction($step, $args);
+				continue;
+			}
+			if ($step->op === scalar_opcode::carrier_checked) {
+				$this->uses_carriers = true;
+				$text .= "    const int64_t $step->result = $args[0] ? $args[1] : scpp::nullable_int64{}.value();\n";
+				continue;
+			}
 			if ($step->op === scalar_opcode::collection_assign) {
 				$text .= "    $args[0] = $args[1];\n";
 				continue;

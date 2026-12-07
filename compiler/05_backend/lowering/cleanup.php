@@ -66,6 +66,8 @@ final readonly class lowered_destructor
 /** Native lifetime operations for built-in storage. */
 enum builtin_drop: string
 {
+	case mixed = 'mixed';
+	case dynamic = 'dynamic';
 	case string = 'string';
 	case vector = 'vector';
 	case sequence = 'sequence';

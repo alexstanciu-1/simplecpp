@@ -63,7 +63,7 @@ Track the new IR and its two emitters. A checked slice has an inspectable dump a
 | 6 | First suspension checks | [Scalar generator with an owned capture and observable local](../../compiler/tests/fixtures/lowered_ir/suspension/generator.phs) verified on all three paths. [Frame states and ordered cleanup](../../compiler/tests/fixtures/lowered_ir/suspension/generator.ir). [Awaited receiver replacement](../../compiler/tests/fixtures/lowered_ir/suspension/await.phs) and [cleanup IR](../../compiler/tests/fixtures/lowered_ir/suspension/await.ir) verified on all three paths for actual suspension, ready success, child failure and empty receiver. | First suspension checks complete. Extend to live traversal cursors in Category 8 and full suspension in Category 11. |
 | 7 | Methods, polymorphism and callables | Verified on three paths. [Cross-file inline and heap struct construction, direct void and integer methods, a static method, named/default inputs, independent copies, throwing construction, three-level struct inheritance, hidden private fields, explicit and inherited base constructors, heap class inheritance, fixed parent method calls and by-value shared base arguments (including a required-view failure before a later argument)](../../compiler/tests/fixtures/lowered_ir/methods/). [Virtual dispatch](../../compiler/tests/fixtures/lowered_ir/dispatch/) agrees across three paths for a concrete class, inherited override, static defaults, fixed parent call and a later argument replacing the selected owner. An empty receiver fails before the replacement runs. The same fixture verifies abstract and re-abstract methods, one trait bound to two lexical parents, cross-unit class membership and checked downcasts, including empty and wrong-type failures. Interface calls select two implementations across files, keep the selected owner during argument replacement, and retain interface defaults. Intersection parameters project to both class and interface contracts. A closed two-class union passes and returns one owner and narrows each arm. [Function values](../../compiler/tests/fixtures/lowered_ir/callables/) cover cross-file named callbacks, forwarding, aliased mutable inputs, a capture-free arrow and local scalar captures by value and by reference. Owned closures retain integer and strong-owner captures across return, copy, replacement and unwinding. | Extend operand and capture types with their respective families. See the [Category 7 measurements and coverage](#category-7-on-dev002). |
 | 8 | Concrete collections and traversal | Scalar and record vectors, fixed byte arrays, owner-key and aggregate-value hashes, staged hash literals, destructible record values, writable scalar and record traversal, and suspended vector cursors verified on three paths. [Cross-file fixture](../../compiler/tests/fixtures/lowered_ir/vector_prices/) covers a readonly traversal, ordered mutation, independent copies, append, empty inputs and checked indexing. | Six checkpoint slices verified. [Destructor tests and dev002 matrix](#category-8-traversal-suspension-and-keyed-initialization). Extend record field types as their storage and lifetime operations are lowered. Mixed/dynamic packed adapters belong to Category 9. |
-| 9 | Conditional values and boxed storage | Open | Nullable and false-sentinel results, presence/unwrap/coalesce, mixed and dynamic values, boxing, conversion and dynamic access. Distinguish absence, false and zero across calls. |
+| 9 | Conditional values and boxed storage | [Four checkpoints verified](#category-9-conditional-values-and-boxed-storage). Cross-unit nullable i64 and false-sentinel bool, checked extraction, boxed scalar construction, packed and keyed access, copy independence, aliasing and rebinding. | Extend carrier payloads to owning strings and other types, boxed call/return contracts, and additional boxed conversions and nested mutation. Error-bearing results and `take` belong to Category 10. |
 | 10 | Errors and exception handling | Open | Error values and take, throw, typed catch, lexical rethrow, finally and nested pending exits. Verify saved return values and destructor order when a finalizer throws. |
 | 11 | Full suspension and runtime integration | Open | Suspending handlers/finalizers, keyed yield, receiver and reference lifetimes across await, blocking entry bridge. Then cover published runtime bindings, module calls, generated selectors and native parallel operations. Track coverage by operation family. |
 
@@ -332,3 +332,37 @@ Before the traversal-contract change, all **13 fixtures passed across three path
 
 
 On the revised lifetime contract all 15 fixtures passed on all three backends on dev002 under LeakSanitizer (45 fixture/backend combinations). The separate optimized million-integer traversal returned 499999500000 on every path. Medians over 15 interleaved runs were 2.523 ms current C++, 1.808 ms IR → C++ and 2.881 ms IR → LLVM. Focused WSL runs verified vector and hash traces and the native throwing-copy probe, including preserved output/key/position on failure and transfer of an active output. An additional GCC 13 probe stopped in the existing runtime storage headers on unsupported destructor-trait intrinsics; the executable matrix used Clang 18.
+
+## Category 9 conditional values and boxed storage
+
+The [two-unit fixture](../../compiler/tests/fixtures/lowered_ir/conditional_values/) uses the current C++ backend as its executable reference. The [test driver](../../compiler/tests/lowered_ir_conditional.py) checks status, stdout bytes and stderr bytes independently. It verifies both LLVM modules before native compilation. Run it with `python3 compiler/tests/lowered_ir_conditional.py`. Add `--check-leaks` for lifetime checks and `--benchmark` for the two paired workloads.
+
+| Checkpoint | Observable result on current C++, IR → C++ and IR → LLVM |
+| --- | --- |
+| Nullable calls, replacement and coalescing | A present zero skips the fallback, absence calls it once, and seven leaves its counter untouched. A provider resets the caller’s nullable slot through a reference. A plain zero wraps when passed by value. |
+| False sentinel and successful false | Both skip a truthy branch. Only the successful false passes the presence test. Extracting the sentinel raises `carrier_no_value`. |
+| Scalar boxes and checked conversion | Check integers, boolean true, a floating literal, null and a string containing a NUL. The string round trip preserves all three bytes. Invalid integer conversions raise `boxed_scalar_kind`. |
+| Container identity and access | A mixed copy isolates a keyed write. A dynamic copy shares the write, then rebinding the copy leaves the old container accessible. Two packed appends preserve order. Check count, present and absent indices, checked conversion of a missing key, and cleanup during an exception. |
+
+WSL ran the three paths concurrently. On dev002 the complete Category 9 matrix passed all five process scenarios on each backend with LeakSanitizer. All 15 earlier Category 8 fixtures also passed on each backend.
+
+**dev002, Clang 18, -O2.** Medians of 15 measured rounds after one warm-up, with backend order shuffled per round. Each workload takes a run-time count and returns a checked sum through a separately compiled provider. The timer surrounds only that call. The benchmark executables run without sanitizers.
+
+| Per 100,000 iterations | Current C++ | IR → C++ | IR → LLVM |
+| --- | ---: | ---: | ---: |
+| Nullable integer return, by-value argument and lazy fallback | 2.509 ms | 0.027 ms | 0.027 ms |
+| Update and read a boxed text key, then consume a nullable integer | 20.589 ms | 20.071 ms | 21.060 ms |
+
+In the optimized nullable-only provider on WSL, current C++ still calls the runtime carrier constructor, presence test, getter and destructor. Both new paths pass an inline presence and payload pair. Their optimized loop contains zero calls. The boxed workload still uses the existing runtime on every iteration.
+
+| Prepared program to output, dev002 | Current C++ | IR → C++ | IR → LLVM |
+| --- | ---: | ---: | ---: |
+| Contract publication | — | 0.040 ms | 0.040 ms |
+| Body lowering | — | 0.688 ms | 0.694 ms |
+| Emission | 1.122 ms | 0.421 ms | 0.601 ms |
+| Total | 1.122 ms | 1.151 ms | 1.331 ms |
+| Peak PHP process memory | 13.91 MiB | 14.99 MiB | 15.11 MiB |
+
+Each PHP phase is the median of 11 interleaved sequential observations after warm-up. Total is measured directly. These are small two-unit timings. The private lowered scalar carrier ABI is shared by the two new emitters. Boxed operations use the existing runtime's mixed and dynamic contracts; the native LLVM bridge checks the size and alignment of its stack slots at compile time.
+
+For replacement readiness, category counts measure the breadth of exercised examples. They do not measure the percentage of accepted programs. Comparing the complete current-C++ corpus against IR → C++ remains a separate parity check.
