@@ -16,35 +16,33 @@ walk(i64 p0, ref.i64 p1)
   store.i64 s1, 0
   for.i64 advance0 (s2 = 0; < s0; +1) {
     scope.enter
+    or_else {
     scope.enter
-    if_chain {
-      scope.enter
-      v0 = load.i64 s2
-      branch.eq v0, 1 -> then3, rhs4
-      scope.leave
-    rhs4:
-      scope.enter
-      v1 = load.i64 s2
-      branch.eq v1, 3 -> rhs5, else2
-      scope.leave
-    rhs5:
-      scope.enter
-      v2 = call.i64 step(&p1)
-      branch.sgt v2, 0 -> then3, else2
-      scope.leave
-    then3:
-      scope.enter
-      continue advance0 leave 3 regions (0 pack regions)
-      scope.leave
-      jump join1
-    else2:
-    join1:
-    }
+    v0 = load.i64 s2
+    branch.eq v0, 1 -> then1, rhs3
     scope.leave
+    } rhs {
+    and_then {
+    scope.enter
+    v1 = load.i64 s2
+    branch.eq v1, 3 -> rhs4, join2
+    scope.leave
+    } rhs {
+    scope.enter
+    v2 = call.i64 step(&p1)
+    branch.sgt v2, 0 -> then1, join2
+    scope.leave
+    }
+    }
+    if.true {
+      scope.enter
+      continue advance0 leave 2 regions (0 pack regions)
+      scope.leave
+    }
     v3 = load.i64 s2
     if.sgt v3, 5 {
       scope.enter
-      jump done8
+      jump done7
       scope.leave
     }
     scope.enter
@@ -58,21 +56,21 @@ walk(i64 p0, ref.i64 p1)
     scope.leave
     scope.leave
   }
-done8:
+done7:
   store.i64 s4, 0
   scope.enter
   do_while {
-    jump body11
-  test10:
+    jump body10
+  test9:
     test {
       scope.enter
       scope.enter
       v9 = load.i64 s4
-      branch.slt v9, 2 -> body11, done9
+      branch.slt v9, 2 -> body10, done8
       scope.leave
       scope.leave
     }
-  body11:
+  body10:
     body {
       scope.enter
       v10 = load.i64 s4
@@ -81,7 +79,7 @@ done8:
       v12 = load.i64 s4
       if.eq v12, 1 {
         scope.enter
-        jump test10
+        jump test9
         scope.leave
       }
       v13 = load.i64 s1
@@ -89,29 +87,29 @@ done8:
       store.i64 s1, v14
       scope.leave
     }
-    jump test10
-  done9:
+    jump test9
+  done8:
   }
   scope.leave
   scope.enter
   while {
-  test15:
+  test14:
     test {
       scope.enter
       scope.enter
       v15 = load.i64 s0
-      branch.sgt v15, 7 -> body16, done14
+      branch.sgt v15, 7 -> body15, done13
       scope.leave
       scope.leave
     }
-  body16:
+  body15:
     body {
       scope.enter
       return.i64 77
       scope.leave
     }
-    jump test15
-  done14:
+    jump test14
+  done13:
   }
   scope.leave
   v16 = load.i64 s1

@@ -11,11 +11,12 @@ require_once __DIR__ . '/calls.php';
 require_once __DIR__ . '/control.php';
 require_once __DIR__ . '/structured.php';
 require_once __DIR__ . '/cleanup.php';
+require_once __DIR__ . '/strings.php';
 
 /** Lower a prepared function with its lexical bindings and control destinations. */
 final class Scalar_Function_Lowering
 {
-	use Scalar_Expressions;
+	use Scalar_Expressions, Lowered_String_Output;
 	use Scalar_Calls;
 	use Structured_Lowering;
 	use Lowered_Control;
@@ -85,10 +86,7 @@ final class Scalar_Function_Lowering
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
 			if ($this->control_statement($statement)) continue;
 			if ($statement instanceof ast_echo_statement) {
-				foreach ($statement->values as $v) {
-					if (!$v instanceof ast_string_expression) Scalar_Lowering::unsupported($v);
-					$this->function->instructions[] = new lowered_output($v->bytes());
-				}
+				$this->output($statement);
 				continue;
 			}
 			if ($statement instanceof ast_throw_statement) {

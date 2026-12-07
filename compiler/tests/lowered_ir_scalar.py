@@ -126,6 +126,9 @@ with tempfile.TemporaryDirectory(prefix='scpp-lowered-ir-') as tmp:
             for name in ('main.ir', 'provider.ir'):
                 assert (dump / name).read_bytes() == (original / name).read_bytes(), name
             compare_project(work, original, (12, 9, 19, 16, 21, 27, 27, 87))
+            provider = (work / 'cpp/provider.cpp').read_text()
+            assert 'p0 = (p0 + INT64_C(1));\n    return p0;' in provider
+            assert 'if (s2 == INT64_C(1) || (s2 == INT64_C(3) && fn_step(p1) > INT64_C(0)))' in provider
             raise SystemExit(0)
         project = work / 'flow-128'
         project.mkdir()

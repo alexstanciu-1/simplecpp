@@ -23,11 +23,16 @@ fail_inside()
   throw Exception "callee failure" ; unwind to caller [guard0:r_Callee]
   scope.leave ; drop [guard0:r_Callee]
   return.void
+symbol func:fail_predicate
+fail_predicate()
+  call.void fail_inside()
+  return.i64 0
 symbol func:exercise
 exercise(i64 p0)
   s0 = slot.i64
   s1 = slot.i64
   s2 = slot.i64
+  s3 = slot.i64
   store.i64 s0, p0
   for.i64 advance0 (s1 = 0; < 2; +1) {
     scope.enter
@@ -56,17 +61,51 @@ exercise(i64 p0)
         scope.leave
       }
       v3 = load.i64 s0
-      if.eq v3, 4 {
+      if.eq v3, 6 {
+        scope.enter
+        echo.repeat.bytes 410042, 64 ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        return.i64 75 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      v4 = load.i64 s0
+      if.eq v4, 7 {
+        scope.enter
+        v5 = load.i64 s0
+        v6 = sub.i64(6, v5)
+        store.i64 s3, v6
+        v7 = load.i64 s3
+        echo.repeat.bytes 410042, v7 ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        return.i64 76 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      and_then {
+      scope.enter
+      v8 = load.i64 s0
+      branch.eq v8, 8 -> rhs14, join13
+      scope.leave
+      } rhs {
+      scope.enter
+      v9 = call.i64 fail_predicate() ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+      branch.sgt v9, 0 -> then12, join13
+      scope.leave
+      }
+      if.true {
+        scope.enter
+        return.i64 80 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      v10 = load.i64 s0
+      if.eq v10, 4 {
         scope.enter
         return.i64 73 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
         scope.leave
       }
-      v4 = load.i64 s2
-      if.eq v4, 1 {
+      v11 = load.i64 s2
+      if.eq v11, 1 {
         scope.enter
-        v5 = load.i64 s1
-        v6 = load.i64 s0
-        if.eq v5, v6 {
+        v12 = load.i64 s1
+        v13 = load.i64 s0
+        if.eq v12, v13 {
           scope.enter
           throw Exception "inner failure" ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
           scope.leave

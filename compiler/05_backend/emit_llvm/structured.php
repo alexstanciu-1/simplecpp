@@ -14,8 +14,14 @@ final class Llvm_Structured
 				yield from self::instructions($step->steps);
 				continue;
 			}
+			if ($step instanceof structured_logical) {
+				yield from self::instructions($step->left);
+				yield $step->rhs;
+				yield from self::instructions($step->right);
+				continue;
+			}
 			if ($step instanceof structured_if) {
-				yield $step->test;
+				yield from self::instructions([$step->test]);
 				yield $step->test->yes;
 				yield from self::instructions($step->body);
 				yield $step->test->no;

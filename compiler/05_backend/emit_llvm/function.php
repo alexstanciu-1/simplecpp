@@ -27,6 +27,13 @@ trait Scalar_Llvm_Function
 			}
 			if (!$flow->open) continue;
 			if ($step instanceof lowered_cleanup_local) continue;
+			if ($step instanceof lowered_repeat_output) {
+				$this->uses_repeat = true;
+				$call = 'void @scpp_output_repeat(ptr ' . $this->literal($step->bytes) . ', i64 ' . strlen($step->bytes)
+					. ', i64 ' . self::operand($step->count) . ')';
+				$text .= $flow->call($call, '', $actions);
+				continue;
+			}
 			if ($step instanceof lowered_output) {
 				$this->uses_output = true;
 				$text .= $flow->call('void @scpp_output_bytes(ptr ' . $this->literal($step->bytes) . ', i64 ' . strlen($step->bytes) . ')', '', $actions);

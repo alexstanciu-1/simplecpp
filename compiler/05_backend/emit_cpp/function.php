@@ -3,16 +3,34 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/folding.php';
+require_once __DIR__ . '/conditions.php';
+
 /** Render individual function definitions and their operands. */
 trait Scalar_Cpp_Function
 {
+	use Cpp_Conditions;
+
+	private Cpp_Scalar_Uses $uses;
+	/** @var array<string,string> Single-use scalar expressions keyed by their local IR value. */
+	private array $expressions = [];
+
+	private function value(int|string|scalar_place $v): string
+	{
+		return is_string($v) ? ($this->expressions[$v] ?? $v) : self::operand($v);
+	}
+
 	/** Emit the prepared operations and terminator for one function. */
 	private function definition(scalar_function $fn): string
 	{
 		$signature = self::signature($fn->signature);
 		$text = "$signature {\n";
 		foreach ($fn->places as $place) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
-		return $text . $this->steps($fn->instructions) . self::exit_code($fn->return_kind, $fn->return_value ?? 0) . "}\n";
+		$this->uses = new Cpp_Scalar_Uses($fn);
+		$this->expressions = [];
+		$steps = $fn->instructions;
+		$steps[] = new lowered_exit($fn->return_kind, $fn->return_value ?? 0);
+		return $text . $this->steps($steps) . "}\n";
 	}
 
 	/** @param object[] $steps Render structured loops and ordinary scalar operations in order. */
@@ -25,6 +43,12 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_cleanup_edge) $step = $step->step;
 			if ($step instanceof lowered_cleanup_local) {
 				$text .= "    {$step->destructor->record} $step->name{};\n";
+				continue;
+			}
+			if ($step instanceof lowered_repeat_output) {
+				$this->uses_repeat = $this->uses_output = true;
+				$text .= '    scpp::echo_string(scpp::str::repeat(scpp::string{' . self::literal($step->bytes) . ', ' . strlen($step->bytes)
+					. '}, ' . self::operand($step->count) . "));\n";
 				continue;
 			}
 			if ($step instanceof lowered_output) {
@@ -44,7 +68,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof structured_if) {
 				$b = $step->test;
-				$text .= '    if (' . self::comparison($b) . ") {\n";
+				$text .= '    if (' . ($b instanceof structured_logical ? $this->logical($b) : $this->comparison($b)) . ") {\n";
 				$text .= preg_replace('/^(.+)/m', '    $1', $this->steps($step->body, true)) . "    }\n";
 				continue;
 			}
@@ -75,12 +99,12 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_branch) {
-				$text .= '    if (' . self::comparison($step)
+				$text .= '    if (' . $this->comparison($step)
 					. ") goto {$step->yes->name}; else goto {$step->no->name};\n";
 				continue;
 			}
 			if ($step instanceof lowered_exit) {
-				$text .= self::exit_code($step->kind, $step->value);
+				$text .= $this->exit_code($step->kind, $step->value);
 				continue;
 			}
 			if ($step instanceof lowered_projection) {
@@ -88,14 +112,18 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof scalar_store) {
-				$text .= "    {$step->place->name} = " . self::operand($step->value) . ";\n";
+				$text .= "    {$step->place->name} = " . $this->value($step->value) . ";\n";
 				continue;
 			}
 			if ($step instanceof scalar_load) {
+				if ($step->place->type === 'i64' && $this->uses->fold($step->result, $steps[$position + 1] ?? null)) {
+					$this->expressions[$step->result] = $step->place->name;
+					continue;
+				}
 				$text .= '    const ' . ($step->place->type === 'i64' ? 'int64_t' : $step->place->type) . " $step->result = {$step->place->name};\n";
 				continue;
 			}
-			$args = array_map(self::operand(...), $step->arguments);
+			$args = array_map($this->value(...), $step->arguments);
 			if (in_array($step->op, [scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
 				$this->uses_pack = true;
 				$text .= self::pack_instruction($step, $args);
@@ -108,6 +136,11 @@ trait Scalar_Cpp_Function
 				scalar_opcode::call => 'fn_' . $step->callee->name . '(' . implode(', ', $args) . ')',
 				scalar_opcode::argument_count => 'scpp::cli::argument_count()',
 			};
+			if (in_array($step->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
+				&& $this->uses->fold($step->result, $steps[$position + 1] ?? null)) {
+				$this->expressions[$step->result] = "($rhs)";
+				continue;
+			}
 			if ($step->op === scalar_opcode::argument_count) $this->uses_arguments = true;
 			$result = $step->callee?->output ?? 'i64';
 			$type = $result === 'i64' ? 'int64_t' : $result;
@@ -117,18 +150,20 @@ trait Scalar_Cpp_Function
 		return $text;
 	}
 
-	/** STATIC METHODS */
-	private static function comparison(lowered_branch $step): string
+	/** @param array<string,string> $local Expressions scoped to this comparison. */
+	private function comparison(lowered_branch $step, array $local = []): string
 	{
 		$op = ['eq' => '==', 'ne' => '!=', 'slt' => '<', 'sle' => '<=', 'sgt' => '>', 'sge' => '>='][$step->predicate];
-		return self::operand($step->left) . " $op " . self::operand($step->right);
+		$left = is_string($step->left) && isset($local[$step->left]) ? $local[$step->left] : $this->value($step->left);
+		$right = is_string($step->right) && isset($local[$step->right]) ? $local[$step->right] : $this->value($step->right);
+		return "$left $op $right";
 	}
 
-	private static function exit_code(scalar_return $kind, int|string|scalar_place $value): string
+	private function exit_code(scalar_return $kind, int|string|scalar_place $value): string
 	{
 		if ($kind === scalar_return::unreachable) return "    __builtin_unreachable();\n";
 		if ($kind === scalar_return::absent) return "    return;\n";
-		$result = self::operand($value);
+		$result = $this->value($value);
 		if ($kind === scalar_return::checked) $result = "scpp::entry_exit_checked($result)";
 		return "    return $result;\n";
 	}

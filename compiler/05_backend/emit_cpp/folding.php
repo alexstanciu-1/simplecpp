@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Count references to scalar results across the entire function, including uses in nested bodies. */
+final class Cpp_Scalar_Uses
+{
+	/** @var array<string,int> */
+	private array $counts = [];
+
+	public function __construct(scalar_function $fn)
+	{
+		$this->count($fn->return_value ?? 0);
+		$this->body($fn->instructions);
+	}
+
+	private function count(int|string|scalar_place $value): void
+	{
+		if (is_string($value)) $this->counts[$value] = ($this->counts[$value] ?? 0) + 1;
+	}
+
+	/** @param object[] $steps */
+	private function body(array $steps): void
+	{
+		foreach ($steps as $step) {
+			if ($step instanceof lowered_cleanup_edge) $step = $step->step;
+			if ($step instanceof structured_region) $this->body($step->steps);
+			elseif ($step instanceof structured_for) $this->body($step->body);
+			elseif ($step instanceof structured_logical) {
+				$this->body($step->left);
+				$this->body($step->right);
+			} elseif ($step instanceof structured_if) {
+				$this->body([$step->test]);
+				$this->body($step->body);
+			} elseif ($step instanceof lowered_repeat_output) $this->count($step->count);
+			elseif ($step instanceof lowered_exit || $step instanceof scalar_store) $this->count($step->value);
+			elseif ($step instanceof lowered_branch) {
+				$this->count($step->left);
+				$this->count($step->right);
+			} elseif ($step instanceof scalar_instruction) {
+				foreach ($step->arguments as $v) $this->count($v);
+			}
+		}
+	}
+
+	/** Only fuse a pure producer into its immediate consumer. No intervening writes, calls or boundaries. */
+	public function fold(string $result, ?object $next): bool
+	{
+		if (($this->counts[$result] ?? 0) !== 1) return false;
+		if ($next instanceof structured_if) $next = $next->test;
+		if ($next instanceof scalar_store || $next instanceof lowered_exit) return $next->value === $result;
+		if ($next instanceof lowered_branch) return $next->left === $result || $next->right === $result;
+		return $next instanceof scalar_instruction && !$next->op->may_throw() && in_array($result, $next->arguments, true)
+			&& in_array($next->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true);
+	}
+}

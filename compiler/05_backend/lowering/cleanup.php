@@ -48,16 +48,8 @@ final readonly class lowered_cleanup_local
 	}
 }
 
-/** Output one prepared byte string with its explicit length. */
-final readonly class lowered_output
-{
-	public function __construct(public string $bytes)
-	{
-	}
-}
-
 /** Throw a new root exception with its prepared literal message and authored construction origin. */
-final readonly class lowered_throw
+final readonly class lowered_throw implements lowered_operation
 {
 	public string $message;
 	public string $file;
@@ -72,6 +64,11 @@ final readonly class lowered_throw
 		$this->message = $e->arguments[0]->bytes();
 		$this->file = $e->source()->logical_path ?? $e->source()->path;
 		$this->line = $e->source()->location($e->byte_start())['line'];
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
 	}
 }
 
@@ -113,7 +110,12 @@ final class Cleanup_Planner
 			$actions = $otherwise = [];
 			if ($step instanceof structured_for) $step->body = $this->body($step->body);
 			elseif ($step instanceof structured_region) $steps[$i] = new structured_region($step->role, $this->body($step->steps));
-			elseif ($step instanceof structured_if) $steps[$i] = new structured_if($step->test, $this->body($step->body));
+			elseif ($step instanceof structured_logical) $steps[$i] = new structured_logical($step->and, $this->body($step->left),
+				$this->body($step->right), $step->rhs, $step->yes, $step->no);
+			elseif ($step instanceof structured_if) {
+				$test = $step->test instanceof structured_logical ? $this->body([$step->test])[0] : $step->test;
+				$steps[$i] = new structured_if($test, $this->body($step->body));
+			}
 			elseif ($step instanceof lowered_region) $this->regions[] = [];
 			elseif ($step instanceof lowered_cleanup_local) $this->regions[array_key_last($this->regions)][] = $step;
 			elseif ($step === lowered_scope::leave) $actions = array_reverse(array_pop($this->regions));
@@ -122,9 +124,10 @@ final class Cleanup_Planner
 			elseif ($step instanceof lowered_branch) {
 				$actions = $this->leaving($step->yes->depth);
 				$otherwise = $this->leaving($step->no->depth);
-			} elseif ($step instanceof lowered_exit || $step instanceof lowered_throw || $step instanceof lowered_output || ($step instanceof scalar_instruction
-				&& in_array($step->op, [scalar_opcode::call, scalar_opcode::argument_count, scalar_opcode::pack_at, scalar_opcode::pack_set], true))) {
+			} elseif ($step instanceof lowered_exit || ($step instanceof lowered_operation && $step->may_throw())) {
 				$actions = $this->leaving(0);
+			} elseif (!$step instanceof lowered_operation && !$step instanceof lowered_label) {
+				throw new \LogicException('Unclassified cleanup effect: ' . $step::class);
 			}
 			if ($actions || $otherwise) $steps[$i] = new lowered_cleanup_edge($step, $actions, $otherwise);
 		}

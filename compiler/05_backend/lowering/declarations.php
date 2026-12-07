@@ -30,10 +30,15 @@ final readonly class lowered_global
 }
 
 /** Compute the address of a concrete field without reading its contents. */
-final readonly class lowered_projection
+final readonly class lowered_projection implements lowered_operation
 {
 	public function __construct(public scalar_place $base, public lowered_layout $layout, public int $index, public string $field, public scalar_place $result)
 	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
 	}
 }
 

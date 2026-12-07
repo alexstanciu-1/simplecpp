@@ -34,6 +34,7 @@ trait Llvm_Cleanup_Unit
 {
 	private string $literal_definitions = '';
 	private int $next_literal /** uint32 */ = 0;
+	private bool $uses_repeat = false;
 	private bool $uses_output = false;
 	private bool $uses_echo = false;
 	private bool $uses_throw = false;
@@ -63,6 +64,7 @@ trait Llvm_Cleanup_Unit
 	private function cleanup_declarations(): string
 	{
 		return $this->literal_definitions . ($this->uses_echo ? "declare void @scpp_cleanup_echo(ptr, i64) nounwind\n" : '')
+			. ($this->uses_repeat ? "declare void @scpp_output_repeat(ptr, i64, i64)\n" : '')
 			. ($this->uses_output ? "declare void @scpp_output_bytes(ptr, i64)\n" : '')
 			. ($this->uses_throw ? "declare void @scpp_cleanup_throw(ptr, i64, i64, ptr) noreturn\n" : '')
 			. ($this->uses_personality ? "declare i32 @__gxx_personality_v0(...)\n" : '');

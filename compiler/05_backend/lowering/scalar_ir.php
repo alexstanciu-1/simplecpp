@@ -18,17 +18,27 @@ enum scalar_opcode: string
 	case multiply = 'mul.i64';
 	case call = 'call.i64';
 	case argument_count = 'argument_count.i64';
+
+	public function may_throw(): bool
+	{
+		return match ($this) {
+			self::call, self::argument_count, self::pack, self::pack_copy, self::pack_at, self::pack_set => true,
+			self::pack_size, self::add, self::subtract, self::multiply => false,
+		};
+	}
 }
 
 /** Register names denote earlier i64 definitions. PHP integers denote immediate i64 values. */
-final readonly class scalar_instruction
+final readonly class scalar_instruction implements lowered_operation
 {
+	/** PROPERTIES */
 	public scalar_opcode $op;
 	public string $result;
 	/** @var list<int|string|scalar_place> */
 	public array $arguments;
 	public ?scalar_signature $callee;
 
+	/** CONSTRUCTOR */
 	/** @param list<int|string|scalar_place> $arguments */
 	public function __construct(scalar_opcode $op, string $result, array $arguments, ?scalar_signature $callee)
 	{
@@ -36,6 +46,12 @@ final readonly class scalar_instruction
 		$this->result = $result;
 		$this->arguments = $arguments;
 		$this->callee = $callee;
+	}
+
+	/** METHODS */
+	public function may_throw(): bool
+	{
+		return $this->op->may_throw();
 	}
 }
 
@@ -51,7 +67,7 @@ final readonly class scalar_place
 }
 
 /** Snapshot a place at this point in the instruction stream. */
-final readonly class scalar_load
+final readonly class scalar_load implements lowered_operation
 {
 	public string $result;
 	public scalar_place $place;
@@ -61,10 +77,15 @@ final readonly class scalar_load
 		$this->result = $result;
 		$this->place = $place;
 	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
 }
 
 /** Publish a previously evaluated value to the selected place. */
-final readonly class scalar_store
+final readonly class scalar_store implements lowered_operation
 {
 	public scalar_place $place;
 	public int|string $value;
@@ -73,6 +94,11 @@ final readonly class scalar_store
 	{
 		$this->place = $place;
 		$this->value = $value;
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
 	}
 }
 
@@ -227,13 +253,17 @@ final class scalar_function
 		foreach ($steps as $step) {
 			if ($step instanceof lowered_cleanup_edge) {
 				$op = $step->step;
-				$kind = $op instanceof lowered_throw || $op instanceof scalar_instruction || $op instanceof lowered_output ? 'unwind to caller' : 'drop';
+				$kind = $op instanceof lowered_operation && $op->may_throw() ? ($op instanceof lowered_exit ? 'drop or unwind to caller' : 'unwind to caller') : 'drop';
 				$text .= rtrim($this->dump_steps([$op])) . " ; $kind " . lowered_cleanup_edge::names($step->actions)
 					. ($op instanceof lowered_branch ? ' else ' . lowered_cleanup_edge::names($step->otherwise) : '') . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {
 				$text .= "  live $step->name drop {$step->destructor->record} at scope exit\n";
+				continue;
+			}
+			if ($step instanceof lowered_repeat_output) {
+				$text .= '  echo.repeat.bytes ' . bin2hex($step->bytes) . ", $step->count\n";
 				continue;
 			}
 			if ($step instanceof lowered_output) {
@@ -255,9 +285,14 @@ final class scalar_function
 				$text .= preg_replace('/^(.+)/m', '  $1', $this->dump_steps($step->body)) . "  }\n";
 				continue;
 			}
+			if ($step instanceof structured_logical) {
+				$text .= '  ' . ($step->and ? 'and_then' : 'or_else') . " {\n" . $this->dump_steps($step->left)
+					. "  } rhs {\n" . $this->dump_steps($step->right) . "  }\n";
+				continue;
+			}
 			if ($step instanceof structured_if) {
 				$b = $step->test;
-				$text .= "  if.$b->predicate $b->left, $b->right {\n";
+				$text .= $b instanceof structured_logical ? $this->dump_steps([$b]) . "  if.true {\n" : "  if.$b->predicate $b->left, $b->right {\n";
 				$text .= preg_replace('/^(.+)/m', '  $1', $this->dump_steps($step->body)) . "  }\n";
 				continue;
 			}

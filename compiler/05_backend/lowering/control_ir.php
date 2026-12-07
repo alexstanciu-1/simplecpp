@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/effects.php';
+
 /** Destinations remember their lexical depth so an escaping edge can end intervening lifetimes. */
 final readonly class lowered_label
 {
@@ -41,9 +43,14 @@ enum lowered_scope
 }
 
 /** A function return from inside a control-flow region. */
-final readonly class lowered_exit
+final readonly class lowered_exit implements lowered_operation
 {
 	public function __construct(public scalar_return $kind, public int|string|scalar_place $value)
 	{
+	}
+
+	public function may_throw(): bool
+	{
+		return $this->kind === scalar_return::checked;
 	}
 }

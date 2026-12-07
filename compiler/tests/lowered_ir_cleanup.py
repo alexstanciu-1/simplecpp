@@ -37,6 +37,8 @@ def check(mode, work):
         (17, b'LILIOLILIO', b''), (1, b'LILIO', b'inner failure\n'),
         (1, b'LILIOLILIO', b'inner failure\n'), (1, b'IO', b'before last\n'),
         (1, b'CLIO', b'callee failure\n'), (73, b'LIO', b''), (74, b'A\0BLIO', b''),
+        (75, b'A\0B' * 64 + b'LIO', b''), (1, b'LIO', b'negative_string_repeat\n'),
+        (1, b'CLIO', b'callee failure\n'),
     ]):
         run = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
         assert (run.returncode, run.stdout, run.stderr) == expected, (mode, count, run)

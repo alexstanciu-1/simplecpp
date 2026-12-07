@@ -14,8 +14,7 @@ int entry() {
     const int64_t v1 = v0 - INT64_C(1);
     const int64_t v2 = fn_total(v1);
     const int64_t v3 = fn_nested(v1);
-    const int64_t v4 = v2 + v3;
-    return scpp::entry_exit_checked(v4);
+    return scpp::entry_exit_checked((v2 + v3));
 }
 int64_t fn_total(int64_t p0) {
     int64_t s0;
@@ -26,12 +25,9 @@ int64_t fn_total(int64_t p0) {
     s1 = v0;
     for (s2 = INT64_C(0); s2 < s0; ++s2) {
         const int64_t v1 = s1;
-        const int64_t v2 = s2;
-        const int64_t v3 = v1 + v2;
-        s1 = v3;
+        s1 = (v1 + s2);
     }
-    const int64_t v4 = s1;
-    return v4;
+    return s1;
 }
 int64_t fn_nested(int64_t p0) {
     r_Counter s0;
@@ -58,24 +54,19 @@ int64_t fn_nested(int64_t p0) {
                 const int64_t v8 = v2.at(INT64_C(1));
                 const int64_t v9 = v7 + v8;
                 const int64_t v10 = v4.at(INT64_C(1));
-                const int64_t v11 = v9 + v10;
-                v5 = v11;
-                const int64_t v12 = s3;
-                if (v12 == INT64_C(1)) {
+                v5 = (v9 + v10);
+                if (s3 == INT64_C(1)) {
                     goto advance0;
                 }
             }
             auto& v13 = s0.f_visits;
             auto& v14 = s0.f_visits;
-            const int64_t v15 = v14;
-            const int64_t v16 = v15 + INT64_C(100);
-            v13 = v16;
+            v13 = (v14 + INT64_C(100));
         }
     advance0: ;
     }
     auto& v17 = s0.f_visits;
-    const int64_t v18 = v17;
-    return v18;
+    return v17;
 }
 }
 int main(int argc, char** argv) { return scpp::run_entry_with_exceptions(entry, argc, argv); }

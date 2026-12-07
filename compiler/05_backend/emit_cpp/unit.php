@@ -24,6 +24,7 @@ final class Scalar_Cpp
 	/** @var array<string,lowered_global> */
 	private array $storage = [];
 	private string $cleanup_types = '';
+	private bool $uses_repeat = false;
 	private bool $uses_output = false;
 	private bool $throws = false;
 	private bool $uses_pack = false;
@@ -82,7 +83,7 @@ final class Scalar_Cpp
 		$scope = $this->cross_unit ? 'scpp_scalar' : '';
 		$entry = $this->cross_unit ? 'scpp_scalar::entry' : 'entry';
 		return "#include <scpp/entry.hpp>\n" . ($this->uses_pack ? "#include <scpp/vectors.hpp>\n" : '') . ($this->uses_arguments ? "#include <scpp/cli/argument_count.hpp>\n" : '')
-			. ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
+			. ($this->uses_repeat ? "#include <scpp/string.hpp>\n" : '') . ($this->throws ? "#include <scpp/exception.hpp>\n" : '') . ($this->uses_output || $this->cleanup_types !== '' ? "#include <scpp/output.hpp>\n" : '')
 			. "SCPP_REQUIRE_ENTRY_TARGET(31);\nnamespace $scope {\n" . $this->cleanup_types . $this->declarations() . implode('', $this->declarations) . $this->definitions
 			. "}\n" . ($this->has_entry ? "int main(int argc, char** argv) { return scpp::run_entry_with_exceptions($entry, argc, argv); }\n" : '');
 	}

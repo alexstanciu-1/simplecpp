@@ -47,11 +47,21 @@ final class structured_for
 	}
 }
 
+/** Evaluate the right region only on the edge selected by the left predicate. */
+final readonly class structured_logical
+{
+	/** @param object[] $left @param object[] $right */
+	public function __construct(public bool $and, public array $left, public array $right,
+		public lowered_label $rhs, public lowered_label $yes, public lowered_label $no)
+	{
+	}
+}
+
 /** Conditional execution of an owned body after the two operands have been evaluated. */
 final readonly class structured_if
 {
 	/** @param object[] $body */
-	public function __construct(public lowered_branch $test, public array $body)
+	public function __construct(public lowered_branch|structured_logical $test, public array $body)
 	{
 	}
 }
@@ -148,12 +158,38 @@ trait Structured_Lowering
 		return $body;
 	}
 
-	/** Prototype condition: one arm comparing two same-type integers. */
+	/** Build the existing checked control edges within each operand, retaining lazy grouping for emission. @return object[] */
+	private function predicate_steps(ast_expression $e, lowered_label $yes, lowered_label $no): array
+	{
+		if ($e instanceof ast_binary_expression && in_array($e->operator, [binary_operator::logical_and, binary_operator::logical_or], true)) {
+			$and = $e->operator === binary_operator::logical_and;
+			$rhs = $this->label('rhs');
+			return [new structured_logical($and, $this->predicate_steps($e->left, $and ? $rhs : $yes, $and ? $no : $rhs),
+				$this->predicate_steps($e->right, $yes, $no), $rhs, $yes, $no)];
+		}
+		$parent = $this->function->instructions;
+		$this->function->instructions = [];
+		$this->condition($e, $yes, $no);
+		$steps = $this->function->instructions;
+		$this->function->instructions = $parent;
+		return $steps;
+	}
+
+	/** Preserve a one-arm conditional when the comparison or lazy predicate has an explicit spelling. */
 	private function structured_if(ast_if_statement $s): bool
 	{
 		$arm = $s->arms[0];
 		$e = $arm->condition;
-		if (count($s->arms) !== 1 || !$e instanceof ast_binary_expression || ($op = self::predicate($e->operator)) === null
+		if (count($s->arms) !== 1 || !$e instanceof ast_binary_expression) return false;
+		if (in_array($e->operator, [binary_operator::logical_and, binary_operator::logical_or], true)) {
+			$this->begin_flow();
+			$this->function->structured_control = true;
+			[$test] = $this->predicate_steps($e, $this->label('then'), $this->label('join'));
+			$body = $this->structured_body($arm->body);
+			$this->function->instructions[] = new structured_if($test, $body);
+			return true;
+		}
+		if (($op = self::predicate($e->operator)) === null
 			|| $e->left->type_def() !== type_int64::instance() || $e->right->type_def() !== type_int64::instance()) return false;
 		$this->begin_flow();
 		$this->function->structured_control = true;

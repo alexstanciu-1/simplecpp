@@ -59,3 +59,24 @@ A separate cold native run used Clang 18.1.3, libc++, LLD, -O2 -g0, up to four c
 | IR → LLVM | 11 | 147.5 | 36.7 | 331.7 | 32.7 (bridges) | 136.9 | 0.70 |
 
 On this batch lowering plus C++ emission took 37.7% less time than current C++ emission and used 1.31 MiB more peak PHP memory. Completing all bodies before emission retains more live IR. Compared with the prior 170,634-byte flat-IR C++ output, the structured path emits 25.2% fewer bytes. Reproduce the backend and native runs with `compiler/tests/lowered_ir_scalar.py --measure-flow` and `--native-flow`, using dev002's libc++ SDK headers and library paths. The executable is short enough that these figures give little information about hot-loop performance.
+
+## Operation-owned unwind effects
+
+Executable operations expose `may_throw()`. Scalar instructions delegate to an exhaustive opcode match. Cleanup planning uses that answer to attach the active destructor sequence. Normal returns and scope exits also run their ordinary cleanup. During emission a target that implements an operation entirely with nonthrowing instructions can omit the exceptional edge.
+
+The first allocating string slice covers positional `echo str_repeat(literal, count)` with an integer literal or name as the count. The runtime temporary lives through output. The cleanup fixture repeats three bytes including NUL 64 times while Last, Inner and Outer are live. A negative count exercises the runtime failure before output and both new emitters preserve the destructor trace. General owned string locals and results remain open.
+
+## C++ expression spelling on the 128-function flow batch
+
+Two successive experiments used the same generated input. The first folds a single-use i64 load or arithmetic result into its immediately following consumer. An intervening call, store or scope boundary keeps the snapshot explicit. In the flow fixture, `step` now emits one assignment followed by a return. The second keeps nested short-circuit predicates structured for single-arm conditionals. In `walk`, C++ emits the nested disjunction and conjunction directly, including the conditional call to `step`. LLVM consumes the same resolved operand regions and destinations. Other conditional shapes retain their existing handling.
+
+dev002, Clang 18, libc++, -O2, four parallel compilations, no PCH, warm filesystem. Each column is the median of eight builds after one warm-up, rotating the order of the four versions. Source bytes include generated headers. The frontend elapsed column times all sources through unoptimized bitcode emission in parallel. The trace column sums Clang's Total Frontend events across the translation units of each build in a separate traced series. Native object compilation and linking were timed without tracing.
+
+| Generated C++ | Bytes | Frontend elapsed, ms | Frontend trace sum, ms | Object compilation elapsed, ms | Link, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Current C++ | 90,752 | 82.12 | 80.65 | 158.93 | 39.55 |
+| Opt-in before | 127,630 | 83.22 | 77.60 | 153.46 | 38.84 |
+| Single-use scalars | 104,563 | 81.90 | 66.14 | 155.06 | 40.65 |
+| Scalars and structured conditions | 78,707 | 78.97 | 65.91 | 154.14 | 42.46 |
+
+Scalar folding accounted for most of the reduction in traced frontend work. Structured conditions brought the largest additional readability improvement, with just 0.23 ms difference in the frontend trace medians. Object compilation stayed roughly tied. All four executables returned 90, 63 and 3 for the three batch inputs with empty stdout and stderr. The WSL flow test checks the generated spellings and eight execution paths. The cleanup fixture tests a skipped throwing predicate and its selected path with four observable destructors.

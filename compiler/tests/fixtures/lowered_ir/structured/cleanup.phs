@@ -9,6 +9,7 @@ function fail_inside(): void {
         throw new Exception("callee failure");
     }
 }
+function fail_predicate(): int { fail_inside(); return 0; }
 function exercise(int $fail): int {
     for ($i=0; $i<2; $i++) {
         $outer Outer;
@@ -18,6 +19,9 @@ function exercise(int $fail): int {
             $last Last;
             if ($fail===3) { fail_inside(); }
             if ($fail===5) { echo "A\0B"; return 74; }
+            if ($fail===6) { echo str_repeat("A\0B", 64); return 75; }
+            if ($fail===7) { $count=6-$fail; echo str_repeat("A\0B", $count); return 76; }
+            if ($fail===8 && fail_predicate()>0) { return 80; }
             if ($fail===4) { return 73; }
             if ($j===1) {
                 if ($i===$fail) { throw new Exception("inner failure"); }
