@@ -211,4 +211,67 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 }
 verify(($outputs[0] === $outputs[1]) && ($outputs[1] === $outputs[2]), 'Import lowering differs by flavor');
-echo "Imports: absolute targets, file scope, groups, conflicts, inspection and incremental reuse passed\n";
+
+// Replacing an importing file must leave every retained generation's lookups intact.
+$directory = sys_get_temp_dir() . '/scpp-import-positions-' . bin2hex(random_bytes(8));
+mkdir($directory);
+try {
+	file_put_contents($directory . '/module.json', '{"entry":"main.phs"}');
+	file_put_contents($directory . '/lib.phs', 'namespace Lib; struct Item {} struct Other {}
+		function one():int {return 1;} function two():int {return 2;} const int N = 3; const int M = 4;');
+	$model = 'use Lib\Item as Model;';
+	$function = 'use function Lib\one as pick;';
+	$constant = 'use const Lib\N as pick;';
+	$original = [$model, $function, $constant, $function];
+	$reordered = [$constant, $model, $function];
+	$removed = ['use function Lib\two as pick;', $constant];
+	$invalid = [...$original, 'use Lib\Other as Model;', 'use function Lib\two as pick;', 'use const Lib\M as pick;'];
+	$session = null;
+	$compiler = new Project_Compiler();
+	$target = new entry_target(31);
+	foreach ([$original, $reordered, $removed, $invalid, $original] as $revision => $imports) {
+		$text = "namespace App;\n" . implode("\n", $imports) . "\nreturn pick() + pick;";
+		file_put_contents($directory . '/main.phs', $text);
+		$session = $compiler->frontend($directory, $session);
+		$file = $session->entry->entry->ast;
+		$files = $session->files();
+		$sources = array_map(static fn($node) => $node->source(), $files);
+		$fresh = fn() => (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
+		if ($revision === 0) $old = $file;
+		verify($revision === 0 || $old !== $file, 'Edit did not replace importing AST');
+		verify($old->imports[0]->local_name === 'Model' && count($old->imports) === 4
+			&& $old->imported_type_target('Model') === 'Lib\Item' && $old->constant_key('Model') === 'const:Lib\Item'
+			&& $old->imported_function_target('pick') === 'Lib\one' && $old->constant_key('pick') === 'const:Lib\N',
+			'Retained file lost its original bindings');
+		verify($file->imported_type_target('Model') === ($imports === $removed ? null : 'Lib\Item')
+			&& $file->imported_type_target('pick') === null && $file->constant_key('pick') === 'const:Lib\N'
+			&& $file->imported_function_target('pick') === ($imports === $removed ? 'Lib\two' : 'Lib\one'),
+			'File-local position or alias kind differs');
+		if ($imports === $invalid) {
+			foreach ([fn() => Incremental_Preparation::prepare($session, $target), $fresh] as $prepare_revision) {
+				try {
+					$prepare_revision();
+					throw new RuntimeException('Expected conflicting imports');
+				} catch (diagnostic_group $errors) {
+					$messages = array_map(static fn($error) => $error->message_text, $errors->diagnostics);
+					verify($messages === ['Conflicting type import: Model', 'Conflicting function import: pick',
+						'Conflicting constant import: pick'], 'Conflict order or kind differs');
+					foreach ($errors->diagnostics as $i => $error) {
+						verify($error->offset === strpos($text, $invalid[4 + $i]), 'Conflict points at the wrong occurrence');
+					}
+				}
+			}
+			continue;
+		}
+		Incremental_Preparation::prepare($session, $target);
+		$program = new \scpp\compiler\prepared_program($session->entry_key(), $files, new \scpp\compiler\prepared_entry($file, $target), $session);
+		$cpp = Cpp_Program::emit($program)->files;
+		verify($cpp === Cpp_Program::emit($fresh())->files, 'Import edit differs from fresh C++');
+		if ($revision === 0) $initial_cpp = $cpp;
+		if ($revision === 4) verify($cpp === $initial_cpp, 'Restoring imports changed C++');
+	}
+} finally {
+	foreach (glob($directory . '/*') as $path) unlink($path);
+	rmdir($directory);
+}
+echo "Import lookup, diagnostics, retained files and incremental recovery passed\n";

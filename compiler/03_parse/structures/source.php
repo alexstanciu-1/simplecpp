@@ -92,10 +92,10 @@ final class ast_file_node extends ast_node
 
 	/** @var ast_import[] Native owning import occurrences; repeats remain inspectable syntax. */
 	public readonly array $imports /** list<ast_import> */;
-	/** @var ast_import[] Native non-owning first-binding index; preparation checks every occurrence. */
-	private readonly array $function_imports /** array<string,ast_import> */;
-	/** @var ast_import[] Native non-owning constant binding index into imports. */
-	private readonly array $constant_imports /** array<string,ast_import> */;
+	/** @var int[] First plain or function import position by local name. */
+	private readonly array $function_imports /** array<string,uint32> */;
+	/** @var int[] First plain or constant import position by local name. */
+	private readonly array $constant_imports /** array<string,uint32> */;
 
 	/** Optional source trait declarations and direct use sites, owned by this parse. */
 	public ?trait_file_context $trait_context = null;
@@ -182,16 +182,16 @@ final class ast_file_node extends ast_node
 		}
 		$bindings = [];
 		$constants = [];
-		foreach ($imports as $import)
+		foreach ($imports as $position => $import)
 		{
 			if ($import->parent !== $this) {
 				throw new \LogicException('Invalid AST import ownership');
 			}
 			if ($import->kind !== import_kind::function_only) {
-				$constants[$import->local_name] ??= $import;
+				$constants[$import->local_name] ??= $position;
 			}
 			if ($import->kind !== import_kind::constant_only) {
-				$bindings[$import->local_name] ??= $import;
+				$bindings[$import->local_name] ??= $position;
 			}
 		}
 		$this->imports = $imports;
@@ -276,7 +276,8 @@ final class ast_file_node extends ast_node
 	/** A function or plain import binds this spelling to an exact declaration lookup. */
 	public function imported_function_target(string $name): ?string
 	{
-		return $this->function_imports[$name]->target ?? null;
+		$position = $this->function_imports[$name] ?? null;
+		return $position === null ? null : $this->imports[$position]->target;
 	}
 
 	/** Registered unqualified builtins are language-scoped; explicit imports and qualified calls retain exact targets. */
@@ -314,14 +315,16 @@ final class ast_file_node extends ast_node
 
 	public function imported_type_target(string $name): ?string
 	{
-		$import = $this->function_imports[$name] ?? null;
-		return $import?->kind === import_kind::symbol ? $import->target : null;
+		$position = $this->function_imports[$name] ?? null;
+		if ($position === null) return null;
+		$import = $this->imports[$position];
+		return $import->kind === import_kind::symbol ? $import->target : null;
 	}
 
 	public function constant_key(string $name): string
 	{
-		$import = $this->constant_imports[$name] ?? null;
-		return 'const:' . ($import?->target ?? Source_Names::resolve($name, $this->scope->namespace));
+		$position = $this->constant_imports[$name] ?? null;
+		return 'const:' . ($position === null ? Source_Names::resolve($name, $this->scope->namespace) : $this->imports[$position]->target);
 	}
 
 	/** @return ast_constant_declaration[] */
