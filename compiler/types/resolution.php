@@ -257,6 +257,13 @@ final class Type_Resolution
 	{
 		$file = $syntax->lexical_root();
 		$key = $file->type_key($syntax->name);
+		if ($syntax->name === 'self' && $file->source()->flavor === flavor::php) {
+			$node = $syntax->parent;
+			while ($node instanceof ast_type_reference || $node instanceof ast_parameter_declaration) $node = $node->parent;
+			if ($node instanceof ast_function_declaration && $node->parent instanceof ast_enum_declaration) {
+				$key = $node->parent->symbol_key();
+			}
+		}
 		$entry = $symbols->entry($key);
 		$dependencies?->watch($entry, $watcher);
 		$record = $entry->declaration();

@@ -3290,7 +3290,7 @@ final class Preparation
 						Readonly_Access::write($receiver, true);
 						if ($receiver instanceof ast_this_expression) $this->constructor_initialization?->complete($call);
 					}
-					$this->source_call($call, $symbol, $method, $initializing, called: $static ? $record : null);
+					$this->source_call($call, $symbol, $method, $initializing, called: $static ? $record->declaration : null);
 					$call->interface_dispatch = $interface_dispatch;
 					return;
 				}
@@ -3520,8 +3520,9 @@ final class Preparation
 	/** Read the called type attached to this prepared static body. */
 	private function called_record(ast_node $site, string $operation): ast_record_declaration
 	{
-		return $this->owner->parent->instance?->called->declaration()
-			?? throw new diagnostic($site->source(), $site->byte_start(), $operation . ' requires a called type in a static method');
+		$record = $this->owner->parent->instance?->called->declaration();
+		if ($record instanceof ast_record_declaration) return $record;
+		throw new diagnostic($site->source(), $site->byte_start(), $operation . ' requires a called type in a static method');
 	}
 
 	/** Exact type-qualified calls require a method; ambiguous namespace paths may continue lookup. */
@@ -3550,7 +3551,9 @@ final class Preparation
 			$symbol = $record->definition->method_symbol($name, $this->symbols, $this->owner, $this->dependencies, $call);
 		}
 		else {
-			$symbol = $this->symbols->entry('method:' . Source_Names::resolve($qualified, $this->owner->scope->namespace));
+			$member = $record instanceof ast_enum_declaration ? $record->name() . '::' . $name
+				: Source_Names::resolve($qualified, $this->owner->scope->namespace);
+			$symbol = $this->symbols->entry('method:' . $member);
 			$this->dependencies?->watch($symbol, $this->owner);
 		}
 		$method = $symbol?->declaration();
@@ -3575,7 +3578,7 @@ final class Preparation
 			return true;
 		}
 		if (!$method->is_static) throw new diagnostic($call->source(), $call->byte_start(), 'Instance method requires a receiver: ' . $method->name());
-		$this->source_call($call, $symbol, $method, $initializing, called: $record->definition);
+		$this->source_call($call, $symbol, $method, $initializing, called: $record);
 		return true;
 	}
 
@@ -3610,7 +3613,7 @@ final class Preparation
 			throw new diagnostic($call->source(), $call->byte_start(), 'Unknown ancestor method: ' . $name);
 		}
 		if ($method->is_static) {
-			$this->source_call($call, $symbol, $method, $initializing, called: $lookup);
+			$this->source_call($call, $symbol, $method, $initializing, called: $lookup->declaration);
 			return;
 		}
 		if ($this->enclosing_lambda !== null) $this->borrow_receiver($call);
@@ -3628,7 +3631,7 @@ final class Preparation
 	}
 
 	/** Shared positional admission, conversions and reference invalidation for source calls. */
-	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?record_type_definition $called = null, ?dependency_use $async_use = null): void
+	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null): void
 	{
 		if ($function->is_async && $async_use === null) throw new diagnostic($call->source(), $call->byte_start(), 'Async call requires await');
 		if ($function->is_destructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Explicit destructor invocation is forbidden');
@@ -3653,7 +3656,7 @@ final class Preparation
 		if ($called !== null && $this->dependencies !== null) {
 			$forwarded = $call->qualifier === call_qualifier::ordinary ? null : $this->owner->parent->instance?->called;
 			$instance = $this->dependencies->static_call($this->owner, $symbol,
-				$forwarded ?? $this->symbols->entry($called->declaration->symbol_key()));
+				$forwarded ?? $this->symbols->entry($called->symbol_key()));
 			$this->dependencies->closure_call($this->enclosing_lambda ?? $this->owner, $instance);
 		}
 		if ($function->is_async) {

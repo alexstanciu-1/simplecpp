@@ -109,7 +109,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		flavor::cpp => 'enum Bad {A=1;private: void hidden(){}}',
 		flavor::js => 'enum Bad {A=1;static hidden():void{}}',
 	};
-	rejects(fn() => $prepare($restricted . 'return 8;'), 'Enum methods must be public instance methods');
+	rejects(fn() => $prepare($restricted . 'return 8;'), $flavor === flavor::php
+		? 'PHP enum methods require public instance' : 'Enum methods must be public instance methods');
 	rejects(fn() => $prepare($definition() . $decl . $v . $member . 'number(1,2);return 8;'), 'Argument count mismatch');
 	$directory = sys_get_temp_dir() . '/scpp-enum-methods-' . bin2hex(random_bytes(8)); mkdir($directory);
 	try {

@@ -354,9 +354,15 @@ arguments. There are no per-case method objects, wrappers or virtual dispatch.
 receivers, `this` returns, inter-method calls, declaring-type case lookup, defaults,
 reference write-back and receiver replacement during argument evaluation. Cross-file
 default edits, missing methods, duplicates, repeated failures, recovery and no-op runs
-are compared with fresh artifacts while retaining the caller AST. Static/private
-methods and receiver-less instance calls reject. Fields, constructors and interfaces
+are compared with fresh artifacts while retaining the caller AST. Receiver-less instance calls reject. Fields, constructors and interfaces
 remain outside the enum method slice.
+
+PHP also accepts public and private static enum methods. Call them through the
+enum name or through `self::` inside the enum. In a PHP enum method signature,
+`self` denotes the declaring enum and `?self` its nullable representation.
+Static calls use the ordinary static-method binder, visibility checks and
+incremental method dependencies. Generated calls pass only the declared arguments.
+A static body has no `$this` receiver.
 
 2026-11-14 method verification: 21 native enum fixtures, 15 focused PHP compiler
 suites and the native struct method/constructor/constant suites passed. Style checks

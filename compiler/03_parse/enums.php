@@ -26,7 +26,26 @@ final class Enum_Syntax
 		$cases = [];
 		while (!$c->is(token_kind::rbrace)) {
 			$at = $c->position();
-			if ($c->keyword('public')) {
+			$static = false;
+			$private = false;
+			if ($flavor === flavor::php) {
+				// PHP permits visibility on either side of static.
+				$static = $c->keyword('static');
+				if ($static) $c->take_keyword('static');
+				$private = $c->keyword('private');
+				if ($private) $c->take_keyword('private');
+				elseif ($c->keyword('public')) $c->take_keyword('public');
+				if (!$static && $c->keyword('static')) {
+					$c->take_keyword('static');
+					$static = true;
+				}
+				if (($private && !$static) || $c->keyword('protected')) {
+					throw new diagnostic($c->tokens->source, $c->offset(), 'PHP enum methods require public instance or public/private static declarations');
+				}
+				if ($static && !$grammar->function_start($parser)) {
+					throw new diagnostic($c->tokens->source, $c->offset(), 'Expected static enum method');
+				}
+			} elseif ($c->keyword('public')) {
 				$c->take_keyword('public');
 				if ($flavor === flavor::cpp) {
 					$c->take(token_kind::colon, ':'); continue;
@@ -43,7 +62,7 @@ final class Enum_Syntax
 			}
 			$js_method = $flavor === flavor::js && $c->is(token_kind::identifier) && $c->next_is(token_kind::lparen);
 			$method = $js_method ? $parser->named_function_header(false, false, false)
-				: ($grammar->function_start($parser) ? $grammar->function_header($parser, method: true) : null);
+				: ($grammar->function_start($parser) ? $grammar->function_header($parser, static: $static, private: $private, method: true) : null);
 			if ($method !== null) {
 				if (in_array($method->short_name, ['__construct', 'constructor'], true)) {
 					throw new diagnostic($c->tokens->source, $c->offset(), 'Enums do not have constructors');
