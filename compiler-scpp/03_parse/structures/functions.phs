@@ -574,10 +574,9 @@ final class ast_unpacked_call extends ast_call_expression
 /** Caller-side repetition settings share ordinary operand traversal and reset. */
 final class ast_job_repetition extends ast_call_expression
 {
-	###:migration_stub:class:ast_job_repetition:method:__construct
 	public function __construct(ast_expression $bound, ast_expression $workers)
 	{
-		throw new \Exception("Unported class:ast_job_repetition:method:__construct");
+		parent::__construct($bound->start, $workers->end, 'each', null, [$bound, $workers]);
 	}
 }
 
@@ -588,13 +587,13 @@ final class ast_inline_job extends ast_call_expression
 	public readonly ?ast_produced_binding $iteration;
 
 	/** @param ast_expression[] $inputs @param list<string> $binding_kinds Written access mode for each operand. */
-	###:migration_stub:class:ast_inline_job:method:__construct
+	###:migration_issue:child_attachment:class:ast_inline_job:method:__construct Attach the optional iteration binding after construction.
 	###:migration_map:class:ast_inline_job:method:__construct:parameter:inputs:from:array:to:vector<ast_expression> Preserve positional operand order.
 	###:migration_map:class:ast_inline_job:method:__construct:parameter:binding_kinds:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_map:class:ast_inline_job:property:binding_kinds:from:array:to:vector<string> Preserve occurrence order.
 	public function __construct(ast_lambda_expression $worker, vector<ast_expression> $inputs, set:$binding_kinds, set:$iteration)
 	{
-		throw new \Exception("Unported class:ast_inline_job:method:__construct");
+		parent::__construct($worker->start, $worker->end, 'job', null, $inputs, $worker);
 	}
 }
 
@@ -602,11 +601,10 @@ final class ast_inline_job extends ast_call_expression
 final class ast_parallel_expression extends ast_call_expression
 {
 	/** @param ast_expression[] $jobs */
-	###:migration_stub:class:ast_parallel_expression:method:__construct
 	###:migration_map:class:ast_parallel_expression:method:__construct:parameter:jobs:from:array:to:vector<ast_expression> Preserve positional operand order.
 	public function __construct(int $start, int $end, vector<ast_expression> $jobs, ?ast_expression $workers)
 	{
-		throw new \Exception("Unported class:ast_parallel_expression:method:__construct");
+		parent::__construct($start, $end, 'parallel', null, $jobs, $workers);
 	}
 }
 
@@ -661,14 +659,14 @@ final class ast_named_call extends ast_call_expression
 	public readonly bool $unpacked;
 
 	/** @param ast_expression[] $arguments @param string[] $labels */
-	###:migration_stub:class:ast_named_call:method:__construct
 	###:migration_map:class:ast_named_call:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
 	###:migration_map:class:ast_named_call:method:__construct:parameter:labels:from:array:to:hash<string,uint32> Preserve the PHP key and element contract.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name, ?token_kind $separator,
 		vector<ast_expression> $arguments, ?ast_expression $receiver, hash<string,uint32> $labels /** array<uint32,string> */, call_qualifier $qualifier,
 		set:$unpacked = false)
 	{
-		throw new \Exception("Unported class:ast_named_call:method:__construct");
+		parent::__construct($start, $end, $name, $separator, $arguments, $receiver, $qualifier);
+		$this->named = new Named_Arguments($labels);
 	}
 
 	public override function has_unpacked_tail(): bool
@@ -1175,11 +1173,18 @@ final class ast_provider_call extends ast_call_expression
 	public readonly provider_syntax $syntax;
 
 	/** @param ast_name_expression[] $arguments */
-	###:migration_stub:class:ast_provider_call:method:__construct
 	###:migration_map:class:ast_provider_call:method:__construct:parameter:arguments:from:array:to:vector<ast_name_expression> Preserve positional operand order.
 	public function __construct(int $start, int $end, string $name, vector<ast_name_expression> $arguments, provider_syntax $syntax)
 	{
-		throw new \Exception("Unported class:ast_provider_call:method:__construct");
+		parent::__construct($start, $end, $name, null, self::operands($arguments));
+		$this->syntax = $syntax;
+	}
+
+	private static function operands(vector<ast_name_expression> $names): vector<ast_expression>
+	{
+		$arguments vector<ast_expression> = [];
+		foreach ($names as $name) { $arguments[] = $name; }
+		return $arguments;
 	}
 }
 
@@ -1203,9 +1208,8 @@ final class ast_file_call extends ast_call_expression
 	public readonly string $path;
 	public readonly bool $once;
 
-	###:migration_stub:class:ast_file_call:method:__construct
 	public function __construct(uint32 $start, uint32 $end, set:$path, set:$once, vector<ast_expression> $arguments)
 	{
-		throw new \Exception("Unported file call");
+		parent::__construct($start, $end, $once ? 'require_once' : 'require', null, $arguments);
 	}
 }

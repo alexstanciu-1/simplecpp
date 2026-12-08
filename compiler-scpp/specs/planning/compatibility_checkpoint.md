@@ -1089,3 +1089,16 @@ declaration pass does not exercise those runtime behaviors.
 All 152 files parsed. The 22 targeted errors cleared, leaving 51 diagnostics
 across 13 files: 50 other parent-constructor arity errors and one uninitialized
 readonly contract field.
+
+### Runtime function and call-expression constructors
+
+The seven runtime descriptor subclasses forward their signature metadata. The
+six call-expression subclasses forward the span, call name and operands; provider
+names widen to expression handles in source order. Generated type lookup, regex
+callback parameter construction and attachment of an inline job's iteration
+binding are tagged for the executable-body port. A focused preparation run
+also retained the new helper bodies and produced the same diagnostic inventory.
+
+All 152 files parsed. All 13 targeted errors cleared, leaving 38 diagnostics
+across 13 files: 37 other parent-constructor arity errors and the uninitialized
+readonly contract field.

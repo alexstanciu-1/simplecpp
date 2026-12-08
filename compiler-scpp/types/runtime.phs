@@ -84,6 +84,17 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 		throw new \Exception("Unported class:runtime_function:method:__construct");
 	}
 
+	###:migration_issue:runtime_metadata:class:runtime_function:method:generated_type Resolve the canonical descriptor when generated runtime types are mirrored.
+	protected static function generated_type(string $name): type_definition
+	{
+		throw new \Exception("Unported generated runtime type: " . $name);
+	}
+
+	protected static function signature_const_reference_mask(runtime_function $signature): uint32
+	{
+		return $signature->const_reference_mask;
+	}
+
 	public override function parameter_count(): int
 	{
 		return count($this->parameters);
@@ -205,10 +216,9 @@ final readonly class dump_contract extends runtime_overloads
 /** One synchronous observation of the prepared operand. */
 final readonly class dump_function extends runtime_function
 {
-	###:migration_stub:class:dump_function:method:__construct
 	public function __construct(type_definition $input)
 	{
-		throw new \Exception("Unported class:dump_function:method:__construct");
+		parent::__construct('var_dump', [$input], type_void::instance(), '::scpp::dump_value', 'scpp/encoder.hpp', const_reference_mask: 1);
 	}
 }
 
@@ -231,10 +241,10 @@ final readonly class record_encode_function extends runtime_function
 {
 	public record_type_definition $target;
 
-	###:migration_stub:class:record_encode_function:method:__construct
 	public function __construct(set:$target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders)
 	{
-		throw new \Exception("Unported class:record_encode_function:method:__construct");
+		parent::__construct($published->name(), [$input], $published->return_type_def(), $input->cpp_type() . '::scpp_escape_json_encode',
+			$encoders->record_header, const_reference_mask: 1, required_module: $encoders->required_module);
 	}
 }
 
@@ -259,10 +269,17 @@ final readonly class record_decode_function extends runtime_function
 {
 	public record_type_definition $target;
 
-	###:migration_stub:class:record_decode_function:method:__construct
 	public function __construct(set:$target, json_decoder_contract $contract, bool $cursor)
 	{
-		throw new \Exception("Unported class:record_decode_function:method:__construct");
+		parent::__construct($cursor ? 'decode' : 'json_decode_as', [$cursor ? self::generated_type("json_pull_reader") : self::generated_type("string")],
+			self::decoded_type($target, $cursor), $target->record_result()->cpp_type() . ($cursor ? '::from_cursor' : '::from_text'),
+			$contract->header, const_reference_mask: 1, required_module: $contract->required_module);
+	}
+
+	private static function decoded_type(record_type_definition $target, bool $cursor): type_definition
+	{
+		if ($cursor) { return $target->default_type(); }
+		return $target->record_result();
 	}
 }
 
@@ -271,11 +288,18 @@ final readonly class collection_transform_function extends runtime_function
 {
 	public bool $filter;
 
-	###:migration_stub:class:collection_transform_function:method:__construct
 	public function __construct(runtime_factory $operation, type_definition $input, ?type_definition $callable,
 		type_definition $output, set:$filter)
 	{
-		throw new \Exception("Unported class:collection_transform_function:method:__construct");
+		parent::__construct(enum_name($operation), self::operands($operation, $input, $callable), $output, enum_name($operation),
+			$output->cpp_headers()[0], const_reference_mask: $operation === runtime_factory::array_map ? 2 : 1);
+	}
+
+	private static function operands(runtime_factory $operation, type_definition $input, ?type_definition $callable): vector<type_definition>
+	{
+		if ($callable === null) { return [$input]; }
+		if ($operation === runtime_factory::array_map) { return [$callable, $input]; }
+		return [$input, $callable];
 	}
 }
 
@@ -302,10 +326,9 @@ final readonly class prepared_kind_predicate extends runtime_function
 	public value_kind $kind;
 	public ?bool $answer;
 
-	###:migration_stub:class:prepared_kind_predicate:method:__construct
 	public function __construct(string $name, type_definition $type, set:$kind, set:$answer)
 	{
-		throw new \Exception("Unported class:prepared_kind_predicate:method:__construct");
+		parent::__construct($name, [$type], self::generated_type("bool"), $name, '', const_reference_mask: 1);
 	}
 }
 
@@ -415,10 +438,26 @@ final readonly class regex_callback_function extends runtime_function
 	private int $allowed_flags;
 
 	/** Resolve the canonical capture callback and the ordered hash used by the array form. */
-	###:migration_stub:class:regex_callback_function:method:__construct
+	###:migration_issue:runtime_metadata:class:regex_callback_function:method:__construct Restore canonical callback, hash-table, subject, pattern and optional integer slots when generated runtime types are published.
 	public function __construct(string $name, type_definition $input, set:$table, string $header, bool $count_output = false, set:$capture_flags = null, set:$allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
 	{
-		throw new \Exception("Unported class:regex_callback_function:method:__construct");
+		parent::__construct($name, self::operands($input, $table, $subject, $pattern, $count_output, $capture_flags), self::result_type($result),
+			$capture_flags === null ? '::scpp::regex::replace_callback' : '::scpp::regex::replace_capture_callback', $header,
+			required_parameters: $table ? 2 : 3, reference_mask: $count_output ? ($table ? 8 : 16) : 0,
+			const_reference_mask: $table ? 3 : 7, required_module: 'runtime-regex');
+		$this->callback = callable_signature_index::element(new callback_type_definition(self::generated_type("string"), [$input]));
+	}
+
+	private static function result_type(?type_definition $result): type_definition
+	{
+		if ($result !== null) { return $result; }
+		return self::generated_type("result_or_false_string");
+	}
+
+	private static function operands(type_definition $input, bool $table, ?type_definition $subject, ?type_definition $pattern,
+		bool $count_output, ?int $capture_flags): vector<type_definition>
+	{
+		throw new \Exception("Unported regex callback parameter layout");
 	}
 
 	/** Borrow a callable for the duration of replacement, walking table entries in insertion order. */
@@ -436,11 +475,12 @@ final readonly class borrowed_slot_function extends runtime_function
 	private uint32 $tail_start /** uint32 */;
 
 	/** @param type_definition[] $parameters Fixed published operands followed by the prepared slots. */
-	###:migration_stub:class:borrowed_slot_function:method:__construct
 	###:migration_map:class:borrowed_slot_function:method:__construct:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
 	public function __construct(runtime_function $signature, vector<type_definition> $parameters)
 	{
-		throw new \Exception("Unported class:borrowed_slot_function:method:__construct");
+		parent::__construct($signature->name(), $parameters, $signature->return_type_def(), $signature->symbol, $signature->header,
+			const_reference_mask: self::signature_const_reference_mask($signature), free_receiver: true, retains_receiver: $signature->retains_receiver);
+		$this->tail_start = (uint32)count($signature->parameters);
 	}
 
 	###:migration_stub:class:borrowed_slot_function:method:is_reference

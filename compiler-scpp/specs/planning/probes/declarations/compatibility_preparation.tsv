@@ -1,22 +1,9 @@
 common_fix	file	staged_line	diagnostic
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	211	Argument count mismatch for function: scpp\compiler\runtime_function::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	237	Argument count mismatch for function: scpp\compiler\runtime_function::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	265	Argument count mismatch for function: scpp\compiler\runtime_function::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	278	Argument count mismatch for function: scpp\compiler\runtime_function::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	308	Argument count mismatch for function: scpp\compiler\runtime_function::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	421	Argument count mismatch for function: scpp\compiler\runtime_function::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	443	Argument count mismatch for function: scpp\compiler\runtime_function::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	580	Argument count mismatch for function: scpp\compiler\ast_call_expression::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	597	Argument count mismatch for function: scpp\compiler\ast_call_expression::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	609	Argument count mismatch for function: scpp\compiler\ast_call_expression::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	671	Argument count mismatch for function: scpp\compiler\ast_call_expression::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	1182	Argument count mismatch for function: scpp\compiler\ast_call_expression::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	1209	Argument count mismatch for function: scpp\compiler\ast_call_expression::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	196	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	225	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	253	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	290	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	397	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
+Missing parent constructor arguments	compiler-scpp/types/runtime.phs	207	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
+Missing parent constructor arguments	compiler-scpp/types/runtime.phs	235	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
+Missing parent constructor arguments	compiler-scpp/types/runtime.phs	263	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
+Missing parent constructor arguments	compiler-scpp/types/runtime.phs	314	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
+Missing parent constructor arguments	compiler-scpp/types/runtime.phs	420	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/types.phs	47	Argument count mismatch for function: scpp\compiler\ast_type_reference::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/types.phs	70	Argument count mismatch for function: scpp\compiler\ast_type_reference::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/types.phs	89	Argument count mismatch for function: scpp\compiler\ast_type_reference::__construct
@@ -46,7 +33,7 @@ Missing parent constructor arguments	compiler-scpp/types/struct.phs	516	Argument
 Missing parent constructor arguments	compiler-scpp/types/struct.phs	565	Argument count mismatch for function: scpp\compiler\record_handle_definition::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/blocks.phs	139	Argument count mismatch for function: scpp\compiler\ast_branch_statement::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/collections.phs	197	Argument count mismatch for function: scpp\compiler\ast_index_expression::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	1192	Argument count mismatch for function: scpp\compiler\ast_function_declaration::__construct
+Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	1197	Argument count mismatch for function: scpp\compiler\ast_function_declaration::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/loops.phs	61	Argument count mismatch for function: scpp\compiler\ast_tested_loop::__construct
 Missing parent constructor arguments	compiler-scpp/types/hash.phs	104	Argument count mismatch for function: scpp\compiler\hash_type_definition::__construct
 Readonly initialization	compiler-scpp/types/struct.phs	13	Readonly property is not initialized: contract
