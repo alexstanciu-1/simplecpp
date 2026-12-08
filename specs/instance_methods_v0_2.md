@@ -27,6 +27,13 @@ Instance fields follow the same visibility rule. PHP `private int $n;`, C++
 declaring struct, including accesses on another instance. Default initialization,
 memberwise copying and native layout follow the ordinary field rules.
 
+PHP `public private(set)` on an instance field permits public reads and repeated
+writes from the declaring record, including writes on another instance.
+Subclasses and external callers cannot replace the field, modify its inline
+storage or collection entries, or bind it to a writable reference. A shared
+handle still allows access to its referenced object's public members.
+An additional `readonly` restriction retains its normal initialization rules.
+
 Both inline and shared receivers select the same method by the record's nominal
 type. Methods can read and assign fields through `this`. A call checks the receiver before evaluating any explicit argument. When the receiver is shared, or is an inline field within a shared allocation, the call retains the selected allocation through argument evaluation and body execution. An inline receiver is updated in place. Defaults follow ordinary function conversion and omission rules. Writable reference parameters use the ordinary function binder. Each requires a named local or parameter of the exact storage type, and writes update that storage directly. Constructors also accept trailing literal defaults. PHP class and struct constructors can also borrow a typed vector or hash using a fixed read-only reference parameter.
 

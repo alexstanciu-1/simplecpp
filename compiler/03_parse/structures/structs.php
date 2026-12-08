@@ -25,6 +25,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	public readonly ?ast_expression $initializer;
 	public readonly bool $is_private;
 	public readonly bool $is_protected;
+	public readonly bool $is_private_set;
 	public readonly bool $is_readonly;
 
 	/** PREP FACTS */
@@ -36,10 +37,11 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	/** CONSTRUCTOR */
 	/** Retain the written visibility and attach the field type to its declaration. */
 	public function __construct(string $name, ast_type_reference $type, int $start /** uint32 */, int $end /** uint32 */, bool $private,
-		?ast_expression $initializer = null, bool $protected = false, bool $readonly = false)
+		?ast_expression $initializer = null, bool $protected = false, bool $readonly = false, bool $private_set = false)
 	{
 		parent::__construct($start, $end);
 		$this->is_private = $private;
+		$this->is_private_set = $private_set;
 		$this->is_protected = $protected;
 		$this->is_readonly = $readonly;
 		$this->short_name = $name;

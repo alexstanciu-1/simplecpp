@@ -52,3 +52,9 @@ Start bootstrap integration with collection field initializers, followed by read
 A full staged run confirmed 119 passes. The combined project now stops at the private setter on `Pipe_Provider::$files` in `01_prepare_inputs/pipe_provider.phs`. Preparation remains unmeasured. The [updated per-file results](probes/declarations/bootstrap_parse_after_fields.tsv) retain the first rejection for each of the 25 remaining files. Private setters and typed file calls each block six files, keyword-named enum cases five, constant tables three, qualified constants and static enum methods two each, and a static interface method one.
 
 The native tests exercised field default storage and cross-file edits, readonly inheritance and construction, and field-derived parameter types and defaults. The bootstrap emitter uses this branch's typed C++ declaration requirements during collection default lowering.
+
+## After public reads with private setters
+
+Ported the PHP bootstrap support from `3e88200dd`. All six files previously blocked by `public private(set)` passed that declaration. Five now parse throughout; `03_parse/cursor.phs` reaches its keyword-named method `Syntax_Cursor::take`. Retrying the 25 prior failures left 20, and a full staged run confirmed **124 of 144 files parsed**. The combined project now stops at the fixed enum table `Tokenizer::PUNCTUATION` before preparation.
+
+The native regression covers owner writes and outside reads, subclass and external rejection of writes and mutable-reference binding, and resident/fresh agreement when a field changes from private-set to public and back.

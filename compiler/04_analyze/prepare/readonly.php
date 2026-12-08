@@ -56,6 +56,13 @@ final class Readonly_Access
 		$target = $site;
 		while ($site instanceof ast_field_expression) {
 			$field = self::field($site);
+			if ($field->is_private_set) {
+				$owner = $site;
+				while (!($owner instanceof ast_record_declaration || $owner instanceof ast_file_node)) $owner = $owner->parent;
+				if ($owner !== $field->parent) {
+					throw new diagnostic($site->source(), $site->byte_start(), 'Cannot modify private(set) property ' . $field->short_name);
+				}
+			}
 			if ($field->is_readonly && $field !== $initializing) {
 				throw new diagnostic($site->source(), $site->byte_start(), 'Cannot modify readonly property ' . $field->short_name);
 			}

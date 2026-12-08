@@ -180,8 +180,17 @@ final class Record_Syntax
 				&& in_array($c->tokens->text_at($c->position()), ['private', 'protected'], true);
 			$protected = $c->keyword('protected') || ($js_visibility && $c->tokens->text_at($c->position()) === 'protected');
 			$private = $c->keyword('private') || ($js_visibility && !$protected);
-			if ($private || $protected || $c->keyword('public')) {
+			$public = $c->keyword('public');
+			$private_set = false;
+			if ($private || $protected || $public) {
 				$c->take($js_visibility ? token_kind::identifier : token_kind::keyword, 'visibility');
+				if ($flavor === flavor::php && $public && $c->keyword('private')) {
+					$c->take_keyword('private');
+					$c->take(token_kind::lparen, '(set)');
+					$c->take_keyword('set');
+					$c->take(token_kind::rparen, ') after set');
+					$private_set = true;
+				}
 				if ($flavor === flavor::cpp) {
 					$c->take(token_kind::colon, ':');
 					$private_section = $private;
@@ -195,6 +204,9 @@ final class Record_Syntax
 			}
 			self::modifiers($c, $modifiers, false);
 			$static = $c->keyword('static');
+			if ($private_set && ($static || $c->keyword('const'))) {
+				throw new diagnostic($c->tokens->source, $c->offset(), 'private(set) requires an instance field');
+			}
 			if ($attributes && ($static || $private || $protected || $c->keyword('function') || $c->keyword('const'))) {
 				throw new diagnostic($c->tokens->source, $c->offset(), 'Reflection attributes require a public instance property');
 			}
@@ -267,6 +279,7 @@ final class Record_Syntax
 			}
 			if ($method !== null) {
 				if ($attributes) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$field_start]->offset, 'Reflection attributes require a public instance property');
+				if ($private_set) throw new diagnostic($c->tokens->source, $c->offset(), 'private(set) requires an instance field');
 				if ($readonly) throw new diagnostic($c->tokens->source, $c->offset(), 'Readonly applies to instance fields');
 				if ($flavor === flavor::cpp) self::modifiers($c, $modifiers, false);
 				$method->is_abstract = isset($modifiers['abstract']);
@@ -316,7 +329,7 @@ final class Record_Syntax
 				$initializer = $parser->literal_initializer('Field initializer requires a literal or enum case', allow_case: true, allow_collection: true);
 			}
 			$end = $c->take($python ? token_kind::newline : token_kind::semicolon, $python ? 'NEWLINE' : ';') + 1;
-			$node = new ast_instance_field($field, $type, $field_start, $end, $private, $initializer, $protected, $readonly || $readonly_class);
+			$node = new ast_instance_field($field, $type, $field_start, $end, $private, $initializer, $protected, $readonly || $readonly_class, $private_set);
 			if ($attributes) $parser->attach_attributes($node, $attributes);
 			if (isset($fields[$field])) {
 				$tail = $fields[$field];
