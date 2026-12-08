@@ -21,18 +21,28 @@ trait Llvm_Sequences
 	private function destination_append(lowered_destination_append $append, Llvm_Control $flow, array $actions): string
 	{
 		$this->scalar_helpers['seq_fresh_slot'] = "declare ptr @scpp_seq_fresh_slot(ptr, i64)\n";
-		$this->scalar_helpers['seq_finish_append'] = "declare void @scpp_seq_finish_append(ptr) nounwind\n";
+		$this->scalar_helpers['seq_header'] = "%scpp.sequence.header = type { ptr, ptr, i32, i32 }\n";
 		$container = '%' . $append->container->name;
 		$type = '%' . $append->element;
 		$width = "ptrtoint (ptr getelementptr ($type, ptr null, i32 1) to i64)";
 		$slot = $flow->name('append.slot');
-		$text = $flow->call("ptr @scpp_seq_fresh_slot(ptr $container, i64 $width)", $slot, $actions);
+		// Growth preserves the count. Reload the buffer after growth before writing the new element.
+		$text = "  %$slot.count.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 2\n"
+			. "  %$slot.capacity.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 3\n"
+			. "  %$slot.count = load i32, ptr %$slot.count.addr\n  %$slot.capacity = load i32, ptr %$slot.capacity.addr\n"
+			. "  %$slot.full = icmp eq i32 %$slot.count, %$slot.capacity\n"
+			. "  br i1 %$slot.full, label %$slot.grow, label %$slot.write\n$slot.grow:\n"
+			. $flow->call("ptr @scpp_seq_fresh_slot(ptr $container, i64 $width)", "$slot.grown", $actions)
+			. "  br label %$slot.write\n$slot.write:\n"
+			. "  %$slot.data.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 1\n"
+			. "  %$slot.data = load ptr, ptr %$slot.data.addr\n  %$slot.index = zext i32 %$slot.count to i64\n"
+			. "  %$slot = getelementptr $type, ptr %$slot.data, i64 %$slot.index\n";
 		foreach ($append->fields as $index => $value) {
 			$field = $flow->name('append.field');
 			$text .= "  %$field = getelementptr $type, ptr %$slot, i32 0, i32 $index\n";
 			$text .= '  store i64 ' . self::operand($value) . ", ptr %$field\n";
 		}
-		return $text . "  call void @scpp_seq_finish_append(ptr $container)\n";
+		return $text . "  %$slot.next = add nuw i32 %$slot.count, 1\n  store i32 %$slot.next, ptr %$slot.count.addr\n";
 	}
 
 	/**

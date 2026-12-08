@@ -23,7 +23,9 @@ def verify(mode, work):
     inputs = [unit, fixture / 'observer.cpp']
     if mode == 'llvm':
         subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
-        assert 'invoke ptr @scpp_seq_fresh_slot' in unit.read_text()
+        ir = unit.read_text()
+        assert 'invoke ptr @scpp_seq_fresh_slot' in ir
+        assert 'icmp eq i32' in ir and '@scpp_seq_finish_append' not in ir
         inputs.extend(['-DLLVM_OBSERVER', root / 'compiler/05_backend/emit_llvm/native/packs.cpp'])
     else:
         assert 'scpp_ir::append_fields<' in unit.read_text()

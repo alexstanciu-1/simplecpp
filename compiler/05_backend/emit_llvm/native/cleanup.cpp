@@ -1,4 +1,5 @@
 #include <new>
+#include <stdexcept>
 #include <scpp/conversions.hpp>
 #include <scpp/exception.hpp>
 #include <scpp/output.hpp>
@@ -84,6 +85,14 @@ extern "C" void scpp_string_format_uint8(void* slot, int64_t value) {
 
 extern "C" void scpp_string_format_bool(void* slot, int64_t value) {
     new (slot) scpp::string(scpp::str::format_bool(value != 0));
+}
+
+extern "C" const char* scpp_string_data(const scpp::string* value) noexcept {
+    return value->data();
+}
+
+extern "C" [[noreturn]] void scpp_byte_bounds_failure() {
+    throw std::out_of_range("sequence_index_out_of_range");
 }
 
 extern "C" int64_t scpp_string_at(const scpp::string* value, int64_t index) {

@@ -50,6 +50,16 @@ extern "C" int64_t scpp_fixed_index(int64_t index, int64_t limit) {
 using scpp_ir::sequence;
 using scpp_ir::sequence_layout;
 
+// The selected destination append emits {ptr, ptr, i32, i32} field accesses.
+namespace scpp::detail {
+struct llvm_sequence_layout_check {
+    static_assert(__is_standard_layout(vector_storage));
+    static_assert(offsetof(vector_storage, data_) == 8);
+    static_assert(offsetof(vector_storage, size_) == 16 && sizeof(vector_storage::size_) == 4);
+    static_assert(offsetof(vector_storage, capacity_) == 20 && sizeof(vector_storage::capacity_) == 4);
+};
+}
+static_assert(__is_standard_layout(sequence));
 static_assert(sizeof(sequence) == 24 && alignof(sequence) == 8);
 extern "C" void scpp_seq_init(void* out, const sequence_layout* layout) { new (out) sequence(*layout); }
 extern "C" void scpp_seq_assign(sequence* dst, const sequence* src) { *dst = sequence(*src); }

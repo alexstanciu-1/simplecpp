@@ -519,14 +519,29 @@ trait Scalar_Llvm_Function
 					. "  %$step->result = zext i1 %$flag to i64\n";
 				continue;
 			}
-			// The native LLVM string ABI uses the stable owner's address for checked access.
 			if ($step->op === scalar_opcode::byte_view) {
-				$text .= "  %$step->result = getelementptr i8, ptr " . self::operand($step->arguments[0]) . ", i64 0\n";
+				$this->uses_string_storage = true;
+				$this->scalar_helpers['string_data'] = "declare ptr @scpp_string_data(ptr) nounwind\n";
+				$owner = self::operand($step->arguments[0]);
+				$text .= "  %$step->result = call ptr @scpp_string_data(ptr $owner)\n"
+					. "  %$step->result.length = call i64 @scpp_string_size(ptr $owner)\n";
+				continue;
+			}
+			if ($step->op === scalar_opcode::view_size) {
+				$view = self::operand($step->arguments[0]);
+				$text .= "  %$step->result = add i64 $view.length, 0\n";
 				continue;
 			}
 			if ($step->op === scalar_opcode::view_at) {
-				$this->scalar_helpers['i64 @scpp_string_at'] = "declare i64 @scpp_string_at(ptr, i64)\n";
-				$text .= $flow->call("i64 @scpp_string_at(ptr " . self::operand($step->arguments[0]) . ", i64 " . self::operand($step->arguments[1]) . ")", $step->result, $actions);
+				$this->scalar_helpers['byte_bounds'] = "declare void @scpp_byte_bounds_failure() cold noreturn\n";
+				$view = self::operand($step->arguments[0]);
+				$index = self::operand($step->arguments[1]);
+				$read = $flow->name('byte');
+				$text .= "  %$read.valid = icmp ult i64 $index, $view.length\n"
+					. "  br i1 %$read.valid, label %$read.load, label %$read.failure\n$read.failure:\n"
+					. $flow->call('void @scpp_byte_bounds_failure()', '', $actions)
+					. "  unreachable\n$read.load:\n  %$read.address = getelementptr i8, ptr $view, i64 $index\n"
+					. "  %$read.value = load i8, ptr %$read.address\n  %$step->result = zext i8 %$read.value to i64\n";
 				continue;
 			}
 			if (in_array($step->op, [scalar_opcode::string_at, scalar_opcode::string_set, scalar_opcode::checked_byte], true)) {
@@ -545,7 +560,7 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("$callee($args)", $step->result, $actions);
 				continue;
 			}
-			if ($step->op === scalar_opcode::view_size || $step->op === scalar_opcode::string_size || $step->op === scalar_opcode::string_compare) {
+			if ($step->op === scalar_opcode::string_size || $step->op === scalar_opcode::string_compare) {
 				$this->uses_string_storage = true;
 				$name = $step->op === scalar_opcode::string_compare ? 'compare' : 'size';
 				$args = implode(', ', array_map(static fn($v) => 'ptr ' . self::operand($v), $step->arguments));
