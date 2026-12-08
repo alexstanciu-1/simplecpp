@@ -268,3 +268,17 @@ edit and a subsequent no-op reused all three pre-change sites without a source,
 parse or generate request. All 149 staged files parse. Grouped preparation
 reports 126 diagnostics across 43 files. Six G1 storage and restore diagnostics
 remain.
+
+### G1 cache storage and restore
+
+The six remaining declarations use typed source records keyed by provider
+identity and logical source. Resident snapshots copy the mutable source maps
+and share immutable leaf records. On disk import the reader selects a file by
+digest or a block-cache source by flavor before decoding its records.
+
+The provider comparison restored a bundle from `06df37058` in both modes.
+An unrelated edit and a subsequent no-op reused three sites with zero source,
+parse and generate requests. The persisted records matched byte for byte,
+including sparse offsets and empty maps. A cross-file capture-type edit
+regenerated one site and recovery restored the baseline. All 149 staged files
+parse. Grouped preparation now reports 120 diagnostics in 43 files, closing G1.

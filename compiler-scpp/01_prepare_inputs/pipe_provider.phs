@@ -36,9 +36,9 @@ final class Pipe_Provider implements expression_provider
 	private hash<string,string> $sources = [];
 	/** @var array<string,provider_pending_generation|null> Sites awaiting body generation, keyed by assigned function name. */
 	private hash<?provider_pending_generation,string> $pending_sites = [];
-	/** @var array<string,array> Last published file records, indexed by logical source. */
-	###:migration_issue:record_shape:class:Pipe_Provider:property:baseline:type:array Define persistent provider site and file metadata without retaining process handles across builds.
-	private array $baseline = [];
+	/** Handle-free baseline by logical source. */
+	private hash<provider_source_cache,string> $baseline = [];
+	private ?provider_bundle_reader $published = null;
 	/** @var array<string,provider_source_cache> Current source identities, syntax metadata and typed bodies. */
 	public private(set) hash<provider_source_cache,string> $files = [];
 	public bool $collecting = false;
@@ -87,10 +87,9 @@ final class Pipe_Provider implements expression_provider
 		return [];
 	}
 
-	/** @param array<string,array> $files */
+	/** @param array<string,provider_source_cache> $files */
 	###:migration_stub:class:Pipe_Provider:method:restore
-	###:migration_issue:record_shape:class:Pipe_Provider:method:restore:parameter:files:type:array Define persistent provider site and file metadata without retaining process handles across builds.
-	public function restore(array $files): void
+	public function restore(hash<provider_source_cache,string> $files, ?provider_bundle_reader $published = null): void
 	{
 	}
 

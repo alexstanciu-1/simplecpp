@@ -41,16 +41,17 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/expression_provider	field	scpp\compiler\provider_syntax::$payload	both	20	mixed			20	mixed		prepared	verified	mixed	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::__construct($entries)	both	43	\stdClass			39	\stdClass			needs a decision		Review type difference, external contract or unavailable preparation evidence
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::__construct($module)	both	43	module			39	module		type resolved independently	verified	module	type resolved independently
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($cache)	both	113	string			61	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($dependencies)	both	113	array		array<string,string>	61	hash<string,string>		prepared	verified	hash<string,string>	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($name)	both	113	string			61	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($provider)	both	113	string			61	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($root)	both	113	string			61	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::restore_sites($cache)	both	94	array		array<string,array>	49	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($entries)	PHP only	119	\stdClass							needs a decision	\stdClass	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($inputs)	PHP only	119	array		array<string,string>					known mapping to apply	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($providers)	PHP only	120	array		array<string,expression_provider>					known mapping to apply	hash<expression_provider,string>	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($selected)	PHP only	119	array		array<string,string>					known mapping to apply	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($cache)	both	134	string			70	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($dependencies)	both	134	array		array<string,string>	70	hash<string,string>		prepared	verified	hash<string,string>	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($name)	both	134	string			70	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($provider)	both	134	string			70	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($root)	both	134	string			70	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::restore_published_sites($cache)	both	113	mixed			59	mixed		prepared	verified	mixed	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::restore_sites($cache)	both	94	array		array<string,array<string,provider_source_cache>>	48	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($entries)	PHP only	140	\stdClass							needs a decision	\stdClass	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($inputs)	PHP only	140	array		array<string,string>					known mapping to apply	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($providers)	PHP only	141	array		array<string,expression_provider>					known mapping to apply	hash<expression_provider,string>	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($selected)	PHP only	140	array		array<string,string>					known mapping to apply	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\expression_provider::bind($site)	both	11	ast_call_expression			11	ast_call_expression		prepared	verified	ast_call_expression	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\expression_provider::bind($symbols)	both	11	scope			11	scope		prepared	verified	scope	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\expression_provider::bind($syntax)	both	11	provider_syntax			11	provider_syntax		prepared	verified	provider_syntax	prepared
@@ -60,10 +61,12 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_syntax::__construct($end)	both	23	int			22	set:		prepared	verified	int	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_syntax::__construct($payload)	both	23	mixed			22	set:		prepared	verified	mixed	prepared
 01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::__construct	both	43				39			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::provider_identity	both	113	string			61	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::restore_sites	both	94	void			49	void		type resolved independently	verified	void	type resolved independently
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::saved_sites	both	102	array		array<string,array>	56	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::selection_fingerprint	PHP only	120	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::provider_identity	both	134	string			70	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::published_sites	both	123	array		array<string,array>	65	mixed		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::restore_published_sites	both	113	void			59	void		prepared	verified	void	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::restore_sites	both	94	void			48	void		prepared	verified	void	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::saved_sites	both	102	array		array<string,array<string,provider_source_cache>>	53	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::selection_fingerprint	PHP only	141	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
 01_prepare_inputs/expression_provider	return	scpp\compiler\expression_provider::bind	both	11	string			11	string		prepared	verified	string	prepared
 01_prepare_inputs/expression_provider	return	scpp\compiler\expression_provider::parse	both	9	provider_syntax			9	provider_syntax		prepared	verified	provider_syntax	prepared
 01_prepare_inputs/expression_provider	return	scpp\compiler\provider_syntax::__construct	both	23				22			prepared	verified	implicit void	Lifecycle signature on both source ASTs
@@ -179,66 +182,68 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/modules	return	scpp\compiler\module::__construct	both	132				129			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/modules	return	scpp\compiler\source_unit::__construct	both	162				157			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/pipe_provider	constant	scpp\compiler\Pipe_Provider::PREFIX_BYTES	both	21	int			26	int		prepared	verified	int	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$baseline	both	33	array		array<string,array>	41	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$block_cache	both	43	bool			55	bool		prepared	verified	bool	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$block_lengths	both	38	array		array<string,array<string,array<int,bool>>>	46	hash<hash<hash<bool,int>,string>,string>		prepared	verified	hash<hash<hash<bool,int>,string>,string>	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$block_ranks	both	40	array		array<string,array<string,array<int,int>>>	48	hash<hash<hash<int,int>,string>,string>		prepared	verified	hash<hash<hash<int,int>,string>,string>	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$collecting	both	36	bool			44	bool		prepared	verified	bool	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$executable	both	43	string			50	string		prepared	verified	string	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$files	both	35	array		array<string,provider_source_cache>	43	hash<provider_source_cache,string>		prepared	verified	hash<provider_source_cache,string>	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$identity	both	43	string			53	string		prepared	verified	string	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$module_root	both	43	string			52	string		prepared	verified	string	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$baseline	both	33	array		array<string,provider_source_cache>	40	hash<provider_source_cache,string>		prepared	verified	hash<provider_source_cache,string>	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$block_cache	both	44	bool			55	bool		prepared	verified	bool	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$block_lengths	both	39	array		array<string,array<string,array<int,bool>>>	46	hash<hash<hash<bool,int>,string>,string>		prepared	verified	hash<hash<hash<bool,int>,string>,string>	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$block_ranks	both	41	array		array<string,array<string,array<int,int>>>	48	hash<hash<hash<int,int>,string>,string>		prepared	verified	hash<hash<hash<int,int>,string>,string>	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$collecting	both	37	bool			44	bool		prepared	verified	bool	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$executable	both	44	string			50	string		prepared	verified	string	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$files	both	36	array		array<string,provider_source_cache>	43	hash<provider_source_cache,string>		prepared	verified	hash<provider_source_cache,string>	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$identity	both	44	string			53	string		prepared	verified	string	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$module_root	both	44	string			52	string		prepared	verified	string	prepared
 01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$pending_sites	both	31	array		array<string,provider_pending_generation|null>	38	hash<?provider_pending_generation,string>		prepared	verified	hash<?provider_pending_generation,string>	prepared
 01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$pipes	both	26	array		resource[]	33	array			needs a decision		Validate ownership and lifetime at this site
 01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$process	both	24	mixed			30	mixed		prepared	verified	mixed	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$provider_id	both	43	string			51	string		prepared	verified	string	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$provider_id	both	44	string			51	string		prepared	verified	string	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$published	both	34	?provider_bundle_reader			41	?provider_bundle_reader		prepared	verified	?provider_bundle_reader	prepared
 01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$sequence	both	27	int			34	int		prepared	verified	int	prepared
-01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$site_units	both	43	bool			54	bool		prepared	verified	bool	prepared
+01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$site_units	both	44	bool			54	bool		prepared	verified	bool	prepared
 01_prepare_inputs/pipe_provider	field	scpp\compiler\Pipe_Provider::$sources	both	29	array		array<string,string>	36	hash<string,string>		prepared	verified	hash<string,string>	prepared
 01_prepare_inputs/pipe_provider	field	scpp\compiler\pipe_syntax::$block_id	both	10	?string			12	?string		prepared	verified	?string	prepared
 01_prepare_inputs/pipe_provider	field	scpp\compiler\pipe_syntax::$opening	both	10	int		uint32	11	uint32		prepared	verified	uint32	prepared
 01_prepare_inputs/pipe_provider	field	scpp\compiler\pipe_syntax::$property	both	10	?string			10	?string		prepared	verified	?string	prepared
 01_prepare_inputs/pipe_provider	field	scpp\compiler\pipe_syntax::$root_type	both	10	string			9	string		prepared	verified	string	prepared
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($block_cache)	both	43	bool			59	set:		type resolved independently	verified	bool	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($executable)	both	43	string			59	set:		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($identity)	both	43	string			59	set:		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($module_root)	both	43	string			59	set:		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($provider_id)	both	43	string			59	set:		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($site_units)	both	43	bool			59	set:		type resolved independently	verified	bool	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::bind($site)	both	269	ast_call_expression			127	ast_call_expression		type resolved independently	verified	ast_call_expression	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::bind($symbols)	both	269	scope			127	scope		type resolved independently	verified	scope	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::bind($syntax)	both	269	provider_syntax			127	provider_syntax		type resolved independently	verified	provider_syntax	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($length)	both	349	int			165	int		type resolved independently	verified	int	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($opening)	both	349	int			165	int		type resolved independently	verified	int	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($source)	both	349	source_file			165	source_file		type resolved independently	verified	source_file	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::companions($session)	both	361	compilation_session			150	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::companions($target)	both	361	entry_target			150	entry_target		type resolved independently	verified	entry_target	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::destination($site)	both	225	ast_provider_call			121	ast_provider_call		type resolved independently	verified	ast_provider_call	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::exchange($requests)	both	60	array		list<provider_exchange_request>	76	vector<provider_exchange_request>		type resolved independently	verified	vector<provider_exchange_request>	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::file_fingerprint($source)	both	344	source_file			160	source_file		type resolved independently	verified	source_file	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate($site)	both	275	ast_provider_call			135	ast_provider_call		type resolved independently	verified	ast_provider_call	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate($symbols)	both	275	scope			135	scope		type resolved independently	verified	scope	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate($types)	both	275	array		list<string>	135	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate_bodies($companions)	both	324	array	&	array<string,array<string,string>>	142	hash<hash<string,string>,string>	&	type resolved independently	verified	hash<hash<string,string>,string>	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generation_fingerprint($request)	PHP only	355	array		array<string,mixed>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generation_fingerprint($signature)	PHP only	355	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse($opening_brace)	both	140	int			99	int		type resolved independently	verified	int	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse($source)	both	140	source_file			99	source_file		type resolved independently	verified	source_file	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_block($key)	both	164	string			106	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_block($opening)	both	164	int			106	int		type resolved independently	verified	int	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_block($source)	both	164	source_file			106	source_file		type resolved independently	verified	source_file	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_remote($opening_brace)	both	203	int			113	int		type resolved independently	verified	int	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_remote($source)	both	203	source_file			113	source_file		type resolved independently	verified	source_file	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::request($fields)	both	128	array		mixed[]	85	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::request($offset)	both	128	int			85	int		type resolved independently	verified	int	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::request($op)	both	128	string			85	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::request($source)	both	128	source_file			85	source_file		type resolved independently	verified	source_file	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::restore($files)	both	134	array		array<string,array>	93	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($block)	both	261	?string			155	?string		type resolved independently	verified	?string	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($declaration)	both	261	string			155	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($introducer)	both	261	string			155	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($ordinal)	both	261	int			155	int		type resolved independently	verified	int	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($source)	both	261	string			155	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($block_cache)	both	44	bool			59	set:		type resolved independently	verified	bool	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($executable)	both	44	string			59	set:		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($identity)	both	44	string			59	set:		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($module_root)	both	44	string			59	set:		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($provider_id)	both	44	string			59	set:		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::__construct($site_units)	both	44	bool			59	set:		type resolved independently	verified	bool	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::bind($site)	both	274	ast_call_expression			126	ast_call_expression		type resolved independently	verified	ast_call_expression	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::bind($symbols)	both	274	scope			126	scope		type resolved independently	verified	scope	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::bind($syntax)	both	274	provider_syntax			126	provider_syntax		type resolved independently	verified	provider_syntax	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($length)	both	354	int			164	int		type resolved independently	verified	int	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($opening)	both	354	int			164	int		type resolved independently	verified	int	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($source)	both	354	source_file			164	source_file		type resolved independently	verified	source_file	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::companions($session)	both	366	compilation_session			149	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::companions($target)	both	366	entry_target			149	entry_target		type resolved independently	verified	entry_target	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::destination($site)	both	230	ast_provider_call			120	ast_provider_call		type resolved independently	verified	ast_provider_call	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::exchange($requests)	both	61	array		list<provider_exchange_request>	76	vector<provider_exchange_request>		type resolved independently	verified	vector<provider_exchange_request>	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::file_fingerprint($source)	both	349	source_file			159	source_file		type resolved independently	verified	source_file	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate($site)	both	280	ast_provider_call			134	ast_provider_call		type resolved independently	verified	ast_provider_call	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate($symbols)	both	280	scope			134	scope		type resolved independently	verified	scope	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate($types)	both	280	array		list<string>	134	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate_bodies($companions)	both	329	array	&	array<string,array<string,string>>	141	hash<hash<string,string>,string>	&	type resolved independently	verified	hash<hash<string,string>,string>	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generation_fingerprint($request)	PHP only	360	array		array<string,mixed>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generation_fingerprint($signature)	PHP only	360	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse($opening_brace)	both	142	int			98	int		type resolved independently	verified	int	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse($source)	both	142	source_file			98	source_file		type resolved independently	verified	source_file	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_block($key)	both	167	string			105	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_block($opening)	both	167	int			105	int		type resolved independently	verified	int	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_block($source)	both	167	source_file			105	source_file		type resolved independently	verified	source_file	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_remote($opening_brace)	both	208	int			112	int		type resolved independently	verified	int	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_remote($source)	both	208	source_file			112	source_file		type resolved independently	verified	source_file	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::request($fields)	both	129	array		mixed[]	85	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::request($offset)	both	129	int			85	int		type resolved independently	verified	int	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::request($op)	both	129	string			85	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::request($source)	both	129	source_file			85	source_file		type resolved independently	verified	source_file	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::restore($files)	both	135	array		array<string,provider_source_cache>	92	hash<provider_source_cache,string>		type resolved independently	verified	hash<provider_source_cache,string>	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::restore($published)	both	135	?provider_bundle_reader			92	?provider_bundle_reader		type resolved independently	verified	?provider_bundle_reader	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($block)	both	266	?string			154	?string		type resolved independently	verified	?string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($declaration)	both	266	string			154	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($introducer)	both	266	string			154	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($ordinal)	both	266	int			154	int		type resolved independently	verified	int	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($source)	both	266	string			154	string		type resolved independently	verified	string	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\pipe_syntax::__construct($block_id)	both	10	?string			15	set:		prepared	verified	?string	prepared
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\pipe_syntax::__construct($captures)	both	10	array		list<int>	15	vector<uint32>		prepared	verified	vector<uint32>	prepared; validated byte-position narrowing
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\pipe_syntax::__construct($end)	both	10	int			15	int		prepared	verified	int	prepared
@@ -246,23 +251,23 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\pipe_syntax::__construct($opening)	both	10	int		uint32	15	set:		prepared	verified	uint32	prepared
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\pipe_syntax::__construct($property)	both	10	?string			15	set:		prepared	verified	?string	prepared
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\pipe_syntax::__construct($root_type)	both	10	string			15	set:		prepared	verified	string	prepared
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::__construct	both	43				59			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::__destruct	both	48				66			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::bind	both	269	string			127	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::block_fingerprint	both	349	string			165	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::companions	both	361	array		array<string,ast_file_node>	150	hash<ast_file_node,string>		type resolved independently	verified	hash<ast_file_node,string>	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::destination	both	225	provider_site_destination			121	provider_site_destination		type resolved independently	verified	provider_site_destination	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::exchange	both	60	array		array[]	76	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::file_fingerprint	both	344	string			160	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generate	both	275	void			135	void		type resolved independently	verified	void	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generate_bodies	both	324	void			142	void		type resolved independently	verified	void	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generation_fingerprint	PHP only	355	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::parse	both	140	provider_syntax			99	provider_syntax		type resolved independently	verified	provider_syntax	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::parse_block	both	164	pipe_syntax			106	pipe_syntax		type resolved independently	verified	pipe_syntax	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::parse_remote	both	203	pipe_syntax			113	pipe_syntax		type resolved independently	verified	pipe_syntax	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::request	both	128	array		mixed[]	85	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::restore	both	134	void			93	void		type resolved independently	verified	void	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::site_id	both	261	string			155	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::__construct	both	44				59			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::__destruct	both	49				66			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::bind	both	274	string			126	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::block_fingerprint	both	354	string			164	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::companions	both	366	array		array<string,ast_file_node>	149	hash<ast_file_node,string>		type resolved independently	verified	hash<ast_file_node,string>	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::destination	both	230	provider_site_destination			120	provider_site_destination		type resolved independently	verified	provider_site_destination	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::exchange	both	61	array		array[]	76	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::file_fingerprint	both	349	string			159	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generate	both	280	void			134	void		type resolved independently	verified	void	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generate_bodies	both	329	void			141	void		type resolved independently	verified	void	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generation_fingerprint	PHP only	360	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::parse	both	142	provider_syntax			98	provider_syntax		type resolved independently	verified	provider_syntax	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::parse_block	both	167	pipe_syntax			105	pipe_syntax		type resolved independently	verified	pipe_syntax	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::parse_remote	both	208	pipe_syntax			112	pipe_syntax		type resolved independently	verified	pipe_syntax	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::request	both	129	array		mixed[]	85	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::restore	both	135	void			92	void		type resolved independently	verified	void	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::site_id	both	266	string			154	string		type resolved independently	verified	string	type resolved independently
 01_prepare_inputs/pipe_provider	return	scpp\compiler\pipe_syntax::__construct	both	10				15			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/program	field	scpp\compiler\module_definition::$artifacts	both	18	array		list<string>	18	vector<string>		prepared	verified	vector<string>	prepared
 01_prepare_inputs/program	field	scpp\compiler\module_definition::$dependencies	both	13	array		list<string>	13	vector<string>		prepared	verified	vector<string>	prepared
@@ -389,6 +394,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/project_records	return	scpp\compiler\project_source_stamp::fields	both	23	array		array<string,mixed>	21	array			needs a decision		Select a collection, record or boundary contract
 01_prepare_inputs/provider_records	field	scpp\compiler\provider_block_cache::$blocks	both	309	array		array<string,provider_saved_block>	236	hash<provider_saved_block,string>		prepared	verified	hash<provider_saved_block,string>	prepared
 01_prepare_inputs/provider_records	field	scpp\compiler\provider_block_cache::$flavor	both	307	string			234	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_bundle_reader::$sources	both	327	array		array<string,mixed>	250	mixed		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
 01_prepare_inputs/provider_records	field	scpp\compiler\provider_capture_parameter::$capture	both	107	string			82	string		prepared	verified	string	prepared
 01_prepare_inputs/provider_records	field	scpp\compiler\provider_capture_parameter::$name	both	105	string			80	string		prepared	verified	string	prepared
 01_prepare_inputs/provider_records	field	scpp\compiler\provider_capture_parameter::$type	both	106	string			81	string		prepared	verified	string	prepared
@@ -426,6 +432,14 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/provider_records	field	scpp\compiler\provider_source_cache::$sites	both	279	array		array<string,provider_generated_site>	210	hash<provider_generated_site,string>		prepared	verified	hash<provider_generated_site,string>	prepared
 01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_block_cache::__construct($flavor)	both	311	string			238	set:		prepared	verified	string	prepared
 01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_block_cache::write_fields($out)	both	316	provider_field_writer			242	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_bundle_reader::__construct($sources)	both	329	array		array<string,mixed>	252	set:		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_bundle_reader::block($flavor)	both	348	string			261	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_bundle_reader::block($key)	both	348	string			261	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_bundle_reader::file($digest)	both	334	string			256	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_bundle_reader::file($key)	both	334	string			256	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_bundle_reader::read_sites($file)	both	370	provider_source_cache			271	provider_source_cache		prepared	verified	provider_source_cache	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_bundle_reader::read_sites($rows)	both	370	mixed			271	mixed		prepared	verified	mixed	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_bundle_reader::valid_syntax($row)	both	362	mixed			266	mixed		prepared	verified	mixed	prepared
 01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_cache_record::write_fields($out)	both	9	provider_field_writer			9	provider_field_writer		prepared	verified	provider_field_writer	prepared
 01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::__construct($capture)	both	109	string			84	set:		prepared	verified	string	prepared
 01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::__construct($name)	both	109	string			84	set:		prepared	verified	string	prepared
@@ -484,6 +498,11 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_source_cache::write_fields($out)	both	281	provider_field_writer			212	provider_field_writer		prepared	verified	provider_field_writer	prepared
 01_prepare_inputs/provider_records	return	scpp\compiler\provider_block_cache::__construct	both	311				238			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/provider_records	return	scpp\compiler\provider_block_cache::write_fields	both	316	void			242	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_bundle_reader::__construct	both	329				252			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_bundle_reader::block	both	348	?provider_block_cache			261	?provider_block_cache		prepared	verified	?provider_block_cache	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_bundle_reader::file	both	334	?provider_file_cache			256	?provider_file_cache		prepared	verified	?provider_file_cache	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_bundle_reader::read_sites	both	370	void			271	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_bundle_reader::valid_syntax	both	362	bool			266	bool		prepared	verified	bool	prepared
 01_prepare_inputs/provider_records	return	scpp\compiler\provider_cache_record::write_fields	both	9	void			9	void		prepared	verified	void	prepared
 01_prepare_inputs/provider_records	return	scpp\compiler\provider_capture_parameter::__construct	both	109				84			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/provider_records	return	scpp\compiler\provider_capture_parameter::write_fields	both	117	void			89	void		prepared	verified	void	prepared
@@ -5374,20 +5393,20 @@ compiler/incremental_project	field	scpp\compiler\Incremental_Project::$compiler	
 compiler/incremental_project	field	scpp\compiler\Incremental_Project::$destination_plans	both	18	array		array<string,array<string,Destination_Plan>>	18	hash<hash<Destination_Plan,string>,string>		prepared	verified	hash<hash<Destination_Plan,string>,string>	prepared
 compiler/incremental_project	field	scpp\compiler\Incremental_Project::$directory	both	23	string			24	string		prepared	verified	string	prepared
 compiler/incremental_project	field	scpp\compiler\Incremental_Project::$output	both	16	?cpp_program_output			16	?cpp_program_output		prepared	verified	?cpp_program_output	prepared
-compiler/incremental_project	field	scpp\compiler\Incremental_Project::$provider_sites	both	20	array		array<string,array>	21	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+compiler/incremental_project	field	scpp\compiler\Incremental_Project::$provider_sites	both	20	array		array<string,array<string,provider_source_cache>>	21	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
 compiler/incremental_project	field	scpp\compiler\Incremental_Project::$session	both	14	?compilation_session			14	?compilation_session		prepared	verified	?compilation_session	prepared
 compiler/incremental_project	field	scpp\compiler\Incremental_Project::$target	both	25	entry_target			26	entry_target		prepared	verified	entry_target	prepared
-compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($application)	both	28	string			30	string		type resolved independently	verified	string	type resolved independently
-compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($directory)	both	28	string			30	string		type resolved independently	verified	string	type resolved independently
-compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($runtime)	both	28	?string			30	?string		type resolved independently	verified	?string	type resolved independently
-compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($target)	both	28	entry_target			30	entry_target		type resolved independently	verified	entry_target	type resolved independently
+compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($application)	both	28	string			30	string		prepared	verified	string	prepared
+compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($directory)	both	28	string			30	string		prepared	verified	string	prepared
+compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($runtime)	both	28	?string			30	?string		prepared	verified	?string	prepared
+compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($target)	both	28	entry_target			30	entry_target		prepared	verified	entry_target	prepared
 compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::compile($optimize_functions)	both	59	array		list<string>	57	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
 compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::compile($session)	both	59	compilation_session			57	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
 compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::run($optimize_functions)	both	42	array		list<string>	45	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-compiler/incremental_project	return	scpp\compiler\Incremental_Project::__construct	both	28				30			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+compiler/incremental_project	return	scpp\compiler\Incremental_Project::__construct	both	28				30			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 compiler/incremental_project	return	scpp\compiler\Incremental_Project::compile	both	59	array		array<string,mixed>	57	array			needs a decision		Boundary, identity or shape needs site-specific qualification
 compiler/incremental_project	return	scpp\compiler\Incremental_Project::run	both	42	array		array<string,mixed>	45	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-compiler/incremental_project	return	scpp\compiler\Incremental_Project::session	both	89	?compilation_session			64	?compilation_session		type resolved independently	verified	?compilation_session	type resolved independently
+compiler/incremental_project	return	scpp\compiler\Incremental_Project::session	both	89	?compilation_session			64	?compilation_session		prepared	verified	?compilation_session	prepared
 compiler/names	constant	scpp\compiler\Cpp_Identifier::KEYWORDS	both	35	string			31	string		prepared	verified	string	prepared
 compiler/names	field	scpp\compiler\cpp_name_parts::$local_name	both	10	string			10	string		prepared	verified	string	prepared
 compiler/names	field	scpp\compiler\cpp_name_parts::$scope	both	9	string			9	string		prepared	verified	string	prepared
@@ -5453,10 +5472,10 @@ compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($optim
 compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($previous)	both	131	?cpp_bundle_prior			98	?cpp_bundle_prior		type resolved independently	verified	?cpp_bundle_prior	type resolved independently
 compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($session)	both	130	compilation_session			97	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
 compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($state)	both	130	?project_input_snapshot			97	?project_input_snapshot		type resolved independently	verified	?project_input_snapshot	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($output_directory)	both	21	?string			25	?string		type resolved independently	verified	?string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($path)	both	21	string			25	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($previous)	both	21	?compilation_session			25	?compilation_session		type resolved independently	verified	?compilation_session	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($provider_sites)	both	22	array		array<string,array>	26	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($output_directory)	both	21	?string			25	?string		prepared	verified	?string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($path)	both	21	string			25	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($previous)	both	21	?compilation_session			25	?compilation_session		prepared	verified	?compilation_session	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($provider_sites)	both	22	array		array<string,array<string,provider_source_cache>>	26	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($directory)	both	70	string			63	string		prepared	verified	string	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($facts)	both	70	string			63	string		prepared	verified	string	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($force)	both	70	bool			63	bool		prepared	verified	bool	prepared
@@ -5475,7 +5494,7 @@ compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($session)	
 compiler/project	return	scpp\compiler\Project_Compiler::__construct	both	13				14			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 compiler/project	return	scpp\compiler\Project_Compiler::compile	both	121	array		array<string,mixed>	92	array			needs a decision		Boundary, identity or shape needs site-specific qualification
 compiler/project	return	scpp\compiler\Project_Compiler::compile_report	both	132	project_build_report			99	project_build_report		type resolved independently	verified	project_build_report	type resolved independently
-compiler/project	return	scpp\compiler\Project_Compiler::frontend	both	22	compilation_session			26	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
+compiler/project	return	scpp\compiler\Project_Compiler::frontend	both	22	compilation_session			26	compilation_session		prepared	verified	compilation_session	prepared
 compiler/project	return	scpp\compiler\Project_Compiler::project_report	both	71	project_build_report			64	project_build_report		prepared	verified	project_build_report	prepared
 compiler/project	return	scpp\compiler\Project_Compiler::run	both	53	array		array<string,mixed>	44	array			needs a decision		Boundary, identity or shape needs site-specific qualification
 compiler/project	return	scpp\compiler\Project_Compiler::run_loaded	both	64	array		array<string,mixed>	57	array			needs a decision		Boundary, identity or shape needs site-specific qualification

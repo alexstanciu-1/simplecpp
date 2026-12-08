@@ -43,17 +43,26 @@ final class Expression_Providers
 
 	/** METHODS */
 	/** Seed native adapters with handle-free records from a successful publication.
-	 * @param array<string,array> $cache */
+	 * @param array<string,array<string,provider_source_cache>> $cache */
 	###:migration_stub:class:Expression_Providers:method:restore_sites
-	###:migration_issue:record_shape:class:Expression_Providers:method:restore_sites:parameter:cache:type:array Define persistent provider site and file metadata without retaining process handles across builds.
-	public function restore_sites(array $cache): void
+	public function restore_sites(hash<hash<provider_source_cache,string>,string> $cache): void
+	{
+	}
+
+	/** Hold a snapshot of the mutable source maps. Their leaf records are immutable. */
+	public function saved_sites(): hash<hash<provider_source_cache,string>,string>
+	{
+		return [];
+	}
+
+	/** Read only the selected provider and source when importing the bundle. */
+	public function restore_published_sites(mixed $cache): void
 	{
 	}
 
 	/** @return array<string,array> Records for sites present in this build. */
-	###:migration_stub:class:Expression_Providers:method:saved_sites
-	###:migration_issue:record_shape:class:Expression_Providers:method:saved_sites:return:type:array Define persistent provider site and file metadata without retaining process handles across builds.
-	public function saved_sites(): array
+	###:migration_stub:class:Expression_Providers:method:published_sites
+	public function published_sites(): mixed
 	{
 		return [];
 	}

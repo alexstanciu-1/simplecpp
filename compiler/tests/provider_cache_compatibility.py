@@ -67,6 +67,21 @@ def record_edges(root):
     return wire
 
 
+def restore_record_edges(wire):
+    script = r"""
+    namespace scpp\compiler;
+    require $argv[1] . '/compiler/01_prepare_inputs/provider_records.php';
+    $rows = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+    $reader = new provider_bundle_reader(array_combine(['emptyFile', 'emptyBlock', 'file', 'block'], $rows));
+    if ($reader->file('file', 'changed') !== null || $reader->block('block', 'js') !== null
+        || $reader->file('missing', 'digest') !== null || $reader->file('block', 'digest') !== null) exit(1);
+    $restored = [$reader->file('emptyFile', 'digest'), $reader->block('emptyBlock', 'php'),
+                 $reader->file('file', 'digest'), $reader->block('block', 'php')];
+    echo json_encode(array_map(provider_field_writer::record(...), $restored), JSON_THROW_ON_ERROR);
+    """
+    assert subprocess.check_output(['php', '-r', script, str(ROOT)], input=wire) == wire
+
+
 def persisted_records(manifest):
     # Compare the bytes emitted by the bundle writer, including object order and [] versus {}.
     start = re.search(r'"provider_sites"\s*:\s*', manifest).end()
@@ -157,7 +172,9 @@ if __name__ == '__main__':
     parser.add_argument('baseline', type=Path, help='baseline checkout with matching generated compiler APIs and runtime')
     parser.add_argument('build', type=Path)
     args = parser.parse_args()
-    assert record_edges(args.baseline.resolve()) == record_edges(ROOT)
+    prior_wire = record_edges(args.baseline.resolve())
+    assert prior_wire == record_edges(ROOT)
+    restore_record_edges(prior_wire)
     with tempfile.TemporaryDirectory() as tmp:
         for mode in ('file', 'block'):
             verify(Path(tmp) / mode, mode, args.baseline.resolve(), args.build.resolve() / 'native-layout/facts.json')

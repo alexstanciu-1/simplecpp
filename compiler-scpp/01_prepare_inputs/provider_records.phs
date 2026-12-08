@@ -243,3 +243,32 @@ final class provider_block_cache extends provider_source_cache
 	{
 	}
 }
+
+/** Decode handle-free bundle data only for a selected source with a matching digest or flavor. */
+final class provider_bundle_reader
+{
+	private readonly mixed $sources;
+
+	public function __construct(set:$sources)
+	{
+	}
+
+	public function file(string $key, string $digest): ?provider_file_cache
+	{
+		return null;
+	}
+
+	public function block(string $key, string $flavor): ?provider_block_cache
+	{
+		return null;
+	}
+
+	private static function valid_syntax(mixed $row): bool
+	{
+		return false;
+	}
+
+	private static function read_sites(provider_source_cache $file, mixed $rows): void
+	{
+	}
+}

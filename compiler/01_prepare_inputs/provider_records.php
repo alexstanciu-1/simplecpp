@@ -320,3 +320,60 @@ final class provider_block_cache extends provider_source_cache
 		$out->sites('sites', $this->sites);
 	}
 }
+
+/** Decode handle-free bundle data only for a selected source with a matching digest or flavor. */
+final class provider_bundle_reader
+{
+	private readonly array $sources /** array<string,mixed> */;
+
+	public function __construct(array $sources /** array<string,mixed> */)
+	{
+		$this->sources = $sources;
+	}
+
+	public function file(string $key, string $digest): ?provider_file_cache
+	{
+		$row = $this->sources[$key] ?? null;
+		if (($row['digest'] ?? null) !== $digest || !is_array($row['syntax'] ?? null)) return null;
+		$file = new provider_file_cache($digest);
+		foreach ($row['syntax'] as $opening => $syntax) {
+			if (!is_int($opening) || !is_int($syntax['end'] ?? null) || $syntax['end'] <= $opening
+				|| !self::valid_syntax($syntax)) continue;
+			$file->syntax[$opening] = new provider_saved_syntax($syntax['end'], $syntax['captures'], $syntax['root_type'], $syntax['property']);
+		}
+		self::read_sites($file, $row['sites'] ?? null);
+		return $file;
+	}
+
+	public function block(string $key, string $flavor): ?provider_block_cache
+	{
+		$row = $this->sources[$key] ?? null;
+		if (($row['flavor'] ?? null) !== $flavor || !is_array($row['blocks'] ?? null)) return null;
+		$file = new provider_block_cache($flavor);
+		foreach ($row['blocks'] as $id => $block) {
+			if (!is_string($id) || !is_int($block['length'] ?? null) || $block['length'] <= 0
+				|| !is_string($block['prefix'] ?? null) || !self::valid_syntax($block)) continue;
+			$file->blocks[$id] = new provider_saved_block($block['length'], $block['prefix'], $block['captures'], $block['root_type'], $block['property']);
+		}
+		self::read_sites($file, $row['sites'] ?? null);
+		return $file;
+	}
+
+	private static function valid_syntax(mixed $row): bool
+	{
+		return is_string($row['root_type'] ?? null) && array_key_exists('property', $row)
+			&& ($row['property'] === null || is_string($row['property']))
+			&& is_array($row['captures'] ?? null) && array_is_list($row['captures'])
+			&& array_all($row['captures'], static fn($at): bool => is_int($at) && $at >= 0 && $at <= 0xffffffff);
+	}
+
+	private static function read_sites(provider_source_cache $file, mixed $rows): void
+	{
+		if (!is_array($rows)) return;
+		foreach ($rows as $name => $site) {
+			if (is_string($name) && is_string($site['digest'] ?? null) && is_string($site['code'] ?? null)) {
+				$file->sites[$name] = new provider_generated_site($site['digest'], $site['code']);
+			}
+		}
+	}
+}

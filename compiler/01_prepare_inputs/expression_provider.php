@@ -90,16 +90,37 @@ final class Expression_Providers
 
 	/** METHODS */
 	/** Seed native adapters with handle-free records from a successful publication.
-	 * @param array<string,array> $cache */
-	public function restore_sites(array $cache): void
+	 * @param array<string,array<string,provider_source_cache>> $cache */
+	public function restore_sites(array $cache /** array<string,array<string,provider_source_cache>> */): void
 	{
 		foreach ($this->providers as $provider) {
 			if ($provider instanceof Pipe_Provider) $provider->restore($cache[$provider->identity] ?? []);
 		}
 	}
 
+	/** Hold a snapshot of the mutable source maps. Their leaf records are immutable. */
+	public function saved_sites(): array /** array<string,array<string,provider_source_cache>> */
+	{
+		$cache = [];
+		foreach ($this->providers as $provider) {
+			if (!$provider instanceof Pipe_Provider) continue;
+			foreach ($provider->files as $key => $file) $cache[$provider->identity][$key] = clone $file;
+		}
+		return $cache;
+	}
+
+	/** Read only the selected provider and source when importing the bundle. */
+	public function restore_published_sites(mixed $cache): void
+	{
+		foreach ($this->providers as $provider) {
+			if (!$provider instanceof Pipe_Provider) continue;
+			$rows = $cache[$provider->identity] ?? null;
+			$provider->restore([], is_array($rows) ? new provider_bundle_reader($rows) : null);
+		}
+	}
+
 	/** @return array<string,array> Records for sites present in this build. */
-	public function saved_sites(): array
+	public function published_sites(): array
 	{
 		$cache = [];
 		foreach ($this->providers as $provider) {

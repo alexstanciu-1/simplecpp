@@ -17,9 +17,9 @@ final class Project_Compiler
 
 	/** METHODS */
 	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
-	 * @param array<string,array> $provider_sites */
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites */
 	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null,
-		array $provider_sites /** array<string,array> */ = []): compilation_session
+		array $provider_sites /** array<string,array<string,provider_source_cache>> */ = []): compilation_session
 	{
 		$candidate = (new Module_Loader($this->runtime))->load($path, $output_directory);
 		$candidate->entry->expressions?->restore_sites($provider_sites);
@@ -99,7 +99,7 @@ final class Project_Compiler
 			}
 			return new project_build_report($directory . '/manifest.json', count($cached->sources), count($cached->translation_units), false);
 		}
-		if (!$force) $session->entry->expressions?->restore_sites($previous->manifest['build']['provider_sites'] ?? []);
+		if (!$force) $session->entry->expressions?->restore_published_sites($previous->manifest['build']['provider_sites'] ?? []);
 		return $this->compile_report($session, $facts, $directory, $stamps, $changes, $previous, $optimize_functions);
 	}
 
@@ -163,7 +163,7 @@ final class Project_Compiler
 			}
 			$state = $state->with_digests($digests);
 		}
-		Cpp_Bundle::write_expected($directory, $output, $inputs, $state, $previous, $session->entry->expressions?->saved_sites() ?? []);
+		Cpp_Bundle::write_expected($directory, $output, $inputs, $state, $previous, $session->entry->expressions?->published_sites() ?? []);
 		return new project_build_report($directory . '/manifest.json', count($program->files), count($output->translation_units()), true, $changes);
 	}
 }

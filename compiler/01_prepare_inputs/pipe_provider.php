@@ -29,8 +29,9 @@ final class Pipe_Provider implements expression_provider
 	private array $sources /** array<string,string> */ = [];
 	/** @var array<string,provider_pending_generation|null> Sites awaiting body generation, keyed by assigned function name. */
 	private array $pending_sites /** array<string,provider_pending_generation|null> */ = [];
-	/** @var array<string,array> Bundle-format baseline by logical source. Decode only entries selected for reuse. */
-	private array $baseline = [];
+	/** Handle-free baseline by logical source. */
+	private array $baseline /** array<string,provider_source_cache> */ = [];
+	private ?provider_bundle_reader $published = null;
 	/** @var array<string,provider_source_cache> Current source identities, syntax metadata and typed bodies. */
 	public private(set) array $files /** array<string,provider_source_cache> */ = [];
 	public bool $collecting = false;
@@ -130,10 +131,11 @@ final class Pipe_Provider implements expression_provider
 		return $this->exchange([new provider_exchange_request($source, $offset, $op, $fields)])[0];
 	}
 
-	/** @param array<string,array> $files */
-	public function restore(array $files): void
+	/** @param array<string,provider_source_cache> $files */
+	public function restore(array $files /** array<string,provider_source_cache> */, ?provider_bundle_reader $published = null): void
 	{
 		$this->baseline = $files;
+		$this->published = $published;
 	}
 
 	/** Match exact source bytes and host flavor before reusing offsets. */
@@ -145,13 +147,14 @@ final class Pipe_Provider implements expression_provider
 		if ($file === null) {
 			$digest = self::file_fingerprint($source);
 			$this->files[$key] = $file = new provider_file_cache($digest);
-			if (($this->baseline[$key]['digest'] ?? null) !== $digest) unset($this->baseline[$key]);
+			$prior = $this->baseline[$key] ?? $this->published?->file($key, $digest);
+			if ($prior instanceof provider_file_cache && $prior->digest === $digest) $this->baseline[$key] = $prior;
+			else unset($this->baseline[$key]);
 		} elseif (!($file instanceof provider_file_cache)) {
 			throw new \LogicException('Provider cache mode changed within one source');
 		}
-		$metadata = $this->baseline[$key]['syntax'][$opening_brace] ?? null;
-		if ($metadata !== null) {
-			$saved = new provider_saved_syntax($metadata['end'], $metadata['captures'], $metadata['root_type'], $metadata['property']);
+		$saved = $this->baseline[$key]->syntax[$opening_brace] ?? null;
+		if ($saved !== null) {
 			$file->syntax[$opening_brace] = $saved;
 			return new pipe_syntax($saved->end, $saved->captures, null, $saved->root_type, $saved->property, $opening_brace);
 		}
@@ -166,9 +169,11 @@ final class Pipe_Provider implements expression_provider
 		$file = $this->files[$key] ?? null;
 		if ($file === null) {
 			$this->files[$key] = $file = new provider_block_cache($source->flavor->value);
-			if (($this->baseline[$key]['flavor'] ?? null) !== $source->flavor->value) unset($this->baseline[$key]);
-			foreach ($this->baseline[$key]['blocks'] ?? [] as $saved) {
-				$this->block_lengths[$key][$saved['prefix']][$saved['length']] = true;
+			$prior = $this->baseline[$key] ?? $this->published?->block($key, $source->flavor->value);
+			if ($prior instanceof provider_block_cache && $prior->flavor === $source->flavor->value) $this->baseline[$key] = $prior;
+			else unset($this->baseline[$key]);
+			foreach ($this->baseline[$key]->blocks ?? [] as $saved) {
+				$this->block_lengths[$key][$saved->prefix][$saved->length] = true;
 			}
 		} elseif (!($file instanceof provider_block_cache)) {
 			throw new \LogicException('Provider cache mode changed within one source');
@@ -178,9 +183,9 @@ final class Pipe_Provider implements expression_provider
 		foreach ($lengths as $length => $_) {
 			if ($length > strlen($source->content) - $opening) continue;
 			$id = self::block_fingerprint($source, $opening, $length);
-			$saved = $this->baseline[$key]['blocks'][$id] ?? null;
+			$saved = $this->baseline[$key]->blocks[$id] ?? null;
 			if ($saved === null) continue;
-			$block = $file->blocks[$id] ??= new provider_saved_block($length, $saved['prefix'], $saved['captures'], $saved['root_type'], $saved['property']);
+			$block = $file->blocks[$id] ??= $saved;
 			$captures = array_map(static fn(int $relative): int => $opening + $relative, $block->captures);
 			return new pipe_syntax($opening + $block->length, $captures, null, $block->root_type, $block->property, $opening, $id);
 		}
@@ -300,9 +305,9 @@ final class Pipe_Provider implements expression_provider
 		$symbols->publish_entry($key,$decl,true);
 		Function_Preparation::signature($decl,$symbols,$decl,null);
 		$digest = self::generation_fingerprint($writer->fields, $signature);
-		$saved = $this->baseline[$slot->source]['sites'][$name] ?? null;
-		if (($saved['digest'] ?? null) === $digest && is_string($saved['code'] ?? null)) {
-			$this->files[$slot->source]->sites[$name] = new provider_generated_site($digest, $saved['code']);
+		$saved = $this->baseline[$slot->source]->sites[$name] ?? null;
+		if ($saved?->digest === $digest) {
+			$this->files[$slot->source]->sites[$name] = $saved;
 			$this->pending_sites[$name] = null;
 			return;
 		}

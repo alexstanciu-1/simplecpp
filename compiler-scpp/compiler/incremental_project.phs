@@ -16,9 +16,9 @@ final class Incremental_Project
 	private ?cpp_program_output $output = null;
 	/** @var array<string,array<string,Destination_Plan>> Last successfully published selection. */
 	private hash<hash<Destination_Plan,string>,string> $destination_plans = [];
-	/** @var array<string,array> Handle-free provider records from the last successful build. */
+	/** @var array<string,array<string,provider_source_cache>> Handle-free provider records from the last successful build. */
 	###:migration_issue:record_shape:class:Incremental_Project:property:provider_sites:type:array Persist provider site metadata without carrying process handles.
-	private array $provider_sites = [];
+	private hash<hash<provider_source_cache,string>,string> $provider_sites = [];
 	private readonly Project_Compiler $compiler;
 	private readonly string $application;
 	private readonly string $directory;

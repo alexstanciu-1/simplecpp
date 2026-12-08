@@ -18,12 +18,12 @@ final class Project_Compiler
 
 	/** METHODS */
 	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
-	 * @param array<string,array> $provider_sites */
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites */
 	###:migration_stub:class:Project_Compiler:method:frontend
 	###:migration_issue:default:class:Project_Compiler:method:frontend:parameter:provider_sites:type:array Preserve the collection default when omitted.
 	###:migration_issue:record_shape:class:Project_Compiler:method:frontend:parameter:provider_sites:type:array Persist provider site metadata without carrying process handles.
 	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null,
-		array $provider_sites /** array<string,array> */ = []): compilation_session
+		hash<hash<provider_source_cache,string>,string> $provider_sites = []): compilation_session
 	{
 		throw new \Exception("Unported class:Project_Compiler:method:frontend");
 	}

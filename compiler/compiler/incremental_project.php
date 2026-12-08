@@ -16,8 +16,8 @@ final class Incremental_Project
 	private ?cpp_program_output $output = null;
 	/** @var array<string,array<string,Destination_Plan>> Last successfully published selection. */
 	private array $destination_plans /** array<string,array<string,Destination_Plan>> */ = [];
-	/** @var array<string,array> Handle-free provider records from the last successful build. */
-	private array $provider_sites = [];
+	/** @var array<string,array<string,provider_source_cache>> Handle-free provider records from the last successful build. */
+	private array $provider_sites /** array<string,array<string,provider_source_cache>> */ = [];
 	private readonly Project_Compiler $compiler;
 	private readonly string $application;
 	private readonly string $directory;
