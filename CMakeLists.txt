@@ -468,6 +468,8 @@ if(BUILD_TESTING)
   add_test(NAME compiler_last_use_transfer COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/last_use_transfer_quick.py)
   add_test(NAME compiler_collection_transfer COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/collection_transfer.py --quick)
   add_test(NAME compiler_destination_append COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/destination_append.py --quick-runtime $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_destination_append COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_destination_append.py $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_lowered_sequence_assignment COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_sequence_assignment.py --archive $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_lowered_ir_destination_append COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/destination_append.py --ir-cpp --quick-runtime $<TARGET_FILE:scpp_runtime>)

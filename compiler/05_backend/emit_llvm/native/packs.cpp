@@ -57,6 +57,8 @@ extern "C" void scpp_seq_replace(sequence* dst, sequence* src) noexcept { *dst =
 extern "C" void scpp_seq_copy(void* out, const sequence* src) { new (out) sequence(*src); }
 extern "C" void scpp_seq_drop(sequence* v) noexcept { v->~sequence(); }
 extern "C" void scpp_seq_reserve(sequence* v, int64_t count, size_t width) { scpp_ir::reserve_records(*v, count, width); }
+extern "C" void* scpp_seq_fresh_slot(sequence* v, size_t width) { return v->fresh_slot(width); }
+extern "C" void scpp_seq_finish_append(sequence* v) noexcept { v->finish_append(); }
 extern "C" void scpp_seq_clear(sequence* v) noexcept { v->clear(); }
 extern "C" int64_t scpp_seq_size(const sequence* v) noexcept { return v->size(); }
 extern "C" void* scpp_seq_at(sequence* v, int64_t index, size_t width) { return v->slot(index, width); }

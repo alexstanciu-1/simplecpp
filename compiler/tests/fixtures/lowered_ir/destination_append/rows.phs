@@ -1,0 +1,25 @@
+struct Row {
+    public int $id;
+    public int $delta;
+    public int $ordinal;
+}
+
+function append_rows(int $limit): int {
+    $rows vector<Row> = [];
+    $rows->reserve(2);
+    $i = 0;
+    $base = 11;
+    while ($i < $limit) {
+        $i++;
+        $row Row;
+        $row->id = $base - $i;
+        $row->delta = $i - $base;
+        $row->ordinal = $i;
+        $rows[] = $row;
+    }
+    $sum = 0;
+    foreach ($rows as $item) {
+        $sum = $sum + $item->id * 100 + $item->delta * 10 + $item->ordinal;
+    }
+    return $sum;
+}

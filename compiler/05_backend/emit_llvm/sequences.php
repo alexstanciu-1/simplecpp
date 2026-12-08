@@ -15,6 +15,26 @@ trait Llvm_Sequences
 		return $layout;
 	}
 
+	/** Acquire uninitialized storage before writing the proven nonthrowing scalar fields.
+	 * @param lowered_cleanup_local[] $actions
+	 */
+	private function destination_append(lowered_destination_append $append, Llvm_Control $flow, array $actions): string
+	{
+		$this->scalar_helpers['seq_fresh_slot'] = "declare ptr @scpp_seq_fresh_slot(ptr, i64)\n";
+		$this->scalar_helpers['seq_finish_append'] = "declare void @scpp_seq_finish_append(ptr) nounwind\n";
+		$container = '%' . $append->container->name;
+		$type = '%' . $append->element;
+		$width = "ptrtoint (ptr getelementptr ($type, ptr null, i32 1) to i64)";
+		$slot = $flow->name('append.slot');
+		$text = $flow->call("ptr @scpp_seq_fresh_slot(ptr $container, i64 $width)", $slot, $actions);
+		foreach ($append->fields as $index => $value) {
+			$field = $flow->name('append.field');
+			$text .= "  %$field = getelementptr $type, ptr %$slot, i32 0, i32 $index\n";
+			$text .= '  store i64 ' . self::operand($value) . ", ptr %$field\n";
+		}
+		return $text . "  call void @scpp_seq_finish_append(ptr $container)\n";
+	}
+
 	/**
 	 * Emit the selected operation using the sequence element's storage contract.
 	 * @param lowered_cleanup_local[] $actions

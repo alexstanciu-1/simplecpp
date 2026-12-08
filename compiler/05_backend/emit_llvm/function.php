@@ -99,6 +99,10 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("ptr @$name(ptr %{$step->table->name}, ptr %{$step->position->name})", $step->slot->name, $actions);
 				continue;
 			}
+			if ($step instanceof lowered_destination_append) {
+				$text .= $this->destination_append($step, $flow, $actions);
+				continue;
+			}
 			if ($step instanceof lowered_sequence_op || $step instanceof lowered_sequence_assignment) {
 				$text .= $this->sequence_instruction($step, $flow, $actions);
 				continue;

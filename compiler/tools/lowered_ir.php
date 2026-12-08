@@ -6,8 +6,18 @@ use scpp\compiler\{Cpp_Emitter, Cpp_Program, Program_Frontend, Scalar_Cpp, Scala
 
 require_once __DIR__ . '/../boot.php';
 
+$selected_functions = [];
+while (count($argv) > 4 && str_starts_with(end($argv), '--optimize-function=')) {
+	$name = substr(array_pop($argv), strlen('--optimize-function='));
+	if ($name === '') {
+		fwrite(\STDERR, "Expected a function name after --optimize-function=\n");
+		exit(2);
+	}
+	$selected_functions[] = $name;
+}
+$argc = count($argv);
 if ($argc !== 4 || !in_array($argv[1], ['current-cpp', 'cpp', 'llvm', 'dump', 'structured-cpp', 'structured-llvm', 'structured-dump'], true)) {
-	fwrite(STDERR, "Usage: php lowered_ir.php current-cpp|[structured-]cpp|[structured-]llvm|[structured-]dump source-file|project-dir output\n");
+	fwrite(STDERR, "Usage: php lowered_ir.php current-cpp|[structured-]cpp|[structured-]llvm|[structured-]dump source-file|project-dir output [--optimize-function=NAME ...]\n");
 	exit(2);
 }
 [, $mode, $file, $destination] = $argv;
@@ -19,6 +29,7 @@ try {
 	if ($mode === 'llvm') require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
 
 	$project = is_dir($file);
+	if ($selected_functions && !$project) throw new RuntimeException('Function selection requires a project');
 	$target = new entry_target(31);
 	if ($project) {
 		$sources = [];
@@ -37,12 +48,13 @@ try {
 	$baseline = memory_get_usage();
 	$start = hrtime(true);
 	$lower_ns = 0;
+	$plans = $selected_functions ? \scpp\compiler\Destination_Plan::select($prepared, $selected_functions) : [];
 	if ($mode === 'current-cpp') {
-		$files = $project ? Cpp_Program::emit($prepared)->files : ['' => (new Cpp_Emitter())->emit($prepared)];
+		$files = $project ? Cpp_Program::emit($prepared, destination_plans: $plans)->files : ['' => (new Cpp_Emitter())->emit($prepared)];
 	} else {
 		$files = [];
 		$runtime_calls = [];
-		$publication = new \scpp\compiler\Lowering_Publication($prepared);
+		$publication = new \scpp\compiler\Lowering_Publication($prepared, $plans);
 		$publish_ns = hrtime(true) - $start;
 		$units = $publication->finish();
 		$lower_ns = hrtime(true) - $start;
