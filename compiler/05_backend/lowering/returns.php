@@ -6,6 +6,22 @@ namespace scpp\compiler;
 /** Select the result storage and transfer for a prepared return value. */
 trait Lowered_Returns
 {
+	/** A private local published immediately before this final return cannot be observed again. */
+	private function returned_sequence_field(ast_return_statement $statement): ?string
+	{
+		$body = $statement->parent;
+		if (!$body instanceof ast_function_body || ($body->statements[array_key_last($body->statements)] ?? null) !== $statement) return null;
+		$write = $body->statements[count($body->statements) - 2] ?? null;
+		if (!$write instanceof ast_field_assignment || !$write->transfer
+			|| !$write->value->local_binding() instanceof ast_local_declaration
+			|| !$statement->value instanceof ast_name_expression
+			|| !$write->target->receiver->refers_to($statement->value->local_binding())) return null;
+		$layout = $this->function->layouts[$this->function->signature->output];
+		$field = $write->target->field;
+		if ($layout->subobject_drops || $statement->value->type_def()->declaration->method('__destruct') !== null) return null;
+		return isset($layout->sequence_elements[$field]) ? $field : null;
+	}
+
 	/** Select the return slot and transfer the result through active cleanup scopes. */
 	private function return_value(ast_return_statement $statement): void
 	{
@@ -15,7 +31,10 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->function->signature->record_result) {
-			$this->initialize_record_value(new scalar_place('result', $this->function->signature->output), $statement->value);
+			$result = new scalar_place('result', $this->function->signature->output);
+			$field = $this->returned_sequence_field($statement);
+			if ($field === null) $this->initialize_record_value($result, $statement->value);
+			else $this->copy_record($result, $this->reference($statement->value), move_sequence: $field);
 			if ($statement === $this->transfer_return) {
 				$this->function->return_kind = scalar_return::record_transfer_out;
 				$this->function->return_value = $this->reference($statement->value);

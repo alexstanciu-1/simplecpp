@@ -105,7 +105,7 @@ trait Lowered_Owners
 		if ($type instanceof vector_type_definition && (self::nested_integer_vector($type) || Lowered_Declarations::shared_slot($type->element_type) || $type->element_type instanceof record_type_definition)) {
 			$this->scoped(function () use ($statement, $target, $type, $retain) {
 				$selected = $retain ? $this->collection_place($target) : null;
-				$value = $this->sequence_snapshot($type, $statement->value);
+				$value = $statement->transfer ? $this->reference($statement->value) : $this->sequence_snapshot($type, $statement->value);
 				$this->sequence_op(sequence_action::replace, $type, $selected ?? $this->reference($target), $value);
 			});
 			return;

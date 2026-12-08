@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
 '''
 
 
-def benchmark(work):
+def prepare_scanner(work):
     app = work / 'app'
     app.mkdir()
     (app / 'module.json').write_text('{"entry":"main.phs"}')
@@ -55,6 +55,11 @@ function checked_scan(string $text, int $hint):int {
     return $n+$last->kind+$last->length;
 }
 """)
+    return app
+
+
+def benchmark(work):
+    app = prepare_scanner(work)
     driver = work / 'driver.cpp'
     driver.write_text(DRIVER)
     samples = {}

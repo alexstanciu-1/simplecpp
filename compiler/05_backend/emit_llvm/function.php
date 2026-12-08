@@ -515,6 +515,16 @@ trait Scalar_Llvm_Function
 					. "  %$step->result = zext i1 %$flag to i64\n";
 				continue;
 			}
+			// The native LLVM string ABI uses the stable owner's address for checked access.
+			if ($step->op === scalar_opcode::byte_view) {
+				$text .= "  %$step->result = getelementptr i8, ptr " . self::operand($step->arguments[0]) . ", i64 0\n";
+				continue;
+			}
+			if ($step->op === scalar_opcode::view_at) {
+				$this->scalar_helpers['i64 @scpp_string_at'] = "declare i64 @scpp_string_at(ptr, i64)\n";
+				$text .= $flow->call("i64 @scpp_string_at(ptr " . self::operand($step->arguments[0]) . ", i64 " . self::operand($step->arguments[1]) . ")", $step->result, $actions);
+				continue;
+			}
 			if (in_array($step->op, [scalar_opcode::string_at, scalar_opcode::string_set, scalar_opcode::checked_byte], true)) {
 				$args = implode(', ', array_map(static fn($v) => ($v instanceof scalar_place ? 'ptr ' : 'i64 ') . self::operand($v), $step->arguments));
 				$callee = match ($step->op) {
@@ -531,9 +541,9 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("$callee($args)", $step->result, $actions);
 				continue;
 			}
-			if ($step->op === scalar_opcode::string_size || $step->op === scalar_opcode::string_compare) {
+			if ($step->op === scalar_opcode::view_size || $step->op === scalar_opcode::string_size || $step->op === scalar_opcode::string_compare) {
 				$this->uses_string_storage = true;
-				$name = $step->op === scalar_opcode::string_size ? 'size' : 'compare';
+				$name = $step->op === scalar_opcode::string_compare ? 'compare' : 'size';
 				$args = implode(', ', array_map(static fn($v) => 'ptr ' . self::operand($v), $step->arguments));
 				$text .= $flow->call("i64 @scpp_string_$name($args)", $step->result, $actions);
 				continue;

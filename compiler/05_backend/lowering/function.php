@@ -48,6 +48,8 @@ final class Scalar_Function_Lowering
 	private ?type_definition $word_result = null;
 	private ?scalar_place $receiver = null;
 	private ?scalar_place $exception_receiver = null;
+	private ?ast_local_declaration $byte_view_length = null;
+	private ?string $byte_view = null;
 	private ?ast_return_statement $transfer_return = null;
 	private int $next_guard /** uint32 */ = 0;
 	/** @var array<int,scalar_place|int|string> Prepared binding identity to storage or immutable operand. */
@@ -170,6 +172,7 @@ final class Scalar_Function_Lowering
 			}
 		}
 		$statements = $body->statements;
+		if ($body instanceof ast_function_body && !$fn->is_async) $this->byte_view_length = $body->byte_view_length;
 		if ($body instanceof ast_function_body && named_record_return($body, (bool)($this->function->layouts[$this->function->signature->output]->subobject_drops ?? [])) !== null) $this->transfer_return = $statements[array_key_last($statements)];
 		if ($fn->is_constructor()) {
 			$base = ($statements[0] ?? null) instanceof ast_base_statement ? array_shift($statements)->value : null;
@@ -243,6 +246,10 @@ final class Scalar_Function_Lowering
 	{
 		foreach ($statements as $statement) {
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
+			if ($statement === $this->byte_view_length) {
+				$field = $statement->initializer->arguments[0];
+				$this->byte_view = $this->function->define(scalar_opcode::byte_view, [$this->reference($field)]);
+			}
 			if (($writes = $this->destination?->writes($statement)) !== null) {
 				if ($writes) $this->destination_append($statement, $writes);
 				continue;

@@ -467,6 +467,11 @@ trait Scalar_Cpp_Function
 				$text .= "    $args[0] = $args[1];\n";
 				continue;
 			}
+			if ($step->op === scalar_opcode::byte_view) {
+				$this->module_headers['scpp/str/checked_byte_view.hpp'] = "#include <scpp/str/checked_byte_view.hpp>\n";
+				$text .= "    const auto $step->result = $args[0].checked_bytes();\n";
+				continue;
+			}
 			if ($step->op === scalar_opcode::sequence_size) {
 				$text .= "    const int64_t $step->result = $args[0].size();\n";
 				continue;
@@ -507,6 +512,7 @@ trait Scalar_Cpp_Function
 				scalar_opcode::segment_size => "scpp_segment_count($args[0])",
 				scalar_opcode::segment_read => "scpp_segment_read($args[0], $args[1])",
 				scalar_opcode::segment_write => "scpp_segment_write($args[0], $args[1], $args[2])",
+				scalar_opcode::view_at => "$args[0].read($args[1])",
 				scalar_opcode::string_at => "$args[0].byte_at($args[1])",
 				scalar_opcode::string_set => "$args[0].set_byte($args[1], $args[2])",
 				scalar_opcode::checked_byte => "scpp::checked_int64_to_uint8($args[0])",
@@ -514,7 +520,7 @@ trait Scalar_Cpp_Function
 				scalar_opcode::echo_php_bool => "scpp::echo_php_bool($args[0])",
 				scalar_opcode::owner_same => "($args[0] == $args[1])",
 				scalar_opcode::owner_present => "($args[0] != nullptr)",
-				scalar_opcode::string_size => "$args[0].size()",
+				scalar_opcode::view_size, scalar_opcode::string_size => "$args[0].size()",
 				scalar_opcode::string_compare => "scpp::str::compare_bytes($args[0], $args[1], false)",
 				scalar_opcode::is_zero => "($args[0] == 0)",
 				scalar_opcode::add => implode(' + ', $args),

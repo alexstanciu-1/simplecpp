@@ -68,10 +68,11 @@ trait Lowered_Record_Values
 		}
 	}
 
-	/** Copy fields into initialized storage, transferring string ownership when requested. */
-	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false): void
+	/** Populate initialized storage. A proven last-use sequence transfers after all field copies succeed. */
+	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false, ?string $move_sequence = null): void
 	{
 		foreach ($this->function->layouts[$target->type]->fields as $field => $kind) {
+			if ($field === $move_sequence) continue;
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($source, $field);
 			if ($kind === 'shared') $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
@@ -81,6 +82,12 @@ trait Lowered_Record_Values
 			elseif (in_array($kind, ['vector', 'vector_string', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
 			elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings);
 			else $this->function->store($to, $this->function->load($from));
+		}
+		// Commit the nonthrowing transfer only after every potentially throwing copy succeeded.
+		if ($move_sequence !== null) {
+			$element = $this->function->layouts[$target->type]->sequence_elements[$move_sequence];
+			$this->function->instructions[] = new lowered_sequence_op(sequence_action::replace, $element, null,
+				$this->function->field($target, $move_sequence), $this->function->field($source, $move_sequence));
 		}
 	}
 

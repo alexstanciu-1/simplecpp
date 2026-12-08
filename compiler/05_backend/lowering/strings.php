@@ -346,6 +346,13 @@ trait Lowered_String_Output
 	/** Stabilize a temporary receiver until its checked read completes. */
 	private function string_byte(ast_index_expression $expr): int|string
 	{
+		$field = $expr->receiver;
+		if ($this->byte_view !== null && $field instanceof ast_field_expression && $field->receiver instanceof ast_name_expression) {
+			$stable = $this->byte_view_length->initializer->arguments[0];
+			if ($field->field === $stable->field && $field->receiver->refers_to($stable->receiver->local_def())) {
+				return $this->function->define(scalar_opcode::view_at, [$this->byte_view, $this->value($expr->index)]);
+			}
+		}
 		$read = fn() => $this->function->define(scalar_opcode::string_at, [$this->string_operand($expr->receiver), $this->value($expr->index)]);
 		if ($expr->receiver instanceof ast_name_expression) return $read();
 		$result = $this->function->place();

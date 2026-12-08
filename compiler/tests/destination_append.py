@@ -103,6 +103,7 @@ def prove(work, flavor, library, *, quick=False, ir=False):
             sources = json.loads((output / 'manifest.json').read_text())['sources']
             scan = next(output / unit for name, unit in sources.items() if Path(name).stem == 'scan')
             (work / 'adapter.hpp').write_text(f'#include "{scan}"\n' + """
+#define TEST_IR_SCANNER 1
 struct Tokens {
     scpp_ir::sequence storage{scpp::detail::vector_element_layout<scpp_scalar::r_Token>};
     size_t size() const { return storage.size(); }

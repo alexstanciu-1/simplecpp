@@ -221,6 +221,9 @@ trait Scalar_Calls
 		}
 		if ($callee instanceof runtime_function && $callee->name() === 'strlen' && count($site->arguments) === 1
 			&& $site->arguments[0]->type_def() === type_string::instance()) {
+			if ($this->byte_view !== null && $site === $this->byte_view_length->initializer) {
+				return $this->function->define(scalar_opcode::view_size, [$this->byte_view]);
+			}
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site) {
 				$size = $this->function->define(scalar_opcode::string_size, [$this->string_operand($site->arguments[0])]);
