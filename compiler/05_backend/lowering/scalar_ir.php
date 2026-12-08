@@ -512,6 +512,10 @@ final class scalar_function
 				$text .= "  append.fields<$step->element> {$step->container->name} (" . implode(', ', $step->fields) . ")\n";
 				continue;
 			}
+			if ($step instanceof lowered_sequence_assignment) {
+				$text .= "  {$step->mode->value}.sequence<$step->element> destination={$step->destination->name} source={$step->source->name}\n";
+				continue;
+			}
 			if ($step instanceof lowered_sequence_op) {
 				$text .= "  {$step->action->value}.sequence<$step->element> {$step->container->name} " . ($step->item?->name ?? '') . " index $step->index\n";
 				continue;

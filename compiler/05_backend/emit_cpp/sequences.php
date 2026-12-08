@@ -7,16 +7,20 @@ namespace scpp\compiler;
 trait Cpp_Sequences
 {
 	/** Emit the selected operation using the sequence element's storage contract. */
-	private function sequence_instruction(lowered_sequence_op $s): string
+	private function sequence_instruction(lowered_sequence_op|lowered_sequence_assignment $s): string
 	{
 		$this->uses_sequences = true;
 		if ($s->element === 'hash_vector') $this->uses_application_hashes = true;
-		if ($s->action === sequence_action::reserve) return "    scpp_ir::reserve_records({$s->container->name}, {$this->value($s->index)}, sizeof($s->element));\n";
-		if ($s->action === sequence_action::assign) return "    {$s->container->name} = scpp_ir::sequence({$s->item->name});\n";
-		if ($s->action === sequence_action::clear) return "    {$s->container->name}.clear();\n";
-		if ($s->action === sequence_action::replace) {
-			return "    {$s->container->name} = static_cast<scpp_ir::sequence&&>({$s->item->name});\n";
+		if ($s instanceof lowered_sequence_assignment) {
+			$source = $s->source->name;
+			$value = match ($s->mode) {
+				sequence_assignment::copy => "scpp_ir::sequence($source)",
+				sequence_assignment::move => "static_cast<scpp_ir::sequence&&>($source)",
+			};
+			return "    {$s->destination->name} = $value;\n";
 		}
+		if ($s->action === sequence_action::reserve) return "    scpp_ir::reserve_records({$s->container->name}, {$this->value($s->index)}, sizeof($s->element));\n";
+		if ($s->action === sequence_action::clear) return "    {$s->container->name}.clear();\n";
 		if ($s->element === 'shared') {
 			$slot = $s->container->name;
 			$item = $s->item?->name;

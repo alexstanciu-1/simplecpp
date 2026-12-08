@@ -8,13 +8,34 @@ enum sequence_action: string
 {
 	case initialize = 'init';
 	case copy = 'copy';
-	case assign = 'assign';
 	case clear = 'clear';
-	case replace = 'replace';
 	case select = 'slot';
 	case append = 'append';
 	case reserve = 'reserve';
 	case set = 'set';
+}
+
+/** Assignment between initialized sequences with the same element layout. */
+enum sequence_assignment: string
+{
+	case copy = 'copy_assign';
+	case move = 'move_assign';
+}
+
+/** Copy builds an independent buffer before replacing the destination. A failed copy preserves both values.
+ * Move transfers the buffer, releases the old destination, and leaves the source valid for cleanup.
+ */
+final readonly class lowered_sequence_assignment implements lowered_operation
+{
+	public function __construct(public sequence_assignment $mode, public string $element,
+		public scalar_place $destination, public scalar_place $source)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return $this->mode === sequence_assignment::copy;
+	}
 }
 
 /** The item layout determines the lifetime operation for each typed slot. */
@@ -27,7 +48,7 @@ final readonly class lowered_sequence_op implements lowered_operation
 
 	public function may_throw(): bool
 	{
-		return !in_array($this->action, [sequence_action::initialize, sequence_action::replace, sequence_action::clear], true);
+		return !in_array($this->action, [sequence_action::initialize, sequence_action::clear], true);
 	}
 }
 

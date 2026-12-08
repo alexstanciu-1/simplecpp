@@ -106,7 +106,7 @@ trait Lowered_Owners
 			$this->scoped(function () use ($statement, $target, $type, $retain) {
 				$selected = $retain ? $this->collection_place($target) : null;
 				$value = $statement->transfer ? $this->reference($statement->value) : $this->sequence_snapshot($type, $statement->value);
-				$this->sequence_op(sequence_action::replace, $type, $selected ?? $this->reference($target), $value);
+				$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $selected ?? $this->reference($target), $value);
 			});
 			return;
 		}

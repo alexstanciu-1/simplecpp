@@ -118,7 +118,7 @@ trait Lowered_Handlers
 		if ($kind === scalar_return::string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $frame->saved, $value);
 		elseif ($kind === scalar_return::owner) $this->function->instructions[] = new lowered_owner_write($frame->saved, $value->type === 'unique' ? owner_opcode::take : owner_opcode::retain, $value, null, false);
 		elseif ($kind === scalar_return::result && ($element = $this->function->signature->sequence_element) !== null) {
-			$this->function->instructions[] = new lowered_sequence_op(sequence_action::assign, $element, null, $frame->saved, $value, managed_element: $element !== 'shared');
+			$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $element, $frame->saved, $value);
 		}
 		elseif ($kind === scalar_return::result && in_array($frame->saved->type, ['hash_callable', 'hash_integer_owner'], true)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);

@@ -1,0 +1,20 @@
+struct Row { public int $id; }
+struct Batch { public vector<Row> $rows; }
+
+function duplicate(const Batch &$original): Batch {
+    return $original;
+}
+
+function assemble(): Batch {
+    $result Batch;
+    $rows vector<Row> = [];
+    $row Row;
+    $row->id = 17;
+    $rows[] = $row;
+    $result->rows = $rows;
+    return $result;
+}
+$a = assemble();
+$b = duplicate($a);
+echo count($a->rows), count($b->rows);
+return 0;

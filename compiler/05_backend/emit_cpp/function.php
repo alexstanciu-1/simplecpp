@@ -127,7 +127,7 @@ trait Scalar_Cpp_Function
 				$text .= "    scpp_ir::append_fields<$step->element>({$step->container->name}, $fields);\n";
 				continue;
 			}
-			if ($step instanceof lowered_sequence_op) {
+			if ($step instanceof lowered_sequence_op || $step instanceof lowered_sequence_assignment) {
 				$text .= $this->sequence_instruction($step);
 				continue;
 			}

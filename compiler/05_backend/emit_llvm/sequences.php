@@ -19,8 +19,19 @@ trait Llvm_Sequences
 	 * Emit the selected operation using the sequence element's storage contract.
 	 * @param lowered_cleanup_local[] $actions
 	 */
-	private function sequence_instruction(lowered_sequence_op $s, Llvm_Control $flow, array $actions): string
+	private function sequence_instruction(lowered_sequence_op|lowered_sequence_assignment $s, Llvm_Control $flow, array $actions): string
 	{
+		if ($s instanceof lowered_sequence_assignment) {
+			$args = "ptr %{$s->destination->name}, ptr %{$s->source->name}";
+			switch ($s->mode) {
+				case sequence_assignment::copy:
+					$this->scalar_helpers['seq_assign'] = "declare void @scpp_seq_assign(ptr, ptr)\n";
+					return $flow->call("void @scpp_seq_assign($args)", '', $actions);
+				case sequence_assignment::move:
+					$this->scalar_helpers['seq_replace'] = "declare void @scpp_seq_replace(ptr, ptr) nounwind\n";
+					return "  call void @scpp_seq_replace($args)\n";
+			}
+		}
 		if ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $s->element");
 		$type = $s->element;
 		$slot = '%' . $s->container->name;
@@ -49,17 +60,11 @@ trait Llvm_Sequences
 				}
 				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
 				$name = 'init'; $args = ["ptr $slot", "ptr $layout"]; break;
-			case sequence_action::assign:
-				$this->scalar_helpers['seq_assign'] = "declare void @scpp_seq_assign(ptr, ptr)\n";
-				return $flow->call("void @scpp_seq_assign(ptr $slot, ptr $item)", '', $actions);
 			case sequence_action::reserve:
 				$name = 'reserve'; $args = ["ptr $slot", "i64 $index", "i64 $width"]; break;
 			case sequence_action::clear:
 				$this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
 				return "  call void @scpp_seq_clear(ptr $slot)\n";
-			case sequence_action::replace:
-				$this->scalar_helpers['seq_replace'] = "declare void @scpp_seq_replace(ptr, ptr) nounwind\n";
-				return "  call void @scpp_seq_replace(ptr $slot, ptr $item)\n";
 			case sequence_action::copy:
 				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
 				$name = 'copy'; $args = ["ptr $slot", "ptr $item"]; break;

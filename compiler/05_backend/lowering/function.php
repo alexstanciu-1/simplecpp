@@ -346,7 +346,7 @@ final class Scalar_Function_Lowering
 					$this->sequence_op(sequence_action::initialize, $type, $empty);
 					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $empty);
 					++$this->next_guard;
-					$this->sequence_op(sequence_action::replace, $type, $this->locals[spl_object_id($statement->local_def())], $empty);
+					$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $this->locals[spl_object_id($statement->local_def())], $empty);
 				});
 				continue;
 			}
@@ -613,7 +613,7 @@ final class Scalar_Function_Lowering
 						$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $temp);
 						++$this->next_guard;
 						$this->record_transform($statement->value, $transform, $type, $temp);
-						$this->sequence_op(sequence_action::replace, $type, $place, $temp);
+						$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $place, $temp);
 					});
 					continue;
 				}
@@ -629,7 +629,7 @@ final class Scalar_Function_Lowering
 					$this->scoped(function () use ($statement, $place) {
 						$type = $statement->local_def()->type_def();
 						$value = $this->sequence_snapshot($type, $statement->value);
-						$this->sequence_op(sequence_action::replace, $type, $place, $value);
+						$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($type), $place, $value);
 					});
 					continue;
 				}
