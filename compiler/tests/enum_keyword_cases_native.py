@@ -6,7 +6,7 @@ from collection_goal_native import revisions
 
 CASES = '''enum Visibility:int {case public=0; case protected=1; case private=2;}
 enum Action:int {
-    case move=3; case empty=4;
+    case move=3; case empty=4; case null=5; case string=6;
     public const fixed_array<Action,1> PICKS = [self::empty];
 }'''
 API = '''function pick(Visibility $v=Visibility::public):Visibility {return $v;}
@@ -14,9 +14,9 @@ class Base {public virtual function tag():int {return 1;}}
 class Leaf extends Base {public int $n=7;}
 function narrow(Base $x):Leaf {return object_cast($x,Leaf::class);}'''
 MAIN = '''echo enum_name(pick()), enum_name(pick(Visibility::protected)), enum_name(Visibility::private);
-echo enum_name(Action::move), enum_name(Action::PICKS[0]), narrow(new Leaf())->n;
+echo enum_name(Action::move), enum_name(Action::PICKS[0]), enum_name(Action::null), enum_name(Action::string), narrow(new Leaf())->n;
 return 8;'''
-EXPECTED = b'publicprotectedprivatemoveempty7'
+EXPECTED = b'publicprotectedprivatemoveemptynullstring7'
 
 with TemporaryDirectory() as work:
     revisions(Path(work), 'php', dict(kinds=CASES, api=API, main=MAIN), [

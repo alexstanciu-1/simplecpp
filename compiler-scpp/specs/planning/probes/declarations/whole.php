@@ -76,7 +76,9 @@ if ($focused) {
     echo count($files)." files retried, ".count($failed)." still fail parsing\n";
     exit($failed ? 1 : 0);
 }
-file_put_contents("$work/module/module.json", '{"dependencies":{"runtime":{"modules":["numeric"]}}}');
+file_put_contents("$work/module/module.json", json_encode([
+    'sources' => $files, 'dependencies' => ['runtime' => ['modules' => ['numeric']]],
+], JSON_THROW_ON_ERROR));
 echo count($files)." files staged\n";
 // Keep the full diagnostics in machine-readable form, grouped by the compiler's exact wording.
 // Stubs preserve source line counts. Byte offsets belong to the staged file.

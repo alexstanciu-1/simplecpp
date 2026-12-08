@@ -22,6 +22,21 @@ function run(array $args): array {
         $facts = targetFacts(decode(readFile($args[1]), 'target facts'), decode(readFile($args[2]), 'target context'));
         return ['context_id' => $facts['id'], 'target' => $facts['target'], 'standard_library' => $facts['standard_library'], 'status' => 'valid'];
     }
+    if ($command === 'emit-compiler-scpp') {
+        requireThat(count($args) === 2 || (count($args) === 3 && $args[2] === '--check'),
+            'Usage: generate.php emit-compiler-scpp OUTPUT [--check]');
+        $cases = [];
+        foreach (array_keys(valueKinds()) as $tag => $name) {
+            $cases[] = "    case $name = $tag;";
+        }
+        $source = "// Generated from runtime/src/boxed/value_kinds.def.\nnamespace scpp\\compiler {\nenum value_kind: int {\n"
+            . implode("\n", $cases) . "\n}\n}\n";
+        $check = count($args) === 3;
+        $files = ['types/value_kind.phs' => $source];
+        $files['inventory.json'] = encode(['generator' => 'scpp-compiler-declarations', 'version' => 1, 'files' => array_keys($files)]);
+        publish($files, $args[1], $check, ['phs', 'json']);
+        return ['status' => $check ? 'verified' : 'generated', 'artifacts' => count($files)];
+    }
     if ($command === 'emit-compiler') {
         requireThat(in_array(count($args), [6, 7], true), 'Usage: generate.php emit-compiler METADATA PUBLICATION FACTS CONTEXT OUTPUT [--check]');
         $check = count($args) === 7;

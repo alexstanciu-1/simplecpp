@@ -1,0 +1,12 @@
+// Generated from runtime/src/boxed/value_kinds.def.
+namespace scpp\compiler {
+enum value_kind: int {
+    case null = 0;
+    case boolean = 1;
+    case integer = 2;
+    case floating = 3;
+    case string = 4;
+    case container = 5;
+    case tuple = 6;
+}
+}

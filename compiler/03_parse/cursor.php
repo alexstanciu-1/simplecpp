@@ -105,7 +105,7 @@ final class Syntax_Cursor
 	public function enum_case_name(): string
 	{
 		if ($this->is(token_kind::keyword) && $this->tokens->source->flavor === flavor::php
-			&& in_array($this->tokens->text_at($this->index), ['public', 'protected', 'private', 'move', 'empty'], true)) {
+			&& in_array($this->tokens->text_at($this->index), ['public', 'protected', 'private', 'move', 'empty', 'null', 'string'], true)) {
 			return $this->name(token_kind::keyword);
 		}
 		return $this->name(token_kind::identifier);
