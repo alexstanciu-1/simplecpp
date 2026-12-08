@@ -80,11 +80,11 @@ final class ast_comparison_chain extends ast_expression
 	public readonly vector<ast_binary_expression> $links;
 
 	/** @param list<ast_binary_expression> $links */
-	###:migration_stub:class:ast_comparison_chain:method:__construct
+	###:migration_issue:child_attachment:class:ast_comparison_chain:method:__construct Attach after construction: $links.
 	###:migration_map:class:ast_comparison_chain:method:__construct:parameter:links:from:array:to:vector<ast_binary_expression> Preserve occurrence order.
 	public function __construct(int $start, int $end, set:$links)
 	{
-		throw new \Exception("Unported class:ast_comparison_chain:method:__construct");
+		parent::__construct($start, $end);
 	}
 
 	###:migration_stub:class:ast_comparison_chain:method:settle_chain
@@ -212,11 +212,13 @@ final class ast_unary_expression extends ast_expression
 	public readonly ast_expression $operand;
 
 	/** $start/$end: token positions spanning the sign and operand, including operand grouping. */
-	###:migration_stub:class:ast_unary_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_unary_expression:method:__construct Attach after construction: $operand.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, unary_operator $operator,
 		ast_expression $operand)
 	{
-		throw new \Exception("Unported class:ast_unary_expression:method:__construct");
+		parent::__construct($start, $end);
+		$this->operator = $operator;
+		$this->operand = $operand;
 	}
 
 	/** Only declaration folding supplies a known integer result. */
@@ -233,10 +235,11 @@ final class ast_not_expression extends ast_expression
 	public readonly ast_expression $operand;
 
 	/** $start: position of !; $end: exclusive token position including operand grouping. */
-	###:migration_stub:class:ast_not_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_not_expression:method:__construct Attach after construction: $operand.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand)
 	{
-		throw new \Exception("Unported class:ast_not_expression:method:__construct");
+		parent::__construct($start, $end);
+		$this->operand = $operand;
 	}
 
 	###:migration_stub:class:ast_not_expression:method:settle_not
@@ -262,11 +265,13 @@ final class ast_cast_expression extends ast_expression
 
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions spanning the written target and operand, including operand grouping. */
-	###:migration_stub:class:ast_cast_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_cast_expression:method:__construct Attach after construction: $type_reference, $operand.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_type_reference $type_reference,
 		ast_expression $operand)
 	{
-		throw new \Exception("Unported class:ast_cast_expression:method:__construct");
+		parent::__construct($start, $end);
+		$this->type_reference = $type_reference;
+		$this->operand = $operand;
 	}
 
 	/** METHODS */
@@ -301,10 +306,11 @@ final class ast_isset_expression extends ast_expression
 	public ?ast_index_expression $indexed_entry = null;
 
 	/** $start/$end: token positions including the keyword and closing parenthesis. */
-	###:migration_stub:class:ast_isset_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_isset_expression:method:__construct Attach after construction: $operand.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand)
 	{
-		throw new \Exception("Unported class:ast_isset_expression:method:__construct");
+		parent::__construct($start, $end);
+		$this->operand = $operand;
 	}
 
 	###:migration_stub:class:ast_isset_expression:method:settle_presence
@@ -323,10 +329,10 @@ final class ast_update_expression extends ast_expression
 {
 	public readonly ast_update_statement $update;
 
-	###:migration_stub:class:ast_update_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_update_expression:method:__construct Attach after construction: $update.
 	public function __construct(set:$update)
 	{
-		throw new \Exception("Unported class:ast_update_expression:method:__construct");
+		parent::__construct($update->start, $update->end);
 	}
 
 	###:migration_stub:class:ast_update_expression:method:settle_update
@@ -348,11 +354,11 @@ final class ast_condition_assignment extends ast_expression
 	public readonly ast_name_expression $target;
 	public readonly ast_expression $value;
 
-	###:migration_stub:class:ast_condition_assignment:method:__construct
+	###:migration_issue:child_attachment:class:ast_condition_assignment:method:__construct Attach after construction: $target, $value.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, set:$target,
 		set:$value)
 	{
-		throw new \Exception("Unported class:ast_condition_assignment:method:__construct");
+		parent::__construct($start, $end);
 	}
 
 	/** Follow only predicate operators up to the controlling statement. */

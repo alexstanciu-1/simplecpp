@@ -1052,3 +1052,15 @@ files, down from 132 across 32. The 50 remaining ast_node arity sites consist
 of 35 individual-child, 11 ordered-collection and four specialized constructors.
 The other 74 comprise 72 parent arity errors, one constructor owner handoff and
 one uninitialized readonly contract field.
+
+### Declaration-only statement block and child-bearing constructors
+
+The statement block and all 46 Batch B/C constructors now forward their token
+spans and initialize their fields. Each has a searchable
+`###:migration_issue:child_attachment` tag naming the deferred attachment.
+Grouped preparation checks constructor admission and definite initialization;
+child-to-parent links remain work for the executable-body port.
+
+All 152 files parsed. The 47 targeted diagnostics cleared without new ones,
+leaving 77 across 24 files: four specialized ast_node parent calls, 72 other
+parent-constructor argument mismatches and one uninitialized readonly contract.

@@ -37,11 +37,16 @@ abstract class ast_literal_declaration extends ast_node implements ast_record_me
 
 	/** CONSTRUCTOR */
 	/** $start and $end are token boundaries, with exclusive end. */
-	###:migration_stub:class:ast_literal_declaration:method:__construct
+	###:migration_issue:child_attachment:class:ast_literal_declaration:method:__construct Attach after construction: $type_reference, $initializer.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?string $namespace, ?ast_type_reference $type_reference, ?ast_expression $initializer, member_visibility $visibility = member_visibility::public)
 	{
-		throw new \Exception("Unported class:ast_literal_declaration:method:__construct");
+		parent::__construct($start, $end);
+		$this->visibility = $visibility;
+		$this->short_name = $name;
+		$this->namespace = $namespace;
+		$this->type_reference = $type_reference;
+		$this->initializer = $initializer;
 	}
 
 	/** METHODS */

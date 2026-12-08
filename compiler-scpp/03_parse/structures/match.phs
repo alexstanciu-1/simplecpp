@@ -11,12 +11,14 @@ final class ast_match_arm extends ast_node implements ast_dispatch_clause
 	public readonly ast_expression $result;
 
 	/** @param list<ast_expression> $labels */
-	###:migration_stub:class:ast_match_arm:method:__construct
+	###:migration_issue:child_attachment:class:ast_match_arm:method:__construct Attach after construction: $labels, $result.
 	###:migration_map:class:ast_match_arm:method:__construct:parameter:labels:from:array:to:vector<ast_expression> Preserve occurrence order.
 	public function __construct(vector<ast_expression> $labels, ast_expression $result,
 		uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_match_arm:method:__construct");
+		parent::__construct($start, $end);
+		$this->labels = $labels;
+		$this->result = $result;
 	}
 
 	public override function case_labels(): vector<ast_expression>
@@ -48,11 +50,11 @@ final class ast_ternary_expression extends ast_selection_expression
 	public readonly ?ast_expression $when_true;
 	public readonly ast_expression $when_false;
 
-	###:migration_stub:class:ast_ternary_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_ternary_expression:method:__construct Attach after construction: $condition, $when_true, $when_false.
 	public function __construct(set:$condition, set:$when_true,
 		set:$when_false, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_ternary_expression:method:__construct");
+		parent::__construct($start, $end);
 	}
 }
 
@@ -67,11 +69,13 @@ final class ast_match_expression extends ast_selection_expression
 	public bool $suspends = false;
 
 	/** @param ast_match_arm[] $arms */
-	###:migration_stub:class:ast_match_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_match_expression:method:__construct Attach after construction: $subject, $arms.
 	###:migration_map:class:ast_match_expression:method:__construct:parameter:arms:from:array:to:vector<ast_match_arm> Preserve occurrence order.
 	public function __construct(ast_expression $subject, vector<ast_match_arm> $arms, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_match_expression:method:__construct");
+		parent::__construct($start, $end);
+		$this->subject = $subject;
+		$this->arms = $arms;
 	}
 
 	/** Literal true selects ordered conditions; do not infer this mode from mutable value facts. */

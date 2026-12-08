@@ -27,7 +27,7 @@ abstract class ast_statement_block extends ast_node implements ast_resume_scope
 	 * @param ast_local_declaration[] $locals
 	 * @param ast_name_expression[] $references
 	 */
-	###:migration_issue:ownership:class:ast_statement_block:method:__construct Passing $this to attach requires the completed block owner.
+	###:migration_issue:child_attachment:class:ast_statement_block:method:__construct Attach statements in order after construction.
 	###:migration_map:class:ast_statement_block:method:__construct:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
 	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:locals:type:array Sparse statement positions. Keep references to the original local declarations without owning them.
 	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:references:type:array Ordered occurrences reference nested syntax nodes. Verify detached or weak storage.
@@ -37,9 +37,6 @@ abstract class ast_statement_block extends ast_node implements ast_resume_scope
 		scope $scope)
 	{
 		parent::__construct($start, $end);
-		foreach ($statements as $statement) {
-			$statement->attach($this);
-		}
 		$this->statements = $statements;
 		$this->locals = $locals;
 		$this->references = $references;
@@ -63,10 +60,10 @@ final class ast_block_statement extends ast_statement
 {
 	public readonly ast_block $body;
 
-	###:migration_stub:class:ast_block_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_block_statement:method:__construct Attach after construction: $body.
 	public function __construct(set:$body)
 	{
-		throw new \Exception("Unported class:ast_block_statement:method:__construct");
+		parent::__construct($body->start, $body->end);
 	}
 }
 
@@ -77,10 +74,12 @@ abstract class ast_branch_arm extends ast_node
 	public readonly ast_block $body;
 
 	/** $start/$end: token positions. */
-	###:migration_stub:class:ast_branch_arm:method:__construct
+	###:migration_issue:child_attachment:class:ast_branch_arm:method:__construct Attach after construction: $condition, $body.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ?ast_expression $condition, ast_block $body)
 	{
-		throw new \Exception("Unported class:ast_branch_arm:method:__construct");
+		parent::__construct($start, $end);
+		$this->condition = $condition;
+		$this->body = $body;
 	}
 }
 
@@ -91,11 +90,12 @@ abstract class ast_branch_statement extends ast_statement
 	public readonly vector<ast_branch_arm> $arms /** list<ast_branch_arm> */;
 
 	/** $start/$end: token positions. @param ast_branch_arm[] $arms */
-	###:migration_stub:class:ast_branch_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_branch_statement:method:__construct Attach after construction: $arms.
 	###:migration_map:class:ast_branch_statement:method:__construct:parameter:arms:from:array:to:vector<ast_branch_arm> Preserve occurrence order.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_branch_arm> $arms)
 	{
-		throw new \Exception("Unported class:ast_branch_statement:method:__construct");
+		parent::__construct($start, $end);
+		$this->arms = $arms;
 	}
 }
 
@@ -232,10 +232,11 @@ final class ast_throw_expression extends ast_expression
 	/** Prepared fact: root view conversion; null until analyzed. No value type is produced. */
 	public ?uint16 $conversion /** uint16 */ = null;
 
-	###:migration_stub:class:ast_throw_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_throw_expression:method:__construct Attach after construction: $operand.
 	public function __construct(uint32 $start /** uint32 */, ast_expression $operand)
 	{
-		throw new \Exception("Unported class:ast_throw_expression:method:__construct");
+		parent::__construct($start, $operand->end);
+		$this->operand = $operand;
 	}
 
 	###:migration_stub:class:ast_throw_expression:method:reset_preparation
@@ -249,10 +250,11 @@ final class ast_throw_statement extends ast_statement
 {
 	public readonly ast_throw_expression $operation;
 
-	###:migration_stub:class:ast_throw_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_throw_statement:method:__construct Attach after construction: $operation.
 	public function __construct(ast_throw_expression $operation, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_throw_statement:method:__construct");
+		parent::__construct($operation->start, $end);
+		$this->operation = $operation;
 	}
 }
 
@@ -269,10 +271,13 @@ final class ast_catch_clause extends ast_node
 	public readonly ast_block $body;
 
 	/** Attach the written type, its binding and the sibling handler body. */
-	###:migration_stub:class:ast_catch_clause:method:__construct
+	###:migration_issue:child_attachment:class:ast_catch_clause:method:__construct Attach after construction: $type, $binding, $body.
 	public function __construct(uint32 $start /** uint32 */, ast_type_reference $type, ast_produced_binding $binding, ast_block $body)
 	{
-		throw new \Exception("Unported class:ast_catch_clause:method:__construct");
+		parent::__construct($start, $body->end);
+		$this->type = $type;
+		$this->binding = $binding;
+		$this->body = $body;
 	}
 }
 
@@ -298,11 +303,14 @@ final class ast_try_statement extends ast_statement
 
 	/** CONSTRUCTOR */
 	/** Attach disjoint lexical regions; an empty written finalizer is still a block. @param ast_catch_clause[] $handlers */
-	###:migration_stub:class:ast_try_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_try_statement:method:__construct Attach after construction: $body, $handlers, $finalizer.
 	###:migration_map:class:ast_try_statement:method:__construct:parameter:handlers:from:array:to:vector<ast_catch_clause> Preserve occurrence order.
 	public function __construct(uint32 $start /** uint32 */, ast_block $body, vector<ast_catch_clause> $handlers, ?ast_block $finalizer)
 	{
-		throw new \Exception("Unported class:ast_try_statement:method:__construct");
+		parent::__construct($start, $finalizer !== null ? $finalizer->end : $handlers[count($handlers) - 1]->end);
+		$this->body = $body;
+		$this->handlers = $handlers;
+		$this->finalizer = $finalizer;
 	}
 }
 
@@ -317,12 +325,12 @@ final class ast_take_expression extends ast_expression
 	public readonly vector<ast_take_output> $outputs;
 
 	/** @param (ast_name_expression|ast_produced_binding)[] $outputs */
-	###:migration_stub:class:ast_take_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_take_expression:method:__construct Attach after construction: $input, $outputs.
 	###:migration_issue:union:class:ast_take_expression:method:__construct:parameter:outputs:type:array Keep output order and distinguish existing names from produced bindings.
 	###:migration_map:class:ast_take_expression:property:outputs:from:array:to:vector<ast_take_output>
 	public function __construct(int $start, set:$input, set:$outputs)
 	{
-		throw new \Exception("Unported class:ast_take_expression:method:__construct");
+		parent::__construct($start, $input->end);
 	}
 
 	###:migration_stub:class:ast_take_expression:method:settle_take
@@ -336,9 +344,9 @@ final class ast_take_statement extends ast_statement
 {
 	public readonly ast_take_expression $value;
 
-	###:migration_stub:class:ast_take_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_take_statement:method:__construct Attach after construction: $value.
 	public function __construct(set:$value, int $end)
 	{
-		throw new \Exception("Unported class:ast_take_statement:method:__construct");
+		parent::__construct($value->start, $end);
 	}
 }

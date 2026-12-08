@@ -41,12 +41,18 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions; $id: body storage ordinal. */
-	###:migration_stub:class:ast_parameter_declaration:method:__construct
+	###:migration_issue:child_attachment:class:ast_parameter_declaration:method:__construct Attach after construction: $type_reference, $default_value.
 	public function __construct(string $name, ?ast_type_reference $type_reference, uint32 $id /** uint32 */,
 		uint32 $start /** uint32 */, uint32 $end /** uint32 */, ?ast_expression $default_value = null,
 		passing_mode $mode = passing_mode::value)
 	{
-		throw new \Exception("Unported class:ast_parameter_declaration:method:__construct");
+		parent::__construct($start, $end);
+		$this->short_name = $name;
+		$this->namespace = null;
+		$this->type_reference = $type_reference;
+		$this->mode = $mode;
+		$this->id = $id;
+		$this->default_value = $default_value;
 	}
 
 	/** METHODS */

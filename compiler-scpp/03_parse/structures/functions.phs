@@ -17,10 +17,11 @@ final class ast_call_statement extends ast_binding_action
 	public readonly ast_call_expression $value;
 
 	/** $start/$end: statement token positions including its semicolon. */
-	###:migration_stub:class:ast_call_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_call_statement:method:__construct Attach after construction: $value.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_call_expression $value)
 	{
-		throw new \Exception("Unported class:ast_call_statement:method:__construct");
+		parent::__construct($start, $end);
+		$this->value = $value;
 	}
 
 	###:migration_stub:class:ast_call_statement:method:symbol_key
@@ -45,10 +46,11 @@ final class ast_await_expression extends ast_discardable_expression
 	/** Prepared fact: suspend this coroutine or wait at the synchronous boundary; set during each preparation. */
 	public private(set) bool $suspends = false;
 
-	###:migration_stub:class:ast_await_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_await_expression:method:__construct Attach after construction: $operand.
 	public function __construct(uint32 $start /** uint32 */, ast_call_expression $operand)
 	{
-		throw new \Exception("Unported class:ast_await_expression:method:__construct");
+		parent::__construct($start, $operand->end);
+		$this->operand = $operand;
 	}
 
 	###:migration_stub:class:ast_await_expression:method:settle
@@ -62,10 +64,11 @@ final class ast_discard_statement extends ast_statement
 {
 	public readonly ast_discardable_expression $value;
 
-	###:migration_stub:class:ast_discard_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_discard_statement:method:__construct Attach after construction: $value.
 	public function __construct(ast_discardable_expression $value, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_discard_statement:method:__construct");
+		parent::__construct($value->start, $end);
+		$this->value = $value;
 	}
 }
 
@@ -74,10 +77,11 @@ final class ast_delay_statement extends ast_statement
 {
 	public readonly ast_expression $value;
 
-	###:migration_stub:class:ast_delay_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_delay_statement:method:__construct Attach after construction: $value.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $value)
 	{
-		throw new \Exception("Unported class:ast_delay_statement:method:__construct");
+		parent::__construct($start, $end);
+		$this->value = $value;
 	}
 }
 
@@ -215,14 +219,14 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 
 	/** CONSTRUCTOR */
 	/** @param ast_parameter_declaration[] $parameters @param ast_closure_capture[] $captures */
-	###:migration_stub:class:ast_lambda_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_lambda_expression:method:__construct Attach after construction: $parameters, $captures, $result, $body.
 	###:migration_issue:default:class:ast_lambda_expression:method:__construct:parameter:captures:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_lambda_expression:method:__construct:parameter:captures:from:array:to:vector<ast_closure_capture> Preserve occurrence order.
 	public function __construct(uint32 $start /** uint32 */, set:$parameters,
 		set:$result, set:$body, set:$captures = [],
 		set:$explicit_receiver = false, set:$returns_reference = false)
 	{
-		throw new \Exception("Unported class:ast_lambda_expression:method:__construct");
+		parent::__construct($start, $body->end_position());
 	}
 
 	/** METHODS */
@@ -1130,11 +1134,12 @@ final class ast_return_statement extends ast_statement
 	 * $start: token position.
 	 * $end: exclusive token position.
 	 */
-	###:migration_stub:class:ast_return_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_return_statement:method:__construct Attach after construction: $value.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		?ast_expression $value)
 	{
-		throw new \Exception("Unported class:ast_return_statement:method:__construct");
+		parent::__construct($start, $end);
+		$this->value = $value;
 	}
 
 	/** METHODS */

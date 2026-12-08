@@ -301,12 +301,16 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	 * $start: token position.
 	 * $end: exclusive token position.
 	 */
-	###:migration_stub:class:ast_local_declaration:method:__construct
+	###:migration_issue:child_attachment:class:ast_local_declaration:method:__construct Attach after construction: $type_reference, $initializer.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		string $name,
 		?ast_type_reference $type_reference, ast_expression $initializer)
 	{
-		throw new \Exception("Unported class:ast_local_declaration:method:__construct");
+		parent::__construct($start, $end);
+		$this->short_name = $name;
+		$this->namespace = null;
+		$this->type_reference = $type_reference;
+		$this->initializer = $initializer;
 	}
 
 	/** METHODS */

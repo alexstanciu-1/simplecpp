@@ -49,11 +49,19 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 
 	/** CONSTRUCTOR */
 	/** Retain the written visibility and attach the field type to its declaration. */
-	###:migration_stub:class:ast_instance_field:method:__construct
+	###:migration_issue:child_attachment:class:ast_instance_field:method:__construct Attach after construction: $type, $initializer.
 	public function __construct(string $name, ast_type_reference $type, uint32 $start /** uint32 */, uint32 $end /** uint32 */, bool $private,
 		?ast_expression $initializer = null, bool $protected = false, bool $readonly = false, bool $private_set = false)
 	{
-		throw new \Exception("Unported class:ast_instance_field:method:__construct");
+		parent::__construct($start, $end);
+		$this->is_private = $private;
+		$this->is_private_set = $private_set;
+		$this->is_protected = $protected;
+		$this->is_readonly = $readonly;
+		$this->short_name = $name;
+		$this->namespace = null;
+		$this->type_reference = $type;
+		$this->initializer = $initializer;
 	}
 
 	/** METHODS */
@@ -345,10 +353,12 @@ class ast_field_expression extends ast_storage_root implements ast_member_site, 
 	public ?ast_storage_root $key_write_root = null;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:ast_field_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_field_expression:method:__construct Attach after construction: $receiver.
 	public function __construct(ast_expression $receiver, string $field, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_field_expression:method:__construct");
+		parent::__construct($receiver->start, $end);
+		$this->receiver = $receiver;
+		$this->field = $field;
 	}
 
 	/** METHODS */
@@ -400,13 +410,14 @@ final class ast_nullsafe_member extends ast_discardable_expression
 	private weak<ast_member_site> $guarded_member;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:ast_nullsafe_member:method:__construct
+	###:migration_issue:child_attachment:class:ast_nullsafe_member:method:__construct Attach after construction: $operand.
 	public function __construct(ast_chain_site $operand,
 		/** Non-owning first member of the run owned by $operand. */
 		ast_member_site $guarded_member)
 	{
+		parent::__construct(object_cast($operand, ast_node::class)->start, object_cast($operand, ast_node::class)->end);
+		$this->operand = $operand;
 		$this->guarded_member = weak($guarded_member);
-		throw new \Exception("Unported class:ast_nullsafe_member:method:__construct");
 	}
 
 	/** METHODS */
@@ -453,10 +464,12 @@ final class ast_field_assignment extends ast_statement
 	public ?uint16 $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:ast_field_assignment:method:__construct
+	###:migration_issue:child_attachment:class:ast_field_assignment:method:__construct Attach after construction: $target, $value.
 	public function __construct(ast_storage_root $target, ast_expression $value, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_field_assignment:method:__construct");
+		parent::__construct($target->start, $end);
+		$this->target = $target;
+		$this->value = $value;
 	}
 
 	/** METHODS */
@@ -474,10 +487,12 @@ final class ast_ownership_expression extends ast_expression
 	public readonly ast_expression $operand;
 	public readonly bool $lock;
 
-	###:migration_stub:class:ast_ownership_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_ownership_expression:method:__construct Attach after construction: $operand.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand, bool $lock)
 	{
-		throw new \Exception("Unported class:ast_ownership_expression:method:__construct");
+		parent::__construct($start, $end);
+		$this->operand = $operand;
+		$this->lock = $lock;
 	}
 
 	/** Read only the operand's settled handle identity; both directions reuse its canonical payload. */
@@ -519,9 +534,10 @@ final class ast_base_statement extends ast_statement
 {
 	public readonly ast_base_initialization $value;
 
-	###:migration_stub:class:ast_base_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_base_statement:method:__construct Attach after construction: $value.
 	public function __construct(ast_base_initialization $value)
 	{
-		throw new \Exception("Unported class:ast_base_statement:method:__construct");
+		parent::__construct($value->start, $value->end);
+		$this->value = $value;
 	}
 }

@@ -218,11 +218,12 @@ final class ast_interpolated_string extends ast_expression
 	public readonly vector<ast_interpolation_part> $parts /** list<ast_interpolation_part> */;
 
 	/** @param (ast_interpolation_part)[] $parts */
-	###:migration_stub:class:ast_interpolated_string:method:__construct
+	###:migration_issue:child_attachment:class:ast_interpolated_string:method:__construct Attach after construction: $parts.
 	###:migration_issue:union:class:ast_interpolated_string:method:__construct:parameter:parts:type:array Ordered substitutions mix token slices and expression nodes. Verify narrowing without losing the original span.
 	public function __construct(uint32 $token /** uint32 */, vector<ast_interpolation_part> $parts /** list<ast_interpolation_part> */)
 	{
-		throw new \Exception("Unported class:ast_interpolated_string:method:__construct");
+		parent::__construct($token, $token + 1);
+		$this->parts = $parts;
 	}
 
 	###:migration_stub:class:ast_interpolated_string:method:settle_string

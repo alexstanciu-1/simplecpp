@@ -28,11 +28,12 @@ final class ast_echo_statement extends ast_statement
 	 * $start: token position.
 	 * $end: exclusive token position.
 	 */
-	###:migration_stub:class:ast_echo_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_echo_statement:method:__construct Attach after construction: $values.
 	###:migration_map:class:ast_echo_statement:method:__construct:parameter:values:from:array:to:vector<ast_expression> Preserve occurrence order.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		vector<ast_expression> $values)
 	{
-		throw new \Exception("Unported class:ast_echo_statement:method:__construct");
+		parent::__construct($start, $end);
+		$this->values = $values;
 	}
 }

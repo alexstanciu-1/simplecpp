@@ -13,10 +13,11 @@ abstract class ast_repeating_statement extends ast_statement implements ast_tran
 
 	public readonly ast_block $body;
 
-	###:migration_stub:class:ast_repeating_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_repeating_statement:method:__construct Attach after construction: $body.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_block $body)
 	{
-		throw new \Exception("Unported class:ast_repeating_statement:method:__construct");
+		parent::__construct($start, $end);
+		$this->body = $body;
 	}
 }
 
