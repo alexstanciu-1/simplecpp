@@ -1,16 +1,4 @@
 common_fix	file	staged_line	diagnostic
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	207	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	235	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	263	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	314	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
-Missing parent constructor arguments	compiler-scpp/types/runtime.phs	420	Argument count mismatch for function: scpp\compiler\runtime_overloads::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/types.phs	47	Argument count mismatch for function: scpp\compiler\ast_type_reference::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/types.phs	70	Argument count mismatch for function: scpp\compiler\ast_type_reference::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/types.phs	89	Argument count mismatch for function: scpp\compiler\ast_type_reference::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/types.phs	112	Argument count mismatch for function: scpp\compiler\ast_type_reference::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/loops.phs	37	Argument count mismatch for function: scpp\compiler\ast_repeating_statement::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/loops.phs	90	Argument count mismatch for function: scpp\compiler\ast_repeating_statement::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/loops.phs	156	Argument count mismatch for function: scpp\compiler\ast_repeating_statement::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/collections.phs	333	Argument count mismatch for function: scpp\compiler\ast_assignment_statement::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	601	Argument count mismatch for function: scpp\compiler\ast_assignment_statement::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/collections.phs	361	Argument count mismatch for function: scpp\compiler\ast_update_statement::__construct
@@ -34,6 +22,6 @@ Missing parent constructor arguments	compiler-scpp/types/struct.phs	565	Argument
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/blocks.phs	139	Argument count mismatch for function: scpp\compiler\ast_branch_statement::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/collections.phs	197	Argument count mismatch for function: scpp\compiler\ast_index_expression::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	1197	Argument count mismatch for function: scpp\compiler\ast_function_declaration::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/loops.phs	61	Argument count mismatch for function: scpp\compiler\ast_tested_loop::__construct
+Missing parent constructor arguments	compiler-scpp/03_parse/structures/loops.phs	62	Argument count mismatch for function: scpp\compiler\ast_tested_loop::__construct
 Missing parent constructor arguments	compiler-scpp/types/hash.phs	104	Argument count mismatch for function: scpp\compiler\hash_type_definition::__construct
 Readonly initialization	compiler-scpp/types/struct.phs	13	Readonly property is not initialized: contract

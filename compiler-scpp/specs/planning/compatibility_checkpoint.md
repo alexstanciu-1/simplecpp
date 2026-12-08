@@ -1102,3 +1102,16 @@ also retained the new helper bodies and produced the same diagnostic inventory.
 All 152 files parsed. All 13 targeted errors cleared, leaving 38 diagnostics
 across 13 files: 37 other parent-constructor arity errors and the uninitialized
 readonly contract field.
+
+### Overload tables, type references and repeating statements
+
+Five runtime overload constructors now forward their arity tables and selection
+metadata. Four type-reference constructors forward token spans, names and
+available child links. Three loop constructors forward their bodies and
+initialize their own fields. Generated regex list-context lookup, checked int64
+extent decoding and the three loops’ child attachments remain tagged for the
+executable-body port.
+
+All 152 files parsed. The 12 targeted errors cleared, leaving 26 diagnostics
+across 11 files: 25 other parent-constructor arity errors and the uninitialized
+readonly contract field.

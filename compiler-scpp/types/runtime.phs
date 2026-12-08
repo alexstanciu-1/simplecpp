@@ -200,11 +200,10 @@ final readonly class rewrite_rule_overloads extends runtime_overloads
 	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity
 	 * @param array<class-string<type_definition>,type_definition> $rule_types
 	 */
-	###:migration_stub:class:rewrite_rule_overloads:method:__construct
 	public function __construct(hash<hash<runtime_function,string>,uint32> $by_arity, int $argument_index, type_definition $list_context, bool $project_selector,
 		string $required_module, set:$rule_types, set:$rule_header, hash<runtime_function,uint32> $fixed = [])
 	{
-		throw new \Exception("Unported class:rewrite_rule_overloads:method:__construct");
+		parent::__construct($by_arity, (uint32)$argument_index, list_context: $list_context, required_module: $required_module, project_selector: $project_selector, fixed: $fixed);
 	}
 }
 
@@ -228,11 +227,10 @@ final readonly class json_encoder_overloads extends runtime_overloads
 	public string $record_header;
 
 	/** @param array<class-string<type_definition>,runtime_function> $encoders */
-	###:migration_stub:class:json_encoder_overloads:method:__construct
 	###:migration_map:class:json_encoder_overloads:method:__construct:parameter:encoders:from:array:to:hash<runtime_function,string> Preserve published type-class keys and overload order.
 	public function __construct(hash<runtime_function,string> $encoders, set:$record_header)
 	{
-		throw new \Exception("Unported class:json_encoder_overloads:method:__construct");
+		parent::__construct([(uint32)1 => $encoders], required_module: 'runtime-json');
 	}
 }
 
@@ -257,10 +255,9 @@ final readonly class json_decoder_contract extends runtime_overloads
 
 	/** @param array<class-string<type_definition>,string> $sequences */
 	###:migration_map:class:json_decoder_contract:method:__construct:parameter:sequences:from:array:to:hash<string,string> Use the field mapping for the published or empty reader table.
-	###:migration_stub:class:json_decoder_contract:method:__construct
 	public function __construct(set:$header, set:$sequences = [])
 	{
-		throw new \Exception("Unported class:json_decoder_contract:method:__construct");
+		parent::__construct([], required_module: 'runtime-json');
 	}
 }
 
@@ -308,10 +305,9 @@ final readonly class php_kind_predicate extends runtime_overloads
 {
 	public value_kind $kind;
 
-	###:migration_stub:class:php_kind_predicate:method:__construct
 	public function __construct(set:$kind)
 	{
-		throw new \Exception("Unported class:php_kind_predicate:method:__construct");
+		parent::__construct([]);
 	}
 }
 
@@ -408,7 +404,7 @@ final readonly class regex_callback_overloads extends runtime_overloads
 	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
 	 * @param array<class-string,type_definition> $pattern_inputs
 	 */
-	###:migration_stub:class:regex_callback_overloads:method:__construct
+	###:migration_issue:runtime_metadata:class:regex_callback_overloads:method:__construct Resolve the canonical vector<string> descriptor when its subject key is published. The subject map values are result types.
 	###:migration_map:class:regex_callback_overloads:method:__construct:parameter:rows:from:array:to:hash<regex_callback_overload_row,string> Canonical source row name to the published callback row.
 	###:migration_map:class:regex_callback_overloads:property:rows:from:array:to:hash<regex_callback_overload_row,string> Canonical source row name to the published callback row.
 	###:migration_map:class:regex_callback_overloads:method:__construct:parameter:subjects:from:array:to:hash<type_definition,string> Published subject type-class key to result type.
@@ -417,7 +413,13 @@ final readonly class regex_callback_overloads extends runtime_overloads
 	###:migration_map:class:regex_callback_overloads:property:pattern_inputs:from:array:to:hash<type_definition,string> Published pattern type-class key to input type.
 	public function __construct(set:$name, set:$table, set:$allowed_flags, set:$rows, set:$subjects, set:$pattern_inputs)
 	{
-		throw new \Exception("Unported class:regex_callback_overloads:method:__construct");
+		parent::__construct([], argument_index: $table ? 0 : 1,
+			list_context: self::subject_list_context($subjects), required_module: 'runtime-regex');
+	}
+
+	private static function subject_list_context(hash<type_definition,string> $subjects): ?type_definition
+	{
+		throw new \Exception("Unported generated vector<string> subject lookup");
 	}
 
 	/** Resolve a concrete adapter from the row type of its single string-producing callback. */

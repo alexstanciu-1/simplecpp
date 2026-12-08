@@ -40,11 +40,10 @@ final class ast_joined_type_reference extends ast_type_reference
 {
 	private readonly uint32 $closing_end /** uint32 */;
 
-	###:migration_stub:class:ast_joined_type_reference:method:__construct
 	public function __construct(int $start, int $end, string $name, ?ast_type_reference $child,
 		?ast_type_reference $next, set:$closing_end)
 	{
-		throw new \Exception("Unported class:ast_joined_type_reference:method:__construct");
+		parent::__construct((uint32)$start, (uint32)$end, $name, $child, $next);
 	}
 
 	public override function byte_end(): uint32 /** uint32 */
@@ -64,10 +63,9 @@ final class ast_variadic_type_reference extends ast_type_reference
 {
 	public readonly bool $read_only;
 
-	###:migration_stub:class:ast_variadic_type_reference:method:__construct
 	public function __construct(?ast_type_reference $element, int $end, set:$read_only = false)
 	{
-		throw new \Exception("Unported class:ast_variadic_type_reference:method:__construct");
+		parent::__construct($element === null ? (uint32)($end - 1) : $element->start, (uint32)$end, '...', $element);
 	}
 
 	###:migration_stub:class:ast_variadic_type_reference:method:spelling
@@ -82,11 +80,10 @@ final class ast_callable_reference_component extends ast_type_reference
 {
 	public readonly passing_mode $mode;
 
-	###:migration_stub:class:ast_callable_reference_component:method:__construct
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?ast_type_reference $child, ?ast_type_reference $next, set:$mode)
 	{
-		throw new \Exception("Unported class:ast_callable_reference_component:method:__construct");
+		parent::__construct($start, $end, $name, $child, $next);
 	}
 
 	###:migration_stub:class:ast_callable_reference_component:method:spelling
@@ -106,10 +103,11 @@ final class ast_extent_literal extends ast_extent_reference
 {
 	public readonly int $extent /** int64 */;
 
-	###:migration_stub:class:ast_extent_literal:method:__construct
+	###:migration_issue:runtime_metadata:class:ast_extent_literal:method:__construct Decode the extent with the generated int64 literal reader, preserving radix and overflow checks.
 	public function __construct(token_list $tokens, uint32 $position /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_extent_literal:method:__construct");
+		parent::__construct($position, (uint32)($position + 1), $tokens->text_at($position));
+		throw new \Exception("Unported int64 extent literal reader");
 	}
 }
 
