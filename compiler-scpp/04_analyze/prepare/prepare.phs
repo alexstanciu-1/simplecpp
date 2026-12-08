@@ -625,12 +625,12 @@ final class Preparation
 	}
 
 	/** Check the declared fields of every reachable schema and subscribe the call to layout changes.
-	 * @param array<class-string<type_definition>,bool|runtime_function> $leaves
+	 * @param array<class-string<type_definition>,runtime_function> $leaves
 	 * @param bool[] $seen */
 	###:migration_stub:class:Preparation:method:check_encode_schema
-	###:migration_issue:union:class:Preparation:method:check_encode_schema:parameter:leaves:type:array Registry type identity selects a flag or runtime binding.
+	###:migration_map:class:Preparation:method:check_encode_schema:parameter:leaves:from:array:to:hash<runtime_function,string> Borrow the published encoder table throughout the schema walk.
 	###:migration_map:class:Preparation:method:check_encode_schema:parameter:seen:from:array:to:hash<bool,string> Track visited record names.
-	private function check_encode_schema(record_type_definition $record, array $leaves, ast_expression $site, hash<bool,string> &$seen, string $format): void
+	private function check_encode_schema(record_type_definition $record, const hash<runtime_function,string> &$leaves, ast_expression $site, hash<bool,string> &$seen, string $format): void
 	{
 	}
 

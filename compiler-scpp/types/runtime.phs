@@ -219,8 +219,8 @@ final readonly class json_encoder_overloads extends runtime_overloads
 
 	/** @param array<class-string<type_definition>,runtime_function> $encoders */
 	###:migration_stub:class:json_encoder_overloads:method:__construct
-	###:migration_issue:identity_key:class:json_encoder_overloads:method:__construct:parameter:encoders:type:array Select stable native registry type identities for PHP class-string keys.
-	public function __construct(array $encoders, set:$record_header)
+	###:migration_map:class:json_encoder_overloads:method:__construct:parameter:encoders:from:array:to:hash<runtime_function,string> Preserve published type-class keys and overload order.
+	public function __construct(hash<runtime_function,string> $encoders, set:$record_header)
 	{
 		throw new \Exception("Unported class:json_encoder_overloads:method:__construct");
 	}
@@ -242,13 +242,12 @@ final readonly class record_encode_function extends runtime_function
 final readonly class json_decoder_contract extends runtime_overloads
 {
 	public string $header;
-	public array $sequences;
+	###:migration_map:class:json_decoder_contract:property:sequences:from:array:to:hash<string,string> Published vector type-class key to bulk reader method.
+	public hash<string,string> $sequences;
 
 	/** @param array<class-string<type_definition>,string> $sequences */
+	###:migration_map:class:json_decoder_contract:method:__construct:parameter:sequences:from:array:to:hash<string,string> Use the field mapping for the published or empty reader table.
 	###:migration_stub:class:json_decoder_contract:method:__construct
-	###:migration_issue:default:class:json_decoder_contract:method:__construct:parameter:sequences:type:array Preserve the collection default when omitted.
-	###:migration_issue:identity_key:class:json_decoder_contract:method:__construct:parameter:sequences:type:array Select stable native registry type identities for PHP class-string keys.
-	###:migration_issue:identity_key:class:json_decoder_contract:property:sequences:type:array Select stable native registry type identities for PHP class-string keys.
 	public function __construct(set:$header, set:$sequences = [])
 	{
 		throw new \Exception("Unported class:json_decoder_contract:method:__construct");

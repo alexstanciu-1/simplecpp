@@ -6,14 +6,11 @@ Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	6
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	653	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	653	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	568	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	633	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1503	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1503	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/types/runtime.phs	223	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/types/runtime.phs	245	Unsupported instance field type: array
+Collection and record mappings	compiler-scpp/types/runtime.phs	364	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/types/runtime.phs	365	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/types/runtime.phs	366	Unsupported instance field type: array
-Collection and record mappings	compiler-scpp/types/runtime.phs	367	Unsupported instance field type: array
 Exception hierarchy	compiler-scpp/compiler/diagnostics.phs	7	Base must be a class
 Exception hierarchy	compiler-scpp/compiler/diagnostics.phs	40	Base must be a class
 Exception hierarchy	compiler-scpp/host/cli.phs	25	Unknown or unsupported parameter type: \RuntimeException

@@ -597,3 +597,19 @@ empty map. The PHP-flavor native regression exercised a working direct alias,
 the diagnostic for an alias block inside a trait, and recovery matching a
 fresh compile. All 151 files parsed. The two writable-default diagnostics
 cleared, leaving 37 grouped preparation diagnostics across 21 files. G6 is complete.
+
+### G8-A JSON runtime metadata
+
+The declaration mirror maps the encoder bindings to `hash<runtime_function,string>`.
+The schema walk borrows that table. The decoder contract maps generated vector
+type-class keys to bulk-reader method names with `hash<string,string>`.
+
+The [JSON metadata probe](probes/declarations/json_metadata.py) compares two
+JSON-enabled compiler publications. Against a6401d325 it checked the ordered
+ten encoder keys and their headers, both bulk-reader keys, and the selected
+bool, int, float and string calls. The integer and string vector fields used
+bulk reads, while the child-record vector used the element loop. All seven C++
+artifacts matched byte for byte. The unsupported hash field produced the same
+source diagnostic and location. The regular declaration profile parsed all
+151 files and reported 34 preparation diagnostics across 21 files. All three G8-A
+sites cleared.

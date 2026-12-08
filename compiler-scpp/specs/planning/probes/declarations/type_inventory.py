@@ -155,6 +155,10 @@ def classify(kind, php, native, fact, notes, names, php_names, symbol):
     prior = reviewed_contract(symbol, pt, nt)
     if prior and pm == nm:
         return (VERIFIED if fact else KNOWN), nt, prior
+    if (symbol.endswith(r'\Preparation::check_encode_schema($leaves)') and
+            (pt, hint, pm, nt, nm) == ('array', 'array<class-string<type_definition>,runtime_function>', '',
+                                      'const hash<runtime_function,string>', '&')):
+        return (VERIFIED if fact else KNOWN), nt, 'Schema recursion borrows the immutable published encoder table'
     if pm != nm:
         return DECIDE, '', 'Reference or variadic mode differs'
     if pt == '' and kind == 'return' and symbol.endswith(('::__construct', '::__destruct')):
