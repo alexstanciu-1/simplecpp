@@ -51,6 +51,18 @@ trait Scalar_Llvm_Packs
 				. $flow->call("void @scpp_vec_read_all(ptr $args[0], ptr %$id.data, i64 %$id.size)", '', $actions)
 				. "  %$id.base = insertvalue %pack poison, ptr %$id.data, 0\n  %$id = insertvalue %pack %$id.base, i64 %$id.size, 1\n";
 		}
+		if ($step->op === scalar_opcode::vector_copy && is_string($step->arguments[1])) {
+			$data = $flow->name('pack_data');
+			$size = $flow->name('pack_size');
+			$this->scalar_helpers['vec_from_pack'] = "declare void @scpp_vec_from_pack(ptr, ptr, i64)
+";
+			$this->scalar_helpers['vec_drop'] = "declare void @scpp_vec_drop(ptr) nounwind
+";
+			return "  %$data = extractvalue %pack $args[1], 0
+  %$size = extractvalue %pack $args[1], 1
+"
+				. $flow->call("void @scpp_vec_from_pack(ptr $args[0], ptr %$data, i64 %$size)", '', $actions);
+		}
 		$native = match ($step->op) {
 			scalar_opcode::vector_read_string => 'read', scalar_opcode::vector_init => 'init', scalar_opcode::vector_copy => 'copy', scalar_opcode::vector_append => 'append',
 			scalar_opcode::vector_set => 'set', scalar_opcode::vector_at => 'at', scalar_opcode::vector_size => 'size',

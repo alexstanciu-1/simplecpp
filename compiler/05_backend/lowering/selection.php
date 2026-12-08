@@ -124,16 +124,24 @@ trait Lowered_Selection
 					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
 					return;
 				}
-				if ($e->left->type_def() === type_string::instance() && $e->right->type_def() === type_string::instance()) {
-					$left = $this->function->place('string');
-					$this->initialize_string($left, $e->left);
-					$cmp = $this->function->define(scalar_opcode::string_compare, [$left, $this->string_operand($e->right)]);
+				if ($e->execution_type() === type_string::instance() && $e->peer_equality === null
+					&& self::string_comparison_operand($e->left) && self::string_comparison_operand($e->right)) {
+					$cmp = $this->compare_strings($e);
 					$this->function->instructions[] = new lowered_branch($predicate, $cmp, 0, $yes, $no);
 					return;
 				}
 				$left_type = $e->left->type_def();
 				$right_type = $e->right->type_def();
 				if (in_array($predicate, ['eq', 'ne'], true) && $this->carrier_comparison($e, $predicate, $yes, $no)) return;
+				if ($e->peer_equality !== null && ($left_type instanceof carrier_type_definition || $right_type instanceof carrier_type_definition)) {
+					$this->prepared_carrier_comparison($e, $yes, $no);
+					return;
+				}
+				if ((($e->left_conversion | $e->right_conversion) & value_conversion::EXTRACT) && $e->peer_equality === null
+					&& ($e->execution_type() === type_int64::instance() || self::word_scalar($e->execution_type()))) {
+					$this->function->instructions[] = new lowered_branch('ne', $this->numeric_binary($e), 0, $yes, $no);
+					return;
+				}
 				$primitive = static fn(type_definition $t): bool => self::word_scalar($t) || in_array($t, [type_int64::instance(), type_null::instance(), type_string::instance()], true);
 				if (($left_type === type_null::instance() && $right_type === $left_type)
 					|| ($left_type !== $right_type && in_array($e->operator, [binary_operator::identical, binary_operator::not_identical], true)

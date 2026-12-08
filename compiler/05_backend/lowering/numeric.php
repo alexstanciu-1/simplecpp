@@ -14,6 +14,16 @@ trait Lowered_Numeric
 
 	private function word_operand(type_definition $target, ast_expression $source, int $conversion): int|string
 	{
+		if ($target === type_uint8::instance() && ($conversion & value_conversion::EXTRACT) && $source->type_def() instanceof carrier_type_definition && $source->type_def()->payload_type === type_int64::instance()) {
+			$word = $this->word_operand(type_int64::instance(), $source, value_conversion::EXTRACT | value_conversion::identity);
+			return match ($conversion & value_conversion::OPERATION_MASK) {
+				value_conversion::integer_checked => $this->function->define(scalar_opcode::checked_byte, [$word]),
+				value_conversion::integer_proven => $word,
+				default => Scalar_Lowering::unsupported($source),
+			};
+		}
+		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $target === type_int64::instance() && self::error_type($source->type_def()) === 'result_int64')
+			return $this->observe_result($source, scalar_opcode::result_payload);
 		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && self::carrier_name($source->type_def()) !== null && $source->type_def()->payload_type === $target) return $this->carrier_extract($source);
 		if ($target === type_int64::instance() && $conversion === value_conversion::unbox_typed && self::box_kind($source->type_def()) !== null) {
 			$out = $this->function->place();
@@ -110,6 +120,10 @@ trait Lowered_Numeric
 		}
 		if ($source instanceof ast_call_expression && $source->type_def() === type_float64::instance() && $source->has_direct_signature()) return $this->call($source);
 		if (($source instanceof ast_field_expression || ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof segment_type)) && $source->type_def() === type_float64::instance()) return $this->function->load($this->reference($source));
+		if ($source instanceof ast_name_expression && ($decl = $source->declaration()) instanceof ast_constant_declaration) {
+			$key = $decl->symbol_key();
+			return $this->function->constants[$key] = $this->declarations->constants[$key]->value;
+		}
 		if ($source instanceof ast_float_expression) return self::float_bits($source->floating());
 		if ($source instanceof ast_unary_expression && $source->operand instanceof ast_float_expression && is_float($source->constant())) return self::float_bits($source->constant());
 		if ($source instanceof ast_unary_expression && $source->operand->type_def() === type_float64::instance()) {
@@ -223,8 +237,9 @@ trait Lowered_Numeric
 	{
 		$type = $operand->type_def();
 		if ($conversion & value_conversion::EXTRACT) {
-			if (self::carrier_name($type) === null) Scalar_Lowering::unsupported($operand);
-			$payload = $this->carrier_extract($operand);
+			if (self::error_type($type) === 'result_int64') $payload = $this->observe_result($operand, scalar_opcode::result_payload);
+			elseif (self::carrier_name($type) !== null) $payload = $this->carrier_extract($operand);
+			else Scalar_Lowering::unsupported($operand);
 			if ($type->payload_type === type_float64::instance()) $payload = new lowered_runtime_argument('float64_bits', $payload);
 			return [$type->payload_type, $conversion & ~value_conversion::EXTRACT, $payload];
 		}

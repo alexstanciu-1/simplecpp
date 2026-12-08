@@ -22,10 +22,15 @@ final class Lowered_Callables
 		$boxed_output = $closure && $type->reference_origin === null && in_array($type->result, [type_mixed::instance(), type_dynamic::instance()], true);
 		$record_output = $closure && $type->reference_origin === null && $type->result instanceof record_type_definition
 			&& $type->result->declaration->method('__destruct') === null;
-		if ((!$void && !$record_output && !$boxed_output && !$string_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) || $type->variadic_slot !== null) Scalar_Lowering::unsupported($site);
+		if (!$void && !$record_output && !$boxed_output && !$string_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
 		$types = [];
 		foreach ($type->inputs as $i => $input) {
+			if ($type->variadic_slot === $i) {
+				if ($closure || $input !== type_vector_int64::instance() || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
+				$inputs[] = 'pack';
+				continue;
+			}
 			if ($closure && $input instanceof record_type_definition && $type->input_mode($i) !== passing_mode::value) {
 				$types[$i] = 'r_' . Lowered_Declarations::symbol($input->declaration->name());
 				$inputs[] = $type->input_mode($i) === passing_mode::readonly_reference ? 'view' : 'place';
@@ -53,7 +58,7 @@ final class Lowered_Callables
 			$string_output => 'string',
 			default => 'i64',
 		};
-		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output);
+		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, variadic: $type->variadic_slot);
 	}
 }
 

@@ -8,6 +8,7 @@ extern "C" int64_t* scpp_scalar_element(int64_t* data, int64_t size, int64_t ind
 
 #include <new>
 #include <scpp/vectors.hpp>
+#include <scpp/string.hpp>
 
 // Opaque local storage in the LLVM emitter is four aligned i64 words.
 static_assert(sizeof(scpp::vector_string) <= 32 && alignof(scpp::vector_string) <= 8);
@@ -20,6 +21,12 @@ extern "C" int64_t scpp_vector_string_size(const scpp::vector_string* v) { retur
 extern "C" void scpp_vector_string_read(const scpp::vector_string* v, int64_t index, void* out) { new (out) scpp::string(v->at(index)); }
 using vector_i64 = scpp::vector_int64;
 static_assert(sizeof(vector_i64) <= 32 && alignof(vector_i64) <= 8);
+extern "C" void scpp_vec_from_pack(void* out, const int64_t* values, int64_t count) {
+    vector_i64 result;
+    result.reserve(count);
+    for (int64_t i = 0; i < count; ++i) result.append(values[i]);
+    new (out) vector_i64(static_cast<vector_i64&&>(result));
+}
 extern "C" void scpp_vec_init(void* slot) noexcept { new (slot) vector_i64(); }
 extern "C" void scpp_vec_copy(void* slot, const vector_i64* src) { new (slot) vector_i64(*src); }
 extern "C" void scpp_vec_drop(vector_i64* v) noexcept { v->~vector_i64(); }
@@ -76,6 +83,9 @@ extern "C" void scpp_cursor_drop_vector(generator_vector* frame) noexcept { dele
 extern "C" void scpp_cursor_start_vector(generator_vector* frame) { frame->start(); }
 extern "C" void scpp_cursor_clear_vector(generator_vector* frame) { frame->values.clear(); }
 extern "C" bool scpp_cursor_next_vector(generator_vector* frame) { return frame->advance(); }
+extern "C" int64_t scpp_cursor_vec_size(const generator_vector* cursor) noexcept { return cursor->values.size(); }
+extern "C" int64_t scpp_cursor_vec_at(const generator_vector* cursor, int64_t index) { return cursor->values.at(index); }
+extern "C" void scpp_cursor_decimal_key(scpp::string* key, int64_t value) { *key = scpp::str::format_int64(value); }
 extern "C" int64_t scpp_cursor_current_vector(const generator_vector* frame) noexcept { return frame->current; }
 
 extern "C" void scpp_vector_assign(scpp::vector_int64* dst, const scpp::vector_int64* src) { *dst = *src; }

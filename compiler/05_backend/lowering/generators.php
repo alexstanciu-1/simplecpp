@@ -36,7 +36,7 @@ final readonly class generator_key
 {
 	public int|string|generator_vector_step|generator_word|generator_box_key $value;
 
-	public function __construct(int|string|generator_vector_step|generator_word|generator_box_key $value)
+	public function __construct(int|string|generator_vector_step|generator_word|generator_box_key $value, public readonly bool $format_integer = false)
 	{
 		$this->value = $value;
 	}
@@ -202,6 +202,38 @@ final class lowered_generator
 	private ?ast_local_binding $iteration_key = null;
 	private ?ast_local_binding $temporary_hash_key = null;
 
+	private function captured_vector_loop(ast_foreach_statement $s, ast_parameter_declaration $capture, Lowered_Declarations $declarations,
+		array &$state, int $live): void
+	{
+		$position = $this->temporary_word();
+		$limit = $this->temporary_word();
+		$item = $this->word_slots[spl_object_id($s->value)] = new generator_word_slot($this->word_count());
+		$state[] = new generator_word_write($position, 0);
+		$state[] = new generator_word_write($limit, new generator_vector_read());
+		$test = new generator_target($live);
+		$test->state = count($this->states) + 1;
+		$this->goto_state($state, $test, $live);
+		$check = new generator_target($live);
+		$check->state = $test->state + 1;
+		$body = new generator_target($live);
+		$body->state = $check->state + 1;
+		$end = new generator_target($live);
+		$this->end_state($state, new generator_test($position, 'slt', $limit, $check, $end));
+		$this->end_state($state, new generator_test($position, 'slt', new generator_vector_read(), $body, $end));
+		$state[] = new generator_word_write($item, new generator_vector_read($position));
+		if ($s->key !== null) {
+			$key = $this->word_slots[spl_object_id($s->key)] = new generator_word_slot($this->word_count());
+			$state[] = new generator_word_write($key, $position);
+		}
+		$state[] = new generator_word_write($position, new generator_word_binary(scalar_opcode::add, $position, 1));
+		$id = spl_object_id($s);
+		$this->loop_targets[$id] = [$end, $test];
+		$inner = $this->steps($s->body->statements, $capture, $s->value, $declarations, $state, $live);
+		$this->goto_state($state, $test, $inner);
+		$end->state = count($this->states);
+		unset($this->loop_targets[$id]);
+	}
+
 	private function steps(array $statements, ?ast_parameter_declaration $capture, ?ast_local_binding $element,
 		Lowered_Declarations $declarations, array &$state, int $live): int
 	{
@@ -257,6 +289,11 @@ final class lowered_generator
 				$this->parents[] = $live;
 				$this->locals[] = $state[] = $drop;
 				$live = count($this->locals);
+			} elseif ($s instanceof ast_foreach_statement && $s->source_value instanceof ast_name_expression && $capture !== null
+				&& $s->source_value->local_binding() === $capture && $this->contract->capture_type === 'vector'
+				&& $s->value::class === ast_produced_binding::class && $s->destination === $s->value
+				&& !$s->keys_only && $s->conversion === value_conversion::identity) {
+				$this->captured_vector_loop($s, $capture, $declarations, $state, $live);
 			} elseif ($s instanceof ast_foreach_statement && $element === null
 				&& $s->value::class === ast_produced_binding::class
 				&& ($s->conversion === value_conversion::identity || ($s->conversion === value_conversion::unbox_assignment
@@ -343,6 +380,8 @@ final class lowered_generator
 				if ($key_operand instanceof ast_cast_expression && $key_operand->conversion() === value_conversion::identity && $key_operand->type_def() === $key_operand->operand->type_def()) $key_operand = $key_operand->operand;
 				if ($s->key instanceof ast_string_expression) $state[] = new generator_key($s->key->bytes());
 				elseif ($s->key instanceof ast_integer_expression) $state[] = new generator_key($s->key->integer());
+				elseif ($key_operand instanceof ast_cast_expression && $key_operand->conversion() === value_conversion::format_int64
+					&& $this->contract->key_type === 'string') $state[] = new generator_key($this->word_expression($key_operand->operand, $capture), true);
 				elseif ($this->boxed_element !== null && $key_operand instanceof ast_cast_expression && $key_operand->conversion() === value_conversion::unbox_explicit
 					&& $key_operand->type_def() === type_string::instance() && $key_operand->operand instanceof ast_name_expression
 					&& $this->iteration_key !== null && $key_operand->operand->local_binding() === $this->iteration_key) $state[] = new generator_key(new generator_box_key($this->boxed_element->type_def()->name, $this->temporary_box));

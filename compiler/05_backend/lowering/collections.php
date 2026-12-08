@@ -118,7 +118,7 @@ trait Lowered_Collections
 	/** Extract a checked vector before replacement, preserving the destination on failure. */
 	private function write_string_vector(scalar_place $slot, ast_expression $source, int $conversion): void
 	{
-		if (self::falseable_string_vector($source->type_def()) || ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def()))) {
+		if ($source->type_def() instanceof type_nullable_vector_string || self::falseable_string_vector($source->type_def()) || ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def()))) {
 			$this->write_native_value($slot, type_vector_string::instance(), $source, $conversion);
 			return;
 		}
@@ -213,6 +213,40 @@ trait Lowered_Collections
 		}
 		if (!$dest instanceof scalar_place || $dest->type !== 'i64' || $out->type !== 'i64' || $s->value instanceof ast_writable_element) Scalar_Lowering::unsupported($s);
 		$this->function->store($dest, $this->function->load($out));
+	}
+
+	/** Iterate a live string vector up to its original extent and copy each element. */
+	private function string_vector_loop(ast_foreach_statement $s): void
+	{
+		if ($s->keys_only || $s->value instanceof ast_writable_element || $s->destination !== $s->value || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		$table = $this->string_vector_operand($s->source_value, false);
+		$limit = $this->function->define(scalar_opcode::vector_size, [$table]);
+		$position = $this->function->place();
+		$this->function->store($position, 0);
+		$id = spl_object_id($s);
+		$test = $this->continues[$id] = $this->label('next');
+		$check = $this->label('live_size');
+		$body = $this->label('item');
+		$end = $this->breaks[$id] = $this->label('exhausted');
+		$this->function->instructions[] = $test;
+		$index = $this->function->load($position);
+		$size = $this->function->define(scalar_opcode::vector_size, [$table]);
+		$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $check, $end);
+		$this->function->instructions[] = $check;
+		$this->function->instructions[] = new lowered_branch('slt', $index, $size, $body, $end);
+		$this->function->instructions[] = $body;
+		$this->scoped(function () use ($s, $table, $index, $position) {
+			$item = $this->locals[spl_object_id($s->value)] = $this->function->place('string');
+			$this->function->define(scalar_opcode::vector_read_string, [$table, $index, $item]);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+			++$this->next_guard;
+			if ($s->key !== null) $this->initialize($s->key, $index);
+			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+			$this->block_statements($s->body);
+		});
+		$this->jump($test);
+		$this->function->instructions[] = $end;
+		unset($this->breaks[$id], $this->continues[$id]);
 	}
 
 	private function scalar_vector_loop(ast_foreach_statement $s, string|scalar_place $source): void

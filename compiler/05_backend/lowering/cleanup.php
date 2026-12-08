@@ -66,6 +66,8 @@ final readonly class lowered_destructor
 /** Native lifetime operations for built-in storage. */
 enum builtin_drop: string
 {
+	case result_or_bool_string = 'result_or_bool_string';
+	case nullable_vector_string = 'nullable_vector_string';
 	case result_or_false_string = 'result_or_false_string';
 	case job_batch = 'job_batch';
 	case vector_string = 'vector_string';

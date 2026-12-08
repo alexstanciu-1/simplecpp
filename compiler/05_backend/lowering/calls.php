@@ -124,7 +124,19 @@ trait Scalar_Calls
 			return $this->function->define(scalar_opcode::box_has_index, [$this->reference($site->receiver), $this->value($site->arguments[0])]);
 		}
 		if ($site->cardinality !== null) {
-			$count = $this->collection_count($site->arguments[0]);
+			$source = $site->arguments[0];
+			$type = $source->type_def();
+			if ($site->cardinality === collection_cardinality::empty && ($type === type_string::instance() || self::box_kind($type) !== null)) {
+				$out = $this->function->place();
+				$this->scoped(function () use ($out, $type, $source, $site) {
+					$place = $type === type_string::instance() ? $this->string_operand($source) : $this->box_operand($source);
+					$recipe = new cpp_inline_adapter('empty', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+						type_bool::instance(), 'return ' . $type->lower_cpp_cardinality($site->cardinality, 'input') . ';', false, headers: $type->cpp_headers());
+					$this->numeric_recipe($recipe, [new lowered_runtime_argument($place->type, $place)], $out);
+				});
+				return $this->function->load($out);
+			}
+			$count = $this->collection_count($source);
 			return $site->cardinality === collection_cardinality::count ? $count : $this->function->define(scalar_opcode::is_zero, [$count]);
 		}
 		$callee = $site->implementation();
@@ -411,9 +423,16 @@ trait Scalar_Calls
 	}
 
 	/** Record a case dependency only in a body that embeds the omitted argument. */
-	private function default_operand(scalar_signature $signature, int $slot): int|scalar_place
+	private function default_operand(scalar_signature $signature, int $slot): int|string|scalar_place
 	{
 		$value = $signature->defaults[$slot];
+		if (self::carrier_layout_name($type = $signature->parameter_types[$slot] ?? '')) {
+			$this->carrier_layout($type);
+			$place = $this->function->place($type);
+			$this->function->store($this->function->field($place, 'present'), 1);
+			$this->function->store($this->function->field($place, 'payload'), $value);
+			return $this->function->load($place);
+		}
 		if (is_string($value)) return $this->string_literal_slot($value);
 		if (isset($signature->default_symbols[$slot])) $this->function->constants[$signature->default_symbols[$slot]] = $value;
 		return $value;

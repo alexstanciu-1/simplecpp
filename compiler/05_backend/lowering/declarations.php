@@ -274,7 +274,7 @@ final class Lowered_Declarations
 	public static function storage(ast_global_declaration $global): lowered_global
 	{
 		$value = $global->type_def()->evaluate_constant($global->initialization(), $global->initializer);
-		if ($global->type_def() !== type_int64::instance() || !is_int($value)) Scalar_Lowering::unsupported($global);
+		if (!in_array($global->type_def(), [type_int64::instance(), type_uint8::instance()], true) || !is_int($value)) Scalar_Lowering::unsupported($global);
 		return new lowered_global('g_' . self::symbol($global->name()), $value);
 	}
 }

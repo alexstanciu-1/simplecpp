@@ -40,6 +40,7 @@ trait Lowered_Records
 			return;
 		}
 		$type = $source->type_def();
+		if ($type instanceof shared_record_type_definition) $type = $type->payload;
 		if ($source instanceof ast_struct_default && ($constructor = $type->constructor()) !== null) {
 			$signature = $this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($source);
 			$this->scoped(function () use ($source, $signature, $place, $type, $constructor) {

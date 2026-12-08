@@ -49,6 +49,9 @@ final class Scalar_Lowering
 			$default = $p->default_value;
 			if ($default instanceof ast_string_expression && $p->type_def() === type_string::instance() && $p->default_conversion() === value_conversion::identity) {
 				$defaults[$i] = $default->bytes();
+			} elseif ($default !== null && Scalar_Function_Lowering::carrier_name($p->type_def()) !== null && ($p->default_conversion() & value_conversion::WRAP)) {
+				$value = $p->type_def()->payload_type->evaluate_constant($p->default_conversion() & ~value_conversion::WRAP, $default);
+				if (!$value instanceof constant_evaluation) $defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (int)$value;
 			} elseif ($default !== null && (Scalar_Function_Lowering::word_scalar($p->type_def()) || in_array($p->type_def(), [type_int64::instance(), type_null::instance()], true))) {
 				$value = $p->type_def()->evaluate_constant($p->default_conversion(), $default);
 				if (!$value instanceof constant_evaluation) $defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (int)$value;

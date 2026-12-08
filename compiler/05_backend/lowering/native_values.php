@@ -40,8 +40,8 @@ trait Lowered_Native_Values
 	public static function text_result(type_definition $type): bool
 	{
 		return $type instanceof carrier_type_definition && (
-			($type->family === 'result' && $type->payload_type === type_string::instance())
-			|| ($type->family === 'result_or_bool' && $type->payload_type === type_vector_string::instance()));
+			(in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) && $type->payload_type === type_string::instance())
+			|| (in_array($type->family, ['result_or_bool', 'nullable'], true) && $type->payload_type === type_vector_string::instance()));
 	}
 
 	private static function falseable_string_vector(type_definition $type): bool
@@ -53,7 +53,7 @@ trait Lowered_Native_Values
 	private static function opaque_falseable(type_definition $type): bool
 	{
 		return $type instanceof carrier_type_definition && $type->family === 'result_or_false'
-			&& ($type->payload_type === type_mixed::instance() || $type->payload_type === type_vector_string::instance() || self::native_handle($type->payload_type));
+			&& (in_array($type->payload_type, [type_mixed::instance(), type_string::instance(), type_vector_string::instance()], true) || self::native_handle($type->payload_type));
 	}
 
 	private static function nullable_handle(type_definition $type): bool
@@ -71,7 +71,7 @@ trait Lowered_Native_Values
 	{
 		$type = $source->type_def();
 		return $conversion === (value_conversion::EXTRACT | value_conversion::identity) && $type instanceof carrier_type_definition
-			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || self::nullable_handle($type) || ($type instanceof type_nullable_json_parse_error && $target instanceof type_json_parse_error)) && $type->payload_type === $target;
+			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || $type instanceof type_nullable_vector_string || self::nullable_handle($type) || ($type instanceof type_nullable_json_parse_error && $target instanceof type_json_parse_error)) && $type->payload_type === $target;
 	}
 
 	private function runtime_carrier_operand(ast_expression $source): scalar_place
@@ -130,7 +130,10 @@ trait Lowered_Native_Values
 		if (self::text_result($target) && $conversion !== value_conversion::identity) {
 			$input = $source->type_def();
 			$pattern = 'wrap_' . $slot->type;
-			if ($input instanceof carrier_sentinel_type_definition && $conversion === value_conversion::sentinel_carrier) {
+			if ($conversion === value_conversion::empty_carrier && $input === type_null::instance()) {
+				$this->value($source);
+				$parameters = $args = [];
+			} elseif ($input instanceof carrier_sentinel_type_definition && $conversion === value_conversion::sentinel_carrier) {
 				$pattern .= '_' . $input->state;
 				$parameters = [];
 				$args = [];

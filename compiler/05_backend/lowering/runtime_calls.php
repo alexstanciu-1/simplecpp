@@ -93,7 +93,7 @@ trait Lowered_Runtime_Calls
 		if ($fn->type_qualified) $receiver = null;
 		if ($receiver !== null && ((!in_array($receiver->type_def(), [type_string::instance(), type_vector_string::instance()], true) && !$receiver->type_def() instanceof type_json_pull_reader && !($fn instanceof runtime_function && $fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
 		if (($fn->receiver_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
-			|| $fn->symbol === '' || $fn->header === '' || ($fn->overloaded_first && $fn->parameters[0] !== type_int64::instance())) return null;
+			|| $fn->symbol === '' || $fn->header === '' || ($fn->overloaded_first && !in_array($fn->parameters[0], [type_int64::instance(), type_float64::instance()], true))) return null;
 		if ($fn instanceof collection_transform_function) {
 			$source = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
 			if (self::box_kind($source) !== null) return $fn;
@@ -119,6 +119,8 @@ trait Lowered_Runtime_Calls
 			if (in_array(self::carrier_name($type), ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true) && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot) && !$fn->is_reference($slot) && self::native_extract($type, $argument, $site->conversion($i))) continue;
 			if ($type === type_string::instance() && !$fn->is_reference($slot) && self::box_kind($argument->type_def()) !== null && $site->conversion($i) === value_conversion::unbox_typed) continue;
+			if ($type === type_float64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+				&& $site->conversion($i) === value_conversion::numeric_floating) continue;
 			if ($site->conversion($i) !== value_conversion::identity) return null;
 			if ($fn instanceof borrowed_slot_function && $fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot)) continue;
@@ -314,7 +316,7 @@ trait Lowered_Runtime_Calls
 				continue;
 			}
 			if ($type === type_float64::instance()) {
-				$args[$slot] = new lowered_runtime_argument('float64_bits', $this->float_operand($argument));
+				$args[$slot] = new lowered_runtime_argument('float64_bits', $this->word_operand($type, $argument, $site->conversion($i)));
 				continue;
 			}
 			if ($type !== type_string::instance()) {

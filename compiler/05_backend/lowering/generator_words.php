@@ -5,6 +5,12 @@ namespace scpp\compiler;
 
 interface generator_word {}
 
+/** Read the captured vector at resume time. A missing index requests its current size. */
+final readonly class generator_vector_read implements generator_word
+{
+	public function __construct(public ?generator_word_slot $index = null) {}
+}
+
 final readonly class generator_box_integer implements generator_word
 {
 	public function __construct(public string $kind, public bool $assignment, public bool $temporary) {}
@@ -40,7 +46,15 @@ trait Generator_Words
 	/** @var array<int,generator_word_slot> */
 	private array $word_slots = [];
 
-	public function word_count(): int { return count($this->word_slots); }
+	private int $temporary_words = 0;
+	public function word_count(): int { return count($this->word_slots) + $this->temporary_words; }
+
+	private function temporary_word(): generator_word_slot
+	{
+		$slot = new generator_word_slot($this->word_count());
+		++$this->temporary_words;
+		return $slot;
+	}
 
 	private function word_binding(ast_local_binding $binding, ?ast_parameter_declaration $capture, ast_node $site): generator_word_slot
 	{
@@ -91,7 +105,7 @@ trait Generator_Words
 	{
 		if ($s::class === ast_local_declaration::class && in_array($s->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->initialization() === value_conversion::identity) {
 			$rhs = $this->word_expression($s->initializer, $capture);
-			$slot = $this->word_slots[spl_object_id($s)] = new generator_word_slot(count($this->word_slots));
+			$slot = $this->word_slots[spl_object_id($s)] = new generator_word_slot($this->word_count());
 			return new generator_word_write($slot, $rhs);
 		}
 		if ($s::class === ast_assignment_statement::class && in_array($s->local_def()->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->conversion() === value_conversion::identity) {
@@ -109,6 +123,7 @@ trait Generator_Words
 
 	private static function dump_word(int|generator_word $v): string
 	{
+		if ($v instanceof generator_vector_read) return $v->index === null ? 'capture.vector.size' : 'capture.vector.at(' . $v->index->name() . ')';
 		if ($v instanceof generator_word_slot) return $v->name();
 		if (is_int($v)) return (string)$v;
 		if ($v instanceof generator_box_integer) return $v->kind . ($v->assignment ? '.assign.i64' : '.cast.i64');

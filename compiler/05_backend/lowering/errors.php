@@ -22,7 +22,15 @@ trait Lowered_Errors
 		return $place;
 	}
 
-	private function error_value(ast_expression $e, string $type): scalar_place
+	/** Only the observed word escapes the lifetime of a temporary result. */
+	private function observe_result(ast_expression $source, scalar_opcode $operation): string
+	{
+		$out = $this->function->place();
+		$this->scoped(fn() => $this->function->store($out, $this->function->define($operation, [$this->error_value($source, 'result_int64')])));
+		return $this->function->load($out);
+	}
+
+	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity): scalar_place
 	{
 		if ($e instanceof ast_name_expression && self::error_type($e->type_def()) === $type) return $this->reference($e);
 		$slot = $this->native_value_slot($type);
@@ -32,6 +40,7 @@ trait Lowered_Errors
 				&& ($binding = $this->runtime_binding($e, $e->type_def())) !== null) {
 				$this->function->instructions[] = $this->runtime_call($binding, $e, $slot);
 			} elseif (self::error_type($e->type_def()) === 'exception') $this->function->define(scalar_opcode::result_failure, [$slot, $this->error_value($e, 'exception')]);
+			elseif ($conversion & value_conversion::WRAP) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand(type_int64::instance(), $e, $conversion & ~value_conversion::WRAP)]);
 			elseif ($e->type_def() === type_int64::instance()) $this->function->define(scalar_opcode::result_success, [$slot, $this->value($e)]);
 			else Scalar_Lowering::unsupported($e);
 		} elseif ($e instanceof ast_new_expression || ($e instanceof ast_call_expression && $e->implementation() === type_registry::exception()->factory)) {

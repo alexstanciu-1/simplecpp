@@ -32,6 +32,17 @@ void scpp_result_or_false_string_init(void* p) { new(p) scpp::result_or_false_st
 void scpp_result_or_false_string_drop(scpp::result_or_false_string* p) { p->~result_or_false_string(); }
 scpp::int64 scpp_result_or_false_string_present(const scpp::result_or_false_string* src) { return src->has_value(); }
 void scpp_result_or_false_string_copy_payload(scpp::string* dst, const scpp::result_or_false_string* src) { *dst = src->value(); }
+void scpp_result_or_false_string_assign(scpp::result_or_false_string* dst, const scpp::result_or_false_string* src) { *dst = *src; }
+static_assert(sizeof(scpp::result_or_bool_string) == sizeof(void*) && alignof(scpp::result_or_bool_string) <= alignof(void*));
+void scpp_result_or_bool_string_drop(scpp::result_or_bool_string* src) { src->~result_or_bool_string(); }
+void scpp_result_or_bool_string_assign(scpp::result_or_bool_string* dst, const scpp::result_or_bool_string* src) { *dst = *src; }
+scpp::int64 scpp_result_or_bool_string_present(const scpp::result_or_bool_string* src) { return src->has_value(); }
+void scpp_result_or_bool_string_copy_payload(scpp::string* dst, const scpp::result_or_bool_string* src) { *dst = src->value(); }
+static_assert(sizeof(scpp::nullable_vector_string) == sizeof(void*) && alignof(scpp::nullable_vector_string) <= alignof(void*));
+void scpp_nullable_vector_string_drop(scpp::nullable_vector_string* src) { src->~nullable_vector_string(); }
+void scpp_nullable_vector_string_assign(scpp::nullable_vector_string* dst, const scpp::nullable_vector_string* src) { *dst = *src; }
+scpp::int64 scpp_nullable_vector_string_present(const scpp::nullable_vector_string* src) { return src->has_value(); }
+void scpp_nullable_vector_string_copy_payload(scpp::vector_string* dst, const scpp::nullable_vector_string* src) { *dst = src->value(); }
 void scpp_result_vector_string_init(void* p) { new(p) scpp::result_vector_string(); }
 void scpp_result_vector_string_drop(scpp::result_vector_string* p) { p->~result_vector_string(); }
 scpp::int64 scpp_result_vector_string_present(const scpp::result_vector_string* src) { return src->has_value(); }

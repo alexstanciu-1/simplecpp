@@ -6,13 +6,13 @@ namespace scpp\compiler;
 /** An embedded integer can be referenced by identity without emitting storage. */
 final readonly class lowered_constant
 {
-	public function __construct(public int $value, public ?string $backing_bytes = null)
+	public function __construct(public int $value, public ?string $backing_bytes = null, public string $type = 'i64')
 	{
 	}
 
 	public function dump(): string
 	{
-		return "constant.i64 $this->value" . ($this->backing_bytes === null ? '' : ' bytes=' . bin2hex($this->backing_bytes)) . "\n";
+		return "constant.$this->type $this->value" . ($this->backing_bytes === null ? '' : ' bytes=' . bin2hex($this->backing_bytes)) . "\n";
 	}
 }
 
@@ -110,9 +110,16 @@ final class Lowering_Publication
 					}
 					$unit->symbols[$decl->symbol_key()] = $symbol;
 				} elseif ($decl instanceof ast_global_declaration) $unit->symbols[$decl->symbol_key()] = Lowered_Declarations::storage($decl);
-				elseif ($decl instanceof ast_constant_declaration && is_int($value = $decl->constant())) {
+				elseif ($decl instanceof ast_constant_declaration) {
 					$key = $decl->symbol_key();
-					$unit->symbols[$key] = $this->layouts->constants[$key] = new lowered_constant($value);
+					$unit->symbols[$key] = $this->layouts->constants[$key] = match (true) {
+						$decl->type_def() === type_string::instance() && $decl->initializer instanceof ast_string_expression => new lowered_constant(0, $decl->initializer->bytes(), 'string'),
+						is_int($value = $decl->constant()) => new lowered_constant($value),
+						is_float($value) => new lowered_constant(Scalar_Function_Lowering::float_bits($value), type: 'f64'),
+						is_bool($value) => new lowered_constant((int)$value, type: 'bool'),
+						$decl->type_def() === type_null::instance() => new lowered_constant(0, type: 'null'),
+						default => Scalar_Lowering::unsupported($decl),
+					};
 				}
 				elseif ($decl instanceof ast_enum_declaration) {
 					foreach (array_values($decl->cases) as $ordinal => $case) {

@@ -103,10 +103,35 @@ trait Lowered_Boxes
 		unset($this->breaks[$id], $this->continues[$id]);
 	}
 
+	/** Closed literals have no external operands. The runtime factory consumes entries in source order. */
+	private function keyed_box_literal(boxed_type_definition $type, ast_keyed_collection_expression $source): lowered_native_adapter
+	{
+		$entries = [];
+		$headers = $type->cpp_headers();
+		foreach ($source->entries as $entry) {
+			$key = $entry->key;
+			$value = $entry->value;
+			if (!$key instanceof ast_string_expression && !$key instanceof ast_integer_expression) Scalar_Lowering::unsupported($key);
+			if ($value instanceof ast_collection_expression && !$value->elements && $value->type_def() === $type) {
+				$operand = $type->lower_cpp_empty();
+			} elseif ($value instanceof ast_string_expression || $value instanceof ast_integer_expression
+				|| $value instanceof ast_float_expression || $value instanceof ast_keyword_expression) {
+				$operand = $value->type_def()->lower_cpp_literal($value);
+			} else Scalar_Lowering::unsupported($value);
+			$entries[] = '{' . $type->lower_cpp_key($key, $key->type_def()->lower_cpp_literal($key)) . ', '
+				. $type->lower_cpp_exact_argument($value, $entry->conversion, $operand) . '}';
+			array_push($headers, ...$type->conversion_headers($entry->conversion));
+		}
+		$expression = Cpp_List_Initialization::expression($type->keyed_initialization(), $entries);
+		return new lowered_native_adapter(new cpp_inline_adapter('initialize_box', [], $type, 'return ' . $expression . ';',
+			false, headers: array_values(array_unique($headers))));
+	}
+
 	private function box_local(ast_local_declaration $local, builtin_drop $kind): void
 	{
 		$source = $local->initializer;
-		if ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->type_def() === $local->type_def()) {
+		if (($source instanceof ast_call_expression && $source->has_direct_signature() || $source instanceof ast_binary_expression
+			|| $source instanceof ast_keyed_collection_expression && $source->entries && $source->source()->flavor !== flavor::python) && $source->type_def() === $local->type_def()) {
 			$this->locals[spl_object_id($local)] = $this->box_operand($source);
 			return;
 		}
@@ -117,7 +142,9 @@ trait Lowered_Boxes
 		$slot = $this->function->place($kind->value);
 		$binding = $source instanceof ast_call_expression ? $this->runtime_binding($source, $local->type_def()) : null;
 		$extract = self::opaque_falseable($source->type_def()) && self::native_extract($local->type_def(), $source, $local->initialization());
-		if (($local->initialization() & value_conversion::EXTRACT) && self::carrier_name($source->type_def()) !== null) {
+		if (($local->initialization() & value_conversion::EXTRACT) && self::error_type($source->type_def()) === 'result_int64') {
+			$this->function->define(scalar_opcode::box_integer, [$slot, $this->observe_result($source, scalar_opcode::result_payload)]);
+		} elseif (($local->initialization() & value_conversion::EXTRACT) && self::carrier_name($source->type_def()) !== null) {
 			$op = match ($source->type_def()->payload_type) {
 				type_int64::instance() => scalar_opcode::box_integer, type_bool::instance() => scalar_opcode::box_boolean,
 				type_float64::instance() => scalar_opcode::box_floating, default => Scalar_Lowering::unsupported($source)
@@ -146,7 +173,7 @@ trait Lowered_Boxes
 		elseif ($source->type_def() === type_float64::instance()) $this->function->define(scalar_opcode::box_floating, [$slot, $this->float_operand($source)]);
 		elseif ($source->type_def() === type_bool::instance()) $this->function->define(scalar_opcode::box_boolean, [$slot, $this->value($source)]);
 		elseif ($source->type_def() === type_string::instance()) $this->function->define(scalar_opcode::box_string, [$slot, $this->string_operand($source)]);
-		elseif ($source->type_def() === type_int64::instance()) $this->function->define(scalar_opcode::box_integer, [$slot, $this->value($source)]);
+		elseif (in_array($source->type_def(), [type_int64::instance(), type_uint8::instance()], true)) $this->function->define(scalar_opcode::box_integer, [$slot, $this->value($source)]);
 		else Scalar_Lowering::unsupported($source);
 	}
 
@@ -213,6 +240,16 @@ trait Lowered_Boxes
 			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
 			++$this->next_guard;
 			$this->call($operand, $slot);
+			return $slot;
+		}
+		if ($operand instanceof ast_keyed_collection_expression && $operand->entries && $operand->source()->flavor !== flavor::python) {
+			$type = $operand->type_def();
+			$adapter = $this->keyed_box_literal($type, $operand);
+			$slot = $this->function->place($kind->value);
+			$this->function->define(scalar_opcode::box_null, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+			++$this->next_guard;
+			$this->function->instructions[] = new lowered_runtime_call('initialize_box', $type->cpp_headers()[0], [], $slot, adapter: $adapter);
 			return $slot;
 		}
 		$container = $operand instanceof ast_collection_expression;

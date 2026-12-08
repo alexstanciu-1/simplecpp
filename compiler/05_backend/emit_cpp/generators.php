@@ -23,6 +23,10 @@ trait Cpp_Generators
 
 	private function cursor_word(int|generator_word $value, string &$text, int &$serial): string
 	{
+		if ($value instanceof generator_vector_read) {
+			$values = 'static_cast<scpp_ir::generator_vector*>(frame.capture)->values';
+			return $value->index === null ? "$values.size()" : "$values.at(" . $this->cursor_word($value->index, $text, $serial) . ')';
+		}
 		if ($value instanceof generator_word_slot) return $value->index === null ? 'frame.scalar' : "frame.words[$value->index]";
 		if (is_int($value)) return $value === PHP_INT_MIN ? 'INT64_MIN' : "INT64_C($value)";
 		if ($value instanceof generator_box_integer) {
@@ -152,6 +156,10 @@ trait Cpp_Generators
 						$source = $step->value->temporary ? 'frame.vector' : 'frame.capture';
 						$key_value = "scpp::boxed_mixed_explicit_cast_string(static_cast<scpp_ir::generator_{$step->value->kind}*>($source)->key)";
 					} else $key_value = is_string($step->value) ? 'scpp::string{' . self::literal($step->value) . ', ' . strlen($step->value) . '}' : match ($step->value) { generator_vector_step::yield_current => $current, generator_vector_step::temporary_hash_key => 'static_cast<scpp_ir::generator_hash*>(frame.vector)->key', generator_vector_step::current_key => $collection === 'hash' ? "{$vector}->key" : 'frame.position', default => $this->cursor_word($step->value, $text, $serial) };
+					if ($step->format_integer) {
+						$this->uses_repeat = true;
+						$key_value = "scpp::str::format_int64($key_value)";
+					}
 					$text .= "            key = $key_value;\n";
 				}
 				elseif ($step instanceof generator_record_temporary) {

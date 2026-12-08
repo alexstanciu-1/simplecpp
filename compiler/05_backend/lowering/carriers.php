@@ -19,6 +19,20 @@ final readonly class lowered_nullable_string_write implements lowered_operation
 /** Inline scalar carriers have no cleanup obligations. Their presence is independent of their payload. */
 trait Lowered_Carriers
 {
+	/** Read the previous payload before the RHS, then publish only after append succeeds. */
+	private function append_carried_string(ast_assignment_statement $statement, carrier_type_definition $type): void
+	{
+		$target = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($statement->local_def())];
+		$value = $this->string_literal_slot('');
+		$this->function->define(scalar_opcode::result_copy_payload, [$value, $target]);
+		$rhs = $this->function->place('string');
+		$this->initialize_string($rhs, $statement->value, $statement->value->type_def() instanceof carrier_type_definition ? value_conversion::EXTRACT | value_conversion::identity : value_conversion::identity);
+		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $value, $rhs);
+		$recipe = new cpp_inline_adapter('wrap_string', [new cpp_adapter_parameter(type_string::instance(), 'value', cpp_adapter_mode::const_reference)],
+			$type, 'return ' . $type->lower_cpp_conversion(value_conversion::WRAP | value_conversion::identity, 'value', source_type: type_string::instance()) . ';', false, headers: $type->cpp_headers());
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [new lowered_runtime_argument('string', $value)], $target, adapter: new lowered_native_adapter($recipe));
+	}
+
 	private function nullable_string_operand(ast_expression $source): scalar_place
 	{
 		if ($source instanceof ast_name_expression) return $this->reference($source);
@@ -112,6 +126,11 @@ trait Lowered_Carriers
 
 	private function carrier_operand(ast_expression $source): scalar_place
 	{
+		if ($source instanceof ast_condition_assignment) {
+			$slot = $this->reference($source->target);
+			$this->function->store($slot, $this->carrier_value($slot->type, $source->value, $source->conversion));
+			return $slot;
+		}
 		if ($source instanceof ast_field_expression || $source instanceof ast_name_expression || ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return $this->reference($source);
 		if (!$source instanceof ast_call_expression) Scalar_Lowering::unsupported($source);
 		$name = self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
@@ -129,6 +148,66 @@ trait Lowered_Carriers
 			$this->scoped(fn() => $this->function->instructions[] = $this->runtime_call($fn, $source, $place));
 		} else $this->function->store($place, $this->call($source));
 		return $place;
+	}
+
+	/** Adapt scalar slots and native carriers to the prepared peer comparison. Snapshot each operand at its read. */
+	private function prepared_carrier_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no): void
+	{
+		$parameters = $arguments = $headers = $expressions = [];
+		$setup = '';
+		foreach (['left', 'right'] as $name) {
+			$operand = $site->$name;
+			$type = $operand->type_def();
+			array_push($headers, ...$type->cpp_headers());
+			if (self::carrier_name($type) !== null) {
+				$slot = $this->carrier_operand($operand);
+				$payload = $type->payload_type;
+				$parameters[] = new cpp_adapter_parameter(type_bool::instance(), $name . '_present', cpp_adapter_mode::value);
+				$arguments[] = new lowered_runtime_argument('bool', $this->function->load($this->function->field($slot, 'present')));
+				$parameters[] = new cpp_adapter_parameter($payload, $name . '_value', cpp_adapter_mode::value);
+				$kind = $payload === type_float64::instance() ? 'float64_bits' : ($payload === type_bool::instance() ? 'bool' : 'int');
+				$word = $this->function->load($this->function->field($slot, 'payload'));
+				$arguments[] = new lowered_runtime_argument($kind, $word);
+				$native = $type->cpp_type();
+				$absent = match ($type->family) {
+					'nullable' => "$native{}",
+					'result_or_false' => "$native::from_false()",
+					'result_or_bool' => "({$name}_value ? $native::from_true() : $native::from_false())",
+					default => Scalar_Lowering::unsupported($operand),
+				};
+				$setup .= "auto $name = {$name}_present ? $native({$name}_value) : $absent; ";
+			} elseif ($type instanceof carrier_type_definition) {
+				$from = match (true) {
+					self::error_type($type) === 'result_int64' => $this->error_value($operand, 'result_int64'),
+					$type instanceof type_nullable_string => $this->nullable_string_operand($operand),
+					self::text_result($type), self::opaque_falseable($type) => $this->runtime_carrier_operand($operand),
+					default => Scalar_Lowering::unsupported($operand),
+				};
+				if ($name === 'left') $from = $this->opaque_slot($type, $from);
+				$parameters[] = new cpp_adapter_parameter($type, $name, cpp_adapter_mode::const_reference);
+				$arguments[] = new lowered_runtime_argument($from->type, $from);
+			} elseif ($type === type_string::instance()) {
+				$from = $this->function->place('string');
+				$this->initialize_string($from, $operand);
+				$parameters[] = new cpp_adapter_parameter($type, $name, cpp_adapter_mode::const_reference);
+				$arguments[] = new lowered_runtime_argument('string', $from);
+			} elseif ($type === type_null::instance()) {
+				$this->value($operand);
+				$setup .= "auto $name = nullptr; ";
+			} else {
+				if ($type !== type_int64::instance() && !self::word_scalar($type)) Scalar_Lowering::unsupported($operand);
+				$parameters[] = new cpp_adapter_parameter($type, $name, cpp_adapter_mode::value);
+				$kind = $type === type_float64::instance() ? 'float64_bits' : ($type === type_bool::instance() ? 'bool' : 'int');
+				$arguments[] = new lowered_runtime_argument($kind, $this->word_operand($type, $operand, value_conversion::identity));
+			}
+			$expressions[] = $site->peer_equality->observation?->lower_operand($operand, $name) ?? $name;
+		}
+		$carrier = $site->left->type_def() instanceof carrier_type_definition ? $site->left->type_def() : $site->right->type_def();
+		$body = $carrier->lower_prepared_binary($site, ...$expressions);
+		$recipe = new cpp_inline_adapter('compare_carriers', $parameters, type_bool::instance(), $setup . "return $body;", false, headers: array_values(array_unique($headers)));
+		$out = $this->function->place();
+		$this->numeric_recipe($recipe, $arguments, $out);
+		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
 	}
 
 	/** Compare two-state carriers. Snapshot each operand before its sibling can mutate its slot. */

@@ -30,6 +30,23 @@ trait Llvm_Generators
 	{
 		if (is_int($value)) return (string)$value;
 		$result = '%word' . ++$serial;
+		if ($value instanceof generator_vector_read) {
+			if ($value->index === null) {
+				$this->scalar_helpers['cursor_vec_size'] = "declare i64 @scpp_cursor_vec_size(ptr) nounwind
+";
+				$text .= "  $result = call i64 @scpp_cursor_vec_size(ptr %buffer)
+";
+			} else {
+				$index = $this->cursor_word($value->index, $text, $serial);
+				$ok = 'read_vector' . ++$serial;
+				$this->scalar_helpers['cursor_vec_at'] = "declare i64 @scpp_cursor_vec_at(ptr, i64)
+";
+				$text .= "  $result = invoke i64 @scpp_cursor_vec_at(ptr %buffer, i64 $index) to label %$ok unwind label %failure
+$ok:
+";
+			}
+			return $result;
+		}
 		if ($value instanceof generator_box_integer) {
 			$helper = 'scpp_cursor_' . ($value->assignment ? 'assign_' : 'cast_') . $value->kind;
 			$this->scalar_helpers[$helper] = "declare i64 @$helper(ptr)\n";
@@ -280,7 +297,10 @@ trait Llvm_Generators
 						$text .= "  store i64 %keyvalue$i, ptr %key\n";
 					} else {
 						$key_value = $this->cursor_word($step->value, $text, $serial);
-						$text .= "  store i64 $key_value, ptr %key\n";
+						if ($step->format_integer) {
+							$this->scalar_helpers['cursor_decimal_key'] = "declare void @scpp_cursor_decimal_key(ptr, i64)\n";
+							$text .= "  invoke void @scpp_cursor_decimal_key(ptr %key, i64 $key_value) to label %key$i unwind label %failure\nkey$i:\n";
+						} else $text .= "  store i64 $key_value, ptr %key\n";
 					}
 				}
 				elseif ($step instanceof generator_record_temporary) {

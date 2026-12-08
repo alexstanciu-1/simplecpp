@@ -218,6 +218,16 @@ trait Lowered_Owners
 			});
 			return;
 		}
+		if (($e instanceof ast_keyed_collection_expression || $e instanceof ast_collection_expression) && $e->record_call !== null
+			&& ($owner = $e->type_def()) instanceof shared_record_type_definition && $owner->payload->constructor() === null) {
+			$record = $owner->payload;
+			$layout = $this->declarations->layout($record, $this->function, true);
+			if (!$layout->scalar_fields_only($this->function->layouts) || $record->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($e);
+			$initial = $this->function->place($layout->name);
+			$this->initialize_record($initial, $e);
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::allocate, null, null, $initialize, $initial, $this->allocated_type($record));
+			return;
+		}
 		if ($e instanceof ast_new_expression && ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof unique_record_type_definition)) {
 			$record = $e->type_def()->payload->declaration;
 			if (($constructor = $record->definition->constructor()) !== null) {
