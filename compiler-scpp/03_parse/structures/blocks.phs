@@ -27,7 +27,7 @@ abstract class ast_statement_block extends ast_node implements ast_resume_scope
 	 * @param ast_local_declaration[] $locals
 	 * @param ast_name_expression[] $references
 	 */
-	###:migration_stub:class:ast_statement_block:method:__construct
+	###:migration_issue:ownership:class:ast_statement_block:method:__construct Passing $this to attach requires the completed block owner.
 	###:migration_map:class:ast_statement_block:method:__construct:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
 	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:locals:type:array Sparse statement positions. Keep references to the original local declarations without owning them.
 	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:references:type:array Ordered occurrences reference nested syntax nodes. Verify detached or weak storage.
@@ -36,7 +36,14 @@ abstract class ast_statement_block extends ast_node implements ast_resume_scope
 		hash<weak<ast_local_declaration>,uint32> $locals /** array<uint32,ast_local_declaration> */, vector<weak<ast_name_expression>> $references /** list<ast_name_expression> */,
 		scope $scope)
 	{
-		throw new \Exception("Unported class:ast_statement_block:method:__construct");
+		parent::__construct($start, $end);
+		foreach ($statements as $statement) {
+			$statement->attach($this);
+		}
+		$this->statements = $statements;
+		$this->locals = $locals;
+		$this->references = $references;
+		$this->scope = $scope;
 	}
 
 }

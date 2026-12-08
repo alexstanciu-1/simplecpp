@@ -1002,3 +1002,12 @@ name. A native probe ran the authored constructor with a recording base in
 place of the still-stubbed ast_node constructor and observed 17:259:counter.
 All 152 files parsed. The next visible parent-constructor arity diagnostic
 is in ast_statement_block in 03_parse/structures/blocks.phs.
+
+### Statement block construction
+
+The mirror forwards the span, attaches children in source order and stores the
+four fields as PHP does. A PHP check verified both child identities and parent
+links, scope identity and span. All 152 files parsed. Preparation clears the
+parent arity diagnostic and stops at passing the block itself to attach during
+construction. Native execution of this constructor remains blocked. An existing
+type-reference probe attaches children through the completed owner after construction.

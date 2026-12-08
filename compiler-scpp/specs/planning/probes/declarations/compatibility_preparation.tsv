@@ -1,2 +1,2 @@
 common_fix	file	staged_line	diagnostic
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/blocks.phs	39	Argument count mismatch for function: scpp\compiler\ast_node::__construct
+Constructor owner handoff	compiler-scpp/03_parse/structures/blocks.phs	41	Copying this during construction is deferred
