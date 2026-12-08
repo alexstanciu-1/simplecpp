@@ -28,14 +28,14 @@ final class Preparation
 	private vector<hash<ast_local_binding,string>> $local_frames /** list<array<string,ast_local_binding>> */ = [];
 	/** Initializer facts are unavailable after a branch barrier unless re-established by a local write. */
 	/** Definitely initialized fresh payloads by binding identity. @var bool[] */
-	###:migration_issue:identity_key:class:Preparation:property:take_ready:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
-	private array $take_ready = [];
+	###:migration_map:class:Preparation:property:take_ready:from:array:to:hash<bool,int> Preserve the PHP key and element contract.
+	private hash<bool,int> $take_ready = [];
 	/** Status storage ID to its payload. A true bool or an absent Exception proves initialization. @var int[] */
-	###:migration_issue:identity_key:class:Preparation:property:take_status:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
-	private array $take_status = [];
+	###:migration_map:class:Preparation:property:take_status:from:array:to:hash<int,int> Preserve the PHP key and element contract.
+	private hash<int,int> $take_status = [];
 	/** Status slots reachable through another name. @var bool[] */
-	###:migration_issue:identity_key:class:Preparation:property:take_borrowed:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
-	private array $take_borrowed = [];
+	###:migration_map:class:Preparation:property:take_borrowed:from:array:to:hash<bool,int> Preserve the PHP key and element contract.
+	private hash<bool,int> $take_borrowed = [];
 	/** Allocated only for a body that contains a native retaining call. */
 	private ?Bound_Slots $bound_slots = null;
 	/** @var ast_call_expression[] Scoped indexes to verify once the body is settled. */
@@ -57,8 +57,8 @@ final class Preparation
 	###:migration_issue:union:class:Preparation:property:guards:type:array Storage ID selects a guard expression or a narrowed shared record type.
 	private array $guards /** array<uint32,ast_object_access_expression|shared_record_type_definition> */ = [];
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
-	###:migration_issue:identity_key:class:Preparation:property:guard_reads:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
-	private array $guard_reads /** array<uint32,uint32> */ = [];
+	###:migration_map:class:Preparation:property:guard_reads:from:array:to:hash<uint32,uint32> Preserve the PHP key and element contract.
+	private hash<uint32,uint32> $guard_reads /** array<uint32,uint32> */ = [];
 	private int $statement_visits /** uint32 */ = 0;
 	private int $expression_visits /** uint32 */ = 0;
 	private int $name_lookups /** uint32 */ = 0;
@@ -66,11 +66,11 @@ final class Preparation
 	###:migration_issue:ownership:class:Preparation:property:loop:type:?ast_repeating_statement Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	private ?ast_repeating_statement $loop = null;
 	/** Active writable collection loops, keyed by canonical local storage ID in this callable. @var array<int,true> */
-	###:migration_issue:identity_key:class:Preparation:property:iterated_collections:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
-	private array $iterated_collections /** array<uint32,bool> */ = [];
+	###:migration_map:class:Preparation:property:iterated_collections:from:array:to:hash<bool,uint32> Preserve the PHP key and element contract.
+	private hash<bool,uint32> $iterated_collections /** array<uint32,bool> */ = [];
 	/** Reachable nonlocal exits, keyed by destination token and direction. @var bool[] */
-	###:migration_issue:identity_key:class:Preparation:property:outward:type:array Sparse twice-token-position keys distinguish break and continue. Check width before doubling.
-	private array $outward = [];
+	###:migration_map:class:Preparation:property:outward:from:array:to:hash<bool,int> Preserve the PHP key and element contract.
+	private hash<bool,int> $outward = [];
 	/** Current finalizer boundary for lexical transfer checks. */
 	private ?ast_block $finalizer_block = null;
 	/** Nearest active switch; the later opening token selects the innermost break target. */

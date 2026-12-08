@@ -27,16 +27,16 @@ final class Cpp_Emitter
 	/** @var string[] Ordered definitions for source units eligible for private native partitions. */
 	public vector<string> $partition_definitions /** array<int,string> */ = [];
 	/** @var string[] Source namespaces indexed by partition definition position. */
-	###:migration_issue:identity_key:class:Cpp_Emitter:property:partition_scopes:type:array Sparse definition ordinals. Omitted entries fall back to the enclosing scope or unpartitioned output.
-	public array $partition_scopes = [];
+	###:migration_map:class:Cpp_Emitter:property:partition_scopes:from:array:to:hash<string,int> Preserve the PHP key and element contract.
+	public hash<string,int> $partition_scopes = [];
 	/** Complete preamble for partitions, independent of namespace grouping in the whole unit. */
 	public string $partition_preamble = '';
 	/** @var string[] Native signatures indexed by their position among definitions. */
-	###:migration_issue:identity_key:class:Cpp_Emitter:property:partition_keys:type:array Sparse definition ordinals. Omitted entries fall back to the enclosing scope or unpartitioned output.
-	public array $partition_keys /** array<int,string> */ = [];
+	###:migration_map:class:Cpp_Emitter:property:partition_keys:from:array:to:hash<string,int> Preserve the PHP key and element contract.
+	public hash<string,int> $partition_keys /** array<int,string> */ = [];
 	/** @var string[] Native function names indexed by definition for split-unit exception lines. */
-	###:migration_issue:identity_key:class:Cpp_Emitter:property:partition_names:type:array Sparse definition ordinals. Omitted entries fall back to the enclosing scope or unpartitioned output.
-	public array $partition_names /** array<int,string> */ = [];
+	###:migration_map:class:Cpp_Emitter:property:partition_names:from:array:to:hash<string,int> Preserve the PHP key and element contract.
+	public hash<string,int> $partition_names /** array<int,string> */ = [];
 	/** Collect symbolic line operands only while lowering a potentially partitioned function. */
 	private bool $partition_origins = false;
 	/** Native non-owning; null keeps standalone single-file emission self-contained. */
@@ -95,12 +95,12 @@ final class Cpp_Emitter
 	###:migration_issue:record_shape:class:Cpp_Emitter:property:generator_layouts:type:array Preserve ordered pairs of layout metadata and emitted text.
 	private array $generator_layouts /** array<string,cpp_generator_layout> */;
 	/** @var string[] Local storage names during one producer resume-body emission. */
-	###:migration_issue:identity_key:class:Cpp_Emitter:property:generator_locals:type:array Keep sparse local or scope identities and collision tracking.
-	private array $generator_locals /** array<uint32,string> */ = [];
+	###:migration_map:class:Cpp_Emitter:property:generator_locals:from:array:to:hash<string,uint32> Preserve the PHP key and element contract.
+	private hash<string,uint32> $generator_locals /** array<uint32,string> */ = [];
 
 	/** @var string[] Emission-local native spelling per source binding, with a separate collision set per function. */
-	###:migration_issue:identity_key:class:Cpp_Emitter:property:binding_names:type:array Keep sparse local or scope identities and collision tracking.
-	private array $binding_names /** array<int,string> */ = [];
+	###:migration_map:class:Cpp_Emitter:property:binding_names:from:array:to:hash<string,int> Preserve the PHP key and element contract.
+	private hash<string,int> $binding_names /** array<int,string> */ = [];
 	/** @var array<int,array<string,bool>> */
 	###:migration_issue:identity_key:class:Cpp_Emitter:property:used_binding_names:type:array Keep sparse local or scope identities and collision tracking.
 	private array $used_binding_names = [];

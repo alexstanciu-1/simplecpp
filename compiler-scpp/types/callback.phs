@@ -26,7 +26,7 @@ final class callback_type_definition extends type_definition implements referenc
 
 	public readonly type_definition $result;
 	public readonly vector<type_definition> $inputs /** list<type_definition> */;
-	private readonly array $modes /** array<uint32,passing_mode> */;
+	private readonly hash<passing_mode,uint32> $modes /** array<uint32,passing_mode> */;
 	public readonly ?int $reference_origin /** uint32|null */;
 	public readonly ?int $variadic_slot;
 
@@ -36,9 +36,8 @@ final class callback_type_definition extends type_definition implements referenc
 	 */
 	###:migration_stub:class:callback_type_definition:method:__construct
 	###:migration_map:class:callback_type_definition:method:__construct:parameter:inputs:from:array:to:vector<type_definition> Preserve occurrence order.
-	###:migration_issue:default:class:callback_type_definition:method:__construct:parameter:modes:type:array Preserve the collection default when omitted.
-	###:migration_issue:identity_key:class:callback_type_definition:method:__construct:parameter:modes:type:array Sparse parameter slots. Missing entries mean passing_mode::value.
-	###:migration_issue:identity_key:class:callback_type_definition:property:modes:type:array Sparse parameter slots. Missing entries mean passing_mode::value.
+	###:migration_map:class:callback_type_definition:method:__construct:parameter:modes:from:array:to:hash<passing_mode,uint32> Preserve the PHP key and element contract.
+	###:migration_map:class:callback_type_definition:property:modes:from:array:to:hash<passing_mode,uint32> Preserve the PHP key and element contract.
 	public function __construct(set:$result, set:$inputs,
 		set:$modes = [], set:$reference_origin = null,
 		set:$variadic_slot = null)

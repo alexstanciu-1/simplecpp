@@ -119,8 +119,8 @@ final class Tokenizer
 	 * @param array<int,array{string,int}> $words
 	 */
 	###:migration_stub:class:Tokenizer:method:classified_tokens
-	###:migration_issue:record_shape:class:Tokenizer:method:classified_tokens:parameter:words:type:array Ordered word and byte offset pairs. Prefer source spans in the native scanner.
-	private function classified_tokens(array $words /** list<array{string,uint32}> */, int $start_offset /** uint32 */, int $limit /** uint32 */): token_list
+	###:migration_map:class:Tokenizer:method:classified_tokens:parameter:words:from:array:to:vector<string> Preserve the PHP key and element contract.
+	private function classified_tokens(vector<string> $words /** list<string> */, int $start_offset /** uint32 */, int $limit /** uint32 */): token_list
 	{
 		throw new \Exception("Unported class:Tokenizer:method:classified_tokens");
 	}

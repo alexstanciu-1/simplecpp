@@ -11,8 +11,8 @@ final class Bound_Slots
 	###:migration_issue:identity_key:class:Bound_Slots:property:owners:type:array Storage IDs or read-token starts are sparse. Preserve holes and observation reset.
 	private array $owners /** array<uint32,ast_local_declaration> */ = [];
 	/** @var bool[] Source occurrences already proven through their resolved local identity. */
-	###:migration_issue:identity_key:class:Bound_Slots:property:observations:type:array Storage IDs or read-token starts are sparse. Preserve holes and observation reset.
-	private array $observations /** array<uint32,bool> */ = [];
+	###:migration_map:class:Bound_Slots:property:observations:from:array:to:hash<bool,uint32> Preserve the PHP key and element contract.
+	private hash<bool,uint32> $observations /** array<uint32,bool> */ = [];
 
 	/** METHODS */
 	###:migration_stub:class:Bound_Slots:method:track

@@ -572,7 +572,7 @@ final class ast_job_repetition extends ast_call_expression
 /** An inline launch owns its capture-free worker as receiver and caller-side binding expressions as operands. */
 final class ast_inline_job extends ast_call_expression
 {
-	public readonly array $binding_kinds;
+	public readonly vector<string> $binding_kinds;
 	public readonly ?ast_produced_binding $iteration;
 
 	/** @param ast_expression[] $inputs @param list<string> $binding_kinds Written access mode for each operand. */
@@ -605,13 +605,13 @@ final class Named_Arguments
 	/** @var int[] Prepared parameter slots in written order, then omitted defaults in declaration order. */
 	public private(set) vector<uint32> $slots /** list<uint32> */ = [];
 
-	public readonly array $labels /** array<uint32,string> */;
+	public readonly hash<string,uint32> $labels /** array<uint32,string> */;
 
 	/** CONSTRUCTOR */
 	/** @param string[] $labels Written labels indexed by source argument position. */
 	###:migration_stub:class:Named_Arguments:method:__construct
-	###:migration_issue:identity_key:class:Named_Arguments:method:__construct:parameter:labels:type:array Labels use written operand positions after a positional prefix. Verify sparse uint32 keys or store the suffix offset.
-	###:migration_issue:identity_key:class:Named_Arguments:property:labels:type:array Labels use written operand positions after a positional prefix. Verify sparse uint32 keys or store the suffix offset.
+	###:migration_map:class:Named_Arguments:method:__construct:parameter:labels:from:array:to:hash<string,uint32> Preserve the PHP key and element contract.
+	###:migration_map:class:Named_Arguments:property:labels:from:array:to:hash<string,uint32> Preserve the PHP key and element contract.
 	public function __construct(set:$labels)
 	{
 		throw new \Exception("Unported class:Named_Arguments:method:__construct");
@@ -677,9 +677,9 @@ final class ast_named_call extends ast_call_expression
 	/** @param ast_expression[] $arguments @param string[] $labels */
 	###:migration_stub:class:ast_named_call:method:__construct
 	###:migration_map:class:ast_named_call:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	###:migration_issue:identity_key:class:ast_named_call:method:__construct:parameter:labels:type:array Labels use written operand positions after a positional prefix. Verify sparse uint32 keys or store the suffix offset.
+	###:migration_map:class:ast_named_call:method:__construct:parameter:labels:from:array:to:hash<string,uint32> Preserve the PHP key and element contract.
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name, ?token_kind $separator,
-		vector<ast_expression> $arguments, ?ast_expression $receiver, array $labels /** array<uint32,string> */, call_qualifier $qualifier,
+		vector<ast_expression> $arguments, ?ast_expression $receiver, hash<string,uint32> $labels /** array<uint32,string> */, call_qualifier $qualifier,
 		set:$unpacked = false)
 	{
 		throw new \Exception("Unported class:ast_named_call:method:__construct");

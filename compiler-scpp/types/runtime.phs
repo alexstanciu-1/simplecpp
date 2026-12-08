@@ -50,10 +50,10 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	public bool $exact_arguments;
 	public bool $free_receiver;
 	public bool $fresh_owner;
-	public array $retained_slot_types /** array<class-string,bool> */;
+	public hash<bool,string> $retained_slot_types /** array<class-string,bool> */;
 	public vector<string> $php_argument_labels /** list<string> */;
 	public int $php_exact_inputs /** uint32 */;
-	public array $value_tail_types /** array<class-string,bool> */;
+	public hash<bool,string> $value_tail_types /** array<class-string,bool> */;
 	public ?int $borrowed_local /** uint32 */;
 
 	/** CONSTRUCTOR */
@@ -68,14 +68,12 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	###:migration_map:class:runtime_function:method:__construct:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
 	###:migration_issue:nullable:class:runtime_function:method:__construct:parameter:parameter_names:type:?array Distinguish unpublished names from an empty published signature.
 	###:migration_issue:nullable:class:runtime_function:property:parameter_names:type:?array Distinguish unpublished names from an empty published signature.
-	###:migration_issue:default:class:runtime_function:method:__construct:parameter:retained_slot_types:type:array Preserve the collection default when omitted.
-	###:migration_issue:identity_key:class:runtime_function:method:__construct:parameter:retained_slot_types:type:array Select stable native registry type identities for PHP class-string keys.
-	###:migration_issue:identity_key:class:runtime_function:property:retained_slot_types:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_map:class:runtime_function:method:__construct:parameter:retained_slot_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
+	###:migration_map:class:runtime_function:property:retained_slot_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
 	###:migration_issue:default:class:runtime_function:method:__construct:parameter:php_argument_labels:type:array Preserve the collection default when omitted.
 	###:migration_map:class:runtime_function:method:__construct:parameter:php_argument_labels:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_issue:default:class:runtime_function:method:__construct:parameter:value_tail_types:type:array Preserve the collection default when omitted.
-	###:migration_issue:identity_key:class:runtime_function:method:__construct:parameter:value_tail_types:type:array Select stable native registry type identities for PHP class-string keys.
-	###:migration_issue:identity_key:class:runtime_function:property:value_tail_types:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_map:class:runtime_function:method:__construct:parameter:value_tail_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
+	###:migration_map:class:runtime_function:property:value_tail_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
 	public function __construct(string $name, vector<type_definition> $parameters, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, set:$required_module = null, set:$full_arity_argument = null, set:$parameter_names = null, set:$exact_arguments = false, set:$free_receiver = false, set:$fresh_owner = false, set:$retained_slot_types = [], set:$php_argument_labels = [], set:$php_exact_inputs = 0, set:$value_tail_types = [], set:$borrowed_local = null)
 	{
 		throw new \Exception("Unported class:runtime_function:method:__construct");
