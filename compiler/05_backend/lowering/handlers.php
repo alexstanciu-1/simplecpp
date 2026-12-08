@@ -52,8 +52,15 @@ trait Lowered_Handlers
 	private function saved_result(): scalar_place
 	{
 		$type = $this->function->signature->output;
-		if ($type === 'string') return $this->error_text('');
-		if ($type === 'result_int64' || $type === 'exception') return $this->error_slot($type);
+		if ($this->function->signature->boxed_result()) {
+			$slot = $this->function->place($type);
+			$this->function->define(scalar_opcode::box_null, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if ($type === 'string') return $this->string_literal_slot('');
+		if (in_array($type, ['result_int64', 'exception', 'nullable_string'], true)) return $this->native_value_slot($type);
 		$slot = $this->function->place($type);
 		if ($this->function->signature->owner_result()) {
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
@@ -72,7 +79,7 @@ trait Lowered_Handlers
 		}
 		if ($kind === scalar_return::string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $frame->saved, $value);
 		elseif ($kind === scalar_return::owner) $this->function->instructions[] = new lowered_owner_write($frame->saved, $value->type === 'unique' ? owner_opcode::take : owner_opcode::retain, $value, null, false);
-		elseif ($kind === scalar_return::result) $this->function->define(scalar_opcode::error_assign, [$frame->saved, $value]);
+		elseif ($kind === scalar_return::result) $this->function->define($this->function->signature->boxed_result() ? scalar_opcode::box_assign : scalar_opcode::error_assign, [$frame->saved, $value]);
 		elseif ($kind !== scalar_return::absent) {
 			if ($kind === scalar_return::checked) $value = $this->function->define(scalar_opcode::exit_check, [$value]);
 			$this->function->store($frame->saved, $value);
@@ -88,7 +95,7 @@ trait Lowered_Handlers
 			$this->scoped(fn() => $this->block_statements($s->body));
 			return;
 		}
-		$pending = $this->error_slot('pending');
+		$pending = $this->native_value_slot('pending');
 		$dispatch = $this->label('catch_dispatch');
 		$done = $this->label('catch_done');
 		$this->protected_body($pending, $dispatch, fn() => $this->block_statements($s->body));
@@ -100,8 +107,8 @@ trait Lowered_Handlers
 				$type = $handler->binding->type_def();
 				if (self::error_type($type) !== 'exception') Scalar_Lowering::unsupported($handler);
 				$name = $type instanceof shared_record_type_definition ? $type->payload->declaration->name() : '';
-				$slot = $this->locals[spl_object_id($handler->binding)] = $this->error_slot('exception');
-				$match = $this->function->define(scalar_opcode::pending_matches, [$pending, $this->error_text($name), $slot]);
+				$slot = $this->locals[spl_object_id($handler->binding)] = $this->native_value_slot('exception');
+				$match = $this->function->define(scalar_opcode::pending_matches, [$pending, $this->string_literal_slot($name), $slot]);
 				$arm = $this->label('catch_body');
 				$this->function->instructions[] = new lowered_branch('ne', $match, 0, $arm, $next);
 				$this->function->instructions[] = $arm;
@@ -118,7 +125,6 @@ trait Lowered_Handlers
 
 	private function try_statement(ast_try_statement $s): void
 	{
-		if ($this->function->signature->async || $s->suspending_handlers) Scalar_Lowering::unsupported($s);
 		$this->begin_flow();
 		$this->scoped(function () use ($s) {
 			if ($s->finalizer === null) {
@@ -126,7 +132,7 @@ trait Lowered_Handlers
 				return;
 			}
 			$frame = new finalizer_exits($this->label('finally'), $this->function->place(), ($s->protected_completion & statement_completion::returns) && !$this->function->signature->void ? $this->saved_result() : null);
-			$pending = $this->error_slot('pending');
+			$pending = $this->native_value_slot('pending');
 			$failed = $this->label('unwind_finally');
 			$done = $this->label('finally_done');
 			$this->finalizers[] = $frame;

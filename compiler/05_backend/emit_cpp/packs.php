@@ -11,9 +11,11 @@ trait Scalar_Cpp_Packs
 	{
 		switch ($step->op) {
 			case scalar_opcode::vector_init:
-				return "    scpp::vector_int64 $args[0];\n";
+				$type = $step->arguments[0]->type === 'vector_string' ? 'vector_string' : 'vector_int64';
+				return "    scpp::$type $args[0];\n";
 			case scalar_opcode::vector_copy:
-				return "    scpp::vector_int64 $args[0]($args[1]);\n";
+				$type = $step->arguments[0]->type === 'vector_string' ? 'vector_string' : 'vector_int64';
+				return "    scpp::$type $args[0]($args[1]);\n";
 			case scalar_opcode::vector_append:
 				return "    $args[0].append($args[1]);\n";
 			case scalar_opcode::vector_next:
@@ -25,6 +27,8 @@ trait Scalar_Cpp_Packs
 			case scalar_opcode::vector_pack:
 			case scalar_opcode::pack_copy:
 				return "    scpp::vector_int64 $step->result($args[0]);\n";
+			case scalar_opcode::vector_read_string:
+				return "    scpp::string $args[2] = $args[0].at($args[1]);\n";
 			case scalar_opcode::vector_at:
 			case scalar_opcode::pack_at:
 				return "    const int64_t $step->result = $args[0].at($args[1]);\n";

@@ -9,6 +9,21 @@ trait Cpp_Sequences
 	private function sequence_instruction(lowered_sequence_op $s): string
 	{
 		$this->uses_sequences = true;
+		if ($s->action === sequence_action::replace) {
+			return "    {$s->container->name} = static_cast<scpp_ir::sequence&&>({$s->item->name});\n";
+		}
+		if ($s->element === 'shared') {
+			$slot = $s->container->name;
+			$item = $s->item?->name;
+			$index = $this->value($s->index);
+			return match ($s->action) {
+				sequence_action::initialize => "    scpp_ir::sequence $slot(scpp_ir::shared_elements);\n",
+				sequence_action::copy => "    scpp_ir::sequence $slot($item);\n",
+				sequence_action::append => "    $slot.append_copy(&$item);\n",
+				sequence_action::select => "    auto& $item = scpp_ir::owner_slot($slot, $index);\n",
+				sequence_action::set => "    scpp_ir::set_owner($slot, $index, $item);\n",
+			};
+		}
 		$type = match ($s->element) {
 			'sequence' => 'scpp_ir::sequence', 'vector' => 'scpp::vector_int64', default => $s->element,
 		};

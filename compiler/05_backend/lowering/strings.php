@@ -113,24 +113,75 @@ trait Lowered_String_Output
 {
 	private function literal_repeat(ast_expression $v): bool
 	{
-		return $v::class === ast_call_expression::class && $v->type_def() === type_string::instance() && $v->callable_binding() === null && $v->qualifier !== call_qualifier::stored_value && $v->implementation() instanceof runtime_function
+		return $v::class === ast_call_expression::class && $v->type_def() === type_string::instance() && $v->blocking_producer() === null && $v->callable_binding() === null && $v->qualifier !== call_qualifier::stored_value && $v->implementation() instanceof runtime_function
 				&& $v->implementation()->name() === 'str_repeat' && $v->receiver === null
 				&& count($v->arguments) === 2 && $v->arguments[0] instanceof ast_string_expression
 				&& $v->conversion(0) === value_conversion::identity && $v->conversion(1) === value_conversion::identity
 				&& ($v->arguments[1] instanceof ast_integer_expression || $v->arguments[1] instanceof ast_name_expression);
 	}
 
+	private function string_literal_slot(string $bytes): scalar_place
+	{
+		$place = $this->function->place('string');
+		$this->function->instructions[] = new lowered_string_init($place, $bytes, null);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+		++$this->next_guard;
+		return $place;
+	}
+
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr): void
 	{
-		if ($expr instanceof ast_call_expression && $expr->receiver !== null && self::error_type($expr->receiver->type_def()) === 'exception' && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
+		if ($expr instanceof ast_await_expression) {
+			if ($expr->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($expr);
+			$expr = $expr->operand;
+		}
+		if ($expr instanceof ast_call_expression && $expr->runtime_binding()?->name() === 'enum_name') {
+			$operand = $expr->runtime_operands()[0];
+			$type = $operand->type_def();
+			if (!$type instanceof enum_type_definition || !Lowered_Declarations::integer_enum($type)) Scalar_Lowering::unsupported($expr);
+			$cases = [];
+			foreach ($type->declaration->cases as $case) {
+				$this->function->constants['case:' . $type->name . '::' . $case->short_name] = $case->initializer->integer();
+				$cases[] = 'case ' . type_int64::instance()->lower_cpp_literal($case->initializer) . ': return scpp::string{'
+					. Cpp_String_Literals::bytes($case->short_name) . ', ' . strlen($case->short_name) . '};';
+			}
+			$recipe = new cpp_inline_adapter('integer_enum_name', [new cpp_adapter_parameter(type_int64::instance(), 'value', cpp_adapter_mode::value)],
+				type_string::instance(), 'switch (value) { ' . implode(' ', $cases) . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['scpp/string.hpp', 'stdexcept']);
+			$init = new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $this->value($operand))], $place, adapter: new lowered_native_adapter($recipe));
+		} elseif ($expr instanceof ast_field_expression && self::published_field($expr)) {
+			$init = $this->native_field($expr, $place);
+		} elseif ($expr instanceof ast_index_expression && self::string_hash($expr->receiver->type_def())) {
+			$init = $this->native_collection_call($expr->receiver, 'at', $expr->index, $place);
+		} elseif ($expr instanceof ast_index_expression && $expr->receiver->type_def() === type_vector_string::instance()) {
+			$this->function->define(scalar_opcode::vector_read_string, [$this->reference($expr->receiver), $this->value($expr->index), $place]);
+			$init = null;
+		} elseif ($expr instanceof ast_call_expression && $expr->receiver !== null && self::error_type($expr->receiver->type_def()) === 'exception' && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
 			$this->function->define($expr->name === 'get_file' ? scalar_opcode::error_file : scalar_opcode::error_message, [$this->error_value($expr->receiver, 'exception'), $place]);
 			$init = null;
+		} elseif ($expr instanceof ast_cast_expression && $expr->conversion() === value_conversion::identity && $expr->operand->type_def() === type_string::instance()) {
+			$this->initialize_string($place, $expr->operand);
+			return;
+		} elseif ($expr instanceof ast_cast_expression && in_array($expr->conversion(), [value_conversion::format_uint8, value_conversion::format_int64, value_conversion::format_bool_t], true)) {
+			$formatter = match ($expr->conversion()) {
+				value_conversion::format_uint8 => 'uint8',
+				value_conversion::format_int64 => 'int64',
+				value_conversion::format_bool_t => 'bool',
+			};
+			$init = new lowered_string_format($place, $formatter, $this->value($expr->operand));
+		} elseif ($expr instanceof ast_cast_expression && $expr->text_formatter instanceof runtime_function && self::narrow_integer($expr->operand->type_def())) {
+			$binding = $expr->text_formatter;
+			$recipe = new cpp_inline_adapter('numeric_string', [new cpp_adapter_parameter($expr->operand->type_def(), 'input', cpp_adapter_mode::value)],
+				type_string::instance(), 'return ' . $binding->symbol . '(input);', false, headers: [$binding->header]);
+			$init = new lowered_runtime_call($recipe->pattern, $binding->header, [new lowered_runtime_argument('int', $this->value($expr->operand))],
+				$place, adapter: new lowered_native_adapter($recipe));
 		} elseif ($expr instanceof ast_cast_expression && self::box_kind($expr->operand->type_def()) !== null && $expr->conversion() === value_conversion::unbox_explicit) {
-			$this->function->define(scalar_opcode::box_to_string, [$this->reference($expr->operand), $place]);
+			$this->function->define(scalar_opcode::box_to_string, [$this->box_operand($expr->operand), $place]);
 			$init = null;
+		} elseif ($this->literal_repeat($expr)) $init = new lowered_string_init($place, $expr->arguments[0]->bytes(), $this->value($expr->arguments[1]));
+		elseif ($expr instanceof ast_call_expression && ($binding = $this->runtime_binding($expr, type_string::instance())) !== null) {
+			$init = $this->runtime_call($binding, $expr, $place);
 		} elseif ($expr instanceof ast_string_expression) $init = new lowered_string_init($place, $expr->bytes(), null);
-		elseif ($this->literal_repeat($expr)) $init = new lowered_string_init($place, $expr->arguments[0]->bytes(), $this->value($expr->arguments[1]));
 		elseif ($expr instanceof ast_interpolated_string) {
 			foreach ($expr->parts as $i => $part) {
 				if ($i === 0) $this->initialize_string($place, $part);
@@ -146,12 +197,13 @@ trait Lowered_String_Output
 			};
 			$init = new lowered_string_format($place, $formatter, $this->value($expr));
 		} elseif ($this->borrowed_string($expr)) $init = new lowered_string_transfer(string_transfer::copy, $place, $this->reference($expr));
-		elseif ($expr instanceof ast_binary_expression && $expr->operator === binary_operator::concatenate
+		elseif ($expr instanceof ast_binary_expression && ($expr->operator === binary_operator::concatenate
+			|| ($expr->operator === binary_operator::add && $expr->left->type_def() === type_string::instance() && $expr->right->type_def() === type_string::instance()))
 			&& ($expr->left_conversion | $expr->right_conversion) === value_conversion::identity) {
 			$this->initialize_string($place, $expr->left);
 			$this->scoped(fn() => $this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $place, $this->string_operand($expr->right)));
 			return;
-		} elseif ($expr instanceof ast_call_expression && $expr->implementation() instanceof ast_function_declaration && $expr->reference_origin() === null) {
+		} elseif ($expr instanceof ast_call_expression && ($expr->callable_binding() !== null || $expr->blocking_producer() !== null || $expr->implementation() instanceof ast_function_declaration) && $expr->reference_origin() === null) {
 			$this->function->instructions[] = new lowered_string_result($place);
 			$this->scoped(fn() => $this->call($expr, $place));
 			$init = null;
@@ -165,6 +217,7 @@ trait Lowered_String_Output
 	private function borrowed_string(ast_expression $expr): bool
 	{
 		return $expr->type_def() === type_string::instance() && ($expr instanceof ast_name_expression
+			|| ($expr instanceof ast_field_expression && !self::published_field($expr))
 			|| ($expr instanceof ast_call_expression && $expr->reference_origin() !== null));
 	}
 
@@ -204,7 +257,7 @@ trait Lowered_String_Output
 		$place = $this->aliases[$s->name] ?? $this->locals[spl_object_id($s->local_def())];
 		$op = match ($s->operator) {
 			null => $this->borrowed_string($s->value) ? string_transfer::replace : string_transfer::move,
-			binary_operator::concatenate => string_transfer::append,
+			binary_operator::add, binary_operator::concatenate => $s->conversion() === value_conversion::identity ? string_transfer::append : Scalar_Lowering::unsupported($s),
 			default => Scalar_Lowering::unsupported($s),
 		};
 		$this->scoped(fn() => $this->function->instructions[] = new lowered_string_transfer($op, $place, $this->string_operand($s->value)));
@@ -214,13 +267,34 @@ trait Lowered_String_Output
 	private function output(ast_echo_statement $statement): void
 	{
 		foreach ($statement->values as $v) {
-			if ($v instanceof ast_string_expression) $this->function->instructions[] = new lowered_output($v->bytes());
+			if ($v instanceof ast_field_expression && $v->receiver instanceof ast_index_expression
+				&& ($vector = $v->receiver->receiver->type_def()) instanceof vector_type_definition
+				&& $vector->element_type instanceof record_type_definition
+				&& ($drop = $this->declarations->destructors[$vector->element_type->declaration->name()] ?? null) !== null
+				&& in_array($v->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) {
+				// A checked by-value element lives through this output and dies before the next operand.
+				$this->scoped(function () use ($v, $vector, $drop) {
+					$record = $this->function->place($this->sequence_type($vector));
+					$this->function->store($record, $this->function->load($this->sequence_source($v->receiver)));
+					$this->function->instructions[] = new lowered_cleanup_local($drop, $record);
+					++$this->next_guard;
+					$op = $v->type_def() === type_bool::instance() ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int;
+					$this->function->define($op, [$this->function->load($this->function->field($record, $v->field))]);
+				});
+			} elseif ($v instanceof ast_string_expression) $this->function->instructions[] = new lowered_output($v->bytes());
 			elseif ($v instanceof ast_name_expression && $v->type_def() === type_string::instance()) {
 				$this->function->instructions[] = new lowered_string_echo($this->reference($v));
 			} elseif ($this->literal_repeat($v)) {
 				$this->function->instructions[] = new lowered_repeat_output($v->arguments[0]->bytes(), $this->value($v->arguments[1]));
 			} elseif ($v->type_def() === type_string::instance()) {
 				$this->scoped(fn() => $this->function->instructions[] = new lowered_string_echo($this->string_operand($v)));
+			} elseif ($v->type_def() === type_float64::instance() || $v->type_def() instanceof type_uint64) {
+				$type = $v->type_def();
+				$floating = $type === type_float64::instance();
+				$recipe = new cpp_inline_adapter($type->name . '_output', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::value)],
+					type_void::instance(), $type->lower_cpp_output($v, 'value'), false, headers: $type->output_headers());
+				$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
+					[new lowered_runtime_argument($floating ? 'float64_bits' : 'uint64', $floating ? $this->float_operand($v) : $this->value($v))], null, adapter: new lowered_native_adapter($recipe));
 			} elseif (in_array($v->type_def(), [type_int64::instance(), type_bool::instance(), type_uint8::instance()], true)) {
 				$op = $v->type_def() === type_bool::instance() ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int;
 				$this->function->define($op, [$this->value($v)]);

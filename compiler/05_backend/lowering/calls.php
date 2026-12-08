@@ -8,6 +8,9 @@ trait Scalar_Calls
 {
 	private function pack(ast_expression $source): string|scalar_place
 	{
+		if ($source instanceof ast_field_expression && $source->type_def() === type_vector_int64::instance()) {
+			return $this->collection_place($source);
+		}
 		if (!$source instanceof ast_name_expression || $source->type_def() !== type_vector_int64::instance()) Scalar_Lowering::unsupported($source);
 		$slot = $this->locals[spl_object_id($source->local_def())] ?? null;
 		if (!is_string($slot) && !($slot instanceof scalar_place && $slot->type === 'vector')) Scalar_Lowering::unsupported($source);
@@ -32,12 +35,21 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
-		if (self::error_type($site->type_def()) !== null || $site->type_def() === type_string::instance() || $site->type_def() instanceof record_handle_definition) {
+		if (($binding = $this->runtime_binding($site, $site->type_def())) !== null) {
+			$this->scoped(function () use ($binding, $site) {
+				$this->function->instructions[] = $this->runtime_call($binding, $site, null);
+			});
+			return;
+		}
+		$target = $site->has_direct_signature() ? $site->implementation() : null;
+		$signature = $target instanceof ast_function_declaration ? ($this->signatures[spl_object_id($target)] ?? null) : null;
+		if (($signature !== null && ($signature->indirect_result() || in_array('snapshot', $signature->inputs, true) || in_array('string', $signature->parameter_types, true)))
+			|| self::box_kind($site->type_def()) !== null || Lowered_Declarations::managed_record($site->type_def()) || in_array($site->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::error_type($site->type_def()) !== null || $site->type_def() === type_string::instance() || $site->type_def() instanceof record_handle_definition) {
 			$this->scoped(fn() => $this->call($site));
 			return;
 		}
-		foreach ($site->arguments as $arg) {
-			if (self::error_type($arg->type_def()) !== null || $arg->type_def() === type_string::instance() || Lowered_Declarations::handle($arg->type_def())) {
+		foreach ($site->runtime_binding() !== null ? $site->runtime_operands() : $site->arguments as $arg) {
+			if (Lowered_Declarations::managed_record($arg->type_def()) || in_array($arg->type_def(), [type_vector_string::instance(), type_vector_int64::instance()], true) || self::native_handle($arg->type_def()) || self::error_type($arg->type_def()) !== null || $arg->type_def() === type_string::instance() || Lowered_Declarations::handle($arg->type_def())) {
 				$this->scoped(fn() => $this->call($site));
 				return;
 			}
@@ -48,18 +60,53 @@ trait Scalar_Calls
 	/** Consume prepared labels and defaults. Unpacking takes a private snapshot at its written position. */
 	private function call(ast_call_expression $site, ?scalar_place $destination = null): int|string|scalar_place
 	{
+		$built = $site->type_def();
+		if ($built instanceof enum_type_definition && $site->runtime_binding() === $built->helper_function(dependency_use::enum_from_value)) {
+			return $this->checked_enum_value($built, $site);
+		}
+		if (($producer = $site->blocking_producer()) !== null) {
+			$callable = $producer->implementation();
+			$signature = $this->signatures[spl_object_id($callable)] ?? Scalar_Lowering::unsupported($site);
+			if ($signature->string_result() && $destination === null) return $this->string_operand($site);
+			return $this->bound_call($producer, $signature, $destination, blocking: true);
+		}
 		if (($binding = $site->callable_binding()) !== null) {
-			if ($binding->type_def() instanceof owned_callable_type) return $this->invoke_owned($site, $binding);
+			if ($binding->type_def() instanceof callback_view_type) {
+				$this->function->instructions[] = new lowered_view_invoke($this->locals[spl_object_id($binding)]);
+				return '';
+			}
+			if ($binding->type_def() instanceof owned_callable_type) return $this->invoke_owned($site, $binding, $destination);
 			if (($closure = $this->locals[spl_object_id($binding)] ?? null) instanceof lowered_closure) {
+				if ($destination === null && $closure->entry->string_result()) return $this->string_operand($site);
 				$args = [...$this->arguments($site, $closure->contract, false), ...$closure->captures];
-				$result = $this->function->define(scalar_opcode::call, $args, $closure->entry);
+				$result = $this->function->define(scalar_opcode::call, $args, $closure->entry, $destination);
 				return $closure->contract->return_origin !== null ? new scalar_place($result) : $result;
 			}
 			if (!$binding->type_def() instanceof callback_type_definition) Scalar_Lowering::unsupported($site);
 			$target = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($site);
 			return $this->bound_call($site, Lowered_Callables::signature($binding->type_def(), $site), $destination, null, $target);
 		}
-		if ($site->receiver?->type_def() instanceof hash_type_definition && $site->name === 'remove' && count($site->arguments) === 1) {
+		if ($site->receiver !== null && !$site->runtime_binding()?->type_qualified && $site->member_separator !== token_kind::scope
+			&& in_array($site->name, ['has', 'remove', 'clear'], true) && count($site->arguments) === ($site->name === 'clear' ? 0 : 1)) {
+			$type = $site->receiver->type_def();
+			if (self::native_collection($type) || self::native_integer_hash($type) !== null || in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true)) {
+				$out = $site->name === 'clear' ? null : $this->function->place();
+				$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($site->receiver, $site->name, $site->arguments[0] ?? null, $out));
+				return $out === null ? 0 : $this->function->load($out);
+			}
+		}
+		if ($site->name === 'reserve' && $site->receiver?->type_def() instanceof hash_type_definition
+			&& $site->member_separator !== token_kind::scope && count($site->arguments) === 1
+			&& $site->arguments[0]->type_def() === type_int64::instance()
+			&& (self::record_hash($site->receiver->type_def()) ?? self::native_integer_hash($site->receiver->type_def())) !== null) {
+			$this->scoped(function () use ($site) {
+				$table = $this->collection_place($site->receiver);
+				$count = $this->value($site->arguments[0]);
+				$this->function->define(scalar_opcode::hash_reserve, [$table, $count]);
+			});
+			return 0;
+		}
+		if ($site->name === 'remove' && $site->receiver?->type_def() instanceof hash_type_definition && count($site->arguments) === 1) {
 			$out = $this->function->place();
 			$this->scoped(function () use ($site, $out) {
 				$table = $this->reference($site->receiver);
@@ -68,22 +115,26 @@ trait Scalar_Calls
 			});
 			return $this->function->load($out);
 		}
-		if ($site->receiver !== null && self::box_kind($site->receiver->type_def()) !== null && $site->name === 'has' && count($site->arguments) === 1 && $site->arguments[0]->type_def() === type_int64::instance()) {
+		if ($site->name === 'has' && $site->receiver !== null && self::box_kind($site->receiver->type_def()) !== null && count($site->arguments) === 1 && $site->arguments[0]->type_def() === type_int64::instance()) {
 			return $this->function->define(scalar_opcode::box_has_index, [$this->reference($site->receiver), $this->value($site->arguments[0])]);
 		}
-		if ($site->cardinality === collection_cardinality::count) {
-			if (self::box_kind($site->arguments[0]->type_def()) !== null) return $this->function->define(scalar_opcode::box_size, [$this->reference($site->arguments[0])]);
-			if ($site->arguments[0]->type_def() instanceof hash_type_definition)
-				return $this->function->define(scalar_opcode::hash_size, [$this->reference($site->arguments[0])]);
-			if (($type = $site->arguments[0]->type_def()) instanceof fixed_array_type) {
-				$this->fixed_source($site->arguments[0]);
-				return $type->extent;
-			}
-			$slot = $this->pack($site->arguments[0]);
-			return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_size : scalar_opcode::pack_size, [$slot]);
+		if ($site->cardinality !== null) {
+			$count = $this->collection_count($site->arguments[0]);
+			return $site->cardinality === collection_cardinality::count ? $count : $this->function->define(scalar_opcode::is_zero, [$count]);
 		}
 		$callee = $site->implementation();
-		if ($site->receiver && self::error_type($site->receiver->type_def()) === 'exception' && $callee instanceof runtime_function && $callee->name() === 'get_line') {
+		if ($callee instanceof collection_membership_function && $callee->parameters[1] instanceof fixed_array_type) {
+			$result = $this->function->place();
+			$this->scoped(function () use ($result, $callee, $site) {
+				$needle = $this->value($site->arguments[0]);
+				$source = $this->fixed_source($site->arguments[1]);
+				if (isset($site->arguments[2])) $this->value($site->arguments[2]);
+				$this->function->store($result, $this->function->define(scalar_opcode::bytes_contains, [$source, $needle, $callee->parameters[1]->extent]));
+			});
+			return $this->function->load($result);
+		}
+		if ($callee instanceof prepared_kind_predicate) return $this->kind_test($callee, $site->arguments[0]);
+		if ($callee instanceof runtime_function && $callee->name() === 'get_line' && $site->receiver && self::error_type($site->receiver->type_def()) === 'exception') {
 			$out = $this->function->place();
 			$this->scoped(fn() => $this->function->store($out, $this->function->define(scalar_opcode::error_line, [$this->error_value($site->receiver, 'exception')])));
 			return $this->function->load($out);
@@ -100,18 +151,46 @@ trait Scalar_Calls
 		if ($callee instanceof runtime_function && $callee->name() === 'cli_argc' && !$site->arguments) {
 			return $this->function->define(scalar_opcode::argument_count, []);
 		}
-		if (!$callee instanceof ast_function_declaration || ($site->receiver !== null && !$callee->has_receiver())) Scalar_Lowering::unsupported($site);
+		if (($site->type_def() instanceof type_uint64 || in_array($site->type_def(), [type_bool::instance(), type_int64::instance()], true))
+			&& ($binding = $this->runtime_binding($site, $site->type_def())) !== null) {
+			$result = $this->function->place($site->type_def() instanceof type_uint64 ? 'u64' : 'i64');
+			$this->scoped(function () use ($result, $site, $binding) {
+				$this->function->instructions[] = $this->runtime_call($binding, $site, $result);
+			});
+			return $this->function->load($result);
+		}
+		if (!$callee instanceof ast_function_declaration || ($site->receiver !== null && !$callee->is_static && !$callee->has_receiver() && $site->member_separator !== token_kind::dot)) Scalar_Lowering::unsupported($site);
 		$signature = $this->signatures[spl_object_id($callee)] ?? Scalar_Lowering::unsupported($site);
 		foreach ([...$signature->parameter_types, $signature->output] as $type) {
+			if ($type === 'ir_segment_range') $this->range_layout();
 			if (self::carrier_layout_name($type)) $this->carrier_layout($type);
 		}
-		foreach ($signature->parameter_types as $i => $type) if (!isset($this->function->layouts[$type]) && !in_array($type, ['string', 'vector', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
-		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && $signature->output !== 'i64' && !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
+		foreach ($signature->parameter_types as $i => $type) if ($signature->inputs[$i] !== 'snapshot' && $type !== 'callback_view' && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && !in_array($signature->output, ['i64', 'u64'], true) && !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
+		if ($destination === null && self::string_hash($site->type_def()) && $signature->indirect_result()) {
+			$slot = $this->opaque_slot($site->type_def());
+			$this->call($site, $slot);
+			return $slot;
+		}
+		if ($destination === null && ($hash = self::native_integer_hash($site->type_def()) ?? self::record_hash($site->type_def())) !== null && $signature->indirect_result()) {
+			$slot = $this->function->place($hash->value);
+			$this->initialize_hash($slot, $hash, $site);
+			return $slot;
+		}
+		if ($destination === null && $signature->output === 'nullable_string') return $this->nullable_string_operand($site);
+		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
+		if ($destination === null && $signature->record_result) return $this->record_source($site);
+		if ($destination === null && $signature->output === 'vector_string') return $this->string_vector_operand($site, false);
+		if ($destination === null && $signature->output === 'vector') {
+			$slot = $this->function->place('vector');
+			$this->initialize_vector($slot, $site);
+			return $slot;
+		}
 		if ($signature->indirect_result() && $signature->output !== 'string' && $destination === null) return $this->error_value($site, $signature->output);
 		if ($signature->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($signature->output), $site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
-		if ($callee->has_receiver()) return $this->method_call($site, $signature);
-		if (!$signature->void && $signature->output === 'i64' && $signature->return_origin === null && ($signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
+		if ($callee->has_receiver()) return $this->method_call($site, $signature, $destination);
+		if (!$signature->void && $signature->output === 'i64' && $signature->return_origin === null && ($signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site, $signature) {
 				$this->function->store($result, $this->bound_call($site, $signature, null));
@@ -121,29 +200,159 @@ trait Scalar_Calls
 		return $this->bound_call($site, $signature, $destination);
 	}
 
+	/** Consume the prepared collection operand for count and empty. */
+	private function collection_count(ast_expression $source): int|string
+	{
+		if ($source instanceof ast_call_expression && $source->runtime_binding() instanceof collection_transform_function) {
+			$result = $this->function->place();
+			$this->scoped(function () use ($source, $result) {
+				$type = $source->type_def();
+				if ($type === type_vector_int64::instance()) {
+					$slot = $this->function->place('vector');
+					$this->initialize_vector($slot, $source);
+					$count = $this->function->define(scalar_opcode::vector_size, [$slot]);
+				} elseif ($type === type_vector_string::instance()) {
+					$count = $this->function->define(scalar_opcode::vector_size, [$this->string_vector_operand($source, false)]);
+				} elseif (($kind = self::native_integer_hash($type)) !== null) {
+					$slot = $this->function->place($kind->value);
+					$this->initialize_hash($slot, $kind, $source);
+					$count = $this->function->define(scalar_opcode::hash_size, [$slot]);
+				} elseif (self::box_kind($type) !== null) {
+					$count = $this->function->define(scalar_opcode::box_size, [$this->box_operand($source)]);
+				} elseif (self::native_collection($type)) {
+					$slot = $this->opaque_slot($type);
+					$this->write_native_value($slot, $type, $source, value_conversion::identity);
+					$this->function->instructions[] = new lowered_runtime_call('size', $type->cpp_headers()[0],
+						[new lowered_runtime_argument($slot->type, $slot)], $result, native_access::method);
+					return;
+				} else Scalar_Lowering::unsupported($source);
+				$this->function->store($result, $count);
+			});
+			return $this->function->load($result);
+		}
+		if ($source->type_def() === type_vector_string::instance()) return $this->function->define(scalar_opcode::vector_size, [$this->reference($source)]);
+		if ($source->type_def() instanceof segment_type) return $this->function->define(scalar_opcode::segment_size, [$this->reference($source)]);
+		if (self::box_kind($source->type_def()) !== null) return $this->function->define(scalar_opcode::box_size, [$this->reference($source)]);
+		if (self::native_collection($source->type_def())) {
+			$out = $this->function->place();
+			$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($source, 'size', null, $out));
+			return $this->function->load($out);
+		}
+		if ($source->type_def() instanceof hash_type_definition)
+			return $this->function->define(scalar_opcode::hash_size, [$this->reference($source)]);
+		if (($type = $source->type_def()) instanceof fixed_array_type) {
+			$this->scoped(fn() => $this->fixed_source($source));
+			return $type->extent;
+		}
+		if ($type instanceof vector_type_definition && $type->element_type instanceof record_type_definition) {
+			return $this->function->define(scalar_opcode::sequence_size, [$this->sequence_source($source)]);
+		}
+		$slot = $this->pack($source);
+		return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_size : scalar_opcode::pack_size, [$slot]);
+	}
+
 	/** Evaluate arguments inside the lifetime region selected by the enclosing expression. */
-	private function bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination, ?scalar_place $receiver = null, ?scalar_place $indirect = null): string|scalar_place
+	private function bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination, ?scalar_place $receiver = null, ?scalar_place $indirect = null, bool $blocking = false): string|scalar_place
 	{
 		$ordered = $this->arguments($site, $signature, $receiver !== null);
 		if ($receiver !== null) $ordered[] = $receiver;
-		$op = $signature->async ? ($this->function->signature->async ? scalar_opcode::await_child : scalar_opcode::wait_child) : scalar_opcode::call;
+		$op = $signature->async ? (!$blocking && $this->function->signature->async ? scalar_opcode::await_child : scalar_opcode::wait_child) : scalar_opcode::call;
 		$result = $this->function->define($op, $ordered, $signature, $destination, $indirect);
 		return $signature->return_origin !== null ? new scalar_place($result, $signature->output) : $result;
 	}
 
 	/** Evaluate written operands before ordering them for a call or constructor. @return list<scalar_place|string|int> */
-	private function arguments(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, bool $has_receiver): array
+	private function arguments(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, bool $has_receiver, ?ast_function_declaration $constructor = null): array
 	{
 		$tail = $signature->variadic;
+		$target = $site instanceof ast_call_expression && $site->has_direct_signature() ? $site->implementation() : $constructor;
 		$args = [];
 		$elements = [];
 		foreach ($site->arguments as $i => $operand) {
 			$slot = $site->named->slots[$i] ?? $i;
 			$conversion = $site->conversion($i);
-			if (in_array($type = $signature->parameter_types[$slot] ?? '', ['result_int64', 'exception'], true)) {
+			$type = $signature->parameter_types[$slot] ?? '';
+			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
+			if ($type === 'callback_view') {
+				if (!$operand instanceof ast_name_expression || ($binding = $operand->local_binding()) === null) Scalar_Lowering::unsupported($operand);
+				$view = $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($operand);
+				if ($view instanceof lowered_closure) {
+					$frame = $this->function->place('callback_frame_' . count($view->captures));
+					$this->function->instructions[] = new lowered_callback_view($frame, $view);
+					$args[$slot] = $frame;
+				} elseif ($view instanceof scalar_place && $view->type === 'callback_view') $args[$slot] = $view;
+				else Scalar_Lowering::unsupported($operand);
+				continue;
+			}
+			if ($parameter !== null && ($hash = self::native_integer_hash($parameter->type_def())) !== null) {
+				if ($parameter->mode === passing_mode::value) {
+					$args[$slot] = $this->function->place($hash->value);
+					$this->initialize_hash($args[$slot], $hash, $operand);
+				} else $args[$slot] = $this->collection_place($operand);
+				continue;
+			}
+			if ($parameter !== null && ($kind = self::box_kind($parameter->type_def())) !== null) {
+				$args[$slot] = $parameter->mode === passing_mode::value ? $this->boxed_input($kind, $operand) : $this->reference($operand);
+				continue;
+			}
+			if (str_starts_with($type, 'r_') && ($signature->inputs[$slot] ?? null) === 'snapshot') {
+				$args[$slot] = $this->record_slot($operand->type_def());
+				$this->copy_record($args[$slot], $this->record_source($operand));
+				continue;
+			}
+			if ($type === 'vector' && ($signature->inputs[$slot] ?? null) === 'snapshot') {
+				$args[$slot] = $this->function->place('vector');
+				$this->initialize_vector($args[$slot], $operand);
+				continue;
+			}
+			if ($type === 'vector_string' && $conversion === value_conversion::identity) {
+				$args[$slot] = $signature->inputs[$slot] === 'snapshot' || $signature->inputs[$slot] === 'value'
+					? $this->string_vector_operand($operand, true) : $this->reference($operand);
+				continue;
+			}
+			if ($type === 'nullable_string') {
+				if ($signature->inputs[$slot] === 'snapshot') {
+					$args[$slot] = $this->native_value_slot('nullable_string');
+					$this->write_nullable_string($args[$slot], $operand, $conversion);
+				} else $args[$slot] = $this->reference($operand);
+				continue;
+			}
+			if (($signature->inputs[$slot] ?? null) === 'snapshot') {
+				$native = $parameter?->type_def() ?? Scalar_Lowering::unsupported($operand);
+				if ($operand instanceof ast_name_expression && $conversion === value_conversion::identity) {
+					$args[$slot] = $this->opaque_slot($native, $this->reference($operand));
+				} else {
+					$args[$slot] = $this->opaque_slot($native);
+					$this->write_native_value($args[$slot], $native, $operand, $conversion);
+				}
+				continue;
+			}
+			if ($parameter !== null && $slot !== $tail && $parameter->mode === passing_mode::value && (self::word_scalar($parameter->type_def())
+				|| ($parameter->type_def() === type_int64::instance() && self::word_scalar($operand->type_def())))) {
+				$args[$slot] = $this->word_operand($parameter->type_def(), $operand, $conversion);
+				continue;
+			}
+			if ($type === 'mixed' && $conversion === value_conversion::identity) {
+				$copy = $this->function->place('mixed');
+				$this->function->define(scalar_opcode::box_copy, [$copy, $this->box_operand($operand)]);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::mixed, $copy);
+				++$this->next_guard;
+				$args[$slot] = $copy;
+				continue;
+			}
+			if ($parameter !== null && self::string_hash($parameter->type_def()) && in_array($signature->inputs[$slot], ['place', 'view'], true)) {
+				$args[$slot] = $this->collection_place($operand);
+				continue;
+			}
+			if (Lowered_Callables::capture_row($type) && $conversion === value_conversion::identity) {
+				$args[$slot] = $copy = $this->opaque_slot($operand->type_def());
+				$this->write_native_value($copy, $operand->type_def(), $operand, $conversion);
+				continue;
+			}
+			if (in_array($type, ['result_int64', 'exception'], true)) {
 				$src = $this->error_value($operand, $type);
 				if ($signature->inputs[$slot] === 'value') {
-					$args[$slot] = $this->error_slot($type);
+					$args[$slot] = $this->native_value_slot($type);
 					$this->function->define(scalar_opcode::error_assign, [$args[$slot], $src]);
 				} else $args[$slot] = $src;
 				continue;
@@ -164,17 +373,7 @@ trait Scalar_Calls
 			} elseif ($tail !== null && $slot >= $tail) {
 				$elements[] = $this->value($operand);
 			} elseif (isset($signature->callbacks[$slot])) {
-				if ($operand instanceof ast_callable_reference) {
-					$target = $this->signatures[spl_object_id($operand->implementation())] ?? Scalar_Lowering::unsupported($operand);
-					$this->function->signatures[$target->name] = $target;
-					$args[$slot] = new scalar_place($target->name, 'function');
-				} elseif ($operand instanceof ast_lambda_expression || $operand->type_def() instanceof lambda_type_definition && $operand instanceof ast_name_expression) {
-					$closure = $operand instanceof ast_lambda_expression ? $this->closure($operand) : $this->locals[spl_object_id($operand->local_binding())];
-					if (!$closure instanceof lowered_closure || $closure->captures) Scalar_Lowering::unsupported($operand);
-					$args[$slot] = new scalar_place($closure->entry->name, 'function');
-				} elseif ($operand instanceof ast_name_expression && $operand->type_def() instanceof callback_type_definition) {
-					$args[$slot] = $this->reference($operand);
-				} else Scalar_Lowering::unsupported($operand);
+				$args[$slot] = $this->callback_operand($operand);
 			} elseif (isset($signature->owner_payloads[$slot])) {
 				$args[$slot] = $signature->inputs[$slot] === 'value'
 					? $this->owner_snapshot(builtin_drop::from($signature->parameter_types[$slot]), $operand)
@@ -182,6 +381,8 @@ trait Scalar_Calls
 				if ($conversion === value_conversion::require_owner_view || $conversion === value_conversion::require_owner) {
 					$this->function->instructions[] = new lowered_owner_require($args[$slot]);
 				}
+			} elseif (($signature->parameter_types[$slot] ?? null) === 'segment') {
+				$args[$slot] = $this->reference($operand);
 			} elseif (($signature->parameter_types[$slot] ?? null) === 'string') {
 				if ($signature->inputs[$slot] === 'value') {
 					$place = $this->function->place('string');
@@ -197,9 +398,33 @@ trait Scalar_Calls
 		$count = count($signature->inputs) - (int)$has_receiver;
 		for ($i = 0; $i < $count; ++$i) {
 			if (isset($args[$i])) $ordered[] = $args[$i];
-			elseif (isset($signature->defaults[$i])) $ordered[] = $signature->defaults[$i];
+			elseif (isset($signature->defaults[$i])) $ordered[] = $this->default_operand($signature, $i);
 			else Scalar_Lowering::unsupported($site);
 		}
 		return $ordered;
+	}
+
+	/** Record a case dependency only in a body that embeds the omitted argument. */
+	private function default_operand(scalar_signature $signature, int $slot): int|scalar_place
+	{
+		$value = $signature->defaults[$slot];
+		if (is_string($value)) return $this->string_literal_slot($value);
+		if (isset($signature->default_symbols[$slot])) $this->function->constants[$signature->default_symbols[$slot]] = $value;
+		return $value;
+	}
+
+	private function callback_operand(ast_expression $operand): scalar_place
+	{
+		if ($operand instanceof ast_callable_reference) {
+			$target = $this->signatures[spl_object_id($operand->implementation())] ?? Scalar_Lowering::unsupported($operand);
+			$this->function->signatures[$target->name] = $target;
+			return new scalar_place($target->name, 'function');
+		} elseif ($operand instanceof ast_lambda_expression || $operand->type_def() instanceof lambda_type_definition && $operand instanceof ast_name_expression) {
+			$closure = $operand instanceof ast_lambda_expression ? $this->closure($operand) : $this->locals[spl_object_id($operand->local_binding())];
+			if (!$closure instanceof lowered_closure || $closure->captures) Scalar_Lowering::unsupported($operand);
+			return new scalar_place($closure->entry->name, 'function');
+		} elseif ($operand instanceof ast_name_expression && $operand->type_def() instanceof callback_type_definition) {
+			return $this->reference($operand);
+		} else Scalar_Lowering::unsupported($operand);
 	}
 }

@@ -24,6 +24,7 @@ trait Cpp_Errors
 			scalar_opcode::error_message => "scpp::string $a[1] = $a[0].get_message()",
 			scalar_opcode::result_success, scalar_opcode::result_failure => "$a[0] = scpp::result_int64($a[1])",
 			scalar_opcode::result_present => "$a[0].has_value()",
+			scalar_opcode::result_copy_payload => "$a[0] = $a[1].value()",
 			scalar_opcode::result_payload => "$a[0].value()",
 			scalar_opcode::result_error => "$a[0] = $a[1].has_value() ? scpp::exception{} : $a[1].error()",
 		};

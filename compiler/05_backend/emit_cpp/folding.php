@@ -33,12 +33,19 @@ final class Cpp_Scalar_Uses
 			} elseif ($step instanceof structured_if) {
 				$this->body([$step->test]);
 				$this->body($step->body);
+			} elseif ($step instanceof lowered_callback_view) {
+				foreach ($step->closure->captures as $capture) $this->count($capture);
 			} elseif ($step instanceof lowered_repeat_output) $this->count($step->count);
 			elseif ($step instanceof lowered_vector_binding || $step instanceof lowered_sequence_op) $this->count($step->index);
 			elseif ($step instanceof lowered_exit || $step instanceof scalar_store) $this->count($step->value);
 			elseif ($step instanceof lowered_branch) {
 				$this->count($step->left);
 				$this->count($step->right);
+			} elseif ($step instanceof lowered_runtime_call) {
+				foreach ($step->arguments as $arg) {
+					$this->count($arg->value);
+					foreach ($arg->captures as $capture) $this->count($capture);
+				}
 			} elseif ($step instanceof scalar_instruction) {
 				foreach ($step->arguments as $v) $this->count($v);
 			}

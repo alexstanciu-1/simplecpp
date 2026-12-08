@@ -3,7 +3,10 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../native/runtime_expression.php';
+
 require_once __DIR__ . '/boxed.php';
+require_once __DIR__ . '/parallel.php';
 require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/folding.php';
 require_once __DIR__ . '/conditions.php';
@@ -11,7 +14,7 @@ require_once __DIR__ . '/conditions.php';
 /** Render individual function definitions and their operands. */
 trait Scalar_Cpp_Function
 {
-	use Cpp_Conditions, Cpp_Boxes, Cpp_Errors;
+	use Cpp_Parallel, Cpp_Conditions, Cpp_Boxes, Cpp_Errors;
 
 	private Cpp_Scalar_Uses $uses;
 	private bool $in_task = false;
@@ -30,11 +33,13 @@ trait Scalar_Cpp_Function
 		$this->in_task = $fn->signature->async;
 		$text = "$signature {\n";
 		foreach ($fn->places as $place) {
+			if (($fn->layouts[$place->type] ?? null)?->managed_value) continue;
+			if (str_starts_with($place->type, 'callback_frame_')) continue;
 			if (str_starts_with($place->type, 'bytes_')) {
 				$text .= "    unsigned char $place->name" . '[' . substr($place->type, 6) . "];\n";
 				continue;
 			}
-			if (!in_array($place->type, ['exception', 'pending', 'result_int64', 'mixed', 'dynamic', 'hash_nested', 'hash_owner', 'hash_record', 'hash_vector', 'hash_string', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . ($place->type === 'i64' ? 'int64_t' : $place->type) . " $place->name;\n";
+			if (!in_array($place->type, ['function_fragment', 'fragment_session', 'process_handle', 'process_output', 'result_process_handle', 'result_process_output', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_listener', 'fcgi_request', 'fcgi_exchange', 'nullable_fcgi_exchange', 'curl_handle', 'curl_response', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'file_lock_handle', 'result_file_lock_handle', 'json_parse_error', 'json_document', 'json_node', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'json_pull_reader', 'result_bool_t', 'nullable_string', 'exception', 'pending', 'vector_string', 'result_dynamic', 'result_mixed', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_false_string', 'result_or_bool_vector_string', 'result_string', 'result_int64', 'mixed', 'dynamic', 'hash_nested', 'hash_owner', 'hash_callable', 'hash_record', 'hash_record_string', 'hash_vector', 'hash_string', 'hash_byte', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . self::result_type($place->type) . " $place->name;\n";
 		}
 		$this->uses = new Cpp_Scalar_Uses($fn);
 		$this->expressions = [];
@@ -56,6 +61,34 @@ trait Scalar_Cpp_Function
 				$text .= $step->enter ? "    try {\n" : "    } catch (...) { {$step->pending->name} = std::current_exception(); goto {$step->handler->name}; }\n";
 				continue;
 			}
+			if ($step instanceof lowered_segment_value_slot) {
+				$this->uses_parallel = true;
+				$helper = $step->readonly ? 'scpp_segment_const_value_slot' : 'scpp_segment_value_slot';
+				$type = ($step->readonly ? 'const ' : '') . self::result_type($step->slot->type);
+				$text .= "    auto& {$step->slot->name} = *static_cast<$type*>($helper({$step->segment->name}, " . $this->value($step->position) . "));\n";
+				continue;
+			}
+			if ($step instanceof lowered_segment_slot) {
+				$this->uses_parallel = true;
+				$mode = $step->readonly ? 'read' : 'write';
+				$type = ($step->readonly ? 'const ' : '') . self::result_type($step->slot->type);
+				$text .= "    auto& {$step->slot->name} = *static_cast<$type*>(scpp_segment_record_$mode({$step->segment->name}, " . $this->value($step->index) . "));\n";
+				continue;
+			}
+			if ($step instanceof lowered_batch_create || $step instanceof lowered_batch_entry || $step instanceof lowered_batch_finish) {
+				$this->uses_parallel = true;
+				$b = $step->batch->name;
+				$text .= match(true) {
+					$step instanceof lowered_batch_entry => "    scpp_job_batch_entry($b, " . $this->value($step->count) . ', ' . $this->value($step->workers) . ");\n",
+					$step instanceof lowered_batch_finish => "    scpp_job_batch_join($b, &{$step->output->name}, " . $this->value($step->workers) . ", " . (int)$step->capped . ");\n",
+					default => "    auto* $b = scpp_job_batch_create();\n",
+				};
+				continue;
+			}
+			if ($step instanceof lowered_parallel_join) {
+				$text .= $this->parallel_join($step);
+				continue;
+			}
 			if ($step instanceof lowered_vector_binding) {
 				$source = $this->value($step->source);
 				$text .= "    auto& {$step->slot->name} = $source.iteration_reference($step->index);\n";
@@ -63,9 +96,9 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_hash_binding) {
 				$current = $step->table->name . '.current(' . $step->position->name . ')';
-				if (in_array($step->table->type, ['hash_string', 'hash_int64'], true))
+				if (in_array($step->table->type, ['hash_string', 'hash_byte', 'hash_int64'], true))
 					$current = $step->table->name . '.iteration_reference(' . $step->position->name . ')';
-				if ($step->table->type === 'hash_record') $current = "*reinterpret_cast<{$step->slot->type}*>($current.data)";
+				if (in_array($step->table->type, ['hash_record', 'hash_record_string'], true)) $current = "*reinterpret_cast<{$step->slot->type}*>($current.data)";
 				$text .= "    auto& {$step->slot->name} = $current;\n";
 				continue;
 			}
@@ -75,8 +108,26 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_cursor_open) {
 				$this->cursor_contract($step->contract);
-				$acquire = $step->contract->vector_capture ? "new scpp_ir::generator_vector({$step->capture->name})" : "scpp_ir::take({$step->capture->name})";
+				if ($step->contract->capture_type === 'i64') {
+					$text .= "    {$step->frame->name} = {0, 0, nullptr, " . $this->value($step->capture) . "};\n";
+					continue;
+				}
+				$acquire = $step->capture === null ? 'nullptr' : ($step->contract->capture_type === 'vector' ? "new scpp_ir::generator_vector({$step->capture->name})" : "scpp_ir::take({$step->capture->name})");
+				if (in_array($step->contract->capture_type, ['hash', 'mixed', 'dynamic'], true)) $acquire = "new scpp_ir::generator_{$step->contract->capture_type}({$step->capture->name})";
+				if ($step->contract->capture_type === 'string') $acquire = "new scpp::string({$step->capture->name})";
 				$text .= "    {$step->frame->name} = {0, 0, $acquire};\n";
+				continue;
+			}
+			if ($step instanceof lowered_callback_view) {
+				$name = $step->frame->name;
+				$arg_names = array_map(fn($v) => $this->value($v), $step->closure->captures);
+				$text .= "    auto call_$name = [&]() { fn_{$step->closure->entry->name}(" . implode(', ', $arg_names) . "); };\n"
+					. "    callback_view $name {&call_$name, [](const void* env) { (*static_cast<const decltype(call_$name)*>(env))(); }};\n";
+				continue;
+			}
+			if ($step instanceof lowered_view_invoke) {
+				$name = $step->view->name;
+				$text .= "    $name.invoke($name.context);\n";
 				continue;
 			}
 			if ($step instanceof lowered_interface_lookup) {
@@ -109,8 +160,9 @@ trait Scalar_Cpp_Function
 				$this->uses_owners = true;
 				$rhs = match ($step->op) {
 					owner_opcode::empty => 'nullptr',
-					owner_opcode::allocate => $step->initial_value === null ? "new scpp_ir::allocation({$step->drop->record}::drop)"
-						: "new scpp_ir::allocation(&{$step->initial_value->name}, sizeof({$step->initial_value->type})" . (isset($this->owned_layouts[$step->initial_value->type]) ? ", destroy_{$step->initial_value->type})" : ')'),
+					owner_opcode::allocate => $step->default_layout !== null ? "scpp_ir::default_record<{$step->default_layout->name}, destroy_{$step->default_layout->name}>()"
+						: ($step->initial_value === null ? "new scpp_ir::allocation({$step->drop->record}::drop)"
+						: "scpp_ir::own_record<{$step->initial_value->type}" . (isset($this->owned_layouts[$step->initial_value->type]) ? ", destroy_{$step->initial_value->type}" : '') . ">({$step->initial_value->name})"),
 					owner_opcode::take => "scpp_ir::take({$step->source->name})",
 					owner_opcode::retain => "scpp_ir::retain_{$step->slot->type}({$step->source->name})",
 					owner_opcode::observe => "scpp_ir::retain_weak({$step->source->name})",
@@ -119,6 +171,66 @@ trait Scalar_Cpp_Function
 				if ($step->allocated_type !== null) $rhs = "scpp_ir::identify($rhs, members_$step->allocated_type, " . (isset($this->implementations[$step->allocated_type]) ? "methods_$step->allocated_type" : 'nullptr') . ')';
 				$text .= $step->initialize ? "    scpp_ir::control* {$step->slot->name} = $rhs;\n"
 					: "    scpp_ir::replace({$step->slot->name}, $rhs, scpp_ir::drop_{$step->slot->type});\n";
+				continue;
+			}
+			if ($step instanceof lowered_nullable_string_write) {
+				$dst = $step->destination->name;
+				$src = $step->source;
+				$text .= match ($src?->type) {
+					null => "    $dst.reset();\n",
+					'string' => "    $dst = scpp::nullable_string($src->name);\n",
+					'nullable_string' => "    $dst = $src->name;\n",
+				};
+				continue;
+			}
+			if ($step instanceof lowered_runtime_call) {
+				foreach ($step->adapter?->headers ?? [] as $header) $this->module_headers[$header] = "#include <$header>\n";
+				$this->module_headers[$step->header] = "#include <$step->header>\n";
+				$declaration = $step->access === native_access::construct || in_array($step->result?->type, ['string', 'json_pull_reader'], true) ? 'scpp::' . $step->result->type . ' ' : '';
+				$arguments = [];
+				foreach ($step->arguments as $arg) {
+					$value = $this->value($arg->value);
+					if (in_array($arg->kind, ['string_word_callback', 'mixed_word_callback', 'dynamic_word_callback'], true) || (in_array($arg->kind, ['word_string_callback', 'word_callback'], true) && $arg->captures)) {
+						$input = str_ends_with($arg->kind, '_word_callback') ? 'scpp::' . substr($arg->kind, 0, -14) : 'int64_t';
+						$actuals = ['item', ...array_map($this->value(...), $arg->captures)];
+						$arguments[] = "[&]($input item) { return ($value)(" . implode(', ', $actuals) . "); }";
+						continue;
+					}
+					if ($arg->kind === 'byte_predicate') {
+						$this->module_headers['byte_predicate'] = file_get_contents(__DIR__ . '/../native/byte_predicate.hpp');
+						$arguments[] = "scpp_ir::byte_predicate($value).get()";
+						continue;
+					}
+					if (str_starts_with($arg->kind, 'table_')) {
+						$this->uses_callback_tables = true;
+						$row = 'scpp::' . substr($arg->kind, 6);
+						$table = $arg->captures[0]->name;
+						$arguments[] = "scpp_ir::callback_table<$row>($table, $value)";
+						continue;
+					}
+					if (str_starts_with($arg->kind, 'callback_')) {
+						$actuals = ['row', ...array_map($this->value(...), $arg->captures)];
+						$row = str_starts_with($arg->kind, 'callback_box_') ? substr($arg->kind, 13) : substr($arg->kind, 9);
+						$arguments[] = '[&](scpp::' . $row . " row) { return ($value)(" . implode(', ', $actuals) . "); }";
+						continue;
+					}
+					$arguments[] = match ($arg->kind) {
+						'bool' => "static_cast<bool>($value)",
+						'nullable_int64' => "($value.f_present ? scpp::nullable_int64({$value}.f_payload) : scpp::nullable_int64{})",
+						'nullable_bool_t' => "($value.f_present ? scpp::nullable_bool_t(bool({$value}.f_payload)) : scpp::nullable_bool_t{})",
+						'nullable_float64' => "($value.f_present ? scpp::nullable_float64(__builtin_bit_cast(double, {$value}.f_payload)) : scpp::nullable_float64{})",
+						'float64_bits' => "__builtin_bit_cast(double, static_cast<int64_t>($value))",
+						'null' => 'nullptr',
+						'exact_int' => "static_cast<int64_t>($value)",
+						default => $value,
+					};
+				}
+				$call = Native_Expression::render($step, $arguments);
+				if (in_array($step->result?->type, ['ir_false_int64', 'ir_nullable_int64'], true)) {
+					$text .= "    { const auto selected = $call; {$step->result->name} = {selected.has_value(), selected.has_value() ? selected.value() : 0}; }\n";
+				} elseif ($step->result?->type === 'ir_segment_range') {
+					$text .= "    { const auto range = $call; {$step->result->name} = {range.offset, range.length}; }\n";
+				} else $text .= '    ' . ($step->result === null ? '' : $declaration . $step->result->name . ' = ') . "$call;\n";
 				continue;
 			}
 			if ($step instanceof lowered_string_init) {
@@ -155,11 +267,15 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {
+				if ($step->destructor === builtin_drop::job_batch) {
+					$text .= "    struct guard_$step->name { scpp_job_batch* p; ~guard_$step->name() { scpp_job_batch_drop(p); } } drop_$step->name{{$step->name}};\n";
+					continue;
+				}
 				if ($step->destructor instanceof lowered_cursor_contract) {
 					$text .= "    struct guard_$step->name { cursor_frame& frame; ~guard_$step->name() { cursor_close_{$step->destructor->name}(frame); } } close_$step->name{{$step->name}};\n";
 					continue;
 				}
-				if (in_array($step->destructor, [builtin_drop::exception, builtin_drop::result_int64, builtin_drop::pending, builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::string, builtin_drop::vector, builtin_drop::sequence, builtin_drop::hash_nested, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_int64], true)) continue;
+				if (in_array($step->destructor, [builtin_drop::fragment_session, builtin_drop::function_fragment, builtin_drop::process_handle, builtin_drop::process_output, builtin_drop::result_process_handle, builtin_drop::result_process_output, builtin_drop::mysqli_transaction_state, builtin_drop::mysqli_result, builtin_drop::result_or_bool_mysqli_result, builtin_drop::result_or_false_mysqli_result, builtin_drop::mysqli_stmt, builtin_drop::result_or_false_mysqli_stmt, builtin_drop::mysqli_cursor, builtin_drop::result_or_false_mysqli_cursor, builtin_drop::vector_bool_t, builtin_drop::vector_float64, builtin_drop::mysqli_batch, builtin_drop::mysqli_layout, builtin_drop::mysqli, builtin_drop::result_mysqli, builtin_drop::ui_app, builtin_drop::ui_window, builtin_drop::ui_event, builtin_drop::webview, builtin_drop::result_ui_app, builtin_drop::result_ui_window, builtin_drop::result_webview, builtin_drop::nullable_ui_window, builtin_drop::nullable_ui_event, builtin_drop::nullable_webview, builtin_drop::fcgi_listener, builtin_drop::fcgi_request, builtin_drop::fcgi_exchange, builtin_drop::nullable_fcgi_exchange, builtin_drop::curl_handle, builtin_drop::curl_response, builtin_drop::result_curl_handle, builtin_drop::result_or_false_curl_handle, builtin_drop::result_curl_response, builtin_drop::file_stream, builtin_drop::result_or_false_file_stream, builtin_drop::text_builder, builtin_drop::string_parts_builder, builtin_drop::file_lock_handle, builtin_drop::result_file_lock_handle, builtin_drop::json_parse_error, builtin_drop::json_document, builtin_drop::json_node, builtin_drop::result_json_document, builtin_drop::result_json_node, builtin_drop::nullable_json_parse_error, builtin_drop::json_pull_reader, builtin_drop::result_bool_t, builtin_drop::nullable_string, builtin_drop::exception, builtin_drop::result_int64, builtin_drop::result_dynamic, builtin_drop::result_mixed, builtin_drop::result_or_bool_vector_string, builtin_drop::result_string, builtin_drop::regex_nullable_offset_capture, builtin_drop::vector_vector_nullable_string, builtin_drop::vector_hash_nullable_string_string, builtin_drop::vector_vector_regex_offset_capture, builtin_drop::vector_hash_regex_offset_capture_string, builtin_drop::vector_vector_regex_nullable_offset_capture, builtin_drop::vector_hash_regex_nullable_offset_capture_string, builtin_drop::hash_vector_nullable_string_string, builtin_drop::hash_vector_regex_offset_capture_string, builtin_drop::hash_vector_regex_nullable_offset_capture_string, builtin_drop::vector_nullable_string, builtin_drop::vector_regex_nullable_offset_capture, builtin_drop::hash_nullable_string_string, builtin_drop::hash_regex_nullable_offset_capture_string, builtin_drop::hash_regex_offset_capture_string, builtin_drop::regex_offset_capture, builtin_drop::vector_regex_offset_capture, builtin_drop::result_or_false_vector_regex_offset_capture, builtin_drop::result_or_false_mixed, builtin_drop::result_or_false_vector_string, builtin_drop::hash_string_int64, builtin_drop::hash_string_string, builtin_drop::result_or_false_hash_string_int64, builtin_drop::result_or_false_hash_string_string, builtin_drop::vector_vector_string, builtin_drop::vector_hash_string_string, builtin_drop::hash_vector_string_string, builtin_drop::result_or_false_vector_vector_string, builtin_drop::result_or_false_vector_hash_string_string, builtin_drop::result_vector_string, builtin_drop::vector_string, builtin_drop::result_or_false_string, builtin_drop::pending, builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::string, builtin_drop::vector, builtin_drop::sequence, builtin_drop::hash_nested, builtin_drop::hash_callable, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_record_string, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_byte, builtin_drop::hash_int64], true)) continue;
 				if ($step->destructor instanceof builtin_drop) {
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
@@ -230,23 +346,36 @@ trait Scalar_Cpp_Function
 				$text .= $this->exit_code($step->kind, $step->value);
 				continue;
 			}
+			if ($step instanceof lowered_record_begin) {
+				$text .= "    {$step->slot->type} {$step->slot->name}{};\n";
+				continue;
+			}
+			if ($step instanceof lowered_member_init) continue;
 			if ($step instanceof lowered_projection) {
 				$text .= "    auto& {$step->result->name} = {$step->base->name}." . self::field_name($step->field) . ";\n";
 				continue;
 			}
 			if ($step instanceof scalar_store) {
-				$text .= "    {$step->place->name} = " . $this->value($step->value) . ";\n";
+				$value = $this->value($step->value);
+				if ($step->place->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
+				$text .= "    {$step->place->name} = $value;\n";
 				continue;
 			}
 			if ($step instanceof scalar_load) {
+				if ($step->place->type === 'f64') {
+					$text .= "    const int64_t $step->result = __builtin_bit_cast(int64_t, {$step->place->name});\n";
+					continue;
+				}
 				if ($step->place->type === 'i64' && $this->uses->fold($step->result, $steps[$position + 1] ?? null)) {
 					$this->expressions[$step->result] = $step->place->name;
 					continue;
 				}
-				$text .= '    const ' . ($step->place->type === 'i64' ? 'int64_t' : $step->place->type) . " $step->result = {$step->place->name};\n";
+				$text .= '    const ' . self::result_type($step->place->type) . " $step->result = {$step->place->name};\n";
 				continue;
 			}
 			$args = array_map($this->value(...), $step->arguments);
+			if ($step->callee?->async && $step->callee->string_result()) array_unshift($args, $step->result);
+			if (in_array($step->op, [scalar_opcode::segment_string_key, scalar_opcode::segment_next, scalar_opcode::segment_key, scalar_opcode::segment_value, scalar_opcode::worker_limit, scalar_opcode::segment_size, scalar_opcode::segment_read, scalar_opcode::segment_write], true)) $this->uses_parallel = true;
 			if ($step->op->is_error_operation()) {
 				$text .= $this->error_instruction($step, $args);
 				continue;
@@ -277,19 +406,33 @@ trait Scalar_Cpp_Function
 				$text .= "    auto* $step->result = $args[0] + scpp::fixed_array_index($args[1], $args[2]) * $args[3];\n";
 				continue;
 			}
-			if (in_array($step->op, [scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_pack, scalar_opcode::vector_append, scalar_opcode::vector_size, scalar_opcode::vector_at, scalar_opcode::vector_set, scalar_opcode::vector_next, scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
+			if (in_array($step->op, [scalar_opcode::vector_read_string, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_pack, scalar_opcode::vector_append, scalar_opcode::vector_size, scalar_opcode::vector_at, scalar_opcode::vector_set, scalar_opcode::vector_next, scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
 				$this->uses_pack = true;
 				$text .= self::pack_instruction($step, $args);
 				continue;
 			}
 			if (in_array($step->op, [scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true)) $this->uses_output = true;
+			if ($step->callee?->record_result) {
+				array_unshift($args, $step->result);
+				$text .= "    fn_{$step->callee->name}(" . implode(', ', $args) . ");\n";
+				continue;
+			}
 			if ($step->indirect?->type === 'method') $args[array_key_last($args)] = '&' . end($args);
 			$rhs = match ($step->op) {
 				scalar_opcode::exit_check => "scpp::entry_exit_checked($args[0])",
+				scalar_opcode::bytes_contains => "(__builtin_memchr($args[0], static_cast<int>($args[1]), $args[2]) != nullptr)",
 				scalar_opcode::byte_load => "*$args[0]",
 				scalar_opcode::byte_store => "*$args[0] = static_cast<unsigned char>($args[1])",
 				scalar_opcode::bytes_copy => "__builtin_memmove($args[0], $args[1], $args[2])",
 				scalar_opcode::bytes_zero => "__builtin_memset($args[0], 0, $args[1])",
+				scalar_opcode::each_bound => "scpp_each_bound($args[0])",
+				scalar_opcode::worker_limit => "scpp_worker_limit($args[0])",
+				scalar_opcode::segment_string_key => "scpp_segment_string_key(&$args[0], $args[1], $args[2])",
+				scalar_opcode::segment_next => "scpp_segment_next($args[0], &$args[1])",
+				scalar_opcode::segment_key, scalar_opcode::segment_value => "scpp_{$step->op->name}($args[0], $args[1])",
+				scalar_opcode::segment_size => "scpp_segment_count($args[0])",
+				scalar_opcode::segment_read => "scpp_segment_read($args[0], $args[1])",
+				scalar_opcode::segment_write => "scpp_segment_write($args[0], $args[1], $args[2])",
 				scalar_opcode::string_at => "$args[0].byte_at($args[1])",
 				scalar_opcode::string_set => "$args[0].set_byte($args[1], $args[2])",
 				scalar_opcode::checked_byte => "scpp::checked_int64_to_uint8($args[0])",
@@ -298,8 +441,11 @@ trait Scalar_Cpp_Function
 				scalar_opcode::owner_present => "($args[0] != nullptr)",
 				scalar_opcode::string_size => "$args[0].size()",
 				scalar_opcode::string_compare => "scpp::str::compare_bytes($args[0], $args[1], false)",
+				scalar_opcode::is_zero => "($args[0] == 0)",
 				scalar_opcode::add => implode(' + ', $args),
 				scalar_opcode::subtract => implode(' - ', $args),
+				scalar_opcode::bit_xor => '(' . implode(' ^ ', $args) . ')',
+				scalar_opcode::bit_or => '(' . implode(' | ', $args) . ')',
 				scalar_opcode::multiply => implode(' * ', $args),
 				scalar_opcode::call => ($step->indirect?->name ?? 'fn_' . $step->callee->name) . '(' . implode(', ', $args) . ')',
 				scalar_opcode::timer => "co_await scpp::async::delay_ms($args[0])",
@@ -315,6 +461,10 @@ trait Scalar_Cpp_Function
 			if ($step->op === scalar_opcode::wait_child) $this->uses_tasks = true;
 			if ($step->op === scalar_opcode::checked_byte) $this->uses_byte_conversion = true;
 			if ($step->op === scalar_opcode::argument_count) $this->uses_arguments = true;
+			if ($step->callee?->async && $step->callee->string_result()) {
+				$text .= "    $rhs;\n";
+				continue;
+			}
 			if ($step->callee?->indirect_result() || $step->callee?->owner_result()) {
 				$text .= "    $step->result = $rhs;\n";
 				continue;
@@ -339,12 +489,14 @@ trait Scalar_Cpp_Function
 	/** Acquire an owned result before lexical cleanup runs on return. */
 	private function exit_code(scalar_return $kind, int|string|scalar_place $value): string
 	{
+		if ($kind === scalar_return::record_transfer) return "    guard_$value->name.receiver = nullptr;\n    return $value->name;\n";
 		if ($kind === scalar_return::unreachable) return "    __builtin_unreachable();\n";
 		if ($kind === scalar_return::absent) return "    return;\n";
 		$result = $this->value($value);
 		if ($kind === scalar_return::owner && $value->type === 'unique') $result = "scpp_ir::take($result)";
 		elseif ($kind === scalar_return::owner) $result = "scpp_ir::retain_{$value->type}($result)";
 		if ($kind === scalar_return::checked) $result = "scpp::entry_exit_checked($result)";
+		if ($this->in_task && $kind === scalar_return::string) return "    task_result = $result;\n    co_return 0;\n";
 		if ($this->in_task) return "    co_return $result;\n";
 		return "    return $result;\n";
 	}
@@ -353,8 +505,14 @@ trait Scalar_Cpp_Function
 	private static function result_type(string $output): string
 	{
 		return match ($output) {
-			'result_int64', 'exception' => 'scpp::' . $output,
+			'hash_string_int64', 'hash_string_string', 'mixed', 'dynamic', 'nullable_string', 'vector_string', 'result_int64', 'exception' => 'scpp::' . $output,
+			'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash',
+			'hash_int64' => 'scpp::hash_int64_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_byte' => 'scpp::hash_uint8_int64',
+			'vector' => 'scpp::vector_int64',
 			'i64' => 'int64_t',
+			'u64' => 'uint64_t',
+			'u8' => 'uint8_t',
+			'f64' => 'double',
 			'string' => 'scpp::string',
 			'shared', 'weak', 'unique' => 'scpp_ir::control*',
 			default => $output,
@@ -366,7 +524,7 @@ trait Scalar_Cpp_Function
 	{
 		$text = '';
 		foreach (array_slice($signature->inputs, 0, -1) as $i => $mode) {
-			$text .= match ($mode) {
+			$text .= isset($signature->parameter_types[$i]) ? rtrim(self::record_parameter($mode, $signature->parameter_types[$i])) : match ($mode) {
 				'value' => 'int64_t',
 				'place' => 'int64_t&',
 				'view' => 'const int64_t&',
@@ -391,8 +549,11 @@ trait Scalar_Cpp_Function
 	private static function signature(scalar_signature $signature): string
 	{
 		$name = $signature->name === '@entry' ? 'int entry'
-			: ($signature->async ? 'scpp_ir::task_i64' : ($signature->void ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
-		return $name . '(' . implode(', ', $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...), self::callback_parameter(...))) . ')';
+			: ($signature->async ? 'scpp_ir::task_i64' : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
+		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...), self::callback_parameter(...));
+		if ($signature->record_result) array_unshift($params, $signature->output . '& result');
+		if ($signature->async && $signature->string_result()) array_unshift($params, 'scpp::string& task_result');
+		return $name . '(' . implode(', ', $params) . ')';
 	}
 
 	/** Render the named function pointer from the same argument modes used for invocation. */
@@ -405,10 +566,15 @@ trait Scalar_Cpp_Function
 	/** Choose the native spelling for a concrete parameter and its passing mode. */
 	private static function record_parameter(string $kind, string $type): string
 	{
+		if ($type === 'callback_view') return 'const callback_view& ';
+		if (str_starts_with($type, 'bytes_')) return $kind === 'view' ? 'const unsigned char* ' : 'unsigned char* ';
+		if (in_array($type, ['hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'mixed', 'dynamic', 'vector', 'vector_string'], true)) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';
+		if ($kind === 'snapshot') return str_starts_with($type, 'r_') ? "$type& " : "scpp::$type& ";
 		if (in_array($type, ['shared', 'weak', 'unique'], true)) return $kind === 'view' ? 'scpp_ir::control* const& ' : 'scpp_ir::control*& ';
-		if (in_array($type, ['exception', 'result_int64'], true)) return ($kind === 'view' ? 'const ' : '') . "scpp::$type& ";
-		if ($type === 'vector') return ($kind === 'view' ? 'const ' : '') . 'scpp::vector_int64& ';
+		if (Lowered_Callables::capture_row($type) || in_array($type, ['text_builder', 'string_parts_builder', 'exception', 'result_int64'], true)) return ($kind === 'view' ? 'const ' : '') . "scpp::$type& ";
+		if ($type === 'segment') return 'const void* ';
 		if ($type === 'string') return ($kind === 'view' ? 'const ' : '') . 'scpp::string& ';
+		$type = self::result_type($type);
 		return match ($kind) {
 			'value' => "$type ",
 			'view' => "const $type& ",

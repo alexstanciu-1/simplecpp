@@ -48,17 +48,39 @@ final class Lowering_Publication
 				if ($decl instanceof ast_function_declaration) {
 					if ($decl->is_destructor()) continue;
 					if (($type = $decl->return_type_def()) instanceof generator_type_definition) {
-						if ($type->iteration_key_type() !== null || $type->iteration_value_type() !== type_int64::instance()
-							|| $decl->parent instanceof ast_method_owner || count($decl->parameters) !== 1
-							|| $decl->parameters[0]->mode !== passing_mode::value || (!($decl->parameters[0]->type_def() instanceof shared_record_type_definition) && $decl->parameters[0]->type_def() !== type_vector_int64::instance())) Scalar_Lowering::unsupported($decl);
+						if (!in_array($type->iteration_key_type(), [null, type_int64::instance(), type_string::instance()], true) || (!in_array($type->iteration_value_type(), [type_int64::instance(), type_string::instance()], true) && !$type->iteration_value_type() instanceof shared_record_type_definition)
+							|| $decl->parent instanceof ast_method_owner || count($decl->parameters) > 1) Scalar_Lowering::unsupported($decl);
+						$parameter = $decl->parameters[0] ?? null;
+						if ($parameter !== null && $parameter->mode !== passing_mode::value) Scalar_Lowering::unsupported($parameter);
+						$capture = $parameter?->type_def();
+						$kind = match (true) {
+							$capture === null => null,
+							$capture === type_vector_int64::instance() => 'vector',
+							$capture !== null && Scalar_Function_Lowering::native_integer_hash($capture) === builtin_drop::hash_string => 'hash',
+							$capture === type_int64::instance() => 'i64',
+							$capture === type_string::instance() => 'string',
+							$capture === type_mixed::instance() => 'mixed',
+							$capture === type_dynamic::instance() => 'dynamic',
+							$capture instanceof shared_record_type_definition => 'shared',
+							$capture instanceof record_type_definition => 'record',
+							default => Scalar_Lowering::unsupported($decl),
+						};
 						$key = $decl->symbol_key();
-						$contract = $this->layouts->cursors[$key] = new lowered_cursor_contract(Lowered_Declarations::symbol($decl->name()), $decl->parameters[0]->type_def() === type_vector_int64::instance());
+						$contract = $this->layouts->cursors[$key] = new lowered_cursor_contract(Lowered_Declarations::symbol($decl->name()), $kind, match ($type->iteration_key_type()) {
+							type_int64::instance() => 'i64',
+							type_string::instance() => 'string',
+							default => null,
+						}, match ($type->iteration_value_type()) { type_string::instance() => 'string', type_int64::instance() => 'i64', default => 'shared' });
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;
 					}
-					if ($decl->has_receiver() && (!$decl->parent instanceof ast_record_declaration
-						|| $decl->variadic_slot() !== null || !in_array($decl->return_type_def(), [type_int64::instance(), type_void::instance()], true) || $decl->returns_reference)) Scalar_Lowering::unsupported($decl);
+					if ($decl->has_receiver() && !($decl->parent instanceof ast_enum_declaration && Lowered_Declarations::integer_enum($decl->parent->definition)) && (!$decl->parent instanceof ast_record_declaration
+						|| $decl->variadic_slot() !== null || $decl->returns_reference
+						|| (!in_array($decl->return_type_def(), [type_int64::instance(), type_void::instance()], true)
+							&& ($decl->has_virtual_dispatch() || (!Lowered_Declarations::integer($decl->return_type_def()) && !Scalar_Function_Lowering::word_scalar($decl->return_type_def())
+								&& Scalar_Function_Lowering::native_integer_hash($decl->return_type_def()) === null && !Scalar_Function_Lowering::string_hash($decl->return_type_def())
+								&& !in_array($decl->return_type_def(), [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)))))) Scalar_Lowering::unsupported($decl);
 					foreach ($decl->is_static ? $file->static_implementations($decl) : [$decl] as $fn) {
 						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn);
 						$key = $fn->symbol_key();
@@ -131,7 +153,19 @@ final class Lowering_Publication
 			if (!isset($drop->outputs)) $drop->lower($method, $this->layouts->required_layouts[$drop->record] ?? []);
 		}
 		foreach ($this->units as $unit) {
-			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) $symbol->lower($this->generators[$key], $this->layouts);
+			$factories = [];
+			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
+				$symbol->lower($this->generators[$key], $this->layouts, function (ast_new_expression $init) use ($unit, &$factories, $symbol): scalar_signature {
+					$payload = $init->type_def()->payload->name;
+					if (isset($factories[$payload])) return $factories[$payload];
+					$name = 'Q_cursor_construct_' . $symbol->contract->name . '_' . Lowered_Declarations::symbol($payload);
+					$signature = new scalar_signature($name, [], null, false, output: 'shared', owner_result_payload: $payload);
+					$helper = new structured_function_symbol($signature);
+					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts))->owner_factory($signature, $init);
+					$unit->symbols[$name] = $helper;
+					return $factories[$payload] = $signature;
+				});
+			}
 		}
 		foreach ($this->pending as $path => $functions) {
 			foreach ($functions as $key => $_) $this->lower($path, $key);

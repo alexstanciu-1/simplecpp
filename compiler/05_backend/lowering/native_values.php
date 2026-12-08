@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Opaque runtime values copy and release through their published native types. */
+trait Lowered_Native_Values
+{
+	public static function string_hash(type_definition $type): bool
+	{
+		return $type instanceof hash_type_definition && $type->value_type === type_string::instance()
+			&& in_array($type->key_type, [type_int64::instance(), type_string::instance()], true);
+	}
+
+	private static function flagged_capture(type_definition $type): bool
+	{
+		return $type instanceof type_nullable_string || $type instanceof type_regex_offset_capture || $type instanceof type_regex_nullable_offset_capture;
+	}
+
+	/** Collections exposed by the native capture API have published element and copy operations. */
+	private static function native_collection(type_definition $type): bool
+	{
+		if (self::string_hash($type)) return true;
+		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance()) $element = $type->value_type;
+		elseif ($type instanceof vector_type_definition) $element = $type->element_type;
+		else return false;
+		if ($element instanceof vector_type_definition) return $element === type_vector_string::instance() || self::flagged_capture($element->element_type);
+		if ($type instanceof vector_type_definition && $element instanceof hash_type_definition && $element->key_type === type_string::instance()) {
+			return $element->value_type === type_string::instance() || self::flagged_capture($element->value_type);
+		}
+		return self::flagged_capture($element);
+	}
+
+	public static function native_handle(type_definition $type): bool
+	{
+		return $type instanceof text_builder_type || ($type instanceof type_vector_float64 || $type instanceof type_vector_bool_t) || self::native_collection($type) || $type instanceof type_regex_nullable_offset_capture || $type instanceof type_regex_offset_capture || $type instanceof type_fragment_session || $type instanceof type_function_fragment || $type instanceof type_process_handle || $type instanceof type_process_output || $type instanceof type_mysqli_transaction_state || $type instanceof type_mysqli_result || $type instanceof type_mysqli_stmt || $type instanceof type_mysqli_cursor || $type instanceof type_mysqli_batch || $type instanceof type_mysqli_layout || $type instanceof type_mysqli || $type instanceof type_ui_app || $type instanceof type_ui_window || $type instanceof type_ui_event || $type instanceof type_webview || $type instanceof type_fcgi_listener || $type instanceof type_fcgi_exchange || $type instanceof type_fcgi_request || $type instanceof type_curl_handle || $type instanceof type_curl_response || $type instanceof type_file_stream || $type instanceof type_file_lock_handle || $type instanceof type_json_document || $type instanceof type_json_node;
+	}
+
+	/** Published, owning result types whose by-value call arguments need independent storage. */
+	public static function text_result(type_definition $type): bool
+	{
+		return $type instanceof carrier_type_definition && (
+			($type->family === 'result' && $type->payload_type === type_string::instance())
+			|| ($type->family === 'result_or_bool' && $type->payload_type === type_vector_string::instance()));
+	}
+
+	private static function falseable_string_vector(type_definition $type): bool
+	{
+		return $type instanceof carrier_type_definition && $type->family === 'result_or_false' && $type->payload_type === type_vector_string::instance();
+	}
+
+	/** These result-or-false carriers use the published native constructors and payload accessors. */
+	private static function opaque_falseable(type_definition $type): bool
+	{
+		return $type instanceof carrier_type_definition && $type->family === 'result_or_false'
+			&& ($type->payload_type === type_mixed::instance() || $type->payload_type === type_vector_string::instance() || self::native_handle($type->payload_type));
+	}
+
+	private static function nullable_handle(type_definition $type): bool
+	{
+		return $type instanceof type_nullable_fcgi_exchange || $type instanceof type_nullable_ui_event
+			|| $type instanceof type_nullable_ui_window || $type instanceof type_nullable_webview;
+	}
+
+	private static function native_value(type_definition $type): bool
+	{
+		return self::text_result($type) || self::opaque_falseable($type) || self::nullable_handle($type) || $type instanceof type_json_parse_error || self::native_handle($type) || ($type instanceof carrier_type_definition && in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) && self::native_handle($type->payload_type));
+	}
+
+	private static function native_extract(type_definition $target, ast_expression $source, int $conversion): bool
+	{
+		$type = $source->type_def();
+		return $conversion === (value_conversion::EXTRACT | value_conversion::identity) && $type instanceof carrier_type_definition
+			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || self::nullable_handle($type) || ($type instanceof type_nullable_json_parse_error && $target instanceof type_json_parse_error)) && $type->payload_type === $target;
+	}
+
+	private function runtime_carrier_operand(ast_expression $source): scalar_place
+	{
+		if (!$source instanceof ast_call_expression) return $this->reference($source);
+		$type = $source->type_def();
+		$fn = $this->runtime_binding($source, $type) ?? Scalar_Lowering::unsupported($source);
+		$slot = $type instanceof type_result_bool_t ? $this->native_value_slot('result_bool_t') : $this->opaque_slot($type);
+		$this->function->instructions[] = $this->runtime_call($fn, $source, $slot);
+		return $slot;
+	}
+
+	/** Initialize an opaque native value before registering its cleanup. */
+	private function opaque_slot(type_definition $type, ?scalar_place $copy = null): scalar_place
+	{
+		$name = substr(ltrim($type->cpp_type(), ':'), strlen('scpp::'));
+		$place = $this->function->place($name);
+		$args = $copy === null ? [] : [new lowered_runtime_argument($name, $copy)];
+		$this->function->instructions[] = new lowered_runtime_call(ltrim($type->cpp_type(), ':'), $type->cpp_headers()[0], $args, $place, native_access::construct);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($name), $place);
+		++$this->next_guard;
+		return $place;
+	}
+
+	private static function string_hash_literal(type_definition $type, ast_expression $source): bool
+	{
+		return self::string_hash($type) && ($source instanceof ast_keyed_collection_expression
+			|| ($source instanceof ast_collection_expression && !$source->elements));
+	}
+
+	/** Snapshot entries in source order before the published factory checks keys and installs the table. */
+	private function write_string_hash_literal(scalar_place $slot, hash_type_definition $type, ast_expression $source): void
+	{
+		$parameters = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)];
+		$args = [new lowered_runtime_argument($slot->type . '_ref', $slot)];
+		$elements = [];
+		$text_key = $type->key_type === type_string::instance();
+		foreach ($source instanceof ast_keyed_collection_expression ? $source->entries : [] as $i => $entry) {
+			if ($entry->conversion !== value_conversion::identity || $entry->key->type_def() !== $type->key_type) Scalar_Lowering::unsupported($entry->value);
+			$parameters[] = new cpp_adapter_parameter($type->key_type, "k$i", $text_key ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
+			$args[] = new lowered_runtime_argument($text_key ? 'string' : 'int', $this->hash_key($entry->key));
+			$parameters[] = new cpp_adapter_parameter($type->value_type, "v$i", cpp_adapter_mode::const_reference);
+			$value = $this->function->place('string');
+			$this->initialize_string($value, $entry->value);
+			$args[] = new lowered_runtime_argument('string', $value);
+			$elements[] = '{' . $type->lower_cpp_key($entry->key, "k$i") . ", v$i}";
+		}
+		$initializer = $elements ? Cpp_List_Initialization::expression($type->keyed_initialization(), $elements) : $type->lower_cpp_empty();
+		$recipe = new cpp_inline_adapter($slot->type . '_initialize_' . count($elements), $parameters,
+			type_void::instance(), 'target = ' . $initializer . ';', false, headers: $type->cpp_headers());
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, null, adapter: new lowered_native_adapter($recipe));
+	}
+
+	private function write_native_value(scalar_place $slot, type_definition $target, ast_expression $source, int $conversion): void
+	{
+		if (self::text_result($target) && $conversion !== value_conversion::identity) {
+			$input = $source->type_def();
+			$pattern = 'wrap_' . $slot->type;
+			if ($input instanceof carrier_sentinel_type_definition && $conversion === value_conversion::sentinel_carrier) {
+				$pattern .= '_' . $input->state;
+				$parameters = [];
+				$args = [];
+			} else {
+				if ($conversion !== (value_conversion::WRAP | value_conversion::identity)) Scalar_Lowering::unsupported($source);
+				if ($input === type_string::instance()) $arg = new lowered_runtime_argument('string', $this->string_operand($source));
+				elseif ($input === type_vector_string::instance()) $arg = new lowered_runtime_argument('vector_string', $this->string_vector_operand($source, false));
+				else Scalar_Lowering::unsupported($source);
+				$parameters = [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)];
+				$args = [$arg];
+			}
+			$body = $target->lower_cpp_conversion($conversion, 'input', source_type: $input);
+			$recipe = new cpp_inline_adapter($pattern, $parameters, $target, "return $body;", false, headers: $target->cpp_headers());
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, $slot, adapter: new lowered_native_adapter($recipe));
+			return;
+		}
+		if (self::string_hash_literal($target, $source)) {
+			$this->write_string_hash_literal($slot, $target, $source);
+			return;
+		}
+		if (($target instanceof type_vector_float64 || $target instanceof type_vector_bool_t) && $source instanceof ast_collection_expression) {
+			// Publish the replacement only after every element has been evaluated.
+			$temp = $this->opaque_slot($target);
+			foreach ($source->elements as $i => $element) {
+				$this->append_native_scalar($temp, $element, $source->element_conversion($i));
+			}
+			$this->function->define(scalar_opcode::error_assign, [$slot, $temp]);
+			return;
+		}
+		$type = $source->type_def();
+		if ($source instanceof ast_call_expression && self::string_hash($target) && $type === $target && $source->implementation() instanceof ast_function_declaration) {
+			$this->call($source, $slot);
+			return;
+		}
+		$extract = self::native_extract($target, $source, $conversion);
+		if (!$extract && ($conversion !== value_conversion::identity || $type !== $target)) Scalar_Lowering::unsupported($source);
+		if (!$extract && $source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
+			$this->function->instructions[] = $this->native_collection_call($source->receiver, 'at', $source->index, $slot);
+			return;
+		}
+		if (($source instanceof ast_call_expression || $source instanceof ast_new_expression) && ($fn = $this->runtime_binding($source, $type)) !== null) {
+			$from = $extract ? $this->opaque_slot($type) : $slot;
+			$this->function->instructions[] = $this->runtime_call($fn, $source, $from);
+			if (!$extract) return;
+		} else $from = $this->reference($source);
+		$this->function->define($extract ? scalar_opcode::result_copy_payload : scalar_opcode::error_assign, [$slot, $from]);
+	}
+}

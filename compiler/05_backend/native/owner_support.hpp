@@ -1,4 +1,5 @@
 #include <scpp/owner_access.hpp>
+#include <new>
 
 namespace scpp_ir {
 using control = scpp::application_control;
@@ -6,7 +7,7 @@ using control = scpp::application_control;
 using erased_method = void (*)();
 struct method_entry { const char* id; erased_method method; };
 
-// Category 3 value layouts contain only trivially copyable, naturally aligned fields.
+// Allocation owns the backing bytes. Its payload hooks own field lifetimes.
 struct allocation final : control {
     using destructor = void (*)() noexcept;
     destructor destroy;
@@ -19,15 +20,50 @@ struct allocation final : control {
     allocation(const void* value, __SIZE_TYPE__ bytes, payload_destructor drop = nullptr) : control(table), destroy(nullptr), destroy_fields(drop), payload(new unsigned char[bytes]) {
         __builtin_memcpy(payload, value, bytes);
     }
+    using payload_constructor = void (*)(void*, const void*);
+    allocation(const void* value, __SIZE_TYPE__ bytes, payload_constructor construct, payload_destructor drop)
+        : control(table), destroy(nullptr), destroy_fields(drop), payload(new unsigned char[bytes]) {
+        try {
+            construct(payload, value);
+        } catch (...) {
+            delete[] payload;
+            throw;
+        }
+    }
     static void destroy_payload(control* c) noexcept {
         auto* a = static_cast<allocation*>(c);
         if (a->destroy_fields) a->destroy_fields(a->payload);
         if (a->destroy) a->destroy();
         delete[] a->payload;
-     }
+    }
     static void dispose(control* c) noexcept { delete static_cast<allocation*>(c); }
     static inline constexpr lifecycle table{destroy_payload, dispose};
 };
+
+// Begin the concrete record lifetime in its final storage. C++ unwinds any
+// successfully copied members if a later member copy throws.
+template<class Record, allocation::payload_destructor BeforeDrop = nullptr>
+inline control* own_record(const Record& source) {
+    static_assert(alignof(Record) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
+    if constexpr (__is_trivially_copyable(Record)) return new allocation(&source, sizeof(Record), BeforeDrop);
+    return new allocation(&source, sizeof(Record),
+        [](void* dst, const void* src) { ::new (dst) Record(*static_cast<const Record*>(src)); },
+        [](void* ptr) noexcept {
+            if constexpr (BeforeDrop != nullptr) BeforeDrop(ptr);
+            static_cast<Record*>(ptr)->~Record();
+        });
+}
+
+template<class Record, allocation::payload_destructor BeforeDrop>
+inline control* default_record() {
+    static_assert(alignof(Record) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
+    return new allocation(nullptr, sizeof(Record),
+        [](void* dst, const void*) { ::new (dst) Record{}; },
+        [](void* ptr) noexcept {
+            BeforeDrop(ptr);
+            static_cast<Record*>(ptr)->~Record();
+        });
+}
 
 inline control* identify(control* c, const char* const* types, const method_entry* methods) noexcept {
     static_cast<allocation*>(c)->methods = methods;
@@ -49,6 +85,14 @@ inline void check_type(control* c, const char* id) {
 inline void* require(control* c) {
     if (!c) scpp::throw_empty_owner();
     return static_cast<allocation*>(c)->payload;
+}
+
+// A native caller may supply a control from another backend.
+inline const void* borrow_model(control* c, const char* id) {
+    if (!c || !c->count) scpp::throw_empty_owner();
+    if (c->ops != &allocation::table) scpp::throw_invalid_object_cast();
+    check_type(c, id);
+    return require(c);
 }
 
 inline control* retain_shared(control* c) noexcept {

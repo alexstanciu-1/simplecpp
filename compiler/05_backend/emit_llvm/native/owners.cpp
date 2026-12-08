@@ -27,6 +27,11 @@ extern "C" control* scpp_owner_value(const void* value, __SIZE_TYPE__ bytes) {
 extern "C" control* scpp_owner_record(const void* value, __SIZE_TYPE__ bytes, scpp_ir::allocation::payload_destructor drop) {
     return new scpp_ir::allocation(value, bytes, drop);
 }
+extern "C" control* scpp_owner_construct_record(const void* value, __SIZE_TYPE__ bytes,
+        scpp_ir::allocation::payload_constructor construct, scpp_ir::allocation::payload_destructor drop) {
+    return new scpp_ir::allocation(value, bytes, construct, drop);
+}
+extern "C" const void* scpp_owner_borrow_model(control* c, const char* id) { return scpp_ir::borrow_model(c, id); }
 extern "C" void* scpp_owner_require(control** slot) { return scpp_ir::require(*slot); }
 extern "C" void scpp_owner_identify(control* c, const char* const* ids, const scpp_ir::method_entry* methods) noexcept { scpp_ir::identify(c, ids, methods); }
 extern "C" const scpp_ir::erased_method* scpp_owner_method(control** c, const char* id) { return scpp_ir::lookup(*c, id); }
@@ -54,3 +59,17 @@ extern "C" void scpp_owner_destroy_last(control* c) noexcept {
 extern "C" [[noreturn]] void scpp_owner_throw_empty() { scpp::throw_empty_owner(); }
 extern "C" [[noreturn]] void scpp_owner_throw_empty_callable() { throw std::bad_function_call(); }
 extern "C" [[noreturn]] void scpp_owner_throw_invalid_cast() { scpp::throw_invalid_object_cast(); }
+
+extern "C" void scpp_cursor_init_owners(control*** slots, __SIZE_TYPE__ count) {
+    if (!*slots) *slots = new control*[count]{};
+}
+extern "C" control** scpp_cursor_owner_at(control*** slots, __SIZE_TYPE__ index) noexcept {
+    return *slots + index;
+}
+extern "C" void scpp_cursor_clear_owner(control*** slots, __SIZE_TYPE__ index) noexcept {
+    scpp_ir::drop_shared(scpp_ir::take((*slots)[index]));
+}
+extern "C" void scpp_cursor_drop_owners(control*** slots) noexcept {
+    delete[] *slots;
+    *slots = nullptr;
+}

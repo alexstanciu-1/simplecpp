@@ -6,6 +6,16 @@ namespace scpp\compiler;
 /** Emit operations over the two native integer-value hash specializations. */
 trait Llvm_Hashes
 {
+	/** Register the same native value lifetime helpers used by addressable table locals. */
+	private function text_hash_constructor(string $type): string
+	{
+		$symbol = 'scpp_field_init_' . $type;
+		$this->runtime_calls[$symbol] = new lowered_runtime_call("scpp::$type", 'scpp/hashes.hpp', [], new scalar_place('field', $type), native_access::construct);
+		$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr) nounwind\n";
+		$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
+		return $symbol;
+	}
+
 	private function hash_instruction(scalar_instruction $step, Llvm_Control $flow, array $actions): string
 	{
 		$table = $step->arguments[0]->type;
@@ -21,7 +31,7 @@ trait Llvm_Hashes
 			$types[] = 'ptr';
 			$args[] = 'ptr null';
 		}
-		if ($table === 'hash_record' && in_array($step->op, [scalar_opcode::hash_insert_record, scalar_opcode::hash_set], true)) {
+		if (in_array($table, ['hash_record', 'hash_record_string'], true) && in_array($step->op, [scalar_opcode::hash_insert_record, scalar_opcode::hash_set], true)) {
 			$types[] = 'i64';
 			$record = $step->arguments[2]->type;
 			$args[] = "i64 ptrtoint (ptr getelementptr (%$record, ptr null, i32 1) to i64)";

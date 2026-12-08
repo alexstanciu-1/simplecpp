@@ -15,6 +15,7 @@ trait Cpp_Boxes
 			scalar_opcode::box_size => "const int64_t $step->result = $args[0].container_size()",
 			scalar_opcode::box_has_index => "const int64_t $step->result = $args[0].source_has($args[1])",
 			scalar_opcode::box_floating => "scpp::$type $args[0] = scpp::$type::from_floating(__builtin_bit_cast(double, static_cast<int64_t>($args[1])))",
+			scalar_opcode::box_lookup, scalar_opcode::box_lookup_index => "scpp::$type $args[2] = $args[0].source_read(scpp::boxed_key($args[1]))",
 			scalar_opcode::box_to_string => "scpp::string $args[1] = scpp::boxed_{$type}_explicit_cast_string($args[0])",
 			scalar_opcode::box_assign => "$args[0] = $args[1]",
 			scalar_opcode::box_null => "scpp::$type $args[0]{}",

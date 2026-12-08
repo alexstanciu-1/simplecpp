@@ -15,49 +15,57 @@ final class Selector_Decoder
 	{
 		$lines = [];
 		foreach ($entries as $id => [$model,$selected]) {
-			$fields = $lookup = $cases = $finish = [];
+			$schema = $leaves = [];
 			foreach (selector_fields_in_order($models[$model]['type']) as $name => $field) {
 				if ($field->is_private || $field->is_protected) continue;
-				$slot = count($lookup);
-				$spelling = Cpp_String_Literals::bytes($name);
-				$lookup[] = "    if (key == $spelling) return $slot;";
-				if (!isset($selected[$name])) {
-					$cases[] = "    case $slot: d.skip_value(); break;";
-					continue;
-				}
+				$schema[$name] = $field->required_data_input();
+				if (!isset($selected[$name])) continue;
 				$node = $models[$model]['fields'][$name];
-				$child = $selected[$name];
 				$type = $node['type'];
 				$optional = $type instanceof carrier_type_definition || ($node['handle'] && !$node['handle']->required);
-				if ($type instanceof carrier_type_definition) $type = $type->payload_type;
-				if ($child >= 0) {
-					$cpp = "projection_$child";
-					$read = "read_$child(d)";
-				} else {
-					[$cpp,$read] = self::leaf($type);
-				}
-				if ($optional) {
-					$cpp = "std::optional<$cpp>";
-					$read = "(d.take_null() ? $cpp{} : $cpp{std::in_place,$read})";
-				}
-				$member = Cpp_Identifier::source($name);
-				if ($node['storage'] instanceof native_sequence_type) {
-					$cpp = "std::vector<$cpp>";
-					$store = "d.begin_array(); auto& values = result.$member.emplace(); while (d.next_element()) values.emplace_back($read);";
-				} else $store = "result.$member.emplace($read);";
-				$fields[] = "    std::optional<$cpp> $member;";
-				$cases[] = "    case $slot: { $store break; }";
-				if ($field->required_data_input()) $finish[] = "if (!result.$member) d.reject(\"missing required field: $name\");";
+				$child = $selected[$name];
+				[$cpp, $read] = $child >= 0 ? ["projection_$child", "read_$child(d)"]
+					: self::leaf($type instanceof carrier_type_definition ? $type->payload_type : $type);
+				$leaves[$name] = [$cpp, $read, $optional, $node['storage'] instanceof native_sequence_type];
 			}
-			$lines[] = "struct projection_$id {\n" . implode("\n", $fields) . "\n};";
-			$lines[] = "inline projection_$id read_$id(::scpp::json::projection_decoder& d) {\n    projection_$id result;\n    "
-				. implode("\n    ", [...Record_Field_Loop::emit($lookup,$cases), ...$finish, 'return result;']) . "\n}";
+			$lines[] = self::shape($id, $schema, $leaves);
 		}
 		$lines[] = 'template<selection S> struct projection;';
 		foreach (array_unique($roots) as $alias => $id) {
 			$lines[] = "template<> struct projection<selection::use_$alias> { using type = projection_$id; static constexpr auto read = read_$id; };";
 		}
 		return implode("\n", $lines);
+	}
+
+	/** Emit a layout-independent projection reader from the model's public keys and selected wire types. */
+	public static function shape(int $id, array $schema, array $leaves): string
+	{
+		$fields = $lookup = $cases = $finish = [];
+		foreach ($schema as $name => $required) {
+			$slot = count($lookup);
+			$spelling = Cpp_String_Literals::bytes($name);
+			$lookup[] = "    if (key == $spelling) return $slot;";
+			if (!isset($leaves[$name])) {
+				$cases[] = "    case $slot: d.skip_value(); break;";
+				continue;
+			}
+			[$cpp, $read, $optional, $sequence] = $leaves[$name];
+			if ($optional) {
+				$cpp = "std::optional<$cpp>";
+				$read = "(d.take_null() ? $cpp{} : $cpp{std::in_place,$read})";
+			}
+			$member = Cpp_Identifier::source($name);
+			if ($sequence) {
+				$cpp = "std::vector<$cpp>";
+				$store = "d.begin_array(); auto& values = result.$member.emplace(); while (d.next_element()) values.emplace_back($read);";
+			} else $store = "result.$member.emplace($read);";
+			$fields[] = "    std::optional<$cpp> $member;";
+			$cases[] = "    case $slot: { $store break; }";
+			if ($required) $finish[] = "if (!result.$member) d.reject(\"missing required field: $name\");";
+		}
+		$text = "struct projection_$id {\n" . implode("\n", $fields) . "\n};";
+		return $text . "\ninline projection_$id read_$id(::scpp::json::projection_decoder& d) {\n    projection_$id result;\n    "
+			. implode("\n    ", [...Record_Field_Loop::emit($lookup,$cases), ...$finish, 'return result;']) . "\n}";
 	}
 
 	/** Project numeric values in the declared integer width and reject narrowing overflow.

@@ -26,7 +26,10 @@ trait Llvm_Owners
 				owner_opcode::observe => 'retain_weak',
 				default => $op->op->value,
 			};
-			if (($initial = $op->initial_value) !== null) {
+			if (($layout = $op->default_layout) !== null) {
+				$fn = 'construct_record';
+				$arg = "null, i64 ptrtoint (ptr getelementptr (%$layout->name, ptr null, i32 1) to i64), ptr @init_$layout->name, ptr @destroy_$layout->name";
+			} elseif (($initial = $op->initial_value) !== null) {
 				$fn = 'value';
 				$arg = "%$initial->name, i64 ptrtoint (ptr getelementptr (%$initial->type, ptr null, i32 1) to i64)";
 				if (isset($this->owned_layouts[$initial->type])) {
@@ -48,7 +51,7 @@ trait Llvm_Owners
 	private function owner_declarations(): string
 	{
 		if (!$this->uses_owners) return '';
-		$text = "declare void @scpp_owner_identify(ptr, ptr, ptr) nounwind\ndeclare i64 @scpp_owner_is_type(ptr, ptr) nounwind\ndeclare void @scpp_owner_check_type(ptr, ptr)\ndeclare ptr @scpp_owner_value(ptr, i64)\ndeclare ptr @scpp_owner_record(ptr, i64, ptr)\ndeclare ptr @scpp_owner_allocate(ptr)\ndeclare ptr @scpp_owner_lock(ptr) nounwind\n";
+		$text = "declare void @scpp_owner_identify(ptr, ptr, ptr) nounwind\ndeclare i64 @scpp_owner_is_type(ptr, ptr) nounwind\ndeclare void @scpp_owner_check_type(ptr, ptr)\ndeclare ptr @scpp_owner_value(ptr, i64)\ndeclare ptr @scpp_owner_construct_record(ptr, i64, ptr, ptr)\ndeclare ptr @scpp_owner_record(ptr, i64, ptr)\ndeclare ptr @scpp_owner_allocate(ptr)\ndeclare ptr @scpp_owner_lock(ptr) nounwind\n";
 		static $fast_paths = null;
 		$fast_paths ??= file_get_contents(__DIR__ . '/owner_fast_paths.ll');
 		if ($fast_paths === false) throw new \RuntimeException('Cannot read LLVM ownership helpers');

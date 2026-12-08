@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/../../04_analyze/prepare/selector.php';
+require_once __DIR__ . '/../../04_analyze/prepare/reflection.php';
+
+/** Prepared selection detached from the frontend. A projection selects an address in its parent's concrete layout. */
+final readonly class lowered_selector_field
+{
+	public lowered_layout $parent;
+	/** Ordered layout projections, including any embedded base subobjects. */
+	public array $path;
+	public string $name;
+	public string $type;
+	public array $children;
+	public string $symbol;
+	public bool $optional;
+	public bool $boolean;
+	public bool $nullable_scalar;
+	public string $model;
+	public string $declared_type;
+	public string $selected_type;
+	public int $slot;
+
+	public function __construct(lowered_layout $parent, array $path, string $name, string $type, array $children, string $prefix, bool $optional, string $model, string $declared_type, string $selected_type, int $slot, bool $boolean, public ?string $integer_width, public ?string $sequence_element)
+	{
+		$this->parent = $parent;
+		$this->path = $path;
+		$this->name = $name;
+		$this->model = $model;
+		$this->declared_type = $declared_type;
+		$this->selected_type = $selected_type;
+		$this->slot = $slot;
+		$this->boolean = $boolean;
+		$this->nullable_scalar = str_starts_with($type, 'ir_nullable_');
+		$this->optional = $optional;
+		$this->type = $type;
+		$this->children = $children;
+		$this->symbol = $prefix . '_' . bin2hex($parent->name . ':' . $name);
+	}
+}
+
+/** Snapshot a prepared selector while its source generation and lowered record contracts are available. */
+final readonly class Lowered_Selector
+{
+	public string $catalog;
+	public array $layouts;
+	public array $fields;
+	public string $model;
+	/** Public field names and required-input flags for projected readers, keyed by source model. */
+	public array $input_fields;
+
+	public function __construct(string $path, prepared_program $program, array $units)
+	{
+		$this->catalog = pathinfo($path, PATHINFO_FILENAME);
+		if (!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $this->catalog)) throw new \RuntimeException('Expected an identifier for the selector filename');
+		$file = (new Source_Frontend())->parse(File_Loader::load($path, flavor::php));
+		$statements = $file->main()?->body()->statements ?? [];
+		$expr = count($statements) === 1 && $statements[0] instanceof ast_return_statement ? $statements[0]->value : null;
+		if (!$expr instanceof ast_field_selector) throw new \RuntimeException('Expected return Type::{fields};');
+		$key = $expr->root()->type_key($expr->name);
+		foreach ($program->files as $unit => $schema) {
+			if (!isset($schema->declarations[$key])) continue;
+			$nodes = selected_fields($schema, $expr);
+			$root = $units[$unit]->symbols[$key] ?? null;
+			if (!$root instanceof structured_record_symbol) throw new \RuntimeException('Expected a lowered record selector root');
+			$layouts = $root->layouts;
+			$inputs = [];
+			foreach ($nodes as $node) {
+				if (!$node['type'] instanceof record_type_definition) continue;
+				$type = $node['type'];
+				if (isset($inputs[$type->name])) continue;
+				$inputs[$type->name] = [];
+				foreach (selector_fields_in_order($type) as $name => $field) {
+					if (!$field->is_private && !$field->is_protected) $inputs[$type->name][$name] = $field->required_data_input();
+				}
+				$identity = $type->declaration->symbol_key();
+				foreach ($units as $source) {
+					$record = $source->symbols[$identity] ?? null;
+					if ($record instanceof structured_record_symbol) $layouts += $record->layouts;
+				}
+			}
+			$this->input_fields = $inputs;
+			$this->layouts = $layouts;
+			$this->model = $nodes[0]['type']->name;
+			$this->fields = $this->children($nodes, 0, $root->layout);
+			return;
+		}
+		throw new diagnostic($expr->source(), $expr->byte_start(), 'Expected a record selector root');
+	}
+
+	private function children(array $nodes, int $at, lowered_layout $parent): array
+	{
+		$fields = [];
+		$model = $nodes[$at]['type'];
+		$slots = array_flip(array_keys(selector_fields_in_order($model)));
+		foreach ($nodes[$at]['children'] as $name => $id) {
+			$layout = $parent;
+			$path = [];
+			while (!isset($layout->indices[$name]) && isset($layout->fields[lowered_layout::BASE])) {
+				$path[] = [lowered_layout::BASE, $layout->indices[lowered_layout::BASE]];
+				$layout = $this->layouts[$layout->fields[lowered_layout::BASE]];
+			}
+			if (!isset($layout->indices[$name])) throw new \RuntimeException("Missing lowered selector field $parent->name::$name");
+			$path[] = [$name, $layout->indices[$name]];
+			$type = $layout->fields[$name];
+			$fact = $nodes[$id];
+			$nested = match ($type) {
+				'sequence', 'shared' => $this->layouts['r_' . Lowered_Declarations::symbol($fact['type']->declaration->name())],
+				'ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64' => null,
+				default => $this->layouts[$type] ?? null,
+			};
+			$leaf = $fact['type'];
+			$integer_width = Lowered_Declarations::narrow_integer($leaf) || $leaf instanceof type_uint64 || $leaf === type_uint8::instance() ? $leaf->name : null;
+			if ($type === 'i64' && $integer_width === null && !in_array($leaf, [type_int64::instance(), type_bool::instance()], true)) throw new \RuntimeException("Unsupported selector scalar $name");
+			if (!$nested && !in_array($type, ['i64', 'u64', 'f64', 'string', 'nullable_string', 'vector_string'], true) && !str_starts_with($type, 'ir_nullable_')) throw new \RuntimeException("Unsupported lowered selector field $parent->name::$name");
+			$fields[] = new lowered_selector_field($parent, $path, $name, $type,
+				$nested ? $this->children($nodes, $id, $nested) : [], 'scpp_select_' . $this->catalog, $type === 'nullable_string' || str_starts_with($type, 'ir_nullable_') || ($fact['handle'] !== null && !$fact['handle']->required),
+				$model->name, $fact['storage']->name, $fact['type']->name, $slots[$name], $fact['type'] === type_bool::instance(), $integer_width, $layout->sequence_elements[$name] ?? null);
+		}
+		return $fields;
+	}
+
+	/** Distinct projections required by the target, independent of repeated occurrences in a catalog. */
+	public function projections(): array
+	{
+		$result = [];
+		$pending = $this->fields;
+		while ($field = array_pop($pending)) {
+			$result[$field->symbol] = $field;
+			array_push($pending, ...$field->children);
+		}
+		return $result;
+	}
+}

@@ -91,13 +91,13 @@ IR;
 			$schedule = "void @scpp_task_timer(ptr %frame, i64 $ms)";
 		} else {
 			$text = $flow->call(self::call($step), "$label.child", $actions);
-			if ($step->op === scalar_opcode::wait_child) return $text . $flow->call("i64 @scpp_task_wait(ptr %$label.child)", $step->result, $actions);
+			if ($step->op === scalar_opcode::wait_child) return $text . $flow->call("i64 @scpp_task_wait(ptr %$label.child)", $step->callee->string_result() ? '' : $step->result, $actions);
 			$schedule = "void @scpp_task_child(ptr %$label.child, ptr %frame)";
 		}
 		$text .= "  %$label.saved = call token @llvm.coro.save(ptr %frame)\n" . $flow->call($schedule, '', $actions)
 			. "  %$label.state = call i8 @llvm.coro.suspend(token %$label.saved, i1 false)\n"
 			. "  switch i8 %$label.state, label %suspended [ i8 0, label %$label.resume i8 1, label %destroy ]\n$label.resume:\n";
-		if ($step->op === scalar_opcode::await_child) $text .= $flow->call("i64 @scpp_task_result(ptr %$label.child)", $step->result, $actions);
+		if ($step->op === scalar_opcode::await_child) $text .= $flow->call("i64 @scpp_task_result(ptr %$label.child)", $step->callee->string_result() ? '' : $step->result, $actions);
 		return $text;
 	}
 }

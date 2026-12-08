@@ -11,6 +11,15 @@ trait Scalar_Llvm_Packs
 
 	private function fixed_instruction(scalar_instruction $step, array $args, Llvm_Control $flow, array $actions): string
 	{
+		if ($step->op === scalar_opcode::bytes_contains) {
+			$this->scalar_helpers['memchr'] = "declare ptr @memchr(ptr, i32, i64) nounwind\n";
+			$byte = $flow->name('needle');
+			$found = $flow->name('found');
+			$present = $flow->name('present');
+			return "  %$byte = trunc i64 $args[1] to i32\n  %$found = call ptr @memchr(ptr $args[0], i32 %$byte, i64 $args[2])\n"
+				. "  %$present = icmp ne ptr %$found, null\n  %$step->result = zext i1 %$present to i64\n";
+		}
+
 		$id = $step->result;
 		if ($step->op === scalar_opcode::byte_load) return "  %$id.byte = load i8, ptr $args[0]\n  %$id = zext i8 %$id.byte to i64\n";
 		if ($step->op === scalar_opcode::byte_store) {
@@ -43,17 +52,18 @@ trait Scalar_Llvm_Packs
 				. "  %$id.base = insertvalue %pack poison, ptr %$id.data, 0\n  %$id = insertvalue %pack %$id.base, i64 %$id.size, 1\n";
 		}
 		$native = match ($step->op) {
-			scalar_opcode::vector_init => 'init', scalar_opcode::vector_copy => 'copy', scalar_opcode::vector_append => 'append',
+			scalar_opcode::vector_read_string => 'read', scalar_opcode::vector_init => 'init', scalar_opcode::vector_copy => 'copy', scalar_opcode::vector_append => 'append',
 			scalar_opcode::vector_set => 'set', scalar_opcode::vector_at => 'at', scalar_opcode::vector_size => 'size',
 			scalar_opcode::vector_next => 'next', default => null,
 		};
 		if ($native !== null) {
+			$prefix = $step->arguments[0] instanceof scalar_place && $step->arguments[0]->type === 'vector_string' ? 'vector_string' : 'vec';
 			$result = $native === 'next' ? 'zeroext i1' : ($id === '' ? 'void' : 'i64');
 			$types = array_map(static fn($v) => $v instanceof scalar_place ? 'ptr' : 'i64', $step->arguments);
-			$this->scalar_helpers['vec_' . $native] = "declare $result @scpp_vec_$native(" . implode(', ', $types) . ")\n";
-			if ($native === 'init' || $native === 'copy') $this->scalar_helpers['vec_drop'] = "declare void @scpp_vec_drop(ptr) nounwind\n";
+			$this->scalar_helpers[$prefix . '_' . $native] = "declare $result @scpp_{$prefix}_$native(" . implode(', ', $types) . ")\n";
+			if ($native === 'init' || $native === 'copy') $this->scalar_helpers[$prefix . '_drop'] = "declare void @scpp_{$prefix}_drop(ptr) nounwind\n";
 			$actual = array_map(static fn($t, $v) => "$t $v", $types, $args);
-			$call = "$result @scpp_vec_$native(" . implode(', ', $actual) . ')';
+			$call = "$result @scpp_{$prefix}_$native(" . implode(', ', $actual) . ')';
 			if ($native === 'next') return $flow->call($call, "$id.ready", $actions) . "  %$id = zext i1 %$id.ready to i64\n";
 			return $flow->call($call, $id, $actions);
 		}

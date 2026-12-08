@@ -8,14 +8,36 @@ final readonly class lowered_layout
 {
 	/** Outside the source identifier alphabet; keeps a field named base independent. */
 	public const string BASE = '@base';
+	public const array HASH_MEMBERS = ['hash_int64', 'hash_string', 'hash_byte', 'hash_string_int64', 'hash_string_string'];
 
 	/** @var array<string,int> */
 	public array $indices;
 
 	/** @param array<string,string> $fields @param array<string,scalar_signature> $slots */
-	public function __construct(public string $name, public array $fields, public array $slots = [])
+	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false)
 	{
 		$this->indices = array_flip(array_keys($fields));
+	}
+	/** Native value fields whose lifetimes begin in the owned payload. */
+	public function has_native_fields(): bool
+	{
+		return $this->managed_value || array_intersect($this->fields, self::HASH_MEMBERS) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true);
+	}
+
+	/** Inline collection slots copy the complete payload, including any embedded scalar-only records. */
+	public function scalar_fields_only(array $layouts): bool
+	{
+		if (!$this->fields) return false;
+		foreach ($this->fields as $type) {
+			if (in_array($type, ['i64', 'u64', 'f64'], true)) continue;
+			if (!isset($layouts[$type]) || !$layouts[$type]->scalar_fields_only($layouts)) return false;
+		}
+		return true;
+	}
+
+	public static function scalar_carrier(string $name): self
+	{
+		return new self($name, ['present' => 'i64', 'payload' => 'i64']);
 	}
 }
 
@@ -108,10 +130,11 @@ final class Lowered_Declarations
 		if (($parent = $type->base()) !== null) {
 			$base = $this->collect_layout($parent, $layouts);
 			if ($parent->declaration->method('__destruct') !== null
-				|| in_array('shared', $base->fields, true)) Scalar_Lowering::unsupported($record);
+				|| $base->has_native_fields() || in_array('shared', $base->fields, true)) Scalar_Lowering::unsupported($record);
 			$fields[lowered_layout::BASE] = $base->name;
 		}
 		$slots = [];
+		$elements = [];
 		foreach ($record->methods as $method) {
 			if (!$method->has_virtual_dispatch()) continue;
 			if ($method->is_async || $method->returns_reference
@@ -126,17 +149,82 @@ final class Lowered_Declarations
 			$fields[$key] = 'method';
 			$slots[$key] = Scalar_Lowering::signature($method);
 		}
+		$managed = self::managed_record($type);
 		foreach ($record->fields as $field) {
 			$t = $field->type_def();
+			if (($hash = Scalar_Function_Lowering::native_integer_hash($t)) !== null || Scalar_Function_Lowering::string_hash($t)) {
+				if ($field->initializer !== null || $type->constructor() !== null || $parent !== null || $slots || $record->method('__destruct') !== null) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = $hash?->value ?? substr(ltrim($t->cpp_type(), ':'), strlen('scpp::'));
+				continue;
+			}
+			if ($managed) {
+				if ($type->constructor() !== null || $record->method('__destruct') !== null || $parent !== null || $slots) Scalar_Lowering::unsupported($field);
+				if ($t === type_string::instance()) {
+					$fields[$field->short_name] = 'string';
+					continue;
+				}
+				if ($t === type_vector_int64::instance() || $t === type_vector_string::instance()) {
+					if ($field->initializer !== null) Scalar_Lowering::unsupported($field);
+					$fields[$field->short_name] = $t === type_vector_int64::instance() ? 'vector' : 'vector_string';
+					continue;
+				}
+				if (!$t instanceof record_type_definition && !self::integer($t) && !self::narrow_integer($t) && !in_array($t, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)) Scalar_Lowering::unsupported($field);
+			}
+			if ($t === type_vector_int64::instance() && $record->kind === record_kind::class_type && $type->constructor() === null && $field->initializer === null) {
+				$fields[$field->short_name] = 'vector';
+				continue;
+			}
+			if ($t === type_string::instance() || $t === type_vector_string::instance() || $t instanceof type_nullable_string) {
+				if ($record->kind !== record_kind::class_type || $type->constructor() !== null) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = match (true) { $t instanceof type_nullable_string => 'nullable_string', $t === type_string::instance() => 'string', default => 'vector_string' };
+				continue;
+			}
+			if ($t instanceof vector_type_definition && ($t->element_type instanceof record_type_definition || $t->element_type instanceof shared_record_type_definition)) {
+				if ($record->kind !== record_kind::class_type || $type->constructor() !== null || $field->initializer !== null) Scalar_Lowering::unsupported($field);
+				$element = $t->element_type;
+				if ($element instanceof record_type_definition) {
+					if ($element->declaration->kind !== record_kind::structure) Scalar_Lowering::unsupported($field);
+					$nested = $this->collect_layout($element, $layouts);
+					if (!$nested->scalar_fields_only($layouts) || $element->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($field);
+					$elements[$field->short_name] = $nested->name;
+				} else $elements[$field->short_name] = 'shared';
+				$fields[$field->short_name] = 'sequence';
+				continue;
+			}
+			if ($t instanceof fixed_array_type) {
+				$fields[$field->short_name] = 'bytes_' . $t->bytes;
+				continue;
+			}
+			if ($t === type_float64::instance() || $t instanceof type_uint64) {
+				$fields[$field->short_name] = $t instanceof type_uint64 ? 'u64' : 'f64';
+				continue;
+			}
+			if ($t instanceof carrier_type_definition && $t->family === 'nullable' && ($carrier = Scalar_Function_Lowering::carrier_name($t)) !== null) {
+				$layouts[$carrier] = $this->layouts[$carrier] ??= lowered_layout::scalar_carrier($carrier);
+				$fields[$field->short_name] = $carrier;
+				continue;
+			}
 			if ($t instanceof record_type_definition) {
 				$nested = $this->collect_layout($t, $layouts);
-				if ($t->constructor() !== null || $t->declaration->method('__destruct') !== null || in_array('shared', $nested->fields, true)) Scalar_Lowering::unsupported($field);
+				if (($nested->managed_value && !$managed) || $t->constructor() !== null || $t->declaration->method('__destruct') !== null || in_array('shared', $nested->fields, true)) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $nested->name;
 				continue;
 			}
-			$fields[$field->short_name] = $t instanceof shared_record_type_definition ? 'shared' : (self::integer($t) ? 'i64' : Scalar_Lowering::unsupported($field));
+			$fields[$field->short_name] = $t instanceof shared_record_type_definition ? 'shared' : ((self::integer($t) || self::narrow_integer($t) || $t === type_uint8::instance() || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field));
 		}
-		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots);
+		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed);
+	}
+
+	/** Such value records need an owning snapshot at a by-value boundary. */
+	public static function managed_record(type_definition $type): bool
+	{
+		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure) return false;
+		foreach ($type->declaration->fields as $field) {
+			$field_type = $field->type_def();
+			if (Scalar_Function_Lowering::native_integer_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)
+				|| ($field_type instanceof record_type_definition && self::managed_record($field_type))) return true;
+		}
+		return false;
 	}
 
 	/** STATIC METHODS */
@@ -164,9 +252,22 @@ final class Lowered_Declarations
 		return $type instanceof owned_callable_type || self::owner($type) !== null;
 	}
 
+	/** These optional widths fit exactly in a local i64 value after the prepared conversion. */
+	public static function narrow_integer(type_definition $type): bool
+	{
+		return $type instanceof type_int8 || $type instanceof type_int16 || $type instanceof type_int32
+			|| $type instanceof type_uint16 || $type instanceof type_uint32;
+	}
+
+	public static function integer_enum(enum_type_definition $type): bool
+	{
+		$backing = $type->backing();
+		return $backing === type_int64::instance() || $backing === type_uint8::instance() || self::narrow_integer($backing);
+	}
+
 	public static function integer(type_definition $type): bool
 	{
-		return $type === type_int64::instance() || ($type instanceof enum_type_definition && $type->backing() === type_int64::instance());
+		return $type === type_int64::instance() || ($type instanceof enum_type_definition && self::integer_enum($type));
 	}
 
 	/** Emit a definition only for a storage shape we implement. */

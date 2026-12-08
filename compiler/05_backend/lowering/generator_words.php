@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+interface generator_word {}
+
+final readonly class generator_box_integer implements generator_word
+{
+	public function __construct(public string $kind, public bool $assignment, public bool $temporary) {}
+}
+
+/** Addresses in the suspended producer. The scalar capture is part of the fixed frame. */
+final readonly class generator_word_slot implements generator_word
+{
+	public function __construct(public ?int $index) {}
+	public function name(): string { return $this->index === null ? 'capture.i64' : 'local.' . $this->index; }
+}
+
+final readonly class generator_word_binary implements generator_word
+{
+	public function __construct(public scalar_opcode $op, public int|generator_word $left, public int|generator_word $right) {}
+}
+
+/** Arguments retain evaluation order. Their keys identify the destination parameters. */
+final readonly class generator_word_call implements generator_word
+{
+	/** @param array<int,int|generator_word> $arguments */
+	public function __construct(public scalar_signature $signature, public array $arguments) {}
+}
+
+final readonly class generator_word_write
+{
+	public function __construct(public generator_word_slot $slot, public int|generator_word $value) {}
+}
+
+/** Resolve local identities while lowering. Emitters only see slot numbers and typed operations. */
+trait Generator_Words
+{
+	/** @var array<int,generator_word_slot> */
+	private array $word_slots = [];
+
+	public function word_count(): int { return count($this->word_slots); }
+
+	private function word_binding(ast_local_binding $binding, ?ast_parameter_declaration $capture, ast_node $site): generator_word_slot
+	{
+		if ($binding === $capture && $this->contract->capture_type === 'i64') return new generator_word_slot(null);
+		return $this->word_slots[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($site);
+	}
+
+	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): int|generator_word
+	{
+		if (!in_array($e->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($e);
+		if ($this->boxed_element !== null && $e instanceof ast_cast_expression && $e->conversion() === value_conversion::unbox_explicit
+			&& $e->type_def() === type_int64::instance() && $e->operand instanceof ast_name_expression
+			&& $e->operand->local_binding() === $this->boxed_element) return new generator_box_integer($e->operand->type_def()->name, false, $this->temporary_box);
+		if ($e instanceof ast_keyword_expression && $e->type_def() === type_bool::instance()) return (int)($e->word === 'true');
+		if ($e instanceof ast_call_expression && $e->has_direct_signature() && ($target = $e->implementation()) instanceof ast_function_declaration
+			&& !$target->has_receiver() && !$target->returns_reference && !$target->is_async && $target->variadic_slot() === null
+			&& count($target->parameters) === count($e->arguments)) {
+			$args = [];
+			foreach ($e->arguments as $i => $arg) {
+				$slot = $e->named->slots[$i] ?? $i;
+				if ($target->parameters[$slot]->mode !== passing_mode::value || $e->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($e);
+				$args[$slot] = $this->word_expression($arg, $capture);
+			}
+			return new generator_word_call(Scalar_Lowering::signature($target), $args);
+		}
+		if ($e instanceof ast_integer_expression) return $e->integer();
+		if ($e instanceof ast_name_expression && ($binding = $e->local_binding()) !== null) return $this->word_binding($binding, $capture, $e);
+		if ($e instanceof ast_unary_expression && $e->operator === unary_operator::negative) {
+			return new generator_word_binary(scalar_opcode::subtract, 0, $this->word_expression($e->operand, $capture));
+		}
+		if ($e::class === ast_binary_expression::class && ($e->left_conversion | $e->right_conversion) === value_conversion::identity) {
+			return new generator_word_binary(self::word_operator($e->operator, $e), $this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture));
+		}
+		Scalar_Lowering::unsupported($e);
+	}
+
+	private static function word_operator(binary_operator $op, ast_node $site): scalar_opcode
+	{
+		return match ($op) {
+			binary_operator::add => scalar_opcode::add,
+			binary_operator::subtract => scalar_opcode::subtract,
+			binary_operator::multiply => scalar_opcode::multiply,
+			default => Scalar_Lowering::unsupported($site),
+		};
+	}
+
+	private function word_statement(ast_statement $s, ?ast_parameter_declaration $capture): ?generator_word_write
+	{
+		if ($s::class === ast_local_declaration::class && in_array($s->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->initialization() === value_conversion::identity) {
+			$rhs = $this->word_expression($s->initializer, $capture);
+			$slot = $this->word_slots[spl_object_id($s)] = new generator_word_slot(count($this->word_slots));
+			return new generator_word_write($slot, $rhs);
+		}
+		if ($s::class === ast_assignment_statement::class && in_array($s->local_def()->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->conversion() === value_conversion::identity) {
+			$slot = $this->word_binding($s->local_def(), $capture, $s);
+			$rhs = $this->word_expression($s->value, $capture);
+			if ($s->operator !== null) $rhs = new generator_word_binary(self::word_operator($s->operator, $s), $slot, $rhs);
+			return new generator_word_write($slot, $rhs);
+		}
+		if ($s::class === ast_update_statement::class && $s->local_def()->type_def() === type_int64::instance()) {
+			$slot = $this->word_binding($s->local_def(), $capture, $s);
+			return new generator_word_write($slot, new generator_word_binary($s->operator === update_operator::increment ? scalar_opcode::add : scalar_opcode::subtract, $slot, 1));
+		}
+		return null;
+	}
+
+	private static function dump_word(int|generator_word $v): string
+	{
+		if ($v instanceof generator_word_slot) return $v->name();
+		if (is_int($v)) return (string)$v;
+		if ($v instanceof generator_box_integer) return $v->kind . ($v->assignment ? '.assign.i64' : '.cast.i64');
+		if ($v instanceof generator_word_call) return 'call ' . $v->signature->name . '(' . implode(', ', array_map(self::dump_word(...), $v->arguments)) . ')';
+		return $v->op->value . '(' . self::dump_word($v->left) . ', ' . self::dump_word($v->right) . ')';
+	}
+}

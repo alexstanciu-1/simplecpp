@@ -20,6 +20,24 @@ trait Lowered_Selection
 		};
 	}
 
+	/** Snapshot a condition as a normalized word before evaluating another operand. */
+	private function truth_word(ast_expression $operand): string
+	{
+		$this->begin_flow();
+		$out = $this->function->place();
+		$yes = $this->label('truth');
+		$no = $this->label('false');
+		$join = $this->label('tested');
+		$this->condition($operand, $yes, $no);
+		$this->function->instructions[] = $yes;
+		$this->function->store($out, 1);
+		$this->jump($join);
+		$this->function->instructions[] = $no;
+		$this->function->store($out, 0);
+		$this->function->instructions[] = $join;
+		return $this->function->load($out);
+	}
+
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
@@ -57,16 +75,44 @@ trait Lowered_Selection
 			return;
 		}
 		$this->scoped(function () use ($e, $yes, $no) {
+			$type = $e->type_def();
+			if ($type === type_string::instance() || $type === type_float64::instance()) {
+				if ($type === type_string::instance()) {
+					if ($e instanceof ast_condition_assignment) {
+						if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
+						$source = $this->string_operand($e->value);
+						$slot = $this->reference($e->target);
+						$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $slot, $source);
+					} else $slot = $this->string_operand($e);
+					$operand = new lowered_runtime_argument('string', $slot);
+					$mode = cpp_adapter_mode::const_reference;
+				} else {
+					$operand = new lowered_runtime_argument('float64_bits', $e instanceof ast_condition_assignment ? $this->value($e) : $this->float_operand($e));
+					$mode = cpp_adapter_mode::value;
+				}
+				$recipe = new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
+					'return ' . $type->lower_cpp_condition('value') . ';', false, headers: $type->condition_headers());
+				$out = $this->function->place();
+				$this->numeric_recipe($recipe, [$operand], $out);
+				$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
+				return;
+			}
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
 				if ((($e->left->type_def() instanceof shared_record_type_definition || $e->left->type_def() instanceof unique_record_type_definition) && $e->right->type_def() === type_null::instance())
 					|| (($e->right->type_def() instanceof shared_record_type_definition || $e->right->type_def() instanceof unique_record_type_definition) && $e->left->type_def() === type_null::instance())) {
 					$owner = $e->left->type_def() === type_null::instance() ? $e->right : $e->left;
-					$present = $this->function->define(scalar_opcode::owner_present, [$this->reference($owner)]);
+					if ($owner === $e->right) $this->value($e->left);
+					$borrow = $owner instanceof ast_name_expression || $owner instanceof ast_field_expression
+						|| ($owner instanceof ast_call_expression && $owner->reference_origin() !== null);
+					$slot = $borrow ? $this->reference($owner)
+						: $this->owner_snapshot($owner->type_def() instanceof unique_record_type_definition ? builtin_drop::unique : builtin_drop::shared, $owner);
+					$present = $this->function->define(scalar_opcode::owner_present, [$slot]);
+					if ($owner === $e->left) $this->value($e->right);
 					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
 					return;
 				}
 				if (self::error_type($e->left->type_def()) === 'exception' && self::error_type($e->right->type_def()) === 'exception' && in_array($predicate, ['eq', 'ne'], true)) {
-					$left = $this->error_slot('exception');
+					$left = $this->native_value_slot('exception');
 					$this->function->define(scalar_opcode::error_assign, [$left, $this->error_value($e->left, 'exception')]);
 					$same = $this->function->define(scalar_opcode::error_same, [$left, $this->error_value($e->right, 'exception')]);
 					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
@@ -77,6 +123,68 @@ trait Lowered_Selection
 					$this->initialize_string($left, $e->left);
 					$cmp = $this->function->define(scalar_opcode::string_compare, [$left, $this->string_operand($e->right)]);
 					$this->function->instructions[] = new lowered_branch($predicate, $cmp, 0, $yes, $no);
+					return;
+				}
+				$left_type = $e->left->type_def();
+				$right_type = $e->right->type_def();
+				if (in_array($predicate, ['eq', 'ne'], true) && $this->carrier_comparison($e, $predicate, $yes, $no)) return;
+				$primitive = static fn(type_definition $t): bool => self::word_scalar($t) || in_array($t, [type_int64::instance(), type_null::instance(), type_string::instance()], true);
+				if (($left_type === type_null::instance() && $right_type === $left_type)
+					|| ($left_type !== $right_type && in_array($e->operator, [binary_operator::identical, binary_operator::not_identical], true)
+						&& $primitive($left_type) && $primitive($right_type))) {
+					foreach ([$e->left, $e->right] as $operand) {
+						if ($operand->type_def() === type_string::instance()) $this->string_operand($operand);
+						elseif ($operand->type_def() === type_float64::instance()) $this->float_operand($operand);
+						else $this->value($operand);
+					}
+					$this->jump((($left_type === $right_type) === ($predicate === 'eq')) ? $yes : $no);
+					return;
+				}
+				if (self::box_kind($e->execution_type()) !== null && $e->left_conversion === value_conversion::identity
+					&& $e->right_conversion === value_conversion::identity && $e->peer_equality === null) {
+					$out = $this->function->place();
+					$this->boxed_operation($e, $out);
+					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
+					return;
+				}
+				if ($left_type === $right_type && $left_type === type_bool::instance()) {
+					$this->function->instructions[] = new lowered_branch($predicate, $this->value($e->left), $this->value($e->right), $yes, $no);
+					return;
+				}
+				if ($e->execution_type() === type_float64::instance() && $e->peer_equality === null
+					&& ($left_type === type_int64::instance() || self::word_scalar($left_type))
+					&& ($right_type === type_int64::instance() || self::word_scalar($right_type))) {
+					$this->function->instructions[] = new lowered_branch('ne', $this->numeric_binary($e), 0, $yes, $no);
+					return;
+				}
+				if (($left_type instanceof type_result_or_bool_mysqli_result || $right_type instanceof type_result_or_bool_mysqli_result)
+					&& in_array($e->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
+					$first = $left_type instanceof type_result_or_bool_mysqli_result;
+					$carrier = $first ? $e->left : $e->right;
+					$literal = $first ? $e->right : $e->left;
+					if (!$literal instanceof ast_keyword_expression || !in_array($literal->word, ['true', 'false'], true)) Scalar_Lowering::unsupported($e);
+					$type = $carrier->type_def();
+					$observed = $e->peer_equality?->observation;
+					$operand = $observed === null ? 'carrier' : $type->lower_result_observation($observed, 'carrier');
+					$body = $type->lower_prepared_binary($e, $first ? $operand : $literal->word, $first ? $literal->word : $operand);
+					$recipe = new cpp_inline_adapter('carrier_compare', [new cpp_adapter_parameter($type, 'carrier', cpp_adapter_mode::const_reference)],
+						type_bool::instance(), "return $body;", false, headers: $type->cpp_headers());
+					$out = $this->function->place();
+					$this->numeric_recipe($recipe, [new lowered_runtime_argument('result_or_bool_mysqli_result', $this->runtime_carrier_operand($carrier))], $out);
+					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
+					return;
+				}
+				if ((self::narrow_integer($left_type) || self::narrow_integer($right_type) || $left_type === type_uint8::instance() || $right_type === type_uint8::instance())
+					&& (self::narrow_integer($left_type) || in_array($left_type, [type_uint8::instance(), type_int64::instance()], true))
+					&& (self::narrow_integer($right_type) || in_array($right_type, [type_uint8::instance(), type_int64::instance()], true))) {
+					$left = $this->value($e->left);
+					$right = $this->value($e->right);
+					if ($left_type !== $right_type && in_array($e->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
+						$this->jump($e->operator === binary_operator::identical ? $no : $yes);
+					} else {
+						// Every supported width is represented by its exact mathematical value in i64.
+						$this->function->instructions[] = new lowered_branch($predicate, $left, $right, $yes, $no);
+					}
 					return;
 				}
 				if (!Lowered_Declarations::integer($e->left->type_def()) || $e->left->type_def() !== $e->right->type_def()) Scalar_Lowering::unsupported($e);

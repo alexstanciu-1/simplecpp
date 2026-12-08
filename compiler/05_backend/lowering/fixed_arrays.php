@@ -34,6 +34,11 @@ trait Lowered_Fixed_Arrays
 
 	private function fixed_source(ast_expression $e): scalar_place
 	{
+		if ($e instanceof ast_field_expression && $e->receiver->type_def() instanceof shared_record_type_definition) {
+			$owner = $this->owner_snapshot(builtin_drop::shared, $e->receiver);
+			$base = $this->function->require_owner($owner, $this->declarations->layout($e->receiver->type_def()->payload, $this->function, true));
+			return $this->function->field($base, $e->field);
+		}
 		if (!$e instanceof ast_index_expression) return $this->reference($e);
 		return $this->fixed_element($this->fixed_source($e->receiver), $e->receiver->type_def(), $this->value($e->index));
 	}

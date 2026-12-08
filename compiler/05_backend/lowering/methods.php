@@ -7,23 +7,29 @@ namespace scpp\compiler;
 trait Lowered_Methods
 {
 	/** A shared receiver needs a lifetime covering the call; an inline receiver supplies its existing place. */
-	private function method_call(ast_call_expression $site, scalar_signature $signature): string|scalar_place
+	private function method_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination): string|scalar_place
 	{
+		if ($site->implementation()->parent instanceof ast_enum_declaration) {
+			$receiver = $site->receiver ?? Scalar_Lowering::unsupported($site);
+			$snapshot = $this->function->place();
+			$this->function->store($snapshot, $this->value($receiver));
+			return $this->bound_call($site, $signature, $destination, $snapshot);
+		}
 		$owner = $signature->parameter_types[count($signature->inputs) - 1];
 		if ($site->ancestor_dispatch) {
 			$payload = $this->function->base_place($this->receiver ?? Scalar_Lowering::unsupported($site), $owner);
-			return $this->bound_call($site, $signature, null, $payload);
+			return $this->bound_call($site, $signature, $destination, $payload);
 		}
 		$receiver = $site->receiver ?? Scalar_Lowering::unsupported($site);
-		$result = $signature->void ? null : $this->function->place();
-		$this->scoped(function () use ($result, $site, $signature, $receiver, $owner) {
+		$result = $signature->void || $destination !== null ? null : $this->function->place($signature->output);
+		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner) {
 			$type = $receiver->type_def();
 			if ($type instanceof shared_record_type_definition) {
 				$selected = $this->owner_snapshot(builtin_drop::shared, $receiver);
 				if ($site->implementation()->parent->kind === record_kind::interface_type) {
 					$payload = $this->function->require_owner($selected, null);
 					$slot = $this->function->interface_target($selected, $signature);
-					$value = $this->bound_call($site, $signature, null, $payload, $slot);
+					$value = $this->bound_call($site, $signature, $destination, $payload, $slot);
 					if ($result !== null) $this->function->store($result, $value);
 					return;
 				}
@@ -33,7 +39,7 @@ trait Lowered_Methods
 			$payload = $this->function->base_place($payload, $owner);
 			$method = $site->implementation();
 			$slot = $method->has_virtual_dispatch() ? $this->function->field($payload, '@method_' . $method->short_name) : null;
-			$value = $this->bound_call($site, $signature, null, $payload, $slot);
+			$value = $this->bound_call($site, $signature, $destination, $payload, $slot);
 			if ($result !== null) $this->function->store($result, $value);
 		});
 		return $result === null ? '' : $this->function->load($result);
@@ -47,8 +53,8 @@ trait Lowered_Methods
 		if ($type->declaration->method('__destruct') !== null || in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($source);
 		$signature = $this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($source);
 		if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-		$this->scoped(function () use ($slot, $source, $type, $layout, $signature) {
-			$arguments = $this->arguments($source, $signature, true);
+		$this->scoped(function () use ($slot, $source, $type, $layout, $signature, $constructor) {
+			$arguments = $this->arguments($source, $signature, true, $constructor);
 			$initial = $this->function->place($layout->name);
 			$this->zero_payload($initial);
 			$tmp = $this->function->place($slot->type);
@@ -93,7 +99,7 @@ trait Lowered_Methods
 			if ($constructor === null) $this->initialize_fields($base, $parent, []);
 			else $this->scoped(function () use ($parent, $base, $constructor, $site) {
 				$signature = $this->signatures[spl_object_id($constructor)];
-				$args = $site === null ? array_values($signature->defaults) : $this->arguments($site, $signature, true);
+				$args = $site === null ? array_map(fn($i) => $this->default_operand($signature, $i), array_keys($signature->defaults)) : $this->arguments($site, $signature, true);
 				if (count($args) !== count($constructor->parameters)) Scalar_Lowering::unsupported($constructor);
 				$this->invoke_constructor($parent, $base, $signature, $args);
 			});

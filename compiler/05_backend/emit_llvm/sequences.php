@@ -6,13 +6,22 @@ namespace scpp\compiler;
 /** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
 trait Llvm_Sequences
 {
+	private function record_elements(string $type, string $destroy): string
+	{
+		$layout = "@elements_$type";
+		$width = "ptrtoint (ptr getelementptr (%$type, ptr null, i32 1) to i64)";
+		$alignment = "ptrtoint (ptr getelementptr ({ i8, %$type }, ptr null, i32 0, i32 1) to i64)";
+		$this->scalar_helpers[$layout] = "$layout = linkonce_odr constant { i64, i64, ptr, ptr, ptr, ptr } { i64 $width, i64 $alignment, ptr null, ptr null, ptr $destroy, ptr null }\n";
+		return $layout;
+	}
+
 	private function sequence_instruction(lowered_sequence_op $s, Llvm_Control $flow, array $actions): string
 	{
 		$type = $s->element;
 		$slot = '%' . $s->container->name;
 		$item = '%' . ($s->item?->name ?? '');
 		$index = self::operand($s->index);
-		$kind = match ($type) { 'sequence' => 'nested', 'vector' => 'vector', default => 'record' };
+		$kind = match ($type) { 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record' };
 		$width = "ptrtoint (ptr getelementptr (%$type, ptr null, i32 1) to i64)";
 		$drop = $s->drop === null ? 'null' : '@drop_' . $type;
 		$prefix = '';
@@ -29,11 +38,13 @@ trait Llvm_Sequences
 						$destroy = "@drop_elements_$type";
 						$this->scalar_helpers[$destroy] = "define linkonce_odr void $destroy(ptr %data, i64 %count) nounwind {\nentry:\n  br label %test\ntest:\n  %n = phi i64 [%count, %entry], [%next, %body]\n  %empty = icmp eq i64 %n, 0\n  br i1 %empty, label %done, label %body\nbody:\n  %next = sub i64 %n, 1\n  %element = getelementptr %$type, ptr %data, i64 %next\n  call void $drop(ptr %element)\n  br label %test\ndone:\n  ret void\n}\n";
 					}
-					$alignment = "ptrtoint (ptr getelementptr ({ i8, %$type }, ptr null, i32 0, i32 1) to i64)";
-					$this->scalar_helpers[$layout] = "$layout = linkonce_odr constant { i64, i64, ptr, ptr, ptr, ptr } { i64 $width, i64 $alignment, ptr null, ptr null, ptr $destroy, ptr null }\n";
+					$layout = $this->record_elements($type, $destroy);
 				}
 				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
 				$name = 'init'; $args = ["ptr $slot", "ptr $layout"]; break;
+			case sequence_action::replace:
+				$this->scalar_helpers['seq_replace'] = "declare void @scpp_seq_replace(ptr, ptr) nounwind\n";
+				return "  call void @scpp_seq_replace(ptr $slot, ptr $item)\n";
 			case sequence_action::copy:
 				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
 				$name = 'copy'; $args = ["ptr $slot", "ptr $item"]; break;

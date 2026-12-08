@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../named_record_return.php';
+
 /** Spells the already-selected entry exit conversion through the public runtime boundary. */
 final class Cpp_Exit
 {
@@ -1335,9 +1337,11 @@ CPP;
 		array &$required_headers /** array<string,bool> */, ?statement_return_target $function = null,
 		?cpp_resume_context $resume = null, ?string $first_initializer = null): array /** list<string> */
 	{
+		$returned_local = null;
 		$borrowed_snapshot = null;
 		if ($body instanceof ast_function_body) {
 			$body->require_prepared();
+			$returned_local = named_record_return($body);
 			$borrowed_snapshot = $body->borrowed_snapshot();
 			$this->byte_view = null;
 			/** @var ast_function_declaration $function */
@@ -1901,7 +1905,7 @@ CPP;
 				}
 				$write = $this->binding($statement, $global_references, $declarations, $required_headers, $snapshot,
 					operand_override: $first_initializer !== null && $statement === $body->statements[0] ? $first_initializer : null,
-					borrow_snapshot: $statement === $borrowed_snapshot);
+					borrow_snapshot: $statement === $borrowed_snapshot, returned_local: $statement === $returned_local);
 				$lines[] = $this->async_statement($snapshot === null ? $write . ';' : '{ const auto ' . $snapshot . '; ' . $write . '; }');
 				$read = $statement instanceof ast_local_declaration ? $statement->initializer : ($statement instanceof ast_assignment_statement ? $statement->value : null);
 				if ($read instanceof ast_destructure_read && $read->last) {
@@ -1920,6 +1924,12 @@ CPP;
 				$lines[] = $resume === null ? "\t" . ($this->finally_exit?->save(statement_completion::returns) ?? ($function->is_async ? 'co_return;' : 'return;')) : "close(); return false;";
 			}
 			elseif ($statement instanceof ast_return_statement) {
+				if ($returned_local !== null && $statement === $body->statements[array_key_last($body->statements)]) {
+					$type = $returned_local->type_def()->cpp_type();
+					$lines[] = "\tscpp_result.transfer_depth = std::uncaught_exceptions();";
+					$lines[] = "\treturn $type(static_cast<$type&&>(scpp_result.value));";
+					continue;
+				}
 				$conversion = $statement->conversion();
 				if (!$function->is_async && $this->finally_exit === null && $statement->value instanceof ast_match_expression && $conversion === value_conversion::identity) {
 					$lines[] = "\t" . $this->match_selection($statement->value, $global_references, $declarations, $required_headers);
@@ -2801,7 +2811,7 @@ CPP;
 	private function binding(ast_local_declaration|ast_storage_write $statement,
 		array &$global_references /** array<string,ast_global_declaration> */,
 		array &$declarations /** array<string,ast_function_declaration> */, array &$headers /** array<string,bool> */, ?string &$snapshot, string $snapshot_name = 'compound_previous',
-		?string $operand_override = null, bool $borrow_snapshot = false): string
+		?string $operand_override = null, bool $borrow_snapshot = false, bool $returned_local = false): string
 	{
 		$snapshot = null;
 		if (($statement instanceof ast_assignment_statement) && $statement->calculates_value()) {
@@ -2894,6 +2904,15 @@ CPP;
 		$converted = $this->conversion($type, $conversion, $operand, $value);
 		if ($statement instanceof ast_storage_write && $statement->local_def() instanceof ast_writable_element) {
 			return $this->iteration_store($statement->local_def(), $converted);
+		}
+		if ($returned_local) {
+			$name = $this->name($statement);
+			$headers['exception'] = $headers['new'] = true;
+			$initializer = str_starts_with($converted, '{') ? $converted : "($converted)";
+			return "struct scpp_result_slot { using Value = $native; union { Value value; }; int transfer_depth = -2; "
+				. "scpp_result_slot() {} ~scpp_result_slot() { if (transfer_depth == -2) return; "
+				. "if (transfer_depth == std::uncaught_exceptions()) value.scpp_escape_end_transport(); else value.~Value(); } "
+				. "} scpp_result; ::new (&scpp_result.value) $native$initializer; scpp_result.transfer_depth = -1; auto& $name = scpp_result.value";
 		}
 		return $this->binding_initialization($statement, $prefix, $converted);
 	}

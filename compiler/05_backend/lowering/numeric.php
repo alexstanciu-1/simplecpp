@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Exact integer conversions and native arithmetic helpers selected by the numeric publication. */
+trait Lowered_Numeric
+{
+	/** These by-value types use one normalized word at a private IR call boundary. */
+	public static function word_scalar(type_definition $type): bool
+	{
+		return self::narrow_integer($type) || in_array($type, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true);
+	}
+
+	private function word_operand(type_definition $target, ast_expression $source, int $conversion): int|string
+	{
+		if ($target === type_int64::instance() && $conversion === value_conversion::unbox_typed && self::box_kind($source->type_def()) !== null) {
+			$out = $this->function->place();
+			$this->scoped(fn() => $this->write_boxed_integer($out, $source, $conversion));
+			return $this->function->load($out);
+		}
+		if (self::narrow_integer($target)) return $this->narrow_operand($target, $source, $conversion);
+		if ($target === type_uint8::instance() && $source->type_def() !== type_float64::instance()) return $this->byte_operand($source, $conversion);
+		if ($conversion === value_conversion::identity) return $target === type_float64::instance() ? $this->float_operand($source) : $this->value($source);
+		if ($target === type_int64::instance() && in_array($conversion, [value_conversion::integer_widen, value_conversion::integer_proven, value_conversion::boolean_integer], true)) return $this->value($source);
+		if (!in_array($conversion, [value_conversion::numeric_floating, value_conversion::integer_boolean, value_conversion::floating_boolean,
+			value_conversion::floating_integer_proven, value_conversion::floating_integer_checked], true)) Scalar_Lowering::unsupported($source);
+		$input = $source->type_def();
+		$value = $input === type_float64::instance() ? new lowered_runtime_argument('float64_bits', $this->float_operand($source)) : $this->value($source);
+		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $input);
+		$recipe = new cpp_inline_adapter('scalar_conversion', [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::value)],
+			$target, "return $body;", false, headers: $target->scalar_conversion_headers($conversion));
+		$out = $this->function->place();
+		$this->numeric_recipe($recipe, [$value], $out, $target === type_float64::instance());
+		return $this->function->load($out);
+	}
+
+	private static function narrow_integer(type_definition $type): bool
+	{
+		return Lowered_Declarations::narrow_integer($type);
+	}
+
+	/** Publish the selected native recipe after its scalar operands have been evaluated. */
+	private function numeric_recipe(cpp_inline_adapter $recipe, array $operands, scalar_place $out, bool $float_result_bits = false): void
+	{
+		$arguments = [];
+		foreach ($operands as $value) $arguments[] = $value instanceof lowered_runtime_argument ? $value : new lowered_runtime_argument('int', $value);
+		$header = $recipe->headers[0] ?? $recipe->parameters[0]->type->cpp_headers()[0];
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $header, $arguments, $out,
+			adapter: new lowered_native_adapter($recipe), float_result_bits: $float_result_bits);
+	}
+
+	/** An integer-backed enum accepts exactly the published case values, before any backing-width conversion. */
+	private function checked_enum_value(enum_type_definition $type, ast_call_expression $site): string
+	{
+		$input = $site->runtime_operands()[0];
+		if (!Lowered_Declarations::integer_enum($type) || !($input->type_def() === type_int64::instance()
+			|| $input->type_def() === type_uint8::instance() || self::narrow_integer($input->type_def()))) Scalar_Lowering::unsupported($site);
+		$word = type_int64::instance();
+		$cases = [];
+		foreach ($type->declaration->cases as $case) {
+			$key = 'case:' . $type->name . '::' . $case->short_name;
+			$this->function->constants[$key] = $case->initializer->integer();
+			$cases[] = 'case ' . $word->lower_cpp_literal($case->initializer) . ':';
+		}
+		$body = implode(' ', $cases);
+		if ($cases) $body .= ' return value;';
+		$recipe = new cpp_inline_adapter('checked_enum_value', [new cpp_adapter_parameter($word, 'value', cpp_adapter_mode::value)],
+			$word, 'switch (value) { ' . $body . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['stdexcept']);
+		$out = $this->function->place();
+		$this->numeric_recipe($recipe, [$this->value($input)], $out);
+		return $this->function->load($out);
+	}
+
+	/** Transport binary64 by its exact bits until a native parameter consumes it. */
+	private function float_operand(ast_expression $source): int|string
+	{
+		if ($source::class === ast_binary_expression::class && $source->execution_type() === type_float64::instance()
+			&& $source->type_def() === type_float64::instance()) return $this->numeric_binary($source);
+		if ($source instanceof ast_call_expression && ($fn = $this->runtime_binding($source, type_float64::instance())) !== null) {
+			$out = $this->function->place();
+			$this->function->instructions[] = $this->runtime_call($fn, $source, $out);
+			return $this->function->load($out);
+		}
+		if ($source instanceof ast_call_expression && $source->type_def() === type_float64::instance() && $source->has_direct_signature()) return $this->call($source);
+		if (($source instanceof ast_field_expression || ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof segment_type)) && $source->type_def() === type_float64::instance()) return $this->function->load($this->reference($source));
+		if ($source instanceof ast_float_expression) return self::float_bits($source->floating());
+		if ($source instanceof ast_unary_expression && $source->operand instanceof ast_float_expression && is_float($source->constant())) return self::float_bits($source->constant());
+		if ($source instanceof ast_unary_expression && $source->operand->type_def() === type_float64::instance()) {
+			$bits = $this->float_operand($source->operand);
+			if ($source->operator === unary_operator::positive) return $bits;
+			if ($source->operator !== unary_operator::negative) Scalar_Lowering::unsupported($source);
+			$type = type_float64::instance();
+			$recipe = new cpp_inline_adapter('float_negate', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::value)],
+				$type, 'return -value;', false);
+			$out = $this->function->place();
+			$this->numeric_recipe($recipe, [new lowered_runtime_argument('float64_bits', $bits)], $out, true);
+			return $this->function->load($out);
+		}
+		if ($source instanceof ast_cast_expression && $source->type_def() === type_float64::instance()
+			&& ($source->operand->type_def() === type_int64::instance() || self::word_scalar($source->operand->type_def()))) {
+			return $this->word_operand($source->type_def(), $source->operand, $source->conversion());
+		}
+		if ($source instanceof ast_name_expression && ($binding = $source->local_binding()) !== null && isset($this->locals[spl_object_id($binding)])) {
+			$local = $this->locals[spl_object_id($binding)];
+			return $local instanceof scalar_place ? $this->function->load($local) : $local;
+		}
+		Scalar_Lowering::unsupported($source);
+	}
+
+	private function narrow_operand(type_definition $target, ast_expression $source, int $conversion): int|string
+	{
+		$source_type = $source->type_def();
+		if ($source_type === type_float64::instance()) {
+			if (!in_array($conversion, [value_conversion::floating_integer_checked, value_conversion::floating_integer_proven], true)) Scalar_Lowering::unsupported($source);
+			$value = new lowered_runtime_argument('float64_bits', $this->float_operand($source));
+			$input_type = $source_type;
+		} else {
+			if (!self::narrow_integer($source_type) && !in_array($source_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($source);
+			$value = $this->value($source);
+			if (in_array($conversion, [value_conversion::identity, value_conversion::boolean_integer, value_conversion::integer_proven, value_conversion::integer_widen], true)) return $value;
+			if ($conversion !== value_conversion::integer_checked) Scalar_Lowering::unsupported($source);
+			$input_type = type_int64::instance();
+		}
+		$headers = $target->scalar_conversion_headers($conversion);
+		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $source_type);
+		$recipe = new cpp_inline_adapter('checked_integer', [new cpp_adapter_parameter($input_type, 'input', cpp_adapter_mode::value)],
+			$target, "return $body;", false, headers: $headers);
+		$out = $this->function->place();
+		$this->numeric_recipe($recipe, [$value], $out);
+		return $this->function->load($out);
+	}
+
+	/** Snapshot the old slot before evaluating the RHS. Publish only a successfully converted result. */
+	private function narrow_compound(ast_assignment_statement $site, scalar_place $slot): void
+	{
+		$this->scalar_compound($site, $slot, $site->local_def()->type_def());
+	}
+
+	private function scalar_compound(ast_assignment_statement $site, scalar_place $slot, type_definition $target, ?scalar_place $carrier = null): void
+	{
+		$old = $carrier === null ? $this->function->load($slot) : $this->checked_payload($carrier);
+		[$right_type, $right_conversion, $rhs] = $this->numeric_input($site->value, $site->conversion());
+		$execution = $site->execution_type();
+		$float = type_float64::instance();
+		if ((!self::narrow_integer($right_type) && !in_array($right_type, [type_uint8::instance(), type_int64::instance(), $float], true))
+			|| !in_array($execution, [$target, type_int64::instance(), $float], true)) Scalar_Lowering::unsupported($site);
+		if ($target === $float) $old = new lowered_runtime_argument('float64_bits', $old);
+		$lc = $carrier === null ? $site->left_conversion() : $site->left_conversion() & ~value_conversion::EXTRACT;
+		$write_back = $carrier === null ? $site->write_back() : $site->write_back() & ~value_conversion::WRAP;
+		$left = $lc === value_conversion::identity ? 'left'
+			: $execution->lower_scalar_conversion($lc, 'left', source_type: $target);
+		$right = $right_conversion === value_conversion::identity ? 'right'
+			: $execution->lower_scalar_conversion($right_conversion, 'right', source_type: $right_type);
+		$result = $execution->lower_prepared_compound($site, $left, $right);
+		if ($write_back !== value_conversion::identity) $result = $target->lower_scalar_conversion($write_back, $result, source_type: $execution);
+		$headers = [...$execution->binary_headers($site->operator), ...$target->scalar_conversion_headers($write_back),
+			...$execution->scalar_conversion_headers($lc), ...$execution->scalar_conversion_headers($right_conversion)];
+		$recipe = new cpp_inline_adapter('scalar_compound', [
+			new cpp_adapter_parameter($target, 'left', cpp_adapter_mode::value),
+			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
+		], $target, "return $result;", false, headers: $headers);
+		if ($target === $float) {
+			$bits = $this->function->place();
+			$this->numeric_recipe($recipe, [$old, $rhs], $bits, true);
+			$this->function->store($slot, $this->function->load($bits));
+		} else $this->numeric_recipe($recipe, [$old, $rhs], $slot);
+	}
+
+	private function narrow_unary(ast_unary_expression $site): string
+	{
+		$type = $site->type_def();
+		$value = $this->value($site->operand);
+		$body = $type->lower_cpp_unary($site->operator, 'value');
+		$recipe = new cpp_inline_adapter('integer_unary', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::value)],
+			$type, "return $body;", false);
+		$out = $this->function->place();
+		$this->numeric_recipe($recipe, [$value], $out);
+		return $this->function->load($out);
+	}
+
+	/** Discarded prefix and postfix forms both leave the updated, width-limited value in the slot. */
+	private function scalar_update(ast_update_statement $site, int|string $old): string
+	{
+		$type = $site->local_def()->type_def();
+		$update = $type->lower_cpp_update($site->operator, 'value', $site->postfix);
+		$recipe = new cpp_inline_adapter('scalar_update', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::value)],
+			$type, "$update; return value;", false);
+		$result = $this->function->place();
+		$floating = $type === type_float64::instance();
+		$this->numeric_recipe($recipe, [$floating ? new lowered_runtime_argument('float64_bits', $old) : $old], $result, $floating);
+		return $this->function->load($result);
+	}
+
+	/** Extract a carrier before evaluating the next operand. Its payload supplies the native argument type. */
+	private function numeric_input(ast_expression $operand, int $conversion): array
+	{
+		$type = $operand->type_def();
+		if ($conversion & value_conversion::EXTRACT) {
+			if (self::carrier_name($type) === null) Scalar_Lowering::unsupported($operand);
+			$payload = $this->carrier_extract($operand);
+			if ($type->payload_type === type_float64::instance()) $payload = new lowered_runtime_argument('float64_bits', $payload);
+			return [$type->payload_type, $conversion & ~value_conversion::EXTRACT, $payload];
+		}
+		$value = $type === type_float64::instance() ? new lowered_runtime_argument('float64_bits', $this->float_operand($operand)) : $this->value($operand);
+		return [$type, $conversion, $value];
+	}
+
+	/** Lower eager arithmetic with its settled execution type and operand conversions. */
+	private function numeric_binary(ast_binary_expression $site): string
+	{
+		$execution = $site->execution_type();
+		[$left_type, $lc, $left] = $this->numeric_input($site->left, $site->left_conversion);
+		[$right_type, $rc, $right] = $this->numeric_input($site->right, $site->right_conversion);
+		$lhs = $lc === value_conversion::identity ? 'left' : $execution->lower_scalar_conversion($lc, 'left', source_type: $left_type);
+		$rhs = $rc === value_conversion::identity ? 'right' : $execution->lower_scalar_conversion($rc, 'right', source_type: $right_type);
+		$headers = [...$execution->binary_headers($site->operator), ...$execution->scalar_conversion_headers($lc),
+			...$execution->scalar_conversion_headers($rc)];
+		$body = $execution->lower_prepared_binary($site, $lhs, $rhs);
+		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
+			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
+			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
+		], $site->type_def(), "return $body;", false, headers: $headers);
+		$out = $this->function->place();
+		$this->numeric_recipe($recipe, [$left, $right], $out, $site->type_def() === type_float64::instance());
+		return $this->function->load($out);
+	}
+}

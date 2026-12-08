@@ -50,6 +50,17 @@ extern "C" void scpp_string_copy(void* slot, const scpp::string* value) {
     new (slot) scpp::string(*value);
 }
 
+extern "C" void scpp_string_assign_bytes(scpp::string* target, const char* bytes, int64_t size) {
+    *target = scpp::string(bytes, size);
+}
+extern "C" scpp::string* scpp_cursor_copy_string(const scpp::string* value) {
+    return new scpp::string(*value);
+}
+
+extern "C" void scpp_cursor_drop_string(scpp::string* value) noexcept {
+    delete value;
+}
+
 extern "C" void scpp_string_replace(scpp::string* target, const scpp::string* value) {
     *target = *value;
 }
@@ -92,4 +103,34 @@ extern "C" int64_t scpp_string_compare(const scpp::string* left, const scpp::str
 
 extern "C" void scpp_string_move(scpp::string* target, scpp::string* temporary) noexcept {
     *target = static_cast<scpp::string&&>(*temporary);
+}
+
+extern "C" void scpp_string_default_field(void* slot) noexcept { new (slot) scpp::string(); }
+extern "C" void scpp_string_destroy_field(scpp::string* slot) noexcept { slot->~string(); }
+
+extern "C" int64_t* scpp_cursor_words(int64_t** slot, int64_t count) {
+    if (!*slot) *slot = new int64_t[count];
+    return *slot;
+}
+
+extern "C" void scpp_cursor_drop_words(int64_t** slot) noexcept {
+    delete[] *slot;
+    *slot = nullptr;
+}
+
+extern "C" void scpp_cursor_init_text(scpp::string** slot, int64_t count) {
+    if (!*slot) *slot = new scpp::string[count];
+}
+
+extern "C" scpp::string* scpp_cursor_text_at(scpp::string** slot, int64_t index) noexcept {
+    return *slot + index;
+}
+
+extern "C" void scpp_cursor_clear_text(scpp::string** slot, int64_t index) noexcept {
+    (*slot)[index] = scpp::string{};
+}
+
+extern "C" void scpp_cursor_drop_text(scpp::string** slot) noexcept {
+    delete[] *slot;
+    *slot = nullptr;
 }

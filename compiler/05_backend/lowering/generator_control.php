@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class generator_target
+{
+	public int $state;
+	public function __construct(public readonly int $live) {}
+}
+
+/** The cleanup chain is already resolved at the source transfer. */
+final readonly class generator_jump
+{
+	public function __construct(public generator_target $target, public array $drops) {}
+}
+
+final readonly class generator_test
+{
+	public function __construct(public int|generator_word $left, public string $predicate,
+		public int|generator_word $right, public generator_target $yes, public generator_target $no) {}
+}
+
+enum generator_exit { case complete; }
+
+trait Generator_Control
+{
+	/** @var array<int,array{generator_target,generator_target}> Resolved break and continue targets. */
+	private array $loop_targets = [];
+
+	private function end_state(array &$state, object $transfer): void
+	{
+		$state[] = $transfer;
+		$this->states[] = $state;
+		$state = [];
+	}
+
+	private function goto_state(array &$state, generator_target $target, int $live): void
+	{
+		$this->end_state($state, new generator_jump($target, $this->drops_to($target->live, $live)));
+	}
+
+	private function drops_to(int $parent, int $live): array
+	{
+		$drops = [];
+		while ($live !== $parent) {
+			if ($live === 0) throw new \LogicException('Generator jump enters an uninitialized scope');
+			$drops[] = $this->locals[$live - 1];
+			$live = $this->parents[$live - 1];
+		}
+		return $drops;
+	}
+
+	private function test_state(ast_expression $e, ?ast_parameter_declaration $capture, generator_target $yes, generator_target $no): generator_test
+	{
+		if ($e instanceof ast_not_expression) return $this->test_state($e->operand, $capture, $no, $yes);
+		if ($e::class === ast_binary_expression::class && $e->left->type_def() === $e->right->type_def() && ($e->left_conversion | $e->right_conversion) === value_conversion::identity) {
+			$predicate = match ($e->operator) {
+				binary_operator::equal, binary_operator::identical => 'eq',
+				binary_operator::not_equal, binary_operator::not_identical => 'ne',
+				binary_operator::less => 'slt', binary_operator::less_equal => 'sle',
+				binary_operator::greater => 'sgt', binary_operator::greater_equal => 'sge',
+				default => null,
+			};
+			if ($predicate !== null) return new generator_test($this->word_expression($e->left, $capture), $predicate, $this->word_expression($e->right, $capture), $yes, $no);
+		}
+		return new generator_test($this->word_expression($e, $capture), 'ne', 0, $yes, $no);
+	}
+
+	private function branch_states(ast_if_statement $s, ?ast_parameter_declaration $capture, ?ast_local_binding $element,
+		Lowered_Declarations $declarations, array &$state, int $live): void
+	{
+		$end = new generator_target($live);
+		foreach ($s->arms as $arm) {
+			$next = new generator_target($live);
+			if ($arm->condition !== null) {
+				$body = new generator_target($live);
+				$this->end_state($state, $this->test_state($arm->condition, $capture, $body, $next));
+				$body->state = count($this->states);
+			}
+			$inner = $this->steps($arm->body->statements, $capture, $element, $declarations, $state, $live);
+			$this->goto_state($state, $end, $inner);
+			$next->state = count($this->states);
+		}
+		$end->state = count($this->states);
+	}
+
+	private function loop_states(ast_loop_statement $s, ?ast_parameter_declaration $capture, ?ast_local_binding $element,
+		Lowered_Declarations $declarations, array &$state, int $live): void
+	{
+		$test = new generator_target($live);
+		$body = new generator_target($live);
+		$end = new generator_target($live);
+		$update = $s instanceof ast_for_statement ? new generator_target($live) : $test;
+		$this->loop_targets[spl_object_id($s)] = [$end, $update];
+		if ($s instanceof ast_for_statement) {
+			foreach ($s->initializers as $init) $state[] = $this->word_statement($init, $capture) ?? Scalar_Lowering::unsupported($init);
+		}
+		$this->goto_state($state, $s instanceof ast_do_while_statement ? $body : $test, $live);
+		$test->state = count($this->states);
+		$conditions = $s instanceof ast_for_statement ? $s->conditions : [$s->condition];
+		if (!$conditions) $this->goto_state($state, $body, $live);
+		elseif (count($conditions) === 1) $this->end_state($state, $this->test_state($conditions[0], $capture, $body, $end));
+		else Scalar_Lowering::unsupported($s);
+		$body->state = count($this->states);
+		$inner = $this->steps($s->body->statements, $capture, $element, $declarations, $state, $live);
+		$this->goto_state($state, $update, $inner);
+		if ($s instanceof ast_for_statement) {
+			$update->state = count($this->states);
+			foreach ($s->updates as $op) $state[] = $this->word_statement($op, $capture) ?? Scalar_Lowering::unsupported($op);
+			$this->goto_state($state, $test, $live);
+		}
+		$end->state = count($this->states);
+		unset($this->loop_targets[spl_object_id($s)]);
+	}
+}

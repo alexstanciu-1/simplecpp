@@ -92,16 +92,33 @@ trait Lowered_Control
 				}, fn() => $this->loop($s));
 				else Scalar_Lowering::unsupported($s);
 			});
+		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_field_expression
+			&& $s->target->key_write_root === null && $s->target->type_def() === type_int64::instance()) {
+			$place = $this->reference($s->target);
+			$this->function->store($place, $this->updated_word($s->operator, $this->function->load($place)));
 		} elseif ($s::class === ast_update_statement::class) {
-			$id = spl_object_id($s->local_def());
-			if ($s->local_def()->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($s);
-			$place = $this->aliases[$s->name] ?? $this->locals[$id];
-			$value = $place instanceof scalar_place ? $this->function->load($place) : $place;
-			$result = $this->function->define($s->operator === update_operator::increment ? scalar_opcode::add : scalar_opcode::subtract, [$value, 1]);
-			if ($place instanceof scalar_place) $this->function->store($place, $result);
-			else $this->locals[$id] = $result;
+			$this->update_local($s);
 		} else return false;
 		return true;
+	}
+
+	/** Publish the new local value once and select the snapshot required by prefix or postfix use. */
+	private function update_local(ast_update_statement $s): int|string
+	{
+		$id = spl_object_id($s->local_def());
+		$narrow = self::narrow_integer($s->local_def()->type_def()) || in_array($s->local_def()->type_def(), [type_uint8::instance(), type_float64::instance()], true);
+		if (!$narrow && $s->local_def()->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($s);
+		$place = $this->aliases[$s->name] ?? $this->locals[$id];
+		$value = $place instanceof scalar_place ? $this->function->load($place) : $place;
+		$result = $narrow ? $this->scalar_update($s, $value) : $this->updated_word($s->operator, $value);
+		if ($place instanceof scalar_place) $this->function->store($place, $result);
+		else $this->locals[$id] = $result;
+		return $s->postfix ? $value : $result;
+	}
+
+	private function updated_word(update_operator $operator, int|string $old): string
+	{
+		return $this->function->define($operator === update_operator::increment ? scalar_opcode::add : scalar_opcode::subtract, [$old, 1]);
 	}
 
 	/** Only an unselected condition continues to the next arm. */

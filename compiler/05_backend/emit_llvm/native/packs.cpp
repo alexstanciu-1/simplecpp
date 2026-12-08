@@ -10,6 +10,14 @@ extern "C" int64_t* scpp_scalar_element(int64_t* data, int64_t size, int64_t ind
 #include <scpp/vectors.hpp>
 
 // Opaque local storage in the LLVM emitter is four aligned i64 words.
+static_assert(sizeof(scpp::vector_string) <= 32 && alignof(scpp::vector_string) <= 8);
+extern "C" void scpp_vector_string_init(void* slot) noexcept { new (slot) scpp::vector_string(); }
+extern "C" void scpp_vector_string_drop(scpp::vector_string* v) noexcept { v->~vector_string(); }
+extern "C" void scpp_vector_string_copy(void* slot, const scpp::vector_string* src) { new (slot) scpp::vector_string(*src); }
+extern "C" void scpp_vector_string_append(scpp::vector_string* v, const scpp::string* value) { v->append(*value); }
+extern "C" void scpp_vector_string_set(scpp::vector_string* v, int64_t index, const scpp::string* value) { v->set(index, *value); }
+extern "C" int64_t scpp_vector_string_size(const scpp::vector_string* v) { return v->size(); }
+extern "C" void scpp_vector_string_read(const scpp::vector_string* v, int64_t index, void* out) { new (out) scpp::string(v->at(index)); }
 using vector_i64 = scpp::vector_int64;
 static_assert(sizeof(vector_i64) <= 32 && alignof(vector_i64) <= 8);
 extern "C" void scpp_vec_init(void* slot) noexcept { new (slot) vector_i64(); }
@@ -35,8 +43,9 @@ extern "C" int64_t scpp_fixed_index(int64_t index, int64_t limit) {
 using scpp_ir::sequence;
 using scpp_ir::sequence_layout;
 
-static_assert(sizeof(sequence) <= 32 && alignof(sequence) <= 8);
+static_assert(sizeof(sequence) == 24 && alignof(sequence) == 8);
 extern "C" void scpp_seq_init(void* out, const sequence_layout* layout) { new (out) sequence(*layout); }
+extern "C" void scpp_seq_replace(sequence* dst, sequence* src) noexcept { *dst = static_cast<sequence&&>(*src); }
 extern "C" void scpp_seq_copy(void* out, const sequence* src) { new (out) sequence(*src); }
 extern "C" void scpp_seq_drop(sequence* v) noexcept { v->~sequence(); }
 extern "C" int64_t scpp_seq_size(const sequence* v) noexcept { return v->size(); }
@@ -47,6 +56,10 @@ extern "C" void scpp_seq_append_record(sequence* v, const void* src, scpp_ir::se
 extern "C" void scpp_seq_set_record(sequence* v, int64_t i, const void* src, size_t width, scpp_ir::sequence_drop drop) {
     scpp_ir::set_record(*v, i, src, width, drop);
 }
+extern "C" const sequence_layout* scpp_seq_owner_layout() noexcept { return &scpp_ir::shared_elements; }
+extern "C" void scpp_seq_append_owner(sequence* v, const scpp_ir::sequence_owner* src) { v->append_copy(src); }
+extern "C" void scpp_seq_set_owner(sequence* v, int64_t i, const scpp_ir::sequence_owner* src) { scpp_ir::set_owner(*v, i, *src); }
+extern "C" scpp_ir::sequence_owner* scpp_seq_at_owner(sequence* v, int64_t i) { return &scpp_ir::owner_slot(*v, i); }
 extern "C" const sequence_layout* scpp_seq_nested_layout() { return &scpp::detail::vector_element_layout<sequence>; }
 extern "C" const sequence_layout* scpp_seq_vector_layout() { return &scpp::detail::vector_element_layout<vector_i64>; }
 extern "C" void scpp_seq_append_nested(sequence* v, const sequence* src) { scpp_ir::append_sequence(*v, *src); }
@@ -61,8 +74,27 @@ using scpp_ir::generator_vector;
 extern "C" generator_vector* scpp_cursor_copy_vector(const vector_i64* src) { return new generator_vector(*src); }
 extern "C" void scpp_cursor_drop_vector(generator_vector* frame) noexcept { delete frame; }
 extern "C" void scpp_cursor_start_vector(generator_vector* frame) { frame->start(); }
+extern "C" void scpp_cursor_clear_vector(generator_vector* frame) { frame->values.clear(); }
 extern "C" bool scpp_cursor_next_vector(generator_vector* frame) { return frame->advance(); }
 extern "C" int64_t scpp_cursor_current_vector(const generator_vector* frame) noexcept { return frame->current; }
 
 extern "C" void scpp_vector_assign(scpp::vector_int64* dst, const scpp::vector_int64* src) { *dst = *src; }
 extern "C" void* scpp_vec_slot(scpp::vector_int64* vector, int64_t key) { return &vector->iteration_reference(key); }
+
+extern "C" void scpp_vector_string_default_field(void* slot) noexcept {
+    static_assert(noexcept(scpp::vector_string{}));
+    new (slot) scpp::vector_string();
+}
+extern "C" void scpp_vector_string_destroy_field(scpp::vector_string* slot) noexcept { slot->~vector_string(); }
+extern "C" void scpp_vector_string_assign(scpp::vector_string* slot, const scpp::vector_string* value) { *slot = *value; }
+
+// LLVM's indirect vector return assigns into an initialized destination.
+extern "C" vector_i64* scpp_cursor_vector_result(void (*factory)(vector_i64*)) {
+    vector_i64 result;
+    factory(&result);
+    return new vector_i64(static_cast<vector_i64&&>(result));
+}
+extern "C" void scpp_cursor_release_vector_result(vector_i64** slot) noexcept {
+    delete *slot;
+    *slot = nullptr;
+}

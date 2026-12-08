@@ -13,6 +13,13 @@ struct strong_key {
     }
     strong_key(const strong_key& other) noexcept : strong_key(other.control) {}
     strong_key(strong_key&& other) noexcept : control(other.control) { other.control = nullptr; }
+    strong_key& operator=(strong_key&& other) noexcept {
+        auto* previous = control;
+        control = other.control;
+        other.control = nullptr;
+        if (previous) previous->release_strong();
+        return *this;
+    }
     ~strong_key() { if (control) control->release_strong(); }
 };
 struct owner_identity {
@@ -24,7 +31,7 @@ struct integer_identity {
     static bool equal_key(int64_t a, int64_t b) noexcept { return a == b; }
 };
 
-// These layouts contain integer fields. Moving an inline source record keeps
+// These layouts contain scalar fields, possibly inside embedded records. Moving an inline source record keeps
 // its fields readable by its destructor. Share the immutable move snapshot
 // until the transient source is destroyed; ordinary copies own separate bytes.
 struct record_bytes {
@@ -51,6 +58,7 @@ private:
     size_t& references() const noexcept { return *reinterpret_cast<size_t*>(data - sizeof(size_t)); }
 };
 
+inline void publish_hash_key(scpp::string& key, const scpp::string& selected) { key = selected; }
 inline void publish_hash_key(int64_t& key, const int64_t selected) noexcept { key = selected; }
 inline void publish_hash_key(scpp::application_control*& key, const strong_key& selected) noexcept {
     auto* previous = key;
@@ -73,8 +81,16 @@ public:
     application_hash() noexcept = default;
     application_hash(const application_hash& other) : table(other.table ? new table_type(*other.table) : nullptr) {}
     application_hash& operator=(const application_hash&) = delete;
+    application_hash(application_hash&& other) noexcept : table(other.table) { other.table = nullptr; }
+    application_hash& operator=(application_hash&& other) noexcept {
+        take(other);
+        return *this;
+    }
     ~application_hash() { delete table; }
-    void reserve(size_t count) {
+    void reserve(int64_t count) {
+        if (count < 0 || static_cast<uint64_t>(count) > UINT32_MAX / 2)
+            scpp::detail::collection_length("hash_reserve_size_limit");
+        if (count == 0) return;
         if (!table) table = new table_type();
         table->reserve_entries(count);
     }
@@ -95,6 +111,11 @@ public:
     const V& at(const K& key) const {
         if (table) if (const V* found = table->find(key)) return *found;
         scpp::detail::collection_bounds("hash_missing_key");
+    }
+    const unsigned char* mt_live() const noexcept { return table ? table->live : nullptr; }
+    const void* mt_field(int64_t position, bool key) const noexcept requires (__is_same(V, record_bytes)) {
+        const auto& entry = table->at_slot(position);
+        return key ? static_cast<const void*>(&entry.key) : entry.value.data;
     }
     int64_t iteration_limit() const { return table ? table->physical_size() : 0; }
     template<class KeyOut, class ValueOut>
@@ -132,9 +153,15 @@ template<class Table, class Key>
 void require_absent(const Table& table, const Key& key) {
     if (table.has(key)) scpp::detail::collection_invalid("duplicate_initializer_key");
 }
+struct string_identity {
+    static uint64_t hash_key(const scpp::string& key) noexcept { return scpp::detail::hash_string_bytes(key.data(), key.size()); }
+    static bool equal_key(const scpp::string& a, const scpp::string& b) noexcept { return scpp::detail::hash_string_equal(a, b); }
+};
+using callable_hash = application_hash<scpp::string, strong_key, string_identity>;
 using owner_hash = application_hash<strong_key, int64_t, owner_identity>;
 using vector_hash = application_hash<int64_t, scpp::vector_int64, integer_identity>;
 using nested_hash = application_hash<int64_t, scpp::hash_int64_int64, integer_identity>;
+using string_record_hash = application_hash<scpp::string, record_bytes, string_identity>;
 using record_hash = application_hash<int64_t, record_bytes, integer_identity>;
 }
 #endif

@@ -93,7 +93,8 @@ final class Selector_Writer
 		$readers = Selector_Decoder::emit($entries,$models,$roots);
 		$id = hash('sha256', $definitions . $readers . $options . $catalog);
 		$catalog_namespace = $namespace === '' ? 'selectors' : $namespace . '::selectors';
-		$support = Model_Reflection::support() . file_get_contents(__DIR__ . '/selector_rows.hpp');
+		$support = Model_Reflection::support() . file_get_contents(__DIR__ . '/../native/selector_batch.hpp')
+			. file_get_contents(__DIR__ . '/../native/selector_json.hpp') . file_get_contents(__DIR__ . '/selector_rows.hpp');
 		$nominal = $root->record_result()->cpp_type();
 		$forward = $namespace === '' ? "struct $nominal;" : "namespace $namespace { struct $nominal; }";
 		$full_result = $prefix . $nominal;
@@ -117,6 +118,7 @@ enum class selection { $options };
 inline void visit(const $cpp& value, selection s, visitor& out) {
     internal::$writer(value,internal::lookup(static_cast<int>(s)),out,{});
 }
+#if __has_include(<scpp/json/encode_fields.hpp>)
 inline auto encode_selected(const $cpp& value, selection s) {
     struct input { const $cpp& value; const internal::plan& plan; } in{value,internal::lookup(static_cast<int>(s))};
     return ::scpp::json::encode_fields(&in, [](const void* ptr, ::scpp::Encoder& json) {
@@ -125,6 +127,7 @@ inline auto encode_selected(const $cpp& value, selection s) {
         internal::$writer(x.value,x.plan,consumer,{});
     });
 }
+#endif
 // Nominal overloads forward to the model's published full typed codec.
 template<class Record = $cpp> requires std::is_same_v<Record,$cpp>
 inline auto encode(const Record& value) -> decltype(Record::scpp_escape_json_encode(value)) {
@@ -134,22 +137,17 @@ template<class Result = $full_result> requires std::is_same_v<Result,$full_resul
 inline auto decode(const ::scpp::string& text) -> decltype(Result::from_text(text)) {
     return Result::from_text(text);
 }
+#if __has_include(<scpp/json/encode_fields.hpp>)
 template<selection S> inline auto encode(const $cpp& value) { return encode_selected(value,S); }
 template<selection S> inline auto encode_selected(const $cpp& value) { return encode_selected(value,S); }
+#endif
 #if __has_include(<scpp/json/decode_record.hpp>)
 namespace internal {
 $readers
 }
 template<selection S> inline auto decode_selected(const ::scpp::string& text) {
     using decoder = internal::projection<S>;
-    using value_type = typename decoder::type;
-    using result_type = std::expected<value_type,::scpp::exception>;
-    value_type result;
-    auto error = ::scpp::json::read_projected_record(text,&result,[](void* slot,::scpp::json::projection_decoder& d) {
-        *static_cast<value_type*>(slot) = decoder::read(d);
-    });
-    if (error.has_error()) return result_type(std::unexpected(std::move(error)));
-    return result_type(std::move(result));
+    return detail::decode_projection<typename decoder::type, decoder::read>(text);
 }
 #endif
 #if __has_include(<scpp/json/decode_record.hpp>)
@@ -157,9 +155,7 @@ template<selection S> inline auto decode(const ::scpp::string& text) { return de
 #endif
 inline void bind_rows(const $cpp& value, selection s, ::scpp::int64 root_id, row_batch& batch, identity_reader identity = {}) {
     const auto& plan = internal::lookup(static_cast<int>(s));
-    auto rows=batch.rows.size(), cells=batch.cells.size(), sequences=batch.sequences.size();
-    try { detail::RowConsumer consumer(batch,root_id,identity); internal::$writer(value,plan,consumer,{}); }
-    catch (...) { batch.rows.resize(rows); batch.cells.resize(cells); batch.sequences.resize(sequences); throw; }
+    detail::append_rows(batch,root_id,identity,[&](visitor& out) { internal::$writer(value,plan,out,{}); });
 }
 }
 namespace $catalog_namespace { namespace catalog_$catalog = ::App::selected::s_$id; }

@@ -15,6 +15,8 @@ extern "C" int64_t scpp_carrier_checked(int64_t present, int64_t value) {
     extern "C" int64_t scpp_##T##_box_size(const scpp::T* src) { return src->container_size(); } \
     extern "C" int64_t scpp_##T##_box_has_index(const scpp::T* src, int64_t key) { return src->source_has(key); } \
     extern "C" void scpp_##T##_box_floating(void* dst, int64_t bits) { new (dst) scpp::T(scpp::T::from_floating(__builtin_bit_cast(double, bits))); } \
+    extern "C" void scpp_##T##_box_lookup(const scpp::T* src, const scpp::string* key, void* dst) { new (dst) scpp::T(src->source_read(scpp::boxed_key(*key))); } \
+    extern "C" void scpp_##T##_box_lookup_index(const scpp::T* src, int64_t key, void* dst) { new (dst) scpp::T(src->source_read(scpp::boxed_key(key))); } \
     extern "C" void scpp_##T##_box_to_string(const scpp::T* src, void* dst) { new (dst) scpp::string(scpp::boxed_##T##_explicit_cast_string(*src)); } \
     extern "C" void scpp_##T##_box_assign(scpp::T* dst, const scpp::T* src) { *dst = *src; } \
     extern "C" void scpp_##T##_box_null(void* dst) { new (dst) scpp::T(); } \
@@ -36,3 +38,19 @@ extern "C" int64_t scpp_carrier_checked(int64_t present, int64_t value) {
 
 SCPP_BOX_BINDINGS(mixed)
 SCPP_BOX_BINDINGS(dynamic)
+
+#include "../../native/generator_box.hpp"
+#define SCPP_BOX_CURSOR(T) \
+    extern "C" void* scpp_cursor_copy_##T(const scpp::T* src) { return new scpp_ir::generator_##T(*src); } \
+    extern "C" void scpp_cursor_drop_##T(scpp_ir::generator_##T* src) noexcept { delete src; } \
+    extern "C" void scpp_cursor_start_##T(scpp_ir::generator_##T* src) { src->start(); } \
+    extern "C" void scpp_cursor_replace_##T(scpp_ir::generator_##T* src, void (*factory)(scpp::T*)) { scpp::T value; factory(&value); src->values = static_cast<scpp::T&&>(value); } \
+    extern "C" void* scpp_cursor_##T##_result(void (*factory)(scpp::T*)) { scpp::T value; factory(&value); return new scpp_ir::generator_##T(value); } \
+    extern "C" void scpp_cursor_release_##T##_result(scpp_ir::generator_##T** slot) noexcept { delete *slot; *slot = nullptr; } \
+    extern "C" bool scpp_cursor_next_##T(scpp_ir::generator_##T* src, bool keyed) { return src->advance(keyed); } \
+    extern "C" int64_t scpp_cursor_cast_##T(scpp_ir::generator_##T* src) { return scpp::boxed_##T##_explicit_cast_int64(src->current); } \
+    extern "C" int64_t scpp_cursor_assign_##T(scpp_ir::generator_##T* src) { return scpp::boxed_##T##_assignment_int64(src->current); } \
+    extern "C" void scpp_cursor_key_##T(scpp_ir::generator_##T* src, scpp::string* out) { *out = scpp::boxed_mixed_explicit_cast_string(src->key); }
+SCPP_BOX_CURSOR(mixed)
+SCPP_BOX_CURSOR(dynamic)
+#undef SCPP_BOX_CURSOR
