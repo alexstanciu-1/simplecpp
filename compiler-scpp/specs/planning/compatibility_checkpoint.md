@@ -218,13 +218,13 @@ The resident probe restores the original generated artifacts after invalid edits
 | Optional payload | Local | Instance field | By-value parameter |
 | --- | --- | --- | --- |
 | `hash<string,string>` | Pass | Pass | Pass |
-| `vector<string>` | Pass | Field admission disabled | Pass |
-| `hash<int,string>`, `hash<bool,string>`, `hash<uint16,string>` | Missing carrier | Missing carrier | Missing carrier |
+| `vector<string>` | Pass | Pass | Pass |
+| `hash<int,string>` | Pass | Pass | Pass |
+| `hash<bool,string>`, `hash<uint16,string>` | Missing carrier | Missing carrier | Missing carrier |
 | `vector<ast_node>`, `vector<ast_field_assignment>`, `hash<ast_function_declaration,string>` | Missing carrier | Missing carrier | Missing carrier |
 
-A temporary publication enabled the existing `instance_field` flag on the
-nullable string vector and the existing `nullable` flag on the string-keyed
-integer hash. With bindings generated from those two changes, both payloads
-passed native tests across all three positions. The checked-in publication
-remains the baseline above. The other five payloads still need carrier support.
+The production publication now admits the optional string-vector instance field
+and publishes the nullable string-keyed integer hash. The mirror uses these
+for published parameter names and the incoming initialization join state.
+The other five payloads still need carrier support.
 Omitted writable outputs require a separate call contract.

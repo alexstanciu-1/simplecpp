@@ -2105,7 +2105,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::__construct($start)	both	300	int		uint32	330	uint32		type resolved independently	verified	uint32	type resolved independently
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::bind_target($target)	mirror only					343	?prepared_call_target		prepared	verified		Mirror-only site; prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::conversion($index)	both	474	int		uint32	529	uint32		prepared	verified	uint32	prepared
-03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::runtime_operands($binding)	both	400	?runtime_function			451	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
+03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::runtime_operands($binding)	both	400	?runtime_function			451	?runtime_function		prepared	verified	?runtime_function	prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_blocking_wait($producer)	both	341	ast_call_expression			377	ast_call_expression		prepared	verified	ast_call_expression	prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_callable_call($conversions)	both	420	array		list<uint16>	470	vector<int>		prepared	verified	vector<int>	prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_callable_call($parameter)	both	420	?ast_local_binding			470	?ast_local_binding		prepared	verified	?ast_local_binding	prepared
@@ -2123,8 +2123,8 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_mt($operation)	both	327	string			367	string		prepared	verified	string	prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_mt($segment_borrow)	both	327	?string			367	?string		prepared	verified	?string	prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_mt($type)	both	327	type_definition			367	type_definition		prepared	verified	type_definition	prepared
-03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_runtime($conversions)	both	412	array		list<uint16>	459	vector<int>		type resolved independently	verified	vector<int>	type resolved independently
-03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_runtime($function)	both	412	runtime_function			459	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
+03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_runtime($conversions)	both	412	array		list<uint16>	459	vector<int>		prepared	verified	vector<int>	prepared
+03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::settle_runtime($function)	both	412	runtime_function			459	runtime_function		prepared	verified	runtime_function	prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_statement::__construct($end)	both	20	int		uint32	21	uint32		prepared	verified	uint32	prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_statement::__construct($start)	both	20	int		uint32	21	uint32		prepared	verified	uint32	prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_call_statement::__construct($value)	both	20	ast_call_expression			21	ast_call_expression		prepared	verified	ast_call_expression	prepared
@@ -2261,15 +2261,15 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::implementation	both	455	callable_signature			502	callable_signature		prepared	verified	callable_signature	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::reference_origin	both	438	?ast_local_binding			496	?ast_local_binding		prepared	verified	?ast_local_binding	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::reset_preparation	both	483	void			535	void		prepared	verified	void	prepared
-03_parse/structures/functions	return	scpp\compiler\ast_call_expression::runtime_binding	both	380	?runtime_function			424	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
-03_parse/structures/functions	return	scpp\compiler\ast_call_expression::runtime_operands	both	400	array		list<ast_expression>	451	vector<ast_expression>		type resolved independently	verified	vector<ast_expression>	type resolved independently
+03_parse/structures/functions	return	scpp\compiler\ast_call_expression::runtime_binding	both	380	?runtime_function			424	?runtime_function		prepared	verified	?runtime_function	prepared
+03_parse/structures/functions	return	scpp\compiler\ast_call_expression::runtime_operands	both	400	array		list<ast_expression>	451	vector<ast_expression>		prepared	verified	vector<ast_expression>	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::settle_blocking_wait	both	341	void			377	void		prepared	verified	void	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::settle_callable_call	both	420	void			470	void		prepared	verified	void	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::settle_cardinality	both	334	void			372	void		prepared	verified	void	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::settle_construction	both	373	void			416	void		type resolved independently	verified	void	type resolved independently
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::settle_function	both	386	void			432	void		prepared	verified	void	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::settle_mt	both	327	void			367	void		prepared	verified	void	prepared
-03_parse/structures/functions	return	scpp\compiler\ast_call_expression::settle_runtime	both	412	void			459	void		type resolved independently	verified	void	type resolved independently
+03_parse/structures/functions	return	scpp\compiler\ast_call_expression::settle_runtime	both	412	void			459	void		prepared	verified	void	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::symbol_key	both	322	string			361	string		prepared	verified	string	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::target_name	both	357	string			398	string		prepared	verified	string	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_statement::__construct	both	20				21			prepared	verified	implicit void	Lifecycle signature on both source ASTs
@@ -3354,13 +3354,13 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::entry($file)	both	101	ast_file_node			110	ast_file_node		type resolved independently	verified	ast_file_node	type resolved independently
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::entry($symbols)	both	101	scope			110	scope		type resolved independently	verified	scope	type resolved independently
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::entry($target)	both	101	entry_target			110	entry_target		type resolved independently	verified	entry_target	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::enum_projection($operation)	both	2344	dependency_use			515	dependency_use		type resolved independently	verified	dependency_use	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::enum_projection($type)	both	2344	enum_type_definition			515	enum_type_definition		type resolved independently	verified	enum_type_definition	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($dependencies)	both	1579	?Dependency_Watches			873	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($symbols)	both	1579	scope			873	scope		type resolved independently	verified	scope	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($syntax)	both	1578	ast_collection_expression|ast_keyed_collection_expression			873	ast_collection_literal		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($type)	both	1579	type_definition			873	type_definition		type resolved independently	verified	type_definition	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($watcher)	both	1579	dependency_watcher			873	dependency_watcher		type resolved independently	verified	dependency_watcher	type resolved independently
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::enum_projection($operation)	both	2344	dependency_use			515	dependency_use		prepared	verified	dependency_use	prepared
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::enum_projection($type)	both	2344	enum_type_definition			515	enum_type_definition		prepared	verified	enum_type_definition	prepared
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($dependencies)	both	1579	?Dependency_Watches			872	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($symbols)	both	1579	scope			872	scope		type resolved independently	verified	scope	type resolved independently
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($syntax)	both	1578	ast_collection_expression|ast_keyed_collection_expression			872	ast_collection_literal		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($type)	both	1579	type_definition			872	type_definition		type resolved independently	verified	type_definition	type resolved independently
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($watcher)	both	1579	dependency_watcher			872	dependency_watcher		type resolved independently	verified	dependency_watcher	type resolved independently
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::find_local($name)	both	748	string			217	string		prepared	verified	string	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::for_loop($function)	both	1030	statement_return_target			286	statement_return_target		prepared	verified	statement_return_target	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::for_loop($source)	both	1029	source_file			285	source_file		prepared	verified	source_file	prepared
@@ -3383,8 +3383,8 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::invalid_case_label($label)	both	715	ast_expression			196	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::invalidate_references($call)	both	2554	ast_expression			561	ast_expression		prepared	verified	ast_expression	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::invalidate_references($writes)	both	2554	array		list<uint32>	561	vector<uint32>		prepared	verified	vector<uint32>	prepared
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::join_initialization($incoming)	both	4108	array		array<string,int>	867	hash<int,string>		type resolved independently	verified	hash<int,string>	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::join_initialization($joined)	both	4108	?array		array<string,int>	867	?array			needs a decision	?hash<int,string>	Boundary, identity or shape needs site-specific qualification
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::join_initialization($incoming)	both	4108	array		array<string,int>	866	hash<int,string>		prepared	verified	hash<int,string>	prepared
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::join_initialization($joined)	both	4108	?array		array<string,int>	866	?hash<int,string>		prepared	verified	?hash<int,string>	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::joined_batch($call)	both	3148	ast_call_expression			707	ast_call_expression		prepared	verified	ast_call_expression	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::joined_batch($initializing)	both	3148	?string			707	?string		prepared	verified	?string	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::keyed_collection($prepare)	PHP only	1670	callable							needs a decision	callable	Mirror declaration absent at this path; reconcile symbol first
@@ -3437,9 +3437,9 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_assignment($write)	both	1485	?ast_assignment_statement			423	?ast_assignment_statement		prepared	verified	?ast_assignment_statement	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_decoder($call)	both	2757	ast_call_expression			581	ast_call_expression		type resolved independently	verified	ast_call_expression	type resolved independently
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_decoder($contract)	both	2757	json_decoder_contract			581	json_decoder_contract		type resolved independently	verified	json_decoder_contract	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_encoder($encoders)	both	2861	json_encoder_overloads			622	json_encoder_overloads		type resolved independently	verified	json_encoder_overloads	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_encoder($input)	both	2861	type_definition			622	type_definition		type resolved independently	verified	type_definition	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_encoder($site)	both	2861	ast_expression			622	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_encoder($encoders)	both	2861	json_encoder_overloads			622	json_encoder_overloads		prepared	verified	json_encoder_overloads	prepared
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_encoder($input)	both	2861	type_definition			622	type_definition		prepared	verified	type_definition	prepared
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_encoder($site)	both	2861	ast_expression			622	ast_expression		prepared	verified	ast_expression	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_literal($initializing)	both	1682	?string			454	?string		prepared	verified	?string	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_literal($literal)	both	1682	ast_collection_literal			454	ast_collection_literal		prepared	verified	ast_collection_literal	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::record_literal($record)	both	1682	record_type_definition			454	record_type_definition		prepared	verified	record_type_definition	prepared
@@ -3584,8 +3584,8 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::decode_binding	both	2772	runtime_function			587	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::destructure_read	both	1303	void			356	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::entry	both	101	void			110	void		type resolved independently	verified	void	type resolved independently
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::enum_projection	both	2344	runtime_function			515	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::field_collection	both	1579	void			873	void		type resolved independently	verified	void	type resolved independently
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::enum_projection	both	2344	runtime_function			515	runtime_function		prepared	verified	runtime_function	prepared
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::field_collection	both	1579	void			872	void		type resolved independently	verified	void	type resolved independently
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::find_local	both	748	?ast_local_binding			217	?ast_local_binding		prepared	verified	?ast_local_binding	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::for_loop	both	1030	int		uint8	286	uint8		prepared	verified	uint8	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::foreach_loop	both	929	int		uint8	278	uint8		prepared	verified	uint8	prepared
@@ -3596,7 +3596,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::has_receiver	both	2896	bool			639	bool		prepared	verified	bool	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::invalid_case_label	both	715	diagnostic			196	diagnostic		type resolved independently	verified	diagnostic	type resolved independently
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::invalidate_references	both	2554	void			561	void		prepared	verified	void	prepared
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::join_initialization	both	4108	array		array<string,int>	867	hash<int,string>		type resolved independently	verified	hash<int,string>	type resolved independently
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::join_initialization	both	4108	array		array<string,int>	866	hash<int,string>		prepared	verified	hash<int,string>	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::joined_batch	both	3148	void			707	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::keyed_collection	PHP only	1670	void							known mapping to apply	void	Mirror declaration absent at this path; reconcile symbol first
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::lambda	both	3013	void			686	void		prepared	verified	void	prepared
@@ -3620,7 +3620,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::receiver_owner	both	2985	ast_method_owner			673	ast_method_owner		prepared	verified	ast_method_owner	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::record_assignment	both	1485	void			423	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::record_decoder	both	2757	runtime_function			581	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::record_encoder	both	2861	?runtime_function			622	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::record_encoder	both	2861	?runtime_function			622	?runtime_function		prepared	verified	?runtime_function	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::record_literal	both	1682	void			454	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::reference_return	both	2995	void			680	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::regex_callable	both	2512	regex_callback_function			546	regex_callback_function		type resolved independently	verified	regex_callback_function	type resolved independently
@@ -4185,11 +4185,11 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($headers)	both	2644	array	&	array<string,bool>	750	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($root)	both	2643	ast_storage_root			749	ast_storage_root		prepared	verified	ast_storage_root	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($steps)	both	2644	array	&	list<string>	750	vector<string>	&	prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($call)	both	4514	ast_call_expression			1123	ast_call_expression		type resolved independently	verified	ast_call_expression	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($declarations)	both	4515	cpp_declaration_requirements		cpp_declaration_requirements	1124	cpp_declaration_requirements		type resolved independently	verified	cpp_declaration_requirements	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($function)	both	4514	collection_transform_function			1123	collection_transform_function		type resolved independently	verified	collection_transform_function	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($globals)	both	4515	array	&	array<string,ast_global_declaration>	1124	hash<ast_global_declaration,string>	&	type resolved independently	verified	hash<ast_global_declaration,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($headers)	both	4515	array	&	array<string,bool>	1124	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($call)	both	4514	ast_call_expression			1123	ast_call_expression		prepared	verified	ast_call_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($declarations)	both	4515	cpp_declaration_requirements		cpp_declaration_requirements	1124	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($function)	both	4514	collection_transform_function			1123	collection_transform_function		prepared	verified	collection_transform_function	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($globals)	both	4515	array	&	array<string,ast_global_declaration>	1124	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($headers)	both	4515	array	&	array<string,bool>	1124	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($declarations)	both	2507	cpp_declaration_requirements		cpp_declaration_requirements	702	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($global_references)	both	2506	array	&	array<string,ast_global_declaration>	701	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($headers)	both	2507	array	&	array<string,bool>	702	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
@@ -4242,7 +4242,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_declaration($node)	both	348	ast_enum_declaration			265	ast_enum_declaration		prepared	verified	ast_enum_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_helper($type)	both	635	enum_type_definition			330	enum_type_definition		prepared	verified	enum_type_definition	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_helper($use)	both	635	dependency_use			330	dependency_use		prepared	verified	dependency_use	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_helper_signature($binding)	both	629	runtime_function			323	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_helper_signature($binding)	both	629	runtime_function			323	runtime_function		prepared	verified	runtime_function	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exact_interface_slot($method)	both	5118	ast_function_declaration			1372	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exact_interface_slot($record)	both	5118	ast_record_declaration			1372	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_origin($site)	both	5013	ast_node			1298	ast_node		prepared	verified	ast_node	prepared
@@ -4590,7 +4590,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collect_signature_types	both	4768	void			1183	void		prepared	verified	void	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collection_reader_signature	both	587	string			288	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collection_root_place	both	2644	string			750	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collection_transform	both	4515	string			1124	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collection_transform	both	4515	string			1124	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::compound	both	2507	string			702	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::compound_left	both	2576	string			710	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::compound_result	both	2590	string			719	string		prepared	verified	string	prepared
@@ -4609,7 +4609,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::entry_body	both	884	string			419	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::enum_declaration	both	348	string			265	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::enum_helper	both	635	string			330	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::enum_helper_signature	both	629	string			323	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::enum_helper_signature	both	629	string			323	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::exact_interface_slot	both	5118	?ast_function_declaration			1372	?ast_function_declaration		prepared	verified	?ast_function_declaration	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::exception_origin	both	5013	string			1298	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::exception_region	both	2277	array		list<string>	640	vector<string>		prepared	verified	vector<string>	prepared
@@ -6278,7 +6278,7 @@ types/definition	parameter	scpp\compiler\presence_test_type::lower_cpp_presence(
 types/definition	parameter	scpp\compiler\runtime_field_type::runtime_field($name)	both	369	string			365	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\runtime_kind_type::lower_cpp_kind_test($kind)	both	146	value_kind			136	value_kind		prepared	verified	value_kind	prepared
 types/definition	parameter	scpp\compiler\runtime_kind_type::lower_cpp_kind_test($operand)	both	146	string			136	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\scoped_byte_read_type::is_byte_length($function)	both	431	runtime_function			426	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
+types/definition	parameter	scpp\compiler\scoped_byte_read_type::is_byte_length($function)	both	431	runtime_function			426	runtime_function		prepared	verified	runtime_function	prepared
 types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_empty_local($name)	both	443	string			438	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($adapters)	both	447	?Cpp_Adapters			442	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
 types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($conversion)	both	447	int		uint16	442	uint16		prepared	verified	uint16	prepared
@@ -6363,7 +6363,7 @@ types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversio
 types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($syntax)	both	1199	?ast_expression			1101	?ast_expression		prepared	verified	?ast_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($value)	both	1199	string			1101	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\type_definition::matches($other)	both	650	type_definition			637	type_definition		prepared	verified	type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::native_string_formatter($fallback)	both	732	bool			730	bool		type resolved independently	verified	bool	type resolved independently
+types/definition	parameter	scpp\compiler\type_definition::native_string_formatter($fallback)	both	732	bool			730	bool		prepared	verified	bool	prepared
 types/definition	parameter	scpp\compiler\type_definition::prepare_binary($value)	both	825	ast_binary_expression			838	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::prepare_compound($right)	both	847	type_definition			858	type_definition		prepared	verified	type_definition	prepared
 types/definition	parameter	scpp\compiler\type_definition::prepare_compound($value)	both	847	ast_assignment_statement			858	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
@@ -6433,7 +6433,7 @@ types/definition	return	scpp\compiler\counted_collection_type::lower_cpp_cardina
 types/definition	return	scpp\compiler\destination_append_type::destination_append_definition	both	65	string			64	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\entry_result_builder::lower_cpp_empty	both	191	string			181	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\entry_result_builder::lower_cpp_insert_entry	both	192	string			182	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\filled_collection_type::filled_function	both	475	runtime_function			470	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
+types/definition	return	scpp\compiler\filled_collection_type::filled_function	both	475	runtime_function			470	runtime_function		prepared	verified	runtime_function	prepared
 types/definition	return	scpp\compiler\hash_key_specializations::hash_key_supported	both	107	bool			105	bool		type resolved independently	verified	bool	type resolved independently
 types/definition	return	scpp\compiler\hash_key_specializations::keyed_collection_type	both	113	?type_definition			112	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/definition	return	scpp\compiler\index_read_type::lower_cpp_index	both	382	string			378	string		prepared	verified	string	prepared
@@ -6461,8 +6461,8 @@ types/definition	return	scpp\compiler\iterable_type::lower_cpp_iteration_next	bo
 types/definition	return	scpp\compiler\iterable_type::lower_cpp_iteration_storage	both	268	string			263	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\key_iterable_type::lower_cpp_iteration_current_value	both	291	string			286	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\key_iterable_type::lower_cpp_iteration_next_key	both	290	string			285	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\key_lookup_type::lookup_function	both	347	runtime_function			343	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
-types/definition	return	scpp\compiler\key_presence_type::presence_function	both	335	runtime_function			331	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
+types/definition	return	scpp\compiler\key_lookup_type::lookup_function	both	347	runtime_function			343	runtime_function		prepared	verified	runtime_function	prepared
+types/definition	return	scpp\compiler\key_presence_type::presence_function	both	335	runtime_function			331	runtime_function		prepared	verified	runtime_function	prepared
 types/definition	return	scpp\compiler\keyed_entry_insert::lower_cpp_insert_entry	both	209	string			201	string		type resolved independently	verified	string	type resolved independently
 types/definition	return	scpp\compiler\keyed_initializer_type::keyed_initialization	both	42	initialization_transport			40	initialization_transport		prepared	verified	initialization_transport	prepared
 types/definition	return	scpp\compiler\keyed_initializer_type::lower_cpp_key	both	44	string			42	string		prepared	verified	string	prepared
@@ -6488,12 +6488,12 @@ types/definition	return	scpp\compiler\runtime_field_type::runtime_field	both	369
 types/definition	return	scpp\compiler\runtime_kind_type::lower_cpp_kind_test	both	146	string			136	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\same_type_subset::subset_result_type	both	256	type_definition			251	type_definition		type resolved independently	verified	type_definition	type resolved independently
 types/definition	return	scpp\compiler\scoped_byte_read_type::byte_view_header	both	430	string			425	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\scoped_byte_read_type::is_byte_length	both	431	bool			426	bool		type resolved independently	verified	bool	type resolved independently
+types/definition	return	scpp\compiler\scoped_byte_read_type::is_byte_length	both	431	bool			426	bool		prepared	verified	bool	prepared
 types/definition	return	scpp\compiler\sequence_initializer_type::list_initialization	both	445	?initialization_transport			440	?initialization_transport		prepared	verified	?initialization_transport	prepared
 types/definition	return	scpp\compiler\sequence_initializer_type::lower_cpp_empty_local	both	443	string			438	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append	both	447	string			442	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\sequence_initializer_type::write_type	both	446	type_definition			441	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\shared_value_lookup_type::shared_lookup_function	both	353	?runtime_function			349	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
+types/definition	return	scpp\compiler\shared_value_lookup_type::shared_lookup_function	both	353	?runtime_function			349	?runtime_function		prepared	verified	?runtime_function	prepared
 types/definition	return	scpp\compiler\subset_source::subset_result_type	both	159	?type_definition			149	?type_definition		prepared	verified	?type_definition	prepared
 types/definition	return	scpp\compiler\type_definition::__clone	both	749	void			750	void		prepared	verified	void	prepared
 types/definition	return	scpp\compiler\type_definition::__construct	both	631				615			prepared	verified	implicit void	Lifecycle signature on both source ASTs
@@ -6546,7 +6546,7 @@ types/definition	return	scpp\compiler\type_definition::lower_prepared_compound	b
 types/definition	return	scpp\compiler\type_definition::lower_scalar_conversion	both	1199	string			1101	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\type_definition::matches	both	650	bool			637	bool		prepared	verified	bool	prepared
 types/definition	return	scpp\compiler\type_definition::mutates_referenced_value	both	909	bool			920	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::native_string_formatter	both	732	?runtime_function			730	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
+types/definition	return	scpp\compiler\type_definition::native_string_formatter	both	732	?runtime_function			730	?runtime_function		prepared	verified	?runtime_function	prepared
 types/definition	return	scpp\compiler\type_definition::output_headers	both	802	array		list<string>	812	vector<string>		prepared	verified	vector<string>	prepared
 types/definition	return	scpp\compiler\type_definition::prepare_binary	both	825	void			838	void		prepared	verified	void	prepared
 types/definition	return	scpp\compiler\type_definition::prepare_compound	both	847	void			858	void		prepared	verified	void	prepared
@@ -6593,7 +6593,7 @@ types/enum	parameter	scpp\compiler\enum_type_definition::binary_result($right)	b
 types/enum	parameter	scpp\compiler\enum_type_definition::cpp_binary_reorderable($operator)	both	130	binary_operator			122	binary_operator		prepared	verified	binary_operator	prepared
 types/enum	parameter	scpp\compiler\enum_type_definition::cpp_binary_reorderable($same_spelling)	both	130	bool			122	bool		prepared	verified	bool	prepared
 types/enum	parameter	scpp\compiler\enum_type_definition::cpp_case($case)	both	97	ast_enum_case			91	ast_enum_case		prepared	verified	ast_enum_case	prepared
-types/enum	parameter	scpp\compiler\enum_type_definition::helper_function($use)	both	169	dependency_use			168	dependency_use		type resolved independently	verified	dependency_use	type resolved independently
+types/enum	parameter	scpp\compiler\enum_type_definition::helper_function($use)	both	169	dependency_use			168	dependency_use		prepared	verified	dependency_use	prepared
 types/enum	parameter	scpp\compiler\enum_type_definition::helper_usage($operation)	both	163	dependency_use			161	dependency_use		prepared	verified	dependency_use	prepared
 types/enum	parameter	scpp\compiler\enum_type_definition::lower_cpp_binary($left)	both	120	string			116	string		prepared	verified	string	prepared
 types/enum	parameter	scpp\compiler\enum_type_definition::lower_cpp_binary($operator)	both	120	binary_operator			116	binary_operator		prepared	verified	binary_operator	prepared
@@ -6612,8 +6612,8 @@ types/enum	return	scpp\compiler\enum_type_definition::cpp_headers	both	146	array
 types/enum	return	scpp\compiler\enum_type_definition::cpp_namespace	both	135	string			128	string		prepared	verified	string	prepared
 types/enum	return	scpp\compiler\enum_type_definition::cpp_trivial_value	both	107	bool			103	bool		prepared	verified	bool	prepared
 types/enum	return	scpp\compiler\enum_type_definition::cpp_type	both	140	string			134	string		prepared	verified	string	prepared
-types/enum	return	scpp\compiler\enum_type_definition::from_value_function	both	157	runtime_function			154	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
-types/enum	return	scpp\compiler\enum_type_definition::helper_function	both	169	runtime_function			168	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
+types/enum	return	scpp\compiler\enum_type_definition::from_value_function	both	157	runtime_function			154	runtime_function		prepared	verified	runtime_function	prepared
+types/enum	return	scpp\compiler\enum_type_definition::helper_function	both	169	runtime_function			168	runtime_function		prepared	verified	runtime_function	prepared
 types/enum	return	scpp\compiler\enum_type_definition::helper_usage	both	163	int		uint8	161	uint8		prepared	verified	uint8	prepared
 types/enum	return	scpp\compiler\enum_type_definition::invalidate_storage	both	76	void			67	void		prepared	verified	void	prepared
 types/enum	return	scpp\compiler\enum_type_definition::lower_cpp_binary	both	120	string			116	string		prepared	verified	string	prepared
@@ -6623,7 +6623,7 @@ types/enum	return	scpp\compiler\enum_type_definition::storage	both	47	type_defin
 types/enum	return	scpp\compiler\enum_type_definition::supports_async_parameter	both	102	bool			97	bool		prepared	verified	bool	prepared
 types/enum	return	scpp\compiler\enum_type_definition::supports_inferred_local	both	86	bool			78	bool		prepared	verified	bool	prepared
 types/enum	return	scpp\compiler\enum_type_definition::supports_instance_field	both	91	bool			84	bool		prepared	verified	bool	prepared
-types/enum	return	scpp\compiler\enum_type_definition::value_function	both	152	runtime_function			148	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
+types/enum	return	scpp\compiler\enum_type_definition::value_function	both	152	runtime_function			148	runtime_function		prepared	verified	runtime_function	prepared
 types/exception	field	scpp\compiler\type_exception::$factory	both	10	runtime_function			15	runtime_function		prepared	verified	runtime_function	prepared
 types/exception	field	scpp\compiler\type_exception::$handle	both	14	string			19	string		prepared	verified	string	prepared
 types/exception	field	scpp\compiler\type_exception::$header	both	13	string			18	string		prepared	verified	string	prepared
@@ -6645,7 +6645,7 @@ types/exception	parameter	scpp\compiler\type_exception::lower_cpp_condition($val
 types/exception	parameter	scpp\compiler\type_exception::prepare_condition($value)	both	65	ast_expression			62	ast_expression		prepared	verified	ast_expression	prepared
 types/exception	parameter	scpp\compiler\type_exception::prepare_scalar_conversion($context)	both	75	conversion_context			74	conversion_context		prepared	verified	conversion_context	prepared
 types/exception	parameter	scpp\compiler\type_exception::prepare_scalar_conversion($value)	both	75	ast_expression			74	ast_expression		prepared	verified	ast_expression	prepared
-types/exception	parameter	scpp\compiler\type_exception::runtime_method($name)	both	49	string			50	string		type resolved independently	verified	string	type resolved independently
+types/exception	parameter	scpp\compiler\type_exception::runtime_method($name)	both	49	string			50	string		prepared	verified	string	prepared
 types/exception	return	scpp\compiler\type_exception::__construct	both	17				23			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/exception	return	scpp\compiler\type_exception::cpp_conversion_adapter	both	84	?cpp_inline_adapter			80	?cpp_inline_adapter		prepared	verified	?cpp_inline_adapter	prepared
 types/exception	return	scpp\compiler\type_exception::cpp_headers	both	38	array		list<string>	37	vector<string>		prepared	verified	vector<string>	prepared
@@ -6655,7 +6655,7 @@ types/exception	return	scpp\compiler\type_exception::instance	both	90	self			87	
 types/exception	return	scpp\compiler\type_exception::lower_cpp_condition	both	69	string			67	string		prepared	verified	string	prepared
 types/exception	return	scpp\compiler\type_exception::prepare_condition	both	65	void			62	void		prepared	verified	void	prepared
 types/exception	return	scpp\compiler\type_exception::prepare_scalar_conversion	both	75	int		uint16	74	uint16		prepared	verified	uint16	prepared
-types/exception	return	scpp\compiler\type_exception::runtime_method	both	49	?runtime_function			50	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
+types/exception	return	scpp\compiler\type_exception::runtime_method	both	49	?runtime_function			50	?runtime_function		prepared	verified	?runtime_function	prepared
 types/exception	return	scpp\compiler\type_exception::supports_inferred_local	both	60	bool			56	bool		prepared	verified	bool	prepared
 types/exception	return	scpp\compiler\type_exception::supports_instance_field	both	43	bool			43	bool		prepared	verified	bool	prepared
 types/fixed_array	constant	scpp\compiler\fixed_array_type::FRAME_LIMIT	both	15	int		uint32	15	uint32		prepared	verified	uint32	prepared
@@ -6803,11 +6803,11 @@ types/hash	parameter	scpp\compiler\weak_hash_type::lower_cpp_write($receiver)	bo
 types/hash	parameter	scpp\compiler\weak_hash_type::lower_cpp_write($value)	both	137	string			147	string		prepared	verified	string	prepared
 types/hash	parameter	scpp\compiler\weak_hash_type::prepare_index($value)	both	142	ast_index_expression			153	ast_index_expression		prepared	verified	ast_index_expression	prepared
 types/hash	parameter	scpp\compiler\weak_hash_type::prepare_key($key)	both	127	ast_expression			136	ast_expression		prepared	verified	ast_expression	prepared
-types/hash	parameter	scpp\compiler\weak_hash_type::runtime_method($name)	both	158	string			171	string		type resolved independently	verified	string	type resolved independently
+types/hash	parameter	scpp\compiler\weak_hash_type::runtime_method($name)	both	158	string			171	string		prepared	verified	string	prepared
 types/hash	return	scpp\compiler\hash_type_definition::__construct	both	21				24			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/hash	return	scpp\compiler\hash_type_definition::lower_cpp_membership	both	45	string			46	string		prepared	verified	string	prepared
 types/hash	return	scpp\compiler\hash_type_definition::prepare_membership	both	36	void			39	void		prepared	verified	void	prepared
-types/hash	return	scpp\compiler\hash_type_definition::presence_function	both	34	runtime_function			36	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
+types/hash	return	scpp\compiler\hash_type_definition::presence_function	both	34	runtime_function			36	runtime_function		prepared	verified	runtime_function	prepared
 types/hash	return	scpp\compiler\hash_type_definition::structural_encoding	both	29	?encoding_shape			31	?encoding_shape		prepared	verified	?encoding_shape	prepared
 types/hash	return	scpp\compiler\weak_hash_type::__construct	both	65				66			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/hash	return	scpp\compiler\weak_hash_type::cardinality_result	both	172	type_definition			177	type_definition		prepared	verified	type_definition	prepared
@@ -6830,9 +6830,9 @@ types/hash	return	scpp\compiler\weak_hash_type::lower_cpp_key	both	132	string			
 types/hash	return	scpp\compiler\weak_hash_type::lower_cpp_write	both	137	string			147	string		prepared	verified	string	prepared
 types/hash	return	scpp\compiler\weak_hash_type::prepare_index	both	142	void			153	void		prepared	verified	void	prepared
 types/hash	return	scpp\compiler\weak_hash_type::prepare_key	both	127	void			136	void		prepared	verified	void	prepared
-types/hash	return	scpp\compiler\weak_hash_type::presence_function	both	152	runtime_function			164	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
+types/hash	return	scpp\compiler\weak_hash_type::presence_function	both	152	runtime_function			164	runtime_function		prepared	verified	runtime_function	prepared
 types/hash	return	scpp\compiler\weak_hash_type::recipe_arguments	both	79	array		array<string,string>	81	hash<string,string>		prepared	verified	hash<string,string>	prepared
-types/hash	return	scpp\compiler\weak_hash_type::runtime_method	both	158	?runtime_function			171	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
+types/hash	return	scpp\compiler\weak_hash_type::runtime_method	both	158	?runtime_function			171	?runtime_function		prepared	verified	?runtime_function	prepared
 types/hash	return	scpp\compiler\weak_hash_type::structural_encoding	both	106	?encoding_shape			112	?encoding_shape		prepared	verified	?encoding_shape	prepared
 types/hash	return	scpp\compiler\weak_hash_type::supports_inferred_local	both	96	bool			100	bool		prepared	verified	bool	prepared
 types/hash	return	scpp\compiler\weak_hash_type::supports_instance_field	both	101	bool			106	bool		prepared	verified	bool	prepared
@@ -6846,7 +6846,7 @@ types/position_index	parameter	scpp\compiler\position_index_type::observations($
 types/position_index	parameter	scpp\compiler\position_index_type::observations($factory)	both	89	ast_call_expression			71	ast_call_expression		prepared	verified	ast_call_expression	prepared
 types/position_index	parameter	scpp\compiler\position_index_type::observations($ids)	both	88	?ast_local_binding			70	?ast_local_binding		prepared	verified	?ast_local_binding	prepared
 types/position_index	parameter	scpp\compiler\position_index_type::observations($index)	both	88	ast_local_declaration			70	ast_local_declaration		prepared	verified	ast_local_declaration	prepared
-types/position_index	parameter	scpp\compiler\position_index_type::runtime_method($name)	both	47	string			54	string		type resolved independently	verified	string	type resolved independently
+types/position_index	parameter	scpp\compiler\position_index_type::runtime_method($name)	both	47	string			54	string		prepared	verified	string	prepared
 types/position_index	parameter	scpp\compiler\position_index_type::verify_scope($body)	both	58	ast_function_body			64	ast_function_body		prepared	verified	ast_function_body	prepared
 types/position_index	parameter	scpp\compiler\position_index_type::verify_scope($factory)	both	58	ast_call_expression			64	ast_call_expression		prepared	verified	ast_call_expression	prepared
 types/position_index	return	scpp\compiler\position_index_source::write_type	both	9	type_definition			9	type_definition		prepared	verified	type_definition	prepared
@@ -6854,7 +6854,7 @@ types/position_index	return	scpp\compiler\position_index_type::__construct	both	
 types/position_index	return	scpp\compiler\position_index_type::cpp_headers	both	37	array		list<string>	42	vector<string>		prepared	verified	vector<string>	prepared
 types/position_index	return	scpp\compiler\position_index_type::cpp_type	both	31	string			35	string		prepared	verified	string	prepared
 types/position_index	return	scpp\compiler\position_index_type::observations	both	89	void			71	void		prepared	verified	void	prepared
-types/position_index	return	scpp\compiler\position_index_type::runtime_method	both	47	?runtime_function			54	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
+types/position_index	return	scpp\compiler\position_index_type::runtime_method	both	47	?runtime_function			54	?runtime_function		prepared	verified	?runtime_function	prepared
 types/position_index	return	scpp\compiler\position_index_type::supports_inferred_local	both	42	bool			48	bool		prepared	verified	bool	prepared
 types/position_index	return	scpp\compiler\position_index_type::verify_scope	both	58	void			64	void		prepared	verified	void	prepared
 types/resolution	constant	scpp\compiler\Type_Resolution::VARIADIC_FAMILY	both	9	string			9	string		prepared	verified	string	prepared
@@ -6950,43 +6950,43 @@ types/resolution	return	scpp\compiler\Type_Resolution::signature	both	57	?type_d
 types/resolution	return	scpp\compiler\Type_Resolution::specialize	both	347	type_definition			141	type_definition		prepared	verified	type_definition	prepared
 types/resolution	return	scpp\compiler\Type_Resolution::storage	both	25	?type_definition			28	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::supports_variadic_pack	both	12	bool			13	bool		prepared	verified	bool	prepared
-types/runtime	enum case	scpp\compiler\runtime_factory::array_filter	both	251	scpp\compiler\runtime_factory			350	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
-types/runtime	enum case	scpp\compiler\runtime_factory::array_map	both	250	scpp\compiler\runtime_factory			349	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
-types/runtime	enum case	scpp\compiler\runtime_factory::collection_filter	both	254	scpp\compiler\runtime_factory			353	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
-types/runtime	enum case	scpp\compiler\runtime_factory::collection_map	both	253	scpp\compiler\runtime_factory			352	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
-types/runtime	enum case	scpp\compiler\runtime_factory::in_array	both	252	scpp\compiler\runtime_factory			351	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
-types/runtime	enum case	scpp\compiler\runtime_factory::keyed_filter	both	258	scpp\compiler\runtime_factory			357	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
-types/runtime	enum case	scpp\compiler\runtime_factory::keyed_map	both	257	scpp\compiler\runtime_factory			356	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
-types/runtime	enum case	scpp\compiler\runtime_factory::sequence_filter	both	256	scpp\compiler\runtime_factory			355	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
-types/runtime	enum case	scpp\compiler\runtime_factory::sequence_map	both	255	scpp\compiler\runtime_factory			354	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
-types/runtime	field	scpp\compiler\borrowed_slot_function::$tail_start	both	380	int		uint32	422	uint32		type resolved independently	verified	uint32	type resolved independently
-types/runtime	field	scpp\compiler\collection_fill_factory::$family	both	236	string			323	string		prepared	verified	string	prepared
-types/runtime	field	scpp\compiler\collection_fill_factory::$name	both	236	string			322	string		prepared	verified	string	prepared
-types/runtime	field	scpp\compiler\collection_transform_function::$filter	both	197	bool			274	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	field	scpp\compiler\json_decoder_contract::$header	both	175	string			245	string		prepared	verified	string	prepared
-types/runtime	field	scpp\compiler\json_decoder_contract::$sequences	both	175	array		array<class-string<type_definition>,string>	246	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-types/runtime	field	scpp\compiler\json_encoder_overloads::$record_header	both	155	string			219	string		prepared	verified	string	prepared
-types/runtime	field	scpp\compiler\php_kind_predicate::$kind	both	208	value_kind			287	value_kind		prepared	verified	value_kind	prepared
-types/runtime	field	scpp\compiler\prepared_kind_predicate::$answer	both	222	?bool			305	?bool		type resolved independently	verified	?bool	type resolved independently
-types/runtime	field	scpp\compiler\prepared_kind_predicate::$kind	both	222	value_kind			304	value_kind		type resolved independently	verified	value_kind	type resolved independently
+types/runtime	enum case	scpp\compiler\runtime_factory::array_filter	both	251	scpp\compiler\runtime_factory			349	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
+types/runtime	enum case	scpp\compiler\runtime_factory::array_map	both	250	scpp\compiler\runtime_factory			348	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
+types/runtime	enum case	scpp\compiler\runtime_factory::collection_filter	both	254	scpp\compiler\runtime_factory			352	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
+types/runtime	enum case	scpp\compiler\runtime_factory::collection_map	both	253	scpp\compiler\runtime_factory			351	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
+types/runtime	enum case	scpp\compiler\runtime_factory::in_array	both	252	scpp\compiler\runtime_factory			350	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
+types/runtime	enum case	scpp\compiler\runtime_factory::keyed_filter	both	258	scpp\compiler\runtime_factory			356	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
+types/runtime	enum case	scpp\compiler\runtime_factory::keyed_map	both	257	scpp\compiler\runtime_factory			355	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
+types/runtime	enum case	scpp\compiler\runtime_factory::sequence_filter	both	256	scpp\compiler\runtime_factory			354	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
+types/runtime	enum case	scpp\compiler\runtime_factory::sequence_map	both	255	scpp\compiler\runtime_factory			353	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
+types/runtime	field	scpp\compiler\borrowed_slot_function::$tail_start	both	380	int		uint32	421	uint32		prepared	verified	uint32	prepared
+types/runtime	field	scpp\compiler\collection_fill_factory::$family	both	236	string			322	string		prepared	verified	string	prepared
+types/runtime	field	scpp\compiler\collection_fill_factory::$name	both	236	string			321	string		prepared	verified	string	prepared
+types/runtime	field	scpp\compiler\collection_transform_function::$filter	both	197	bool			273	bool		prepared	verified	bool	prepared
+types/runtime	field	scpp\compiler\json_decoder_contract::$header	both	175	string			244	string		prepared	verified	string	prepared
+types/runtime	field	scpp\compiler\json_decoder_contract::$sequences	both	175	array		array<class-string<type_definition>,string>	245	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+types/runtime	field	scpp\compiler\json_encoder_overloads::$record_header	both	155	string			218	string		prepared	verified	string	prepared
+types/runtime	field	scpp\compiler\php_kind_predicate::$kind	both	208	value_kind			286	value_kind		prepared	verified	value_kind	prepared
+types/runtime	field	scpp\compiler\prepared_kind_predicate::$answer	both	222	?bool			304	?bool		prepared	verified	?bool	prepared
+types/runtime	field	scpp\compiler\prepared_kind_predicate::$kind	both	222	value_kind			303	value_kind		prepared	verified	value_kind	prepared
 types/runtime	field	scpp\compiler\published_runtime_call::$required_module	PHP only	9	?string							known mapping to apply	?string	Mirror declaration absent at this path; reconcile symbol first
-types/runtime	field	scpp\compiler\record_decode_function::$target	both	184	record_type_definition			262	record_type_definition		type resolved independently	verified	record_type_definition	type resolved independently
-types/runtime	field	scpp\compiler\record_encode_function::$target	both	164	record_type_definition			233	record_type_definition		type resolved independently	verified	record_type_definition	type resolved independently
-types/runtime	field	scpp\compiler\regex_callback_function::$allowed_flags	both	308	int			401	int		type resolved independently	verified	int	type resolved independently
-types/runtime	field	scpp\compiler\regex_callback_function::$callback	both	305	owned_callable_type			397	owned_callable_type		type resolved independently	verified	owned_callable_type	type resolved independently
-types/runtime	field	scpp\compiler\regex_callback_function::$capture_flags	both	308	?int			400	?int		type resolved independently	verified	?int	type resolved independently
-types/runtime	field	scpp\compiler\regex_callback_function::$table	both	308	bool			399	bool		type resolved independently	verified	bool	type resolved independently
+types/runtime	field	scpp\compiler\record_decode_function::$target	both	184	record_type_definition			261	record_type_definition		prepared	verified	record_type_definition	prepared
+types/runtime	field	scpp\compiler\record_encode_function::$target	both	164	record_type_definition			232	record_type_definition		prepared	verified	record_type_definition	prepared
+types/runtime	field	scpp\compiler\regex_callback_function::$allowed_flags	both	308	int			400	int		prepared	verified	int	prepared
+types/runtime	field	scpp\compiler\regex_callback_function::$callback	both	305	owned_callable_type			396	owned_callable_type		prepared	verified	owned_callable_type	prepared
+types/runtime	field	scpp\compiler\regex_callback_function::$capture_flags	both	308	?int			399	?int		prepared	verified	?int	prepared
+types/runtime	field	scpp\compiler\regex_callback_function::$table	both	308	bool			398	bool		prepared	verified	bool	prepared
 types/runtime	field	scpp\compiler\regex_callback_overload_row::$flags	PHP only	267	int		int32					known mapping to apply	int32	Mirror declaration absent at this path; reconcile symbol first
 types/runtime	field	scpp\compiler\regex_callback_overload_row::$headers	PHP only	266	array		array<class-string,string>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
 types/runtime	field	scpp\compiler\regex_callback_overload_row::$input	PHP only	264	type_definition							known mapping to apply	type_definition	Mirror declaration absent at this path; reconcile symbol first
-types/runtime	field	scpp\compiler\regex_callback_overloads::$allowed_flags	both	285	int			365	int		prepared	verified	int	prepared
-types/runtime	field	scpp\compiler\regex_callback_overloads::$name	both	285	string			363	string		prepared	verified	string	prepared
-types/runtime	field	scpp\compiler\regex_callback_overloads::$pattern_inputs	both	285	array		array<class-string,type_definition>	368	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-types/runtime	field	scpp\compiler\regex_callback_overloads::$rows	both	285	array		array<string,regex_callback_overload_row>	366	array			needs a decision	hash<regex_callback_overload_row,string>	Boundary, identity or shape needs site-specific qualification
-types/runtime	field	scpp\compiler\regex_callback_overloads::$subjects	both	285	array		array<class-string,type_definition>	367	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-types/runtime	field	scpp\compiler\regex_callback_overloads::$table	both	285	bool			364	bool		prepared	verified	bool	prepared
-types/runtime	field	scpp\compiler\rewrite_rule_overloads::$rule_header	both	131	string			188	string		prepared	verified	string	prepared
-types/runtime	field	scpp\compiler\rewrite_rule_overloads::$rule_types	both	131	array		array<class-string,type_definition>	187	hash<type_definition,string>		prepared	verified	hash<type_definition,string>	Split homogeneous runtime overload maps
+types/runtime	field	scpp\compiler\regex_callback_overloads::$allowed_flags	both	285	int			364	int		prepared	verified	int	prepared
+types/runtime	field	scpp\compiler\regex_callback_overloads::$name	both	285	string			362	string		prepared	verified	string	prepared
+types/runtime	field	scpp\compiler\regex_callback_overloads::$pattern_inputs	both	285	array		array<class-string,type_definition>	367	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+types/runtime	field	scpp\compiler\regex_callback_overloads::$rows	both	285	array		array<string,regex_callback_overload_row>	365	array			needs a decision	hash<regex_callback_overload_row,string>	Boundary, identity or shape needs site-specific qualification
+types/runtime	field	scpp\compiler\regex_callback_overloads::$subjects	both	285	array		array<class-string,type_definition>	366	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+types/runtime	field	scpp\compiler\regex_callback_overloads::$table	both	285	bool			363	bool		prepared	verified	bool	prepared
+types/runtime	field	scpp\compiler\rewrite_rule_overloads::$rule_header	both	131	string			187	string		prepared	verified	string	prepared
+types/runtime	field	scpp\compiler\rewrite_rule_overloads::$rule_types	both	131	array		array<class-string,type_definition>	186	hash<type_definition,string>		prepared	verified	hash<type_definition,string>	Split homogeneous runtime overload maps
 types/runtime	field	scpp\compiler\runtime_function::$adapter_flavor	both	24	?string			40	?string		prepared	verified	?string	prepared
 types/runtime	field	scpp\compiler\runtime_function::$borrowed_local	both	46	?int		uint32	64	?uint32		prepared	verified	?uint32	prepared
 types/runtime	field	scpp\compiler\runtime_function::$const_reference_mask	both	36	int		uint32	52	uint32		prepared	verified	uint32	prepared
@@ -6996,7 +6996,7 @@ types/runtime	field	scpp\compiler\runtime_function::$fresh_owner	both	46	bool			
 types/runtime	field	scpp\compiler\runtime_function::$full_arity_argument	both	46	?string			55	?string		prepared	verified	?string	prepared
 types/runtime	field	scpp\compiler\runtime_function::$header	both	23	string			39	string		prepared	verified	string	prepared
 types/runtime	field	scpp\compiler\runtime_function::$overloaded_first	both	26	bool			42	bool		prepared	verified	bool	prepared
-types/runtime	field	scpp\compiler\runtime_function::$parameter_names	both	46	?array		list<string>|null	56	?array			needs a decision	?vector<string>	Boundary, identity or shape needs site-specific qualification
+types/runtime	field	scpp\compiler\runtime_function::$parameter_names	both	46	?array		list<string>|null	56	?vector<string>		prepared	verified	?vector<string>	prepared
 types/runtime	field	scpp\compiler\runtime_function::$parameters	both	20	array		list<type_definition>	36	vector<weak<type_definition>>		prepared	verified	vector<weak<type_definition>>	prepared; non-owning elements in typed inventory
 types/runtime	field	scpp\compiler\runtime_function::$php_argument_labels	both	46	array		list<string>	61	vector<string>		prepared	verified	vector<string>	prepared
 types/runtime	field	scpp\compiler\runtime_function::$php_exact_inputs	both	46	int		uint32	62	uint32		prepared	verified	uint32	prepared
@@ -7011,148 +7011,148 @@ types/runtime	field	scpp\compiler\runtime_function::$source_name	both	18	string	
 types/runtime	field	scpp\compiler\runtime_function::$symbol	both	22	string			38	string		prepared	verified	string	prepared
 types/runtime	field	scpp\compiler\runtime_function::$type_qualified	both	30	bool			46	bool		prepared	verified	bool	prepared
 types/runtime	field	scpp\compiler\runtime_function::$value_tail_types	both	46	array		array<class-string,bool>	63	hash<bool,string>		prepared	verified	hash<bool,string>	prepared
-types/runtime	field	scpp\compiler\runtime_operation_factory::$operation	mirror only					339	runtime_factory		prepared	verified		Mirror-only site; prepared
-types/runtime	field	scpp\compiler\runtime_overloads::$argument_index	both	110	int		uint32	164	uint32		prepared	verified	uint32	prepared
-types/runtime	field	scpp\compiler\runtime_overloads::$by_arity	both	106	array		array<uint32,array<class-string<type_definition>,runtime_function>>	160	hash<hash<runtime_function,string>,uint32>		prepared	verified	hash<hash<runtime_function,string>,uint32>	prepared
-types/runtime	field	scpp\compiler\runtime_overloads::$fixed	both	108	array		array<uint32,runtime_function>	162	hash<runtime_function,uint32>		prepared	verified	hash<runtime_function,uint32>	prepared
-types/runtime	field	scpp\compiler\runtime_overloads::$list_context	both	114	?type_definition			167	?type_definition		prepared	verified	?type_definition	prepared
-types/runtime	field	scpp\compiler\runtime_overloads::$project_selector	both	114	bool			169	bool		prepared	verified	bool	prepared
-types/runtime	field	scpp\compiler\runtime_overloads::$receiver_method	both	111	bool			165	bool		prepared	verified	bool	prepared
-types/runtime	field	scpp\compiler\runtime_overloads::$required_module	both	114	?string			168	?string		prepared	verified	?string	prepared
-types/runtime	parameter	scpp\compiler\borrowed_slot_function::__construct($parameters)	both	383	array		list<type_definition>	427	vector<type_definition>		type resolved independently	verified	vector<type_definition>	type resolved independently
-types/runtime	parameter	scpp\compiler\borrowed_slot_function::__construct($signature)	both	383	runtime_function			427	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
-types/runtime	parameter	scpp\compiler\borrowed_slot_function::is_reference($index)	both	390	int		uint32	433	uint32		type resolved independently	verified	uint32	type resolved independently
-types/runtime	parameter	scpp\compiler\collection_fill_factory::__construct($family)	both	236	string			325	set:		prepared	verified	string	prepared
-types/runtime	parameter	scpp\compiler\collection_fill_factory::__construct($name)	both	236	string			325	set:		prepared	verified	string	prepared
-types/runtime	parameter	scpp\compiler\collection_fill_factory::bind($element)	both	240	type_definition			330	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($callable)	both	196	?type_definition			277	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($filter)	both	197	bool			278	set:		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($input)	both	196	type_definition			277	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($operation)	both	196	runtime_factory			277	runtime_factory		type resolved independently	verified	runtime_factory	type resolved independently
-types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($output)	both	197	type_definition			278	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\dump_function::__construct($input)	both	145	type_definition			210	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\json_decoder_contract::__construct($header)	both	175	string			253	set:		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\json_decoder_contract::__construct($sequences)	both	175	array		array<class-string<type_definition>,string>	253	set:			needs a decision		Boundary, identity or shape needs site-specific qualification
-types/runtime	parameter	scpp\compiler\json_encoder_overloads::__construct($encoders)	both	155	array		array<class-string<type_definition>,runtime_function>	224	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-types/runtime	parameter	scpp\compiler\json_encoder_overloads::__construct($record_header)	both	155	string			224	set:		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\php_kind_predicate::__construct($kind)	both	208	value_kind			290	set:		prepared	verified	value_kind	prepared
-types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($answer)	both	222	?bool			308	set:		type resolved independently	verified	?bool	type resolved independently
-types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($kind)	both	222	value_kind			308	set:		type resolved independently	verified	value_kind	type resolved independently
-types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($name)	both	222	string			308	string		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($type)	both	222	type_definition			308	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\record_decode_function::__construct($contract)	both	184	json_decoder_contract			265	json_decoder_contract		type resolved independently	verified	json_decoder_contract	type resolved independently
-types/runtime	parameter	scpp\compiler\record_decode_function::__construct($cursor)	both	184	bool			265	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\record_decode_function::__construct($target)	both	184	record_type_definition			265	set:		type resolved independently	verified	record_type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\record_encode_function::__construct($encoders)	both	164	json_encoder_overloads			236	json_encoder_overloads		type resolved independently	verified	json_encoder_overloads	type resolved independently
-types/runtime	parameter	scpp\compiler\record_encode_function::__construct($input)	both	164	type_definition			236	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\record_encode_function::__construct($published)	both	164	runtime_function			236	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
-types/runtime	parameter	scpp\compiler\record_encode_function::__construct($target)	both	164	record_type_definition			236	set:		type resolved independently	verified	record_type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($allowed_flags)	both	308	int			405	set:		type resolved independently	verified	int	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($capture_flags)	both	308	?int			405	set:		type resolved independently	verified	?int	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($count_output)	both	308	bool			405	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($header)	both	308	string			405	string		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($input)	both	308	type_definition			405	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($name)	both	308	string			405	string		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($pattern)	both	308	?type_definition			405	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($result)	both	308	?type_definition			405	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($subject)	both	308	?type_definition			405	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($table)	both	308	bool			405	set:		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::adapter($arity)	both	326	int			412	int		type resolved independently	verified	int	type resolved independently
+types/runtime	field	scpp\compiler\runtime_operation_factory::$operation	mirror only					338	runtime_factory		prepared	verified		Mirror-only site; prepared
+types/runtime	field	scpp\compiler\runtime_overloads::$argument_index	both	110	int		uint32	163	uint32		prepared	verified	uint32	prepared
+types/runtime	field	scpp\compiler\runtime_overloads::$by_arity	both	106	array		array<uint32,array<class-string<type_definition>,runtime_function>>	159	hash<hash<runtime_function,string>,uint32>		prepared	verified	hash<hash<runtime_function,string>,uint32>	prepared
+types/runtime	field	scpp\compiler\runtime_overloads::$fixed	both	108	array		array<uint32,runtime_function>	161	hash<runtime_function,uint32>		prepared	verified	hash<runtime_function,uint32>	prepared
+types/runtime	field	scpp\compiler\runtime_overloads::$list_context	both	114	?type_definition			166	?type_definition		prepared	verified	?type_definition	prepared
+types/runtime	field	scpp\compiler\runtime_overloads::$project_selector	both	114	bool			168	bool		prepared	verified	bool	prepared
+types/runtime	field	scpp\compiler\runtime_overloads::$receiver_method	both	111	bool			164	bool		prepared	verified	bool	prepared
+types/runtime	field	scpp\compiler\runtime_overloads::$required_module	both	114	?string			167	?string		prepared	verified	?string	prepared
+types/runtime	parameter	scpp\compiler\borrowed_slot_function::__construct($parameters)	both	383	array		list<type_definition>	426	vector<type_definition>		prepared	verified	vector<type_definition>	prepared
+types/runtime	parameter	scpp\compiler\borrowed_slot_function::__construct($signature)	both	383	runtime_function			426	runtime_function		prepared	verified	runtime_function	prepared
+types/runtime	parameter	scpp\compiler\borrowed_slot_function::is_reference($index)	both	390	int		uint32	432	uint32		prepared	verified	uint32	prepared
+types/runtime	parameter	scpp\compiler\collection_fill_factory::__construct($family)	both	236	string			324	set:		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\collection_fill_factory::__construct($name)	both	236	string			324	set:		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\collection_fill_factory::bind($element)	both	240	type_definition			329	type_definition		prepared	verified	type_definition	prepared
+types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($callable)	both	196	?type_definition			276	?type_definition		prepared	verified	?type_definition	prepared
+types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($filter)	both	197	bool			277	set:		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($input)	both	196	type_definition			276	type_definition		prepared	verified	type_definition	prepared
+types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($operation)	both	196	runtime_factory			276	runtime_factory		prepared	verified	runtime_factory	prepared
+types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($output)	both	197	type_definition			277	type_definition		prepared	verified	type_definition	prepared
+types/runtime	parameter	scpp\compiler\dump_function::__construct($input)	both	145	type_definition			209	type_definition		prepared	verified	type_definition	prepared
+types/runtime	parameter	scpp\compiler\json_decoder_contract::__construct($header)	both	175	string			252	set:		type resolved independently	verified	string	type resolved independently
+types/runtime	parameter	scpp\compiler\json_decoder_contract::__construct($sequences)	both	175	array		array<class-string<type_definition>,string>	252	set:			needs a decision		Boundary, identity or shape needs site-specific qualification
+types/runtime	parameter	scpp\compiler\json_encoder_overloads::__construct($encoders)	both	155	array		array<class-string<type_definition>,runtime_function>	223	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+types/runtime	parameter	scpp\compiler\json_encoder_overloads::__construct($record_header)	both	155	string			223	set:		type resolved independently	verified	string	type resolved independently
+types/runtime	parameter	scpp\compiler\php_kind_predicate::__construct($kind)	both	208	value_kind			289	set:		prepared	verified	value_kind	prepared
+types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($answer)	both	222	?bool			307	set:		prepared	verified	?bool	prepared
+types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($kind)	both	222	value_kind			307	set:		prepared	verified	value_kind	prepared
+types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($name)	both	222	string			307	string		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($type)	both	222	type_definition			307	type_definition		prepared	verified	type_definition	prepared
+types/runtime	parameter	scpp\compiler\record_decode_function::__construct($contract)	both	184	json_decoder_contract			264	json_decoder_contract		type resolved independently	verified	json_decoder_contract	type resolved independently
+types/runtime	parameter	scpp\compiler\record_decode_function::__construct($cursor)	both	184	bool			264	bool		type resolved independently	verified	bool	type resolved independently
+types/runtime	parameter	scpp\compiler\record_decode_function::__construct($target)	both	184	record_type_definition			264	set:		type resolved independently	verified	record_type_definition	type resolved independently
+types/runtime	parameter	scpp\compiler\record_encode_function::__construct($encoders)	both	164	json_encoder_overloads			235	json_encoder_overloads		prepared	verified	json_encoder_overloads	prepared
+types/runtime	parameter	scpp\compiler\record_encode_function::__construct($input)	both	164	type_definition			235	type_definition		prepared	verified	type_definition	prepared
+types/runtime	parameter	scpp\compiler\record_encode_function::__construct($published)	both	164	runtime_function			235	runtime_function		prepared	verified	runtime_function	prepared
+types/runtime	parameter	scpp\compiler\record_encode_function::__construct($target)	both	164	record_type_definition			235	set:		prepared	verified	record_type_definition	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($allowed_flags)	both	308	int			404	set:		prepared	verified	int	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($capture_flags)	both	308	?int			404	set:		prepared	verified	?int	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($count_output)	both	308	bool			404	bool		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($header)	both	308	string			404	string		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($input)	both	308	type_definition			404	type_definition		prepared	verified	type_definition	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($name)	both	308	string			404	string		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($pattern)	both	308	?type_definition			404	?type_definition		prepared	verified	?type_definition	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($result)	both	308	?type_definition			404	?type_definition		prepared	verified	?type_definition	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($subject)	both	308	?type_definition			404	?type_definition		prepared	verified	?type_definition	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($table)	both	308	bool			404	set:		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\regex_callback_function::adapter($arity)	both	326	int			411	int		prepared	verified	int	prepared
 types/runtime	parameter	scpp\compiler\regex_callback_overload_row::__construct($flags)	PHP only	270	int		int32					known mapping to apply	int32	Mirror declaration absent at this path; reconcile symbol first
 types/runtime	parameter	scpp\compiler\regex_callback_overload_row::__construct($headers)	PHP only	270	array		array<class-string,string>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
 types/runtime	parameter	scpp\compiler\regex_callback_overload_row::__construct($input)	PHP only	270	type_definition							known mapping to apply	type_definition	Mirror declaration absent at this path; reconcile symbol first
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($allowed_flags)	both	285	int			381	set:		type resolved independently	verified	int	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($name)	both	285	string			381	set:		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($pattern_inputs)	both	285	array		array<class-string,type_definition>	381	set:			needs a decision		Boundary, identity or shape needs site-specific qualification
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($rows)	both	285	array		array<string,regex_callback_overload_row>	381	set:			needs a decision	hash<regex_callback_overload_row,string>	Boundary, identity or shape needs site-specific qualification
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($subjects)	both	285	array		array<class-string,type_definition>	381	set:			needs a decision		Boundary, identity or shape needs site-specific qualification
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($table)	both	285	bool			381	set:		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::binding($pattern)	both	292	?type_definition			388	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::binding($row)	both	292	?type_definition			388	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::binding($site)	both	292	ast_expression			388	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_overloads::binding($subject)	both	292	?type_definition			388	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($argument_index)	both	130	int			194	int		type resolved independently	verified	int	type resolved independently
-types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($by_arity)	both	130	array		array<int,array<class-string<type_definition>,runtime_function>>	194	hash<hash<runtime_function,string>,uint32>		type resolved independently	verified	hash<hash<runtime_function,string>,uint32>	Split homogeneous runtime overload maps
-types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($fixed)	both	131	array		array<uint32,runtime_function>	195	hash<runtime_function,uint32>		type resolved independently	verified	hash<runtime_function,uint32>	type resolved independently
-types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($list_context)	both	130	type_definition			194	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($project_selector)	both	130	bool			194	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($required_module)	both	131	string			195	string		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($rule_header)	both	131	string			195	set:		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($rule_types)	both	131	array		array<class-string,type_definition>	195	set:		type resolved independently	verified	hash<type_definition,string>	Split homogeneous runtime overload maps
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($adapter_flavor)	both	46	?string			84	?string		type resolved independently	verified	?string	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($borrowed_local)	both	46	?int		uint32	84	set:		type resolved independently	verified	?uint32	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($const_reference_mask)	both	46	int		uint32	84	uint32		type resolved independently	verified	uint32	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($exact_arguments)	both	46	bool			84	set:		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($free_receiver)	both	46	bool			84	set:		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($fresh_owner)	both	46	bool			84	set:		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($full_arity_argument)	both	46	?string			84	set:		type resolved independently	verified	?string	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($header)	both	46	string			84	string		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($name)	both	46	string			84	string		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($overloaded_first)	both	46	bool			84	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($parameter_names)	both	46	?array		list<string>|null	84	set:			needs a decision	?vector<string>	Boundary, identity or shape needs site-specific qualification
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($parameters)	both	46	array		list<type_definition>	84	vector<type_definition>		type resolved independently	verified	vector<type_definition>	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($php_argument_labels)	both	46	array		list<string>	84	set:		type resolved independently	verified	vector<string>	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($php_exact_inputs)	both	46	int		uint32	84	set:		type resolved independently	verified	uint32	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($receiver_method)	both	46	bool			84	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($reference_mask)	both	46	int		uint32	84	uint32		type resolved independently	verified	uint32	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($required_module)	both	46	?string			84	set:		type resolved independently	verified	?string	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($required_parameters)	both	46	?int		uint32	84	?uint32		type resolved independently	verified	?uint32	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($result)	both	46	type_definition			84	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($retained_slot_types)	both	46	array		array<class-string,bool>	84	set:		type resolved independently	verified	hash<bool,string>	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($retains_receiver)	both	46	bool			84	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($symbol)	both	46	string			84	string		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($type_qualified)	both	46	bool			84	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::__construct($value_tail_types)	both	46	array		array<class-string,bool>	84	set:		type resolved independently	verified	hash<bool,string>	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::is_const_reference($index)	both	69	int		uint32	112	uint32		type resolved independently	verified	uint32	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::is_reference($index)	both	64	int		uint32	106	uint32		type resolved independently	verified	uint32	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::parameter_name($slot)	mirror only					94	int		type resolved independently	verified		Mirror-only site; type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::parameter_required($slot)	mirror only					99	int		type resolved independently	verified		Mirror-only site; type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::php_value_input($slot)	both	75	int			119	int		type resolved independently	verified	int	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::with_inputs($header)	both	91	string			133	string		type resolved independently	verified	string	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_function::with_inputs($parameters)	both	91	array		list<type_definition>	133	vector<type_definition>		type resolved independently	verified	vector<type_definition>	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_operation_factory::__construct($operation)	mirror only					341	set:		prepared	verified		Mirror-only site; prepared
-types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($argument_index)	both	114	int		uint32	173	uint32		type resolved independently	verified	uint32	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($by_arity)	both	114	array		array<uint32,array<class-string<type_definition>,runtime_function>>	173	hash<hash<runtime_function,string>,uint32>		type resolved independently	verified	hash<hash<runtime_function,string>,uint32>	Split homogeneous runtime overload maps
-types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($fixed)	both	114	array		array<uint32,runtime_function>	173	set:		type resolved independently	verified	hash<runtime_function,uint32>	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($list_context)	both	114	?type_definition			173	set:		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($project_selector)	both	114	bool			173	set:		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($receiver_method)	both	114	bool			173	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($required_module)	both	114	?string			173	set:		type resolved independently	verified	?string	type resolved independently
-types/runtime	return	scpp\compiler\borrowed_slot_function::__construct	both	383				427			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\borrowed_slot_function::is_reference	both	390	bool			433	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	return	scpp\compiler\collection_fill_factory::__construct	both	236				325			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\collection_fill_factory::bind	both	240	?runtime_function			330	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
-types/runtime	return	scpp\compiler\collection_transform_function::__construct	both	196				277			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\dump_function::__construct	both	145				210			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\json_decoder_contract::__construct	both	175				253			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\json_encoder_overloads::__construct	both	155				224			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\php_kind_predicate::__construct	both	208				290			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\prepared_kind_predicate::__construct	both	222				308			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($allowed_flags)	both	285	int			380	set:		type resolved independently	verified	int	type resolved independently
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($name)	both	285	string			380	set:		type resolved independently	verified	string	type resolved independently
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($pattern_inputs)	both	285	array		array<class-string,type_definition>	380	set:			needs a decision		Boundary, identity or shape needs site-specific qualification
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($rows)	both	285	array		array<string,regex_callback_overload_row>	380	set:			needs a decision	hash<regex_callback_overload_row,string>	Boundary, identity or shape needs site-specific qualification
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($subjects)	both	285	array		array<class-string,type_definition>	380	set:			needs a decision		Boundary, identity or shape needs site-specific qualification
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::__construct($table)	both	285	bool			380	set:		type resolved independently	verified	bool	type resolved independently
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::binding($pattern)	both	292	?type_definition			387	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::binding($row)	both	292	?type_definition			387	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::binding($site)	both	292	ast_expression			387	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+types/runtime	parameter	scpp\compiler\regex_callback_overloads::binding($subject)	both	292	?type_definition			387	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
+types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($argument_index)	both	130	int			193	int		prepared	verified	int	prepared
+types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($by_arity)	both	130	array		array<int,array<class-string<type_definition>,runtime_function>>	193	hash<hash<runtime_function,string>,uint32>		prepared	verified	hash<hash<runtime_function,string>,uint32>	Split homogeneous runtime overload maps
+types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($fixed)	both	131	array		array<uint32,runtime_function>	194	hash<runtime_function,uint32>		prepared	verified	hash<runtime_function,uint32>	prepared
+types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($list_context)	both	130	type_definition			193	type_definition		prepared	verified	type_definition	prepared
+types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($project_selector)	both	130	bool			193	bool		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($required_module)	both	131	string			194	string		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($rule_header)	both	131	string			194	set:		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\rewrite_rule_overloads::__construct($rule_types)	both	131	array		array<class-string,type_definition>	194	set:		prepared	verified	hash<type_definition,string>	Split homogeneous runtime overload maps
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($adapter_flavor)	both	46	?string			82	?string		prepared	verified	?string	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($borrowed_local)	both	46	?int		uint32	82	set:		prepared	verified	?uint32	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($const_reference_mask)	both	46	int		uint32	82	uint32		prepared	verified	uint32	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($exact_arguments)	both	46	bool			82	set:		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($free_receiver)	both	46	bool			82	set:		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($fresh_owner)	both	46	bool			82	set:		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($full_arity_argument)	both	46	?string			82	set:		prepared	verified	?string	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($header)	both	46	string			82	string		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($name)	both	46	string			82	string		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($overloaded_first)	both	46	bool			82	bool		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($parameter_names)	both	46	?array		list<string>|null	82	set:		prepared	verified	?vector<string>	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($parameters)	both	46	array		list<type_definition>	82	vector<type_definition>		prepared	verified	vector<type_definition>	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($php_argument_labels)	both	46	array		list<string>	82	set:		prepared	verified	vector<string>	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($php_exact_inputs)	both	46	int		uint32	82	set:		prepared	verified	uint32	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($receiver_method)	both	46	bool			82	bool		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($reference_mask)	both	46	int		uint32	82	uint32		prepared	verified	uint32	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($required_module)	both	46	?string			82	set:		prepared	verified	?string	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($required_parameters)	both	46	?int		uint32	82	?uint32		prepared	verified	?uint32	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($result)	both	46	type_definition			82	type_definition		prepared	verified	type_definition	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($retained_slot_types)	both	46	array		array<class-string,bool>	82	set:		prepared	verified	hash<bool,string>	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($retains_receiver)	both	46	bool			82	bool		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($symbol)	both	46	string			82	string		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($type_qualified)	both	46	bool			82	bool		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::__construct($value_tail_types)	both	46	array		array<class-string,bool>	82	set:		prepared	verified	hash<bool,string>	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::is_const_reference($index)	both	69	int		uint32	111	uint32		prepared	verified	uint32	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::is_reference($index)	both	64	int		uint32	105	uint32		prepared	verified	uint32	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::parameter_name($slot)	mirror only					92	int		prepared	verified		Mirror-only site; prepared
+types/runtime	parameter	scpp\compiler\runtime_function::parameter_required($slot)	mirror only					98	int		prepared	verified		Mirror-only site; prepared
+types/runtime	parameter	scpp\compiler\runtime_function::php_value_input($slot)	both	75	int			118	int		prepared	verified	int	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::with_inputs($header)	both	91	string			132	string		prepared	verified	string	prepared
+types/runtime	parameter	scpp\compiler\runtime_function::with_inputs($parameters)	both	91	array		list<type_definition>	132	vector<type_definition>		prepared	verified	vector<type_definition>	prepared
+types/runtime	parameter	scpp\compiler\runtime_operation_factory::__construct($operation)	mirror only					340	set:		prepared	verified		Mirror-only site; prepared
+types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($argument_index)	both	114	int		uint32	172	uint32		prepared	verified	uint32	prepared
+types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($by_arity)	both	114	array		array<uint32,array<class-string<type_definition>,runtime_function>>	172	hash<hash<runtime_function,string>,uint32>		prepared	verified	hash<hash<runtime_function,string>,uint32>	Split homogeneous runtime overload maps
+types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($fixed)	both	114	array		array<uint32,runtime_function>	172	set:		prepared	verified	hash<runtime_function,uint32>	prepared
+types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($list_context)	both	114	?type_definition			172	set:		prepared	verified	?type_definition	prepared
+types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($project_selector)	both	114	bool			172	set:		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($receiver_method)	both	114	bool			172	bool		prepared	verified	bool	prepared
+types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($required_module)	both	114	?string			172	set:		prepared	verified	?string	prepared
+types/runtime	return	scpp\compiler\borrowed_slot_function::__construct	both	383				426			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\borrowed_slot_function::is_reference	both	390	bool			432	bool		prepared	verified	bool	prepared
+types/runtime	return	scpp\compiler\collection_fill_factory::__construct	both	236				324			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\collection_fill_factory::bind	both	240	?runtime_function			329	?runtime_function		prepared	verified	?runtime_function	prepared
+types/runtime	return	scpp\compiler\collection_transform_function::__construct	both	196				276			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\dump_function::__construct	both	145				209			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\json_decoder_contract::__construct	both	175				252			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\json_encoder_overloads::__construct	both	155				223			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\php_kind_predicate::__construct	both	208				289			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\prepared_kind_predicate::__construct	both	222				307			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/runtime	return	scpp\compiler\published_runtime_call::module_name	mirror only					9	?string		prepared	verified		Mirror-only site; prepared
-types/runtime	return	scpp\compiler\record_decode_function::__construct	both	184				265			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\record_encode_function::__construct	both	164				236			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\regex_callback_function::__construct	both	308				405			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\regex_callback_function::adapter	both	326	cpp_inline_adapter			412	cpp_inline_adapter		type resolved independently	verified	cpp_inline_adapter	type resolved independently
+types/runtime	return	scpp\compiler\record_decode_function::__construct	both	184				264			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\record_encode_function::__construct	both	164				235			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\regex_callback_function::__construct	both	308				404			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\regex_callback_function::adapter	both	326	cpp_inline_adapter			411	cpp_inline_adapter		prepared	verified	cpp_inline_adapter	prepared
 types/runtime	return	scpp\compiler\regex_callback_overload_row::__construct	PHP only	270								known mapping to apply	Implicit constructor result	Mirror declaration absent at this path
-types/runtime	return	scpp\compiler\regex_callback_overloads::__construct	both	285				381			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\regex_callback_overloads::binding	both	292	regex_callback_function			388	regex_callback_function		type resolved independently	verified	regex_callback_function	type resolved independently
-types/runtime	return	scpp\compiler\rewrite_rule_overloads::__construct	both	130				194			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\runtime_function::__construct	both	46				84			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\runtime_function::direct_signature	both	80	callable_signature			149	callable_signature		type resolved independently	verified	callable_signature	type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::is_const_reference	both	69	bool			112	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::is_reference	both	64	bool			106	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::module_name	mirror only					144	?string		type resolved independently	verified		Mirror-only site; type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::name	both	85	string			125	string		type resolved independently	verified	string	type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::parameter_count	mirror only					89	int		type resolved independently	verified		Mirror-only site; type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::parameter_name	mirror only					94	string		type resolved independently	verified		Mirror-only site; type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::parameter_required	mirror only					99	bool		type resolved independently	verified		Mirror-only site; type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::php_value_input	both	75	bool			119	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::return_type_def	both	96	type_definition			139	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::variadic_slot	mirror only					27	?int		type resolved independently	verified		Mirror-only site; type resolved independently
-types/runtime	return	scpp\compiler\runtime_function::with_inputs	both	91	self			133	runtime_function		type resolved independently	verified	runtime_function	type resolved independently; lexical self
-types/runtime	return	scpp\compiler\runtime_operation_factory::__construct	mirror only					341			prepared	verified		Mirror-only site; prepared
-types/runtime	return	scpp\compiler\runtime_overloads::__construct	both	114				173			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-types/runtime	return	scpp\compiler\runtime_overloads::module_name	mirror only					178	?string		prepared	verified		Mirror-only site; prepared
+types/runtime	return	scpp\compiler\regex_callback_overloads::__construct	both	285				380			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\regex_callback_overloads::binding	both	292	regex_callback_function			387	regex_callback_function		type resolved independently	verified	regex_callback_function	type resolved independently
+types/runtime	return	scpp\compiler\rewrite_rule_overloads::__construct	both	130				193			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\runtime_function::__construct	both	46				82			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\runtime_function::direct_signature	both	80	callable_signature			148	callable_signature		prepared	verified	callable_signature	prepared
+types/runtime	return	scpp\compiler\runtime_function::is_const_reference	both	69	bool			111	bool		prepared	verified	bool	prepared
+types/runtime	return	scpp\compiler\runtime_function::is_reference	both	64	bool			105	bool		prepared	verified	bool	prepared
+types/runtime	return	scpp\compiler\runtime_function::module_name	mirror only					143	?string		prepared	verified		Mirror-only site; prepared
+types/runtime	return	scpp\compiler\runtime_function::name	both	85	string			124	string		prepared	verified	string	prepared
+types/runtime	return	scpp\compiler\runtime_function::parameter_count	mirror only					87	int		prepared	verified		Mirror-only site; prepared
+types/runtime	return	scpp\compiler\runtime_function::parameter_name	mirror only					92	string		prepared	verified		Mirror-only site; prepared
+types/runtime	return	scpp\compiler\runtime_function::parameter_required	mirror only					98	bool		prepared	verified		Mirror-only site; prepared
+types/runtime	return	scpp\compiler\runtime_function::php_value_input	both	75	bool			118	bool		prepared	verified	bool	prepared
+types/runtime	return	scpp\compiler\runtime_function::return_type_def	both	96	type_definition			138	type_definition		prepared	verified	type_definition	prepared
+types/runtime	return	scpp\compiler\runtime_function::variadic_slot	mirror only					27	?int		prepared	verified		Mirror-only site; prepared
+types/runtime	return	scpp\compiler\runtime_function::with_inputs	both	91	self			132	runtime_function		prepared	verified	runtime_function	prepared; lexical self
+types/runtime	return	scpp\compiler\runtime_operation_factory::__construct	mirror only					340			prepared	verified		Mirror-only site; prepared
+types/runtime	return	scpp\compiler\runtime_overloads::__construct	both	114				172			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/runtime	return	scpp\compiler\runtime_overloads::module_name	mirror only					177	?string		prepared	verified		Mirror-only site; prepared
 types/segment	field	scpp\compiler\segment_type::$element	both	28	type_definition			28	type_definition		prepared	verified	type_definition	prepared
 types/segment	field	scpp\compiler\segment_type::$key	both	28	?type_definition			30	?type_definition		prepared	verified	?type_definition	prepared
 types/segment	field	scpp\compiler\segment_type::$read_only	both	28	bool			29	bool		prepared	verified	bool	prepared
@@ -7348,7 +7348,7 @@ types/struct	parameter	scpp\compiler\shared_record_type_definition::prepare_cond
 types/struct	parameter	scpp\compiler\shared_record_type_definition::prepare_scalar_conversion($context)	both	938	conversion_context			604	conversion_context		type resolved independently	verified	conversion_context	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::prepare_scalar_conversion($value)	both	938	ast_expression			604	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
 types/struct	parameter	scpp\compiler\weak_record_type_definition::__construct($payload)	both	812	record_type_definition			482	record_type_definition		prepared	verified	record_type_definition	prepared
-types/struct	parameter	scpp\compiler\weak_record_type_definition::runtime_method($name)	both	823	string			495	string		type resolved independently	verified	string	type resolved independently
+types/struct	parameter	scpp\compiler\weak_record_type_definition::runtime_method($name)	both	823	string			495	string		prepared	verified	string	prepared
 types/struct	return	scpp\compiler\class_union_type_definition::__construct	both	1003				647			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
 types/struct	return	scpp\compiler\class_union_type_definition::cpp_conversion_adapter	both	1052	?cpp_inline_adapter			693	?cpp_inline_adapter		prepared	verified	?cpp_inline_adapter	prepared
 types/struct	return	scpp\compiler\class_union_type_definition::cpp_type	both	1012	string			654	string		prepared	verified	string	prepared
@@ -7440,7 +7440,7 @@ types/struct	return	scpp\compiler\shared_record_type_definition::supports_static
 types/struct	return	scpp\compiler\shared_record_type_definition::target_type	both	850	self			520	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently; lexical self
 types/struct	return	scpp\compiler\weak_record_type_definition::__construct	both	812				482			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/struct	return	scpp\compiler\weak_record_type_definition::cpp_type	both	817	string			488	string		prepared	verified	string	prepared
-types/struct	return	scpp\compiler\weak_record_type_definition::runtime_method	both	823	?runtime_function			495	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
+types/struct	return	scpp\compiler\weak_record_type_definition::runtime_method	both	823	?runtime_function			495	?runtime_function		prepared	verified	?runtime_function	prepared
 types/vector	field	scpp\compiler\vector_type_definition::$element_type	both	19	type_definition			20	type_definition		prepared	needs a decision		Validate ownership and lifetime at this site
 types/vector	parameter	scpp\compiler\vector_type_definition::__construct($element)	both	22	type_definition			24	type_definition		prepared	verified	type_definition	prepared
 types/vector	parameter	scpp\compiler\vector_type_definition::__construct($name)	both	22	string			24	string		prepared	verified	string	prepared

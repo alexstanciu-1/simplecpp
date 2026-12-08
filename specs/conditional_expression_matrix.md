@@ -92,9 +92,9 @@ replaces the original outer slot. A stored zero stays present through `??`.
 Parentheses end the guard when they enclose the nullsafe field read. In
 `($team?->scores)[key()]`, preparation must first form the optional result
 of the field read, then check ordinary indexed access on that result. With
-the current runtime, `vector<int>` and `hash<int,string>` fields have no
-published optional representation. A `vector<string>` field produces a
-`nullable<vector<string>>`, which does not support ordinary indexed access.
+the current runtime, a `vector<int>` field lacks an optional representation.
+Both `vector<string>` and `hash<int,string>` fields produce nullable values.
+Ordinary indexed access requires extracting their payload first.
 All three grouped forms therefore reject before execution. Removing those
 parentheses places the lookup inside the guard: `$team?->scores[key()]`
 skips the key on absence and evaluates it once on hit or miss.

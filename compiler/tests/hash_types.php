@@ -68,10 +68,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		verify($type === $resolve(str_replace('int', 'int64', $nested_type)), 'Nested aliases duplicated canonical identity');
 		verify($type->concrete_storage_support('nothrow_move_constructible') === true, 'Missing concrete storage contract');
 	}
+	verify($resolve('nullable<hash<int,string>>') === $resolve('nullable<hash<int64,string>>'), 'Nullable hash alias duplicated identity');
 	foreach (['hash' => 'two arguments', 'hash<int>' => 'two arguments', 'hash<int,string,bool>' => 'two arguments',
 		'hash<float,string>' => 'Unavailable runtime specialization', 'hash<int,bool>' => 'Unavailable runtime specialization',
 		'hash<string,Missing>' => 'Unknown or unsupported type',
-		'nullable<hash<int,string>>' => 'Unavailable runtime specialization', 'int<string>' => 'does not accept arguments',
+		'nullable<hash<int,int>>' => 'Unavailable runtime specialization', 'int<string>' => 'does not accept arguments',
 		'vector<int,string>' => 'one argument'] as $text => $message) {
 		rejects(fn() => $resolve($text), $message);
 	}

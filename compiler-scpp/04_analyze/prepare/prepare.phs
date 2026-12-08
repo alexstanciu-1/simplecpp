@@ -862,9 +862,8 @@ final class Preparation
 	 */
 	###:migration_stub:class:Preparation:method:join_initialization
 	###:migration_map:class:Preparation:method:join_initialization:return:from:array:to:hash<int,string> Preserve string keys and insertion order.
-	###:migration_issue:nullable:class:Preparation:method:join_initialization:parameter:joined:type:?array Null denotes no predecessor state yet. Keep field-name keys when joining.
 	###:migration_map:class:Preparation:method:join_initialization:parameter:incoming:from:array:to:hash<int,string> Preserve string keys and insertion order.
-	private static function join_initialization(?array $joined, hash<int,string> $incoming): hash<int,string>
+	private static function join_initialization(?hash<int,string> $joined, hash<int,string> $incoming): hash<int,string>
 	{
 		return [];
 	}

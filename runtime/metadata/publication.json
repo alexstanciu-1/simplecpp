@@ -805,7 +805,8 @@
       },
       {
         "family": "nullable",
-        "payload": "vector_string"
+        "payload": "vector_string",
+        "instance_field": true
       },
       {
         "family": "result",
@@ -869,7 +870,8 @@
       },
       {
         "value": "int64",
-        "key": "string"
+        "key": "string",
+        "nullable": true
       },
       {
         "value": "string",

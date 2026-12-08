@@ -96,8 +96,8 @@ def terminal_index(work, case):
     main = key + probe + read + f'echo read(null) ?? {fallback};$t=new Team();$t->fill();echo read($t) ?? {fallback};return 8;'
     trace = b'PabsentPKhit' if strings else b'P9PK0'
     grouped = main.replace('probe($t)?->scores[', '(probe($t)?->scores)[')
-    diagnostic = ('Indexed read requires a vector, hash, boxed container or readable string' if strings else
-                  'No optional representation for field type ' + ('vector<int64>' if vector else 'hash<int64,string>'))
+    diagnostic = ('Indexed read requires a vector, hash, boxed container or readable string' if strings or not vector else
+                  'No optional representation for field type vector<int64>')
     edits = [('main', grouped, diagnostic), ('main', main, trace)]
     if not strings:
         changed = team.replace('<int', '<string').replace('=0;', '="zero";')

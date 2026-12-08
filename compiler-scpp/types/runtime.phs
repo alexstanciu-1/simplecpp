@@ -53,7 +53,7 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 
 	public ?string $required_module;
 	public ?string $full_arity_argument;
-	public ?array $parameter_names /** list<string>|null */;
+	public ?vector<string> $parameter_names /** list<string>|null */;
 	public bool $exact_arguments;
 	public bool $free_receiver;
 	public bool $fresh_owner;
@@ -73,8 +73,6 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	 */
 	###:migration_stub:class:runtime_function:method:__construct
 	###:migration_map:class:runtime_function:method:__construct:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
-	###:migration_issue:nullable:class:runtime_function:method:__construct:parameter:parameter_names:type:?array Distinguish unpublished names from an empty published signature.
-	###:migration_issue:nullable:class:runtime_function:property:parameter_names:type:?array Distinguish unpublished names from an empty published signature.
 	###:migration_map:class:runtime_function:method:__construct:parameter:retained_slot_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
 	###:migration_map:class:runtime_function:property:retained_slot_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
 	###:migration_issue:default:class:runtime_function:method:__construct:parameter:php_argument_labels:type:array Preserve the collection default when omitted.
@@ -93,7 +91,8 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 
 	public override function parameter_name(int $slot): string
 	{
-		return $this->parameter_names[$slot];
+		$names vector<string> = $this->parameter_names;
+		return $names[$slot];
 	}
 
 	public override function parameter_required(int $slot): bool
