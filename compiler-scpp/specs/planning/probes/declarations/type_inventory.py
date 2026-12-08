@@ -167,6 +167,8 @@ def classify(kind, php, native, fact, notes, names, php_names, symbol):
         return DECIDE, '', 'Reference or variadic mode differs'
     if pt.lstrip('?') == r'\WeakMap' and hint == nt and nt.startswith('weak_key_map<'):
         return (VERIFIED if fact else KNOWN), nt, 'Weak owner identity with lazily allocated native storage'
+    if symbol.startswith(r'scpp\compiler\cpp_bundle_reservation::') and pt == 'mixed' and hint == nt == 'file_lock_handle':
+        return (VERIFIED if fact else KNOWN), nt, 'Scoped descriptor lifetime verified on return and throw'
     if pt == '' and kind == 'return' and symbol.endswith(('::__construct', '::__destruct')):
         if nt in {'', 'void'}:
             return VERIFIED, 'implicit void', 'Lifecycle signature on both source ASTs'
@@ -260,6 +262,11 @@ def audit(work, output):
                 status, target, reason = classify(kind, a[key], effective, fact, notes, names, php_names, symbol)
             else:
                 status, target, reason = (VERIFIED if fact else DECIDE), '', 'Mirror-only site; ' + (fact or 'qualification outstanding')
+            if key in a and not native and symbol.split('(')[0] in (
+                    r'scpp\compiler\Cpp_Bundle::with_reader', r'scpp\compiler\Cpp_Bundle::with_lock'):
+                witness = r'return scpp\compiler\cpp_bundle_reservation::acquire'
+                if witness in facts['05_backend/cpp/reservation']:
+                    status, target, reason = VERIFIED, witness, 'PHP callback wrapper maps to a native scoped reservation and caller-typed return'
             if key in a and not native and 'statement_return_target::$' in symbol:
                 owner, getter = symbol.split('::$')
                 methods = ['parameter_count', 'parameter_at'] if getter == 'parameters' else [getter]

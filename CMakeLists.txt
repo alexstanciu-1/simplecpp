@@ -913,6 +913,9 @@ if(BUILD_TESTING)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND filesystem_locks STREQUAL "OBJECT")
       add_test(NAME compiler_filesystem_locks_native COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/filesystem_locks_native.py ${CMAKE_CXX_COMPILER})
+      add_test(NAME compiler_bundle_reservations COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/bundle_reservations.py ${CMAKE_CXX_COMPILER})
+      set_tests_properties(compiler_bundle_reservations PROPERTIES TIMEOUT 30)
       set_tests_properties(compiler_filesystem_locks_native PROPERTIES TIMEOUT 45)
     endif()
     add_test(NAME compiler_filesystem_native COMMAND ${Python3_EXECUTABLE} -B

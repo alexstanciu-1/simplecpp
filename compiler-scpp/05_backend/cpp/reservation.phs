@@ -1,0 +1,32 @@
+<?php
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** The private handle owns the lock through lexical return or exception unwinding. */
+final class cpp_bundle_reservation
+{
+	public readonly bool $present;
+	private readonly file_lock_handle $handle;
+
+	private function __construct(set:$present, set:$handle)
+	{
+	}
+
+	public static function acquire(string $directory, bool $writing): cpp_bundle_reservation
+	{
+		$lock = fs_lock_empty();
+		if (!$writing && !fs_is_dir($directory) && !fs_is_link($directory) && !fs_exists($directory)) {
+			return new cpp_bundle_reservation(false, $lock);
+		}
+		if (fs_is_link($directory) || !fs_is_dir($directory)) {
+			throw Exception::make("Expected a dedicated nonsymlink program output directory");
+		}
+		$path = $directory . "/.scpp-bundle.lock";
+		if (fs_is_link($path) || (fs_exists($path) && !fs_is_file($path))) {
+			throw Exception::make("Invalid program bundle lock");
+		}
+		$held bool = fs_lock_wait($lock, $path, !$writing);
+		if (!$held) {throw Exception::make("Cannot lock program bundle");}
+		return new cpp_bundle_reservation(true, $lock);
+	}
+}

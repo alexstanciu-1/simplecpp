@@ -77,7 +77,7 @@ if ($focused) {
     exit($failed ? 1 : 0);
 }
 file_put_contents("$work/module/module.json", json_encode([
-    'sources' => $files, 'dependencies' => ['runtime' => ['modules' => ['numeric', 'process']]],
+    'sources' => $files, 'dependencies' => ['runtime' => ['modules' => ['numeric', 'process', 'filesystem']]],
 ], JSON_THROW_ON_ERROR));
 echo count($files)." files staged\n";
 // Keep the full diagnostics in machine-readable form, grouped by the compiler's exact wording.

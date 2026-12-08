@@ -1,0 +1,50 @@
+use scpp\compiler\cpp_bundle_reservation;
+
+function read_plan(string $dir, bool $pause, bool $fail): int {
+    $guard = cpp_bundle_reservation::acquire($dir, false);
+    if (!$guard->present) {return 0;}
+    if ($pause) {
+        $ready int = fs_put("reader", "ready");
+        $go string = fs_get("gate");
+    }
+    if ($fail) {throw Exception::make("operation failed");}
+    return 17;
+}
+function publish_plan(string $dir, int $plan): int {
+    $guard = cpp_bundle_reservation::acquire($dir, true);
+    if (!$guard->present) {return 1;}
+    return $plan;
+}
+$args = cli_arguments();
+$role = $args[1];
+$dir = $args[2];
+if ($role === "invalid") {
+    try {
+        $guard = cpp_bundle_reservation::acquire($dir, false);
+        return 2;
+    } catch (Exception $error) {
+        if ($error->get_message() === "Invalid program bundle lock") {return 0;}
+        return 3;
+    }
+}
+if ($role === "absent") {return read_plan($dir, false, false);}
+if ($role === "partition") {
+    $prior = read_plan($dir, false, false);
+    return publish_plan($dir, $prior);
+}
+if ($role === "writer") {
+    $probe = fs_lock_empty();
+    $acquired bool = fs_lock_try($probe, $dir . "/.scpp-bundle.lock", false);
+    if ($acquired) {return 1;}
+    $ready int = fs_put("writer", "contended");
+    return publish_plan($dir, 19);
+}
+try {
+    $plan = read_plan($dir, true, $role === "throw");
+    if ($role !== "return" || $plan !== 17) {return 2;}
+} catch (Exception $error) {
+    if ($role !== "throw" || $error->get_message() !== "operation failed") {return 3;}
+}
+$done int = fs_put("unwound", "ready");
+$finish string = fs_get("/dev/stdin");
+return 0;

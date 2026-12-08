@@ -7,6 +7,7 @@ include as (): void;
 
 ###:migration_issue:dependency:file:05_backend/cpp/bundle.php:type:require_once Translate this dependency into native module inputs.
 require_once __DIR__ . '/artifact_names.phs';
+require_once __DIR__ . '/reservation.phs';
 
 /** An expectation checked under the exclusive publication lock. */
 interface cpp_bundle_prior
@@ -101,26 +102,7 @@ final class Cpp_Bundle
 	/** Existing v3 bundles stay readable while a compiler upgrade republishes the new native ABI once. */
 	private const string LOWERING = 'scoped-business-units-v1';
 
-	/**
-	 * Hold one read reservation until all uses of the manifest's artifacts finish.
-	 * The callback receives false for an output root that has never been created.
-	 */
-	###:migration_stub:class:Cpp_Bundle:method:with_reader
-	###:migration_issue:invalid_type:class:Cpp_Bundle:method:with_reader:return:type:mixed Identify concrete alternatives before choosing storage.
-	###:migration_issue:invalid_type:class:Cpp_Bundle:method:with_reader:parameter:read:type:\Closure Review the native contract and ownership before translation.
-	public static function with_reader(string $directory, \Closure $read): mixed
-	{
-		return null;
-	}
-
-	/** Serialize access on a persistent lock inode in the bundle, separate from the Ninja directory. */
-	###:migration_stub:class:Cpp_Bundle:method:with_lock
-	###:migration_issue:invalid_type:class:Cpp_Bundle:method:with_lock:return:type:mixed Identify concrete alternatives before choosing storage.
-	###:migration_issue:invalid_type:class:Cpp_Bundle:method:with_lock:parameter:operation:type:\Closure Review the native contract and ownership before translation.
-	private static function with_lock(string $directory, bool $writing, \Closure $operation): mixed
-	{
-		return null;
-	}
+	// Native callers hold cpp_bundle_reservation::acquire() around their typed operation.
 
 	/** Accept only the artifact paths owned by this bounded publication layout. */
 	###:migration_stub:class:Cpp_Bundle:method:require_path

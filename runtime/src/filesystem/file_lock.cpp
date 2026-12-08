@@ -58,14 +58,16 @@ static exception system_failure(const char* operation, int code) {
     return exception{string{message.data(), static_cast<int64>(message.size())}};
 }
 
-result_bool_t lock_try(file_lock_handle& out, const string& path, bool_t shared) {
+static result_bool_t acquire(file_lock_handle& out, const string& path, bool_t shared, bool wait) {
     const auto* current = file_lock_handle_access::get(out);
     if (current && current->fd >= 0) return result_bool_t{failure("lock output already holds a descriptor")};
     const std::string name(path.data(), path.size());
     if (name.empty() || name.find('\0') != name.npos) return result_bool_t{failure("invalid lock path")};
     auto candidate = lock_empty();
     auto* state = file_lock_handle_access::get(candidate);
-    const int flags = O_CLOEXEC | O_NONBLOCK | (shared ? O_RDONLY : O_RDWR | O_CREAT);
+    // Keep open itself nonblocking so an invalid FIFO cannot hang before fstat.
+    const int flags = O_CLOEXEC | O_NONBLOCK | (wait ? O_NOFOLLOW : 0)
+        | (shared ? O_RDONLY : O_RDWR) | (wait || !shared ? O_CREAT : 0);
     do {
         state->fd = ::open(name.c_str(), flags, 0666);
     } while (state->fd < 0 && errno == EINTR);
@@ -74,9 +76,9 @@ result_bool_t lock_try(file_lock_handle& out, const string& path, bool_t shared)
     if (::fstat(state->fd, &info) < 0) return result_bool_t{system_failure("lock stat", errno)};
     if (!S_ISREG(info.st_mode)) return result_bool_t{failure("lock requires a regular file")};
     state->owner = ::getpid();
-    if (detail::apply_lock(state->fd, (shared ? LOCK_SH : LOCK_EX) | LOCK_NB) < 0) {
+    if (detail::apply_lock(state->fd, (shared ? LOCK_SH : LOCK_EX) | (wait ? 0 : LOCK_NB)) < 0) {
         const int code = errno;
-        if (code == EWOULDBLOCK || code == EAGAIN) return result_bool_t{false};
+        if (!wait && (code == EWOULDBLOCK || code == EAGAIN)) return result_bool_t{false};
         return result_bool_t{system_failure("lock acquisition", code)};
     }
     state->held = true;
@@ -109,7 +111,7 @@ result_file_lock_handle lock_transfer(const file_lock_handle& handle) {
     return result;
 }
 #else
-result_bool_t lock_try(file_lock_handle&, const string&, bool_t) {
+static result_bool_t acquire(file_lock_handle&, const string&, bool_t, bool) {
     return result_bool_t{failure("file locks require Linux")};
 }
 result_bool_t lock_release(const file_lock_handle&) {
@@ -119,6 +121,14 @@ result_file_lock_handle lock_transfer(const file_lock_handle&) {
     return result_file_lock_handle{failure("file locks require Linux")};
 }
 #endif
+
+result_bool_t lock_wait(file_lock_handle& out, const string& path, bool_t shared) {
+    return acquire(out, path, shared, true);
+}
+
+result_bool_t lock_try(file_lock_handle& out, const string& path, bool_t shared) {
+    return acquire(out, path, shared, false);
+}
 
 result_bool_t lock_try(file_lock_handle& out, const string& path) {
     return lock_try(out, path, false);

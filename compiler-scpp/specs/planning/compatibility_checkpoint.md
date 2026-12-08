@@ -707,3 +707,17 @@ CPU per edit was 9.68 to 9.40 ms without reference-return roots and 9.87 to
 10.63 ms with 120 roots. Median process peak RSS increased 128 and 256 KiB,
 respectively. Both local runs were slower with roots. dev002 was unavailable
 for an independent timing.
+
+### G12 scoped bundle reservations
+
+PHP retains both callback entry points. Native operations hold a
+`cpp_bundle_reservation` in the scope that reads or publishes artifacts and
+return their own typed results. The filesystem provider waits in the kernel
+for the shared or exclusive lock. A reader of an absent output directory
+owns no descriptor. An existing directory gets a persistent lock file even
+when its first visitor is a reader.
+
+The native reservation regression keeps the reader process alive while a
+competing writer acquires after return or throw. It also checks a partition
+read ending before exclusive acquisition in the same process. Grouped
+preparation parsed 152 files and reported five diagnostics in five files.

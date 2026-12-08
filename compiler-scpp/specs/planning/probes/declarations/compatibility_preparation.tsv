@@ -1,6 +1,4 @@
 common_fix	file	staged_line	diagnostic
-Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	111	Unknown or unsupported parameter type: \Closure
-Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	120	Unknown or unsupported parameter type: \Closure
 Generator bridge interfaces	compiler-scpp/05_backend/cpp/concrete.phs	14	Implemented type must be an interface
 Nominal type contracts	compiler-scpp/05_backend/cpp/headers.phs	113	Union requires two distinct required classes with a common class base
 Nonliteral parameter defaults	compiler-scpp/03_parse/parser.phs	83	Parameter defaults require literals

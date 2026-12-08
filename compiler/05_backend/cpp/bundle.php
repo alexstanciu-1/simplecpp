@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/reservation.php';
 require_once __DIR__ . '/artifact_names.php';
 
 /** An expectation checked under the exclusive publication lock. */
@@ -108,34 +109,15 @@ final class Cpp_Bundle
 	 */
 	public static function with_reader(string $directory, \Closure $read): mixed
 	{
-		clearstatcache(true);
-		if (!is_dir($directory) && !is_link($directory) && !file_exists($directory)) return $read(false);
-		return self::with_lock($directory, false, static fn() => $read(true));
+		$reservation = cpp_bundle_reservation::acquire($directory, false);
+		return $read($reservation->present);
 	}
 
 	/** Serialize access on a persistent lock inode in the bundle, separate from the Ninja directory. */
 	private static function with_lock(string $directory, bool $writing, \Closure $operation): mixed
 	{
-		clearstatcache(true);
-		if (is_link($directory) || !is_dir($directory)) {
-			throw new \RuntimeException('Expected a dedicated nonsymlink program output directory');
-		}
-		$path = $directory . '/.scpp-bundle.lock';
-		if (is_link($path) || (file_exists($path) && !is_file($path))) {
-			throw new \RuntimeException('Invalid program bundle lock');
-		}
-		$lock = @fopen($path, !$writing && is_file($path) ? 'r' : 'c');
-		if ($lock === false) throw new \RuntimeException('Cannot open program bundle lock');
-		try {
-			if (!flock($lock, $writing ? \LOCK_EX : \LOCK_SH)) {
-				throw new \RuntimeException('Cannot lock program bundle');
-			}
-			clearstatcache(true);
-			return $operation();
-		}
-		finally {
-			fclose($lock);
-		}
+		$reservation = cpp_bundle_reservation::acquire($directory, $writing);
+		return $operation();
 	}
 
 	/** Accept only the artifact paths owned by this bounded publication layout. */
