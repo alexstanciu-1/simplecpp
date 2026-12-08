@@ -34,50 +34,50 @@ final class type_exception extends inheritable_type_definition
 
 	/** @return string[] */
 	###:migration_stub:class:type_exception:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public override function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}
 
 	###:migration_stub:class:type_exception:method:supports_instance_field
-	public function supports_instance_field(): bool
+	public override function supports_instance_field(): bool
 	{
 		return false;
 	}
 
 	/** Root diagnostic accessors also apply to source descendants. */
 	###:migration_stub:class:type_exception:method:runtime_method
-	public function runtime_method(string $name): ?runtime_function
+	public override function runtime_method(string $name): ?runtime_function
 	{
 		return null;
 	}
 
 	###:migration_stub:class:type_exception:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:type_exception:method:prepare_condition
-	public function prepare_condition(ast_expression $value): void
+	public override function prepare_condition(ast_expression $value): void
 	{
 	}
 
 	###:migration_stub:class:type_exception:method:lower_cpp_condition
-	public function lower_cpp_condition(string $value, bool $negated = false): string
+	public override function lower_cpp_condition(string $value, bool $negated = false): string
 	{
 		return "";
 	}
 
 	/** Source shared owners widen by transferring a retained reference, with an adjusted payload view. */
 	###:migration_stub:class:type_exception:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:type_exception:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public override function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}

@@ -39,19 +39,19 @@ final class position_index_type extends type_definition
 
 	/** @return string[] */
 	###:migration_stub:class:position_index_type:method:cpp_headers
-	public function cpp_headers(): vector<string>
+	public override function cpp_headers(): vector<string>
 	{
 		return [];
 	}
 
 	###:migration_stub:class:position_index_type:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:position_index_type:method:runtime_method
-	public function runtime_method(string $name): ?runtime_function
+	public override function runtime_method(string $name): ?runtime_function
 	{
 		return null;
 	}

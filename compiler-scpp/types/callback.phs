@@ -77,7 +77,7 @@ final class callback_type_definition extends type_definition implements referenc
 	}
 
 	###:migration_stub:class:callback_type_definition:method:cpp_trivial_value
-	public function cpp_trivial_value(): bool
+	public override function cpp_trivial_value(): bool
 	{
 		return false;
 	}
@@ -85,20 +85,20 @@ final class callback_type_definition extends type_definition implements referenc
 	/** @return string[] */
 	###:migration_stub:class:callback_type_definition:method:cpp_headers
 	###:migration_map:class:callback_type_definition:method:cpp_headers:return:from:array:to:vector<string> Preserve occurrence order.
-	public function cpp_headers(): vector<string>
+	public override function cpp_headers(): vector<string>
 	{
 		return [];
 	}
 
 	###:migration_stub:class:callback_type_definition:method:matches
-	public function matches(type_definition $other): bool
+	public override function matches(type_definition $other): bool
 	{
 		return false;
 	}
 
 	/** Only capture-free closures can cross the native function-pointer boundary. */
 	###:migration_stub:class:callback_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -138,13 +138,13 @@ final class callback_view_type extends type_definition
 
 	/** @return string[] */
 	###:migration_stub:class:callback_view_type:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public override function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}
 
 	###:migration_stub:class:callback_view_type:method:lower_scalar_conversion
-	public function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	public override function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
 	}
@@ -178,8 +178,18 @@ final class owned_callable_type extends type_definition implements presence_test
 		return null;
 	}
 
-	use collection_specializations;
-	use concrete_value_storage;
+	use collection_specializations { collection_type as private trait_collection_type; }
+
+	public override function collection_type(string $family, ?type_definition $key): ?type_definition
+	{
+		return $this->trait_collection_type($family, $key);
+	}
+	use concrete_value_storage { concrete_storage_support as private trait_concrete_storage_support; }
+
+	public override function concrete_storage_support(string $requirement): ?bool
+	{
+		return $this->trait_concrete_storage_support($requirement);
+	}
 
 	public readonly callback_type_definition $signature;
 
@@ -190,7 +200,7 @@ final class owned_callable_type extends type_definition implements presence_test
 	}
 
 	###:migration_stub:class:owned_callable_type:method:matches
-	public function matches(type_definition $other): bool
+	public override function matches(type_definition $other): bool
 	{
 		return false;
 	}
@@ -204,31 +214,31 @@ final class owned_callable_type extends type_definition implements presence_test
 	/** @return string[] */
 	###:migration_stub:class:owned_callable_type:method:cpp_headers
 	###:migration_map:class:owned_callable_type:method:cpp_headers:return:from:array:to:vector<string> Preserve occurrence order.
-	public function cpp_headers(): vector<string>
+	public override function cpp_headers(): vector<string>
 	{
 		return [];
 	}
 
 	###:migration_stub:class:owned_callable_type:method:supports_instance_field
-	public function supports_instance_field(): bool
+	public override function supports_instance_field(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:owned_callable_type:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}
 
 	/** Empty and present storage both have a defined presence test. */
 	###:migration_stub:class:owned_callable_type:method:prepare_condition
-	public function prepare_condition(ast_expression $value): void
+	public override function prepare_condition(ast_expression $value): void
 	{
 	}
 
 	###:migration_stub:class:owned_callable_type:method:lower_cpp_condition
-	public function lower_cpp_condition(string $value, bool $negated = false): string
+	public override function lower_cpp_condition(string $value, bool $negated = false): string
 	{
 		return "";
 	}
@@ -241,7 +251,7 @@ final class owned_callable_type extends type_definition implements presence_test
 
 	/** Erasure preserves the exact signature and admits only independently copyable environments. */
 	###:migration_stub:class:owned_callable_type:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -282,13 +292,13 @@ final class lambda_type_definition extends type_definition
 	}
 
 	###:migration_stub:class:lambda_type_definition:method:cpp_trivial_value
-	public function cpp_trivial_value(): bool
+	public override function cpp_trivial_value(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:lambda_type_definition:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}

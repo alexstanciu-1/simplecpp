@@ -77,19 +77,19 @@ final class fixed_array_type extends type_definition implements container_type, 
 	/** @return string[] */
 	###:migration_stub:class:fixed_array_type:method:cpp_headers
 	###:migration_map:class:fixed_array_type:method:cpp_headers:return:from:array:to:vector<string> Preserve occurrence order.
-	public function cpp_headers(): vector<string>
+	public override function cpp_headers(): vector<string>
 	{
 		return [];
 	}
 
 	###:migration_stub:class:fixed_array_type:method:supports_instance_field
-	public function supports_instance_field(): bool
+	public override function supports_instance_field(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:fixed_array_type:method:supports_static_property
-	public function supports_static_property(): bool
+	public override function supports_static_property(): bool
 	{
 		return false;
 	}
@@ -155,7 +155,7 @@ final class fixed_array_type extends type_definition implements container_type, 
 
 	/** Admit exact shape copies only where lowering has an explicit array destination. */
 	###:migration_stub:class:fixed_array_type:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -194,7 +194,7 @@ final class constant_table_type extends type_definition implements indexed_colle
 	}
 
 	###:migration_stub:class:constant_table_type:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public override function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}

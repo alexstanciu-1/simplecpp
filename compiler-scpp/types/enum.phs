@@ -7,8 +7,23 @@ namespace scpp\compiler;
 final class enum_type_definition extends type_definition
 {
 	use nominal_async_task;
-	use collection_specializations;
-	use concrete_value_storage;
+
+	public override function async_task(): ?async_task_binding
+	{
+		return $this->resolve_async_task();
+	}
+	use collection_specializations { collection_type as private trait_collection_type; }
+
+	public override function collection_type(string $family, ?type_definition $key): ?type_definition
+	{
+		return $this->trait_collection_type($family, $key);
+	}
+	use concrete_value_storage { concrete_storage_support as private trait_concrete_storage_support; }
+
+	public override function concrete_storage_support(string $requirement): ?bool
+	{
+		return $this->trait_concrete_storage_support($requirement);
+	}
 
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
@@ -58,7 +73,7 @@ final class enum_type_definition extends type_definition
 	}
 
 	###:migration_stub:class:enum_type_definition:method:constant_dispatch
-	public function constant_dispatch(): ?constant_dispatch
+	public override function constant_dispatch(): ?constant_dispatch
 	{
 		return null;
 	}
@@ -75,13 +90,13 @@ final class enum_type_definition extends type_definition
 	}
 
 	###:migration_stub:class:enum_type_definition:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:enum_type_definition:method:supports_instance_field
-	public function supports_instance_field(): bool
+	public override function supports_instance_field(): bool
 	{
 		return false;
 	}
@@ -94,32 +109,32 @@ final class enum_type_definition extends type_definition
 	}
 
 	###:migration_stub:class:enum_type_definition:method:supports_async_parameter
-	public function supports_async_parameter(): bool
+	public override function supports_async_parameter(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:enum_type_definition:method:cpp_trivial_value
-	public function cpp_trivial_value(): bool
+	public override function cpp_trivial_value(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:enum_type_definition:method:binary_result
-	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
+	public override function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
 		return null;
 	}
 
 	/** Emit only the equality operators admitted for this nominal identity. */
 	###:migration_stub:class:enum_type_definition:method:lower_cpp_binary
-	public function lower_cpp_binary(binary_operator $operator, string $left, string $right, type_definition $right_type, bool $typed_initializer = false): string
+	public override function lower_cpp_binary(binary_operator $operator, string $left, string $right, type_definition $right_type, bool $typed_initializer = false): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:enum_type_definition:method:cpp_binary_reorderable
-	public function cpp_binary_reorderable(binary_operator $operator, bool $same_spelling = false): bool
+	public override function cpp_binary_reorderable(binary_operator $operator, bool $same_spelling = false): bool
 	{
 		return false;
 	}
@@ -138,7 +153,7 @@ final class enum_type_definition extends type_definition
 
 	/** @return string[] */
 	###:migration_stub:class:enum_type_definition:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public override function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}

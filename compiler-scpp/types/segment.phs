@@ -43,13 +43,13 @@ final class segment_type extends type_definition implements python_index_read_ty
 
 	/** @return string[] */
 	###:migration_stub:class:segment_type:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public override function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}
 
 	###:migration_stub:class:segment_type:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -105,7 +105,7 @@ final class type_segment_range extends type_definition
 	}
 
 	###:migration_stub:class:type_segment_range:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}
@@ -118,7 +118,7 @@ final class type_segment_range extends type_definition
 
 	/** @return list<string> */
 	###:migration_stub:class:type_segment_range:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public override function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}

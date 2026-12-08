@@ -631,7 +631,7 @@ abstract class type_definition
 	/** METHODS */
 	/** Null when this type has no structural inspection contract. */
 	###:migration_stub:class:type_definition:method:structural_encoding
-	public function structural_encoding(): ?encoding_shape
+	public virtual function structural_encoding(): ?encoding_shape
 	{
 		return null;
 	}
@@ -645,7 +645,7 @@ abstract class type_definition
 
 	/** Canonical types match by identity. Callable contracts also compare their signature components. */
 	###:migration_stub:class:type_definition:method:matches
-	public function matches(type_definition $other): bool
+	public virtual function matches(type_definition $other): bool
 	{
 		return false;
 	}
@@ -659,14 +659,14 @@ abstract class type_definition
 
 	/** A by-value parameter must own its storage until its coroutine frame releases it. */
 	###:migration_stub:class:type_definition:method:supports_async_parameter
-	public function supports_async_parameter(): bool
+	public virtual function supports_async_parameter(): bool
 	{
 		return false;
 	}
 
 	/** Cache a binding only for an eligible canonical runtime value requested by a producer. */
 	###:migration_stub:class:type_definition:method:async_task
-	public function async_task(): ?async_task_binding
+	public virtual function async_task(): ?async_task_binding
 	{
 		return null;
 	}
@@ -679,7 +679,7 @@ abstract class type_definition
 	}
 
 	###:migration_stub:class:type_definition:method:constant_dispatch
-	public function constant_dispatch(): ?constant_dispatch
+	public virtual function constant_dispatch(): ?constant_dispatch
 	{
 		return null;
 	}
@@ -710,28 +710,28 @@ abstract class type_definition
 
 	/** Null leaves a concrete lifecycle requirement unproven; native recipe assertions remain mandatory. */
 	###:migration_stub:class:type_definition:method:concrete_storage_support
-	public function concrete_storage_support(string $requirement): ?bool
+	public virtual function concrete_storage_support(string $requirement): ?bool
 	{
 		return null;
 	}
 
 	/** Source storage identity; class declarations override this with their required shared value. */
 	###:migration_stub:class:type_definition:method:default_type
-	public function default_type(): type_definition
+	public virtual function default_type(): type_definition
 	{
 		throw new \Exception("Unported class:type_definition:method:default_type");
 	}
 
 	/** Types without an approved concrete storage contract do not synthesize outer collections. */
 	###:migration_stub:class:type_definition:method:collection_type
-	public function collection_type(string $family, ?type_definition $key): ?type_definition
+	public virtual function collection_type(string $family, ?type_definition $key): ?type_definition
 	{
 		return null;
 	}
 
 	/** Generated native member signature on this canonical type, independent of concrete publication location. */
 	###:migration_stub:class:type_definition:method:runtime_method
-	public function runtime_method(string $name): ?runtime_call_candidate
+	public virtual function runtime_method(string $name): ?runtime_call_candidate
 	{
 		return null;
 	}
@@ -745,7 +745,7 @@ abstract class type_definition
 
 	/** Optional settled traversal capability; ordinary types are not iterable. */
 	###:migration_stub:class:type_definition:method:iteration
-	public function iteration(): ?iterable_type
+	public virtual function iteration(): ?iterable_type
 	{
 		return null;
 	}
@@ -764,7 +764,7 @@ abstract class type_definition
 
 	/** Current support for using this type as an inferred local declaration type. */
 	###:migration_stub:class:type_definition:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public virtual function supports_inferred_local(): bool
 	{
 		return false;
 	}
@@ -778,14 +778,14 @@ abstract class type_definition
 
 	/** Declaration eligibility for scalar instance fields, supplied by generated type definitions. */
 	###:migration_stub:class:type_definition:method:supports_instance_field
-	public function supports_instance_field(): bool
+	public virtual function supports_instance_field(): bool
 	{
 		return false;
 	}
 
 	/** Static storage admission is independent from instance initialization. */
 	###:migration_stub:class:type_definition:method:supports_static_property
-	public function supports_static_property(): bool
+	public virtual function supports_static_property(): bool
 	{
 		return false;
 	}
@@ -840,13 +840,13 @@ abstract class type_definition
 
 	/** Unsupported literal kinds fail during preparation; successful overrides attach facts to the AST. */
 	###:migration_stub:class:type_definition:method:prepare_literal
-	public function prepare_literal(ast_expression $syntax): void
+	public virtual function prepare_literal(ast_expression $syntax): void
 	{
 	}
 
 	/** Attach ordinary binary facts through generated type admission. */
 	###:migration_stub:class:type_definition:method:prepare_binary
-	public function prepare_binary(ast_binary_expression $value): void
+	public virtual function prepare_binary(ast_binary_expression $value): void
 	{
 	}
 
@@ -859,14 +859,14 @@ abstract class type_definition
 
 	/** Generated operator admission without requiring synthetic syntax; null means the pair is unsupported. */
 	###:migration_stub:class:type_definition:method:binary_result
-	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
+	public virtual function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
 		return null;
 	}
 
 	/** Attach same-type compound facts without creating synthetic binary syntax. */
 	###:migration_stub:class:type_definition:method:prepare_compound
-	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
+	public virtual function prepare_compound(ast_assignment_statement $value, type_definition $right): void
 	{
 	}
 
@@ -885,21 +885,21 @@ abstract class type_definition
 	}
 
 	###:migration_stub:class:type_definition:method:lower_cpp_binary
-	public function lower_cpp_binary(binary_operator $operator, string $left, string $right, type_definition $right_type, bool $typed_initializer = false): string
+	public virtual function lower_cpp_binary(binary_operator $operator, string $left, string $right, type_definition $right_type, bool $typed_initializer = false): string
 	{
 		return "";
 	}
 
 	/** Compound execution consumes settled conversions; a type can also select a flavor-specific binding. */
 	###:migration_stub:class:type_definition:method:lower_prepared_compound
-	public function lower_prepared_compound(ast_assignment_statement $site, string $left, string $right): string
+	public virtual function lower_prepared_compound(ast_assignment_statement $site, string $left, string $right): string
 	{
 		return "";
 	}
 
 	/** Consume the original prepared operand types when selecting the native binding. */
 	###:migration_stub:class:type_definition:method:lower_prepared_binary
-	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
+	public virtual function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
 		bool $bare_comparison = false): string
 	{
 		return "";
@@ -928,7 +928,7 @@ abstract class type_definition
 
 	/** Mutation through a reference changes its referent, not the stored binding. */
 	###:migration_stub:class:type_definition:method:mutates_referenced_value
-	public function mutates_referenced_value(): bool
+	public virtual function mutates_referenced_value(): bool
 	{
 		return false;
 	}
@@ -949,14 +949,14 @@ abstract class type_definition
 
 	/** Backend property: copying a plain value cannot call user code, allocate or throw. */
 	###:migration_stub:class:type_definition:method:cpp_trivial_value
-	public function cpp_trivial_value(): bool
+	public virtual function cpp_trivial_value(): bool
 	{
 		return false;
 	}
 
 	/** Whether this operation can directly combine independently safe operands with these C++ spellings. */
 	###:migration_stub:class:type_definition:method:cpp_binary_reorderable
-	public function cpp_binary_reorderable(binary_operator $operator, bool $same_spelling = false): bool
+	public virtual function cpp_binary_reorderable(binary_operator $operator, bool $same_spelling = false): bool
 	{
 		return false;
 	}
@@ -970,7 +970,7 @@ abstract class type_definition
 
 	/** Whether this lowering accepts the identity-converted operands directly, independently of result reorderability. */
 	###:migration_stub:class:type_definition:method:cpp_direct_binary
-	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
+	public virtual function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
 	{
 		return false;
 	}
@@ -996,19 +996,19 @@ abstract class type_definition
 
 	/** Conditions are a separate semantic boundary from typed boolean conversion. */
 	###:migration_stub:class:type_definition:method:prepare_condition
-	public function prepare_condition(ast_expression $value): void
+	public virtual function prepare_condition(ast_expression $value): void
 	{
 	}
 
 	###:migration_stub:class:type_definition:method:lower_cpp_condition
-	public function lower_cpp_condition(string $value, bool $negated = false): string
+	public virtual function lower_cpp_condition(string $value, bool $negated = false): string
 	{
 		return "";
 	}
 
 	/** @return string[] Public includes needed by this type's condition operation. */
 	###:migration_stub:class:type_definition:method:condition_headers
-	public function condition_headers(): vector<string> /** list<string> */
+	public virtual function condition_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}
@@ -1021,7 +1021,7 @@ abstract class type_definition
 	}
 
 	###:migration_stub:class:type_definition:method:lower_cpp_update
-	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix): string
+	public virtual function lower_cpp_update(update_operator $operator, string $target, bool $postfix): string
 	{
 		return "";
 	}
@@ -1031,7 +1031,7 @@ abstract class type_definition
 
 	/** Lower only settled literals; a missing implementation is an internal error, not source admission. */
 	###:migration_stub:class:type_definition:method:lower_cpp_literal
-	public function lower_cpp_literal(ast_expression $syntax): string
+	public virtual function lower_cpp_literal(ast_expression $syntax): string
 	{
 		return "";
 	}
@@ -1066,7 +1066,7 @@ abstract class type_definition
 
 	/** A concrete adapter request for an already-prepared conversion; ordinary conversions need none. */
 	###:migration_stub:class:type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public virtual function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}
@@ -1103,13 +1103,13 @@ abstract class type_definition
 
 	/** Same-type initialization needs no work; other rules are generated on the destination definition. */
 	###:migration_stub:class:type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public virtual function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:type_definition:method:lower_scalar_conversion
-	public function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	public virtual function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
 	}
@@ -1124,7 +1124,7 @@ abstract class type_definition
 
 	/** @return string[] Public runtime includes required by storage of this type. */
 	###:migration_stub:class:type_definition:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public virtual function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}

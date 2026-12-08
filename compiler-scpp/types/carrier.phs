@@ -21,7 +21,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** METHODS */
 	###:migration_stub:class:carrier_type_definition:method:structural_encoding
-	public function structural_encoding(): ?encoding_shape
+	public override function structural_encoding(): ?encoding_shape
 	{
 		return null;
 	}
@@ -51,7 +51,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** Instance-field publication does not grant static carrier storage. */
 	###:migration_stub:class:carrier_type_definition:method:supports_static_property
-	final public function supports_static_property(): bool
+	final public override function supports_static_property(): bool
 	{
 		return false;
 	}
@@ -100,7 +100,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** Compare prepared carrier states before reading any payload. */
 	###:migration_stub:class:carrier_type_definition:method:lower_prepared_binary
-	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
+	public override function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
 		bool $bare_comparison = false): string
 	{
 		return "";
@@ -108,14 +108,14 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** Two local reads need no snapshots. Stage effectful pairs before inspecting either state. */
 	###:migration_stub:class:carrier_type_definition:method:cpp_direct_binary
-	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
+	public override function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
 	{
 		return false;
 	}
 
 	/** Capture the writable slot once. Replace it only after successful extraction and arithmetic. */
 	###:migration_stub:class:carrier_type_definition:method:lower_cpp_update
-	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix, bool $snapshot = false): string
+	public override function lower_cpp_update(update_operator $operator, string $target, bool $postfix, bool $snapshot = false): string
 	{
 		return "";
 	}
@@ -134,26 +134,26 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** Conditions preserve alternate states; only successful payload truthiness delegates to T. */
 	###:migration_stub:class:carrier_type_definition:method:prepare_condition
-	public function prepare_condition(ast_expression $value): void
+	public override function prepare_condition(ast_expression $value): void
 	{
 	}
 
 	/** @return string[] Payload truthiness may need an additional runtime binding. */
 	###:migration_stub:class:carrier_type_definition:method:condition_headers
-	public function condition_headers(): vector<string> /** list<string> */
+	public override function condition_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}
 
 	###:migration_stub:class:carrier_type_definition:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}
 
 	/** Borrow the box once so temporaries and effectful arguments have the same kind check and conversion. */
 	###:migration_stub:class:carrier_type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public override function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}
@@ -176,7 +176,7 @@ abstract class application_optional_type extends carrier_type_definition
 	}
 
 	###:migration_stub:class:application_optional_type:method:supports_instance_field
-	public function supports_instance_field(): bool
+	public override function supports_instance_field(): bool
 	{
 		return false;
 	}
@@ -232,7 +232,7 @@ abstract class application_optional_type extends carrier_type_definition
 
 	/** @return string[] */
 	###:migration_stub:class:application_optional_type:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public override function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}
@@ -317,7 +317,7 @@ final class record_result_type_definition extends carrier_type_definition
 
 	/** @return string[] */
 	###:migration_stub:class:record_result_type_definition:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public override function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}
@@ -335,7 +335,7 @@ abstract class carrier_sentinel_type_definition extends type_definition
 	}
 
 	###:migration_stub:class:carrier_sentinel_type_definition:method:prepare_literal
-	public function prepare_literal(ast_expression $syntax): void
+	public override function prepare_literal(ast_expression $syntax): void
 	{
 	}
 
@@ -346,7 +346,7 @@ abstract class carrier_sentinel_type_definition extends type_definition
 	}
 
 	###:migration_stub:class:carrier_sentinel_type_definition:method:lower_cpp_literal
-	public function lower_cpp_literal(ast_expression $syntax): string
+	public override function lower_cpp_literal(ast_expression $syntax): string
 	{
 		return "";
 	}

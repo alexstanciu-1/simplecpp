@@ -1,4 +1,6 @@
 common_fix	file	staged_line	diagnostic
+Inherited virtual method requires override	compiler-scpp/types/struct.phs	518	Inherited virtual method requires override: scpp\compiler\weak_record_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/struct.phs	666	Inherited virtual method requires override: scpp\compiler\shared_record_type_definition::cpp_type
 Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	49	Interface implementation requires override: scpp\compiler\ast_constant_declaration::name
 Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	55	Interface implementation requires override: scpp\compiler\ast_constant_declaration::duplicate_category
 Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	61	Interface implementation requires override: scpp\compiler\ast_constant_declaration::symbol_key
@@ -8,6 +10,8 @@ Interface implementation requires override	compiler-scpp/03_parse/structures/glo
 Interface implementation requires override	compiler-scpp/03_parse/structures/globals.phs	26	Interface implementation requires override: scpp\compiler\ast_global_declaration::symbol_key
 Interface implementation requires override	compiler-scpp/03_parse/structures/globals.phs	33	Interface implementation requires override: scpp\compiler\ast_global_declaration::name_position
 Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	134	Interface implementation requires override: scpp\compiler\ast_field_parameter::name_position
+Interface implementation requires override	compiler-scpp/types/definition.phs	549	Interface implementation requires override: scpp\compiler\weak_hash_type::lower_cpp_replace
+Interface implementation requires override	compiler-scpp/types/definition.phs	556	Interface implementation requires override: scpp\compiler\weak_hash_type::lower_cpp_store
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/collections.phs	300	Nonvirtual method hiding is forbidden: scpp\compiler\ast_index_update::reset_preparation
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/common.phs	418	Nonvirtual method hiding is forbidden: scpp\compiler\ast_destructure_source::reset_preparation
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/common.phs	585	Nonvirtual method hiding is forbidden: scpp\compiler\ast_assignment_statement::reset_preparation
@@ -15,110 +19,19 @@ Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/paramete
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	71	Nonvirtual method hiding is forbidden: scpp\compiler\ast_variadic_type_reference::spelling
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	90	Nonvirtual method hiding is forbidden: scpp\compiler\ast_callable_reference_component::spelling
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	118	Nonvirtual method hiding is forbidden: scpp\compiler\ast_compound_type_reference::spelling
-Nonvirtual method hiding is forbidden	compiler-scpp/types/async.phs	67	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::async_task
-Nonvirtual method hiding is forbidden	compiler-scpp/types/async.phs	67	Nonvirtual method hiding is forbidden: scpp\compiler\record_handle_definition::async_task
-Nonvirtual method hiding is forbidden	compiler-scpp/types/async.phs	67	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::async_task
-Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	41	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::structural_encoding
-Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	183	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	220	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::cpp_conversion_adapter
-Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	227	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::prepare_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	234	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::prepare_binary
-Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	246	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::lower_prepared_binary
-Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	256	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::prepare_compound
-Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	261	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::lower_prepared_compound
-Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	267	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::lower_cpp_update
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	80	Nonvirtual method hiding is forbidden: scpp\compiler\callback_type_definition::cpp_trivial_value
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	88	Nonvirtual method hiding is forbidden: scpp\compiler\callback_type_definition::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	94	Nonvirtual method hiding is forbidden: scpp\compiler\callback_type_definition::matches
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	101	Nonvirtual method hiding is forbidden: scpp\compiler\callback_type_definition::prepare_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	141	Nonvirtual method hiding is forbidden: scpp\compiler\callback_view_type::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	147	Nonvirtual method hiding is forbidden: scpp\compiler\callback_view_type::lower_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	193	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::matches
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	207	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	213	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::supports_instance_field
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	219	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	226	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::prepare_condition
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	231	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::lower_cpp_condition
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	244	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::prepare_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	285	Nonvirtual method hiding is forbidden: scpp\compiler\lambda_type_definition::cpp_trivial_value
-Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	291	Nonvirtual method hiding is forbidden: scpp\compiler\lambda_type_definition::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	24	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::structural_encoding
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	54	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::supports_static_property
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	103	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::lower_prepared_binary
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	111	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::cpp_direct_binary
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	118	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::lower_cpp_update
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	137	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::prepare_condition
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	143	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::condition_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	149	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	156	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::cpp_conversion_adapter
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	338	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_sentinel_type_definition::prepare_literal
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	349	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_sentinel_type_definition::lower_cpp_literal
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::concrete_storage_support
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\hash_type_definition::concrete_storage_support
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::concrete_storage_support
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\record_handle_definition::concrete_storage_support
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::concrete_storage_support
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\vector_type_definition::concrete_storage_support
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::collection_type
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\hash_type_definition::collection_type
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::collection_type
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::collection_type
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\vector_type_definition::collection_type
-Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	61	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::constant_dispatch
-Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	78	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	84	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::supports_instance_field
-Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	97	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::supports_async_parameter
-Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	103	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::cpp_trivial_value
-Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	109	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::binary_result
-Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	116	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::lower_cpp_binary
-Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	122	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::cpp_binary_reorderable
-Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	141	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	37	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	43	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::supports_instance_field
-Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	50	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::runtime_method
-Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	56	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	62	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::prepare_condition
-Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	67	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::lower_cpp_condition
-Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	74	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::prepare_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	80	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::cpp_conversion_adapter
-Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	80	Nonvirtual method hiding is forbidden: scpp\compiler\fixed_array_type::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	86	Nonvirtual method hiding is forbidden: scpp\compiler\fixed_array_type::supports_instance_field
-Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	92	Nonvirtual method hiding is forbidden: scpp\compiler\fixed_array_type::supports_static_property
-Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	158	Nonvirtual method hiding is forbidden: scpp\compiler\fixed_array_type::prepare_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	197	Nonvirtual method hiding is forbidden: scpp\compiler\constant_table_type::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/generator.phs	33	Nonvirtual method hiding is forbidden: scpp\compiler\generator_type_definition::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/generator.phs	40	Nonvirtual method hiding is forbidden: scpp\compiler\generator_type_definition::prepare_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/generator.phs	83	Nonvirtual method hiding is forbidden: scpp\compiler\generator_type_definition::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	42	Nonvirtual method hiding is forbidden: scpp\compiler\hash_type_definition::structural_encoding
-Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	263	Nonvirtual method hiding is forbidden: scpp\compiler\weak_key_map_type::supports_instance_field
-Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	268	Nonvirtual method hiding is forbidden: scpp\compiler\weak_key_map_type::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	273	Nonvirtual method hiding is forbidden: scpp\compiler\weak_key_map_type::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	323	Nonvirtual method hiding is forbidden: scpp\compiler\weak_key_map_type::runtime_method
-Nonvirtual method hiding is forbidden	compiler-scpp/types/position_index.phs	42	Nonvirtual method hiding is forbidden: scpp\compiler\position_index_type::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/position_index.phs	48	Nonvirtual method hiding is forbidden: scpp\compiler\position_index_type::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/position_index.phs	54	Nonvirtual method hiding is forbidden: scpp\compiler\position_index_type::runtime_method
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	116	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::hash_key_supported
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	123	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::keyed_collection_type
+Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	222	Nonvirtual method hiding is forbidden: scpp\compiler\weak_hash_type::iteration_output_type
 Nonvirtual method hiding is forbidden	compiler-scpp/types/runtime.phs	447	Nonvirtual method hiding is forbidden: scpp\compiler\borrowed_slot_function::is_reference
-Nonvirtual method hiding is forbidden	compiler-scpp/types/segment.phs	46	Nonvirtual method hiding is forbidden: scpp\compiler\segment_type::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/segment.phs	52	Nonvirtual method hiding is forbidden: scpp\compiler\segment_type::prepare_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/segment.phs	108	Nonvirtual method hiding is forbidden: scpp\compiler\type_segment_range::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/segment.phs	121	Nonvirtual method hiding is forbidden: scpp\compiler\type_segment_range::cpp_headers
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	106	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::structural_encoding
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	127	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::default_type
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	183	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::iteration
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	366	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::supports_async_parameter
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	391	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	398	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::lower_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	462	Nonvirtual method hiding is forbidden: scpp\compiler\record_handle_definition::supports_async_parameter
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	468	Nonvirtual method hiding is forbidden: scpp\compiler\record_handle_definition::supports_inferred_local
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	667	Nonvirtual method hiding is forbidden: scpp\compiler\class_union_type_definition::mutates_referenced_value
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	687	Nonvirtual method hiding is forbidden: scpp\compiler\class_union_type_definition::prepare_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	693	Nonvirtual method hiding is forbidden: scpp\compiler\class_union_type_definition::cpp_conversion_adapter
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	729	Nonvirtual method hiding is forbidden: scpp\compiler\intersection_type_definition::prepare_scalar_conversion
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	736	Nonvirtual method hiding is forbidden: scpp\compiler\intersection_type_definition::cpp_conversion_adapter
-Nonvirtual method hiding is forbidden	compiler-scpp/types/vector.phs	48	Nonvirtual method hiding is forbidden: scpp\compiler\vector_type_definition::structural_encoding
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	599	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::lower_cpp_hash_key
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	605	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::lower_cpp_key_equal
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	659	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::convert_scalar_constant
+Override has no inherited virtual target	compiler-scpp/types/hash.phs	168	Override has no inherited virtual target: scpp\compiler\weak_hash_type::lower_cpp_write
 Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	197	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_lambda_expression::accepts_argument_count
 Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	826	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_function_declaration::accepts_argument_count
+Override signature must match exactly except for compatible shared values	compiler-scpp/types/carrier.phs	118	Override signature must match exactly except for compatible shared values: scpp\compiler\carrier_type_definition::lower_cpp_update
 Override signature must match exactly except for compatible shared values	compiler-scpp/types/fixed_array.phs	128	Override signature must match exactly except for compatible shared values: scpp\compiler\fixed_array_type::cardinality_result
 Override signature must match exactly except for compatible shared values	compiler-scpp/types/fixed_array.phs	221	Override signature must match exactly except for compatible shared values: scpp\compiler\constant_table_type::iteration_key_type
 Override signature must match exactly except for compatible shared values	compiler-scpp/types/fixed_array.phs	245	Override signature must match exactly except for compatible shared values: scpp\compiler\constant_table_type::cardinality_result
+Override signature must match exactly except for compatible shared values	compiler-scpp/types/hash.phs	198	Override signature must match exactly except for compatible shared values: scpp\compiler\weak_hash_type::cardinality_result
 Override signature must match exactly except for compatible shared values	compiler-scpp/types/segment.phs	86	Override signature must match exactly except for compatible shared values: scpp\compiler\segment_type::cardinality_result

@@ -30,14 +30,14 @@ final class generator_type_definition extends type_definition implements iterabl
 	}
 
 	###:migration_stub:class:generator_type_definition:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}
 
 	/** Only a fresh producer result may initialize storage; named cursor copies/moves are deferred. */
 	###:migration_stub:class:generator_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -80,7 +80,7 @@ final class generator_type_definition extends type_definition implements iterabl
 
 	/** @return string[] Output storage also covers a discarded key's required native headers. */
 	###:migration_stub:class:generator_type_definition:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
+	public override function cpp_headers(): vector<string> /** list<string> */
 	{
 		return [];
 	}

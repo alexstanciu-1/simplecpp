@@ -63,8 +63,13 @@ trait async_task_storage
 		return false;
 	}
 
-	###:migration_stub:class:concrete_async_task:method:async_task
 	public function async_task(): ?async_task_binding
+	{
+		return $this->resolve_async_task();
+	}
+
+	###:migration_stub:class:concrete_async_task:method:async_task
+	protected function resolve_async_task(): ?async_task_binding
 	{
 		return null;
 	}

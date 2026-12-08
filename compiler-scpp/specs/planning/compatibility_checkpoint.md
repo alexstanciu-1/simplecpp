@@ -837,3 +837,21 @@ The joined type ends before the assignment byte in the shared >= token.
 All 152 files parsed. Preparation cleared exactly the twelve span diagnostics,
 leaving 108 hiding errors on 38 base methods, nine missing interface overrides
 and six incompatible override signatures.
+
+### Type-definition virtual methods
+
+All 33 reviewed base methods have concrete PHP specializations. Preparation and
+lowering use the selected type descriptor for operations such as condition
+admission, storage support and operator lowering. The mirror now declares the
+base methods virtual and marks same-slot declarations throughout the handwritten
+descendants. Trait-provided overrides forward to shared implementations. The
+nested async traits share a protected helper because a direct consumer can alias
+only an ordinary method declared by its directly used trait.
+
+All 152 files parsed. All 100 previous hiding diagnostics for these slots cleared.
+Grouped preparation now reports 36 diagnostics across 14 files (123 previously).
+One newly visible mismatch belongs to this batch: carrier_type_definition adds
+an optional fourth snapshot argument to lower_cpp_update. PHP calls that form
+only after narrowing to a carrier. Review a separate carrier operation while
+retaining the common three-argument override. Six newly visible hiding diagnostics
+refer to other type_definition methods and are indexed in nonvirtual_method_groups.tsv.

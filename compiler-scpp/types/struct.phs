@@ -40,8 +40,23 @@ struct class_union_cache_slot
 final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type
 {
 	use nominal_async_task;
-	use collection_specializations;
-	use concrete_value_storage;
+
+	public override function async_task(): ?async_task_binding
+	{
+		return $this->resolve_async_task();
+	}
+	use collection_specializations { collection_type as private trait_collection_type; }
+
+	public override function collection_type(string $family, ?type_definition $key): ?type_definition
+	{
+		return $this->trait_collection_type($family, $key);
+	}
+	use concrete_value_storage { concrete_storage_support as private trait_concrete_storage_support; }
+
+	public override function concrete_storage_support(string $requirement): ?bool
+	{
+		return $this->trait_concrete_storage_support($requirement);
+	}
 
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */
@@ -103,7 +118,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** METHODS */
 	###:migration_stub:class:record_type_definition:method:structural_encoding
-	public function structural_encoding(): ?encoding_shape
+	public override function structural_encoding(): ?encoding_shape
 	{
 		return null;
 	}
@@ -124,7 +139,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** Bare classes/interfaces use required shared values; bare structs retain inline values. */
 	###:migration_stub:class:record_type_definition:method:default_type
-	public function default_type(): type_definition
+	public override function default_type(): type_definition
 	{
 		throw new \Exception("Unported class:record_type_definition:method:default_type");
 	}
@@ -180,7 +195,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	###:migration_stub:class:record_type_definition:method:iteration
-	public function iteration(): ?iterable_type
+	public override function iteration(): ?iterable_type
 	{
 		return null;
 	}
@@ -363,7 +378,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	###:migration_stub:class:record_type_definition:method:supports_async_parameter
-	public function supports_async_parameter(): bool
+	public override function supports_async_parameter(): bool
 	{
 		return false;
 	}
@@ -388,14 +403,14 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	###:migration_stub:class:record_type_definition:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}
 
 	/** Snapshot a field value before overwriting storage that might own its containing allocation. */
 	###:migration_stub:class:record_type_definition:method:lower_scalar_conversion
-	public function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	public override function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
 	}
@@ -445,8 +460,18 @@ final class record_type_definition extends inheritable_type_definition implement
 /** Canonical identity of a strong owner or weak observer of an application record. */
 abstract class record_handle_definition extends type_definition
 {
-	use concrete_value_storage;
+	use concrete_value_storage { concrete_storage_support as private trait_concrete_storage_support; }
+
+	public override function concrete_storage_support(string $requirement): ?bool
+	{
+		return $this->trait_concrete_storage_support($requirement);
+	}
 	use concrete_async_task;
+
+	public override function async_task(): ?async_task_binding
+	{
+		return $this->resolve_async_task();
+	}
 
 	/** Native non-owning payload identity. */
 	###:migration_issue:ownership:class:record_handle_definition:property:payload:type:record_type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
@@ -459,13 +484,13 @@ abstract class record_handle_definition extends type_definition
 	}
 
 	###:migration_stub:class:record_handle_definition:method:supports_async_parameter
-	public function supports_async_parameter(): bool
+	public override function supports_async_parameter(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:record_handle_definition:method:supports_inferred_local
-	public function supports_inferred_local(): bool
+	public override function supports_inferred_local(): bool
 	{
 		return false;
 	}
@@ -474,7 +499,12 @@ abstract class record_handle_definition extends type_definition
 /** Observer of an exact struct allocation, e.g. weak<Point>. Only lock() exposes its payload. */
 final class weak_record_type_definition extends record_handle_definition
 {
-	use collection_specializations;
+	use collection_specializations { collection_type as private trait_collection_type; }
+
+	public override function collection_type(string $family, ?type_definition $key): ?type_definition
+	{
+		return $this->trait_collection_type($family, $key);
+	}
 
 	private ?runtime_function $emptiness = null;
 
@@ -492,7 +522,7 @@ final class weak_record_type_definition extends record_handle_definition
 
 	/** Observe the handle's control block without attempting to lock the payload. */
 	###:migration_stub:class:weak_record_type_definition:method:runtime_method
-	public function runtime_method(string $name): ?runtime_function
+	public override function runtime_method(string $name): ?runtime_function
 	{
 		return null;
 	}
@@ -501,7 +531,12 @@ final class weak_record_type_definition extends record_handle_definition
 /** Exact record owner contract: explicit shared<Struct>, required Class or optional ?Class. */
 final class shared_record_type_definition extends record_handle_definition implements narrowed_record_view
 {
-	use collection_specializations;
+	use collection_specializations { collection_type as private trait_collection_type; }
+
+	public override function collection_type(string $family, ?type_definition $key): ?type_definition
+	{
+		return $this->trait_collection_type($family, $key);
+	}
 	use hash_key_specializations;
 
 	/** PROPERTIES */
@@ -523,38 +558,38 @@ final class shared_record_type_definition extends record_handle_definition imple
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:supports_static_property
-	public function supports_static_property(): bool
+	public override function supports_static_property(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:structural_encoding
-	public function structural_encoding(): ?encoding_shape
+	public override function structural_encoding(): ?encoding_shape
 	{
 		return null;
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:mutates_referenced_value
-	public function mutates_referenced_value(): bool
+	public override function mutates_referenced_value(): bool
 	{
 		return false;
 	}
 
 	/** Borrow the payload's settled traversal while the emitter retains this shared allocation. */
 	###:migration_stub:class:shared_record_type_definition:method:iteration
-	public function iteration(): ?iterable_type
+	public override function iteration(): ?iterable_type
 	{
 		return null;
 	}
 
 	/** A condition observes ownership without retaining the allocation. */
 	###:migration_stub:class:shared_record_type_definition:method:prepare_condition
-	public function prepare_condition(ast_expression $value): void
+	public override function prepare_condition(ast_expression $value): void
 	{
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:lower_cpp_condition
-	public function lower_cpp_condition(string $value, bool $negated = false): string
+	public override function lower_cpp_condition(string $value, bool $negated = false): string
 	{
 		return "";
 	}
@@ -574,20 +609,20 @@ final class shared_record_type_definition extends record_handle_definition imple
 
 	/** Ordinary and strict equality use allocation identity for owners and presence for null. */
 	###:migration_stub:class:shared_record_type_definition:method:prepare_binary
-	public function prepare_binary(ast_binary_expression $value): void
+	public override function prepare_binary(ast_binary_expression $value): void
 	{
 	}
 
 	/** Preserve effects of a null-valued expression and evaluate operands once in source order. */
 	###:migration_stub:class:shared_record_type_definition:method:lower_prepared_binary
-	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
+	public override function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
 		bool $bare_comparison = false): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:cpp_direct_binary
-	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
+	public override function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
 	{
 		return false;
 	}
@@ -601,21 +636,21 @@ final class shared_record_type_definition extends record_handle_definition imple
 
 	/** Same-payload contracts share storage; required destinations check potentially empty owners. */
 	###:migration_stub:class:shared_record_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	/** Select the shared-view pattern from settled conversion facts; no ancestry query occurs here. */
 	###:migration_stub:class:shared_record_type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public override function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}
 
 	/** Emit remaining presence/empty conversion after any concrete view adapter. */
 	###:migration_stub:class:shared_record_type_definition:method:lower_scalar_conversion
-	public function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	public override function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
 	}
@@ -664,7 +699,7 @@ final class class_union_type_definition extends type_definition
 	}
 
 	###:migration_stub:class:class_union_type_definition:method:mutates_referenced_value
-	public function mutates_referenced_value(): bool
+	public override function mutates_referenced_value(): bool
 	{
 		return false;
 	}
@@ -684,13 +719,13 @@ final class class_union_type_definition extends type_definition
 
 	/** Test membership before choosing the existing shared-owner conversion. */
 	###:migration_stub:class:class_union_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:class_union_type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public override function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}
@@ -726,14 +761,14 @@ final class intersection_type_definition extends type_definition
 
 	/** Prove both components from the declared argument type and record the native view adjustments. */
 	###:migration_stub:class:intersection_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	/** Bind once by transferring the input snapshot into one owner and setting its two typed views. */
 	###:migration_stub:class:intersection_type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public override function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}

@@ -19,8 +19,18 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	{
 		return "";
 	}
-	use collection_specializations;
-	use concrete_value_storage;
+	use collection_specializations { collection_type as private trait_collection_type; }
+
+	public override function collection_type(string $family, ?type_definition $key): ?type_definition
+	{
+		return $this->trait_collection_type($family, $key);
+	}
+	use concrete_value_storage { concrete_storage_support as private trait_concrete_storage_support; }
+
+	public override function concrete_storage_support(string $requirement): ?bool
+	{
+		return $this->trait_concrete_storage_support($requirement);
+	}
 
 	/** PROPERTIES */
 	/** Native non-owning canonical value type. */
@@ -39,7 +49,7 @@ abstract class hash_type_definition extends type_definition implements readonly_
 
 	/** METHODS */
 	###:migration_stub:class:hash_type_definition:method:structural_encoding
-	public function structural_encoding(): ?encoding_shape
+	public override function structural_encoding(): ?encoding_shape
 	{
 		return null;
 	}
