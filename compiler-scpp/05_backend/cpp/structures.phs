@@ -39,6 +39,17 @@ final class cpp_resume_loop
 	}
 }
 
+/** A private C++ layout fragment and the namespace used to assemble its preamble. */
+final class cpp_scoped_declaration
+{
+	public readonly string $scope;
+	public readonly string $declaration;
+
+	public function __construct(set:$scope, set:$declaration)
+	{
+	}
+}
+
 /** Complete candidate bundle; logical source membership is independent of physical output spelling. */
 final readonly class cpp_program_output
 {

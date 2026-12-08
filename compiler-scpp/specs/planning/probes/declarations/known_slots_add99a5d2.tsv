@@ -1,0 +1,670 @@
+id	file	kind	symbol	native_target	basis
+1	01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($cache)	string	Mirror declaration absent at this path; reconcile symbol first
+2	01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($dependencies)	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+3	01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($name)	string	Mirror declaration absent at this path; reconcile symbol first
+4	01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($provider)	string	Mirror declaration absent at this path; reconcile symbol first
+5	01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($root)	string	Mirror declaration absent at this path; reconcile symbol first
+6	01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($inputs)	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+7	01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($providers)	hash<expression_provider,string>	Mirror declaration absent at this path; reconcile symbol first
+8	01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($selected)	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+9	01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::provider_identity	string	Mirror declaration absent at this path; reconcile symbol first
+10	01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::selection_fingerprint	string	Mirror declaration absent at this path; reconcile symbol first
+11	01_prepare_inputs/manifest	field	scpp\compiler\module_activation_request::$manifest_path	string	Mirror declaration absent at this path; reconcile symbol first
+12	01_prepare_inputs/manifest	field	scpp\compiler\module_activation_request::$requested_modules	vector<string>	Mirror declaration absent at this path; reconcile symbol first
+13	01_prepare_inputs/manifest	parameter	scpp\compiler\module_activation_request::__construct($manifest_path)	string	Mirror declaration absent at this path; reconcile symbol first
+14	01_prepare_inputs/manifest	parameter	scpp\compiler\module_activation_request::__construct($requested_modules)	vector<string>	Mirror declaration absent at this path; reconcile symbol first
+15	01_prepare_inputs/manifest	return	scpp\compiler\module_activation_request::__construct	Implicit constructor result	Mirror declaration absent at this path
+16	01_prepare_inputs/modules	field	scpp\compiler\source_unit::$size	uint64	PHP inline width hint
+17	01_prepare_inputs/pipe_provider	field	scpp\compiler\pipe_syntax::$opening	uint32	PHP inline width hint
+18	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($length)	int	Mirror declaration absent at this path; reconcile symbol first
+19	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($opening)	int	Mirror declaration absent at this path; reconcile symbol first
+20	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($source)	source_file	Mirror declaration absent at this path; reconcile symbol first
+21	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::exchange($requests)	vector<provider_exchange_request>	Ordered homogeneous PHP list; native element contract required
+22	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::file_fingerprint($source)	source_file	Mirror declaration absent at this path; reconcile symbol first
+23	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generation_fingerprint($signature)	string	Mirror declaration absent at this path; reconcile symbol first
+24	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($block)	?string	Mirror declaration absent at this path; reconcile symbol first
+25	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($declaration)	string	Mirror declaration absent at this path; reconcile symbol first
+26	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($introducer)	string	Mirror declaration absent at this path; reconcile symbol first
+27	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($ordinal)	int	Mirror declaration absent at this path; reconcile symbol first
+28	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::site_id($source)	string	Mirror declaration absent at this path; reconcile symbol first
+29	01_prepare_inputs/pipe_provider	parameter	scpp\compiler\pipe_syntax::__construct($opening)	uint32	PHP inline width hint
+30	01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::block_fingerprint	string	Mirror declaration absent at this path; reconcile symbol first
+31	01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::file_fingerprint	string	Mirror declaration absent at this path; reconcile symbol first
+32	01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generation_fingerprint	string	Mirror declaration absent at this path; reconcile symbol first
+33	01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::site_id	string	Mirror declaration absent at this path; reconcile symbol first
+34	01_prepare_inputs/source_generator	field	scpp\compiler\source_generator_state::$key	string	Mirror declaration absent at this path; reconcile symbol first
+35	01_prepare_inputs/source_generator	field	scpp\compiler\source_generator_state::$outputs	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+36	01_prepare_inputs/source_generator	parameter	scpp\compiler\Source_Generator::input_fingerprint($exe)	string	Mirror declaration absent at this path; reconcile symbol first
+37	01_prepare_inputs/source_generator	parameter	scpp\compiler\Source_Generator::input_fingerprint($inputs)	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+38	01_prepare_inputs/source_generator	parameter	scpp\compiler\source_generator_state::__construct($key)	string	Mirror declaration absent at this path; reconcile symbol first
+39	01_prepare_inputs/source_generator	parameter	scpp\compiler\source_generator_state::__construct($outputs)	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+40	01_prepare_inputs/source_generator	parameter	scpp\compiler\source_generator_state::read($path)	string	Mirror declaration absent at this path; reconcile symbol first
+41	01_prepare_inputs/source_generator	return	scpp\compiler\Source_Generator::input_fingerprint	string	Mirror declaration absent at this path; reconcile symbol first
+42	01_prepare_inputs/source_generator	return	scpp\compiler\source_generator_state::__construct	Implicit constructor result	Mirror declaration absent at this path
+43	01_prepare_inputs/source_generator	return	scpp\compiler\source_generator_state::read	?self	Mirror declaration absent at this path; reconcile symbol first
+44	01_prepare_inputs/structures	parameter	scpp\compiler\source_file::location($offset)	uint32	PHP inline width hint
+45	02_tokenize/python_layout	field	scpp\compiler\Python_Layout::$line_start	uint32	PHP inline width hint
+46	02_tokenize/structures	field	scpp\compiler\token::$length	uint32	PHP inline width hint
+47	02_tokenize/structures	field	scpp\compiler\token::$offset	uint32	PHP inline width hint
+48	02_tokenize/structures	field	scpp\compiler\token_list::$byte_end	uint32	PHP inline width hint
+49	02_tokenize/structures	parameter	scpp\compiler\token::__construct($length)	uint32	PHP inline width hint
+50	02_tokenize/structures	parameter	scpp\compiler\token::__construct($offset)	uint32	PHP inline width hint
+51	02_tokenize/structures	parameter	scpp\compiler\token_list::__construct($byte_end)	?uint32	PHP inline width hint
+52	02_tokenize/structures	parameter	scpp\compiler\token_list::operator_text_at($index)	uint32	PHP inline width hint
+53	02_tokenize/structures	parameter	scpp\compiler\token_list::text_at($index)	uint32	PHP inline width hint
+54	02_tokenize/tokens	field	scpp\compiler\scanned_word::$start	uint32	Mirror declaration absent at this path; reconcile symbol first
+55	02_tokenize/tokens	field	scpp\compiler\scanned_word::$text	string	Mirror declaration absent at this path; reconcile symbol first
+56	02_tokenize/tokens	parameter	scpp\compiler\Tokenizer::classified_tokens($limit)	uint32	PHP inline width hint
+57	02_tokenize/tokens	parameter	scpp\compiler\Tokenizer::classified_tokens($start_offset)	uint32	PHP inline width hint
+58	02_tokenize/tokens	parameter	scpp\compiler\Tokenizer::closed_quote($opening)	uint8	PHP inline width hint
+59	02_tokenize/tokens	parameter	scpp\compiler\Tokenizer::js_function_tokens($start)	uint32	PHP inline width hint
+60	02_tokenize/tokens	parameter	scpp\compiler\scanned_word::read($offset)	uint32	Mirror declaration absent at this path; reconcile symbol first
+61	02_tokenize/tokens	parameter	scpp\compiler\scanned_word::read($pattern)	string	Mirror declaration absent at this path; reconcile symbol first
+62	02_tokenize/tokens	parameter	scpp\compiler\scanned_word::read($source)	string	Mirror declaration absent at this path; reconcile symbol first
+63	02_tokenize/tokens	return	scpp\compiler\Tokenizer::invalid_utf8_offset	uint32	PHP inline width hint
+64	02_tokenize/tokens	return	scpp\compiler\scanned_word::read	bool	Mirror declaration absent at this path; reconcile symbol first
+65	03_parse/collect/collect	field	scpp\compiler\Body_Collection::$next_id	uint32	PHP inline width hint
+66	03_parse/collect/collect	parameter	scpp\compiler\Arrow_Captures::read($start)	uint32	PHP inline width hint
+67	03_parse/collect/collect	parameter	scpp\compiler\Arrow_Captures::read($string_offset)	?uint32	PHP inline width hint
+68	03_parse/collect/collect	parameter	scpp\compiler\Body_Collection::block($end)	uint32	PHP inline width hint
+69	03_parse/collect/collect	parameter	scpp\compiler\Body_Collection::block($start)	uint32	PHP inline width hint
+70	03_parse/collect/collect	parameter	scpp\compiler\Body_Collection::body($end)	uint32	PHP inline width hint
+71	03_parse/collect/collect	parameter	scpp\compiler\Body_Collection::body($start)	uint32	PHP inline width hint
+72	03_parse/collect/collect	parameter	scpp\compiler\Body_Collection::produced_binding($start)	uint32	PHP inline width hint
+73	03_parse/collect/collect	parameter	scpp\compiler\Body_Collection::statement($position)	uint32	PHP inline width hint
+74	03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::kind($node)	ast_file_declaration	Use the current named PHP contract
+75	03_parse/collect/structures	field	scpp\compiler\scope::$namespace	?string	Mirror declaration absent at this path; reconcile symbol first
+76	03_parse/collect/structures	field	scpp\compiler\scope::$recent_entries	hash<symbol_entry,string>	Mirror declaration absent at this path; reconcile symbol first
+77	03_parse/collect/structures	parameter	scpp\compiler\declaration_sink::discovered($declaration)	ast_file_declaration	Use the current named PHP contract
+78	03_parse/collect/structures	parameter	scpp\compiler\scope::publish_entry($changed)	bool	Mirror declaration absent at this path; reconcile symbol first
+79	03_parse/collect/structures	parameter	scpp\compiler\scope::publish_entry($head)	?ast_declaration_interface	Mirror declaration absent at this path; reconcile symbol first
+80	03_parse/collect/structures	parameter	scpp\compiler\scope::publish_entry($key)	string	Mirror declaration absent at this path; reconcile symbol first
+81	03_parse/collect/structures	return	scpp\compiler\scope::begin_publication	void	Mirror declaration absent at this path; reconcile symbol first
+82	03_parse/collect/structures	return	scpp\compiler\scope::publish_entry	void	Mirror declaration absent at this path; reconcile symbol first
+83	03_parse/cursor	field	scpp\compiler\Syntax_Cursor::$index	uint32	PHP inline width hint
+84	03_parse/cursor	parameter	scpp\compiler\Syntax_Cursor::__construct($start)	uint32	PHP inline width hint
+85	03_parse/cursor	return	scpp\compiler\Syntax_Cursor::offset	uint32	PHP inline width hint
+86	03_parse/cursor	return	scpp\compiler\Syntax_Cursor::position	uint32	PHP inline width hint
+87	03_parse/cursor	return	scpp\compiler\Syntax_Cursor::take	uint32	PHP inline width hint
+88	03_parse/flavors/python	return	scpp\compiler\Python_Grammar::precedence	uint8	PHP inline width hint
+89	03_parse/imports	parameter	scpp\compiler\Import_Syntax::binding($start)	uint32	PHP inline width hint
+90	03_parse/interpolation	parameter	scpp\compiler\Interpolation::parse($token)	uint32	PHP inline width hint
+91	03_parse/parser	field	scpp\compiler\assignment_target::$name	string	Mirror declaration absent at this path; reconcile symbol first
+92	03_parse/parser	field	scpp\compiler\assignment_target::$token	uint32	Mirror declaration absent at this path; reconcile symbol first
+93	03_parse/parser	field	scpp\compiler\destructure_binding::$name	string	Mirror declaration absent at this path; reconcile symbol first
+94	03_parse/parser	field	scpp\compiler\destructure_binding::$token	uint32	Mirror declaration absent at this path; reconcile symbol first
+95	03_parse/parser	parameter	scpp\compiler\Parser::__construct($start)	uint32	PHP inline width hint
+96	03_parse/parser	parameter	scpp\compiler\Parser::assignment($start)	uint32	PHP inline width hint
+97	03_parse/parser	parameter	scpp\compiler\Parser::call_arguments($start)	uint32	PHP inline width hint
+98	03_parse/parser	parameter	scpp\compiler\Parser::declaration($start)	uint32	PHP inline width hint
+99	03_parse/parser	parameter	scpp\compiler\Parser::indexed_mutation($end)	uint32	PHP inline width hint
+100	03_parse/parser	parameter	scpp\compiler\Parser::js_function_fragment($start)	uint32	PHP inline width hint
+101	03_parse/parser	parameter	scpp\compiler\Parser::literal_initializer($allow_collection)	bool	Mirror declaration absent at this path; reconcile symbol first
+102	03_parse/parser	parameter	scpp\compiler\Parser::parallel_body($start)	uint32	PHP inline width hint
+103	03_parse/parser	parameter	scpp\compiler\Parser::property_update($start)	uint32	PHP inline width hint
+104	03_parse/parser	parameter	scpp\compiler\Parser::python_assignment_block($targets)	vector<assignment_target>	Ordered homogeneous PHP list; native element contract required
+105	03_parse/parser	parameter	scpp\compiler\Parser::python_not($minimum_precedence)	uint8	PHP inline width hint
+106	03_parse/parser	parameter	scpp\compiler\Parser::value($minimum_precedence)	uint8	PHP inline width hint
+107	03_parse/parser	parameter	scpp\compiler\assignment_target::__construct($name)	string	Mirror declaration absent at this path; reconcile symbol first
+108	03_parse/parser	parameter	scpp\compiler\assignment_target::__construct($token)	uint32	Mirror declaration absent at this path; reconcile symbol first
+109	03_parse/parser	parameter	scpp\compiler\destructure_binding::__construct($name)	string	Mirror declaration absent at this path; reconcile symbol first
+110	03_parse/parser	parameter	scpp\compiler\destructure_binding::__construct($token)	uint32	Mirror declaration absent at this path; reconcile symbol first
+111	03_parse/parser	return	scpp\compiler\Parser::close_suite	uint32	PHP inline width hint
+112	03_parse/parser	return	scpp\compiler\Parser::collection_literal	ast_collection_literal	Current PHP nominal contract replaces mirror union
+113	03_parse/parser	return	scpp\compiler\Parser::open_suite	uint32	PHP inline width hint
+114	03_parse/parser	return	scpp\compiler\Parser::statement_end	uint32	PHP inline width hint
+115	03_parse/parser	return	scpp\compiler\assignment_target::__construct	Implicit constructor result	Mirror declaration absent at this path
+116	03_parse/parser	return	scpp\compiler\destructure_binding::__construct	Implicit constructor result	Mirror declaration absent at this path
+117	03_parse/structs	field	scpp\compiler\trait_method_alias::$adaptation_token	uint32	Mirror declaration absent at this path; reconcile symbol first
+118	03_parse/structs	field	scpp\compiler\trait_method_alias::$alias_name	string	Mirror declaration absent at this path; reconcile symbol first
+119	03_parse/structs	field	scpp\compiler\trait_method_alias::$original_name	string	Mirror declaration absent at this path; reconcile symbol first
+120	03_parse/structs	parameter	scpp\compiler\trait_method_alias::__construct($adaptation_token)	uint32	Mirror declaration absent at this path; reconcile symbol first
+121	03_parse/structs	parameter	scpp\compiler\trait_method_alias::__construct($alias_name)	string	Mirror declaration absent at this path; reconcile symbol first
+122	03_parse/structs	parameter	scpp\compiler\trait_method_alias::__construct($original_name)	string	Mirror declaration absent at this path; reconcile symbol first
+123	03_parse/structs	return	scpp\compiler\Record_Syntax::read	ast_field_owner	Current PHP nominal contract replaces mirror union
+124	03_parse/structs	return	scpp\compiler\trait_method_alias::__construct	Implicit constructor result	Mirror declaration absent at this path
+125	03_parse/structures/abstract	field	scpp\compiler\ast_chain_site::$receiver	?ast_expression	Mirror declaration absent at this path; reconcile symbol first
+126	03_parse/structures/abstract	field	scpp\compiler\ast_closure_body::$end	uint32	Mirror declaration absent at this path; reconcile symbol first
+127	03_parse/structures/abstract	field	scpp\compiler\ast_declaration::$duplicate_element	?ast_declaration_interface	Mirror declaration absent at this path; reconcile symbol first
+128	03_parse/structures/abstract	field	scpp\compiler\ast_declaration::$namespace	?string	Spelling matches; native type qualification outstanding
+129	03_parse/structures/abstract	field	scpp\compiler\ast_declaration::$short_name	string	Spelling matches; native type qualification outstanding
+130	03_parse/structures/abstract	field	scpp\compiler\ast_expression::$constant_known	bool	Mirror declaration absent at this path; reconcile symbol first
+131	03_parse/structures/abstract	field	scpp\compiler\ast_field_owner::$fields	hash<ast_instance_field,string>	Mirror declaration absent at this path; reconcile symbol first
+132	03_parse/structures/abstract	field	scpp\compiler\ast_methods::$methods	hash<weak<ast_function_declaration>,string>	Explicit mirror mapping or homogeneous PHP hint
+133	03_parse/structures/abstract	field	scpp\compiler\ast_node::$end	uint32	PHP inline width hint
+134	03_parse/structures/abstract	field	scpp\compiler\ast_node::$start	uint32	PHP inline width hint
+135	03_parse/structures/abstract	field	scpp\compiler\ast_transfer_destination::$start	uint32	Mirror declaration absent at this path; reconcile symbol first
+136	03_parse/structures/abstract	parameter	scpp\compiler\ast_closure_body::attach($parent)	ast_node	Mirror declaration absent at this path; reconcile symbol first
+137	03_parse/structures/abstract	parameter	scpp\compiler\ast_declaration::link_duplicate($duplicate_element)	ast_declaration_interface	Mirror declaration absent at this path; reconcile symbol first
+138	03_parse/structures/abstract	parameter	scpp\compiler\ast_declaration_interface::link_duplicate($duplicate_element)	ast_declaration_interface	Mirror declaration absent at this path; reconcile symbol first
+139	03_parse/structures/abstract	parameter	scpp\compiler\ast_expression::settle_value($known)	bool	Mirror declaration absent at this path; reconcile symbol first
+140	03_parse/structures/abstract	parameter	scpp\compiler\ast_node::__construct($end)	uint32	PHP inline width hint
+141	03_parse/structures/abstract	parameter	scpp\compiler\ast_node::__construct($start)	uint32	PHP inline width hint
+142	03_parse/structures/abstract	parameter	scpp\compiler\ast_storage_write::__construct($end)	uint32	PHP inline width hint
+143	03_parse/structures/abstract	parameter	scpp\compiler\ast_storage_write::__construct($start)	uint32	PHP inline width hint
+144	03_parse/structures/abstract	return	scpp\compiler\ast_closure_body::attach	void	Mirror declaration absent at this path; reconcile symbol first
+145	03_parse/structures/abstract	return	scpp\compiler\ast_declaration::clear_duplicate	void	Mirror declaration absent at this path; reconcile symbol first
+146	03_parse/structures/abstract	return	scpp\compiler\ast_declaration::duplicate_element	?ast_declaration_interface	Mirror declaration absent at this path; reconcile symbol first
+147	03_parse/structures/abstract	return	scpp\compiler\ast_declaration::link_duplicate	void	Mirror declaration absent at this path; reconcile symbol first
+148	03_parse/structures/abstract	return	scpp\compiler\ast_declaration_interface::clear_duplicate	void	Mirror declaration absent at this path; reconcile symbol first
+149	03_parse/structures/abstract	return	scpp\compiler\ast_declaration_interface::duplicate_element	?ast_declaration_interface	Mirror declaration absent at this path; reconcile symbol first
+150	03_parse/structures/abstract	return	scpp\compiler\ast_declaration_interface::link_duplicate	void	Mirror declaration absent at this path; reconcile symbol first
+151	03_parse/structures/abstract	return	scpp\compiler\ast_declaration_site::name_position	uint32	PHP inline width hint
+152	03_parse/structures/abstract	return	scpp\compiler\ast_dispatch_clause::case_labels	vector<ast_expression>	Mirror declaration absent at this path; reconcile symbol first
+153	03_parse/structures/abstract	return	scpp\compiler\ast_local_binding::storage_id	uint32	PHP inline width hint
+154	03_parse/structures/abstract	return	scpp\compiler\ast_node::byte_end	uint32	PHP inline width hint
+155	03_parse/structures/abstract	return	scpp\compiler\ast_node::byte_start	uint32	PHP inline width hint
+156	03_parse/structures/abstract	return	scpp\compiler\direct_name_target::bound_name	name_binding	Mirror declaration absent at this path; reconcile symbol first
+157	03_parse/structures/abstract	return	scpp\compiler\indirect_call_target::direct_signature	?callable_signature	Mirror declaration absent at this path; reconcile symbol first
+158	03_parse/structures/abstract	return	scpp\compiler\prepared_name_target::bound_name	?name_binding	Mirror declaration absent at this path; reconcile symbol first
+159	03_parse/structures/blocks	field	scpp\compiler\ast_produced_binding::$id	uint32	PHP inline width hint
+160	03_parse/structures/blocks	field	scpp\compiler\ast_throw_expression::$conversion	?uint16	PHP inline width hint
+161	03_parse/structures/blocks	field	scpp\compiler\ast_try_statement::$completion	?uint8	PHP inline width hint
+162	03_parse/structures/blocks	field	scpp\compiler\ast_try_statement::$protected_completion	?uint8	PHP inline width hint
+163	03_parse/structures/blocks	parameter	scpp\compiler\ast_branch_arm::__construct($end)	uint32	PHP inline width hint
+164	03_parse/structures/blocks	parameter	scpp\compiler\ast_branch_arm::__construct($start)	uint32	PHP inline width hint
+165	03_parse/structures/blocks	parameter	scpp\compiler\ast_branch_statement::__construct($end)	uint32	PHP inline width hint
+166	03_parse/structures/blocks	parameter	scpp\compiler\ast_branch_statement::__construct($start)	uint32	PHP inline width hint
+167	03_parse/structures/blocks	parameter	scpp\compiler\ast_catch_clause::__construct($start)	uint32	PHP inline width hint
+168	03_parse/structures/blocks	parameter	scpp\compiler\ast_produced_binding::__construct($id)	uint32	PHP inline width hint
+169	03_parse/structures/blocks	parameter	scpp\compiler\ast_produced_binding::__construct($start)	uint32	PHP inline width hint
+170	03_parse/structures/blocks	parameter	scpp\compiler\ast_statement_block::__construct($end)	uint32	PHP inline width hint
+171	03_parse/structures/blocks	parameter	scpp\compiler\ast_statement_block::__construct($start)	uint32	PHP inline width hint
+172	03_parse/structures/blocks	parameter	scpp\compiler\ast_throw_expression::__construct($start)	uint32	PHP inline width hint
+173	03_parse/structures/blocks	parameter	scpp\compiler\ast_throw_statement::__construct($end)	uint32	PHP inline width hint
+174	03_parse/structures/blocks	parameter	scpp\compiler\ast_try_statement::__construct($start)	uint32	PHP inline width hint
+175	03_parse/structures/blocks	return	scpp\compiler\ast_produced_binding::name_position	uint32	PHP inline width hint
+176	03_parse/structures/blocks	return	scpp\compiler\ast_produced_binding::storage_id	uint32	PHP inline width hint
+177	03_parse/structures/blocks	return	scpp\compiler\ast_switch_arm::case_labels	vector<ast_expression>	Mirror declaration absent at this path; reconcile symbol first
+178	03_parse/structures/collections	field	scpp\compiler\ast_append_statement::$conversion	?uint16	PHP inline width hint
+179	03_parse/structures/collections	field	scpp\compiler\ast_collection_expression::$suspends	bool	Mirror declaration absent at this path; reconcile symbol first
+180	03_parse/structures/collections	field	scpp\compiler\ast_index_assignment::$conversion	?uint16	PHP inline width hint
+181	03_parse/structures/collections	field	scpp\compiler\ast_keyed_collection_expression::$suspends	bool	Mirror declaration absent at this path; reconcile symbol first
+182	03_parse/structures/collections	field	scpp\compiler\ast_keyed_entry::$conversion	?uint16	PHP inline width hint
+183	03_parse/structures/collections	field	scpp\compiler\prepared_index_mutation::$prepared_root	?ast_storage_root	Spelling matches; native type qualification outstanding
+184	03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::__construct($end)	uint32	PHP inline width hint
+185	03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::settle_append($conversion)	uint16	PHP inline width hint
+186	03_parse/structures/collections	parameter	scpp\compiler\ast_collection_expression::__construct($end)	uint32	PHP inline width hint
+187	03_parse/structures/collections	parameter	scpp\compiler\ast_collection_expression::__construct($start)	uint32	PHP inline width hint
+188	03_parse/structures/collections	parameter	scpp\compiler\ast_collection_expression::element_conversion($position)	uint32	PHP inline width hint
+189	03_parse/structures/collections	parameter	scpp\compiler\ast_destructure_read::__construct($end)	uint32	PHP inline width hint
+190	03_parse/structures/collections	parameter	scpp\compiler\ast_index_assignment::__construct($end)	uint32	PHP inline width hint
+191	03_parse/structures/collections	parameter	scpp\compiler\ast_index_assignment::settle_write($conversion)	uint16	PHP inline width hint
+192	03_parse/structures/collections	parameter	scpp\compiler\ast_index_compound::__construct($end)	uint32	PHP inline width hint
+193	03_parse/structures/collections	parameter	scpp\compiler\ast_index_expression::__construct($end)	uint32	PHP inline width hint
+194	03_parse/structures/collections	parameter	scpp\compiler\ast_index_update::__construct($end)	uint32	PHP inline width hint
+195	03_parse/structures/collections	parameter	scpp\compiler\ast_index_update::__construct($start)	uint32	PHP inline width hint
+196	03_parse/structures/collections	parameter	scpp\compiler\ast_keyed_collection_expression::__construct($end)	uint32	PHP inline width hint
+197	03_parse/structures/collections	parameter	scpp\compiler\ast_keyed_collection_expression::__construct($start)	uint32	PHP inline width hint
+198	03_parse/structures/collections	return	scpp\compiler\ast_append_statement::conversion	uint16	PHP inline width hint
+199	03_parse/structures/collections	return	scpp\compiler\ast_collection_expression::element_conversion	uint16	PHP inline width hint
+200	03_parse/structures/collections	return	scpp\compiler\ast_index_assignment::conversion	uint16	PHP inline width hint
+201	03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$conversion	?uint16	PHP inline width hint
+202	03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$left_conversion	uint16	PHP inline width hint
+203	03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$write_back	uint16	PHP inline width hint
+204	03_parse/structures/common	field	scpp\compiler\ast_destructure_position::$position	uint32	PHP inline width hint
+205	03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$constant_known	bool	Mirror declaration absent at this path; reconcile symbol first
+206	03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$id	uint32	PHP inline width hint
+207	03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$initialization	?uint16	PHP inline width hint
+208	03_parse/structures/common	parameter	scpp\compiler\ast_assignment_snapshot::__construct($end)	uint32	PHP inline width hint
+209	03_parse/structures/common	parameter	scpp\compiler\ast_assignment_snapshot::__construct($start)	uint32	PHP inline width hint
+210	03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::__construct($end)	uint32	PHP inline width hint
+211	03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::__construct($start)	uint32	PHP inline width hint
+212	03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_assignment($conversion)	uint16	PHP inline width hint
+213	03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($left)	uint16	PHP inline width hint
+214	03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($right)	uint16	PHP inline width hint
+215	03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($write_back)	uint16	PHP inline width hint
+216	03_parse/structures/common	parameter	scpp\compiler\ast_destructure_position::__construct($position)	uint32	PHP inline width hint
+217	03_parse/structures/common	parameter	scpp\compiler\ast_destructure_position::__construct($start)	uint32	PHP inline width hint
+218	03_parse/structures/common	parameter	scpp\compiler\ast_keyword_expression::__construct($end)	uint32	PHP inline width hint
+219	03_parse/structures/common	parameter	scpp\compiler\ast_keyword_expression::__construct($start)	uint32	PHP inline width hint
+220	03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::__construct($end)	uint32	PHP inline width hint
+221	03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::__construct($start)	uint32	PHP inline width hint
+222	03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::identify($id)	uint32	PHP inline width hint
+223	03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::settle_type($conversion)	uint16	PHP inline width hint
+224	03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::settle_type($known)	bool	Mirror declaration absent at this path; reconcile symbol first
+225	03_parse/structures/common	parameter	scpp\compiler\ast_name_expression::__construct($end)	uint32	PHP inline width hint
+226	03_parse/structures/common	parameter	scpp\compiler\ast_name_expression::__construct($start)	uint32	PHP inline width hint
+227	03_parse/structures/common	parameter	scpp\compiler\ast_property_compound::__construct($end)	uint32	PHP inline width hint
+228	03_parse/structures/common	parameter	scpp\compiler\ast_property_update::__construct($end)	uint32	PHP inline width hint
+229	03_parse/structures/common	parameter	scpp\compiler\ast_property_update::__construct($start)	uint32	PHP inline width hint
+230	03_parse/structures/common	parameter	scpp\compiler\ast_qualified_data::__construct($end)	uint32	PHP inline width hint
+231	03_parse/structures/common	parameter	scpp\compiler\ast_update_statement::__construct($end)	uint32	PHP inline width hint
+232	03_parse/structures/common	parameter	scpp\compiler\ast_update_statement::__construct($start)	uint32	PHP inline width hint
+233	03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::conversion	uint16	PHP inline width hint
+234	03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::left_conversion	uint16	PHP inline width hint
+235	03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::write_back	uint16	PHP inline width hint
+236	03_parse/structures/common	return	scpp\compiler\ast_local_declaration::initialization	uint16	PHP inline width hint
+237	03_parse/structures/common	return	scpp\compiler\ast_local_declaration::name_position	uint32	PHP inline width hint
+238	03_parse/structures/common	return	scpp\compiler\ast_local_declaration::storage_id	uint32	PHP inline width hint
+239	03_parse/structures/common	return	scpp\compiler\ast_local_declaration::type_position	uint32	PHP inline width hint
+240	03_parse/structures/constants	return	scpp\compiler\ast_constant_declaration::name_position	uint32	PHP inline width hint
+241	03_parse/structures/enums	parameter	scpp\compiler\ast_enum_case::__construct($end)	uint32	PHP inline width hint
+242	03_parse/structures/enums	parameter	scpp\compiler\ast_enum_case::__construct($start)	uint32	PHP inline width hint
+243	03_parse/structures/enums	parameter	scpp\compiler\ast_enum_declaration::__construct($end)	uint32	PHP inline width hint
+244	03_parse/structures/enums	parameter	scpp\compiler\ast_enum_declaration::__construct($start)	uint32	PHP inline width hint
+245	03_parse/structures/enums	parameter	scpp\compiler\ast_type_marker::__construct($end)	uint32	PHP inline width hint
+246	03_parse/structures/enums	parameter	scpp\compiler\ast_type_marker::__construct($start)	uint32	PHP inline width hint
+247	03_parse/structures/enums	return	scpp\compiler\ast_enum_declaration::name_position	uint32	PHP inline width hint
+248	03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$left_conversion	uint16	PHP inline width hint
+249	03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$right_conversion	uint16	PHP inline width hint
+250	03_parse/structures/expressions	field	scpp\compiler\ast_cast_expression::$conversion	?uint16	PHP inline width hint
+251	03_parse/structures/expressions	field	scpp\compiler\ast_condition_assignment::$conversion	?uint16	PHP inline width hint
+252	03_parse/structures/expressions	field	scpp\compiler\prepared_peer_equality::$left_conversion	uint16	PHP inline width hint
+253	03_parse/structures/expressions	field	scpp\compiler\prepared_peer_equality::$right_conversion	uint16	PHP inline width hint
+254	03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($left)	uint16	PHP inline width hint
+255	03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($right)	uint16	PHP inline width hint
+256	03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::__construct($end)	uint32	PHP inline width hint
+257	03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::__construct($start)	uint32	PHP inline width hint
+258	03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::settle_cast($conversion)	uint16	PHP inline width hint
+259	03_parse/structures/expressions	parameter	scpp\compiler\ast_condition_assignment::__construct($end)	uint32	PHP inline width hint
+260	03_parse/structures/expressions	parameter	scpp\compiler\ast_condition_assignment::__construct($start)	uint32	PHP inline width hint
+261	03_parse/structures/expressions	parameter	scpp\compiler\ast_condition_assignment::settle_assignment($conversion)	uint16	PHP inline width hint
+262	03_parse/structures/expressions	parameter	scpp\compiler\ast_isset_expression::__construct($end)	uint32	PHP inline width hint
+263	03_parse/structures/expressions	parameter	scpp\compiler\ast_isset_expression::__construct($start)	uint32	PHP inline width hint
+264	03_parse/structures/expressions	parameter	scpp\compiler\ast_not_expression::__construct($end)	uint32	PHP inline width hint
+265	03_parse/structures/expressions	parameter	scpp\compiler\ast_not_expression::__construct($start)	uint32	PHP inline width hint
+266	03_parse/structures/expressions	parameter	scpp\compiler\ast_unary_expression::__construct($end)	uint32	PHP inline width hint
+267	03_parse/structures/expressions	parameter	scpp\compiler\ast_unary_expression::__construct($start)	uint32	PHP inline width hint
+268	03_parse/structures/expressions	return	scpp\compiler\ast_cast_expression::conversion	uint16	PHP inline width hint
+269	03_parse/structures/expressions	return	scpp\compiler\binary_operator::precedence	uint8	PHP inline width hint
+270	03_parse/structures/functions	field	scpp\compiler\ast_discard_statement::$value	ast_discardable_expression	Current PHP nominal contract replaces mirror union
+271	03_parse/structures/functions	field	scpp\compiler\ast_function_body::$exit_digits	?uint8	PHP inline width hint
+272	03_parse/structures/functions	field	scpp\compiler\ast_function_body::$expression_visits	uint32	PHP inline width hint
+273	03_parse/structures/functions	field	scpp\compiler\ast_function_body::$name_lookups	uint32	PHP inline width hint
+274	03_parse/structures/functions	field	scpp\compiler\ast_function_body::$statement_visits	uint32	PHP inline width hint
+275	03_parse/structures/functions	field	scpp\compiler\ast_function_declaration::$header_end	uint32	PHP inline width hint
+276	03_parse/structures/functions	field	scpp\compiler\ast_function_declaration::$modifier_start	?uint32	PHP inline width hint
+277	03_parse/structures/functions	field	scpp\compiler\ast_function_declaration::$reference_return_origin	?uint32	PHP inline width hint
+278	03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$body	ast_closure_body	Current PHP nominal contract replaces mirror union
+279	03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$conversion	uint16	PHP inline width hint
+280	03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$is_async	bool	Mirror declaration absent at this path; reconcile symbol first
+281	03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$is_implicit_entry	bool	Mirror declaration absent at this path; reconcile symbol first
+282	03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$reference_return_origin	?int	Mirror declaration absent at this path; reconcile symbol first
+283	03_parse/structures/functions	field	scpp\compiler\ast_return_statement::$conversion	?uint16	PHP inline width hint
+284	03_parse/structures/functions	field	scpp\compiler\ast_unpacked_call::$unpacked	bool	Mirror declaration absent at this path; reconcile symbol first
+285	03_parse/structures/functions	parameter	scpp\compiler\ast_await_expression::__construct($start)	uint32	PHP inline width hint
+286	03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::__construct($end)	uint32	PHP inline width hint
+287	03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::__construct($start)	uint32	PHP inline width hint
+288	03_parse/structures/functions	parameter	scpp\compiler\ast_call_expression::conversion($index)	uint32	PHP inline width hint
+289	03_parse/structures/functions	parameter	scpp\compiler\ast_call_statement::__construct($end)	uint32	PHP inline width hint
+290	03_parse/structures/functions	parameter	scpp\compiler\ast_call_statement::__construct($start)	uint32	PHP inline width hint
+291	03_parse/structures/functions	parameter	scpp\compiler\ast_callable_reference::__construct($end)	uint32	PHP inline width hint
+292	03_parse/structures/functions	parameter	scpp\compiler\ast_callable_reference::__construct($start)	uint32	PHP inline width hint
+293	03_parse/structures/functions	parameter	scpp\compiler\ast_closure_capture::__construct($start)	uint32	PHP inline width hint
+294	03_parse/structures/functions	parameter	scpp\compiler\ast_closure_capture::__construct($string_offset)	?uint32	PHP inline width hint
+295	03_parse/structures/functions	parameter	scpp\compiler\ast_delay_statement::__construct($end)	uint32	PHP inline width hint
+296	03_parse/structures/functions	parameter	scpp\compiler\ast_delay_statement::__construct($start)	uint32	PHP inline width hint
+297	03_parse/structures/functions	parameter	scpp\compiler\ast_discard_statement::__construct($end)	uint32	PHP inline width hint
+298	03_parse/structures/functions	parameter	scpp\compiler\ast_discard_statement::__construct($value)	ast_discardable_expression	Current PHP nominal contract replaces mirror union
+299	03_parse/structures/functions	parameter	scpp\compiler\ast_file_body::__construct($end)	uint32	PHP inline width hint
+300	03_parse/structures/functions	parameter	scpp\compiler\ast_file_body::__construct($start)	uint32	PHP inline width hint
+301	03_parse/structures/functions	parameter	scpp\compiler\ast_file_call::__construct($end)	uint32	PHP inline width hint
+302	03_parse/structures/functions	parameter	scpp\compiler\ast_file_call::__construct($start)	uint32	PHP inline width hint
+303	03_parse/structures/functions	parameter	scpp\compiler\ast_function_body::settle_preparation($expressions)	uint32	PHP inline width hint
+304	03_parse/structures/functions	parameter	scpp\compiler\ast_function_body::settle_preparation($lookups)	uint32	PHP inline width hint
+305	03_parse/structures/functions	parameter	scpp\compiler\ast_function_body::settle_preparation($statements)	uint32	PHP inline width hint
+306	03_parse/structures/functions	parameter	scpp\compiler\ast_function_declaration::__construct($header_end)	uint32	PHP inline width hint
+307	03_parse/structures/functions	parameter	scpp\compiler\ast_function_declaration::__construct($start)	uint32	PHP inline width hint
+308	03_parse/structures/functions	parameter	scpp\compiler\ast_function_declaration::complete_abstract($end)	uint32	PHP inline width hint
+309	03_parse/structures/functions	parameter	scpp\compiler\ast_function_declaration::settle_return_type($reference_origin)	?uint32	PHP inline width hint
+310	03_parse/structures/functions	parameter	scpp\compiler\ast_lambda_expression::__construct($body)	ast_closure_body	Current PHP nominal contract replaces mirror union
+311	03_parse/structures/functions	parameter	scpp\compiler\ast_lambda_expression::__construct($start)	uint32	PHP inline width hint
+312	03_parse/structures/functions	parameter	scpp\compiler\ast_lambda_expression::settle_lambda($conversion)	uint16	PHP inline width hint
+313	03_parse/structures/functions	parameter	scpp\compiler\ast_named_call::__construct($end)	uint32	PHP inline width hint
+314	03_parse/structures/functions	parameter	scpp\compiler\ast_named_call::__construct($start)	uint32	PHP inline width hint
+315	03_parse/structures/functions	parameter	scpp\compiler\ast_parameter_list::accepts_argument_count($supplied)	uint32	PHP inline width hint
+316	03_parse/structures/functions	parameter	scpp\compiler\ast_return_statement::__construct($end)	uint32	PHP inline width hint
+317	03_parse/structures/functions	parameter	scpp\compiler\ast_return_statement::__construct($start)	uint32	PHP inline width hint
+318	03_parse/structures/functions	parameter	scpp\compiler\ast_return_statement::settle_conversion($conversion)	uint16	PHP inline width hint
+319	03_parse/structures/functions	return	scpp\compiler\ast_call_expression::conversion	uint16	PHP inline width hint
+320	03_parse/structures/functions	return	scpp\compiler\ast_function_declaration::name_position	uint32	PHP inline width hint
+321	03_parse/structures/functions	return	scpp\compiler\ast_function_declaration::return_type_position	uint32	PHP inline width hint
+322	03_parse/structures/functions	return	scpp\compiler\ast_return_statement::conversion	uint16	PHP inline width hint
+323	03_parse/structures/globals	return	scpp\compiler\ast_global_declaration::name_position	uint32	PHP inline width hint
+324	03_parse/structures/imports	parameter	scpp\compiler\ast_import::__construct($end)	uint32	PHP inline width hint
+325	03_parse/structures/imports	parameter	scpp\compiler\ast_import::__construct($start)	uint32	PHP inline width hint
+326	03_parse/structures/literals	field	scpp\compiler\ast_literal_declaration::$initialization	?uint16	PHP inline width hint
+327	03_parse/structures/literals	parameter	scpp\compiler\ast_literal_declaration::__construct($end)	uint32	PHP inline width hint
+328	03_parse/structures/literals	parameter	scpp\compiler\ast_literal_declaration::__construct($start)	uint32	PHP inline width hint
+329	03_parse/structures/literals	parameter	scpp\compiler\ast_literal_declaration::settle_type($conversion)	uint16	PHP inline width hint
+330	03_parse/structures/literals	return	scpp\compiler\ast_literal_declaration::initialization	uint16	PHP inline width hint
+331	03_parse/structures/loops	field	scpp\compiler\ast_foreach_statement::$conversion	?uint16	PHP inline width hint
+332	03_parse/structures/loops	parameter	scpp\compiler\ast_for_statement::__construct($start)	uint32	PHP inline width hint
+333	03_parse/structures/loops	parameter	scpp\compiler\ast_foreach_statement::__construct($start)	uint32	PHP inline width hint
+334	03_parse/structures/loops	parameter	scpp\compiler\ast_loop_transfer::__construct($end)	uint32	PHP inline width hint
+335	03_parse/structures/loops	parameter	scpp\compiler\ast_loop_transfer::__construct($start)	uint32	PHP inline width hint
+336	03_parse/structures/loops	parameter	scpp\compiler\ast_repeating_statement::__construct($end)	uint32	PHP inline width hint
+337	03_parse/structures/loops	parameter	scpp\compiler\ast_repeating_statement::__construct($start)	uint32	PHP inline width hint
+338	03_parse/structures/loops	parameter	scpp\compiler\ast_tested_loop::__construct($end)	uint32	PHP inline width hint
+339	03_parse/structures/loops	parameter	scpp\compiler\ast_tested_loop::__construct($start)	uint32	PHP inline width hint
+340	03_parse/structures/loops	parameter	scpp\compiler\ast_while_else_statement::__construct($start)	uint32	PHP inline width hint
+341	03_parse/structures/match	field	scpp\compiler\ast_ternary_expression::$false_conversion	uint16	PHP inline width hint
+342	03_parse/structures/match	field	scpp\compiler\ast_ternary_expression::$true_conversion	uint16	PHP inline width hint
+343	03_parse/structures/match	parameter	scpp\compiler\ast_match_arm::__construct($end)	uint32	PHP inline width hint
+344	03_parse/structures/match	parameter	scpp\compiler\ast_match_arm::__construct($start)	uint32	PHP inline width hint
+345	03_parse/structures/match	parameter	scpp\compiler\ast_match_expression::__construct($end)	uint32	PHP inline width hint
+346	03_parse/structures/match	parameter	scpp\compiler\ast_match_expression::__construct($start)	uint32	PHP inline width hint
+347	03_parse/structures/match	parameter	scpp\compiler\ast_ternary_expression::__construct($end)	uint32	PHP inline width hint
+348	03_parse/structures/match	parameter	scpp\compiler\ast_ternary_expression::__construct($start)	uint32	PHP inline width hint
+349	03_parse/structures/match	return	scpp\compiler\ast_match_arm::case_labels	vector<ast_expression>	Mirror declaration absent at this path; reconcile symbol first
+350	03_parse/structures/object_access	parameter	scpp\compiler\ast_object_access_expression::__construct($end)	uint32	PHP inline width hint
+351	03_parse/structures/object_access	parameter	scpp\compiler\ast_object_access_expression::__construct($start)	uint32	PHP inline width hint
+352	03_parse/structures/output	parameter	scpp\compiler\ast_echo_statement::__construct($end)	uint32	PHP inline width hint
+353	03_parse/structures/output	parameter	scpp\compiler\ast_echo_statement::__construct($start)	uint32	PHP inline width hint
+354	03_parse/structures/parameters	field	scpp\compiler\ast_parameter_declaration::$id	uint32	PHP inline width hint
+355	03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::__construct($end)	uint32	PHP inline width hint
+356	03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::__construct($id)	uint32	PHP inline width hint
+357	03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::__construct($start)	uint32	PHP inline width hint
+358	03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::settle_default($conversion)	uint16	PHP inline width hint
+359	03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::default_conversion	uint16	PHP inline width hint
+360	03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::name_position	uint32	PHP inline width hint
+361	03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::storage_id	uint32	PHP inline width hint
+362	03_parse/structures/selector	parameter	scpp\compiler\ast_field_selector::__construct($end)	uint32	PHP inline width hint
+363	03_parse/structures/selector	parameter	scpp\compiler\ast_field_selector::__construct($start)	uint32	PHP inline width hint
+364	03_parse/structures/selector	parameter	scpp\compiler\ast_field_selector::parse($start)	uint32	PHP inline width hint
+365	03_parse/structures/source	field	scpp\compiler\ast_file_node::$preparation_revision	uint32	PHP inline width hint
+366	03_parse/structures/source	parameter	scpp\compiler\ast_file_node::byte_at($position)	uint32	PHP inline width hint
+367	03_parse/structures/source	return	scpp\compiler\ast_file_node::byte_at	uint32	PHP inline width hint
+368	03_parse/structures/source	return	scpp\compiler\ast_file_node::prepared_revision	uint32	PHP inline width hint
+369	03_parse/structures/strings	field	scpp\compiler\ast_interpolation_conversion::$conversion	?uint16	PHP inline width hint
+370	03_parse/structures/strings	field	scpp\compiler\ast_interpolation_conversion::$text_formatter	weak<callable_signature>	Observer link to the declaring owner
+371	03_parse/structures/strings	field	scpp\compiler\ast_string_part_range::$length	uint32	PHP inline width hint
+372	03_parse/structures/strings	field	scpp\compiler\ast_string_part_range::$offset	uint32	PHP inline width hint
+373	03_parse/structures/strings	parameter	scpp\compiler\ast_interpolated_string::__construct($token)	uint32	PHP inline width hint
+374	03_parse/structures/strings	parameter	scpp\compiler\ast_interpolation_name::__construct($offset)	uint32	PHP inline width hint
+375	03_parse/structures/strings	parameter	scpp\compiler\ast_interpolation_name::__construct($token)	uint32	PHP inline width hint
+376	03_parse/structures/strings	parameter	scpp\compiler\ast_string_token_slice::__construct($length)	uint32	PHP inline width hint
+377	03_parse/structures/strings	parameter	scpp\compiler\ast_string_token_slice::__construct($offset)	uint32	PHP inline width hint
+378	03_parse/structures/strings	parameter	scpp\compiler\ast_string_token_slice::__construct($token)	uint32	PHP inline width hint
+379	03_parse/structures/strings	return	scpp\compiler\ast_interpolation_conversion::conversion	uint16	PHP inline width hint
+380	03_parse/structures/strings	return	scpp\compiler\ast_interpolation_conversion::reset_preparation	void	Mirror declaration absent at this path; reconcile symbol first
+381	03_parse/structures/strings	return	scpp\compiler\ast_interpolation_field::byte_end	uint32	PHP inline width hint
+382	03_parse/structures/strings	return	scpp\compiler\ast_interpolation_field::byte_start	uint32	PHP inline width hint
+383	03_parse/structures/strings	return	scpp\compiler\ast_interpolation_index::byte_end	uint32	PHP inline width hint
+384	03_parse/structures/strings	return	scpp\compiler\ast_interpolation_index::byte_start	uint32	PHP inline width hint
+385	03_parse/structures/strings	return	scpp\compiler\ast_string_part_range::byte_end	uint32	PHP inline width hint
+386	03_parse/structures/strings	return	scpp\compiler\ast_string_part_range::byte_start	uint32	PHP inline width hint
+387	03_parse/structures/structs	field	scpp\compiler\ast_field_assignment::$conversion	?uint16	PHP inline width hint
+388	03_parse/structures/structs	field	scpp\compiler\ast_instance_field::$conversion	uint16	PHP inline width hint
+389	03_parse/structures/structs	field	scpp\compiler\ast_nullsafe_member::$conversion	uint16	PHP inline width hint
+390	03_parse/structures/structs	field	scpp\compiler\ast_record_declaration::$name_at	uint32	PHP inline width hint
+391	03_parse/structures/structs	parameter	scpp\compiler\ast_base_initialization::__construct($end)	uint32	PHP inline width hint
+392	03_parse/structures/structs	parameter	scpp\compiler\ast_base_initialization::__construct($start)	uint32	PHP inline width hint
+393	03_parse/structures/structs	parameter	scpp\compiler\ast_construction_expression::__construct($end)	uint32	PHP inline width hint
+394	03_parse/structures/structs	parameter	scpp\compiler\ast_construction_expression::__construct($start)	uint32	PHP inline width hint
+395	03_parse/structures/structs	parameter	scpp\compiler\ast_construction_expression::conversion($index)	uint32	PHP inline width hint
+396	03_parse/structures/structs	parameter	scpp\compiler\ast_field_assignment::__construct($end)	uint32	PHP inline width hint
+397	03_parse/structures/structs	parameter	scpp\compiler\ast_field_expression::__construct($end)	uint32	PHP inline width hint
+398	03_parse/structures/structs	parameter	scpp\compiler\ast_instance_field::__construct($end)	uint32	PHP inline width hint
+399	03_parse/structures/structs	parameter	scpp\compiler\ast_instance_field::__construct($start)	uint32	PHP inline width hint
+400	03_parse/structures/structs	parameter	scpp\compiler\ast_instance_field::attach_all($owner)	ast_field_owner	Current PHP nominal contract replaces mirror union
+401	03_parse/structures/structs	parameter	scpp\compiler\ast_new_expression::__construct($end)	uint32	PHP inline width hint
+402	03_parse/structures/structs	parameter	scpp\compiler\ast_new_expression::__construct($start)	uint32	PHP inline width hint
+403	03_parse/structures/structs	parameter	scpp\compiler\ast_ownership_expression::__construct($end)	uint32	PHP inline width hint
+404	03_parse/structures/structs	parameter	scpp\compiler\ast_ownership_expression::__construct($start)	uint32	PHP inline width hint
+405	03_parse/structures/structs	parameter	scpp\compiler\ast_record_declaration::__construct($end)	uint32	PHP inline width hint
+406	03_parse/structures/structs	parameter	scpp\compiler\ast_record_declaration::__construct($start)	uint32	PHP inline width hint
+407	03_parse/structures/structs	return	scpp\compiler\ast_construction_expression::conversion	uint16	PHP inline width hint
+408	03_parse/structures/structs	return	scpp\compiler\ast_record_declaration::name_position	uint32	PHP inline width hint
+409	03_parse/structures/traits	field	scpp\compiler\ast_trait_declaration::$body_start	uint32	PHP inline width hint
+410	03_parse/structures/traits	parameter	scpp\compiler\ast_trait_declaration::__construct($body_start)	uint32	PHP inline width hint
+411	03_parse/structures/traits	parameter	scpp\compiler\ast_trait_declaration::__construct($end)	uint32	PHP inline width hint
+412	03_parse/structures/traits	parameter	scpp\compiler\ast_trait_declaration::__construct($start)	uint32	PHP inline width hint
+413	03_parse/structures/types	field	scpp\compiler\ast_joined_type_reference::$closing_end	uint32	PHP inline width hint
+414	03_parse/structures/types	parameter	scpp\compiler\ast_callable_reference_component::__construct($end)	uint32	PHP inline width hint
+415	03_parse/structures/types	parameter	scpp\compiler\ast_callable_reference_component::__construct($start)	uint32	PHP inline width hint
+416	03_parse/structures/types	parameter	scpp\compiler\ast_extent_literal::__construct($position)	uint32	PHP inline width hint
+417	03_parse/structures/types	parameter	scpp\compiler\ast_joined_type_reference::__construct($closing_end)	uint32	PHP inline width hint
+418	03_parse/structures/types	parameter	scpp\compiler\ast_type_reference::__construct($end)	uint32	PHP inline width hint
+419	03_parse/structures/types	parameter	scpp\compiler\ast_type_reference::__construct($start)	uint32	PHP inline width hint
+420	03_parse/structures/types	return	scpp\compiler\ast_joined_type_reference::byte_end	uint32	PHP inline width hint
+421	03_parse/structures/yield	field	scpp\compiler\ast_yield_statement::$conversion	?uint16	PHP inline width hint
+422	03_parse/structures/yield	field	scpp\compiler\ast_yield_statement::$key_conversion	?uint16	PHP inline width hint
+423	03_parse/structures/yield	parameter	scpp\compiler\ast_yield_statement::__construct($end)	uint32	PHP inline width hint
+424	03_parse/structures/yield	parameter	scpp\compiler\ast_yield_statement::__construct($start)	uint32	PHP inline width hint
+425	04_analyze/prepare/called_methods	return	scpp\compiler\Called_Methods::count	uint32	PHP inline width hint
+426	04_analyze/prepare/called_methods	return	scpp\compiler\Called_Methods::prepare	uint32	PHP inline width hint
+427	04_analyze/prepare/destination	field	scpp\compiler\Destination_Plan::$revision	uint32	PHP inline width hint
+428	04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::reference_return_origin($declaration)	statement_return_target	Current PHP nominal contract replaces mirror union
+429	04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::reference_return_origin	uint32	PHP inline width hint
+430	04_analyze/prepare/prepare	field	scpp\compiler\Preparation::$array_bytes	uint32	PHP inline width hint
+431	04_analyze/prepare/prepare	field	scpp\compiler\Preparation::$expression_visits	uint32	PHP inline width hint
+432	04_analyze/prepare/prepare	field	scpp\compiler\Preparation::$name_lookups	uint32	PHP inline width hint
+433	04_analyze/prepare/prepare	field	scpp\compiler\Preparation::$statement_visits	uint32	PHP inline width hint
+434	04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::body($end)	uint32	PHP inline width hint
+435	04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::case_label($seen)	seen_case_labels	Replay the named mutable PHP record and its consumers
+436	04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($dependencies)	?Dependency_Watches	Mirror declaration absent at this path; reconcile symbol first
+437	04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($symbols)	scope	Mirror declaration absent at this path; reconcile symbol first
+438	04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($type)	type_definition	Mirror declaration absent at this path; reconcile symbol first
+439	04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::field_collection($watcher)	dependency_watcher	Mirror declaration absent at this path; reconcile symbol first
+440	04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::keyed_collection($syntax)	ast_keyed_collection_expression	Mirror declaration absent at this path; reconcile symbol first
+441	04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::reserve_array_bytes($bytes)	uint32	PHP inline width hint
+442	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::conditional	uint8	PHP inline width hint
+443	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::field_collection	void	Mirror declaration absent at this path; reconcile symbol first
+444	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::for_loop	uint8	PHP inline width hint
+445	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::foreach_loop	uint8	PHP inline width hint
+446	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::keyed_collection	void	Mirror declaration absent at this path; reconcile symbol first
+447	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::lexical_block	uint8	PHP inline width hint
+448	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::loop	uint8	PHP inline width hint
+449	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepare_local_initialization	uint16	PHP inline width hint
+450	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepared_return_conversion	uint16	PHP inline width hint
+451	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::return_conversion	uint16	PHP inline width hint
+452	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::sequence	uint8	PHP inline width hint
+453	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::ternary_arm	uint16	PHP inline width hint
+454	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::try_statement	uint8	PHP inline width hint
+455	04_analyze/prepare/prepare	return	scpp\compiler\Preparation::value_argument	uint16	PHP inline width hint
+456	04_analyze/prepare/reflection	field	scpp\compiler\pending_attribute_use::$file	ast_file_node	Mirror declaration absent at this path; reconcile symbol first
+457	04_analyze/prepare/reflection	field	scpp\compiler\pending_attribute_use::$name	string	Mirror declaration absent at this path; reconcile symbol first
+458	04_analyze/prepare/reflection	field	scpp\compiler\pending_attribute_use::$node_id	uint64	Mirror declaration absent at this path; reconcile symbol first
+459	04_analyze/prepare/reflection	field	scpp\compiler\pending_attribute_use::$use	reflection_attribute_use	Mirror declaration absent at this path; reconcile symbol first
+460	04_analyze/prepare/reflection	field	scpp\compiler\reflection_attribute_registration::$declaration	ast_record_declaration	Mirror declaration absent at this path; reconcile symbol first
+461	04_analyze/prepare/reflection	field	scpp\compiler\reflection_attribute_registration::$fields	hash<type_definition,string>	Mirror declaration absent at this path; reconcile symbol first
+462	04_analyze/prepare/reflection	field	scpp\compiler\reflection_attribute_registration::$target	string	Mirror declaration absent at this path; reconcile symbol first
+463	04_analyze/prepare/reflection	field	scpp\compiler\reflection_model_match::$model	record_type_definition	Mirror declaration absent at this path; reconcile symbol first
+464	04_analyze/prepare/reflection	field	scpp\compiler\reflection_model_match::$offset	uint32	Mirror declaration absent at this path; reconcile symbol first
+465	04_analyze/prepare/reflection	parameter	scpp\compiler\pending_attribute_use::__construct($file)	ast_file_node	Mirror declaration absent at this path; reconcile symbol first
+466	04_analyze/prepare/reflection	parameter	scpp\compiler\pending_attribute_use::__construct($name)	string	Mirror declaration absent at this path; reconcile symbol first
+467	04_analyze/prepare/reflection	parameter	scpp\compiler\pending_attribute_use::__construct($node_id)	uint64	Mirror declaration absent at this path; reconcile symbol first
+468	04_analyze/prepare/reflection	parameter	scpp\compiler\pending_attribute_use::__construct($use)	reflection_attribute_use	Mirror declaration absent at this path; reconcile symbol first
+469	04_analyze/prepare/reflection	parameter	scpp\compiler\reflection_attribute_registration::__construct($declaration)	ast_record_declaration	Mirror declaration absent at this path; reconcile symbol first
+470	04_analyze/prepare/reflection	parameter	scpp\compiler\reflection_attribute_registration::__construct($fields)	hash<type_definition,string>	Mirror declaration absent at this path; reconcile symbol first
+471	04_analyze/prepare/reflection	parameter	scpp\compiler\reflection_attribute_registration::__construct($target)	string	Mirror declaration absent at this path; reconcile symbol first
+472	04_analyze/prepare/reflection	parameter	scpp\compiler\reflection_model_match::__construct($model)	record_type_definition	Mirror declaration absent at this path; reconcile symbol first
+473	04_analyze/prepare/reflection	parameter	scpp\compiler\reflection_model_match::__construct($offset)	uint32	Mirror declaration absent at this path; reconcile symbol first
+474	04_analyze/prepare/reflection	return	scpp\compiler\pending_attribute_use::__construct	Implicit constructor result	Mirror declaration absent at this path
+475	04_analyze/prepare/reflection	return	scpp\compiler\reflection_attribute_registration::__construct	Implicit constructor result	Mirror declaration absent at this path
+476	04_analyze/prepare/reflection	return	scpp\compiler\reflection_model_match::__construct	Implicit constructor result	Mirror declaration absent at this path
+477	04_analyze/prepare/reflection	return	scpp\compiler\selector_fields_in_order	hash<ast_instance_field,string>	Explicit mirror mapping or homogeneous PHP hint
+478	04_analyze/prepare/structures	constant	scpp\compiler\statement_completion::breaks	uint8	PHP inline width hint
+479	04_analyze/prepare/structures	constant	scpp\compiler\statement_completion::continues	uint8	PHP inline width hint
+480	04_analyze/prepare/structures	constant	scpp\compiler\statement_completion::fallthrough	uint8	PHP inline width hint
+481	04_analyze/prepare/structures	constant	scpp\compiler\statement_completion::loop_transfers	uint8	PHP inline width hint
+482	04_analyze/prepare/structures	constant	scpp\compiler\statement_completion::numbered	uint8	PHP inline width hint
+483	04_analyze/prepare/structures	constant	scpp\compiler\statement_completion::returns	uint8	PHP inline width hint
+484	04_analyze/prepare/structures	constant	scpp\compiler\statement_completion::throws	uint8	PHP inline width hint
+485	04_analyze/prepare/structures	field	scpp\compiler\entry_target::$digits	uint8	PHP inline width hint
+486	04_analyze/prepare/structures	field	scpp\compiler\preparation_work::$total	uint32	PHP inline width hint
+487	04_analyze/prepare/structures	field	scpp\compiler\prepared_entry::$revision	uint32	PHP inline width hint
+488	04_analyze/prepare/structures	field	scpp\compiler\seen_case_labels::$integers	hash<bool,int64>	Mirror declaration absent at this path; reconcile symbol first
+489	04_analyze/prepare/structures	field	scpp\compiler\seen_case_labels::$names	hash<bool,string>	Mirror declaration absent at this path; reconcile symbol first
+490	04_analyze/prepare/structures	parameter	scpp\compiler\entry_target::__construct($digits)	uint8	PHP inline width hint
+491	04_analyze/prepare/structures	parameter	scpp\compiler\seen_case_labels::add_integer($value)	int64	Mirror declaration absent at this path; reconcile symbol first
+492	04_analyze/prepare/structures	parameter	scpp\compiler\seen_case_labels::add_string($value)	string	Mirror declaration absent at this path; reconcile symbol first
+493	04_analyze/prepare/structures	return	scpp\compiler\preparation_work::body_count	uint32	PHP inline width hint
+494	04_analyze/prepare/structures	return	scpp\compiler\preparation_work::pending_count	uint32	PHP inline width hint
+495	04_analyze/prepare/structures	return	scpp\compiler\seen_case_labels::add_integer	bool	Mirror declaration absent at this path; reconcile symbol first
+496	04_analyze/prepare/structures	return	scpp\compiler\seen_case_labels::add_string	bool	Mirror declaration absent at this path; reconcile symbol first
+497	05_backend/cpp/adapters	field	scpp\compiler\cpp_inline_adapter::$continuation	uint16	PHP inline width hint
+498	05_backend/cpp/adapters	parameter	scpp\compiler\cpp_inline_adapter::__construct($continuation)	uint16	PHP inline width hint
+499	05_backend/cpp/bundle	return	scpp\compiler\cpp_manifest_contents::__construct	Implicit constructor result	Mirror declaration absent at this path
+500	05_backend/cpp/bundle_records	return	scpp\compiler\cpp_unsplit_partition::fields	hash<string,string>	Explicit mirror mapping or homogeneous PHP hint
+501	05_backend/cpp/emit	field	scpp\compiler\Cpp_Emitter::$call_origin	uint32	PHP inline width hint
+502	05_backend/cpp/emit	field	scpp\compiler\Cpp_Signature_Forwards::$declarations	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+503	05_backend/cpp/emit	field	scpp\compiler\cpp_closure_emission_state::$async_body	bool	Mirror declaration absent at this path; reconcile symbol first
+504	05_backend/cpp/emit	field	scpp\compiler\cpp_closure_emission_state::$async_owned_steps	uint32	Mirror declaration absent at this path; reconcile symbol first
+505	05_backend/cpp/emit	field	scpp\compiler\cpp_closure_emission_state::$async_steps	vector<string>	Mirror declaration absent at this path; reconcile symbol first
+506	05_backend/cpp/emit	field	scpp\compiler\cpp_closure_emission_state::$byte_view	?ast_field_expression	Mirror declaration absent at this path; reconcile symbol first
+507	05_backend/cpp/emit	field	scpp\compiler\cpp_closure_emission_state::$destination	?Destination_Plan	Mirror declaration absent at this path; reconcile symbol first
+508	05_backend/cpp/emit	field	scpp\compiler\cpp_closure_emission_state::$finally_exit	?Cpp_Finally_Exit	Mirror declaration absent at this path; reconcile symbol first
+509	05_backend/cpp/emit	field	scpp\compiler\cpp_closure_emission_state::$suspensions	uint32	Mirror declaration absent at this path; reconcile symbol first
+510	05_backend/cpp/emit	field	scpp\compiler\cpp_closure_emission_state::$transfer_labels	hash<bool,string>	Mirror declaration absent at this path; reconcile symbol first
+511	05_backend/cpp/emit	field	scpp\compiler\cpp_indexed_mutation::$read_expression	string	Mirror declaration absent at this path; reconcile symbol first
+512	05_backend/cpp/emit	field	scpp\compiler\cpp_indexed_mutation::$write_back_statement	string	Mirror declaration absent at this path; reconcile symbol first
+513	05_backend/cpp/emit	field	scpp\compiler\cpp_staged_operand::$expression	string	Mirror declaration absent at this path; reconcile symbol first
+514	05_backend/cpp/emit	field	scpp\compiler\cpp_staged_operand::$prerequisites	vector<string>	Mirror declaration absent at this path; reconcile symbol first
+515	05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::call_token($token)	uint32	PHP inline width hint
+516	05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($arms)	vector<ast_dispatch_clause>	Ordered homogeneous PHP list; native element contract required
+517	05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conversion($conversion)	uint16	PHP inline width hint
+518	05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::data_argument($index)	uint32	PHP inline width hint
+519	05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::declaration_initialization($conversion)	uint16	PHP inline width hint
+520	05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::join_scoped($fragments)	vector<string>	Explicit mirror mapping or homogeneous PHP hint
+521	05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_integer_literal($conversion)	uint16	PHP inline width hint
+522	05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::type_prototypes($layouts)	vector<cpp_scoped_declaration>	Ordered homogeneous PHP list; native element contract required
+523	05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Signature_Forwards::visit($type)	type_definition	Mirror declaration absent at this path; reconcile symbol first
+524	05_backend/cpp/emit	parameter	scpp\compiler\cpp_closure_emission_state::__construct($async_body)	bool	Mirror declaration absent at this path; reconcile symbol first
+525	05_backend/cpp/emit	parameter	scpp\compiler\cpp_closure_emission_state::__construct($async_owned_steps)	uint32	Mirror declaration absent at this path; reconcile symbol first
+526	05_backend/cpp/emit	parameter	scpp\compiler\cpp_closure_emission_state::__construct($async_steps)	vector<string>	Mirror declaration absent at this path; reconcile symbol first
+527	05_backend/cpp/emit	parameter	scpp\compiler\cpp_closure_emission_state::__construct($byte_view)	?ast_field_expression	Mirror declaration absent at this path; reconcile symbol first
+528	05_backend/cpp/emit	parameter	scpp\compiler\cpp_closure_emission_state::__construct($destination)	?Destination_Plan	Mirror declaration absent at this path; reconcile symbol first
+529	05_backend/cpp/emit	parameter	scpp\compiler\cpp_closure_emission_state::__construct($finally_exit)	?Cpp_Finally_Exit	Mirror declaration absent at this path; reconcile symbol first
+530	05_backend/cpp/emit	parameter	scpp\compiler\cpp_closure_emission_state::__construct($suspensions)	uint32	Mirror declaration absent at this path; reconcile symbol first
+531	05_backend/cpp/emit	parameter	scpp\compiler\cpp_closure_emission_state::__construct($transfer_labels)	hash<bool,string>	Mirror declaration absent at this path; reconcile symbol first
+532	05_backend/cpp/emit	parameter	scpp\compiler\cpp_indexed_mutation::__construct($read_expression)	string	Mirror declaration absent at this path; reconcile symbol first
+533	05_backend/cpp/emit	parameter	scpp\compiler\cpp_indexed_mutation::__construct($write_back_statement)	string	Mirror declaration absent at this path; reconcile symbol first
+534	05_backend/cpp/emit	parameter	scpp\compiler\cpp_staged_operand::__construct($expression)	string	Mirror declaration absent at this path; reconcile symbol first
+535	05_backend/cpp/emit	parameter	scpp\compiler\cpp_staged_operand::__construct($prerequisites)	vector<string>	Mirror declaration absent at this path; reconcile symbol first
+536	05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::indexed_mutation	cpp_indexed_mutation	Replay current named PHP declaration and convert its callers
+537	05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::staged_operand	cpp_staged_operand	Replay current named PHP declaration and convert its callers
+538	05_backend/cpp/emit	return	scpp\compiler\Cpp_Signature_Forwards::visit	void	Mirror declaration absent at this path; reconcile symbol first
+539	05_backend/cpp/emit	return	scpp\compiler\cpp_closure_emission_state::__construct	Implicit constructor result	Mirror declaration absent at this path
+540	05_backend/cpp/emit	return	scpp\compiler\cpp_indexed_mutation::__construct	Implicit constructor result	Mirror declaration absent at this path
+541	05_backend/cpp/emit	return	scpp\compiler\cpp_staged_operand::__construct	Implicit constructor result	Mirror declaration absent at this path
+542	05_backend/cpp/finally	parameter	scpp\compiler\Cpp_Finally_Exit::keyword($exit)	uint8	PHP inline width hint
+543	05_backend/cpp/finally	parameter	scpp\compiler\Cpp_Finally_Exit::replay($exit)	uint8	PHP inline width hint
+544	05_backend/cpp/finally	parameter	scpp\compiler\Cpp_Finally_Exit::save($exit)	uint8	PHP inline width hint
+545	05_backend/cpp/generator	parameter	scpp\compiler\Cpp_Generator::generator_cleanup($depth)	uint32	PHP inline width hint
+546	05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::layout_header($record)	ast_record_declaration	Mirror declaration absent at this path; reconcile symbol first
+547	05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::layout_header	string	Mirror declaration absent at this path; reconcile symbol first
+548	05_backend/cpp/initialization	parameter	scpp\compiler\Cpp_List_Initialization::expression($capture)	bool	Mirror declaration absent at this path; reconcile symbol first
+549	05_backend/cpp/selector_writer	parameter	scpp\compiler\Selector_Writer::subtree_key($members)	hash<int,string>	Mirror declaration absent at this path; reconcile symbol first
+550	05_backend/cpp/selector_writer	parameter	scpp\compiler\Selector_Writer::subtree_key($type)	string	Mirror declaration absent at this path; reconcile symbol first
+551	05_backend/cpp/selector_writer	return	scpp\compiler\Selector_Writer::subtree_key	string	Mirror declaration absent at this path; reconcile symbol first
+552	05_backend/cpp/structures	field	scpp\compiler\cpp_resume_context::$loop_id	uint32	PHP inline width hint
+553	05_backend/cpp/structures	field	scpp\compiler\cpp_resume_context::$state	uint32	PHP inline width hint
+554	05_backend/cpp/structures	field	scpp\compiler\cpp_scoped_declaration::$declaration	string	Mirror declaration absent at this path; reconcile symbol first
+555	05_backend/cpp/structures	field	scpp\compiler\cpp_scoped_declaration::$scope	string	Mirror declaration absent at this path; reconcile symbol first
+556	05_backend/cpp/structures	parameter	scpp\compiler\cpp_scoped_declaration::__construct($declaration)	string	Mirror declaration absent at this path; reconcile symbol first
+557	05_backend/cpp/structures	parameter	scpp\compiler\cpp_scoped_declaration::__construct($scope)	string	Mirror declaration absent at this path; reconcile symbol first
+558	05_backend/cpp/structures	return	scpp\compiler\cpp_scoped_declaration::__construct	Implicit constructor result	Mirror declaration absent at this path
+559	compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::changed($only)	uint16	PHP inline width hint
+560	compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch($uses)	uint16	PHP inline width hint
+561	compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch_call($uses)	uint16	PHP inline width hint
+562	compiler/dependencies	return	scpp\compiler\Dependency_Watches::observer_count	uint32	PHP inline width hint
+563	compiler/diagnostics	field	scpp\compiler\diagnostic::$offset	uint32	PHP inline width hint
+564	compiler/diagnostics	field	scpp\compiler\diagnostic_group::$diagnostics	vector<diagnostic>	Explicit mirror mapping or homogeneous PHP hint
+565	compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($offset)	uint32	PHP inline width hint
+566	compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_end)	?int	Spelling matches; native type qualification outstanding
+567	compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_start)	?int	Spelling matches; native type qualification outstanding
+568	compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::__construct($diagnostics)	vector<diagnostic>	Explicit mirror mapping or homogeneous PHP hint
+569	compiler/frontend	parameter	scpp\compiler\Source_Frontend::js_function_fragment($byte_offset)	uint32	PHP inline width hint
+570	compiler/names	field	scpp\compiler\cpp_name_parts::$local_name	string	Mirror declaration absent at this path; reconcile symbol first
+571	compiler/names	field	scpp\compiler\cpp_name_parts::$scope	string	Mirror declaration absent at this path; reconcile symbol first
+572	compiler/names	parameter	scpp\compiler\cpp_name_parts::__construct($local_name)	string	Mirror declaration absent at this path; reconcile symbol first
+573	compiler/names	parameter	scpp\compiler\cpp_name_parts::__construct($scope)	string	Mirror declaration absent at this path; reconcile symbol first
+574	compiler/names	return	scpp\compiler\Cpp_Identifier::split	cpp_name_parts	Use the current named PHP contract
+575	compiler/names	return	scpp\compiler\cpp_name_parts::__construct	Implicit constructor result	Mirror declaration absent at this path
+576	compiler/symbols	parameter	scpp\compiler\Symbol_Publication::discovered($declaration)	ast_file_declaration	Use the current named PHP contract
+577	host/cli	return	scpp\compiler\Compiler_Cli::compile	int32	PHP inline width hint
+578	host/cli	return	scpp\compiler\Compiler_Cli::run	int32	PHP inline width hint
+579	host/compilation	parameter	scpp\compiler\Compilation_Inspection::write_scalar($type)	type_definition	Mirror declaration absent at this path; reconcile symbol first
+580	host/frontend_service	parameter	scpp\compiler\Frontend_Service::serve($idle_seconds)	uint32	PHP inline width hint
+581	host/program	return	scpp\compiler\Program_Command::build	int32	PHP inline width hint
+582	host/program	return	scpp\compiler\Program_Command::project	int32	PHP inline width hint
+583	host/program	return	scpp\compiler\Program_Command::report	int32	PHP inline width hint
+584	host/program	return	scpp\compiler\Program_Command::run	int32	PHP inline width hint
+585	host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($end)	?uint32	PHP inline width hint
+586	host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($position)	uint32	PHP inline width hint
+587	types/async	field	scpp\compiler\concrete_async_task::$task_binding	?async_task_binding	Mirror declaration absent at this path; reconcile symbol first
+588	types/async	return	scpp\compiler\concrete_async_task::async_task	?async_task_binding	Mirror declaration absent at this path; reconcile symbol first
+589	types/async	return	scpp\compiler\concrete_async_task::supports_async_storage	bool	Mirror declaration absent at this path; reconcile symbol first
+590	types/boxed	parameter	scpp\compiler\boxed_type_definition::cpp_conversion_adapter($conversion)	uint16	PHP inline width hint
+591	types/boxed	return	scpp\compiler\boxed_type_definition::flavor_mask	uint8	PHP inline width hint
+592	types/boxed	return	scpp\compiler\boxed_type_definition::prepare_scalar_conversion	uint16	PHP inline width hint
+593	types/callback	field	scpp\compiler\callback_type_definition::$reference_origin	?uint32	PHP inline width hint
+594	types/callback	parameter	scpp\compiler\callback_type_definition::__construct($reference_origin)	?uint32	PHP inline width hint
+595	types/callback	parameter	scpp\compiler\callback_type_definition::input_mode($index)	uint32	PHP inline width hint
+596	types/callback	parameter	scpp\compiler\callback_view_type::lower_scalar_conversion($conversion)	uint16	PHP inline width hint
+597	types/callback	return	scpp\compiler\callback_type_definition::prepare_scalar_conversion	uint16	PHP inline width hint
+598	types/callback	return	scpp\compiler\owned_callable_type::prepare_scalar_conversion	uint16	PHP inline width hint
+599	types/carrier	parameter	scpp\compiler\carrier_type_definition::cpp_conversion_adapter($conversion)	uint16	PHP inline width hint
+600	types/carrier	return	scpp\compiler\carrier_type_definition::prepare_construction	uint16	PHP inline width hint
+601	types/definition	field	scpp\compiler\collection_specializations::$collections	hash<type_definition,string>	Matches PHP hint; native qualification outstanding
+602	types/definition	field	scpp\compiler\initialization_transport::$inline_entries	uint32	PHP inline width hint
+603	types/definition	parameter	scpp\compiler\initialization_transport::__construct($inline_entries)	uint32	PHP inline width hint
+604	types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($conversion)	uint16	PHP inline width hint
+605	types/definition	parameter	scpp\compiler\type_definition::conversion_headers($conversion)	uint16	PHP inline width hint
+606	types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($conversion)	uint16	PHP inline width hint
+607	types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($source)	ast_expression	Mirror declaration absent at this path; reconcile symbol first
+608	types/definition	parameter	scpp\compiler\type_definition::cpp_conversion_adapter($conversion)	uint16	PHP inline width hint
+609	types/definition	parameter	scpp\compiler\type_definition::evaluate_constant($conversion)	uint16	PHP inline width hint
+610	types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($conversion)	uint16	PHP inline width hint
+611	types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($conversion)	uint16	PHP inline width hint
+612	types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($conversion)	uint16	PHP inline width hint
+613	types/definition	parameter	scpp\compiler\type_definition::scalar_conversion_headers($conversion)	uint16	PHP inline width hint
+614	types/definition	return	scpp\compiler\type_definition::prepare_conversion	uint16	PHP inline width hint
+615	types/definition	return	scpp\compiler\type_definition::prepare_declaration_conversion	uint16	PHP inline width hint
+616	types/definition	return	scpp\compiler\type_definition::prepare_local_initializer	uint16	PHP inline width hint
+617	types/definition	return	scpp\compiler\type_definition::prepare_scalar_conversion	uint16	PHP inline width hint
+618	types/enum	return	scpp\compiler\enum_type_definition::helper_usage	uint8	PHP inline width hint
+619	types/exception	parameter	scpp\compiler\type_exception::cpp_conversion_adapter($conversion)	uint16	PHP inline width hint
+620	types/exception	return	scpp\compiler\type_exception::prepare_scalar_conversion	uint16	PHP inline width hint
+621	types/fixed_array	constant	scpp\compiler\fixed_array_type::FRAME_LIMIT	uint32	PHP inline width hint
+622	types/fixed_array	constant	scpp\compiler\fixed_array_type::PAYLOAD_LIMIT	uint32	PHP inline width hint
+623	types/fixed_array	field	scpp\compiler\fixed_array_type::$bytes	uint32	PHP inline width hint
+624	types/fixed_array	return	scpp\compiler\fixed_array_type::prepare_scalar_conversion	uint16	PHP inline width hint
+625	types/generator	return	scpp\compiler\generator_type_definition::prepare_scalar_conversion	uint16	PHP inline width hint
+626	types/runtime	field	scpp\compiler\borrowed_slot_function::$tail_start	uint32	PHP inline width hint
+627	types/runtime	field	scpp\compiler\published_runtime_call::$required_module	?string	Mirror declaration absent at this path; reconcile symbol first
+628	types/runtime	field	scpp\compiler\regex_callback_overload_row::$flags	int32	Mirror declaration absent at this path; reconcile symbol first
+629	types/runtime	field	scpp\compiler\regex_callback_overload_row::$input	type_definition	Mirror declaration absent at this path; reconcile symbol first
+630	types/runtime	field	scpp\compiler\runtime_function::$borrowed_local	?uint32	PHP inline width hint
+631	types/runtime	field	scpp\compiler\runtime_function::$const_reference_mask	uint32	PHP inline width hint
+632	types/runtime	field	scpp\compiler\runtime_function::$php_exact_inputs	uint32	PHP inline width hint
+633	types/runtime	field	scpp\compiler\runtime_function::$reference_mask	uint32	PHP inline width hint
+634	types/runtime	field	scpp\compiler\runtime_function::$required_parameters	uint32	PHP inline width hint
+635	types/runtime	field	scpp\compiler\runtime_overloads::$argument_index	uint32	PHP inline width hint
+636	types/runtime	parameter	scpp\compiler\borrowed_slot_function::is_reference($index)	uint32	PHP inline width hint
+637	types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($filter)	bool	Spelling matches; native type qualification outstanding
+638	types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($answer)	?bool	Spelling matches; native type qualification outstanding
+639	types/runtime	parameter	scpp\compiler\record_decode_function::__construct($target)	record_type_definition	Spelling matches; native type qualification outstanding
+640	types/runtime	parameter	scpp\compiler\record_encode_function::__construct($target)	record_type_definition	Spelling matches; native type qualification outstanding
+641	types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($allowed_flags)	int	Spelling matches; native type qualification outstanding
+642	types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($capture_flags)	?int	Spelling matches; native type qualification outstanding
+643	types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($table)	bool	Spelling matches; native type qualification outstanding
+644	types/runtime	parameter	scpp\compiler\regex_callback_overload_row::__construct($flags)	int32	Mirror declaration absent at this path; reconcile symbol first
+645	types/runtime	parameter	scpp\compiler\regex_callback_overload_row::__construct($input)	type_definition	Mirror declaration absent at this path; reconcile symbol first
+646	types/runtime	parameter	scpp\compiler\runtime_function::__construct($borrowed_local)	?uint32	PHP inline width hint
+647	types/runtime	parameter	scpp\compiler\runtime_function::__construct($const_reference_mask)	uint32	PHP inline width hint
+648	types/runtime	parameter	scpp\compiler\runtime_function::__construct($php_exact_inputs)	uint32	PHP inline width hint
+649	types/runtime	parameter	scpp\compiler\runtime_function::__construct($reference_mask)	uint32	PHP inline width hint
+650	types/runtime	parameter	scpp\compiler\runtime_function::__construct($required_parameters)	?uint32	PHP inline width hint
+651	types/runtime	parameter	scpp\compiler\runtime_function::is_const_reference($index)	uint32	PHP inline width hint
+652	types/runtime	parameter	scpp\compiler\runtime_function::is_reference($index)	uint32	PHP inline width hint
+653	types/runtime	parameter	scpp\compiler\runtime_overloads::__construct($argument_index)	uint32	PHP inline width hint
+654	types/runtime	return	scpp\compiler\regex_callback_overload_row::__construct	Implicit constructor result	Mirror declaration absent at this path
+655	types/runtime	return	scpp\compiler\runtime_function::direct_signature	callable_signature	Mirror declaration absent at this path; reconcile symbol first
+656	types/segment	return	scpp\compiler\segment_type::prepare_scalar_conversion	uint16	PHP inline width hint
+657	types/struct	field	scpp\compiler\record_type_definition::$array_bytes	uint32	PHP inline width hint
+658	types/struct	parameter	scpp\compiler\class_union_type_definition::cpp_conversion_adapter($conversion)	uint16	PHP inline width hint
+659	types/struct	parameter	scpp\compiler\intersection_type_definition::cpp_conversion_adapter($conversion)	uint16	PHP inline width hint
+660	types/struct	parameter	scpp\compiler\intersection_type_definition::project($conversion)	uint16	PHP inline width hint
+661	types/struct	parameter	scpp\compiler\record_type_definition::lower_scalar_conversion($conversion)	uint16	PHP inline width hint
+662	types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($conversion)	uint16	PHP inline width hint
+663	types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($source)	ast_expression	Mirror declaration absent at this path; reconcile symbol first
+664	types/struct	parameter	scpp\compiler\shared_record_type_definition::cpp_conversion_adapter($conversion)	uint16	PHP inline width hint
+665	types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_scalar_conversion($conversion)	uint16	PHP inline width hint
+666	types/struct	return	scpp\compiler\class_union_type_definition::prepare_scalar_conversion	uint16	PHP inline width hint
+667	types/struct	return	scpp\compiler\intersection_type_definition::prepare_scalar_conversion	uint16	PHP inline width hint
+668	types/struct	return	scpp\compiler\record_type_definition::array_bytes	uint32	PHP inline width hint
+669	types/struct	return	scpp\compiler\shared_record_type_definition::prepare_scalar_conversion	uint16	PHP inline width hint
