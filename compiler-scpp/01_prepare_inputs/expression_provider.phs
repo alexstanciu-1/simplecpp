@@ -60,9 +60,9 @@ final class Expression_Providers
 	{
 	}
 
-	/** @return array<string,array> Records for sites present in this build. */
+	/** Source records for synchronous bundle publication, keyed by provider identity and logical path. */
 	###:migration_stub:class:Expression_Providers:method:published_sites
-	public function published_sites(): mixed
+	public function published_sites(): hash<hash<provider_source_cache,string>,string>
 	{
 		return [];
 	}

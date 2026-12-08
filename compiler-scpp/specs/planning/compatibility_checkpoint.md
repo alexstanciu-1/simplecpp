@@ -324,3 +324,19 @@ same directory without rewriting the manifest or artifacts.
 All 150 staged files parse. Grouped preparation reports 106 diagnostics in
 40 files, down by nine. G3-B (four provider-site handoffs) and G3-C (ten
 manifest and snapshot sites) remain.
+
+### G3-B provider-site publication
+
+The three bundle write methods and the build metadata field carry typed source
+cache records keyed by provider identity and logical path. The build metadata
+writer encodes the records in order at publication. Removing the last site
+omits the field even when the provider remains registered.
+
+Against `2c33d2de9`, file and block modes reused all three sites from a
+pre-change bundle after an unrelated edit, with zero source, parse or generate
+requests. The subsequent no-op also made zero requests. Editing the capture
+type issued one request of each kind and changed one site's code. Restoring
+the type issued one request of each kind and recovered the original sites.
+The persisted provider records matched the baseline byte for byte.
+All 150 staged files parse. Grouped preparation reports 102 diagnostics
+across 39 files. The ten G3-C manifest and snapshot diagnostics remain.

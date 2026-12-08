@@ -119,12 +119,12 @@ final class Expression_Providers
 		}
 	}
 
-	/** @return array<string,array> Records for sites present in this build. */
-	public function published_sites(): array
+	/** Source records for synchronous bundle publication, keyed by provider identity and logical path. */
+	public function published_sites(): array /** array<string,array<string,provider_source_cache>> */
 	{
 		$cache = [];
 		foreach ($this->providers as $provider) {
-			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = array_map(provider_field_writer::record(...), $provider->files);
+			if ($provider instanceof Pipe_Provider && $provider->files !== []) $cache[$provider->identity] = $provider->files;
 		}
 		return $cache;
 	}

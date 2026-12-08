@@ -194,7 +194,7 @@ final class Cpp_Bundle
 	 * $state: Project_Changes captured state.
 	 * $previous: pinned snapshot or validated inventory; null loads it for standalone publication.
 	 *
-	 * @param array<string,array> $provider_sites
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites
 	 * @param string[] $inputs
 	 * @param mixed[]|null $state
 	 * @param cpp_bundle_prior|null $previous
@@ -202,23 +202,21 @@ final class Cpp_Bundle
 	###:migration_stub:class:Cpp_Bundle:method:write
 	###:migration_map:class:Cpp_Bundle:method:write:parameter:inputs:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:write:parameter:state:type:?array Type persisted metadata with optional fields and preserve artifact identity on reuse.
-	###:migration_issue:default:class:Cpp_Bundle:method:write:parameter:provider_sites:type:array Preserve the collection default when omitted.
-	###:migration_issue:record_shape:class:Cpp_Bundle:method:write:parameter:provider_sites:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	public static function write(string $directory, cpp_program_output $output,
 		vector<string> $inputs, ?project_input_snapshot $state = null,
-		?cpp_bundle_prior $previous = null, array $provider_sites /** array<string,array> */ = []): void
+		?cpp_bundle_prior $previous = null, hash<hash<provider_source_cache,string>,string> $provider_sites = []): void
 	{
 	}
 
 	###:migration_stub:method:write_expected
 	public static function write_expected(string $directory, cpp_program_output $output, vector<string> $inputs,
-		?project_input_snapshot $state, ?cpp_bundle_prior $previous, array $provider_sites /** array<string,array> */): void
+		?project_input_snapshot $state, ?cpp_bundle_prior $previous, hash<hash<provider_source_cache,string>,string> $provider_sites): void
 	{
 	}
 
 	/**
 	 * The exclusive reservation spans staging, manifest commit, and cleanup of the previous files.
-	 * @param array<string,array> $provider_sites
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites
 	 * @param list<string> $inputs
 	 * @param array<string,mixed>|null $state
 	 * @param array<string,mixed> $previous
@@ -227,10 +225,9 @@ final class Cpp_Bundle
 	###:migration_map:class:Cpp_Bundle:method:write_locked:parameter:inputs:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:write_locked:parameter:state:type:?array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:write_locked:parameter:previous:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
-	###:migration_issue:record_shape:class:Cpp_Bundle:method:write_locked:parameter:provider_sites:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	private static function write_locked(string $directory, cpp_program_output $output,
 		vector<string> $inputs, ?project_input_snapshot $state,
-		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array> */): void
+		array $previous /** array<string,mixed> */, hash<hash<provider_source_cache,string>,string> $provider_sites): void
 	{
 	}
 }

@@ -121,14 +121,13 @@ final readonly class cpp_build_reuse_metadata implements bundle_record
 	public cpp_published_inventory $metadata;
 	/** @var file_stat[] */
 	public hash<file_stat,string> $artifacts;
-	/** @var array[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public array $provider_sites /** array<string,array> */;
+	/** @var array<string,array<string,provider_source_cache>> */
+	public hash<hash<provider_source_cache,string>,string> $provider_sites;
 
 	/** CONSTRUCTOR */
 	/**
 	 * @param file_stat[] $artifacts
-	 * @param array[] $provider_sites
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites
 	 */
 	public function __construct(set:$lowering,
 		set:$inputs,

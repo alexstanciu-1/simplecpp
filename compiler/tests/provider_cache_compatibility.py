@@ -202,6 +202,15 @@ def verify(work, mode, baseline, facts):
     sites = next(iter(recovered.values()))['billing/main.phs']['sites']
     assert len(sites) == 2 and all('\n// ' + name + '\n' in row['code'] for name, row in sites.items())
     run(ROOT, current, (0, 0, 0))
+    # Keep the provider registered while removing every site from the previously populated bundle.
+    main.write_text(original)
+    queries.write_text('function ordinary(): int { return 1; }')
+    for root, out in ((baseline, previous), (ROOT, current)):
+        log.write_text('')
+        subprocess.run(['php', root / 'compiler/main.php', 'project', app, facts, out],
+                       env=env, check=True, capture_output=True, timeout=30)
+        assert not log.read_bytes()
+        assert 'provider_sites' not in json.loads((out / 'manifest.json').read_bytes())['build']
     print(f'{mode}: frame parity, baseline reuse, capture recovery and ordered two-site failure/recovery passed')
 
 

@@ -154,19 +154,19 @@ final readonly class cpp_build_reuse_metadata implements bundle_record
 	public cpp_published_inventory $metadata;
 	/** @var file_stat[] */
 	public array $artifacts /** array<string,file_stat> */;
-	/** @var array[] */
-	public array $provider_sites /** array<string,array> */;
+	/** @var array<string,array<string,provider_source_cache>> */
+	public array $provider_sites /** array<string,array<string,provider_source_cache>> */;
 
 	/** CONSTRUCTOR */
 	/**
 	 * @param file_stat[] $artifacts
-	 * @param array[] $provider_sites
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites
 	 */
 	public function __construct(string $lowering,
 		project_input_snapshot $inputs,
 		cpp_published_inventory $metadata,
 		array $artifacts /** array<string,file_stat> */,
-		array $provider_sites /** array<string,array> */)
+		array $provider_sites /** array<string,array<string,provider_source_cache>> */)
 	{
 		$this->lowering = $lowering;
 		$this->inputs = $inputs;
@@ -182,6 +182,12 @@ final readonly class cpp_build_reuse_metadata implements bundle_record
 		$out->field('inputs', bundle_field_writer::record($this->inputs));
 		$out->field('metadata', bundle_field_writer::record($this->metadata));
 		$out->field('artifacts', array_map(static fn(file_stat $stat): array => $stat->fields(), $this->artifacts));
-		if ($this->provider_sites !== []) $out->field('provider_sites', $this->provider_sites);
+		if ($this->provider_sites !== []) {
+			$rows = [];
+			foreach ($this->provider_sites as $identity => $files) {
+				$rows[$identity] = array_map(provider_field_writer::record(...), $files);
+			}
+			$out->field('provider_sites', $rows);
+		}
 	}
 }

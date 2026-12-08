@@ -295,20 +295,20 @@ final class Cpp_Bundle
 	 * $state: Project_Changes captured state.
 	 * $previous: pinned snapshot or validated inventory; null loads it for standalone publication.
 	 *
-	 * @param array<string,array> $provider_sites
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites
 	 * @param string[] $inputs
 	 * @param mixed[]|cpp_bundle_snapshot|null $previous
 	 */
 	public static function write(string $directory, cpp_program_output $output,
 		array $inputs /** list<string> */, ?project_input_snapshot $state = null,
-		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $provider_sites /** array<string,array> */ = []): void
+		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $provider_sites /** array<string,array<string,provider_source_cache>> */ = []): void
 	{
 		self::write_expected($directory, $output, $inputs, $state, is_array($previous) ? new cpp_manifest_contents($previous) : $previous, $provider_sites);
 	}
 
-	/** @param string[] $inputs @param array<string,array> $provider_sites */
+	/** @param string[] $inputs @param array<string,array<string,provider_source_cache>> $provider_sites */
 	public static function write_expected(string $directory, cpp_program_output $output, array $inputs /** list<string> */,
-		?project_input_snapshot $state, ?cpp_bundle_prior $previous, array $provider_sites /** array<string,array> */): void
+		?project_input_snapshot $state, ?cpp_bundle_prior $previous, array $provider_sites /** array<string,array<string,provider_source_cache>> */): void
 	{
 		$directory = rtrim($directory, '/');
 		if (($directory === '') || is_link($directory) || is_link($directory . '/units')
@@ -330,13 +330,13 @@ final class Cpp_Bundle
 
 	/**
 	 * The exclusive reservation spans staging, manifest commit, and cleanup of the previous files.
-	 * @param array<string,array> $provider_sites
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites
 	 * @param list<string> $inputs
 	 * @param array<string,mixed> $previous
 	 */
 	private static function write_locked(string $directory, cpp_program_output $output,
 		array $inputs /** list<string> */, ?project_input_snapshot $state,
-		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array> */): void
+		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array<string,provider_source_cache>> */): void
 	{
 		$manifest = $directory . '/manifest.json';
 		$old = array_merge($previous['translation_units'] ?? [], $previous['headers'] ?? []);
