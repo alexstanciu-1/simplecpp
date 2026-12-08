@@ -1,2 +1,2 @@
 common_fix	file	staged_line	diagnostic
-Parent constructor arguments	compiler-scpp/01_prepare_inputs/pipe_provider.phs	17	Argument count mismatch for function: scpp\compiler\provider_syntax::__construct
+Constructor stub fallthrough	compiler-scpp/03_parse/collect/scope.phs	16	Readonly property is not initialized: scope

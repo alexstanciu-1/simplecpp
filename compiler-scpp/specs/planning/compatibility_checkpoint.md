@@ -958,3 +958,15 @@ All 152 mirror files parsed. The providers diagnostic cleared. Grouped
 preparation now reports an argument-count mismatch in pipe_syntax: its stub
 has no parent constructor call and provider_syntax requires three arguments.
 The PHP implementation forwards end, captures and handle explicitly.
+
+### Pipe syntax parent forwarding
+
+The mirror forwards end, ordered capture offsets and the parser handle to
+provider_syntax. Box absent handles explicitly as null: directly converting
+a nullable string to mixed extracts the string payload. The native capture
+probe reads the inherited fields for a nonempty string, an empty string and
+null. Constructor staging preserves parent-qualified calls.
+
+All 152 files parsed. The parent arity diagnostic cleared. Grouped preparation
+next reports Scope_Collection::$scope. Its authored constructor initializes
+the readonly field; the staged constructor omits the assignment.

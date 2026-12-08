@@ -11,10 +11,9 @@ final readonly class pipe_syntax extends provider_syntax
 	public uint32 $opening /** uint32 */;
 	public ?string $block_id;
 
-	###:migration_stub:class:pipe_syntax:method:__construct
 	public function __construct(int $end, vector<uint32> $captures, ?string $handle, set:$root_type, set:$property, set:$opening, set:$block_id = null)
 	{
-		throw new \Exception("Unported class:pipe_syntax:method:__construct");
+		parent::__construct($end, $captures, $handle === null ? (mixed)null : (mixed)$handle);
 	}
 }
 

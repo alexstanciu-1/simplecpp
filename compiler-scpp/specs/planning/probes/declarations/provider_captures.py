@@ -9,6 +9,8 @@ from collection_goal_native import revisions, guard
 
 mirror = (repo / 'compiler-scpp/01_prepare_inputs/expression_provider.phs').read_text()
 record = mirror[mirror.index('readonly class provider_syntax'):mirror.index('/** Module-local')]
+pipe = (repo / 'compiler-scpp/01_prepare_inputs/pipe_provider.phs').read_text()
+record += pipe[pipe.index('final readonly class pipe_syntax'):pipe.index('/** Synchronous JSON-lines')]
 program = record + """
 function collect(int $raw):void {
     $offsets vector<uint32> = [0, 257];
@@ -17,6 +19,21 @@ function collect(int $raw):void {
     echo $site->captures[0], ",", $site->captures[1], ",", $site->captures[2];
 }
 collect(4294967295);
+function check_forward(?string $handle, string $expected, bool $absent): bool {
+    $offsets vector<uint32> = [17, 0];
+    $child = new pipe_syntax(29, $offsets, $handle, "Invoice", null, 3);
+    $parent provider_syntax = $child;
+    $payload = $parent->payload;
+    if ($absent) {
+        if (!is_null($payload)) {return false;}
+    } else {
+        if (!is_string($payload)) {return false;}
+        if ((string)$payload !== $expected) {return false;}
+    }
+    return $parent->end === 29 && (int)$parent->captures[0] === 17 && (int)$parent->captures[1] === 0
+        && $child->root_type === "Invoice";
+}
+if (!check_forward("site-1", "site-1", false) || !check_forward("", "", false) || !check_forward(null, "", true)) {return 1;}
 return 8;
 """
 with TemporaryDirectory() as directory:

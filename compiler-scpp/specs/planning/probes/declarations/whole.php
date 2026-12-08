@@ -31,7 +31,9 @@ foreach ($files as $path) {
     foreach (array_slice($tokens, 1) as $t) {
         if ($depth) {
             if ($t->is(['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) ++$depth;
-            if ($t->is(T_THROW) && $constructor) $preserve_body = true;
+            if ($constructor && ($t->is(T_THROW) || ($t->is(T_STRING) && strtolower($t->text) === 'parent'))) {
+                $preserve_body = true;
+            }
             if ($t->is('}') && --$depth === 0) {
                 $body = substr($src, $body_start, $t->pos - $body_start);
                 // Keep the original control flow: a conditional throw may still fall through.
