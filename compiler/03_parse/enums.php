@@ -43,7 +43,7 @@ final class Enum_Syntax
 			}
 			$js_method = $flavor === flavor::js && $c->is(token_kind::identifier) && $c->next_is(token_kind::lparen);
 			$method = $js_method ? $parser->named_function_header(false, false, false)
-				: ($grammar->function_start($parser) ? $grammar->function_header($parser, false, false) : null);
+				: ($grammar->function_start($parser) ? $grammar->function_header($parser, method: true) : null);
 			if ($method !== null) {
 				if (in_array($method->short_name, ['__construct', 'constructor'], true)) {
 					throw new diagnostic($c->tokens->source, $c->offset(), 'Enums do not have constructors');

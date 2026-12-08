@@ -152,12 +152,12 @@ final class Record_Syntax
 					$c->take(token_kind::lbrace, '{');
 					while (!$c->is(token_kind::rbrace)) {
 						$at = $c->position();
-						$original = $c->name(token_kind::identifier);
+						$original = $c->method_name();
 						foreach (['as', 'private'] as $word) {
 							if ($c->at_end() || $c->tokens->text_at($c->position()) !== $word) throw new diagnostic($c->tokens->source, $c->offset(), 'Expected ' . $word . ' in trait alias');
 							$c->take($c->tokens->tokens[$c->position()]->kind, $word);
 						}
-						$alias = $c->name(token_kind::identifier);
+						$alias = $c->method_name();
 						if (in_array($alias, ['__construct', '__destruct'], true) || ($flavor === flavor::js && in_array($alias, ['constructor', 'destructor'], true)) || ($flavor === flavor::cpp && $alias === $name)) throw new diagnostic($c->tokens->source, $c->offset(), 'Expected ordinary trait method alias');
 						$aliases[$use->name][] = new trait_method_alias($original, $alias, $at);
 						$c->take(token_kind::semicolon, '; after trait alias');
@@ -271,7 +271,7 @@ final class Record_Syntax
 				$js_method = $flavor === flavor::js && $c->is(token_kind::identifier) && $c->next_is(token_kind::lparen);
 				$method = $python && $grammar->function_start($parser) ? $parser->named_function_header(python_receiver: true)
 					: ($js_method ? $parser->named_function_header(false, $static, $private, $protected)
-					: (($kind === record_kind::interface_type && $flavor === flavor::cpp || $grammar->function_start($parser)) ? $grammar->function_header($parser, $static, $private, $protected) : null));
+					: (($kind === record_kind::interface_type && $flavor === flavor::cpp || $grammar->function_start($parser)) ? $grammar->function_header($parser, $static, $private, $protected, method: true) : null));
 				if ($method?->short_name === '__destruct') throw new diagnostic($c->tokens->source, $c->offset(), 'Expected a destructor declaration');
 				if ($method?->short_name === '__construct' || ($flavor === flavor::js && $method?->short_name === 'constructor')) {
 					throw new diagnostic($c->tokens->source, $c->offset(), 'Expected a constructor declaration');

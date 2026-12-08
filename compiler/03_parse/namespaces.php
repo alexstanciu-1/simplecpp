@@ -54,7 +54,9 @@ final class Namespace_Syntax
 				return true;
 			}
 			if ($this->cursor->tokens->source->flavor === flavor::php && ($tokens[$index]->kind ?? null) === token_kind::scope) {
-				return ($tokens[$index + 1]->kind ?? null) === token_kind::identifier && ($tokens[$index + 2]->kind ?? null) === token_kind::lparen;
+				return ($tokens[$index + 2]->kind ?? null) === token_kind::lparen
+					&& ($tokens[$index + 1]->kind === token_kind::identifier || ($tokens[$index + 1]->kind === token_kind::keyword
+						&& $this->cursor->tokens->text_at($index + 1) === 'take'));
 			}
 			if (($tokens[$index]->kind ?? null) !== $this->separator) {
 				return false;

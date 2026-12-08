@@ -111,6 +111,13 @@ final class Syntax_Cursor
 		return $this->name(token_kind::identifier);
 	}
 
+	/** Read a method name after its declaration or call context has been established. */
+	public function method_name(): string
+	{
+		return $this->name($this->tokens->source->flavor === flavor::php && $this->keyword('take')
+			? token_kind::keyword : token_kind::identifier);
+	}
+
 	public function name(token_kind $kind): string
 	{
 		$start = $this->take($kind, $kind === token_kind::variable ? 'variable name' : 'identifier');

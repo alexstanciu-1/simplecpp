@@ -37,7 +37,7 @@ final class destructure_binding
 interface statement_grammar {
 	public function statement(Parser $parser, Body_Collection $collector, ?token_kind $terminator = token_kind::semicolon): ast_statement;
 	public function function_start(Parser $parser): bool;
-	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null): ast_function_declaration;
+	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration;
 }
 
 /** Names recognized only in expression position immediately before an opening brace. */
@@ -330,7 +330,7 @@ final class Parser
 				$grammar = $copy->grammar();
 				$header = $file->tokens->source->flavor === flavor::js
 					? $copy->named_function_header(false, private: true, alias: $alias)
-					: $grammar->function_header($copy, private: true, alias: $alias);
+					: $grammar->function_header($copy, private: true, alias: $alias, method: true);
 				$header->trait_origin = $origin;
 				$offered[$alias] = $header;
 				$members[] = $copy->callable_body($grammar, $header, $qualified_consumer);
@@ -992,14 +992,14 @@ final class Parser
 
 	/** Read named headers with the flavor's function keyword and return separator. */
 	public function named_function_header(bool $keyword = true, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null,
-		bool $python_receiver = false): ast_function_declaration
+		bool $python_receiver = false, bool $method = false): ast_function_declaration
 	{
 		$start = $this->cursor->position();
 		$python = $this->cursor->tokens->source->flavor === flavor::python;
 		if ($keyword) $this->cursor->take_keyword($python ? 'def' : 'function');
 		$returns_reference = $this->cursor->tokens->source->flavor === flavor::php && $this->cursor->is(token_kind::ampersand);
 		if ($returns_reference) $this->cursor->take(token_kind::ampersand, '&');
-		$name = $this->cursor->name(token_kind::identifier);
+		$name = $method ? $this->cursor->method_name() : $this->cursor->name(token_kind::identifier);
 		$parameters = $this->parameters($python_receiver);
 		$this->cursor->take($python ? token_kind::member : token_kind::colon, $python ? '-> (explicit return type)' : ': (explicit return type)');
 		$type = $this->return_type(allow_union: true);
@@ -1159,7 +1159,7 @@ final class Parser
 		$name = $this->names->path(true, call: true);
 		if ($this->cursor->tokens->source->flavor === flavor::php && $this->cursor->is(token_kind::scope)) {
 			$this->cursor->take(token_kind::scope, '::');
-			$name .= '::' . $this->cursor->name(token_kind::identifier);
+			$name .= '::' . $this->cursor->method_name();
 			return $this->call_arguments($start, $name, token_kind::scope, null);
 		}
 		$member = $this->cursor->tokens->source->flavor === flavor::js
@@ -1827,7 +1827,8 @@ final class Parser
 	/** Read the field or method after a consumed instance access operator. */
 	private function instance_member(ast_expression $receiver): ast_member_site
 	{
-		$name = $this->cursor->name(($this->cursor->keyword('data') || $this->cursor->keyword('lock')) ? token_kind::keyword : token_kind::identifier);
+		$name = $this->cursor->keyword('data') || $this->cursor->keyword('lock') ? $this->cursor->name(token_kind::keyword)
+			: ($this->cursor->next_is(token_kind::lparen) ? $this->cursor->method_name() : $this->cursor->name(token_kind::identifier));
 		return $this->cursor->is(token_kind::lparen) ? $this->call_arguments($receiver->start, $name, token_kind::member, $receiver)
 			: new ast_field_expression($receiver, $name, $this->cursor->position());
 	}
@@ -1856,7 +1857,8 @@ final class Parser
 			if ($this->cursor->is(token_kind::scope)) {
 				$this->cursor->take(token_kind::scope, '::');
 				$property = $flavor === flavor::php && $this->cursor->is(token_kind::variable);
-				$name = $this->cursor->name($property ? token_kind::variable : token_kind::identifier);
+				$name = !$property && $this->cursor->next_is(token_kind::lparen) ? $this->cursor->method_name()
+					: $this->cursor->name($property ? token_kind::variable : token_kind::identifier);
 				$value = !$property && $this->cursor->is(token_kind::lparen)
 					? $this->call_arguments($value->start, $name, token_kind::scope, $value)
 					: new ast_qualified_data($value, $name, $this->cursor->position(), $flavor === flavor::php && !$property);
@@ -1959,8 +1961,12 @@ final class Parser
 		$separator = $c->tokens->tokens[$c->position()]->kind;
 		$c->take($separator, 'member separator');
 		$variable = $flavor === flavor::php && $c->is(token_kind::variable);
-		$name = $self && !$variable && !$c->next_is(token_kind::lparen) ? $c->enum_case_name()
-			: $c->name($variable ? token_kind::variable : token_kind::identifier);
+		$name = match (true) {
+			$variable => $c->name(token_kind::variable),
+			$c->next_is(token_kind::lparen) => $c->method_name(),
+			$self => $c->enum_case_name(),
+			default => $c->name(token_kind::identifier),
+		};
 		if ($self) $name = $this->declaring_type . '::' . $name;
 		if (!$variable && $c->is(token_kind::lparen)) return $this->call_arguments($start, $name, $self ? token_kind::scope : $separator, null, $qualifier);
 		$constant = $flavor === flavor::php && !$variable;

@@ -19,9 +19,9 @@ final class Php_Grammar implements statement_grammar
 		return $parser->cursor->keyword('function') && !$parser->cursor->next_is(token_kind::less);
 	}
 
-	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null): ast_function_declaration
+	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration
 	{
-		return $parser->named_function_header(static: $static, private: $private, protected: $protected, alias: $alias);
+		return $parser->named_function_header(static: $static, private: $private, protected: $protected, alias: $alias, method: $method);
 	}
 
 	/** First bare writes declare locals; prior body-local declarations make subsequent writes assignments. */

@@ -19,7 +19,7 @@ final class Js_Grammar implements statement_grammar
 		return $parser->cursor->keyword('function');
 	}
 
-	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null): ast_function_declaration
+	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration
 	{
 		return $parser->named_function_header(static: $static, private: $private, protected: $protected, alias: $alias);
 	}

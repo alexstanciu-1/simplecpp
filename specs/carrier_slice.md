@@ -158,7 +158,9 @@ for supported payloads, incremental proofs and the boundary before source value 
 
 ### PHP take outputs
 
-PHP reserves `take` for result families. For `?T`, test `$value !== null` for presence
+PHP reserves bare `take` for result families. A PHP method may be named `take`;
+`$reader->take()`, `$reader?->take()` and `Reader::take()` use ordinary method resolution.
+For `?T`, test `$value !== null` for presence
 or `$value === null` for absence. A present zero, false, or empty string passes the
 presence test.
 

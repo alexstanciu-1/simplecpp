@@ -55,7 +55,7 @@ final class Cpp_Grammar implements statement_grammar
 	}
 
 	/** C++ flavor places the explicit return type before the function name. */
-	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null): ast_function_declaration
+	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration
 	{
 		$start = $parser->cursor->position();
 		$type = $parser->return_type(allow_union: true);
