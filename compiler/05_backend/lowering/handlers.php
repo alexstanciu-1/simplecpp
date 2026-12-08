@@ -6,8 +6,14 @@ namespace scpp\compiler;
 /** A native unwind edge captures its exception and enters this lowered destination. */
 final readonly class lowered_protection implements lowered_operation
 {
-	public function __construct(public scalar_place $pending, public lowered_label $handler, public bool $enter) {}
-	public function may_throw(): bool { return false; }
+	public function __construct(public scalar_place $pending, public lowered_label $handler, public bool $enter)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
 }
 
 /** Destinations crossing a single finally region. The caller resumes them after the finalizer. */
@@ -16,9 +22,13 @@ final class finalizer_exits
 	/** @var array<int,lowered_label> */
 	public array $jumps = [];
 	public ?scalar_return $return_kind = null;
-	public function __construct(public readonly lowered_label $entry, public readonly scalar_place $reason, public readonly ?scalar_place $saved) {}
+
+	public function __construct(public readonly lowered_label $entry, public readonly scalar_place $reason, public readonly ?scalar_place $saved)
+	{
+	}
 }
 
+/** Route exceptional and ordinary exits through active handlers and finalizers. */
 trait Lowered_Handlers
 {
 	/** @var list<finalizer_exits> */
@@ -33,6 +43,7 @@ trait Lowered_Handlers
 		$this->function->instructions[] = new lowered_protection($pending, $handler, false);
 	}
 
+	/** Run pending finalizers before transferring to the resolved label. */
 	private function route_transfer(lowered_label $target): void
 	{
 		$frame = end($this->finalizers);
@@ -49,6 +60,7 @@ trait Lowered_Handlers
 		$this->jump($frame->entry);
 	}
 
+	/** Reserve the slot that holds a return value across finalization. */
 	private function saved_result(): scalar_place
 	{
 		$type = $this->function->signature->output;
@@ -95,6 +107,7 @@ trait Lowered_Handlers
 		return $slot;
 	}
 
+	/** Preserve the selected return value while crossing active handlers. */
 	private function route_return(scalar_return $kind, int|string|scalar_place $value): void
 	{
 		$frame = end($this->finalizers);
@@ -120,6 +133,7 @@ trait Lowered_Handlers
 		$this->jump($frame->entry);
 	}
 
+	/** Lower the catch dispatch and its enclosing cleanup boundaries. */
 	private function handlers(ast_try_statement $s): void
 	{
 		if (!$s->handlers) {
@@ -154,6 +168,7 @@ trait Lowered_Handlers
 		$this->function->instructions[] = $done;
 	}
 
+	/** Construct the protected region and its catch or finally destinations. */
 	private function try_statement(ast_try_statement $s): void
 	{
 		$this->begin_flow();

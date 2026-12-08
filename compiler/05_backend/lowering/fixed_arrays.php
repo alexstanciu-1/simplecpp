@@ -14,6 +14,7 @@ trait Lowered_Fixed_Arrays
 		$this->locals[spl_object_id($local)] = $place;
 	}
 
+	/** Populate fixed storage from the resolved initializer. */
 	private function fixed_initialize(scalar_place $place, fixed_array_type $type, ast_expression $source): void
 	{
 		if ($source instanceof ast_struct_default) {
@@ -32,6 +33,7 @@ trait Lowered_Fixed_Arrays
 		if (!$source->elements) $this->function->define(scalar_opcode::bytes_zero, [$place, $type->bytes]);
 	}
 
+	/** Select addressable storage for a fixed-array operand. */
 	private function fixed_source(ast_expression $e): scalar_place
 	{
 		if ($e instanceof ast_field_expression && $e->receiver->type_def() instanceof shared_record_type_definition) {

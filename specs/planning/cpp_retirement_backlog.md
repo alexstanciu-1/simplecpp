@@ -484,3 +484,76 @@ have explicit homes. This focused production-driver run complements the earlier
 scratch-driver matrix. Repeating the full application and native-consumer matrix
 on this revision, resolving the previously recorded CTest gates, and providing
 generated reflection remain prerequisites for changing the default.
+
+## Normal-build acceptance on dev002, c615b0cd0
+
+The committed compiler ran in `/tmp/scpp-normal-c615b0cd0-rIBeUMEC` on dev002.
+The normal `build --ir-cpp` CLI produced the application bundles and executables.
+The resident host used the production `Incremental_Project` selection and
+`Native_Build`. The run reused the published Category 11 SDK and archives.
+External native consumers linked against the generated application units with
+their own process entry.
+
+Billing-small passed its workflow oracle after every valid change. One cold
+pair at `-O2 -j10` with warm filesystem caches compiled 233 translation units
+from 232 sources. Current C++ took 7.616 s end to end (5.587 s native), and
+IR C++ took 7.591 s (5.302 s native). Each immediately repeated CLI build
+reused its published bundle. These are individual observations.
+
+| Billing change, IR C++ | Objects | Links | Observed time |
+| --- | ---: | ---: | ---: |
+| Five-file resident edit | 5 | 1 | 1.177 s |
+| Reverse five-file edit after restart | 5 | 1 | 3.370 s |
+| Resident no-op after reversal | 0 | 0 | 0.415 s |
+| Invalid signature / repair | 0 / 0 | 0 / 0 | 0.021 / 0.469 s |
+| Add / remove Product field | 9 / 9 | 1 / 1 | 1.598 / 1.616 s |
+| Add called source / remove it and repair caller | 2 / 1 | 1 / 1 | 0.785 / 0.787 s |
+| Restart after removal | 0 | 0 | 2.708 s |
+
+The five edited units were carrier_manifest, contract_calendar, milestone_billing,
+remittance and returns. The bad signature preserved the executable checksum.
+A second run verified identical generated C++ and header inventories against
+forced fresh emission at every successful checkpoint.
+
+Hotel passed all 40 selection oracles across three roots. The unchanged native
+invoice consumer passed its four selections. The standalone public-header probe
+verified checked nullable access, shared identity, embedded-NUL mutation and a
+child surviving parent release. The success path also passed ASan/UBSan.
+The three instrumented string copies passed the original byte, ownership and
+exit-code checks (52/52/53 bytes for C++/PHP/JS). The optional filesystem
+application produced `payload:abc\0def` throughout current → IR → IR restart →
+current. Both archives appeared in dependency order. Native outputs were placed
+in an excluded build directory for the restart cache check.
+
+A reflection-enabled module built with current C++ and was rejected explicitly
+by IR C++. The legacy destination optimizer option and single-file emission path
+still require a migration decision. Public native model exports still call legacy
+naming and namespace helpers. Of the eight previously failing CTest commands,
+the isolated native qualification check passed. Six IR fixture assertions and
+compiler style still failed on the committed compiler. Four compare IR dumps
+(function calls, records, generator, await), two expect rejection (scalar,
+structured). Their assertions precede or replace some execution checks.
+This run covered the application and native-consumer matrix and those eight
+commands. The complete default/Category 11 suites and ordinary/async capture
+replays were not rerun on this revision.
+
+## Retirement scope decision
+
+Generated reflection is frozen. Its previous performance cost warrants a separate design
+and measurements before implementation resumes. Reflection-enabled projects can continue
+to select current C++. The IR driver keeps its explicit diagnostic. Reflection parity is deferred from the active retirement backlog.
+
+Targeted optimization through `--optimize-function` is required. Keep the current C++
+implementation available until an IR-backed replacement demonstrates the requested
+function selection, execution behavior, and incremental invalidation.
+
+### Seven-gate recheck on dev002
+
+All seven previously failing gate commands passed in the isolated acceptance
+checkout `/tmp/scpp-seven-gates-sg7uajw0`. The native qualification control also
+passed. The scalar and structured tests execute modulo and a floating-point
+identity call on all three paths and check rejection of a two-string generator
+capture. The records, calls, generator and await fixtures compare their current
+IR and then check execution, including the authored cleanup and real suspension
+observations. The compiler style checker passed without rule changes. These are
+targeted results for the working changes on top of `c615b0cd0`.

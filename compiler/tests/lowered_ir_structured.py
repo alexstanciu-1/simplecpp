@@ -54,7 +54,18 @@ with tempfile.TemporaryDirectory(prefix='scpp-structured-') as tmp:
             assert (r.returncode, r.stdout, r.stderr) == (expected, b'', b''), (mode, r)
     if not args.stress:
         unsupported = work / 'outside.phs'
-        unsupported.write_text('function f(float $n): float { return $n; } return 0;')
+        floating = work / 'float.phs'
+        floating.write_text('function f(float $n): float { return $n; } return f(1.5) === 1.5 ? 7 : 9;')
+        for mode, ext in [('current-cpp', 'cpp'), ('structured-cpp', 'cpp'), ('structured-llvm', 'll')]:
+            target = work / f'float.{ext}'
+            emit(mode, floating, target)
+            entry = root / 'compiler/05_backend/emit_llvm/native/entry.cpp'
+            exe = work / 'float'
+            subprocess.run([args.clang, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
+                            target, *([entry, work / 'float.ll.bindings.cpp'] if ext == 'll' else []), args.archive, '-o', exe], check=True)
+            result = subprocess.run([exe], capture_output=True)
+            assert (result.returncode, result.stdout, result.stderr) == (7, b'', b''), mode
+        unsupported.write_text('function names(string $a, string $b): Iterator<string> {yield $a; yield $b;} return 0;')
         for mode in ('structured-dump', 'structured-cpp', 'structured-llvm'):
             target = work / 'rejected'
             r = emit(mode, unsupported, target, check=False)

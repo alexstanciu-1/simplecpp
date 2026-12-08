@@ -6,6 +6,10 @@ namespace scpp\compiler;
 /** Emit operations over the two native integer-value hash specializations. */
 trait Cpp_Hashes
 {
+	/**
+	 * Emit the runtime operation for the table's lowered key and value representation.
+	 * @param string[] $args
+	 */
 	private function hash_instruction(scalar_instruction $step, array $args): string
 	{
 		$this->uses_hashes = true;
@@ -36,12 +40,16 @@ trait Cpp_Hashes
 			if ($step->op === scalar_opcode::hash_set) return "    $args[0].set_value($args[1], $args[2]);\n";
 		}
 		if ($step->op === scalar_opcode::hash_select) {
-			$key_type = match ($table?->kind->value ?? $kind) { 'hash_owner' => 'scpp::application_control*', 'hash_callable', 'hash_record_string' => 'scpp::string', default => 'int64_t' };
+			$key_type = match ($table?->kind->value ?? $kind) {
+				'hash_owner' => 'scpp::application_control*', 'hash_callable', 'hash_record_string' => 'scpp::string', default => 'int64_t'
+			};
 			$key = isset($args[3]) ? "&$args[3]" : "static_cast<$key_type*>(nullptr)";
 			return "    const bool $step->result = $args[0].select($args[1], $args[2], $key);\n";
 		}
 		if ((str_starts_with($type, 'scpp_ir::') || $table !== null) && in_array($step->op, [scalar_opcode::hash_next, scalar_opcode::hash_next_value], true)) {
-			$key_type = match ($table?->kind->value ?? $kind) { 'hash_owner' => 'scpp::application_control*', 'hash_callable', 'hash_record_string' => 'scpp::string', default => 'int64_t' };
+			$key_type = match ($table?->kind->value ?? $kind) {
+				'hash_owner' => 'scpp::application_control*', 'hash_callable', 'hash_record_string' => 'scpp::string', default => 'int64_t'
+			};
 			$key = $step->op === scalar_opcode::hash_next ? "&$args[3]" : "static_cast<$key_type*>(nullptr)";
 			$out = end($args);
 			return "    const bool $step->result = $args[0].advance($args[1], $args[2], $key, &$out);\n";

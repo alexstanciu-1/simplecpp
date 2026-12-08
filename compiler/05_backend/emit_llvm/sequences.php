@@ -15,6 +15,10 @@ trait Llvm_Sequences
 		return $layout;
 	}
 
+	/**
+	 * Emit the selected operation using the sequence element's storage contract.
+	 * @param lowered_cleanup_local[] $actions
+	 */
 	private function sequence_instruction(lowered_sequence_op $s, Llvm_Control $flow, array $actions): string
 	{
 		if ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $s->element");
@@ -22,7 +26,9 @@ trait Llvm_Sequences
 		$slot = '%' . $s->container->name;
 		$item = '%' . ($s->item?->name ?? '');
 		$index = self::operand($s->index);
-		$kind = match ($type) { 'hash_string', 'hash_vector' => $type, 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record' };
+		$kind = match ($type) {
+			'hash_string', 'hash_vector' => $type, 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
+		};
 		$width = "ptrtoint (ptr getelementptr (%$type, ptr null, i32 1) to i64)";
 		$drop = $s->drop === null ? 'null' : '@drop_' . $type;
 		$prefix = '';

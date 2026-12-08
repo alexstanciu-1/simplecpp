@@ -10,6 +10,7 @@ final class Project_Compiler
 	private readonly ?string $runtime;
 
 	/** CONSTRUCTOR */
+	/** @param string[] $native_models */
 	public function __construct(?string $runtime = null, private readonly cpp_bundle_lowering $lowering = cpp_bundle_lowering::current,
 		private readonly array $native_models = [])
 	{
@@ -17,7 +18,13 @@ final class Project_Compiler
 		if ($native_models && $lowering !== cpp_bundle_lowering::lowered_ir) throw new \InvalidArgumentException('Native model exports require IR C++ lowering');
 	}
 
-	/** The cache and both project drivers use the same emitter identity. */
+	/** METHODS */
+	/**
+	 * The cache and both project drivers use the same emitter identity.
+	 * @param array<string,bool>|null $changed
+	 * @param array<string,array<string,Destination_Plan>> $destination_plans
+	 * @param array<string,array> $prior_partitions
+	 */
 	public function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null,
 		array $destination_plans = [], array $prior_partitions = []): cpp_program_output
 	{

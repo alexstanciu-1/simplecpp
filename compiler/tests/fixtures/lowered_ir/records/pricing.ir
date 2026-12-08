@@ -3,7 +3,7 @@ Q_7_Pricing_ns_4_seed()
   return.i64 1
 symbol func:Pricing\revise
 Q_7_Pricing_ns_6_revise(value.r_Q_7_Billing_ns_7_Invoice p0)
-  layout r_Q_7_Billing_ns_4_Line { hidden:i64, units:i64, status:i64 }
+  layout r_Q_7_Billing_ns_4_Line { hidden:i64, units:i64, status:u8 }
   layout r_Q_7_Billing_ns_7_Invoice { line:r_Q_7_Billing_ns_4_Line, factor:i64 }
   s0 = slot.r_Q_7_Billing_ns_7_Invoice
   store.r_Q_7_Billing_ns_7_Invoice s0, p0

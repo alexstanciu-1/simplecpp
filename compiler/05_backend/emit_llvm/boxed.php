@@ -6,6 +6,10 @@ namespace scpp\compiler;
 /** Emit operations over the runtime's concrete mixed and dynamic storage. */
 trait Llvm_Boxes
 {
+	/**
+	 * Emit the runtime operation for a boxed operand, retaining its concrete value kind.
+	 * @param lowered_cleanup_local[] $actions
+	 */
 	private function box_instruction(scalar_instruction $step, Llvm_Control $flow, array $actions): string
 	{
 		$type = $step->arguments[0]->type;

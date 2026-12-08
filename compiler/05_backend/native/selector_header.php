@@ -9,6 +9,7 @@ require_once __DIR__ . '/../cpp/record_fields.php';
 /** Native visitor adapter. Only target-generated field accessors know model storage offsets. */
 final class Selector_Handle_Header
 {
+	/** Generate the native selector header from the published field projections. */
 	public static function emit(Lowered_Selector $selection): string
 	{
 		$support = file_get_contents(__DIR__ . '/../cpp/selector_reflection.hpp') . file_get_contents(__DIR__ . '/selector_batch.hpp') . file_get_contents(__DIR__ . '/selector_json.hpp');
@@ -20,7 +21,9 @@ final class Selector_Handle_Header
 		$header .= "extern \"C\" const void* $borrow(scpp::application_control*);\n"
 			. "inline const model* borrow(scpp::application_control* owner) { return static_cast<const model*>($borrow(owner)); }\n";
 		foreach ($selection->projections() as $field) {
-			$type = match ($field->type) { 'i64' => 'std::int64_t', 'u64' => 'std::uint64_t', default => 'const void*' };
+			$type = match ($field->type) {
+				'i64' => 'std::int64_t', 'u64' => 'std::uint64_t', default => 'const void*'
+			};
 			$header .= "extern \"C\" $type $field->symbol(const void*);\n";
 			if ($field->sequence_element !== null) $header .= "extern \"C\" std::int64_t {$field->symbol}_size(const void*);\nextern \"C\" const void* {$field->symbol}_at(const void*, std::int64_t);\n";
 		}
@@ -51,6 +54,12 @@ final class Selector_Handle_Header
 			. "    return ::App::selected::detail::decode_projection<internal::projection_$root, internal::read_$root>(text);\n}\n#endif\n";
 	}
 
+	/**
+	 * Intern a projection shape and emit its nested decoder definitions.
+	 * @param lowered_selector_field[] $fields
+	 * @param array<string,int> $shapes
+	 * @param string[] $definitions
+	 */
 	private static function projection(Lowered_Selector $selection, string $model, array $fields, array &$shapes, array &$definitions): int
 	{
 		$leaves = [];
@@ -77,6 +86,10 @@ final class Selector_Handle_Header
 		return $shapes[$key] = $id;
 	}
 
+	/**
+	 * Emit visitor actions for the selected fields of the current native object.
+	 * @param lowered_selector_field[] $fields
+	 */
 	private static function fields(array $fields, string $object, string $indent): string
 	{
 		$text = '';

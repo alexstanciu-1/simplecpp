@@ -10,10 +10,14 @@ require_once __DIR__ . '/../../04_analyze/prepare/reflection.php';
 final readonly class lowered_selector_field
 {
 	public lowered_layout $parent;
-	/** Ordered layout projections, including any embedded base subobjects. */
+	/**
+	 * Ordered layout projections, including any embedded base subobjects.
+	 * @var list<array{string,int}>
+	 */
 	public array $path;
 	public string $name;
 	public string $type;
+	/** @var lowered_selector_field[] */
 	public array $children;
 	public string $symbol;
 	public bool $optional;
@@ -24,6 +28,11 @@ final readonly class lowered_selector_field
 	public string $selected_type;
 	public int $slot;
 
+	/**
+	 * Freeze the native parameter spellings and result conversion for both emitters.
+	 * @param list<array{string,int}> $path
+	 * @param lowered_selector_field[] $children
+	 */
 	public function __construct(lowered_layout $parent, array $path, string $name, string $type, array $children, string $prefix, bool $optional, string $model, string $declared_type, string $selected_type, int $slot, bool $boolean, public ?string $integer_width, public ?string $sequence_element)
 	{
 		$this->parent = $parent;
@@ -45,13 +54,24 @@ final readonly class lowered_selector_field
 /** Snapshot a prepared selector while its source generation and lowered record contracts are available. */
 final readonly class Lowered_Selector
 {
+	/** PROPERTIES */
 	public string $catalog;
+	/** @var array<string,lowered_layout> */
 	public array $layouts;
+	/** @var lowered_selector_field[] */
 	public array $fields;
 	public string $model;
-	/** Public field names and required-input flags for projected readers, keyed by source model. */
+	/**
+	 * Public field names and required-input flags for projected readers, keyed by source model.
+	 * @var array<string,array<string,bool>>
+	 */
 	public array $input_fields;
 
+	/** CONSTRUCTOR */
+	/**
+	 * Freeze the native parameter spellings and result conversion for both emitters.
+	 * @param array<string,structured_unit> $units
+	 */
 	public function __construct(string $path, prepared_program $program, array $units)
 	{
 		$this->catalog = pathinfo($path, PATHINFO_FILENAME);
@@ -91,6 +111,12 @@ final readonly class Lowered_Selector
 		throw new diagnostic($expr->source(), $expr->byte_start(), 'Expected a record selector root');
 	}
 
+	/** METHODS */
+	/**
+	 * Build the direct child projections with their paths through embedded layouts.
+	 * @param array<int,array<string,mixed>> $nodes
+	 * @return lowered_selector_field[]
+	 */
 	private function children(array $nodes, int $at, lowered_layout $parent): array
 	{
 		$fields = [];
@@ -123,7 +149,10 @@ final readonly class Lowered_Selector
 		return $fields;
 	}
 
-	/** Distinct projections required by the target, independent of repeated occurrences in a catalog. */
+	/**
+	 * Distinct projections required by the target, independent of repeated occurrences in a catalog.
+	 * @return array<string,lowered_selector_field>
+	 */
 	public function projections(): array
 	{
 		$result = [];

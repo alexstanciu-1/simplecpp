@@ -100,6 +100,7 @@ trait Lowered_Carriers
 		return $slot;
 	}
 
+	/** Assign presence and string payload together at the destination. */
 	private function write_nullable_string(scalar_place $destination, ast_expression $source, int $conversion): void
 	{
 		$source = $this->awaited_operand($source);
@@ -166,6 +167,7 @@ trait Lowered_Carriers
 		$this->function->define(scalar_opcode::result_copy_payload, [$destination, $carrier]);
 	}
 
+	/** Select the split scalar representation for an admitted carrier type. */
 	public static function carrier_name(type_definition $type): ?string
 	{
 		if (!$type instanceof carrier_type_definition) return null;
@@ -210,6 +212,7 @@ trait Lowered_Carriers
 		return $this->function->define(scalar_opcode::is_zero, [$zero]);
 	}
 
+	/** Locate or materialize the carrier before inspecting its components. */
 	private function carrier_operand(ast_expression $source): scalar_place
 	{
 		$source = $this->awaited_operand($source);
@@ -359,6 +362,7 @@ trait Lowered_Carriers
 		return true;
 	}
 
+	/** Evaluate a scalar carrier payload under the requested conversion. */
 	private function carrier_value(string $name, ast_expression $source, int $conversion): string
 	{
 		$this->carrier_layout($name);
@@ -454,6 +458,7 @@ trait Lowered_Carriers
 		$this->function->instructions[] = $end;
 	}
 
+	/** Branch on presence before evaluating the fallback scalar. */
 	private function coalesce_scalar(ast_binary_expression $source): string
 	{
 		$floating = $source->type_def() === type_float64::instance();

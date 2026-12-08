@@ -56,165 +56,6 @@ final class Scalar_Llvm
 	}
 
 	/** METHODS */
-	/** Emit each used adapter once across all source units. */
-	public static function runtime_adapters(array $calls): string
-	{
-		ksort($calls, SORT_STRING);
-		$headers = [];
-		$bodies = '';
-		$reader = false;
-		$native_values = [];
-		foreach ($calls as $symbol => $binding) {
-			if ($binding instanceof Llvm_Record_Table) {
-				$headers['record_table'] = file_get_contents(__DIR__ . '/../native/application_hash.hpp');
-				$bodies .= $binding->adapter();
-				continue;
-			}
-			if ($binding->access === native_access::construct) $native_values[$binding->result->type] = true;
-			$reader = $reader || $binding->result?->type === 'json_pull_reader';
-			$headers[$binding->header] = "#include <$binding->header>\n";
-			foreach ($binding->adapter?->headers ?? [] as $header) $headers[$header] = "#include <$header>\n";
-			$params = $binding->result === null ? [] : ['void* out'];
-			$args = [];
-			$setup = '';
-			foreach ($binding->arguments as $i => $arg) {
-				if ($arg->kind === 'word_callback' && !$arg->captures) {
-					$params[] = "std::int64_t (*value$i)(std::int64_t)";
-					$args[] = "value$i";
-					continue;
-				}
-				if ($arg->kind === 'byte_predicate') {
-					$headers['byte_predicate'] = file_get_contents(__DIR__ . '/../native/byte_predicate.hpp');
-					$params[] = "std::int64_t (*value$i)(std::int64_t)";
-					$args[] = "scpp_ir::byte_predicate(value$i).get()";
-					continue;
-				}
-				if (str_starts_with($arg->kind, 'table_')) {
-					$row = 'scpp::' . substr($arg->kind, 6);
-					$headers['callback_table'] = file_get_contents(__DIR__ . '/../native/application_hash.hpp') . file_get_contents(__DIR__ . '/../native/callback_table.hpp');
-					$params[] = "void (*invoke$i)(void*, $row*, void*)";
-					$params[] = "const scpp_ir::callable_hash* table$i";
-					$args[] = "scpp_ir::callback_table<$row>(*table$i, [=]($row& row, scpp::application_control*& owner) { "
-						. "alignas(scpp::string) unsigned char storage[sizeof(scpp::string)]; invoke$i(storage, &row, &owner); "
-						. "auto* p = __builtin_launder(reinterpret_cast<scpp::string*>(storage)); scpp::string result(static_cast<scpp::string&&>(*p)); p->~string(); return result; })";
-					continue;
-				}
-				if (in_array($arg->kind, ['word_string_callback', 'word_callback', 'string_word_callback', 'mixed_word_callback', 'dynamic_word_callback'], true) || str_starts_with($arg->kind, 'callback_')) {
-					$word = $arg->kind === 'word_callback' || str_ends_with($arg->kind, '_word_callback');
-					$scalar_input = $arg->kind === 'word_callback' || $arg->kind === 'word_string_callback';
-					$boxed = str_starts_with($arg->kind, 'callback_box_');
-					$row = $boxed ? 'scpp::' . substr($arg->kind, 13) : ($scalar_input ? 'std::int64_t' : 'scpp::' . ($word ? substr($arg->kind, 0, -14) : substr($arg->kind, 9)));
-					$types = $word ? [] : ['void*'];
-					$actuals = $word ? [] : ['bytes'];
-					$types[] = $scalar_input ? $row : "$row*";
-					$actuals[] = $scalar_input ? 'row' : '&row';
-					$bound = [];
-					foreach ($arg->captures as $j => $capture) {
-						$name = "capture{$i}_$j";
-						$type = $capture instanceof scalar_place ? match ($capture->type) { 'string' => 'scpp::string*', 'shared' => 'void*', default => 'std::int64_t*' } : 'std::int64_t';
-						$types[] = $type;
-						$actuals[] = $name;
-						$bound[] = "$type $name";
-					}
-					$params[] = ($word ? 'std::int64_t' : 'void') . " (*value$i)(" . implode(', ', $types) . ')';
-					array_push($params, ...$bound);
-					if ($word) {
-						$args[] = "[=]($row row) { return value$i(" . implode(', ', $actuals) . "); }";
-						continue;
-					}
-					if ($boxed) {
-						$actuals[0] = '&result';
-						$args[] = "[=]($row row) { $row result; value$i(" . implode(', ', $actuals) . "); return result; }";
-						continue;
-					}
-					$args[] = "[=]($row row) { alignas(scpp::string) unsigned char bytes[sizeof(scpp::string)]; "
-						. "value$i(" . implode(', ', $actuals) . "); auto* built = __builtin_launder(reinterpret_cast<scpp::string*>(bytes)); "
-						. "scpp::string result(static_cast<scpp::string&&>(*built)); built->~string(); return result; }";
-					continue;
-				}
-				[$type, $value] = match ($arg->kind) {
-					'fixed_bytes' => ['const unsigned char*', "value$i"],
-					'string' => ['const scpp::string*', "*value$i"],
-					'nullable_int64' => ['const void*', "(words{$i}[0] ? scpp::nullable_int64(words{$i}[1]) : scpp::nullable_int64{})"],
-					'nullable_bool_t' => ['const void*', "(words{$i}[0] ? scpp::nullable_bool_t(bool(words{$i}[1])) : scpp::nullable_bool_t{})"],
-					'nullable_float64' => ['const void*', "(words{$i}[0] ? scpp::nullable_float64(__builtin_bit_cast(double, words{$i}[1])) : scpp::nullable_float64{})"],
-					'vector_int64' => ['const scpp::vector_int64*', "*value$i"],
-					'vector_string' => ['const scpp::vector_string*', "*value$i"],
-					'hash_int64_int64', 'hash_int64_string', 'hash_uint8_int64', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'hash_string_int64', 'hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string' => ["const scpp::{$arg->kind}*", "*value$i"],
-					'vector_int64_ref', 'hash_int64_int64_ref', 'hash_int64_string_ref', 'hash_uint8_int64_ref', 'vector_bool_t_ref', 'vector_float64_ref', 'vector_vector_nullable_string_ref', 'vector_hash_nullable_string_string_ref', 'vector_vector_regex_offset_capture_ref', 'vector_hash_regex_offset_capture_string_ref', 'vector_vector_regex_nullable_offset_capture_ref', 'vector_hash_regex_nullable_offset_capture_string_ref', 'hash_vector_nullable_string_string_ref', 'hash_vector_regex_offset_capture_string_ref', 'hash_vector_regex_nullable_offset_capture_string_ref', 'vector_nullable_string_ref', 'vector_regex_nullable_offset_capture_ref', 'hash_nullable_string_string_ref', 'hash_regex_nullable_offset_capture_string_ref', 'hash_regex_offset_capture_string_ref', 'vector_regex_offset_capture_ref', 'hash_string_int64_ref', 'hash_string_string_ref', 'vector_vector_string_ref', 'vector_hash_string_string_ref', 'hash_vector_string_string_ref' => ['scpp::' . substr($arg->kind, 0, -4) . '*', "*value$i"],
-					'vector_string_ref' => ['scpp::vector_string*', "*value$i"],
-					'text_builder_ref', 'string_parts_builder_ref' => ['scpp::' . substr($arg->kind, 0, -4) . '*', "*value$i"],
-					'file_lock_ref' => ['scpp::file_lock_handle*', "*value$i"],
-					'nullable_json_parse_error' => ['scpp::nullable_json_parse_error*', "*value$i"],
-					'function_fragment', 'fragment_session', 'process_handle', 'process_output', 'fcgi_listener', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_request', 'fcgi_exchange', 'curl_handle', 'curl_response', 'file_stream', 'text_builder', 'string_parts_builder', 'file_lock_handle', 'json_parse_error', 'json_document', 'json_node', 'json_pull_reader', 'nullable_string', 'mixed', 'dynamic' => ["const scpp::{$arg->kind}*", "*value$i"],
-					'result_or_bool_vector_string', 'result_or_false_vector_string', 'result_string', 'result_int64', 'result_mixed', 'result_dynamic', 'result_or_false_mixed' => ['const scpp::' . $arg->kind . '*', "*value$i"],
-					'dynamic_ref' => ['scpp::dynamic*', "*value$i"],
-					'mixed_ref' => ['scpp::mixed*', "*value$i"],
-					'string_ref' => ['scpp::string*', "*value$i"],
-					'float_ref' => ['double*', "*value$i"],
-					'int_ref' => ['std::int64_t*', "*value$i"],
-					'int', 'exact_int' => ['std::int64_t', "value$i"],
-					'uint64' => ['std::uint64_t', "value$i"],
-					'float64_bits' => ['std::int64_t', "__builtin_bit_cast(double, value$i)"],
-					'null' => ['std::int64_t', 'nullptr'],
-					'bool' => ['std::int64_t', "bool(value$i)"],
-				};
-				if (in_array($arg->kind, ['nullable_int64', 'nullable_bool_t', 'nullable_float64'], true)) $setup .= "    std::int64_t words{$i}[2]; __builtin_memcpy(words$i, value$i, sizeof(words$i));\n";
-				$params[] = "$type value$i";
-				$args[] = $value;
-			}
-			$call = Native_Expression::render($binding, $args);
-			$bodies .= "extern \"C\" void $symbol(" . implode(', ', $params) . ") {\n"
-				. $setup . ($binding->access === native_access::construct ? "    ::new (out) scpp::{$binding->result->type}($call);\n" : match ($binding->result?->type) {
-					null => "    $call;\n",
-					'ir_nullable_int64', 'ir_false_int64' => "    const auto selected = $call;\n    const std::int64_t words[]{selected.has_value(), selected.has_value() ? selected.value() : 0};\n    __builtin_memcpy(out, words, sizeof(words));\n",
-					'ir_segment_range' => "    const auto range = $call;\n    const std::int64_t bounds[]{range.offset, range.length};\n    __builtin_memcpy(out, bounds, sizeof(bounds));\n",
-					'json_pull_reader', 'string' => "    ::new (out) scpp::{$binding->result->type}($call);\n",
-					'function_fragment', 'fragment_session', 'result_process_handle', 'result_process_output', 'fcgi_listener', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_request', 'fcgi_exchange', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'nullable_string', 'mixed', 'dynamic', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'file_lock_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node', 'vector_string', 'result_bool_t', 'result_int64', 'result_dynamic', 'result_mixed', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_bool_string', 'nullable_vector_string', 'result_or_false_string' => "    *static_cast<scpp::{$binding->result->type}*>(out) = $call;\n",
-					'vector', 'hash_int64', 'hash_string', 'hash_byte' => '    *static_cast<scpp::' . match ($binding->result->type) {
-						'vector' => 'vector_int64', 'hash_int64' => 'hash_int64_int64', 'hash_string' => 'hash_int64_string', 'hash_byte' => 'hash_uint8_int64',
-					} . "*>(out) = $call;\n",
-					'u64' => "    *static_cast<std::uint64_t*>(out) = $call;\n",
-					'i64' => "    *static_cast<std::int64_t*>(out) = $call;\n",
-				}) . "}\n";
-		}
-		foreach (array_keys($native_values) as $type) {
-			if (in_array($type, ['nullable_string', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_vector_string'], true)) continue; // Linked from native/errors.cpp.
-			$native_guard = match ($type) {
-				'result_mixed' => '__has_include(<scpp/json/decode_mixed.hpp>) || __has_include(<scpp/curl/getinfo.hpp>)',
-				'result_dynamic' => '__has_include(<scpp/json/decode.hpp>)',
-				default => null,
-			};
-			if ($native_guard !== null) $bodies .= "#if !($native_guard)\n";
-			$words = match ($type) { 'json_node' => 2, 'regex_nullable_offset_capture', 'regex_offset_capture' => 4, 'vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string' => 3, 'json_parse_error' => 7, 'fcgi_request' => 18, 'curl_response' => 17, 'process_output' => 9, 'function_fragment' => 14, default => 1 };
-			$size = $type === 'mysqli_transaction_state' ? '3' : "$words * sizeof(void*)";
-			$bodies .= "static_assert(sizeof(scpp::$type) == $size && alignof(scpp::$type) <= alignof(void*));\n"
-				. "extern \"C\" void scpp_{$type}_drop(scpp::$type* p) { p->~$type(); }\n";
-			$bodies .= "extern \"C\" void scpp_{$type}_assign(scpp::$type* dst, const scpp::$type* src) { *dst = *src; }\n";
-			if (str_starts_with($type, 'nullable_') || str_starts_with($type, 'result_')) {
-				$bodies .= "extern \"C\" std::int64_t scpp_{$type}_present(const scpp::$type* p) { return p->has_value(); }\n";
-			}
-			if (str_starts_with($type, 'nullable_')) {
-				$payload = substr($type, strlen('nullable_'));
-				$bodies .= "extern \"C\" void scpp_{$type}_copy_payload(scpp::$payload* dst, const scpp::$type* p) { *dst = p->value(); }\n";
-			}
-			if (str_starts_with($type, 'result_')) {
-				$prefix = match (true) {
-					str_starts_with($type, 'result_or_false_') => 'result_or_false_',
-					str_starts_with($type, 'result_or_bool_') => 'result_or_bool_',
-					default => 'result_',
-				};
-				$payload = substr($type, strlen($prefix));
-				$bodies .= "extern \"C\" void scpp_{$type}_copy_payload(scpp::$payload* dst, const scpp::$type* p) { *dst = p->value(); }\n";
-				if ($prefix === 'result_') $bodies .= "extern \"C\" void scpp_{$type}_error(scpp::exception* dst, const scpp::$type* p) { *dst = p->has_value() ? scpp::exception{} : p->error(); }\n";
-			}
-			if ($native_guard !== null) $bodies .= "#endif\n";
-		}
-		if ($reader) $bodies .= "static_assert(sizeof(scpp::json_pull_reader) == sizeof(void*) && alignof(scpp::json_pull_reader) <= alignof(void*));\n"
-			. "extern \"C\" void scpp_json_pull_reader_drop(scpp::json_pull_reader* reader) { reader->~json_pull_reader(); }\n";
-		return "// Generated by lowered_ir LLVM runtime bindings.\n#include <new>\n#include <cstdint>\n" . implode('', $headers) . $bodies;
-	}
-
 	/** Read selected fields through a synchronous opaque model borrow. */
 	public function selector(Lowered_Selector $selector): void
 	{
@@ -312,7 +153,9 @@ final class Scalar_Llvm
 			$text .= "@members_$id = linkonce_odr constant [" . (count($ids) + 1) . ' x ptr] [' . implode(', ', array_map(static fn($v) => "ptr @type_$v", $ids)) . ", ptr null]\n";
 		}
 		foreach ($this->layouts as $layout) {
-			$members = array_map(static fn($type) => in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? 'ptr' : match ($type) { 'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double', 'shared', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr', 'string', 'sequence', 'mixed', 'dynamic' => '[3 x i64]', 'vector', 'vector_string' => '[4 x i64]', default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type }, $layout->fields);
+			$members = array_map(static fn($type) => in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? 'ptr' : match ($type) {
+				'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double', 'shared', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr', 'string', 'sequence', 'mixed', 'dynamic' => '[3 x i64]', 'vector', 'vector_string' => '[4 x i64]', default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type
+			}, $layout->fields);
 			$text .= "%$layout->name = type { " . implode(', ', $members) . " }\n";
 		}
 		foreach ($this->owned_layouts as $layout) {
@@ -342,7 +185,9 @@ final class Scalar_Llvm
 						$element = $layout->sequence_elements[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
 						if (in_array($element, ['shared', 'hash_string', 'vector', 'sequence'], true)) {
-							$kind = match ($element) { 'shared' => 'owner', 'sequence' => 'nested', default => $element };
+							$kind = match ($element) {
+								'shared' => 'owner', 'sequence' => 'nested', default => $element
+							};
 							$this->scalar_helpers["layout_$kind"] = "declare ptr @scpp_seq_{$kind}_layout() nounwind\n";
 							$descriptor = "%layout$i";
 							$text .= "  $descriptor = call ptr @scpp_seq_{$kind}_layout()\n";
@@ -389,7 +234,9 @@ final class Scalar_Llvm
 					continue;
 				}
 				if (!in_array($type, ['shared', 'string', 'nullable_string', 'vector', 'vector_string', 'sequence', ...lowered_layout::HASH_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
-				$drop = in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) { 'shared' => 'scpp_owner_drop_shared', 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field" };
+				$drop = in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
+					'shared' => 'scpp_owner_drop_shared', 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
+				};
 				$i = $layout->indices[$field];
 				$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$drop(ptr %f$i)\n";
 			}
@@ -415,16 +262,6 @@ final class Scalar_Llvm
 		return $text;
 	}
 
-	/** Register this unit's boxed statics for construction and reverse-order process cleanup. */
-	private static function storage_lifetime(string $list, string $helper, array $names): string
-	{
-		$entry = '{ i32, ptr, ptr }';
-		$text = "@llvm.global_$list = appending global [1 x $entry] [$entry { i32 65535, ptr @storage_$list, ptr null }]\n"
-			. "define internal void @storage_$list() {\n";
-		foreach ($names as $name) $text .= "  call void @$helper(ptr @$name)\n";
-		return $text . "  ret void\n}\n";
-	}
-
 	/** Assemble declarations and definitions for this source unit. */
 	public function finish(): string
 	{
@@ -438,5 +275,185 @@ final class Scalar_Llvm
 		$pack = $this->uses_pack ? self::PACK_DECLARATIONS : '';
 		$stack = $this->uses_stack_scopes ? "declare ptr @llvm.stacksave()\ndeclare void @llvm.stackrestore(ptr)\n" : '';
 		return $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $this->declarations() . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports . $this->definitions;
+	}
+
+	/** STATIC METHODS */
+	/**
+	 * Emit each used adapter once across all source units.
+	 * @param array<string,lowered_runtime_call|Llvm_Record_Table> $calls
+	 */
+	public static function runtime_adapters(array $calls): string
+	{
+		ksort($calls, SORT_STRING);
+		$headers = [];
+		$bodies = '';
+		$reader = false;
+		$native_values = [];
+		foreach ($calls as $symbol => $binding) {
+			if ($binding instanceof Llvm_Record_Table) {
+				$headers['record_table'] = file_get_contents(__DIR__ . '/../native/application_hash.hpp');
+				$bodies .= $binding->adapter();
+				continue;
+			}
+			if ($binding->access === native_access::construct) $native_values[$binding->result->type] = true;
+			$reader = $reader || $binding->result?->type === 'json_pull_reader';
+			$headers[$binding->header] = "#include <$binding->header>\n";
+			foreach ($binding->adapter?->headers ?? [] as $header) $headers[$header] = "#include <$header>\n";
+			$params = $binding->result === null ? [] : ['void* out'];
+			$args = [];
+			$setup = '';
+			foreach ($binding->arguments as $i => $arg) {
+				if ($arg->kind === 'word_callback' && !$arg->captures) {
+					$params[] = "std::int64_t (*value$i)(std::int64_t)";
+					$args[] = "value$i";
+					continue;
+				}
+				if ($arg->kind === 'byte_predicate') {
+					$headers['byte_predicate'] = file_get_contents(__DIR__ . '/../native/byte_predicate.hpp');
+					$params[] = "std::int64_t (*value$i)(std::int64_t)";
+					$args[] = "scpp_ir::byte_predicate(value$i).get()";
+					continue;
+				}
+				if (str_starts_with($arg->kind, 'table_')) {
+					$row = 'scpp::' . substr($arg->kind, 6);
+					$headers['callback_table'] = file_get_contents(__DIR__ . '/../native/application_hash.hpp') . file_get_contents(__DIR__ . '/../native/callback_table.hpp');
+					$params[] = "void (*invoke$i)(void*, $row*, void*)";
+					$params[] = "const scpp_ir::callable_hash* table$i";
+					$args[] = "scpp_ir::callback_table<$row>(*table$i, [=]($row& row, scpp::application_control*& owner) { "
+						. "alignas(scpp::string) unsigned char storage[sizeof(scpp::string)]; invoke$i(storage, &row, &owner); "
+						. "auto* p = __builtin_launder(reinterpret_cast<scpp::string*>(storage)); scpp::string result(static_cast<scpp::string&&>(*p)); p->~string(); return result; })";
+					continue;
+				}
+				if (in_array($arg->kind, ['word_string_callback', 'word_callback', 'string_word_callback', 'mixed_word_callback', 'dynamic_word_callback'], true) || str_starts_with($arg->kind, 'callback_')) {
+					$word = $arg->kind === 'word_callback' || str_ends_with($arg->kind, '_word_callback');
+					$scalar_input = $arg->kind === 'word_callback' || $arg->kind === 'word_string_callback';
+					$boxed = str_starts_with($arg->kind, 'callback_box_');
+					$row = $boxed ? 'scpp::' . substr($arg->kind, 13) : ($scalar_input ? 'std::int64_t' : 'scpp::' . ($word ? substr($arg->kind, 0, -14) : substr($arg->kind, 9)));
+					$types = $word ? [] : ['void*'];
+					$actuals = $word ? [] : ['bytes'];
+					$types[] = $scalar_input ? $row : "$row*";
+					$actuals[] = $scalar_input ? 'row' : '&row';
+					$bound = [];
+					foreach ($arg->captures as $j => $capture) {
+						$name = "capture{$i}_$j";
+						$type = $capture instanceof scalar_place ? match ($capture->type) {
+							'string' => 'scpp::string*', 'shared' => 'void*', default => 'std::int64_t*'
+						} : 'std::int64_t';
+						$types[] = $type;
+						$actuals[] = $name;
+						$bound[] = "$type $name";
+					}
+					$params[] = ($word ? 'std::int64_t' : 'void') . " (*value$i)(" . implode(', ', $types) . ')';
+					array_push($params, ...$bound);
+					if ($word) {
+						$args[] = "[=]($row row) { return value$i(" . implode(', ', $actuals) . "); }";
+						continue;
+					}
+					if ($boxed) {
+						$actuals[0] = '&result';
+						$args[] = "[=]($row row) { $row result; value$i(" . implode(', ', $actuals) . "); return result; }";
+						continue;
+					}
+					$args[] = "[=]($row row) { alignas(scpp::string) unsigned char bytes[sizeof(scpp::string)]; "
+						. "value$i(" . implode(', ', $actuals) . "); auto* built = __builtin_launder(reinterpret_cast<scpp::string*>(bytes)); "
+						. "scpp::string result(static_cast<scpp::string&&>(*built)); built->~string(); return result; }";
+					continue;
+				}
+				[$type, $value] = match ($arg->kind) {
+					'fixed_bytes' => ['const unsigned char*', "value$i"],
+					'string' => ['const scpp::string*', "*value$i"],
+					'nullable_int64' => ['const void*', "(words{$i}[0] ? scpp::nullable_int64(words{$i}[1]) : scpp::nullable_int64{})"],
+					'nullable_bool_t' => ['const void*', "(words{$i}[0] ? scpp::nullable_bool_t(bool(words{$i}[1])) : scpp::nullable_bool_t{})"],
+					'nullable_float64' => ['const void*', "(words{$i}[0] ? scpp::nullable_float64(__builtin_bit_cast(double, words{$i}[1])) : scpp::nullable_float64{})"],
+					'vector_int64' => ['const scpp::vector_int64*', "*value$i"],
+					'vector_string' => ['const scpp::vector_string*', "*value$i"],
+					'hash_int64_int64', 'hash_int64_string', 'hash_uint8_int64', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'hash_string_int64', 'hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string' => ["const scpp::{$arg->kind}*", "*value$i"],
+					'vector_int64_ref', 'hash_int64_int64_ref', 'hash_int64_string_ref', 'hash_uint8_int64_ref', 'vector_bool_t_ref', 'vector_float64_ref', 'vector_vector_nullable_string_ref', 'vector_hash_nullable_string_string_ref', 'vector_vector_regex_offset_capture_ref', 'vector_hash_regex_offset_capture_string_ref', 'vector_vector_regex_nullable_offset_capture_ref', 'vector_hash_regex_nullable_offset_capture_string_ref', 'hash_vector_nullable_string_string_ref', 'hash_vector_regex_offset_capture_string_ref', 'hash_vector_regex_nullable_offset_capture_string_ref', 'vector_nullable_string_ref', 'vector_regex_nullable_offset_capture_ref', 'hash_nullable_string_string_ref', 'hash_regex_nullable_offset_capture_string_ref', 'hash_regex_offset_capture_string_ref', 'vector_regex_offset_capture_ref', 'hash_string_int64_ref', 'hash_string_string_ref', 'vector_vector_string_ref', 'vector_hash_string_string_ref', 'hash_vector_string_string_ref' => ['scpp::' . substr($arg->kind, 0, -4) . '*', "*value$i"],
+					'vector_string_ref' => ['scpp::vector_string*', "*value$i"],
+					'text_builder_ref', 'string_parts_builder_ref' => ['scpp::' . substr($arg->kind, 0, -4) . '*', "*value$i"],
+					'file_lock_ref' => ['scpp::file_lock_handle*', "*value$i"],
+					'nullable_json_parse_error' => ['scpp::nullable_json_parse_error*', "*value$i"],
+					'function_fragment', 'fragment_session', 'process_handle', 'process_output', 'fcgi_listener', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_request', 'fcgi_exchange', 'curl_handle', 'curl_response', 'file_stream', 'text_builder', 'string_parts_builder', 'file_lock_handle', 'json_parse_error', 'json_document', 'json_node', 'json_pull_reader', 'nullable_string', 'mixed', 'dynamic' => ["const scpp::{$arg->kind}*", "*value$i"],
+					'result_or_bool_vector_string', 'result_or_false_vector_string', 'result_string', 'result_int64', 'result_mixed', 'result_dynamic', 'result_or_false_mixed' => ['const scpp::' . $arg->kind . '*', "*value$i"],
+					'dynamic_ref' => ['scpp::dynamic*', "*value$i"],
+					'mixed_ref' => ['scpp::mixed*', "*value$i"],
+					'string_ref' => ['scpp::string*', "*value$i"],
+					'float_ref' => ['double*', "*value$i"],
+					'int_ref' => ['std::int64_t*', "*value$i"],
+					'int', 'exact_int' => ['std::int64_t', "value$i"],
+					'uint64' => ['std::uint64_t', "value$i"],
+					'float64_bits' => ['std::int64_t', "__builtin_bit_cast(double, value$i)"],
+					'null' => ['std::int64_t', 'nullptr'],
+					'bool' => ['std::int64_t', "bool(value$i)"],
+				};
+				if (in_array($arg->kind, ['nullable_int64', 'nullable_bool_t', 'nullable_float64'], true)) $setup .= "    std::int64_t words{$i}[2]; __builtin_memcpy(words$i, value$i, sizeof(words$i));\n";
+				$params[] = "$type value$i";
+				$args[] = $value;
+			}
+			$call = Native_Expression::render($binding, $args);
+			$bodies .= "extern \"C\" void $symbol(" . implode(', ', $params) . ") {\n"
+				. $setup . ($binding->access === native_access::construct ? "    ::new (out) scpp::{$binding->result->type}($call);\n" : match ($binding->result?->type) {
+					null => "    $call;\n",
+					'ir_nullable_int64', 'ir_false_int64' => "    const auto selected = $call;\n    const std::int64_t words[]{selected.has_value(), selected.has_value() ? selected.value() : 0};\n    __builtin_memcpy(out, words, sizeof(words));\n",
+					'ir_segment_range' => "    const auto range = $call;\n    const std::int64_t bounds[]{range.offset, range.length};\n    __builtin_memcpy(out, bounds, sizeof(bounds));\n",
+					'json_pull_reader', 'string' => "    ::new (out) scpp::{$binding->result->type}($call);\n",
+					'function_fragment', 'fragment_session', 'result_process_handle', 'result_process_output', 'fcgi_listener', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_request', 'fcgi_exchange', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'nullable_string', 'mixed', 'dynamic', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'file_lock_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node', 'vector_string', 'result_bool_t', 'result_int64', 'result_dynamic', 'result_mixed', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_bool_string', 'nullable_vector_string', 'result_or_false_string' => "    *static_cast<scpp::{$binding->result->type}*>(out) = $call;\n",
+					'vector', 'hash_int64', 'hash_string', 'hash_byte' => '    *static_cast<scpp::' . match ($binding->result->type) {
+						'vector' => 'vector_int64', 'hash_int64' => 'hash_int64_int64', 'hash_string' => 'hash_int64_string', 'hash_byte' => 'hash_uint8_int64',
+					} . "*>(out) = $call;\n",
+					'u64' => "    *static_cast<std::uint64_t*>(out) = $call;\n",
+					'i64' => "    *static_cast<std::int64_t*>(out) = $call;\n",
+				}) . "}\n";
+		}
+		foreach (array_keys($native_values) as $type) {
+			if (in_array($type, ['nullable_string', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_vector_string'], true)) continue; // Linked from native/errors.cpp.
+			$native_guard = match ($type) {
+				'result_mixed' => '__has_include(<scpp/json/decode_mixed.hpp>) || __has_include(<scpp/curl/getinfo.hpp>)',
+				'result_dynamic' => '__has_include(<scpp/json/decode.hpp>)',
+				default => null,
+			};
+			if ($native_guard !== null) $bodies .= "#if !($native_guard)\n";
+			$words = match ($type) {
+				'json_node' => 2, 'regex_nullable_offset_capture', 'regex_offset_capture' => 4, 'vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string' => 3, 'json_parse_error' => 7, 'fcgi_request' => 18, 'curl_response' => 17, 'process_output' => 9, 'function_fragment' => 14, default => 1
+			};
+			$size = $type === 'mysqli_transaction_state' ? '3' : "$words * sizeof(void*)";
+			$bodies .= "static_assert(sizeof(scpp::$type) == $size && alignof(scpp::$type) <= alignof(void*));\n"
+				. "extern \"C\" void scpp_{$type}_drop(scpp::$type* p) { p->~$type(); }\n";
+			$bodies .= "extern \"C\" void scpp_{$type}_assign(scpp::$type* dst, const scpp::$type* src) { *dst = *src; }\n";
+			if (str_starts_with($type, 'nullable_') || str_starts_with($type, 'result_')) {
+				$bodies .= "extern \"C\" std::int64_t scpp_{$type}_present(const scpp::$type* p) { return p->has_value(); }\n";
+			}
+			if (str_starts_with($type, 'nullable_')) {
+				$payload = substr($type, strlen('nullable_'));
+				$bodies .= "extern \"C\" void scpp_{$type}_copy_payload(scpp::$payload* dst, const scpp::$type* p) { *dst = p->value(); }\n";
+			}
+			if (str_starts_with($type, 'result_')) {
+				$prefix = match (true) {
+					str_starts_with($type, 'result_or_false_') => 'result_or_false_',
+					str_starts_with($type, 'result_or_bool_') => 'result_or_bool_',
+					default => 'result_',
+				};
+				$payload = substr($type, strlen($prefix));
+				$bodies .= "extern \"C\" void scpp_{$type}_copy_payload(scpp::$payload* dst, const scpp::$type* p) { *dst = p->value(); }\n";
+				if ($prefix === 'result_') $bodies .= "extern \"C\" void scpp_{$type}_error(scpp::exception* dst, const scpp::$type* p) { *dst = p->has_value() ? scpp::exception{} : p->error(); }\n";
+			}
+			if ($native_guard !== null) $bodies .= "#endif\n";
+		}
+		if ($reader) $bodies .= "static_assert(sizeof(scpp::json_pull_reader) == sizeof(void*) && alignof(scpp::json_pull_reader) <= alignof(void*));\n"
+			. "extern \"C\" void scpp_json_pull_reader_drop(scpp::json_pull_reader* reader) { reader->~json_pull_reader(); }\n";
+		return "// Generated by lowered_ir LLVM runtime bindings.\n#include <new>\n#include <cstdint>\n" . implode('', $headers) . $bodies;
+	}
+
+	/**
+	 * Register this unit's boxed statics for construction and reverse-order process cleanup.
+	 * @param string[] $names
+	 */
+	private static function storage_lifetime(string $list, string $helper, array $names): string
+	{
+		$entry = '{ i32, ptr, ptr }';
+		$text = "@llvm.global_$list = appending global [1 x $entry] [$entry { i32 65535, ptr @storage_$list, ptr null }]\n"
+			. "define internal void @storage_$list() {\n";
+		foreach ($names as $name) $text .= "  call void @$helper(ptr @$name)\n";
+		return $text . "  ret void\n}\n";
 	}
 }

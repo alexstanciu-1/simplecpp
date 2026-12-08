@@ -51,6 +51,7 @@ final class Scalar_Cpp
 	private string $cleanup_types = '';
 	private bool $uses_errors = false;
 	private bool $uses_carriers = false;
+	/** @var array<string,bool> */
 	private array $box_types = [];
 	private bool $uses_tasks = false;
 	private bool $uses_owners = false;
@@ -59,6 +60,7 @@ final class Scalar_Cpp
 	private bool $uses_repeat = false;
 	private bool $uses_output = false;
 	private bool $throws = false;
+	/** @var array<string,string> */
 	private array $sequence_layouts = [];
 	private bool $uses_callback_tables = false;
 	private bool $uses_application_hashes = false;
@@ -107,7 +109,9 @@ final class Scalar_Cpp
 		$this->definitions .= "extern \"C\" const void* $borrow(scpp::application_control* owner) {\n"
 			. "    return scpp_ir::borrow_model(owner, &type_$id);\n}\n";
 		foreach ($selector->projections() as $field) {
-			$type = match ($field->type) { 'i64' => 'int64_t', 'u64' => 'uint64_t', default => 'const void*' };
+			$type = match ($field->type) {
+				'i64' => 'int64_t', 'u64' => 'uint64_t', default => 'const void*'
+			};
 			$layout = $field->parent;
 			$path = [];
 			foreach ($field->path as [$name]) {

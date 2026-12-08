@@ -9,6 +9,7 @@ require_once __DIR__ . '/generator_control.php';
 /** The caller owns the resume position, initialized locals and the by-value capture. */
 final readonly class lowered_cursor_contract
 {
+	/** @param string[] $capture_types */
 	public function __construct(public string $name, public ?string $capture_type, public ?string $key_type, public string $value_type = 'i64', public array $capture_types = [])
 	{
 	}
@@ -17,8 +18,14 @@ final readonly class lowered_cursor_contract
 /** A shared result gives the consumer a strong reference to the suspended capture. */
 final readonly class generator_owner_value
 {
-	public function __construct(public ?generator_owner_slot $slot, public bool $require) {}
-	public function name(): string { return $this->slot === null ? 'capture' : 'owner.' . $this->slot->index; }
+	public function __construct(public ?generator_owner_slot $slot, public bool $require)
+	{
+	}
+
+	public function name(): string
+	{
+		return $this->slot === null ? 'capture' : 'owner.' . $this->slot->index;
+	}
 }
 
 /** A factory result is consumed after acquiring the weak reference. */
@@ -29,14 +36,20 @@ final readonly class generator_weak_value
 	}
 }
 
+/** Address an owning handle retained across suspension. */
 final readonly class generator_owner_slot
 {
-	public function __construct(public int $index) {}
+	public function __construct(public int $index)
+	{
+	}
 }
 
+/** Replace an owning frame slot from the resolved source. */
 final readonly class generator_owner_write
 {
-	public function __construct(public generator_owner_slot $target, public generator_owner_value|scalar_signature $source, public int $live) {}
+	public function __construct(public generator_owner_slot $target, public generator_owner_value|scalar_signature $source, public int $live)
+	{
+	}
 }
 
 /** Publish the resolved key before the corresponding value. */
@@ -54,76 +67,118 @@ final readonly class generator_key
 final class generator_advance
 {
 	public int $exhausted;
-	public function __construct(public readonly ?generator_iteration_pin $field_loop = null, public readonly ?scalar_signature $method = null, public readonly bool $keyed = false) {}
+
+	public function __construct(public readonly ?generator_iteration_pin $field_loop = null, public readonly ?scalar_signature $method = null, public readonly bool $keyed = false)
+	{
+	}
 }
 
 /** Load this field from the retained capture when the cursor resumes. */
 final readonly class generator_capture_field
 {
-	public function __construct(public lowered_layout $layout, public string $field) {}
+	public function __construct(public lowered_layout $layout, public string $field)
+	{
+	}
 }
 
 /** An iteration retains its selected source through suspension and releases it on scope exit. */
 abstract readonly class generator_iteration_pin
 {
-	public function __construct(public int $live, public int $parent) {}
+	public function __construct(public int $live, public int $parent)
+	{
+	}
 }
 
+/** Traverse a collection field while its receiver remains live. */
 final readonly class generator_field_loop extends generator_iteration_pin
 {
-	public function __construct(public lowered_layout $layout, public string $field, int $live, int $parent) { parent::__construct($live, $parent); }
+	public function __construct(public lowered_layout $layout, public string $field, int $live, int $parent)
+	{
+		parent::__construct($live, $parent);
+	}
 }
 
+/** Keep a temporary collection alive through generator traversal. */
 final readonly class generator_collection_temporary extends generator_iteration_pin
 {
-	public function __construct(public scalar_signature $factory, public ?generator_word_slot $item, int $live, int $parent) { parent::__construct($live, $parent); }
+	public function __construct(public scalar_signature $factory, public ?generator_word_slot $item, int $live, int $parent)
+	{
+		parent::__construct($live, $parent);
+	}
 }
 
+/** Select the boxed key for the current yield. */
 final readonly class generator_box_key
 {
-	public function __construct(public string $kind, public bool $temporary) {}
+	public function __construct(public string $kind, public bool $temporary)
+	{
+	}
 }
 
+/** Replace the captured handle with the factory result. */
 final readonly class generator_capture_replace
 {
-	public function __construct(public scalar_signature $factory) {}
+	public function __construct(public scalar_signature $factory)
+	{
+	}
 }
 
+/** Hold a record during traversal across yield points. */
 final readonly class generator_record_temporary extends generator_iteration_pin
 {
-	public function __construct(public scalar_signature $factory, int $live, int $parent) { parent::__construct($live, $parent); }
+	public function __construct(public scalar_signature $factory, int $live, int $parent)
+	{
+		parent::__construct($live, $parent);
+	}
 }
 
+/** End the pinned field traversal at its cleanup boundary. */
 final readonly class generator_field_end
 {
-	public function __construct(public generator_iteration_pin $loop) {}
+	public function __construct(public generator_iteration_pin $loop)
+	{
+	}
 }
 
 /** Absent literal bytes select the captured string. */
 final readonly class generator_string_value
 {
-	public function __construct(public ?string $bytes, public ?generator_text_slot $slot = null) {}
+	public function __construct(public ?string $bytes, public ?generator_text_slot $slot = null)
+	{
+	}
 }
 
 /** Publish the successful advance into the loop's existing scalar destination. */
 final readonly class generator_iteration_write
 {
-	public function __construct(public generator_word_slot $slot) {}
+	public function __construct(public generator_word_slot $slot)
+	{
+	}
 }
 
 /** A string object in the producer's private local storage. */
 final readonly class generator_text_slot
 {
-	public function __construct(public int $index) {}
+	public function __construct(public int $index)
+	{
+	}
 }
 
+/** Assign a string value to its suspended local slot. */
 final readonly class generator_text_write
 {
-	public function __construct(public generator_text_slot $target, public generator_string_value $value, public ?int $activate) {}
+	public function __construct(public generator_text_slot $target, public generator_string_value $value, public ?int $activate)
+	{
+	}
 }
 
-enum generator_scalar_step { case capture; case clear_owner; }
+/** Operations on the generator's scalar or owner capture. */
+enum generator_scalar_step {
+	case capture;
+	case clear_owner;
+}
 
+/** Operations on the pinned collection and its traversal position. */
 enum generator_vector_step
 {
 	case start;
@@ -146,20 +201,34 @@ final readonly class generator_backedge
 final class lowered_generator
 {
 	use Generator_Words, Generator_Control;
+
+	/** PROPERTIES */
 	/** @var list<list<lowered_output|lowered_destructor|generator_advance|generator_backedge|generator_vector_step|generator_key|int>> */
 	public array $states = [];
 	/** @var array<string,lowered_layout> Concrete layouts read while resuming. */
 	public array $layouts = [];
 	/** @var list<lowered_destructor|generator_field_loop> Frame cleanup actions in activation order. */
 	public array $locals = [];
-
 	/** @var int[] Parent cleanup chain for each activated local, zero means only the capture is live. */
 	public array $parents = [];
+	/** @var array<int,generator_text_slot> Local declaration identity is resolved only during lowering. */
+	private array $text_slots = [];
+	/** @var array<int,generator_owner_slot> */
+	private array $owner_slots = [];
+	/** Available only while lowering a body. Emitted cursor states retain only the callable signature. */
+	private \Closure $factory;
+	/** Bound only while resolving a suspended keyed iterator body. */
+	private bool $temporary_box = false;
+	private ?ast_local_binding $boxed_element = null;
+	private ?ast_local_binding $iteration_key = null;
+	private ?ast_local_binding $temporary_hash_key = null;
 
+	/** CONSTRUCTOR */
 	public function __construct(public readonly lowered_cursor_contract $contract)
 	{
 	}
 
+	/** METHODS */
 	/** Split the prepared producer at value publications and record each activated local. */
 	public function lower(ast_function_declaration $fn, Lowered_Declarations $declarations, \Closure $factory): void
 	{
@@ -177,14 +246,10 @@ final class lowered_generator
 		$this->states[] = $state;
 	}
 
-	/** @var array<int,generator_text_slot> Local declaration identity is resolved only during lowering. */
-	private array $text_slots = [];
-	/** @var array<int,generator_owner_slot> */
-	private array $owner_slots = [];
-	/** Available only while lowering a body. Emitted cursor states retain only the callable signature. */
-	private \Closure $factory;
-
-	public function owner_count(): int { return count($this->owner_slots); }
+	public function owner_count(): int
+	{
+		return count($this->owner_slots);
+	}
 
 	private function owner_value(ast_expression $e, int $conversion, ?ast_parameter_declaration $capture): generator_owner_value
 	{
@@ -195,8 +260,12 @@ final class lowered_generator
 		return new generator_owner_value($slot, in_array($conversion, [value_conversion::require_owner_view, value_conversion::require_owner], true));
 	}
 
-	public function text_count(): int { return count($this->text_slots); }
+	public function text_count(): int
+	{
+		return count($this->text_slots);
+	}
 
+	/** Resolve a string yield or assignment from a literal, capture or frame slot. */
 	private function text_value(ast_expression $e, ?ast_parameter_declaration $capture): generator_string_value
 	{
 		if ($e instanceof ast_string_expression) return new generator_string_value($e->bytes());
@@ -207,12 +276,10 @@ final class lowered_generator
 		Scalar_Lowering::unsupported($e);
 	}
 
-	/** Bound only while resolving a suspended keyed iterator body. */
-	private bool $temporary_box = false;
-	private ?ast_local_binding $boxed_element = null;
-	private ?ast_local_binding $iteration_key = null;
-	private ?ast_local_binding $temporary_hash_key = null;
-
+	/**
+	 * Build the resume sequence for traversal of a captured vector.
+	 * @param array<int,object|int> $state
+	 */
 	private function captured_vector_loop(ast_foreach_statement $s, ast_parameter_declaration $capture, Lowered_Declarations $declarations,
 		array &$state, int $live): void
 	{
@@ -245,6 +312,11 @@ final class lowered_generator
 		unset($this->loop_targets[$id]);
 	}
 
+	/**
+	 * Partition the prepared statements at transfers and suspension points.
+	 * @param ast_statement[] $statements
+	 * @param array<int,object|int> $state
+	 */
 	private function steps(array $statements, ?ast_parameter_declaration $capture, ?ast_local_binding $element,
 		Lowered_Declarations $declarations, array &$state, int $live): int
 	{
@@ -495,7 +567,9 @@ final class lowered_generator
 					$text .= "    drop [" . implode(', ', array_splice($live, 0, count($step->drops))) . "] resume $step->target\n";
 				} elseif ($step instanceof generator_iteration_write) $text .= '    store.current ' . $step->slot->name() . "\n";
 				elseif ($step instanceof generator_string_value) $text .= '    yield.string ' . ($step->slot !== null ? 'text.' . $step->slot->index : ($step->bytes === null ? 'capture' : bin2hex($step->bytes))) . ' resume ' . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
-				else $text .= "    yield.{$this->contract->value_type} " . (match ($step) { generator_vector_step::yield_current => "current", generator_scalar_step::capture => "capture.i64", default => $step instanceof generator_capture_field ? "require(capture).$step->field" : $step }) . " resume " . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
+				else $text .= "    yield.{$this->contract->value_type} " . (match ($step) {
+					generator_vector_step::yield_current => "current", generator_scalar_step::capture => "capture.i64", default => $step instanceof generator_capture_field ? "require(capture).$step->field" : $step
+				}) . " resume " . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
 			}
 		}
 		return $text . '    complete; close [' . implode(', ', $live) . "]\n";
@@ -505,6 +579,7 @@ final class lowered_generator
 /** Initialize at producer call, without entering its first resume state. */
 final readonly class lowered_cursor_open implements lowered_operation
 {
+	/** @param array<int,int|string> $words */
 	public function __construct(public scalar_place $frame, public scalar_place|string|int|null $capture, public lowered_cursor_contract $contract, public array $words = [])
 	{
 	}

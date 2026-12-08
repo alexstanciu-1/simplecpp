@@ -6,6 +6,10 @@ namespace scpp\compiler;
 /** Emit the runtime descriptors and worker adapters for one admitted batch. */
 trait Llvm_Parallel
 {
+	/**
+	 * Materialize job descriptors and join the workers before exposing their results.
+	 * @param lowered_cleanup_local[] $actions
+	 */
 	private function parallel_join(lowered_parallel_join $step, Llvm_Control $flow, array $actions, string &$scratch): string
 	{
 		$text = '';
@@ -51,7 +55,10 @@ trait Llvm_Parallel
 		return $text;
 	}
 
-	/** Place a fixed descriptor array in the entry block and populate it at the call site. */
+	/**
+	 * Place a fixed descriptor array in the entry block and populate it at the call site.
+	 * @param string[][] $rows
+	 */
 	private function descriptor_array(array $rows, string $type, Llvm_Control $flow, string &$scratch, string &$text): string
 	{
 		$slot = $flow->name('descriptors');

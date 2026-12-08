@@ -80,6 +80,7 @@ trait Lowered_Native_Values
 			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || $type instanceof type_nullable_vector_string || self::nullable_handle($type) || ($type instanceof type_nullable_json_parse_error && $target instanceof type_json_parse_error)) && $type->payload_type === $target;
 	}
 
+	/** Materialize a native carrier for a runtime call. */
 	private function runtime_carrier_operand(ast_expression $source): scalar_place
 	{
 		$source = $this->awaited_operand($source);
@@ -138,6 +139,7 @@ trait Lowered_Native_Values
 		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, null, adapter: new lowered_native_adapter($recipe));
 	}
 
+	/** Apply the prepared conversion into native destination storage. */
 	private function write_native_value(scalar_place $slot, type_definition $target, ast_expression $source, int $conversion): void
 	{
 		$source = $this->awaited_operand($source);

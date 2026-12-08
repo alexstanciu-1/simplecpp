@@ -283,7 +283,10 @@ CPP;
 			. ' : ' . $storage->cpp_type() . " {\n" . implode("\n", $lines) . "\n};\n") . $helper;
 	}
 
-	/** A moved iteration transport owns native subobjects but has no source-level destructor event. */
+	/**
+	 * A moved iteration transport owns native subobjects but has no source-level destructor event.
+	 * @param array<int,bool> $visited
+	 */
 	private function has_transport_destructor(record_type_definition $type, array &$visited = []): bool
 	{
 		if ($type->declaration->method('__destruct') !== null) return true;
@@ -299,6 +302,7 @@ CPP;
 		return false;
 	}
 
+	/** Release the fields of the transport copy after its value has been consumed. */
 	private function end_record_transport(ast_record_declaration $record): string
 	{
 		$members = [];

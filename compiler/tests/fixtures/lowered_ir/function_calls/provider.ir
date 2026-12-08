@@ -27,14 +27,30 @@ size_of(pack.i64 p0)
   return.i64 v0
 symbol func:replace_first
 replace_first(pack.i64 p0)
-  set.pack.i64(p0, 0, 17)
+  s0 = slot.vector
+  scope.enter
+  copy.vector.i64(&s0, p0)
+  live s0 drop vector at scope exit
+  scope.enter
+  set.vector.i64(&s0, 0, 17) ; unwind to caller [s0:vector]
+  scope.leave
+  return.void ; drop [s0:vector]
+  scope.leave ; drop [s0:vector]
   return.void
 symbol func:use_pack
 use_pack(pack.i64 p0)
-  v0 = copy.pack.i64(p0)
-  call.void replace_first(v0)
-  v1 = at.pack.i64(p0, 0)
-  v2 = copy.pack.i64(p0)
-  v3 = call.i64 size_of(v2)
+  s0 = slot.vector
+  scope.enter
+  copy.vector.i64(&s0, p0)
+  live s0 drop vector at scope exit
+  scope.enter
+  v0 = snapshot.vector.i64(&s0) ; unwind to caller [s0:vector]
+  call.void replace_first(v0) ; unwind to caller [s0:vector]
+  scope.leave
+  v1 = at.vector.i64(&s0, 0) ; unwind to caller [s0:vector]
+  v2 = snapshot.vector.i64(&s0) ; unwind to caller [s0:vector]
+  v3 = call.i64 size_of(v2) ; unwind to caller [s0:vector]
   v4 = mul.i64(v1, v3)
-  return.i64 v4
+  return.i64 v4 ; drop [s0:vector]
+  scope.leave ; drop [s0:vector]
+  unreachable

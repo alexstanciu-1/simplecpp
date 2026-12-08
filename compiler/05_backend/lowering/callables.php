@@ -82,14 +82,27 @@ final readonly class lowered_closure
 /** The environment is borrowed for the synchronous call and can be forwarded unchanged. */
 final readonly class lowered_callback_view implements lowered_operation
 {
-	public function __construct(public scalar_place $frame, public lowered_closure $closure) {}
-	public function may_throw(): bool { return false; }
+	public function __construct(public scalar_place $frame, public lowered_closure $closure)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
 }
 
+/** Invoke a borrowed callable through its captured frame. */
 final readonly class lowered_view_invoke implements lowered_operation
 {
-	public function __construct(public scalar_place $view) {}
-	public function may_throw(): bool { return true; }
+	public function __construct(public scalar_place $view)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
 }
 
 /** Publish a closure body with explicit parameters for captured values and borrowed slots. */

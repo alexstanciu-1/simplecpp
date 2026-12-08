@@ -40,6 +40,7 @@ trait Lowered_Sequences
 		return $type === type_vector_int64::instance();
 	}
 
+	/** Identify the storage contract for the resolved vector element. */
 	private function sequence_type(vector_type_definition $type): string
 	{
 		$element = $type->element_type;
@@ -54,6 +55,7 @@ trait Lowered_Sequences
 		return $layout->name;
 	}
 
+	/** Record a sequence operation with its concrete element contract. */
 	private function sequence_op(sequence_action $action, vector_type_definition $type, scalar_place $container,
 		?scalar_place $item = null, int|string $index = 0): void
 	{
@@ -68,6 +70,7 @@ trait Lowered_Sequences
 		$this->function->instructions[] = new lowered_sequence_op($action, $element, $drop, $container, $item, $index, ($this->function->layouts[$element] ?? null)?->managed_value ?? false);
 	}
 
+	/** Materialize the element before mutating the destination sequence. */
 	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
 		ast_expression $value, int|string $index = 0, int $conversion = value_conversion::identity): void
 	{
@@ -98,6 +101,7 @@ trait Lowered_Sequences
 		$this->sequence_op($action, $type, $base, $item, $index);
 	}
 
+	/** Select or materialize sequence storage for a prepared expression. */
 	private function sequence_source(ast_expression $e): scalar_place
 	{
 		$e = $this->awaited_operand($e);
@@ -215,6 +219,7 @@ trait Lowered_Sequences
 		unset($this->breaks[$id], $this->continues[$id]);
 	}
 
+	/** Bind the selected record element for access through its concrete layout. */
 	private function publish_record_element(vector_type_definition $type, scalar_place $table, int|string $index,
 		scalar_place $output): void
 	{
@@ -232,7 +237,10 @@ trait Lowered_Sequences
 		$this->function->store($output, $value);
 	}
 
-	/** Resolve the callback and its captured operands once before traversal. */
+	/**
+	 * Resolve the callback and its captured operands once before traversal.
+	 * @return array{scalar_signature,list<int|string|scalar_place>}
+	 */
 	private function record_callback(ast_expression $callback): array
 	{
 		$closure = $callback instanceof ast_lambda_expression ? $this->closure($callback)
@@ -243,7 +251,10 @@ trait Lowered_Sequences
 		return [$signature, $captures];
 	}
 
-	/** Select the live vector and evaluate captures in written argument order. */
+	/**
+	 * Select the live vector and evaluate captures in written argument order.
+	 * @return array{scalar_place|string,scalar_signature,list<int|string|scalar_place>}
+	 */
 	private function record_transform_operands(ast_call_expression $site, int $source_index): array
 	{
 		foreach ($site->arguments as $i => $argument) {

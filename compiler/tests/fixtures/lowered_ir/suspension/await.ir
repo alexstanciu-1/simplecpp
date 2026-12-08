@@ -60,7 +60,7 @@ run(i64 p0)
   layout r_Target { id:i64 }
   s0 = slot.i64
   s1 = slot.shared
-  s2 = slot.r_Holder
+  s2 = slot.shared
   s3 = slot.shared
   s4 = slot.r_Target
   s5 = slot.i64
@@ -69,42 +69,48 @@ run(i64 p0)
   s8 = slot.shared
   store.i64 s0, p0
   scope.enter
-  v0 = field s2.selected
-  empty.field v0
-  init.shared s1 = allocate from s2
+  init.shared s1 = empty
+  scope.enter
+  init.shared s2 = allocate default r_Holder
+  live s2 drop shared at scope exit
+  v0 = require.owner s2 as r_Holder ; unwind to caller [s2:shared]
+  v1 = field v0.selected
+  empty.field v1
+  replace.shared s1 = take s2
+  scope.leave ; drop [s2:shared]
   live s1 drop shared at scope exit
-  v1 = load.i64 s0
-  if.ne v1, 4 {
+  v2 = load.i64 s0
+  if.ne v2, 4 {
     scope.enter
     scope.enter
-    v2 = field s4.id
-    store.i64 v2, 3
+    v3 = field s4.id
+    store.i64 v3, 3
     init.shared s3 = allocate r_Target from s4 ; unwind to caller [s1:shared]
     live s3 drop shared at scope exit
-    v3 = require.owner s1 as r_Holder ; unwind to caller [s3:shared, s1:shared]
-    v4 = field v3.selected
-    replace.shared v4 = take s3
+    v4 = require.owner s1 as r_Holder ; unwind to caller [s3:shared, s1:shared]
+    v5 = field v4.selected
+    replace.shared v5 = take s3
     scope.leave ; drop [s3:shared]
     scope.leave
   }
   scope.enter
-  v5 = require.owner s1 as r_Holder ; unwind to caller [s1:shared]
-  v6 = field v5.selected
-  init.shared s6 = retain v6
+  v6 = require.owner s1 as r_Holder ; unwind to caller [s1:shared]
+  v7 = field v6.selected
+  init.shared s6 = retain v7
   live s6 drop shared at scope exit
-  v7 = require.owner s6 as r_Target ; unwind to caller [s6:shared, s1:shared]
+  v8 = require.owner s6 as r_Target ; unwind to caller [s6:shared, s1:shared]
   scope.enter
   init.shared s8 = retain s1
   live s8 drop shared at scope exit
-  v8 = load.i64 s0
-  v9 = await.child.i64 replace_target(&s8, v8) ; unwind to caller [s8:shared, s6:shared, s1:shared]
-  store.i64 s7, v9
+  v9 = load.i64 s0
+  v10 = await.child.i64 replace_target(&s8, v9) ; unwind to caller [s8:shared, s6:shared, s1:shared]
+  store.i64 s7, v10
   scope.leave ; drop [s8:shared]
-  v10 = load.i64 s7
-  v11 = call.i64 Q_6_Target_member_4_read(v10, &v7) ; unwind to caller [s6:shared, s1:shared]
-  store.i64 s5, v11
+  v11 = load.i64 s7
+  v12 = call.i64 Q_6_Target_member_4_read(v11, &v8) ; unwind to caller [s6:shared, s1:shared]
+  store.i64 s5, v12
   scope.leave ; drop [s6:shared]
-  v12 = load.i64 s5
-  return.i64 v12 ; drop [s1:shared]
+  v13 = load.i64 s5
+  return.i64 v13 ; drop [s1:shared]
   scope.leave ; drop [s1:shared]
   unreachable

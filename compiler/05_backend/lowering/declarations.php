@@ -15,6 +15,7 @@ final readonly class lowered_subobject_drop
 /** Concrete field types in storage order. Names are retained for symbolic projections. */
 final readonly class lowered_layout
 {
+	/** CONSTANTS */
 	/** Outside the source identifier alphabet; keeps a field named base independent. */
 	public const string BASE = '@base';
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
@@ -22,15 +23,22 @@ final readonly class lowered_layout
 	public const array APPLICATION_HASH_MEMBERS = ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_callable', 'hash_integer_owner', 'hash_string_vector', 'hash_string_vector_table', 'hash_string_sequence'];
 	public const array HASH_MEMBERS = ['hash_int64', 'hash_string', 'hash_byte', 'hash_string_int64', 'hash_string_string'];
 
+	/** PROPERTIES */
 	/** @var array<string,int> */
 	public array $indices;
 
-	/** @param array<string,string> $fields @param array<string,scalar_signature> $slots
-	 * @param array<string,string> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops */
+	/** CONSTRUCTOR */
+	/**
+	 * @param array<string,string> $fields @param array<string,scalar_signature> $slots
+	 * @param array<string,string> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops
+	 * @param array<string,array<string,string>> $completed_members
+	 */
 	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [])
 	{
 		$this->indices = array_flip(array_keys($fields));
 	}
+
+	/** METHODS */
 	/** Native value fields whose lifetimes begin in the owned payload. */
 	public function has_native_fields(): bool
 	{
@@ -49,6 +57,7 @@ final readonly class lowered_layout
 		return true;
 	}
 
+	/** STATIC METHODS */
 	public static function carrier_layout_name(string $name): bool
 	{
 		return in_array($name, ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64', 'ir_false_bool', 'ir_bool_sentinel_bool', 'ir_bool_sentinel_int64', 'ir_false_int64'], true);
@@ -211,7 +220,9 @@ final class Lowered_Declarations
 			}
 			if ($t === type_string::instance() || $t === type_vector_string::instance() || $t instanceof type_nullable_string) {
 				if ($record->kind !== record_kind::class_type) Scalar_Lowering::unsupported($field);
-				$fields[$field->short_name] = match (true) { $t instanceof type_nullable_string => 'nullable_string', $t === type_string::instance() => 'string', default => 'vector_string' };
+				$fields[$field->short_name] = match (true) {
+					$t instanceof type_nullable_string => 'nullable_string', $t === type_string::instance() => 'string', default => 'vector_string'
+				};
 				continue;
 			}
 			if ($t instanceof vector_type_definition && (Scalar_Function_Lowering::nested_integer_vector($t) || $t->element_type instanceof record_type_definition || self::shared_slot($t->element_type) || Scalar_Function_Lowering::native_integer_hash($t->element_type) === builtin_drop::hash_string)) {
@@ -264,9 +275,15 @@ final class Lowered_Declarations
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed);
 	}
 
-	/** Publish reverse member cleanup for independently managed sibling subobjects.
+	/** STATIC METHODS */
+	/**
+	 * Publish reverse member cleanup for independently managed sibling subobjects.
 	 * Raw member guards remain responsible until the corresponding subobject completes.
-	 * @return array<string,array<string,string>> Layout => fields in destruction order. */
+	 * @return array<string,array<string,string>> Layout => fields in destruction order.
+	 * @param array<string,string> $fields
+	 * @param array<string,lowered_layout> $layouts
+	 * @param lowered_subobject_drop[] $drops
+	 */
 	private static function subobject_cleanup(ast_record_declaration $record, array $fields, array $layouts, array $drops): array
 	{
 		$branches = [];
@@ -368,7 +385,6 @@ final class Lowered_Declarations
 		return false;
 	}
 
-	/** STATIC METHODS */
 	/** Keep simple identifiers readable and encode all qualified names without collisions. */
 	public static function symbol(string $name): string
 	{

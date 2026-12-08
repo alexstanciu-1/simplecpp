@@ -1,6 +1,6 @@
 symbol func:main
 @entry()
-  layout r_Q_7_Billing_ns_4_Line { hidden:i64, units:i64, status:i64 }
+  layout r_Q_7_Billing_ns_4_Line { hidden:i64, units:i64, status:u8 }
   layout r_Q_7_Billing_ns_7_Invoice { line:r_Q_7_Billing_ns_4_Line, factor:i64 }
   embeds case:Billing\Status::Draft = 3
   embeds case:Billing\Status::Issued = 5
@@ -16,7 +16,7 @@ symbol func:main
   v2 = field s1.units
   store.i64 v2, v0
   v3 = field s1.status
-  store.i64 v3, 3
+  store.u8 v3, 3
   v4 = load.r_Q_7_Billing_ns_4_Line s1
   v5 = field s0.line
   store.r_Q_7_Billing_ns_4_Line v5, v4
@@ -31,17 +31,17 @@ symbol func:main
   store.i64 v10, v11
   v12 = field s2.line
   v13 = field v12.status
-  store.i64 v13, 5
+  store.u8 v13, 5
   v14 = field s2.line
   v15 = field v14.status
-  v16 = load.i64 v15
+  v16 = load.u8 v15
   store.i64 g_Q_7_Billing_ns_7_Invoice_member_6_serial, v16
   v17 = field s0.line
   v18 = field v17.units
   v19 = load.i64 v18
   v20 = field s0.line
   v21 = field v20.status
-  v22 = load.i64 v21
+  v22 = load.u8 v21
   v23 = mul.i64(v19, v22)
   v24 = mul.i64(v23, 2)
   v25 = mul.i64(v24, 2)

@@ -15,12 +15,16 @@ symbol func:main
   store.i64 s1, v3
   v4 = call.i64 observe(&s0, &s0)
   store.i64 s2, v4
+  scope.enter
   v5 = pack.i64()
   v6 = call.i64 size_of(v5)
   store.i64 s3, v6
+  scope.leave
+  scope.enter
   v7 = pack.i64(3)
   v8 = call.i64 size_of(v7)
   store.i64 s4, v8
+  scope.leave
   init.vector.i64(&s5)
   live s5 drop vector at scope exit
   v9 = load.i64 s4

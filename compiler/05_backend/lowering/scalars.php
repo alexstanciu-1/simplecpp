@@ -63,7 +63,9 @@ final class Scalar_Lowering
 			}
 			if (($box = Scalar_Function_Lowering::box_kind($p->type_def()) ?? Scalar_Function_Lowering::native_integer_hash($p->type_def())) !== null) {
 				$parameter_types[$i] = $box->value;
-				$inputs[] = match ($p->mode) { passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view' };
+				$inputs[] = match ($p->mode) {
+					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view'
+				};
 				$native_headers = array_merge($native_headers, $p->type_def()->cpp_headers());
 				continue;
 			}
@@ -72,7 +74,9 @@ final class Scalar_Lowering
 				$collection = $input instanceof vector_type_definition && (Scalar_Function_Lowering::nested_integer_vector($input) || Lowered_Declarations::shared_slot($input->element_type) || Lowered_Declarations::vector_value_record($input->element_type))
 					? 'sequence' : (Scalar_Function_Lowering::application_hash_field($input) ?? lowered_record_table::from($input)?->name);
 				if ($collection !== null) {
-					$inputs[] = match ($p->mode) { passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view' };
+					$inputs[] = match ($p->mode) {
+						passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view'
+					};
 					$parameter_types[$i] = $collection;
 					continue;
 				}

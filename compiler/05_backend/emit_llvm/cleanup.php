@@ -97,8 +97,11 @@ trait Llvm_Cleanup_Unit
 		$this->definitions .= "  ret void\n}\n";
 	}
 
-	/** Release a completed subobject's resources now. Its backing slots remain empty
-	 * and valid for the ordinary storage guards, including partial-construction paths. */
+	/**
+	 * Release a completed subobject's resources now. Its backing slots remain empty
+	 * and valid for the ordinary storage guards, including partial-construction paths.
+	 * @param array<string,string> $members
+	 */
 	private function completed_record(lowered_layout $layout, array $members): void
 	{
 		$name = $layout->name;

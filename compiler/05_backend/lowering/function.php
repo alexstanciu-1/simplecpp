@@ -155,7 +155,10 @@ final class Scalar_Function_Lowering
 				$owned_root = true;
 				break;
 			}
-			if ($s instanceof ast_take_statement || $s instanceof ast_try_statement) { $owned_root = true; break; }
+			if ($s instanceof ast_take_statement || $s instanceof ast_try_statement) {
+				$owned_root = true;
+				break;
+			}
 			if ($s::class !== ast_local_declaration::class) continue;
 			$type = $s->type_def();
 			if (Lowered_Declarations::managed_record($type) || self::native_value($type) || $type instanceof type_nullable_json_parse_error || $type instanceof type_json_pull_reader || $type instanceof type_nullable_string || self::error_type($type) !== null || self::box_kind($type) !== null || $type instanceof hash_type_definition || $type instanceof generator_type_definition || $type instanceof vector_type_definition || $type === type_string::instance() || Lowered_Declarations::handle($type)
@@ -171,7 +174,10 @@ final class Scalar_Function_Lowering
 			$this->constructor_entry($fn->parent->definition, $base);
 		}
 		foreach ($body->scope->declarations as $binding) {
-			if ($binding instanceof ast_produced_binding && $binding->parent instanceof ast_take_expression) { $owned_root = true; break; }
+			if ($binding instanceof ast_produced_binding && $binding->parent instanceof ast_take_expression) {
+				$owned_root = true;
+				break;
+			}
 		}
 		if ($owned_root) {
 			$this->begin_flow();
@@ -203,7 +209,10 @@ final class Scalar_Function_Lowering
 		return $this->function;
 	}
 
-	/** A take output belongs to the prepared lexical block, even when produced in a loop condition. */
+	/**
+	 * A take output belongs to the prepared lexical block, even when produced in a loop condition.
+	 * @param ast_statement[]|null $statements
+	 */
 	private function block_statements(ast_statement_block $block, ?array $statements = null): void
 	{
 		foreach ($block->scope->declarations as $binding) {
@@ -227,7 +236,7 @@ final class Scalar_Function_Lowering
 		$this->statements($statements ?? $block->statements);
 	}
 
-	/** Lower the sequence in the current lexical environment. @param ast_statement[] $statements */
+	/** Lower the sequence in the current lexical environment. @param ast_statement[]|null $statements */
 	private function statements(array $statements): void
 	{
 		foreach ($statements as $statement) {

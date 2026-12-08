@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Select the native vector storage descriptor once per concrete element type. */
 trait Cpp_Sequences
 {
+	/** Emit the selected operation using the sequence element's storage contract. */
 	private function sequence_instruction(lowered_sequence_op $s): string
 	{
 		$this->uses_sequences = true;

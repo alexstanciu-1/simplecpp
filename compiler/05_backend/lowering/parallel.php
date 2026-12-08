@@ -6,37 +6,8 @@ namespace scpp\compiler;
 /** Address of the actual checked element slot borrowed by a worker. */
 final readonly class lowered_segment_slot implements lowered_operation
 {
-	public function __construct(public scalar_place $segment, public int|string $index, public bool $readonly, public scalar_place $slot) {}
-	public function may_throw(): bool { return true; }
-}
-
-/** An admitted writable hash grant exposes the live value until the next cursor advance. */
-final readonly class lowered_segment_value_slot implements lowered_operation
-{
-	public function __construct(public scalar_place $segment, public string $position, public scalar_place $slot, public bool $readonly = false) {}
-	public function may_throw(): bool { return true; }
-}
-
-/** Fixed batch of workers. Each range is evaluated before the runtime admits the batch. */
-final readonly class lowered_parallel_join implements lowered_operation
-{
-	public scalar_place $output;
-	public int|string $workers;
-	public ?scalar_place $batch;
-	/** @var list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,?string}>,list<int|string>}> */
-	public array $jobs;
-
-	public static function container_kind(scalar_place $source): int
+	public function __construct(public scalar_place $segment, public int|string $index, public bool $readonly, public scalar_place $slot)
 	{
-		return match ($source->type) { 'hash_int64' => 1, 'hash_string' => 2, 'hash_record' => 3, 'hash_record_string' => 4, 'vector_float64' => 5, 'vector_bool_t' => 6, 'hash_byte' => 7, default => 0 };
-	}
-
-	public function __construct(scalar_place $output, array $jobs, int|string $workers, ?scalar_place $batch = null)
-	{
-		$this->output = $output;
-		$this->jobs = $jobs;
-		$this->workers = $workers;
-		$this->batch = $batch;
 	}
 
 	public function may_throw(): bool
@@ -45,27 +16,97 @@ final readonly class lowered_parallel_join implements lowered_operation
 	}
 }
 
+/** An admitted writable hash grant exposes the live value until the next cursor advance. */
+final readonly class lowered_segment_value_slot implements lowered_operation
+{
+	public function __construct(public scalar_place $segment, public string $position, public scalar_place $slot, public bool $readonly = false)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Fixed batch of workers. Each range is evaluated before the runtime admits the batch. */
+final readonly class lowered_parallel_join implements lowered_operation
+{
+	/** PROPERTIES */
+	public scalar_place $output;
+	public int|string $workers;
+	public ?scalar_place $batch;
+	/** @var list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,?string}>,list<int|string>}> */
+	public array $jobs;
+
+	/** CONSTRUCTOR */
+	/** @param list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,?string}>,list<int|string>}> $jobs */
+	public function __construct(scalar_place $output, array $jobs, int|string $workers, ?scalar_place $batch = null)
+	{
+		$this->output = $output;
+		$this->jobs = $jobs;
+		$this->workers = $workers;
+		$this->batch = $batch;
+	}
+
+	/** METHODS */
+	public function may_throw(): bool
+	{
+		return true;
+	}
+
+	/** STATIC METHODS */
+	public static function container_kind(scalar_place $source): int
+	{
+		return match ($source->type) {
+			'hash_int64' => 1, 'hash_string' => 2, 'hash_record' => 3, 'hash_record_string' => 4, 'vector_float64' => 5, 'vector_bool_t' => 6, 'hash_byte' => 7, default => 0
+		};
+	}
+}
+
+/** Allocate the batch that will receive lowered worker entries. */
 final readonly class lowered_batch_create implements lowered_operation
 {
-	public function __construct(public scalar_place $batch) {}
-	public function may_throw(): bool { return true; }
+	public function __construct(public scalar_place $batch)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
 }
 
+/** Describe a worker call and the values or segments granted to it. */
 final readonly class lowered_batch_entry implements lowered_operation
 {
-	public function __construct(public scalar_place $batch, public int|string $count, public int|string $workers) {}
-	public function may_throw(): bool { return true; }
+	public function __construct(public scalar_place $batch, public int|string $count, public int|string $workers)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
 }
 
+/** Join the populated batch at its result destination. */
 final readonly class lowered_batch_finish implements lowered_operation
 {
-	public function __construct(public scalar_place $batch, public scalar_place $output, public int|string $workers, public bool $capped) {}
-	public function may_throw(): bool { return true; }
+	public function __construct(public scalar_place $batch, public scalar_place $output, public int|string $workers, public bool $capped)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
 }
 
 /** Consume prepared segment grants and register each worker signature as a caller dependency. */
 trait Lowered_Parallel
 {
+	/** Check that the selected segment element has a worker ABI. */
 	public static function supports_segment(segment_type $segment): bool
 	{
 		$element = $segment->element;
@@ -76,6 +117,7 @@ trait Lowered_Parallel
 			|| ($element === type_uint8::instance() && $segment->key === type_int64::instance());
 	}
 
+	/** Materialize job descriptors and join the workers before exposing their results. */
 	private function parallel_join(scalar_place $output, ast_call_expression $batch): void
 	{
 		$workers = $batch->receiver === null ? 0
@@ -103,6 +145,7 @@ trait Lowered_Parallel
 		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $workers);
 	}
 
+	/** Evaluate a worker's arguments and add its descriptor to the batch. */
 	private function batch_entry(scalar_place $batch, scalar_place $output, ast_call_expression $call): void
 	{
 		if (!$call instanceof ast_inline_job || $call->iteration === null) {
@@ -135,6 +178,10 @@ trait Lowered_Parallel
 		$this->function->instructions[] = $end;
 	}
 
+	/**
+	 * Collect the worker entry, grants and bound scalar arguments.
+	 * @return array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,?string}>,list<int|string>}
+	 */
 	private function parallel_job(ast_call_expression $call, ?string $index = null): array
 	{
 		$grants = [];
@@ -183,6 +230,7 @@ trait Lowered_Parallel
 		return $entry;
 	}
 
+	/** Bind hash entries within the granted worker range. */
 	private function hash_segment_loop(ast_foreach_statement $s, segment_type $type): void
 	{
 		if (!self::supports_segment($type) || $s->conversion !== value_conversion::identity || $s->destination !== $s->value) Scalar_Lowering::unsupported($s);
@@ -220,7 +268,10 @@ trait Lowered_Parallel
 		unset($this->breaks[$id], $this->continues[$id]);
 	}
 
-	/** Resolve the two admitted grant spellings to already evaluated coordinates. */
+	/**
+	 * Resolve the two admitted grant spellings to already evaluated coordinates.
+	 * @return array{int|string,int|string}
+	 */
 	private function segment_bounds(ast_call_expression $grant): array
 	{
 		if (count($grant->arguments) === 3) return [$this->value($grant->arguments[1]), $this->value($grant->arguments[2])];

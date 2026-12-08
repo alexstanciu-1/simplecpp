@@ -24,8 +24,10 @@ next2:
   branch.ne v1, 0 -> item4, exhausted3
 item4:
   scope.enter
+  scope.enter
   v2 = load.i64 s2
   echo.i64(v2) ; unwind to caller [s0:cursor.numbers]
+  scope.leave
   jump exhausted3
   scope.leave
   jump next2
@@ -42,8 +44,10 @@ next7:
   branch.ne v4, 0 -> item9, exhausted8
 item9:
   scope.enter
+  scope.enter
   v5 = load.i64 s3
   echo.i64(v5) ; unwind to caller [s0:cursor.numbers]
+  scope.leave
   scope.leave
   jump next7
 exhausted8:

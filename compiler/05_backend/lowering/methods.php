@@ -149,7 +149,10 @@ trait Lowered_Methods
 		$this->function->define(scalar_opcode::call, $args, $signature);
 	}
 
-	/** An implicit base or member constructor consumes the same published defaults as an explicit empty call. */
+	/**
+	 * An implicit base or member constructor consumes the same published defaults as an explicit empty call.
+	 * @return list<int|string|scalar_place>
+	 */
 	private function default_constructor_arguments(ast_function_declaration $constructor, scalar_signature $signature): array
 	{
 		$args = [];

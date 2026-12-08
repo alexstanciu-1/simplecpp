@@ -21,6 +21,7 @@ trait Lowered_Native_Fields
 		return self::property_binding($field) !== null || $type instanceof type_mysqli_transaction_state || $type instanceof type_regex_nullable_offset_capture || $type instanceof type_regex_offset_capture || $type instanceof type_json_parse_error || $type instanceof type_fcgi_request || $type instanceof type_curl_response || $type instanceof type_process_output || $type instanceof type_function_fragment;
 	}
 
+	/** Build the runtime adapter for reading a prepared native field. */
 	private function native_field(ast_field_expression $field, scalar_place $out): lowered_runtime_call
 	{
 		$source = $field->receiver;

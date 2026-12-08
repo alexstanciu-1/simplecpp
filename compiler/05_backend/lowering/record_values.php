@@ -6,15 +6,27 @@ namespace scpp\compiler;
 /** Start a lexical record object before constructing its owned members. */
 final readonly class lowered_record_begin implements lowered_operation
 {
-	public function __construct(public scalar_place $slot) {}
-	public function may_throw(): bool { return false; }
+	public function __construct(public scalar_place $slot)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
 }
 
 /** Default construct one owning member in storage already supplied by its record. */
 final readonly class lowered_member_init implements lowered_operation
 {
-	public function __construct(public scalar_place $slot) {}
-	public function may_throw(): bool { return false; }
+	public function __construct(public scalar_place $slot)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
 }
 
 /** Member-wise lifetime and copy operations for inline records with collection storage. */
@@ -33,6 +45,7 @@ trait Lowered_Record_Values
 		return $slot;
 	}
 
+	/** Initialize managed member storage and register cleanup in construction order. */
 	private function begin_record_members(scalar_place $slot, lowered_layout $layout): void
 	{
 		foreach ($layout->fields as $field => $kind) {

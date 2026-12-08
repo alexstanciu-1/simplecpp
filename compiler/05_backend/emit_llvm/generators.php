@@ -27,6 +27,7 @@ trait Llvm_Generators
 		return $ptr;
 	}
 
+	/** Render a suspended scalar operand and append any required intermediate instructions. */
 	private function cursor_word(int|generator_word $value, string &$text, int &$serial): string
 	{
 		if (is_int($value)) return (string)$value;
@@ -83,12 +84,15 @@ $ok:
 		} else {
 			$lhs = $this->cursor_word($value->left, $text, $serial);
 			$rhs = $this->cursor_word($value->right, $text, $serial);
-			$op = match ($value->op) { scalar_opcode::add => 'add', scalar_opcode::subtract => 'sub', scalar_opcode::multiply => 'mul' };
+			$op = match ($value->op) {
+				scalar_opcode::add => 'add', scalar_opcode::subtract => 'sub', scalar_opcode::multiply => 'mul'
+			};
 			$text .= "  $result = $op nsw i64 $lhs, $rhs\n";
 		}
 		return $result;
 	}
 
+	/** Release the live frame slot selected by a generator cleanup edge. */
 	private static function cursor_drop(lowered_destructor|generator_text_slot|generator_iteration_pin|generator_owner_slot $drop): string
 	{
 		if ($drop instanceof generator_collection_temporary && $drop->item === null) return "call void @scpp_cursor_release_{$drop->factory->output}_result(ptr %field.slot)";
@@ -100,6 +104,7 @@ $ok:
 		return "call void @drop_{$drop->record}()";
 	}
 
+	/** Write the selected string into its destination in the resumed frame. */
 	private function cursor_text_write(generator_string_value $value, string $dest, string &$text, int &$serial): void
 	{
 		$this->uses_string_storage = true;

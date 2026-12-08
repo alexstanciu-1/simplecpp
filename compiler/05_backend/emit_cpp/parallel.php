@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Emit the runtime descriptors and worker adapters for one admitted batch. */
 trait Cpp_Parallel
 {
+	/** Materialize job descriptors and join the workers before exposing their results. */
 	private function parallel_join(lowered_parallel_join $step): string
 	{
 		$this->uses_parallel = true;

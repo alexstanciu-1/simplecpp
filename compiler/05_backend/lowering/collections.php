@@ -6,8 +6,14 @@ namespace scpp\compiler;
 /** Borrow the selected integer in a protected vector or an owned variadic pack. */
 final readonly class lowered_vector_binding implements lowered_operation
 {
-	public function __construct(public scalar_place|string $source, public string $index, public scalar_place $slot) {}
-	public function may_throw(): bool { return true; }
+	public function __construct(public scalar_place|string $source, public string $index, public scalar_place $slot)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
 }
 
 /** Select and copy the current element before entering a by-value traversal body. */
@@ -230,6 +236,7 @@ trait Lowered_Collections
 		return $copy ? $this->string_vector_slot($source) : $source;
 	}
 
+	/** Convert one element before appending it to native vector storage. */
 	private function append_native_scalar(scalar_place $slot, ast_expression $value, int $conversion): void
 	{
 		if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($value);
@@ -252,6 +259,7 @@ trait Lowered_Collections
 		$this->locals[spl_object_id($local)] = $place;
 	}
 
+	/** Establish vector contents from the prepared initializer. */
 	private function initialize_vector(scalar_place $place, ast_expression $source): void
 	{
 		$source = $this->awaited_operand($source);
@@ -329,6 +337,7 @@ trait Lowered_Collections
 		unset($this->breaks[$id], $this->continues[$id]);
 	}
 
+	/** Lower indexed traversal while preserving its transfer destinations. */
 	private function scalar_vector_loop(ast_foreach_statement $s, string|scalar_place $source): void
 	{
 		if ($s->keys_only || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);

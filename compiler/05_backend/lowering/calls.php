@@ -8,6 +8,7 @@ require_once __DIR__ . '/../argument_evaluation.php';
 /** Evaluate written operands before binding their results to positional ABI slots. */
 trait Scalar_Calls
 {
+	/** Select pack storage or materialize the vector used as the call argument. */
 	private function pack(ast_expression $source): string|scalar_place
 	{
 		if ($source instanceof ast_field_expression && $source->type_def() === type_vector_int64::instance()) {
@@ -601,6 +602,7 @@ trait Scalar_Calls
 		return $value;
 	}
 
+	/** Resolve a callable argument to the entry or slot used for invocation. */
 	private function callback_operand(ast_expression $operand): scalar_place
 	{
 		if ($operand instanceof ast_callable_reference) {

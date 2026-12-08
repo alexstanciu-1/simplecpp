@@ -13,7 +13,10 @@ final class Native_Carrier_Recipes
 			'return ' . $type->lower_cpp_presence('input') . ';', false, headers: $type->cpp_headers());
 	}
 
-	/** Split scalar carriers arrive as a presence word and payload. Native carriers arrive by reference. */
+	/**
+	 * Split scalar carriers arrive as a presence word and payload. Native carriers arrive by reference.
+	 * @param array<string,bool> $split
+	 */
 	public static function comparison(ast_binary_expression $site, array $split): cpp_inline_adapter
 	{
 		$parameters = $headers = $expressions = [];

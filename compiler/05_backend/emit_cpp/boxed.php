@@ -6,6 +6,10 @@ namespace scpp\compiler;
 /** Emit operations over the runtime's concrete mixed and dynamic storage. */
 trait Cpp_Boxes
 {
+	/**
+	 * Emit the runtime operation for a boxed operand, retaining its concrete value kind.
+	 * @param string[] $args
+	 */
 	private function box_instruction(scalar_instruction $step, array $args): string
 	{
 		$type = $step->arguments[0]->type;

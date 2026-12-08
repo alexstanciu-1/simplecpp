@@ -37,7 +37,11 @@ final class Selector_Decoder
 		return implode("\n", $lines);
 	}
 
-	/** Emit a layout-independent projection reader from the model's public keys and selected wire types. */
+	/**
+	 * Emit a layout-independent projection reader from the model's public keys and selected wire types.
+	 * @param array<string,bool> $schema
+	 * @param array<string,array{string,string,bool,bool}> $leaves
+	 */
 	public static function shape(int $id, array $schema, array $leaves): string
 	{
 		$fields = $lookup = $cases = $finish = [];

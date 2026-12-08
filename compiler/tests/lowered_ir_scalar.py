@@ -56,7 +56,7 @@ def compare(work, source, exits):
         exe = work / mode
         subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++',
                         '-I', root / 'runtime/generated/public', output,
-                        *(llvm_helpers if mode == 'llvm' else []), args.archive, '-o', exe], check=True)
+                        *(llvm_helpers if mode == 'llvm' else []), *(work.glob('llvm.ll.bindings.cpp') if mode == 'llvm' else []), args.archive, '-o', exe], check=True)
         for i, expected in enumerate(exits):
             run = subprocess.run([exe, *['arg'] * i], capture_output=True)
             observed = (run.returncode, run.stdout, run.stderr)
@@ -341,7 +341,11 @@ with tempfile.TemporaryDirectory(prefix='scpp-lowered-ir-') as tmp:
     checked.write_text(fixture.read_text().replace('(), 7', '(), 2147483647'))
     compare(work, checked, [(255, b'', b''), (1, b'', b'Entry return is outside native int range\n')])
     rejected = work / 'unsupported.phs'
-    rejected.write_text('return cli_argc() % 3;')
+    remainder = work / 'remainder.phs'
+    remainder.write_text('return cli_argc() % 3;')
+    compare(work, remainder, [(1, b'', b''), (2, b'', b''), (0, b'', b'')])
+    # Multi-parameter generator frames currently admit integer captures.
+    rejected.write_text('function names(string $a, string $b): Iterator<string> {yield $a; yield $b;} return 0;')
     for mode in ('cpp', 'llvm', 'dump'):
         output = work / 'rejected'
         failure = subprocess.run([args.php, driver, mode, rejected, output], capture_output=True, env=env)

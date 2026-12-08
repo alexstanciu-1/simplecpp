@@ -6,6 +6,10 @@ namespace scpp\compiler;
 /** Emit checked result operations and native exception transfers. */
 trait Cpp_Errors
 {
+	/**
+	 * Emit construction, inspection or propagation of a lowered error value.
+	 * @param string[] $a
+	 */
 	private function error_instruction(scalar_instruction $step, array $a): string
 	{
 		$this->uses_errors = true;

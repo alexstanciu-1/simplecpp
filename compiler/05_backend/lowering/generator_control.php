@@ -3,31 +3,46 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Resume-state destination with its lexical cleanup depth. */
 final class generator_target
 {
 	public int $state;
-	public function __construct(public readonly int $live) {}
+
+	public function __construct(public readonly int $live)
+	{
+	}
 }
 
 /** The cleanup chain is already resolved at the source transfer. */
 final readonly class generator_jump
 {
-	public function __construct(public generator_target $target, public array $drops) {}
+	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot> $drops */
+	public function __construct(public generator_target $target, public array $drops)
+	{
+	}
 }
 
+/** Select one of two resume destinations from a scalar comparison. */
 final readonly class generator_test
 {
 	public function __construct(public int|generator_word $left, public string $predicate,
-		public int|generator_word $right, public generator_target $yes, public generator_target $no) {}
+		public int|generator_word $right, public generator_target $yes, public generator_target $no)
+	{
+	}
 }
 
-enum generator_exit { case complete; }
+/** Terminate iteration on the current resume path. */
+enum generator_exit {
+	case complete;
+}
 
+/** Build resumable branches and loops with resolved cleanup edges. */
 trait Generator_Control
 {
 	/** @var array<int,array{generator_target,generator_target}> Resolved break and continue targets. */
 	private array $loop_targets = [];
 
+	/** @param array<int,object|int> $state */
 	private function end_state(array &$state, object $transfer): void
 	{
 		$state[] = $transfer;
@@ -35,11 +50,16 @@ trait Generator_Control
 		$state = [];
 	}
 
+	/** @param array<int,object|int> $state */
 	private function goto_state(array &$state, generator_target $target, int $live): void
 	{
 		$this->end_state($state, new generator_jump($target, $this->drops_to($target->live, $live)));
 	}
 
+	/**
+	 * Collect live frame cleanups crossed by a generator transfer.
+	 * @return list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot>
+	 */
 	private function drops_to(int $parent, int $live): array
 	{
 		$drops = [];
@@ -51,6 +71,7 @@ trait Generator_Control
 		return $drops;
 	}
 
+	/** Lower the comparison selecting the next resume state. */
 	private function test_state(ast_expression $e, ?ast_parameter_declaration $capture, generator_target $yes, generator_target $no): generator_test
 	{
 		if ($e instanceof ast_not_expression) return $this->test_state($e->operand, $capture, $no, $yes);
@@ -67,6 +88,10 @@ trait Generator_Control
 		return new generator_test($this->word_expression($e, $capture), 'ne', 0, $yes, $no);
 	}
 
+	/**
+	 * Build resume states for the conditional arms and their join.
+	 * @param array<int,object|int> $state
+	 */
 	private function branch_states(ast_if_statement $s, ?ast_parameter_declaration $capture, ?ast_local_binding $element,
 		Lowered_Declarations $declarations, array &$state, int $live): void
 	{
@@ -85,6 +110,10 @@ trait Generator_Control
 		$end->state = count($this->states);
 	}
 
+	/**
+	 * Resolve loop entry, back edges and exits in the suspended body.
+	 * @param array<int,object|int> $state
+	 */
 	private function loop_states(ast_loop_statement $s, ?ast_parameter_declaration $capture, ?ast_local_binding $element,
 		Lowered_Declarations $declarations, array &$state, int $live): void
 	{

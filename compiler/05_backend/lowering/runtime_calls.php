@@ -10,6 +10,7 @@ require_once __DIR__ . '/collection_algorithms.php';
 /** Resolved native passing mode with an already evaluated operand. */
 final readonly class lowered_runtime_argument
 {
+	/** @param list<int|string|scalar_place> $captures */
 	public function __construct(public string $kind, public int|string|scalar_place $value, public array $captures = [])
 	{
 	}
@@ -27,9 +28,11 @@ enum native_access
 /** Freeze the native adapter recipe while its prepared types are available. */
 final readonly class lowered_native_adapter
 {
+	/** @var string[] */
 	public array $headers;
 	public string $lambda;
 
+	/** Freeze the native parameter spellings and result conversion for both emitters. */
 	public function __construct(cpp_inline_adapter $adapter, ?type_definition $table = null, ?type_definition $callable = null)
 	{
 		$headers = $adapter->headers;

@@ -51,6 +51,7 @@ struct cursor_frame : cursor_state {
 CPP;
 	}
 
+	/** Publish cursor entry points shared by callers and the generator definition. */
 	private function cursor_contract(lowered_cursor_contract $contract): void
 	{
 		$this->uses_cursors = $this->uses_owners = true;
@@ -61,6 +62,7 @@ CPP;
 		$this->declarations['cursor_close_' . $contract->name] = "void cursor_close_{$contract->name}(cursor_frame&) noexcept;\n";
 	}
 
+	/** Render a suspended scalar operand and append any required intermediate instructions. */
 	private function cursor_word(int|generator_word $value, string &$text, int &$serial): string
 	{
 		if ($value instanceof generator_checked_byte) {
@@ -91,7 +93,9 @@ CPP;
 			$text .= "            const int64_t $result = fn_$fn->name(" . implode(', ', $args) . ");\n";
 			return $result;
 		}
-		$op = match ($value->op) { scalar_opcode::add => '+', scalar_opcode::subtract => '-', scalar_opcode::multiply => '*' };
+		$op = match ($value->op) {
+			scalar_opcode::add => '+', scalar_opcode::subtract => '-', scalar_opcode::multiply => '*'
+		};
 		return '(' . $this->cursor_word($value->left, $text, $serial) . " $op " . $this->cursor_word($value->right, $text, $serial) . ')';
 	}
 
@@ -101,6 +105,7 @@ CPP;
 		return $value->bytes === null ? '*static_cast<scpp::string*>(frame.capture)' : 'scpp::string{' . self::literal($value->bytes) . ', ' . strlen($value->bytes) . '}';
 	}
 
+	/** Release the live frame slot selected by a generator cleanup edge. */
 	private static function cursor_drop(lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot $drop): string
 	{
 		if ($drop instanceof generator_collection_temporary) {
@@ -140,8 +145,12 @@ CPP;
 		$text .= "}\n";
 		$collection = in_array($generator->contract->capture_type, ['hash', 'mixed', 'dynamic'], true) ? $generator->contract->capture_type : 'vector';
 		$vector = "static_cast<scpp_ir::generator_$collection*>(frame.capture)";
-		$key = match ($generator->contract->key_type) { 'string' => ', scpp::string& key', 'i64' => ', int64_t& key', default => '' };
-		$output = match ($generator->contract->value_type) { 'string' => 'scpp::string', 'shared', 'weak' => 'scpp_ir::control*', 'u8' => 'uint8_t', default => 'int64_t' };
+		$key = match ($generator->contract->key_type) {
+			'string' => ', scpp::string& key', 'i64' => ', int64_t& key', default => ''
+		};
+		$output = match ($generator->contract->value_type) {
+			'string' => 'scpp::string', 'shared', 'weak' => 'scpp_ir::control*', 'u8' => 'uint8_t', default => 'int64_t'
+		};
 		$text .= "int64_t fn_Q_cursor_next_$name(cursor_frame& frame, $output& value$key) {\n    try {\n        for (;;) switch (frame.resume) {\n";
 		$active = $serial = 0;
 		$current = in_array($generator->contract->capture_type, ['shared', 'record'], true) ? 'frame.scalar' : "{$vector}->current";
@@ -155,7 +164,9 @@ CPP;
 					foreach ($step->drops as $drop) $text .= '            ' . self::cursor_drop($drop) . "\n";
 					$text .= "            frame.live = {$step->target->live}; frame.resume = {$step->target->state}; continue;\n";
 				} elseif ($step instanceof generator_test) {
-					$op = match ($step->predicate) { 'eq' => '==', 'ne' => '!=', 'slt' => '<', 'sle' => '<=', 'sgt' => '>', 'sge' => '>=' };
+					$op = match ($step->predicate) {
+						'eq' => '==', 'ne' => '!=', 'slt' => '<', 'sle' => '<=', 'sgt' => '>', 'sge' => '>='
+					};
 					$left = $this->cursor_word($step->left, $text, $serial);
 					$right = $this->cursor_word($step->right, $text, $serial);
 					$text .= "            frame.resume = $left $op $right"
@@ -208,7 +219,9 @@ CPP;
 					if ($step->value instanceof generator_box_key) {
 						$source = $step->value->temporary ? 'frame.vector' : 'frame.capture';
 						$key_value = "scpp::boxed_mixed_explicit_cast_string(static_cast<scpp_ir::generator_{$step->value->kind}*>($source)->key)";
-					} else $key_value = is_string($step->value) ? 'scpp::string{' . self::literal($step->value) . ', ' . strlen($step->value) . '}' : match ($step->value) { generator_vector_step::yield_current => $current, generator_vector_step::temporary_hash_key => 'static_cast<scpp_ir::generator_hash*>(frame.vector)->key', generator_vector_step::current_key => $collection === 'hash' ? "{$vector}->key" : 'frame.position', default => $this->cursor_word($step->value, $text, $serial) };
+					} else $key_value = is_string($step->value) ? 'scpp::string{' . self::literal($step->value) . ', ' . strlen($step->value) . '}' : match ($step->value) {
+						generator_vector_step::yield_current => $current, generator_vector_step::temporary_hash_key => 'static_cast<scpp_ir::generator_hash*>(frame.vector)->key', generator_vector_step::current_key => $collection === 'hash' ? "{$vector}->key" : 'frame.position', default => $this->cursor_word($step->value, $text, $serial)
+					};
 					if ($step->format_integer) {
 						$this->uses_repeat = true;
 						$key_value = "scpp::str::format_int64($key_value)";

@@ -127,6 +127,7 @@ trait Lowered_Boxes
 			false, headers: array_values(array_unique($headers))));
 	}
 
+	/** Initialize the local box and register its cleanup in the current scope. */
 	private function box_local(ast_local_declaration $local, builtin_drop $kind): void
 	{
 		$source = $local->initializer;
@@ -169,6 +170,7 @@ trait Lowered_Boxes
 		});
 	}
 
+	/** Store the converted scalar payload in the selected box. */
 	private function box_scalar(scalar_place $slot, ast_expression $source): void
 	{
 		if ($source->type_def() === type_null::instance()) {
@@ -216,6 +218,7 @@ trait Lowered_Boxes
 		return $slot;
 	}
 
+	/** Construct the boxed list in source element order. */
 	private function python_list(ast_collection_expression $source, builtin_drop $kind): scalar_place
 	{
 		$type = $source->type_def();
@@ -226,6 +229,7 @@ trait Lowered_Boxes
 		return $list;
 	}
 
+	/** Evaluate one collection initializer and append its boxed result. */
 	private function append_boxed_item(scalar_place $list, builtin_drop $kind, ast_collection_expression $source, int $i): void
 	{
 		$type = $source->type_def();
@@ -293,6 +297,7 @@ trait Lowered_Boxes
 		$this->function->instructions[] = new lowered_runtime_call($store->pattern, $store->headers[0], $args, null, adapter: new lowered_native_adapter($store));
 	}
 
+	/** Lower an indexed write through the receiver's boxed storage. */
 	private function box_set(ast_index_assignment $statement): void
 	{
 		if ($statement instanceof ast_computed_member_assignment || $statement->prepared_root?->type_def() instanceof boxed_type_definition) {
@@ -367,6 +372,7 @@ trait Lowered_Boxes
 		return $slot;
 	}
 
+	/** Select or materialize storage for a boxed expression. */
 	private function box_operand(ast_expression $operand): scalar_place
 	{
 		$operand = $this->awaited_operand($operand);
@@ -443,6 +449,7 @@ trait Lowered_Boxes
 		return $out;
 	}
 
+	/** Apply the prepared binary operation into the destination box. */
 	private function boxed_operation(ast_binary_expression $expr, scalar_place $out): void
 	{
 		$this->scoped(function () use ($expr, $out) {
@@ -497,6 +504,7 @@ trait Lowered_Boxes
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument($type->name, $box)], $destination);
 	}
 
+	/** Extract an integer from the selected boxed operand. */
 	private function box_to_integer(ast_expression $operand): string
 	{
 		if (!$operand instanceof ast_index_expression || !$operand->receiver instanceof ast_name_expression || $operand->source()->flavor === flavor::python) {

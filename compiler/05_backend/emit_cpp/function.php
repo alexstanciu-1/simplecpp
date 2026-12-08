@@ -622,6 +622,7 @@ trait Scalar_Cpp_Function
 		return "+[](" . self::method_parameters($signature, true) . "void* self)" . ($signature->return_origin !== null ? " -> decltype(auto)" : "") . " { return fn_$signature->name(" . implode(', ', $args) . "); }";
 	}
 
+	/** Spell the C++ result and parameters from the published calling convention. */
 	private static function signature(scalar_signature $signature): string
 	{
 		$name = $signature->name === '@entry' ? 'int entry'

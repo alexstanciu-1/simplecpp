@@ -32,6 +32,7 @@ trait Lowered_Numeric
 		return $this->function->load($out);
 	}
 
+	/** Apply scalar conversion before passing the operand to a word operation. */
 	private function word_operand(type_definition $target, ast_expression $source, int $conversion): int|string
 	{
 		if (($conversion & value_conversion::EXTRACT) && self::boxed_carrier($source->type_def())) {
@@ -81,7 +82,10 @@ trait Lowered_Numeric
 		return Lowered_Declarations::narrow_integer($type);
 	}
 
-	/** Publish the selected native recipe after its scalar operands have been evaluated. */
+	/**
+	 * Publish the selected native recipe after its scalar operands have been evaluated.
+	 * @param list<int|string|lowered_runtime_argument> $operands
+	 */
 	private function numeric_recipe(cpp_inline_adapter $recipe, array $operands, scalar_place $out, bool $float_result_bits = false): void
 	{
 		$arguments = [];
@@ -189,6 +193,7 @@ trait Lowered_Numeric
 		Scalar_Lowering::unsupported($source);
 	}
 
+	/** Produce the narrow integer operand required by the destination type. */
 	private function narrow_operand(type_definition $target, ast_expression $source, int $conversion): int|string
 	{
 		$source_type = $source->type_def();
@@ -218,6 +223,7 @@ trait Lowered_Numeric
 		$this->scalar_compound($site, $slot, $site->local_def()->type_def());
 	}
 
+	/** Read the selected place, apply the compound operator and write it back. */
 	private function scalar_compound(ast_assignment_statement $site, scalar_place $slot, type_definition $target, ?scalar_place $carrier = null): void
 	{
 		$old = $carrier === null ? $this->function->load($slot) : $this->checked_payload($carrier);
@@ -248,6 +254,7 @@ trait Lowered_Numeric
 		} else $this->numeric_recipe($recipe, [$old, $rhs], $slot);
 	}
 
+	/** Apply the prepared unary operation in its resolved integer width. */
 	private function narrow_unary(ast_unary_expression $site): string
 	{
 		$type = $site->type_def();
@@ -273,7 +280,10 @@ trait Lowered_Numeric
 		return $this->function->load($result);
 	}
 
-	/** Extract a carrier before evaluating the next operand. Its payload supplies the native argument type. */
+	/**
+	 * Extract a carrier before evaluating the next operand. Its payload supplies the native argument type.
+	 * @return array{type_definition,int,int|string|lowered_runtime_argument}
+	 */
 	private function numeric_input(ast_expression $operand, int $conversion): array
 	{
 		$type = $operand->type_def();

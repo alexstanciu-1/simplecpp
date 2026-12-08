@@ -9,6 +9,11 @@ trait Scalar_Llvm_Packs
 	private const string PACK_DECLARATIONS = "%pack = type { ptr, i64 }\ndeclare ptr @scpp_scalar_element(ptr, i64, i64)\ndeclare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 	private int $next_access = 0;
 
+	/**
+	 * Emit a fixed-array operation using its known extent and element type.
+	 * @param string[] $args
+	 * @param lowered_cleanup_local[] $actions
+	 */
 	private function fixed_instruction(scalar_instruction $step, array $args, Llvm_Control $flow, array $actions): string
 	{
 		if ($step->op === scalar_opcode::bytes_contains) {

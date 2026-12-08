@@ -6,10 +6,13 @@ namespace scpp\compiler;
 /** Concrete key and value layout used when each hash entry owns a record with managed fields. */
 final readonly class lowered_record_table
 {
+	/** PROPERTIES */
 	public builtin_drop $kind;
 	public string $element;
 	public string $name;
+	public bool $authored_drop;
 
+	/** CONSTRUCTOR */
 	/** @param list<list<string>> $shared_fields Paths in declaration order.
 	 * @param list<lowered_subobject_drop> $drops Authored callbacks in destruction order. */
 	private function __construct(builtin_drop $kind, string $element, public array $shared_fields, public array $drops)
@@ -20,8 +23,8 @@ final readonly class lowered_record_table
 		$this->authored_drop = (bool)$drops;
 	}
 
-	public bool $authored_drop;
-
+	/** STATIC METHODS */
+	/** Derive the table entry contract from the prepared hash type. */
 	public static function from(type_definition $type): ?self
 	{
 		$kind = Scalar_Function_Lowering::record_hash($type);
@@ -32,6 +35,12 @@ final readonly class lowered_record_table
 		return new self($kind, 'r_' . Lowered_Declarations::symbol($type->value_type->name), $owners, array_reverse($drops));
 	}
 
+	/**
+	 * Collect owner paths and authored destructors for embedded record members.
+	 * @param string[] $path
+	 * @param list<list<string>> $owners
+	 * @param lowered_subobject_drop[] $drops
+	 */
 	private static function members(record_type_definition $type, array $path, array &$owners, array &$drops): bool
 	{
 		if ($type->base() !== null || !$type->declaration->fields) return false;
@@ -78,15 +87,27 @@ enum lowered_hash_storage: string
 /** Short-lived reference to an existing value, selected after operand effects. */
 final readonly class lowered_hash_slot implements lowered_operation
 {
-	public function __construct(public scalar_place $table, public int|string|scalar_place $key, public scalar_place $slot) {}
-	public function may_throw(): bool { return true; }
+	public function __construct(public scalar_place $table, public int|string|scalar_place $key, public scalar_place $slot)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
 }
 
 /** A synchronous writable traversal holds a checked borrow of the selected physical slot. */
 final readonly class lowered_hash_binding implements lowered_operation
 {
-	public function __construct(public scalar_place $table, public scalar_place $position, public scalar_place $slot) {}
-	public function may_throw(): bool { return true; }
+	public function __construct(public scalar_place $table, public scalar_place $position, public scalar_place $slot)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
 }
 
 /** Concrete scalar hash operations. A writable traversal binding retains its key and reloads the value on access. */
@@ -131,6 +152,7 @@ trait Lowered_Hashes
 		return null;
 	}
 
+	/** Select the builtin storage kind for an admitted record hash. */
 	public static function record_hash(type_definition $type): ?builtin_drop
 	{
 		if (!$type instanceof hash_type_definition || !$type->value_type instanceof record_type_definition
@@ -204,6 +226,7 @@ trait Lowered_Hashes
 		return $type instanceof hash_type_definition && $type->key_type === type_int64::instance() && $type->value_type === type_vector_int64::instance();
 	}
 
+	/** Initialize a hash local and arm its table cleanup. */
 	private function hash_local(ast_local_declaration $local): void
 	{
 		$type = $local->type_def();
@@ -230,6 +253,7 @@ trait Lowered_Hashes
 		$this->locals[spl_object_id($local)] = $slot;
 	}
 
+	/** Populate the destination using the resolved key and value operations. */
 	private function initialize_hash(scalar_place $slot, builtin_drop $kind, ast_expression $src): void
 	{
 		$src = $this->awaited_operand($src);
@@ -306,6 +330,7 @@ trait Lowered_Hashes
 		});
 	}
 
+	/** Evaluate the key once in the representation required by lookup. */
 	private function hash_key(ast_expression $e): scalar_place|int|string
 	{
 		if ($e->type_def() instanceof shared_record_type_definition) return $this->owner_snapshot(builtin_drop::shared, $e);
@@ -316,6 +341,7 @@ trait Lowered_Hashes
 		return $slot;
 	}
 
+	/** Read the selected entry using the table's checked access operation. */
 	private function hash_read(ast_index_expression $e): string
 	{
 		if ($e->type_def() instanceof record_type_definition) {
@@ -347,6 +373,7 @@ trait Lowered_Hashes
 		});
 	}
 
+	/** Evaluate the indexed assignment and publish the replacement value. */
 	private function hash_store(ast_index_assignment $s): void
 	{
 		$owner_conversion = self::owner_hash_kind($s->receiver->type_def()) !== null && in_array($s->conversion(), [value_conversion::require_owner, value_conversion::empty_owner], true);
@@ -386,6 +413,7 @@ trait Lowered_Hashes
 		});
 	}
 
+	/** Bind each selected entry in the source traversal order. */
 	private function hash_loop(ast_foreach_statement $s): void
 	{
 		$type = $s->source_value->type_def();
@@ -397,7 +425,9 @@ trait Lowered_Hashes
 		$this->function->store($position, 0);
 		$limit = $this->function->define(scalar_opcode::hash_limit, [$table]);
 		$contract = $this->function->record_tables[$table->type] ?? null;
-		$key = $this->function->place(match ($contract?->kind->value ?? $table->type) { 'hash_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner' => 'shared', default => 'i64' });
+		$key = $this->function->place(match ($contract?->kind->value ?? $table->type) {
+			'hash_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner' => 'shared', default => 'i64'
+		});
 		if ($key->type === 'shared' && $s->key !== null) {
 			$this->function->instructions[] = new lowered_owner_write($key, owner_opcode::empty, null, null, true);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $key);

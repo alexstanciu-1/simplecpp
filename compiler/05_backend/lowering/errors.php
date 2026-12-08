@@ -67,6 +67,7 @@ trait Lowered_Errors
 		return $this->function->load($out);
 	}
 
+	/** Materialize the selected exception or result in an addressable slot. */
 	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity): scalar_place
 	{
 		$e = $this->awaited_operand($e);

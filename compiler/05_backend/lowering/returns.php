@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Select the result storage and transfer for a prepared return value. */
 trait Lowered_Returns
 {
+	/** Select the return slot and transfer the result through active cleanup scopes. */
 	private function return_value(ast_return_statement $statement): void
 	{
 		if ($this->function->signature->async && $this->function->signature->record_result) {

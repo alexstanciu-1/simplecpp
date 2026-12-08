@@ -8,8 +8,12 @@ require_once __DIR__ . '/../native/record_table.php';
 /** Native operations for one LLVM record-table layout. Keys use the existing private hash ABI. */
 final readonly class Llvm_Record_Table
 {
-	public function __construct(public lowered_record_table $table, private array $layouts) {}
+	/** @param array<string,lowered_layout> $layouts */
+	public function __construct(public lowered_record_table $table, private array $layouts)
+	{
+	}
 
+	/** Generate the native record-table adapter for this concrete entry layout. */
 	public function adapter(): string
 	{
 		$table = $this->table;
@@ -51,6 +55,10 @@ CPP;
 		return $text . "}\n";
 	}
 
+	/**
+	 * Define embedded member layouts before defining the containing record.
+	 * @param array<string,string> $rows
+	 */
 	private function native_layout(string $name, array &$rows): void
 	{
 		if (isset($rows[$name])) return;
@@ -71,6 +79,7 @@ CPP;
 		$rows[$name] = $text . "};\n";
 	}
 
+	/** Generate the native callback that destroys a stored record entry. */
 	public function destructor(): string
 	{
 		$table = $this->table;

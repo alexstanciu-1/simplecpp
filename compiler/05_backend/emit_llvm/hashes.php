@@ -16,6 +16,10 @@ trait Llvm_Hashes
 		return $symbol;
 	}
 
+	/**
+	 * Emit the runtime operation for the table's lowered key and value representation.
+	 * @param lowered_cleanup_local[] $actions
+	 */
 	private function hash_instruction(scalar_instruction $step, Llvm_Control $flow, array $actions): string
 	{
 		$table = $step->arguments[0]->type;

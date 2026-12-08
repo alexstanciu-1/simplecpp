@@ -3,24 +3,37 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-interface generator_word {}
+/** Scalar operand that can be read when a generator resumes. */
+interface generator_word {
+}
 
 /** Read the captured vector at resume time. A missing index requests its current size. */
 final readonly class generator_vector_read implements generator_word
 {
-	public function __construct(public ?generator_word_slot $index = null) {}
+	public function __construct(public ?generator_word_slot $index = null)
+	{
+	}
 }
 
+/** Extract the integer payload of a suspended boxed value. */
 final readonly class generator_box_integer implements generator_word
 {
-	public function __construct(public string $kind, public bool $assignment, public bool $temporary) {}
+	public function __construct(public string $kind, public bool $assignment, public bool $temporary)
+	{
+	}
 }
 
 /** Addresses in the suspended producer. The scalar capture is part of the fixed frame. */
 final readonly class generator_word_slot implements generator_word
 {
-	public function __construct(public ?int $index, public bool $parameter = false) {}
-	public function name(): string { return $this->index === null ? 'capture.i64' : ($this->parameter ? 'parameter.' : 'local.') . $this->index; }
+	public function __construct(public ?int $index, public bool $parameter = false)
+	{
+	}
+
+	public function name(): string
+	{
+		return $this->index === null ? 'capture.i64' : ($this->parameter ? 'parameter.' : 'local.') . $this->index;
+	}
 }
 
 /** Apply the checked byte conversion when this suspended operand is evaluated. */
@@ -31,21 +44,29 @@ final readonly class generator_checked_byte implements generator_word
 	}
 }
 
+/** Apply a resolved scalar operation to suspended operands. */
 final readonly class generator_word_binary implements generator_word
 {
-	public function __construct(public scalar_opcode $op, public int|generator_word $left, public int|generator_word $right) {}
+	public function __construct(public scalar_opcode $op, public int|generator_word $left, public int|generator_word $right)
+	{
+	}
 }
 
 /** Arguments retain evaluation order. Their keys identify the destination parameters. */
 final readonly class generator_word_call implements generator_word
 {
 	/** @param array<int,int|generator_word> $arguments */
-	public function __construct(public scalar_signature $signature, public array $arguments) {}
+	public function __construct(public scalar_signature $signature, public array $arguments)
+	{
+	}
 }
 
+/** Assign a scalar result to its frame slot. */
 final readonly class generator_word_write
 {
-	public function __construct(public generator_word_slot $slot, public int|generator_word $value) {}
+	public function __construct(public generator_word_slot $slot, public int|generator_word $value)
+	{
+	}
 }
 
 /** Resolve local identities while lowering. Emitters only see slot numbers and typed operations. */
@@ -58,7 +79,10 @@ trait Generator_Words
 	private array $parameter_words = [];
 
 	private int $temporary_words = 0;
-	public function word_count(): int { return count($this->word_slots) + $this->temporary_words; }
+	public function word_count(): int
+	{
+		return count($this->word_slots) + $this->temporary_words;
+	}
 
 	private function temporary_word(): generator_word_slot
 	{
@@ -73,6 +97,7 @@ trait Generator_Words
 		return $this->parameter_words[spl_object_id($binding)] ?? $this->word_slots[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($site);
 	}
 
+	/** Resolve a suspended expression against its parameters and frame locals. */
 	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): int|generator_word
 	{
 		if (!in_array($e->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($e);
@@ -102,6 +127,7 @@ trait Generator_Words
 		Scalar_Lowering::unsupported($e);
 	}
 
+	/** Select the integer opcode for a prepared generator expression. */
 	private static function word_operator(binary_operator $op, ast_node $site): scalar_opcode
 	{
 		return match ($op) {
@@ -112,6 +138,7 @@ trait Generator_Words
 		};
 	}
 
+	/** Lower a scalar assignment that must survive suspension. */
 	private function word_statement(ast_statement $s, ?ast_parameter_declaration $capture): ?generator_word_write
 	{
 		if ($s::class === ast_local_declaration::class && ((in_array($s->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->initialization() === value_conversion::identity)
@@ -134,6 +161,7 @@ trait Generator_Words
 		return null;
 	}
 
+	/** Render a frame operand for the generator IR dump. */
 	private static function dump_word(int|generator_word $v): string
 	{
 		if ($v instanceof generator_checked_byte) return 'checked.u8(' . self::dump_word($v->operand) . ')';
