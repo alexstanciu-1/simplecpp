@@ -3,6 +3,42 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** An authored attribute awaiting the module registration pass. */
+final class pending_attribute_use
+{
+	public readonly ast_file_node $file;
+	public readonly uint64 $node_id;
+	public readonly string $name;
+	public readonly reflection_attribute_use $use;
+
+	public function __construct(set:$file, set:$node_id, set:$name, set:$use)
+	{
+	}
+}
+
+/** Validated attribute target and named field types from the registering record. */
+final class reflection_attribute_registration
+{
+	public readonly string $target;
+	public readonly ast_record_declaration $declaration;
+	public readonly hash<type_definition,string> $fields;
+
+	public function __construct(set:$target, set:$declaration, set:$fields)
+	{
+	}
+}
+
+/** A model selected by an attribute and the byte offset for ambiguity diagnostics. */
+final class reflection_model_match
+{
+	public readonly record_type_definition $model;
+	public readonly uint32 $offset;
+
+	public function __construct(set:$model, set:$offset)
+	{
+	}
+}
+
 /** Validate registrations and bind literal applications across the prepared module. */
 final class Reflection_Preparation
 {

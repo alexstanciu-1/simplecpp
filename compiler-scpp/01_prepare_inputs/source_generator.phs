@@ -3,6 +3,22 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Verified input fingerprint and output digests for a published generator directory. */
+final readonly class source_generator_state
+{
+	public string $key;
+	public hash<string,string> $outputs;
+
+	public function __construct(set:$key, set:$outputs)
+	{
+	}
+
+	public static function read(string $path): ?source_generator_state
+	{
+		return null;
+	}
+}
+
 /** Publish an application generator's complete source and metadata tree before discovery. */
 final class Source_Generator
 {

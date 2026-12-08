@@ -3,6 +3,17 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** An existing local and its token position in a chain or parallel assignment. */
+final class assignment_target
+{
+	public readonly uint32 $token;
+	public readonly string $name;
+
+	public function __construct(set:$token, set:$name)
+	{
+	}
+}
+
 /**
  * Parser extension point for flavor-specific statements and function headers; all flavors produce the same AST families.
  */
@@ -772,9 +783,9 @@ final class Parser
 	 * @param array<int,array{int,string}> $targets
 	 * @param ast_expression[] $values */
 	###:migration_stub:class:Parser:method:python_assignment_block
-	###:migration_issue:record_shape:class:Parser:method:python_assignment_block:parameter:targets:type:array Ordered pairs of token position and destination spelling.
+
 	###:migration_map:class:Parser:method:python_assignment_block:parameter:values:from:array:to:vector<ast_expression> Keep RHS evaluation order.
-	private function python_assignment_block(Body_Collection $collector, array $targets, vector<ast_expression> $values): ast_block_statement
+	private function python_assignment_block(Body_Collection $collector, vector<assignment_target> $targets, vector<ast_expression> $values): ast_block_statement
 	{
 		throw new \Exception("Unported class:Parser:method:python_assignment_block");
 	}

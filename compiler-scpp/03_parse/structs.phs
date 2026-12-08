@@ -3,6 +3,18 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A private method alias requested at a token in the consuming declaration. */
+final class trait_method_alias
+{
+	public readonly string $original_name;
+	public readonly string $alias_name;
+	public readonly uint32 $adaptation_token;
+
+	public function __construct(set:$original_name, set:$alias_name, set:$adaptation_token)
+	{
+	}
+}
+
 /** Parse record members and preserve their declaration order and visibility. */
 final class Record_Syntax
 {
