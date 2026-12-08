@@ -234,3 +234,83 @@ final class weak_hash_type extends hash_type_definition implements application_c
 		return "";
 	}
 }
+
+/** Typed compiler index. Stored observers share allocation identity across adjusted interface views. */
+final class weak_key_map_type extends type_definition implements application_collection_type, iterable_type
+{
+	private hash<?runtime_function,string> $methods = [];
+	private readonly shared_record_type_definition $key;
+	private readonly type_definition $value;
+
+	public function __construct(set:$key, set:$value) {}
+
+	public override function cpp_type(): string
+	{
+		return "";
+	}
+
+	public override function supports_instance_field(): bool
+	{
+		return false;
+	}
+
+	public override function supports_inferred_local(): bool
+	{
+		return false;
+	}
+
+	public override function cpp_headers(): vector<string>
+	{
+		return [];
+	}
+
+	public static function concrete_recipe(): string
+	{
+		return "";
+	}
+
+	public override function concrete_types(): hash<weak<type_definition>,string>
+	{
+		return [];
+	}
+
+	public override function recipe_arguments(): hash<string,string>
+	{
+		return [];
+	}
+
+	public override function iteration_value_type(): type_definition
+	{
+		throw new Exception("Declaration stub");
+	}
+
+	public override function iteration_key_type(): ?type_definition
+	{
+		return null;
+	}
+
+	public override function iteration_method(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	public override function lower_cpp_iteration_storage(bool $keyed): string
+	{
+		return "";
+	}
+
+	public override function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
+	{
+		return "";
+	}
+
+	public override function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
+	{
+		return "";
+	}
+
+	public override function runtime_method(string $name): ?runtime_function
+	{
+		return null;
+	}
+}

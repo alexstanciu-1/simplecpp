@@ -165,6 +165,8 @@ def classify(kind, php, native, fact, notes, names, php_names, symbol):
         return (VERIFIED if fact else KNOWN), nt, 'Rewrite input borrows the immutable published operand table'
     if pm != nm:
         return DECIDE, '', 'Reference or variadic mode differs'
+    if pt.lstrip('?') == r'\WeakMap' and hint == nt and nt.startswith('weak_key_map<'):
+        return (VERIFIED if fact else KNOWN), nt, 'Weak owner identity with lazily allocated native storage'
     if pt == '' and kind == 'return' and symbol.endswith(('::__construct', '::__destruct')):
         if nt in {'', 'void'}:
             return VERIFIED, 'implicit void', 'Lifecycle signature on both source ASTs'

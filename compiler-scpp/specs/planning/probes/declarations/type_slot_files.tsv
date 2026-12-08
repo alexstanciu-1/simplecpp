@@ -103,7 +103,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 05_backend/cpp/structures	59	59	0	0	0
 06_native/target	2	2	0	0	0
 boot	0	0	0	0	0
-compiler/dependencies	104	98	1	5	12
+compiler/dependencies	108	105	1	2	12
 compiler/diagnostics	23	22	0	1	0
 compiler/flavor	11	11	0	0	0
 compiler/frontend	32	31	1	0	0
@@ -133,15 +133,15 @@ main	0	0	0	0	0
 types/async	19	16	3	0	3
 types/availability	15	14	0	1	0
 types/boxed	118	118	0	0	0
-types/callback	83	81	0	2	3
+types/callback	83	82	0	1	3
 types/carrier	109	108	0	1	0
 types/conversion	46	46	0	0	9
-types/definition	458	455	0	3	3
+types/definition	459	456	0	3	3
 types/enum	45	44	0	1	0
 types/exception	34	34	0	0	0
 types/fixed_array	85	84	0	1	0
 types/generator	26	25	0	1	0
-types/hash	68	66	0	2	0
+types/hash	96	94	0	2	0
 types/position_index	20	19	0	1	0
 types/resolution	93	93	0	0	0
 types/runtime	191	190	1	0	12

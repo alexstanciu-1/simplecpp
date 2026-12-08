@@ -1,0 +1,10 @@
+{
+  "parameters": {
+    "key": {"alias": "owner_type", "requires": []},
+    "observer": {"alias": "weak_type", "requires": []},
+    "value": {"alias": "value_type", "requires": []}
+  },
+  "fragments": {},
+  "application": "collections/weak_key_map",
+  "includes": ["scpp/detail/hash_storage.hpp"]
+}

@@ -36,6 +36,30 @@ interface named_callable_target extends reference_call_target, prepared_call_tar
 	public function callable_implementation(): ?ast_function_declaration;
 }
 
+/** Concrete closure targets, weakly keyed on both backends. */
+final class reference_call_targets
+{
+	/** @var \WeakMap<reference_call_target,bool> */
+	public readonly \WeakMap $targets /** weak_key_map<bool,reference_call_target> */;
+
+	public function __construct()
+	{
+		$this->targets = new \WeakMap();
+	}
+}
+
+/** Shared between the dependency coordinator and one synchronous cycle validation. */
+final class reference_call_edges
+{
+	/** @var \WeakMap<reference_call_node,reference_call_targets> */
+	public readonly \WeakMap $callers /** weak_key_map<reference_call_targets,reference_call_node> */;
+
+	public function __construct()
+	{
+		$this->callers = new \WeakMap();
+	}
+}
+
 /** Optional emission requirements on an existing symbol/watch relation; native uint16 mask bits. */
 enum dependency_use: int
 {
@@ -89,7 +113,7 @@ final class Dependency_Watches
 	private array $callable_sites /** array<int,list<ast_expression>> */ = [];
 	private bool $reference_cycles_checked = false;
 	/** Edges involving a concrete closure, keyed by the actual calling body. */
-	private ?\WeakMap $closure_edges /** WeakMap<reference_call_node,WeakMap<reference_call_target,bool>>|null */ = null;
+	private ?reference_call_edges $closure_edges = null;
 
 	/** Launch expressions by declaring body. Resolve named workers through their live call symbols at validation. @var array<int,list<ast_call_expression>> */
 	private array $worker_batches /** array<int,list<ast_call_expression>> */ = [];
@@ -160,7 +184,7 @@ final class Dependency_Watches
 	public function begin_lambda(ast_function_body $owner, ast_lambda_expression $lambda): void
 	{
 		$this->callable_site($owner, $lambda);
-		if ($this->closure_edges !== null) unset($this->closure_edges[$lambda]);
+		if ($this->closure_edges !== null) unset($this->closure_edges->callers[$lambda]);
 		if ($lambda->returns_reference) {
 			$this->reference_callers[spl_object_id($owner)] = $owner;
 			$this->reference_cycles_checked = false;
@@ -180,9 +204,9 @@ final class Dependency_Watches
 	/** Only an invocation connects the caller to a concrete closure or its body to a named callee. */
 	public function closure_call(reference_call_node $caller, reference_call_target $target): void
 	{
-		$this->closure_edges ??= new \WeakMap();
-		$edges = $this->closure_edges[$caller] ??= new \WeakMap();
-		$edges[$target] = true;
+		$this->closure_edges ??= new reference_call_edges();
+		$edges = $this->closure_edges->callers[$caller] ??= new reference_call_targets();
+		$edges->targets[$target] = true;
 		if ($caller instanceof ast_function_body && $caller->parent->returns_reference) $this->reference_callers[spl_object_id($caller)] = $caller;
 		$this->reference_cycles_checked = false;
 	}
@@ -249,10 +273,10 @@ final class Dependency_Watches
 	{
 		$id = spl_object_id($watcher);
 		if ($this->closure_edges !== null) {
-			unset($this->closure_edges[$watcher]);
+			if ($watcher instanceof reference_call_node) unset($this->closure_edges->callers[$watcher]);
 			// A reader can keep retired syntax alive after its outgoing calls cease to be current.
 			foreach ($this->callable_sites[$id] ?? [] as $site) {
-				if ($site instanceof ast_lambda_expression) unset($this->closure_edges[$site]);
+				if ($site instanceof ast_lambda_expression) unset($this->closure_edges->callers[$site]);
 			}
 		}
 		unset($this->reference_callers[$id], $this->callable_sites[$id]);
@@ -395,7 +419,7 @@ final class Reference_Call_Cycles
 	private array $indirect /** array<int,array<int,reference_call_node>> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly \SplObjectStorage $targets, private readonly ?\WeakMap $closure_edges)
+	public function __construct(private readonly \SplObjectStorage $targets, private readonly ?reference_call_edges $closure_edges)
 	{
 	}
 
@@ -469,7 +493,7 @@ final class Reference_Call_Cycles
 				$this->visit_edge($callee, $id, $low, $self_call);
 			}
 		}
-		foreach ($this->closure_edges[$body] ?? [] as $target => $_) {
+		foreach ($this->closure_edges->callers[$body]->targets ?? [] as $target => $_) {
 			$callee = $target->cycle_callee();
 			if ($callee !== null) $this->visit_edge($callee, $id, $low, $self_call);
 		}

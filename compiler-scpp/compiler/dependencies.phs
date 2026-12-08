@@ -70,6 +70,20 @@ interface named_callable_target extends prepared_call_target, reference_call_tar
 	public function callable_implementation(): ?ast_function_declaration;
 }
 
+/** Concrete closure targets, weakly keyed on both backends. */
+final class reference_call_targets
+{
+	public weak_key_map<bool,reference_call_target> $targets;
+	public function __construct() {}
+}
+
+/** Shared between the dependency coordinator and one synchronous cycle validation. */
+final class reference_call_edges
+{
+	public weak_key_map<reference_call_targets,reference_call_node> $callers;
+	public function __construct() {}
+}
+
 /** Optional emission requirements on an existing symbol/watch relation; native uint16 mask bits. */
 enum dependency_use: int
 {
@@ -130,8 +144,7 @@ final class Dependency_Watches
 	private hash<vector<weak<ast_expression>>,int> $callable_sites = [];
 	private bool $reference_cycles_checked = false;
 	/** Edges involving a concrete closure, keyed by the actual calling body. */
-	###:migration_issue:invalid_type:class:Dependency_Watches:property:closure_edges:type:?\WeakMap Review the native contract and ownership before translation.
-	private ?\WeakMap $closure_edges /** WeakMap<reference_call_node,WeakMap<reference_call_target,bool>>|null */ = null;
+	private ?reference_call_edges $closure_edges = null;
 
 	/** Session-owned demand graph, allocated only by programs that call static methods. */
 	private ?Called_Methods $called_method_cache = null;
@@ -288,14 +301,12 @@ final class Reference_Call_Cycles
 	private hash<hash<weak<reference_call_node>,int>,int> $indirect = [];
 
 	private readonly watch_target_index $targets;
-	private readonly ?\WeakMap $closure_edges;
+	private readonly ?reference_call_edges $closure_edges;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Reference_Call_Cycles:method:__construct
 
 
-	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:__construct:parameter:closure_edges:type:?\WeakMap Review the native contract and ownership before translation.
-	###:migration_issue:invalid_type:class:Reference_Call_Cycles:property:closure_edges:type:?\WeakMap Review the native contract and ownership before translation.
 	public function __construct(set:$targets, set:$closure_edges)
 	{
 		throw new \Exception("Unported class:Reference_Call_Cycles:method:__construct");

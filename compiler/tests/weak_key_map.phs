@@ -1,0 +1,90 @@
+interface Key { public function token():int; }
+interface Alt { public function token():int; }
+class Item implements Key, Alt { public override function token():int {return 1;} }
+class Fact {public int $n=7;}
+class Targets { public weak_key_map<bool,Key> $targets; }
+class Graph {public weak_key_map<Targets,Key> $edges;}
+class Cache {public weak_key_map<Fact,Key> $items;}
+function seed(Cache $cache):weak<Fact> {
+    $k Key=new Item();$v=new Fact();$cache->items->put($k,$v);return weak($v);
+}
+class Families {public hash<weak<Fact>,string> $types = [];}
+class TypeIndex {public weak_key_map<Families,Key> $families;}
+class SignatureIndex {
+    public weak_key_map<SignatureIndex,Key> $children;
+    public weak<Fact> $leaf;
+}
+function intern(TypeIndex $index,Key $key):Fact {
+    $bucket=$index->families->get($key);
+    if ($bucket === null) {
+        $bucket=new Families();
+        $index->families->put($key,$bucket);
+    }
+    if (hash_contains($bucket->types,"hash")) {
+        $hit=lock($bucket->types["hash"]);
+        if ($hit !== null) {return $hit;}
+    }
+    $fresh=new Fact();$bucket->types["hash"]=weak($fresh);return $fresh;
+}
+function repeated_generations(TypeIndex $index):weak<Families> {
+    $key Key=new Item();$type=intern($index,$key);
+    return weak($index->families->get($key));
+}
+function cache_lifetimes():int {
+    $index=new TypeIndex();$old Key=new Item();$replacement Key=new Item();
+    $a ?Fact=intern($index,$old);$b=intern($index,$replacement);
+    if ($a === $b || intern($index,$old) !== $a) {return 10;}
+    $before=weak($a);$a=null;
+    if (lock($before) !== null || intern($index,$old) === $b) {return 11;}
+    $first=repeated_generations($index);
+    for ($i=0;$i<256;$i++) {repeated_generations($index);}
+    if (lock($first) !== null || intern($index,$replacement) !== $b) {return 12;}
+    $root=new SignatureIndex();$child=new SignatureIndex();$root->children->put($old,$child);
+    $owned ?Fact=new Fact();$child->leaf=weak($owned);
+    if ($root->children->get($old) !== $child || lock($child->leaf) !== $owned) {return 13;}
+    $owned=null;
+    if (lock($child->leaf) !== null || $root->children->has($replacement)) {return 14;}
+    return 0;
+}
+function temporary_target(Targets $bucket):void {
+    $key Key=new Item();$bucket->targets->put($key,true);
+}
+function expires_during_iteration(Key $first):int {
+    $bucket=new Targets();
+    $last ?Item=new Item();
+    $bucket->targets->put($first,true);
+    if ($last !== null) {$bucket->targets->put($last,true);}
+    $visits=0;
+    foreach ($bucket->targets as $key => $present) {
+        $last=null;
+        if ($key !== $first) {return 18;}
+        $visits++;
+    }
+    if ($visits !== 1) {return 19;}
+    return 0;
+}
+function exercise():int {
+    $g=new Graph();$c=new Cache();$caller Key=new Item();$old=new Targets();
+    $g->edges->put($caller,$old);$item=new Item();$target Key=$item;$other Alt=$item;
+    $old->targets->put($target,true);
+    $alias Key=object_cast($other,Key::class);
+    if (!$old->targets->get($alias)) {return 1;}
+    $old->targets->put($alias,false);
+    if (!$old->targets->has($target) || $old->targets->get($target)) {return 15;}
+    $old->targets->put($alias,true);
+    temporary_target($old);
+    $count=0;
+    foreach ($old->targets as $key => $present) { if ($key !== $alias || !$present) {return 2;} $count++; }
+    if ($old->targets->prune_expired() !== 1 || $old->targets->prune_expired() !== 0) {return 16;}
+    if ($count !== 1 || !$g->edges->remove($caller) || $g->edges->get($caller) !== null) {return 3;}
+    if (!$old->targets->get($target)) {return 4;}
+    $held=new Fact();$c->items->put($caller,$held);$observed=seed($c);
+    for ($i=0;$i<8;$i++) {if ($c->items->get($caller) !== $held) {return 5;}}
+    if (lock($observed) !== null || $c->items->prune_expired() !== 0) {return 6;}
+    $status=cache_lifetimes();
+    if ($status !== 0) {return $status;}
+    $status=expires_during_iteration($caller);
+    if ($status !== 0) {return $status;}
+    return 8;
+}
+return exercise();

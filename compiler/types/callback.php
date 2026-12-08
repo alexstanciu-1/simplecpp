@@ -151,7 +151,7 @@ final class callback_view_type extends type_definition
 final class callable_signature_index
 {
 	/** @var \WeakMap<type_definition,callable_signature_index>|null */
-	private ?\WeakMap $children = null;
+	private ?\WeakMap $children /** weak_key_map<callable_signature_index,type_definition> */ = null;
 	private ?self $reference_inputs = null;
 	private ?self $readonly_inputs = null;
 	private ?self $variadic = null;

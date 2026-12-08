@@ -39,7 +39,7 @@ function verify_identity_retirement(string $app): void
 	$sites = new ReflectionProperty($watches, 'callable_sites');
 	$roots = new ReflectionProperty($watches, 'reference_callers');
 	$lambda = $sites->getValue($watches)[$id][0];
-	$edges = (new ReflectionProperty($watches, 'closure_edges'))->getValue($watches);
+	$edges = (new ReflectionProperty($watches, 'closure_edges'))->getValue($watches)->callers;
 	verify(isset($edges[$lambda]), 'Missing outgoing closure edge');
 	try {
 		(new Symbol_Publication())->publish($old->files(), $old->scope, $watches);

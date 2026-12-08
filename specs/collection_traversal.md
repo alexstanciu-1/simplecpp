@@ -361,3 +361,18 @@ keys and control blocks until cleanup.
 
 An ordinary `hash<weak<T>,K>` counts and traverses stored slots even after
 expiration.
+
+## Weak object keys
+
+`weak_key_map<V,K>` compares shared application class and interface keys by
+owner identity, including across interface views. A map allocates its table on
+the first insertion. Values are booleans or strong application owners.
+`put` inserts or replaces, `remove` immediately retires a key, and `has`
+distinguishes a stored false from a miss. On a miss `get` returns false for a
+boolean and null for an owner.
+
+Reads and insertions opportunistically inspect other slots and release values
+whose keys have expired. An idle map can retain those values until the next
+operation, an explicit `prune_expired()`, or destruction. A strong path from
+a value back to its key keeps that key alive. By-value foreach snapshots weak
+keys in insertion order and reads the current value for each surviving key.

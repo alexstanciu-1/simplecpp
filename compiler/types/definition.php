@@ -105,11 +105,17 @@ trait collection_specializations
 	}
 }
 
+/** Family entries observe their canonical specializations without retaining them. */
+final class hash_family_index
+{
+	public array $families /** array<string,\WeakReference<type_definition>> */ = [];
+}
+
 /** Weak canonical pair index: a surviving key must not retain retired value declarations or hash definitions. */
 trait hash_key_specializations
 {
-	/** Native weak key/value links; live AST/type users own specializations. @var \WeakMap<type_definition,array<string,\WeakReference<type_definition>>>|null */
-	private ?\WeakMap $hashes = null;
+	/** Native weak key/value links; live AST/type users own specializations. @var \WeakMap<type_definition,hash_family_index>|null */
+	private ?\WeakMap $hashes /** weak_key_map<hash_family_index,type_definition> */ = null;
 
 	public function hash_key_supported(): bool
 	{
@@ -119,14 +125,13 @@ trait hash_key_specializations
 	/** Reuse a live pair without pinning either a retired value generation or its specialization. */
 	public function keyed_collection_type(string $family, type_definition $value): ?type_definition
 	{
-		$type = ($this->hashes[$value][$family] ?? null)?->get();
+		$type = ($this->hashes[$value]->families[$family] ?? null)?->get();
 		if ($type !== null) return $type;
 		$type = type_registry::application_collection($family, $value, $this);
 		if ($type !== null) {
 			$this->hashes ??= new \WeakMap();
-			$families = $this->hashes[$value] ?? [];
-			$families[$family] = \WeakReference::create($type);
-			$this->hashes[$value] = $families;
+			$index = $this->hashes[$value] ??= new hash_family_index();
+			$index->families[$family] = \WeakReference::create($type);
 		}
 		return $type;
 	}

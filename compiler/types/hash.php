@@ -222,3 +222,55 @@ final class weak_hash_type extends hash_type_definition implements application_c
 		return 'collections/hash';
 	}
 }
+
+/** Typed compiler index. Stored observers share allocation identity across adjusted interface views. */
+final class weak_key_map_type extends type_definition implements application_collection_type, iterable_type
+{
+	/** @var array<string,runtime_function|null> */
+	private array $methods /** array<string,runtime_function|null> */ = [];
+
+	public function __construct(private readonly shared_record_type_definition $key, private readonly type_definition $value)
+	{
+		parent::__construct('weak_key_map<' . $value->name . ',' . $key->name . '>');
+	}
+
+	public function cpp_type(): string
+	{
+		return Cpp_Identifier::collection_name('weak_key_map', $this->value) . '_by_' . Cpp_Emitter::qualified_path($this->key->name);
+	}
+
+	public function supports_instance_field(): bool { return true; }
+	public function supports_inferred_local(): bool { return true; }
+	public function cpp_headers(): array /** list<string> */ { return ['scpp/core/scalars.hpp', 'memory', 'vector']; }
+	public static function concrete_recipe(): string { return 'collections/weak_key_map'; }
+	public function concrete_types(): array /** array<string,type_definition> */
+	{
+		return ['key' => $this->key, 'observer' => $this->key->payload->weak, 'value' => $this->value];
+	}
+	public function recipe_arguments(): array /** array<string,string> */ { return []; }
+	public function iteration_value_type(): type_definition { return $this->value; }
+	public function iteration_key_type(): ?type_definition { return $this->key; }
+	public function iteration_method(): ?ast_function_declaration { return null; }
+	public function lower_cpp_iteration_storage(bool $keyed): string { return $this->cpp_type() . '::cursor iteration_cursor{};'; }
+	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
+	{
+		return $prefix . 'iteration_cursor = (' . $receiver . ').begin_live();';
+	}
+	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
+	{
+		return "($receiver).next({$prefix}iteration_cursor, $value, " . ($key === null ? 'nullptr' : '&' . $key) . ')';
+	}
+
+	public function runtime_method(string $name): ?runtime_function
+	{
+		$header = 'scpp/core/scalars.hpp';
+		return $this->methods[$name] ??= match ($name) {
+			'get' => new runtime_function($name, [$this, $this->key], $this->value instanceof shared_record_type_definition
+				? $this->value->payload->shared : $this->value, $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
+			'put' => new runtime_function($name, [$this, $this->key, $this->value], type_void::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
+			'has', 'remove' => new runtime_function($name, [$this, $this->key], type_bool::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
+			'prune_expired' => new runtime_function($name, [$this], type_int64::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
+			default => null,
+		};
+	}
+}

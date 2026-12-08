@@ -685,3 +685,25 @@ provisioning and safety, and ambiguous Python construction.
 
 All 151 mirror files parsed. The seven nonreturning-helper diagnostics cleared,
 leaving 11 grouped preparation diagnostics across 9 files. G10 is complete.
+
+### G11 weak identity keys
+
+The dependency coordinator and cycle validator share the same reference-call
+graph. Both callers and targets are weak keys. Retirement explicitly removes a
+caller's edges even when an older session still owns it. Callable signature
+trie children and hash family buckets use the same native weak-key map, with
+weak canonical results. The PHP bootstrap uses PHP WeakMap at each boundary.
+
+The native weak_key_map fixture checks cross-interface identity, nested
+edges, opportunistic cleanup and canonical reuse and expiry. The incremental
+preparation regression retains the old session through retirement, failure
+and recovery. All 151 files parsed. Seven preparation diagnostics remain
+across six files, with no remaining G11 sites.
+
+Against d384a237a, a pinned local PHP 8.5 process prepared 120 functions
+after each of five edits. Each measurement used three alternating baseline
+and candidate pairs after warm-up. In the final run the median preparation
+CPU per edit was 9.68 to 9.40 ms without reference-return roots and 9.87 to
+10.63 ms with 120 roots. Median process peak RSS increased 128 and 256 KiB,
+respectively. Both local runs were slower with roots. dev002 was unavailable
+for an independent timing.

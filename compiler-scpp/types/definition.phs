@@ -100,12 +100,17 @@ trait collection_specializations
 	}
 }
 
+/** Family entries observe their canonical specializations without retaining them. */
+final class hash_family_index
+{
+	public hash<weak<type_definition>,string> $families = [];
+}
+
 /** Weak canonical pair index: a surviving key must not retain retired value declarations or hash definitions. */
 trait hash_key_specializations
 {
-	/** Native weak key/value links; live AST/type users own specializations. @var \WeakMap<type_definition,array<string,\WeakReference<type_definition>>>|null */
-	###:migration_issue:invalid_type:class:hash_key_specializations:property:hashes:type:?\WeakMap Review the native contract and ownership before translation.
-	private ?\WeakMap $hashes = null;
+	/** Native weak key/value links; live AST/type users own specializations. @var \WeakMap<type_definition,hash_family_index>|null */
+	private weak_key_map<hash_family_index,type_definition> $hashes;
 
 	###:migration_stub:class:hash_key_specializations:method:hash_key_supported
 	public function hash_key_supported(): bool

@@ -95,7 +95,7 @@ final class type_registry
 	public static function generic_arity(string $name): ?int /** uint8|null */
 	{
 		return match (self::STORAGE_FAMILIES[$name] ?? $name) {
-			'weak_hash' => 2,
+			'weak_hash', 'weak_key_map' => 2,
 @generic_arity@
 			default => null,
 		};
@@ -104,6 +104,10 @@ final class type_registry
 	/** Create an approved concrete collection; canonical element/key owners cache the result. */
 	public static function application_collection(string $family, type_definition $element, ?type_definition $second): ?type_definition
 	{
+		if ($family === 'weak_key_map' && $second instanceof shared_record_type_definition && $second->required
+			&& ($element === type_bool::instance() || ($element instanceof shared_record_type_definition && $element->required))) {
+			return new weak_key_map_type($second, $element);
+		}
 		if ($family === 'weak_hash' && $second?->hash_key_supported()) {
 			$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
 			if ($record instanceof record_type_definition && $element === $record->default_type()) return new weak_hash_type($record, $second);
