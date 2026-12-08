@@ -505,6 +505,10 @@ final class scalar_function
 				$text .= "  {$step->slot->name} = borrow.hash<{$step->slot->type}> {$step->table->name} at {$step->position->name}\n";
 				continue;
 			}
+			if ($step instanceof lowered_destination_append) {
+				$text .= "  append.fields<$step->element> {$step->container->name} (" . implode(', ', $step->fields) . ")\n";
+				continue;
+			}
 			if ($step instanceof lowered_sequence_op) {
 				$text .= "  {$step->action->value}.sequence<$step->element> {$step->container->name} " . ($step->item?->name ?? '') . " index $step->index\n";
 				continue;

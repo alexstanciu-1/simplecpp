@@ -32,10 +32,14 @@ final class Lowering_Publication
 	/** @var array<string,ast_function_declaration> */
 	private array $generators = [];
 
+	/** @var array<string,array<string,Destination_Plan>> */
+	private readonly array $destination_plans;
+
 	/** CONSTRUCTOR */
-	/** Publish every contract before a caller can request a body. */
-	public function __construct(private readonly prepared_entry|prepared_program $prepared)
+	/** Publish every contract before a caller can request a body. @param array<string,array<string,Destination_Plan>> $destination_plans */
+	public function __construct(private readonly prepared_entry|prepared_program $prepared, array $destination_plans = [])
 	{
+		$this->destination_plans = $destination_plans;
 		$prepared->require_prepared();
 		$entry = $prepared instanceof prepared_entry ? $prepared : $prepared->entry;
 		if ($entry->target->digits !== 31 || !$entry->file->main()?->is_implicit_entry) throw new \RuntimeException('Expected 32-bit entry');
@@ -161,7 +165,8 @@ final class Lowering_Publication
 		$symbol = $this->units[$path]->symbols[$key];
 		if ($symbol->abstract) throw new \LogicException("Abstract method $key has no body");
 		if (!isset($symbol->body)) {
-			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts))->body($this->pending[$path][$key]);
+			$fn = $this->pending[$path][$key];
+			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts))->body($fn, $this->destination_plans[$path][$fn->name()] ?? null);
 		}
 		return $symbol->body;
 	}

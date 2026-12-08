@@ -329,6 +329,13 @@ trait Scalar_Llvm_Function
 			if ($step instanceof lowered_record_begin) continue;
 			if ($step instanceof lowered_member_init) {
 				$kind = $step->slot->type;
+				if ($step->element !== null) {
+					$descriptor = $this->record_elements($step->element, 'null');
+					$this->scalar_helpers['void @scpp_seq_init'] = "declare void @scpp_seq_init(ptr, ptr)\n";
+					$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
+					$text .= "  call void @scpp_seq_init(ptr %{$step->slot->name}, ptr $descriptor)\n";
+					continue;
+				}
 				if (in_array($kind, lowered_layout::BOX_MEMBERS, true)) {
 					$init = "scpp_{$kind}_box_null";
 					$this->scalar_helpers[$init] = "declare void @$init(ptr)\n";

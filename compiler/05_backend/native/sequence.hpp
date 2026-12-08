@@ -115,6 +115,13 @@ inline void set_record(sequence& dst, scpp::int64 index, const void* src, size_t
     __builtin_memmove(dst.slot(index, width), src, width);
 }
 
+inline void reserve_records(sequence& dst, scpp::int64 count, size_t width) {
+    if (count < 0) scpp::detail::collection_value_error("negative_vector_capacity");
+    if (static_cast<uint64_t>(count) > scpp::detail::vector_capacity_limit(width))
+        scpp::detail::collection_length("vector_capacity_out_of_range");
+    dst.reserve(static_cast<uint64_t>(count));
+}
+
 template<class T> inline void append_sequence(sequence& dst, T value) {
     ::new (scpp::detail::collection_slot{dst.fresh_slot(sizeof(T))}) T(static_cast<T&&>(value));
     dst.finish_append();

@@ -30,7 +30,7 @@ final class Project_Compiler
 	{
 		if ($this->lowering === cpp_bundle_lowering::lowered_ir) {
 			require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
-			return Lowered_Cpp_Program::emit($program, $previous, $changed, $this->native_models);
+			return Lowered_Cpp_Program::emit($program, $previous, $changed, $this->native_models, $destination_plans);
 		}
 		return Cpp_Program::emit($program, $previous, $changed, $destination_plans, $prior_partitions);
 	}

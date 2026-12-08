@@ -212,7 +212,7 @@ final class Lowered_Declarations
 					$fields[$field->short_name] = $t === type_vector_int64::instance() ? 'vector' : 'vector_string';
 					continue;
 				}
-				if (!$t instanceof record_type_definition && !$t instanceof shared_record_type_definition && !self::integer($t) && !self::narrow_integer($t) && !in_array($t, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)) Scalar_Lowering::unsupported($field);
+				if (!($t instanceof vector_type_definition && $t->element_type instanceof record_type_definition) && !$t instanceof record_type_definition && !$t instanceof shared_record_type_definition && !self::integer($t) && !self::narrow_integer($t) && !in_array($t, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)) Scalar_Lowering::unsupported($field);
 			}
 			if ($t === type_vector_int64::instance() && $record->kind === record_kind::class_type && $field->initializer === null) {
 				$fields[$field->short_name] = 'vector';
@@ -226,7 +226,7 @@ final class Lowered_Declarations
 				continue;
 			}
 			if ($t instanceof vector_type_definition && (Scalar_Function_Lowering::nested_integer_vector($t) || $t->element_type instanceof record_type_definition || self::shared_slot($t->element_type) || Scalar_Function_Lowering::native_integer_hash($t->element_type) === builtin_drop::hash_string)) {
-				if ($record->kind !== record_kind::class_type || $field->initializer !== null) Scalar_Lowering::unsupported($field);
+				if (($record->kind !== record_kind::class_type && !$managed) || $field->initializer !== null) Scalar_Lowering::unsupported($field);
 				$element = $t->element_type;
 				if ($element instanceof record_type_definition) {
 					if ($element->declaration->kind !== record_kind::structure) Scalar_Lowering::unsupported($field);
@@ -379,7 +379,7 @@ final class Lowered_Declarations
 		if (($base = $type->base()) !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base))) return true;
 		foreach ($type->declaration->fields as $field) {
 			$field_type = $field->type_def();
-			if ($field_type instanceof shared_record_type_definition || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::native_integer_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)
+			if (($field_type instanceof vector_type_definition && $field_type->element_type instanceof record_type_definition) || $field_type instanceof shared_record_type_definition || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::native_integer_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)
 				|| ($field_type instanceof record_type_definition && (self::managed_record($field_type) || $field_type->declaration->method('__destruct') !== null))) return true;
 		}
 		return false;

@@ -61,7 +61,7 @@ final class Program_Command
 			elseif (str_starts_with($flag, '--optimize-function=') && ($name = substr($flag, strlen('--optimize-function='))) !== '') $functions[] = $name;
 			else return null;
 		}
-		if (($models && $lowering === cpp_bundle_lowering::current) || ($functions && $lowering === cpp_bundle_lowering::lowered_ir)) return null;
+		if ($models && $lowering === cpp_bundle_lowering::current) return null;
 		return ['force' => $force, 'functions' => $functions, 'lowering' => $lowering, 'models' => $models];
 	}
 

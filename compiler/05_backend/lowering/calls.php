@@ -149,6 +149,15 @@ trait Scalar_Calls
 				return $out === null ? 0 : $this->function->load($out);
 			}
 		}
+		if ($site->name === 'reserve' && ($type = $site->receiver?->type_def()) instanceof vector_type_definition
+			&& $type->element_type instanceof record_type_definition && $site->member_separator !== token_kind::scope
+			&& count($site->arguments) === 1 && $site->arguments[0]->type_def() === type_int64::instance()) {
+			$this->scoped(function () use ($site, $type) {
+				$slot = $this->sequence_source($site->receiver);
+				$this->sequence_op(sequence_action::reserve, $type, $slot, index: $this->value($site->arguments[0]));
+			});
+			return 0;
+		}
 		if ($site->name === 'reserve' && in_array($site->receiver?->type_def(), [type_vector_int64::instance(), type_vector_string::instance()], true)
 			&& $site->member_separator !== token_kind::scope && count($site->arguments) === 1) {
 			$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($site->receiver, 'reserve', $site->arguments[0], null));

@@ -43,6 +43,7 @@ final class Scalar_Function_Lowering
 
 	/** PROPERTIES */
 	private scalar_function $function;
+	private ?Destination_Plan $destination = null;
 	private ?carrier_type_definition $native_carrier_result = null;
 	private ?type_definition $word_result = null;
 	private ?scalar_place $receiver = null;
@@ -79,8 +80,9 @@ final class Scalar_Function_Lowering
 	}
 
 	/** Lower statements in order with storage owned by this invocation. */
-	public function body(ast_function_declaration $fn): scalar_function
+	public function body(ast_function_declaration $fn, ?Destination_Plan $destination = null): scalar_function
 	{
+		$this->destination = $destination;
 		$body = $fn->body();
 		$body->require_prepared();
 		$this->function = new scalar_function($this->signatures[spl_object_id($fn)]);
@@ -241,6 +243,10 @@ final class Scalar_Function_Lowering
 	{
 		foreach ($statements as $statement) {
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
+			if (($writes = $this->destination?->writes($statement)) !== null) {
+				if ($writes) $this->destination_append($statement, $writes);
+				continue;
+			}
 			if ($statement instanceof ast_local_declaration && $statement->type_def() instanceof generator_type_definition) {
 				$this->locals[spl_object_id($statement)] = $this->open_cursor($statement->initializer);
 				continue;

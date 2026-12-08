@@ -12,10 +12,11 @@ require_once __DIR__ . '/native_models.php';
 final class Lowered_Cpp_Program
 {
 	/** Publish one translation unit per source and a separate process entry.
+	 * @param array<string,array<string,Destination_Plan>> $destination_plans
 	 * @param list<string> $native_models Public payloads requested by native C++ consumers.
 	 * @param array<string,bool>|null $changed Preparation-selected sources; null requests full emission.
 	 */
-	public static function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null, array $native_models = []): cpp_program_output
+	public static function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null, array $native_models = [], array $destination_plans = []): cpp_program_output
 	{
 		$program->require_prepared();
 		if ($program->session?->reflection) throw new \RuntimeException('IR C++ emission does not yet support generated reflection');
@@ -33,7 +34,7 @@ final class Lowered_Cpp_Program
 			if ($prior !== null && !isset($changed[$path])) $bodies[$path] = $previous->files[$prior];
 			else $selected[$path] = true;
 		}
-		$units = $selected ? (new Lowering_Publication($program))->finish($selected) : [];
+		$units = $selected ? (new Lowering_Publication($program, $destination_plans))->finish($selected) : [];
 		foreach ($units as $path => $unit) {
 			$emitter = new Scalar_Cpp(cross_unit: true, native_models: $exports);
 			foreach ($unit->symbols as $symbol) {

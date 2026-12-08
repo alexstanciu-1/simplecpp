@@ -8,7 +8,10 @@ The normal `project` and `build` commands use current C++ by default. Add
 `--ir-cpp` to select Lowered IR → C++. Repeat `--native-model=NAME` to export
 concrete models for supported native consumers. The bundle records the emitter
 version and export set so switching either revalidates the generated output.
-Generated reflection and `--optimize-function` currently require the default emitter.
+Both emitters accept `--optimize-function=NAME` for direct construction of eligible
+vector entries in the selected free function. They use the same prepared destination
+proof. A missing provider capability or an ineligible body uses ordinary append.
+Generated reflection currently requires the default emitter.
 
 ## Ownership and use
 

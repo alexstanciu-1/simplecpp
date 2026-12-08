@@ -11,6 +11,7 @@ trait Cpp_Sequences
 	{
 		$this->uses_sequences = true;
 		if ($s->element === 'hash_vector') $this->uses_application_hashes = true;
+		if ($s->action === sequence_action::reserve) return "    scpp_ir::reserve_records({$s->container->name}, {$this->value($s->index)}, sizeof($s->element));\n";
 		if ($s->action === sequence_action::assign) return "    {$s->container->name} = scpp_ir::sequence({$s->item->name});\n";
 		if ($s->action === sequence_action::clear) return "    {$s->container->name}.clear();\n";
 		if ($s->action === sequence_action::replace) {

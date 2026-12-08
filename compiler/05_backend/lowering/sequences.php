@@ -13,6 +13,7 @@ enum sequence_action: string
 	case replace = 'replace';
 	case select = 'slot';
 	case append = 'append';
+	case reserve = 'reserve';
 	case set = 'set';
 }
 
@@ -30,9 +31,41 @@ final readonly class lowered_sequence_op implements lowered_operation
 	}
 }
 
+/** Construct a proven scalar record at the end of a sequence. Growth can throw before publication. */
+final readonly class lowered_destination_append implements lowered_operation
+{
+	public scalar_place $container;
+	public string $element;
+	/** @var list<int|string> */
+	public array $fields;
+
+	/** @param list<int|string> $fields */
+	public function __construct(scalar_place $container, string $element, array $fields)
+	{
+		$this->container = $container;
+		$this->element = $element;
+		$this->fields = $fields;
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Lower checked selections and independent copies at application vector boundaries. */
 trait Lowered_Sequences
 {
+	/** @param list<ast_field_assignment> $writes Writes in the prepared record's field order. */
+	private function destination_append(ast_append_statement $append, array $writes): void
+	{
+		$base = $this->collection_place($append->receiver);
+		$element = $this->sequence_type($append->receiver->type_def());
+		$fields = [];
+		foreach ($writes as $write) $fields[] = $this->value($write->value);
+		$this->function->instructions[] = new lowered_destination_append($base, $element, $fields);
+	}
+
 	public static function nested_integer_vector(type_definition $type): bool
 	{
 		if (!$type instanceof vector_type_definition || !$type->element_type instanceof vector_type_definition) return false;

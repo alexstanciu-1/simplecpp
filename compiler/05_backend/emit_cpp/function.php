@@ -121,6 +121,12 @@ trait Scalar_Cpp_Function
 				$text .= "    auto& {$step->slot->name} = $current;\n";
 				continue;
 			}
+			if ($step instanceof lowered_destination_append) {
+				$this->uses_destination_append = $this->uses_sequences = true;
+				$fields = implode(', ', array_map($this->value(...), $step->fields));
+				$text .= "    scpp_ir::append_fields<$step->element>({$step->container->name}, $fields);\n";
+				continue;
+			}
 			if ($step instanceof lowered_sequence_op) {
 				$text .= $this->sequence_instruction($step);
 				continue;
@@ -403,7 +409,9 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_member_init) continue;
 			if ($step instanceof lowered_projection) {
-				$text .= "    auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
+				// C++ member construction and cleanup can consume a projection implicitly through RAII.
+				$attribute = $step->layout->managed_value ? '[[maybe_unused]] ' : '';
+				$text .= "    {$attribute}auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
 				continue;
 			}
 			if ($step instanceof scalar_store) {

@@ -557,3 +557,37 @@ capture. The records, calls, generator and await fixtures compare their current
 IR and then check execution, including the authored cleanup and real suspension
 observations. The compiler style checker passed without rule changes. These are
 targeted results for the working changes on top of `c615b0cd0`.
+
+### Selected scanner construction on dev002
+
+Both production C++ paths accept `--optimize-function=scan`. The existing
+preparation proof supplies the record writes. Lowering snapshots the scalar
+inputs and publishes an append operation that can fail. The IR C++ emitter
+materializes the helper only in a unit with a selected site. The scanner
+also exercises a vector of scalar records in a returned struct and checked
+reserve on that vector. The IR C++ bundle version is v4.
+
+On dev002 the scanner and its unselected sibling returned the expected token
+fields with growth and spare capacity. Injected allocation failure preserved the
+vector size and its earlier tokens. Selecting or deselecting the scanner rebuilt
+one object. Repeating the selection rebuilt zero. The same object counts held
+across fresh compiler processes. The extended IR C++ test exercised the cpp,
+php and js syntaxes, loss of eligibility, source and layout edits, recovery,
+and a provider without the optimization capability.
+
+Clang 18.1.3, `-O2 -stdlib=libc++`, 8,704 input bytes, 2,048 tokens. Times are
+median microseconds per scan across 12 interleaved rounds, 128 scans per sample.
+The native timer surrounds the call and result check. Builds and process startup
+are outside the timer.
+
+| Capacity at start | Current off | Current on | IR C++ off | IR C++ on |
+| --- | ---: | ---: | ---: | ---: |
+| Empty, grow on demand | 13.18 | 14.91 | 123.44 | 111.80 |
+| Reserve for all tokens | 11.69 | 12.37 | 87.86 | 79.11 |
+
+Selection helped IR C++ on this mixed-token input. A substantial execution gap
+remains even with identical selection. The generated IR C++ copies the token
+sequence at publication and again when copying the scan result. This comparison
+does not isolate the cost of those copies or of byte access in the scanner loop.
+[Runnable comparison](benchmarks/tokenizer/destination/ir_cpp.py) and
+[paired samples](benchmarks/tokenizer/destination/ir_cpp.dev002.json).

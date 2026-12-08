@@ -52,6 +52,8 @@ trait Llvm_Sequences
 			case sequence_action::assign:
 				$this->scalar_helpers['seq_assign'] = "declare void @scpp_seq_assign(ptr, ptr)\n";
 				return $flow->call("void @scpp_seq_assign(ptr $slot, ptr $item)", '', $actions);
+			case sequence_action::reserve:
+				$name = 'reserve'; $args = ["ptr $slot", "i64 $index", "i64 $width"]; break;
 			case sequence_action::clear:
 				$this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
 				return "  call void @scpp_seq_clear(ptr $slot)\n";
