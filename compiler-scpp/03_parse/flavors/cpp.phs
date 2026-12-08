@@ -16,21 +16,21 @@ final class Cpp_Grammar implements statement_grammar
 {
 	/** Look past a balanced type-argument list without allocating AST nodes or changing the cursor. */
 	###:migration_stub:class:Cpp_Grammar:method:function_start
-	public function function_start(Parser $parser): bool
+	public override function function_start(Parser $parser): bool
 	{
 		return false;
 	}
 
 	/** C++ flavor places the explicit return type before the function name. */
 	###:migration_stub:class:Cpp_Grammar:method:function_header
-	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration
+	public override function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration
 	{
 		throw new \Exception("Unported class:Cpp_Grammar:method:function_header");
 	}
 
 	/** A leading type or auto declares a local; a simple-name write requires an existing binding. */
 	###:migration_stub:class:Cpp_Grammar:method:statement
-	public function statement(Parser $parser, Body_Collection $collector, ?token_kind $terminator = token_kind::semicolon): ast_statement
+	public override function statement(Parser $parser, Body_Collection $collector, ?token_kind $terminator = token_kind::semicolon): ast_statement
 	{
 		throw new \Exception("Unported class:Cpp_Grammar:method:statement");
 	}

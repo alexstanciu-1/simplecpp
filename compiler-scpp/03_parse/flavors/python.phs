@@ -10,20 +10,20 @@ final class Python_Grammar implements statement_grammar
 	public const int COMPARISON_PRECEDENCE = 6;
 
 	###:migration_stub:class:Python_Grammar:method:function_start
-	public function function_start(Parser $parser): bool
+	public override function function_start(Parser $parser): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:Python_Grammar:method:function_header
-	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration
+	public override function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration
 	{
 		throw new \Exception("Unported class:Python_Grammar:method:function_header");
 	}
 
 	/** A type annotation introduces a local; bare assignment updates one. */
 	###:migration_stub:class:Python_Grammar:method:statement
-	public function statement(Parser $parser, Body_Collection $collector, ?token_kind $terminator = token_kind::newline): ast_statement
+	public override function statement(Parser $parser, Body_Collection $collector, ?token_kind $terminator = token_kind::newline): ast_statement
 	{
 		throw new \Exception("Unported class:Python_Grammar:method:statement");
 	}

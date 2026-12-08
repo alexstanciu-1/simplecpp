@@ -783,3 +783,10 @@ the unchanged signature and repairing the default matches fresh compilation.
 
 All 152 mirror files parsed. All eight optional terminator diagnostics cleared.
 Grouped preparation now reports one missing override on Cpp_Grammar::function_header.
+
+### Grammar interface overrides
+
+The C++, JS, PHP and Python grammar classes now mark all three
+`statement_grammar` methods as overrides. All 152 files parsed. Grouped
+preparation next reports `Pipe_Provider::bind`. Both `bind` and `parse`
+implement `expression_provider` and lack the modifier.

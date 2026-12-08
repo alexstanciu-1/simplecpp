@@ -15,20 +15,20 @@ namespace scpp\compiler;
 final class Php_Grammar implements statement_grammar
 {
 	###:migration_stub:class:Php_Grammar:method:function_start
-	public function function_start(Parser $parser): bool
+	public override function function_start(Parser $parser): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:Php_Grammar:method:function_header
-	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration
+	public override function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration
 	{
 		throw new \Exception("Unported class:Php_Grammar:method:function_header");
 	}
 
 	/** First bare writes declare locals; prior body-local declarations make subsequent writes assignments. */
 	###:migration_stub:class:Php_Grammar:method:statement
-	public function statement(Parser $parser, Body_Collection $collector, ?token_kind $terminator = token_kind::semicolon): ast_statement
+	public override function statement(Parser $parser, Body_Collection $collector, ?token_kind $terminator = token_kind::semicolon): ast_statement
 	{
 		throw new \Exception("Unported class:Php_Grammar:method:statement");
 	}
