@@ -124,3 +124,20 @@ All nine instance field initializers using `value_conversion::identity` now pass
 ## Nullable enum instance fields
 
 All six optional enum fields now pass preparation. All 148 files parse. Grouped preparation reports **167 diagnostics in 62 files**. Two array declarations in `03_parse/structures/functions.phs` became visible after the enum fields cleared. The native regression distinguishes absence from a present zero and compares resident and fresh builds across a backing-width change, case removal and recovery.
+
+## Disposition of all 167 visible diagnostics at 11d2ab8a8
+
+A fresh grouped preparation reproduced all 167 path, line and message triples in 62 files. All 148 staged files parsed. The [site-by-site disposition](probes/declarations/diagnostic_dispositions_11d2ab8a8.tsv) records the current PHP declaration or its absence and one primary action per diagnostic. Counts describe the first visible failures at this revision. One signature can expose another failure after its first unsupported parameter clears.
+
+| Disposition | Sites | Implementation evidence |
+| --- | ---: | --- |
+| P · Mapping tried in isolation | 21 | A disposable staged mirror with all 21 replacements cleared every targeted location. Two array return signatures in `03_parse/structures/functions.phs` became visible, at staged lines 637 and 657. Total diagnostics fell to 148. This tests declaration preparation only. |
+| S · Replay current PHP or generated declarations | 26 | Examples include `source_location`, `preparation_counts`, the selector records, the ordered interpolation interface and split overload maps. The old worker-root inventory and nominal parameter-contract cache have changed upstream. Replay their producers and consumers together. The three `value_kind` sites need a single declaration generated from the registry metadata. |
+| M · Known type or lifetime rule | 42 | Includes secondary indexes, identity maps, synchronous callbacks and per-body preparation context. Check non-ownership, order and reset with the relevant producer and consumer. Native collection specialization coverage still needs verification. |
+| B · Agreed external boundary | 56 | Provider and bundle records already define their wire shapes. Preserve those layouts at the codec boundary. Other cases include host reports, legacy module input, pipes and generator interfaces. The adapter policy is settled; the individual native APIs and their compatibility fixtures still need work. |
+| Q · Qualify a native representation | 13 | Six optional collection or combined signatures must preserve absence versus empty; five helpers must preserve unconditional termination; two namespace parser methods accept omitted writable outputs. |
+| D · Review a design choice | 9 | Four live weak-key sites need expiry or explicit retirement; two lock-scoped callbacks return caller-specific results; three exception declarations share one catch and reporting contract. |
+
+For the first implementation batch, apply P in the authored mirror, sync related signatures and migration tags, and compare the grouped run with the disposable result. Then replay S from the current PHP declarations. In particular, adding data records to their existing mirror files preserves symbol parity. Do not revive the obsolete worker-root class or the single parameter-contract cache merely to make their fields prepare.
+
+Evidence for the policies comes from the [per-commit sync rule](upstream_sync.md), [ownership and collection decisions](../../../specs/planning/php_native_rewrite_audit.md), and current PHP declarations identified in each ledger row. No performance claim follows from the disposable compile.
