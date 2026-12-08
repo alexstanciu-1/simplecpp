@@ -5,65 +5,58 @@ namespace scpp\compiler;
 
 include as (): void;
 
-###:migration_issue:dependency:file:05_backend/cpp/concrete.php:type:require_once Translate this dependency into native module inputs.
-require_once __DIR__ . '/../../../tools/api_generator/php/input.php';
-###:migration_issue:dependency:file:05_backend/cpp/concrete.php:type:require_once Translate this dependency into native module inputs.
-require_once __DIR__ . '/../../../tools/api_generator/php/render.php';
-
-/** Transient adapter over a settled type; the recipe sees no AST or symbol table. */
-final readonly class cpp_concrete_type implements \Scpp\Api\ConcreteType, \Scpp\Api\ConcreteHashKey
+// The host loads the generator and ConcreteTypeArgument through the libphp bridge.
+final readonly class cpp_concrete_type
 {
-	/** PROPERTIES */
-	/** Native non-owning prepared type; lifetime is bounded by private lowering. */
-	###:migration_issue:ownership:class:cpp_concrete_type:property:type:type:type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private type_definition $type;
+	private weak<type_definition> $type;
 	private string $root;
 
-	/** CONSTRUCTOR */
-	###:migration_stub:class:cpp_concrete_type:method:__construct
-	public function __construct(type_definition $type, string $root)
+	public function __construct(type_definition $type, set:$root)
 	{
-		throw new \Exception("Unported class:cpp_concrete_type:method:__construct");
+		$this->type = weak($type);
 	}
 
-	/** METHODS */
-	###:migration_stub:class:cpp_concrete_type:method:identity
+	private function prepared_type(): type_definition
+	{
+		$type = lock($this->type);
+		if ($type === null) {throw Exception::make("Expired concrete recipe type");}
+		return $type;
+	}
+
 	public function identity(): string
 	{
-		return "";
+		return $this->prepared_type()->concrete_identity();
 	}
 
-	/** Application declarations are emitted inside the same root namespace as the concrete recipe. */
-	###:migration_stub:class:cpp_concrete_type:method:cppType
 	public function cppType(string $namespace): string
 	{
-		return "";
+		$name = $this->prepared_type()->cpp_type();
+		if (str_starts_with($name, "scpp::")) {return "::" . $name;}
+		if ($namespace === $this->root) {return $name;}
+		$parts = Cpp_Identifier::split($name);
+		$prefix = $this->root === "" ? "" : $this->root . "::";
+		if ($parts->scope !== "" && $namespace === $prefix . $parts->scope) {return $parts->local_name;}
+		return "::" . $prefix . $name;
 	}
 
-	/** @return string[] Runtime declaration dependencies; application dependencies use the existing declaration planner. */
-	###:migration_stub:class:cpp_concrete_type:method:headers
-	###:migration_map:class:cpp_concrete_type:method:headers:return:from:array:to:vector<string> Keep ordered generated fragments.
 	public function headers(): vector<string>
 	{
-		return [];
+		return $this->prepared_type()->cpp_headers();
 	}
 
-	###:migration_stub:class:cpp_concrete_type:method:hashExpression
 	public function hashExpression(string $key): ?string
 	{
-		return null;
+		return $this->prepared_type()->lower_cpp_hash_key($key);
 	}
 
-	###:migration_stub:class:cpp_concrete_type:method:equalityExpression
 	public function equalityExpression(string $left, string $right): ?string
 	{
-		return null;
+		return $this->prepared_type()->lower_cpp_key_equal($left, $right);
 	}
 
-	###:migration_stub:class:cpp_concrete_type:method:supports
 	public function supports(string $requirement): ?bool
 	{
-		return null;
+		return $this->prepared_type()->concrete_storage_support($requirement);
 	}
 }
 

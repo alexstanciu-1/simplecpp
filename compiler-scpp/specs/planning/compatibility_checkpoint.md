@@ -736,3 +736,25 @@ settings, retained token and selection identity, and rejection of omitted
 and null arguments. The PHP probe runs the actual file-body replacement path
 when adding and removing an implicit body. All 152 files parsed. Two grouped
 diagnostics remain, on the generator interface and the value-header union.
+
+### G13-B PHP generator interfaces at the embed boundary
+
+The native descriptor borrows its settled type through a weak handle and
+supplies namespace-relative spelling, ordered headers, nullable capability
+answers and optional key operations. The existing libphp bridge copies the
+prepared facts into a PHP object implementing both generator interfaces.
+The compiler mirror's emission orchestration is still a declaration stub.
+
+The native facts probe checks forwarding and expiry. The embed probe compares
+both recipes with the active PHP compiler adapter. The ordinary async header
+matched all 3,141 bytes and the application hash matched all 6,793 bytes.
+Unknown capability answers preserve the native static checks. A known negative
+answer rejects the recipe. A missing hash expression and a missing equality
+expression each reject the keyed recipe, while a supplied empty expression
+crosses the boundary as the empty string.
+
+All 152 mirror files parsed. Grouped preparation reached nine diagnostics in
+six files. Eight share one newly visible pattern: a nullable token_kind
+parameter defaults to token_kind::semicolon. A control on 65d489134 removing
+only the external implements clause produced the same eight diagnostics and
+the previously visible header union diagnostic.

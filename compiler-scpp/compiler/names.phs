@@ -64,10 +64,11 @@ final class Cpp_Identifier
 	}
 
 	/** @return cpp_name_parts Relative namespace and local identifier of a generated application type. */
-	###:migration_stub:class:Cpp_Identifier:method:split
 	public static function split(string $name): cpp_name_parts
 	{
-		throw new \Exception("Declaration stub");
+		$offset = strrpos($name, "::");
+		if ($offset < 0) {return new cpp_name_parts("", $name);}
+		return new cpp_name_parts(substr($name, 0, $offset), substr($name, $offset + 2));
 	}
 
 	/** Keep literal _ns_ in a namespace component distinct from a native scope separator. */

@@ -1350,6 +1350,8 @@ if(BUILD_TESTING)
   add_test(NAME compiler_incremental_frontend COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/incremental_frontend.php)
   add_test(NAME compiler_preparation_work COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/preparation_work.php)
   add_test(NAME compiler_resident_static_values COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resident_static_values.py)
+  add_test(NAME compiler_generator_bridge_facts COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler-scpp/specs/planning/probes/generator_bridge/native_facts.py)
   add_test(NAME compiler_availability_identity COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler-scpp/specs/planning/probes/declarations/availability_defaults.php)
   add_test(NAME compiler_incremental_preparation COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/incremental_preparation.php)

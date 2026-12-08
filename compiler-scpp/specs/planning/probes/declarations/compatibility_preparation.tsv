@@ -1,3 +1,10 @@
 common_fix	file	staged_line	diagnostic
-Generator bridge interfaces	compiler-scpp/05_backend/cpp/concrete.phs	14	Implemented type must be an interface
 Nominal type contracts	compiler-scpp/05_backend/cpp/headers.phs	113	Union requires two distinct required classes with a common class base
+Nullable enum case defaults	compiler-scpp/03_parse/flavors/cpp.phs	33	Unknown constant owner: token_kind
+Nullable enum case defaults	compiler-scpp/03_parse/flavors/js.phs	31	Unknown constant owner: token_kind
+Nullable enum case defaults	compiler-scpp/03_parse/flavors/php.phs	31	Unknown constant owner: token_kind
+Nullable enum case defaults	compiler-scpp/03_parse/flavors/python.phs	26	Unknown constant owner: token_kind
+Nullable enum case defaults	compiler-scpp/03_parse/parser.phs	38	Unknown constant owner: token_kind
+Nullable enum case defaults	compiler-scpp/03_parse/parser.phs	729	Unknown constant owner: token_kind
+Nullable enum case defaults	compiler-scpp/03_parse/parser.phs	756	Unknown constant owner: token_kind
+Nullable enum case defaults	compiler-scpp/03_parse/parser.phs	810	Unknown constant owner: token_kind

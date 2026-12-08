@@ -1,5 +1,3 @@
-/* Compare the real async recipe across embed and PHP CLI. Pass input.php,
-   render.php and the PHP side of the bridge as absolute paths, in that order. */
 #include "concrete_type.h"
 #include <sapi/embed/php_embed.h>
 #include <stdio.h>
@@ -18,28 +16,46 @@ static int render(void)
     };
 
     zval args[4], name, result;
-    if (scpp_generator_type_argument(&args[0], &facts) != SUCCESS) return 1;
-    /* The PHP descriptor must have copied the native caller's string. */
-    spelling[0] = 'X';
-    ZVAL_STRING(&args[1], "PacketTask");
-    ZVAL_TRUE(&args[2]);
-    ZVAL_STRING(&args[3], "App");
-    ZVAL_STRING(&name, "Scpp\\Api\\asyncTaskHeader");
-    ZVAL_UNDEF(&result);
+    size_t initialized = 0;
     int status = 1;
+    if (scpp_generator_type_argument(&args[initialized], &facts) != SUCCESS) goto done;
+    ++initialized;
+    spelling[0] = 'X';  /* The descriptor owns the bytes supplied by the caller. */
+
+    facts.identity = (scpp_generator_text)TEXT("app:Key");
+    facts.spelling = (scpp_generator_text)TEXT("Key");
+    facts.header_count = 0;
+    requirements[0].supported = true;
+    facts.hash_expression = (scpp_generator_text)TEXT("@key@.hash()");
+    facts.equality_expression = (scpp_generator_text)TEXT("@left@.same(@right@)");
+    if (scpp_generator_type_argument(&args[initialized], &facts) != SUCCESS) goto done;
+    ++initialized;
+
+    facts.hash_expression = (scpp_generator_text){NULL, 0};
+    facts.equality_expression = (scpp_generator_text)TEXT("");
+    if (scpp_generator_type_argument(&args[initialized], &facts) != SUCCESS) goto done;
+    ++initialized;
+    facts.hash_expression = (scpp_generator_text)TEXT("");
+    facts.equality_expression = (scpp_generator_text){NULL, 0};
+    if (scpp_generator_type_argument(&args[initialized], &facts) != SUCCESS) goto done;
+    ++initialized;
+
+    ZVAL_STRING(&name, "verify_recipes");
+    ZVAL_UNDEF(&result);
     if (call_user_function(NULL, NULL, &name, &result, 4, args) == SUCCESS &&
         !EG(exception) && Z_TYPE(result) == IS_STRING) {
         status = fwrite(Z_STRVAL(result), 1, Z_STRLEN(result), stdout) != Z_STRLEN(result);
     }
     zval_ptr_dtor(&result);
     zval_ptr_dtor(&name);
-    for (size_t i = 0; i < 4; ++i) zval_ptr_dtor(&args[i]);
+done:
+    for (size_t i = 0; i < initialized; ++i) zval_ptr_dtor(&args[i]);
     return status;
 }
 
 int main(int argc, char **argv)
 {
-    if (argc != 4 || php_embed_init(argc, argv) == FAILURE) return 2;
+    if (argc != 5 || php_embed_init(argc, argv) == FAILURE) return 2;
     volatile int status = 1;
     zend_first_try {
         int i = 1;
