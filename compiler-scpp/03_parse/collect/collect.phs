@@ -8,11 +8,11 @@ final class Body_Collection
 {
 	/** PROPERTIES */
 	/** @var ast_local_declaration[] Keyed by statement position; native non-owning references to body syntax. */
-	###:migration_issue:ownership:class:Body_Collection:property:locals:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	private array $locals /** array<uint32,ast_local_declaration> */ = [];
+	###:migration_map:class:Body_Collection:property:locals:from:array:to:hash<weak<ast_local_declaration>,uint32>
+	private hash<weak<ast_local_declaration>,uint32> $locals /** array<uint32,ast_local_declaration> */ = [];
 	/** @var ast_local_binding[] Prior local heads; native non-owning name index, not another duplicate owner. */
-	###:migration_issue:ownership:class:Body_Collection:property:local_names:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	private array $local_names /** array<string,ast_local_binding> */ = [];
+	###:migration_map:class:Body_Collection:property:local_names:from:array:to:hash<weak<ast_local_binding>,string>
+	private hash<weak<ast_local_binding>,string> $local_names /** array<string,ast_local_binding> */ = [];
 	/** Native owning; body-local collection worker. */
 	private readonly Scope_Collection $declarations;
 	/** Native non-owning parse-time lexical parent; null on function/entry body. */
@@ -25,8 +25,8 @@ final class Body_Collection
 	/** Native owning scope until attached to the completed block. */
 	private readonly scope $scope;
 	/** @var ast_name_expression[] Native non-owning expression references. */
-	###:migration_issue:ownership:class:Body_Collection:property:references:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	private array $references /** list<ast_name_expression> */ = [];
+	###:migration_map:class:Body_Collection:property:references:from:array:to:vector<weak<ast_name_expression>>
+	private vector<weak<ast_name_expression>> $references /** list<ast_name_expression> */ = [];
 
 	/** CONSTRUCTOR */
 	/**

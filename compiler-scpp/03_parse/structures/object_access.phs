@@ -3,8 +3,13 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+interface narrowed_record_view
+{
+	public function target_type(): shared_record_type_definition;
+}
+
 /** One checked class access, e.g. object_cast($n, Leaf::class) or $n instanceof Leaf. */
-final class ast_object_access_expression extends ast_expression implements indirect_name_target
+final class ast_object_access_expression extends ast_expression implements indirect_name_target, narrowed_record_view
 {
 	/** PROPERTIES */
 	public readonly ast_expression $operand;
@@ -41,7 +46,7 @@ final class ast_object_access_expression extends ast_expression implements indir
 	}
 
 	###:migration_stub:class:ast_object_access_expression:method:target_type
-	public function target_type(): shared_record_type_definition
+	public override function target_type(): shared_record_type_definition
 	{
 		throw new \Exception("Unported class:ast_object_access_expression:method:target_type");
 	}

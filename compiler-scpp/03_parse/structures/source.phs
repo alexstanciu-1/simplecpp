@@ -3,6 +3,67 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+final class reflection_attribute_use
+{
+	public readonly uint32 $offset;
+	public readonly hash<ast_expression,string> $arguments;
+
+	public function __construct(set:$offset, set:$arguments)
+	{
+	}
+}
+
+final class declaration_attribute_entry
+{
+	public vector<resolved_attribute_binding> $bindings = [];
+	public readonly weak<ast_node> $node;
+	public readonly hash<reflection_attribute_use,string> $uses;
+
+	public function __construct(ast_node $node, set:$uses)
+	{
+		$this->node = weak($node);
+	}
+}
+
+final readonly class reflection_argument_value
+{
+	public value_kind $kind;
+	public string $text;
+	public int $integer;
+	public bool $boolean;
+
+	private function __construct(set:$kind, set:$text = '', set:$integer = 0, set:$boolean = false)
+	{
+	}
+
+	public static function text(string $value): reflection_argument_value
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	public static function integer(int $value): reflection_argument_value
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	public static function boolean(bool $value): reflection_argument_value
+	{
+		throw new \Exception("Declaration stub");
+	}
+}
+
+final class resolved_attribute_binding
+{
+	public readonly weak<ast_record_declaration> $declaration;
+	public readonly hash<reflection_argument_value,string> $values;
+	public readonly string $group;
+
+	public function __construct(ast_record_declaration $declaration, set:$values, set:$group)
+	{
+		$this->declaration = weak($declaration);
+	}
+}
+
 /**
  * File root owns tokens and the ordered syntax inventory; its keyed indexes only reference declarations.
  *
@@ -18,9 +79,9 @@ final class ast_file_node extends ast_node
 	public hash<ast_file_call,string> $file_calls = [];
 
 	/** PROPERTIES */
-	/** @var array<int,array{node:ast_node,uses:array,bindings?:array}> Sparse declarations indexed by syntax identity. */
-	###:migration_issue:record_shape:class:ast_file_node:property:reflection_attributes:type:array Sparse identity hash. Type node, uses and optional bindings separately. Preserve absent versus empty bindings.
-	public array $reflection_attributes = [];
+	/** @var array<int,declaration_attribute_entry> Sparse declarations indexed by syntax identity. */
+	###:migration_map:class:ast_file_node:property:reflection_attributes:from:array:to:hash<declaration_attribute_entry,int>
+	public hash<declaration_attribute_entry,int> $reflection_attributes = [];
 
 	/** Native shared-owning; retained token generation. */
 	public readonly token_list $tokens;
@@ -38,13 +99,13 @@ final class ast_file_node extends ast_node
 	/**
 	 * Source declaration inventory, including methods owned by their struct; independent of live duplicate chains.
 	 *
-	 * @var (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[]
+	 * @var (ast_file_declaration)[]
 	 */
-	###:migration_issue:union:class:ast_file_node:property:declaration_nodes:type:array Ordered vector. Interface identity and narrowing passed. Restrict admission to the four declaration kinds.
-	public private(set) array $declaration_nodes /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */;
-	/** @var (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] Symbol key -> node; native non-owning first-reference index. */
-	###:migration_issue:ownership:class:ast_file_node:property:declarations:type:array String-keyed first-binding index over the four declaration kinds. File-local positions and weak scope heads survived simulated relinking. Consider detached indexes when verifying production relinking.
-	public private(set) array $declarations /** array<string,ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */;
+	###:migration_map:class:ast_file_node:property:declaration_nodes:from:array:to:vector<ast_file_declaration>
+	public private(set) vector<ast_file_declaration> $declaration_nodes /** list<ast_file_declaration> */;
+	/** Map each symbol key to its first position in declaration_nodes. */
+	###:migration_map:class:ast_file_node:property:declarations:from:array:to:hash<uint32,string>
+	public private(set) hash<uint32,string> $declarations /** array<string,uint32> */;
 
 	/** @var ast_import[] Native owning import occurrences; repeats remain inspectable syntax. */
 	###:migration_map:class:ast_file_node:property:imports:from:array:to:vector<ast_import> Own every import occurrence, including repeats.
@@ -66,8 +127,8 @@ final class ast_file_node extends ast_node
 	private bool $prepared = false;
 
 	/** Prepared fact: source-owned executable implementations. @var array<string,array<int,ast_function_declaration>> */
-	###:migration_issue:identity_key:class:ast_file_node:property:static_implementations:type:array Outer string-keyed hash owns per-symbol maps. Check uint64 called-type identity keys, retirement and iteration order.
-	private array $static_implementations /** array<string,array<uint64,ast_function_declaration>> */ = [];
+	###:migration_map:class:ast_file_node:property:static_implementations:from:array:to:hash<hash<ast_function_declaration,uint64>,string>
+	private hash<hash<ast_function_declaration,uint64>,string> $static_implementations /** array<string,array<uint64,ast_function_declaration>> */ = [];
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:ast_file_node:method:__construct
@@ -100,19 +161,15 @@ final class ast_file_node extends ast_node
 	 *
 	 * $declarations: first references.
 	 *
-	 * @param (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $declarations
-	 * @param (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $nodes
+	 * @param array<string,uint32> $declarations File-local positions in $nodes.
+	 * @param ast_file_declaration[] $nodes
 	 * @param diagnostic[] $diagnostics
 	 * @param ast_import[] $imports
 	 */
 	###:migration_stub:class:ast_file_node:method:complete
-	###:migration_issue:ownership:class:ast_file_node:method:complete:parameter:declarations:type:array String-keyed first-binding index over the four declaration kinds. File-local positions and weak scope heads survived simulated relinking. Consider detached indexes when verifying production relinking.
-	###:migration_issue:union:class:ast_file_node:method:complete:parameter:nodes:type:array Ordered vector. Interface identity and narrowing passed. Restrict admission to the four declaration kinds.
-	###:migration_issue:default:class:ast_file_node:method:complete:parameter:diagnostics:type:vector<diagnostic> The bootstrap rejects [] parameter defaults. Preserve omission semantics.
 	###:migration_map:class:ast_file_node:method:complete:parameter:imports:from:array:to:vector<ast_import> Own every import occurrence, including repeats.
-	###:migration_issue:default:class:ast_file_node:method:complete:parameter:imports:type:array The bootstrap rejects [] parameter defaults. Preserve omission semantics.
-	public function complete(array $declarations /** array<string,ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */,
-		array $nodes /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */, vector<diagnostic> $diagnostics /** list<diagnostic> */ = [],
+	public function complete(hash<uint32,string> $declarations /** array<string,uint32> */,
+		vector<ast_file_declaration> $nodes /** list<ast_file_declaration> */, vector<diagnostic> $diagnostics /** list<diagnostic> */ = [],
 		vector<ast_import> $imports /** list<ast_import> */ = []): void
 	{
 	}
@@ -149,13 +206,12 @@ final class ast_file_node extends ast_node
 
 	/** @return ast_function_declaration[] Published implementations of one static method. */
 	###:migration_stub:class:ast_file_node:method:static_implementations
-	###:migration_issue:identity_key:class:ast_file_node:method:static_implementations:return:type:array Return the keyed inner map, including empty on a miss. Check uint64 called-type identity keys, retirement and iteration order.
-	public function static_implementations(ast_function_declaration $method): array
+	public function static_implementations(ast_function_declaration $method): hash<ast_function_declaration,uint64>
 	{
 		return [];
 	}
 
-	public function visit_implementations(callback<void,ast_function_declaration> $visit): void
+	public function visit_implementations(function<void(ast_function_declaration)> $visit): void
 	{
 	}
 
@@ -167,10 +223,9 @@ final class ast_file_node extends ast_node
 		return [];
 	}
 
-	/** @return (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] */
+	/** @return (ast_file_declaration)[] */
 	###:migration_stub:class:ast_file_node:method:published_declarations
-	###:migration_issue:union:class:ast_file_node:method:published_declarations:return:type:array Ordered vector. Interface identity and narrowing passed. Restrict admission to the four declaration kinds.
-	public function published_declarations(): array /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */
+	public function published_declarations(): vector<ast_file_declaration> /** list<ast_file_declaration> */
 	{
 		return [];
 	}

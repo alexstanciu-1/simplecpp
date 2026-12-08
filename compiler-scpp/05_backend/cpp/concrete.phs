@@ -72,8 +72,8 @@ final class Cpp_Concrete_Collections
 {
 	/** PROPERTIES */
 	/** @var application_collection_type[] Native non-owning, only specializations used by this source emission. */
-	###:migration_issue:ownership:class:Cpp_Concrete_Collections:property:types:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	private array $types /** array<string,application_collection_type> */ = [];
+	###:migration_map:class:Cpp_Concrete_Collections:property:types:from:array:to:hash<weak<application_collection_type>,string>
+	private hash<weak<application_collection_type>,string> $types /** array<string,application_collection_type> */ = [];
 	/** @var string[] Private helper headers requested by this source. */
 	private hash<string,string> $operation_headers = [];
 	private readonly string $root;

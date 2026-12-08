@@ -76,7 +76,7 @@ abstract class ast_string_token_slice extends ast_string_expression
 }
 
 /** Literal bytes between insertion markers. */
-final class ast_interpolation_text extends ast_string_token_slice {
+final class ast_interpolation_text extends ast_string_token_slice implements ast_interpolation_part {
 }
 
 /** Quoted key decoded by ordinary single-quoted literal rules. */
@@ -112,7 +112,7 @@ trait ast_interpolation_conversion
 }
 
 /** Local or parameter insertion; its name span points inside the quoted token. */
-final class ast_interpolation_name extends ast_name_expression
+final class ast_interpolation_name extends ast_name_expression implements ast_interpolation_part
 {
 	use ast_string_part_range;
 	use ast_interpolation_conversion;
@@ -131,7 +131,7 @@ final class ast_interpolation_name extends ast_name_expression
 }
 
 /** A braced PHP insertion whose value comes from an ordinary indexed read. */
-final class ast_interpolation_index extends ast_index_expression
+final class ast_interpolation_index extends ast_index_expression implements ast_interpolation_part
 {
 	use ast_interpolation_conversion;
 
@@ -155,7 +155,7 @@ final class ast_interpolation_index extends ast_index_expression
 }
 
 /** PHP "{$row->name}" formats one declared field using ordinary member access. */
-final class ast_interpolation_field extends ast_field_expression
+final class ast_interpolation_field extends ast_field_expression implements ast_interpolation_part
 {
 	use ast_interpolation_conversion;
 
@@ -181,14 +181,14 @@ final class ast_interpolation_field extends ast_field_expression
 /** Ordered text and local references that produce one owned string, e.g. "Hello $name". */
 final class ast_interpolated_string extends ast_expression
 {
-	/** @var (ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field)[] */
-	###:migration_issue:union:class:ast_interpolated_string:property:parts:type:array Ordered substitutions mix token slices and expression nodes. Verify narrowing without losing the original span.
-	public readonly array $parts /** list<ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field> */;
+	/** @var (ast_interpolation_part)[] */
+	###:migration_map:class:ast_interpolated_string:property:parts:from:array:to:vector<ast_interpolation_part>
+	public readonly vector<ast_interpolation_part> $parts /** list<ast_interpolation_part> */;
 
-	/** @param (ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field)[] $parts */
+	/** @param (ast_interpolation_part)[] $parts */
 	###:migration_stub:class:ast_interpolated_string:method:__construct
 	###:migration_issue:union:class:ast_interpolated_string:method:__construct:parameter:parts:type:array Ordered substitutions mix token slices and expression nodes. Verify narrowing without losing the original span.
-	public function __construct(int $token /** uint32 */, array $parts /** list<ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field> */)
+	public function __construct(int $token /** uint32 */, vector<ast_interpolation_part> $parts /** list<ast_interpolation_part> */)
 	{
 		throw new \Exception("Unported class:ast_interpolated_string:method:__construct");
 	}

@@ -141,3 +141,15 @@ A fresh grouped preparation reproduced all 167 path, line and message triples in
 For the first implementation batch, apply P in the authored mirror, sync related signatures and migration tags, and compare the grouped run with the disposable result. Then replay S from the current PHP declarations. In particular, adding data records to their existing mirror files preserves symbol parity. Do not revive the obsolete worker-root class or the single parameter-contract cache merely to make their fields prepare.
 
 Evidence for the policies comes from the [per-commit sync rule](upstream_sync.md), [ownership and collection decisions](../../../specs/planning/php_native_rewrite_audit.md), and current PHP declarations identified in each ledger row. No performance claim follows from the disposable compile.
+
+## Verification of the 89 agreed declarations
+
+Fresh grouped preparation parsed 148 handwritten files and the generated `value_kind` file. Comparing diagnostics by file, enclosing declaration, member and diagnostic message, including multiplicity, clears **all 89 selected sites**. All 78 other baseline diagnostics remain visible. Preparation reaches **90 additional sites**, giving **168 current diagnostics in 48 files**. The [frozen 167-site ledger](probes/declarations/diagnostic_dispositions_11d2ab8a8.tsv) identifies the original sites by ID. The [new inventory](probes/declarations/compatibility_preparation.tsv) records every current diagnostic at its new staged line.
+
+| Original disposition | Cleared | Change |
+| --- | ---: | --- |
+| P | 21 | Scalar lists, maps and record declarations use the audited types. |
+| S | 26 | Replayed named result records, selector and reflection records, nominal enum cases, ordered syntax roles, split overload maps and the current worker and nominal-cache declarations. |
+| M | 42 | Applied the agreed ownership and identity rules to inventories, reverse indexes, callbacks and per-body context. File-local first bindings use ordered vector positions. Pending delivery retains its recipients. |
+
+Weak vector elements and uint64 hash keys use the bootstrap's collection recipes. The [nominal cache probe](probes/declarations/nominal_pair_slots.py) compiles both weak slot layouts, keeps two same-name generations live, expires the result and component independently, then checks a rejected layout edit and recovery. Implementing lookup, sweeping and retirement in the compiler mirror remains part of its executable-body port. The grouped probe verifies declaration preparation with staged stub bodies.

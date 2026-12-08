@@ -8,8 +8,8 @@ final class Bound_Slots
 {
 	/** PROPERTIES */
 	/** @var ast_local_declaration[] Fresh owners and admitted extractions, indexed by local storage identity. */
-	###:migration_issue:identity_key:class:Bound_Slots:property:owners:type:array Storage IDs or read-token starts are sparse. Preserve holes and observation reset.
-	private array $owners /** array<uint32,ast_local_declaration> */ = [];
+	###:migration_map:class:Bound_Slots:property:owners:from:array:to:hash<weak<ast_local_declaration>,uint32>
+	private hash<weak<ast_local_declaration>,uint32> $owners /** array<uint32,ast_local_declaration> */ = [];
 	/** @var bool[] Source occurrences already proven through their resolved local identity. */
 	###:migration_map:class:Bound_Slots:property:observations:from:array:to:hash<bool,uint32> Preserve the PHP key and element contract.
 	private hash<bool,uint32> $observations /** array<uint32,bool> */ = [];

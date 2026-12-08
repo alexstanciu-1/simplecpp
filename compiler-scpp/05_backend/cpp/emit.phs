@@ -92,8 +92,8 @@ final class Cpp_Emitter
 	private bool $standalone_layouts = false;
 
 	/** @var cpp_generator_layout[] Source-owned layouts available after the lowering join. */
-	###:migration_issue:record_shape:class:Cpp_Emitter:property:generator_layouts:type:array Preserve ordered pairs of layout metadata and emitted text.
-	private array $generator_layouts /** array<string,cpp_generator_layout> */;
+	###:migration_map:class:Cpp_Emitter:property:generator_layouts:from:array:to:hash<cpp_generator_layout,string>
+	private hash<cpp_generator_layout,string> $generator_layouts /** array<string,cpp_generator_layout> */;
 	/** @var string[] Local storage names during one producer resume-body emission. */
 	###:migration_map:class:Cpp_Emitter:property:generator_locals:from:array:to:hash<string,uint32> Preserve the PHP key and element contract.
 	private hash<string,uint32> $generator_locals /** array<uint32,string> */ = [];
@@ -102,8 +102,8 @@ final class Cpp_Emitter
 	###:migration_map:class:Cpp_Emitter:property:binding_names:from:array:to:hash<string,int> Preserve the PHP key and element contract.
 	private hash<string,int> $binding_names /** array<int,string> */ = [];
 	/** @var array<int,array<string,bool>> */
-	###:migration_issue:identity_key:class:Cpp_Emitter:property:used_binding_names:type:array Keep sparse local or scope identities and collision tracking.
-	private array $used_binding_names = [];
+	###:migration_map:class:Cpp_Emitter:property:used_binding_names:from:array:to:hash<hash<bool,string>,int>
+	private hash<hash<bool,string>,int> $used_binding_names = [];
 
 	private readonly hash<hash<Destination_Plan,string>,string> $destination_plans /** array<string,Destination_Plan> */;
 	private readonly bool $reflection;
@@ -117,7 +117,7 @@ final class Cpp_Emitter
 	###:migration_issue:record_shape:class:Cpp_Emitter:method:__construct:parameter:generator_layouts:type:array Preserve ordered pairs of layout metadata and emitted text.
 	###:migration_issue:default:class:Cpp_Emitter:method:__construct:parameter:destination_plans:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Cpp_Emitter:method:__construct:parameter:destination_plans:from:array:to:hash<hash<Destination_Plan,string>,string> Index plans by source and destination.
-	public function __construct(?Cpp_Headers $headers = null, string $root = 'App', array $generator_layouts /** array<string,cpp_generator_layout> */ = [],
+	public function __construct(?Cpp_Headers $headers = null, string $root = 'App', hash<cpp_generator_layout,string> $generator_layouts /** array<string,cpp_generator_layout> */ = [],
 		set:$destination_plans = [], set:$reflection = false)
 	{
 		throw new \Exception("Unported class:Cpp_Emitter:method:__construct");

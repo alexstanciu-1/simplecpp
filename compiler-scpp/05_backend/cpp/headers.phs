@@ -3,6 +3,16 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+final class cpp_grouped_task
+{
+	public readonly string $declaration;
+	public readonly string $definition;
+
+	public function __construct(set:$declaration, set:$definition)
+	{
+	}
+}
+
 /**
  * Plans per-unit headers from completed watch relations, without inspecting executable syntax.
  * Example: a function watched only in its own unit stays declared in that unit's .cpp.
@@ -23,15 +33,15 @@ final class Cpp_Headers
 	private ?array $helper_uses /** array<string,uint16>|null */ = null;
 
 	/** @var array<string,array{declaration:string,definition:string}> Task fragments by private header path for this emission. */
-	###:migration_issue:record_shape:class:Cpp_Headers:property:grouped_tasks:type:array Path selects declaration and definition text together.
-	private array $grouped_tasks = [];
+	###:migration_map:class:Cpp_Headers:property:grouped_tasks:from:array:to:hash<cpp_grouped_task,string>
+	private hash<cpp_grouped_task,string> $grouped_tasks = [];
 
 	/** CONSTRUCTOR */
 	/** Plan completed declarations; null creates an empty standalone planner. @param cpp_generator_layout[] $layouts */
 	###:migration_stub:class:Cpp_Headers:method:__construct
 	###:migration_issue:default:class:Cpp_Headers:method:__construct:parameter:layouts:type:array Preserve the collection default when omitted.
 	###:migration_issue:record_shape:class:Cpp_Headers:method:__construct:parameter:layouts:type:array Preserve ordered pairs of layout metadata and emitted text.
-	public function __construct(?prepared_program $program = null, array $layouts /** array<string,cpp_generator_layout> */ = [])
+	public function __construct(?prepared_program $program = null, hash<cpp_generator_layout,string> $layouts = [])
 	{
 		throw new \Exception("Unported class:Cpp_Headers:method:__construct");
 	}

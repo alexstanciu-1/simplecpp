@@ -139,7 +139,7 @@ final class ast_record_declaration extends ast_node implements ast_method_owner
 	###:migration_issue:default:class:ast_record_declaration:method:__construct:parameter:hooks:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:hooks:from:array:to:hash<vector<ast_function_declaration>,string> Keep hook order within each name.
 	public function __construct(string $name, ?string $namespace, hash<ast_instance_field,string> $fields,
-		int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_function_declaration|ast_constant_declaration|ast_global_declaration> */ = [],
+		int $start /** uint32 */, int $end /** uint32 */, vector<ast_record_member> $members /** list<ast_record_member> */ = [],
 		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, vector<ast_type_reference> $interface_references = [], bool $final = false, hash<vector<ast_function_declaration>,string> $hooks = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false)
 	{
 		throw new \Exception("Unported class:ast_record_declaration:method:__construct");

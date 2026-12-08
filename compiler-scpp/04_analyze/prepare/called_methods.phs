@@ -42,11 +42,11 @@ final class Called_Methods
 	/** @var called_method_instance[] Stable pair inventory for this session lineage. */
 	private hash<called_method_instance,string> $pairs = [];
 	/** @var array<int,array<string,called_method_instance>> Outgoing calls only for bodies with static calls. */
-	###:migration_issue:identity_key:class:Called_Methods:property:edges:type:array Sparse caller identities link roots and outgoing pairs. Retire them with the caller.
-	private array $edges = [];
+	###:migration_map:class:Called_Methods:property:edges:from:array:to:hash<hash<weak<called_method_instance>,string>,int>
+	private hash<hash<weak<called_method_instance>,string>,int> $edges = [];
 	/** @var array<int,string> Source keys of nonstatic callers with at least one demand. */
-	###:migration_issue:identity_key:class:Called_Methods:property:roots:type:array Sparse caller identities link roots and outgoing pairs. Retire them with the caller.
-	private array $roots = [];
+	###:migration_map:class:Called_Methods:property:roots:from:array:to:hash<string,int>
+	private hash<string,int> $roots = [];
 	private bool $dirty = false;
 
 	/** Intern the selection and record its caller before any body is materialized. */

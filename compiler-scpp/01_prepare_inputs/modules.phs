@@ -114,8 +114,8 @@ final class module
 	/** default: compiler source; c++: native translation units. */
 	public readonly string $type;
 	/** @var module[] Native non-owning references. */
-	###:migration_issue:ownership:class:module:property:dependencies:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	public array $dependencies /** array<string,module> */ = [];
+	###:migration_map:class:module:property:dependencies:from:array:to:hash<weak<module>,string>
+	public hash<weak<module>,string> $dependencies /** array<string,module> */ = [];
 	/** @var source_unit[] Native owning index. */
 	public hash<source_unit,string> $sources /** array<string,source_unit> */ = [];
 	/** Native non-owning reference; null for library modules. */

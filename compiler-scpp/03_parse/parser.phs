@@ -39,8 +39,8 @@ final class Parser
 	private bool $started = false;
 	private bool $integer_initializer = false;
 	/** @var array<string,array<string,ast_trait_declaration>> Consumer-specific binding plan supplied after the source join. */
-	###:migration_issue:ownership:class:Parser:property:trait_bindings:type:array Two string keys select a trait from another file. Preserve relinking and lifetime.
-	private array $trait_bindings /** array<string,array<string,ast_trait_declaration>> */ = [];
+	###:migration_map:class:Parser:property:trait_bindings:from:array:to:hash<hash<weak<ast_trait_declaration>,string>,string>
+	private hash<hash<weak<ast_trait_declaration>,string>,string> $trait_bindings /** array<string,array<string,ast_trait_declaration>> */ = [];
 	private ?string $declaring_type = null;
 	/** Native owning until returned to the frontend. */
 	private ast_file_node $root;
@@ -60,19 +60,17 @@ final class Parser
 
 	/** METHODS */
 	/** Read dotted attribute names and named literal arguments, preserving source anchors.
-	 * @return array<string,array{int,array<string,ast_expression>}>
+	 * @return array<string,reflection_attribute_use>
 	 */
 	###:migration_stub:class:Parser:method:reflection_attributes
-	###:migration_issue:record_shape:class:Parser:method:reflection_attributes:return:type:array Attribute name indexes a byte offset and named expression arguments.
-	public function reflection_attributes(): array
+	public function reflection_attributes(): hash<reflection_attribute_use,string>
 	{
 		return [];
 	}
 
-	/** @param array<string,array{int,array<string,ast_expression>}> $uses */
+	/** @param array<string,reflection_attribute_use> $uses */
 	###:migration_stub:class:Parser:method:attach_attributes
-	###:migration_issue:record_shape:class:Parser:method:attach_attributes:parameter:uses:type:array Attribute name indexes a byte offset and named expression arguments.
-	public function attach_attributes(ast_node $node, array $uses): void
+	public function attach_attributes(ast_node $node, hash<reflection_attribute_use,string> $uses): void
 	{
 	}
 
@@ -823,7 +821,7 @@ final class Parser
 	/** Reuse the consumer tokens and original trait token generations. @param array<string,array<string,ast_trait_declaration>> $bindings */
 	###:migration_stub:class:Parser:method:composed
 	###:migration_issue:ownership:class:Parser:method:composed:parameter:bindings:type:array Two string keys select a trait from another file. Preserve relinking and lifetime.
-	public static function composed(ast_file_node $authored, array $bindings /** array<string,array<string,ast_trait_declaration>> */): ast_file_node
+	public static function composed(ast_file_node $authored, hash<hash<weak<ast_trait_declaration>,string>,string> $bindings): ast_file_node
 	{
 		throw new \Exception("Unported class:Parser:method:composed");
 	}

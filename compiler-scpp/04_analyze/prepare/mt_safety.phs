@@ -38,7 +38,7 @@ final class Mt_Safety
 {
 	/** Drain launch roots only after all bodies have settled. */
 	###:migration_stub:class:Mt_Safety:method:check
-	public static function check(mt_worker_roots $roots): void
+	public static function check(hash<vector<weak<ast_call_expression>>,int> $batches): void
 	{
 	}
 

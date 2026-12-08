@@ -3,6 +3,16 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+final class cpp_resume_loop
+{
+	public readonly uint32 $scope_depth;
+	public readonly ?string $update_label;
+
+	public function __construct(set:$scope_depth, set:$update_label)
+	{
+	}
+}
+
 /** Complete candidate bundle; logical source membership is independent of physical output spelling. */
 final readonly class cpp_program_output
 {
@@ -88,8 +98,8 @@ final readonly class cpp_generator_layout
 	/** @var bool[] Required public headers. */
 	public hash<bool,string> $headers /** array<string,bool> */;
 	/** @var type_definition[] Non-owning application type dependencies. */
-	###:migration_issue:ownership:class:cpp_generator_layout:property:types:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	public array $types /** list<type_definition> */;
+	###:migration_map:class:cpp_generator_layout:property:types:from:array:to:vector<weak<type_definition>>
+	public vector<weak<type_definition>> $types /** list<type_definition> */;
 
 	/** @param bool[] $headers @param type_definition[] $types */
 	###:migration_stub:class:cpp_generator_layout:method:__construct
@@ -107,9 +117,9 @@ final class cpp_resume_context
 	public int $state /** uint32 */ = 0;
 	public int $loop_id /** uint32 */ = 0;
 	/** @var (ast_statement_block|ast_foreach_statement)[] Lexical scopes and suspended traversal resources. */
-	###:migration_issue:union:class:cpp_resume_context:property:scopes:type:array Ordered lexical blocks and foreach scopes share suspension cleanup.
-	public array $scopes /** list<ast_statement_block|ast_foreach_statement> */ = [];
+	###:migration_map:class:cpp_resume_context:property:scopes:from:array:to:vector<weak<ast_resume_scope>>
+	public vector<weak<ast_resume_scope>> $scopes /** list<ast_statement_block|ast_foreach_statement> */ = [];
 	/** @var array[] Nearest loop supplies the scopes to leave and an optional for-update label. */
-	###:migration_issue:record_shape:class:cpp_resume_context:property:loops:type:array Keep loop depth and optional update text together.
-	public array $loops /** list<array{depth:int,update:?string}> */ = [];
+	###:migration_map:class:cpp_resume_context:property:loops:from:array:to:vector<cpp_resume_loop>
+	public vector<cpp_resume_loop> $loops /** list<array{depth:int,update:?string}> */ = [];
 }

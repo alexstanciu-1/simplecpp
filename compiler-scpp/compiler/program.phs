@@ -34,7 +34,7 @@ final class Program_Frontend
 	###:migration_stub:class:Program_Frontend:method:run
 	###:migration_issue:invalid_type:class:Program_Frontend:method:run:parameter:load:type:\Closure Review the native contract and ownership before translation.
 	###:migration_map:class:Program_Frontend:method:run:parameter:snapshots:from:array:to:hash<source_file,string> Preserve string keys and insertion order.
-	private function run(compilation_session $session, entry_target $target, \Closure $load,
+	private static function run(compilation_session $session, entry_target $target, callback<source_file,source_unit,hash<source_file,string>> $load,
 		hash<source_file,string> $snapshots): prepared_program
 	{
 		throw new \Exception("Unported class:Program_Frontend:method:run");

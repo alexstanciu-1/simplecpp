@@ -151,8 +151,8 @@ final class preparation_work
 	 * Native non-owning pending bodies grouped by session source key.
 	 * @var \SplObjectStorage<ast_function_body,null>[]
 	 */
-	###:migration_issue:identity_key:class:preparation_work:property:bodies:type:array Group identity sets of pending bodies by source. Preserve snapshot isolation while scheduling.
-	private array $bodies /** array<string,SplObjectStorage<ast_function_body,null>> */ = [];
+	###:migration_map:class:preparation_work:property:bodies:from:array:to:hash<hash<weak<ast_function_body>,uint64>,string>
+	private hash<hash<weak<ast_function_body>,uint64>,string> $bodies /** array<string,SplObjectStorage<ast_function_body,null>> */ = [];
 	/** Number of attached live bodies; supports reuse reporting without scanning unchanged ASTs. */
 	private int $total /** uint32 */ = 0;
 	/** @var bool[] Source keys awaiting successful downstream publication; survives body completion and retries. */
@@ -203,11 +203,11 @@ final class preparation_work
 
 	/**
 	 * Clone each bucket so completion cannot alter snapshot iteration.
-	 * @return \SplObjectStorage<ast_function_body,null>[]
+	 * @return array<string,list<ast_function_body>>
 	 */
 	###:migration_stub:class:preparation_work:method:pending
 	###:migration_issue:identity_key:class:preparation_work:method:pending:return:type:array Group identity sets of pending bodies by source. Preserve snapshot isolation while scheduling.
-	public function pending(): array /** array<string,SplObjectStorage<ast_function_body,null>> */
+	public function pending(): hash<vector<ast_function_body>,string>
 	{
 		return [];
 	}

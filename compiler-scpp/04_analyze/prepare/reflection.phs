@@ -11,7 +11,7 @@ final class Reflection_Preparation
 	 */
 	###:migration_stub:class:Reflection_Preparation:method:bind
 	###:migration_issue:ownership:class:Reflection_Preparation:method:bind:parameter:files:type:array Verify source keys and retain the generation throughout binding.
-	public static function bind(array $files): void
+	public static function bind(hash<ast_file_node,string> $files): void
 	{
 	}
 

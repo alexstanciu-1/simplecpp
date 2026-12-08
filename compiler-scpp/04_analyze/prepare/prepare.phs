@@ -51,11 +51,11 @@ final class Preparation
 	 * Transient non-owning body-local index; no alias graph or callee effects are retained.
 	 * @var (ast_assignment_statement|ast_local_declaration|null)[]
 	 */
-	###:migration_issue:union:class:Preparation:property:latest_writes:type:array Storage ID maps to assignment, declaration or null. Preserve missing entries.
-	private array $latest_writes /** array<uint32,ast_assignment_statement|ast_local_declaration|null> */ = [];
+	###:migration_map:class:Preparation:property:latest_writes:from:array:to:hash<weak<local_scalar_fact>,uint32>
+	private hash<weak<local_scalar_fact>,uint32> $latest_writes /** array<uint32,ast_assignment_statement|ast_local_declaration|null> */ = [];
 	/** Dominating test or remaining union arm by local storage ID. @var (ast_object_access_expression|shared_record_type_definition)[] */
-	###:migration_issue:union:class:Preparation:property:guards:type:array Storage ID selects a guard expression or a narrowed shared record type.
-	private array $guards /** array<uint32,ast_object_access_expression|shared_record_type_definition> */ = [];
+	###:migration_map:class:Preparation:property:guards:from:array:to:hash<weak<narrowed_record_view>,uint32>
+	private hash<weak<narrowed_record_view>,uint32> $guards /** array<uint32,ast_object_access_expression|shared_record_type_definition> */ = [];
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	###:migration_map:class:Preparation:property:guard_reads:from:array:to:hash<uint32,uint32> Preserve the PHP key and element contract.
 	private hash<uint32,uint32> $guard_reads /** array<uint32,uint32> */ = [];
@@ -76,8 +76,8 @@ final class Preparation
 	/** Nearest active switch; the later opening token selects the innermost break target. */
 	private ?ast_switch_statement $switch = null;
 	/** Readonly constructor states joined at each destination switch. @var array<int,int>[] */
-	###:migration_issue:record_shape:class:Preparation:property:switch_break_states:type:array Sparse switch token starts index field initialization states joined across breaks.
-	private array $switch_break_states = [];
+	###:migration_map:class:Preparation:property:switch_break_states:from:array:to:hash<hash<int,string>,int>
+	private hash<hash<int,string>,int> $switch_break_states = [];
 	/** Inherited by nested statements inside a finalizer. */
 	private bool $in_finalizer = false;
 	/** Permission is lexical and restored before each sibling finally region. */
@@ -88,11 +88,11 @@ final class Preparation
 	/** Transient initialization proof, owned only while preparing a constructor. */
 	private ?Constructor_Initialization $constructor_initialization = null;
 	/** Native non-owning context for this body's variable lookup and dependency registration. */
-	###:migration_issue:ownership:class:Preparation:property:symbols:type:scope Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private scope $symbols;
+	###:migration_map:class:Preparation:property:symbols:from:scope:to:weak<scope>
+	private weak<scope> $symbols;
 	/** Native non-owning owner of the facts being prepared. */
-	###:migration_issue:ownership:class:Preparation:property:owner:type:ast_function_body Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private ast_function_body $owner;
+	###:migration_map:class:Preparation:property:owner:from:ast_function_body:to:weak<ast_function_body>
+	private weak<ast_function_body> $owner;
 	/** Native non-owning; null when the caller does not collect usage relations. */
 	###:migration_issue:ownership:class:Preparation:property:dependencies:type:?Dependency_Watches Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	private ?Dependency_Watches $dependencies = null;

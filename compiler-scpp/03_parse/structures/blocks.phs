@@ -4,18 +4,18 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Common owning statement sequence and lexical scope; function bodies add completion and dependency state. */
-abstract class ast_statement_block extends ast_node
+abstract class ast_statement_block extends ast_node implements ast_resume_scope
 {
 	/** Native owning; body declaration scope. */
 	public readonly scope $scope;
 	/** @var ast_statement[] Native owning syntax children. */
 	public readonly vector<ast_statement> $statements /** list<ast_statement> */;
 	/** @var ast_local_declaration[] Keyed by body statement position; native non-owning statement index. */
-	###:migration_issue:ownership:class:ast_statement_block:property:locals:type:array Sparse statement positions. Keep references to the original local declarations without owning them.
-	public readonly array $locals /** array<uint32,ast_local_declaration> */;
+	###:migration_map:class:ast_statement_block:property:locals:from:array:to:hash<weak<ast_local_declaration>,uint32>
+	public readonly hash<weak<ast_local_declaration>,uint32> $locals /** array<uint32,ast_local_declaration> */;
 	/** @var ast_name_expression[] Native non-owning occurrence index. */
-	###:migration_issue:ownership:class:ast_statement_block:property:references:type:array Ordered occurrences reference nested syntax nodes. Verify detached or weak storage.
-	public readonly array $references /** list<ast_name_expression> */;
+	###:migration_map:class:ast_statement_block:property:references:from:array:to:vector<weak<ast_name_expression>>
+	public readonly vector<weak<ast_name_expression>> $references /** list<ast_name_expression> */;
 
 	/**
 	 * Initialize syntax identity and attach supplied children to their owning node.
@@ -33,7 +33,7 @@ abstract class ast_statement_block extends ast_node
 	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:references:type:array Ordered occurrences reference nested syntax nodes. Verify detached or weak storage.
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
 		vector<ast_statement> $statements,
-		array $locals /** array<uint32,ast_local_declaration> */, array $references /** list<ast_name_expression> */,
+		hash<weak<ast_local_declaration>,uint32> $locals /** array<uint32,ast_local_declaration> */, vector<weak<ast_name_expression>> $references /** list<ast_name_expression> */,
 		scope $scope)
 	{
 		throw new \Exception("Unported class:ast_statement_block:method:__construct");
@@ -124,7 +124,7 @@ final class ast_switch_statement extends ast_branch_statement implements ast_tra
 }
 
 /** Lexical storage populated by a foreach or catch header. */
-class ast_produced_binding extends ast_expression implements ast_local_binding
+class ast_produced_binding extends ast_expression implements ast_local_binding, ast_take_output
 {
 	public override function direct_signature(): ?callable_signature
 	{
@@ -279,16 +279,16 @@ final class ast_try_statement extends ast_statement
 final class ast_take_expression extends ast_expression
 {
 	/** Prepared destinations in source order. @var ast_local_binding[] */
-	###:migration_issue:ownership:class:ast_take_expression:property:slots:type:array Preparation appends binding references in output order and clears them on reset. Check lifetime across edits.
-	public array $slots = [];
+	###:migration_map:class:ast_take_expression:property:slots:from:array:to:vector<weak<ast_local_binding>>
+	public vector<weak<ast_local_binding>> $slots = [];
 
 	public readonly ast_expression $input;
-	public readonly array $outputs;
+	public readonly vector<ast_take_output> $outputs;
 
 	/** @param (ast_name_expression|ast_produced_binding)[] $outputs */
 	###:migration_stub:class:ast_take_expression:method:__construct
 	###:migration_issue:union:class:ast_take_expression:method:__construct:parameter:outputs:type:array Keep output order and distinguish existing names from produced bindings.
-	###:migration_issue:union:class:ast_take_expression:property:outputs:type:array Keep output order and distinguish existing names from produced bindings.
+	###:migration_map:class:ast_take_expression:property:outputs:from:array:to:vector<ast_take_output>
 	public function __construct(int $start, set:$input, set:$outputs)
 	{
 		throw new \Exception("Unported class:ast_take_expression:method:__construct");

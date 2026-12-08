@@ -22,6 +22,20 @@ enum record_layout_state: int
 	case ready = 2;
 }
 
+/** Both links are observers. A retired component can expire before its canonical result. */
+struct intersection_cache_slot
+{
+	public weak<record_type_definition> $component;
+	public weak<intersection_type_definition> $result;
+}
+
+/** Both links are observers. A retired component can expire before its canonical result. */
+struct class_union_cache_slot
+{
+	public weak<record_type_definition> $component;
+	public weak<class_union_type_definition> $result;
+}
+
 /** Nominal record payload/layout identity, distinct from its source value storage contract. */
 final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type
 {
@@ -47,12 +61,12 @@ final class record_type_definition extends inheritable_type_definition implement
 	private ?symbol_entry $symbol = null;
 	private string $source_key = '';
 
-	/**
-	 * Live parameter contracts keyed by the other nominal record: an interface for intersections, a class for unions.
-	 * @var \WeakMap<record_type_definition,\WeakReference<intersection_type_definition|class_union_type_definition>>|null
+	/** Group candidates by immutable component name. Compare the locked component by identity.
+	 * Equal names from different live generations may coexist. Recheck the union base on a hit.
+	 * Discard slots with either observer expired; sweep untouched names at generation cleanup.
 	 */
-	###:migration_issue:invalid_type:class:record_type_definition:property:parameter_contracts:type:?\WeakMap Review the native contract and ownership before translation.
-	private ?\WeakMap $parameter_contracts = null;
+	private hash<vector<intersection_cache_slot>,string> $intersections = [];
+	private hash<vector<class_union_cache_slot>,string> $class_unions = [];
 
 	/** PREP FACTS */
 	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
@@ -69,11 +83,11 @@ final class record_type_definition extends inheritable_type_definition implement
 	###:migration_issue:ownership:class:record_type_definition:property:iterator:type:?ast_function_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	private ?ast_function_declaration $iterator = null;
 	/** Prepared fact: non-owning direct interface edges, owned by this declaration generation. @var record_type_definition[] */
-	###:migration_issue:ownership:class:record_type_definition:property:interfaces:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	private array $interfaces /** list<record_type_definition> */ = [];
+	###:migration_map:class:record_type_definition:property:interfaces:from:array:to:vector<weak<record_type_definition>>
+	private vector<weak<record_type_definition>> $interfaces /** list<record_type_definition> */ = [];
 	/** Prepared fact: native non-owning forwarding targets; original methods remain at their declaring owner. @var ast_function_declaration[] */
-	###:migration_issue:ownership:class:record_type_definition:property:interface_forwards:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	public array $interface_forwards /** array<string,ast_function_declaration> */ = [];
+	###:migration_map:class:record_type_definition:property:interface_forwards:from:array:to:hash<weak<ast_function_declaration>,string>
+	public hash<weak<ast_function_declaration>,string> $interface_forwards /** array<string,ast_function_declaration> */ = [];
 	/**
 	 * Prepared fact: distinct interface contracts paired with their selected implementation; native non-owning.
 	 * @var list<array{ast_function_declaration,ast_function_declaration}>
@@ -460,6 +474,8 @@ abstract class record_handle_definition extends type_definition
 /** Observer of an exact struct allocation, e.g. weak<Point>. Only lock() exposes its payload. */
 final class weak_record_type_definition extends record_handle_definition
 {
+	use collection_specializations;
+
 	private ?runtime_function $emptiness = null;
 
 	###:migration_stub:class:weak_record_type_definition:method:__construct
@@ -483,7 +499,7 @@ final class weak_record_type_definition extends record_handle_definition
 }
 
 /** Exact record owner contract: explicit shared<Struct>, required Class or optional ?Class. */
-final class shared_record_type_definition extends record_handle_definition
+final class shared_record_type_definition extends record_handle_definition implements narrowed_record_view
 {
 	use collection_specializations;
 	use hash_key_specializations;
@@ -500,6 +516,12 @@ final class shared_record_type_definition extends record_handle_definition
 	}
 
 	/** METHODS */
+	###:migration_stub:class:shared_record_type_definition:method:target_type
+	public override function target_type(): shared_record_type_definition
+	{
+		throw new \Exception("Declaration stub");
+	}
+
 	###:migration_stub:class:shared_record_type_definition:method:supports_static_property
 	public function supports_static_property(): bool
 	{

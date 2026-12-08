@@ -92,7 +92,7 @@ final class ast_keyword_expression extends ast_expression
  * ```
  * The expression stores value as its name; source tokens retain the leading dollar.
  */
-class ast_name_expression extends ast_storage_root
+class ast_name_expression extends ast_storage_root implements ast_take_output
 {
 	/** PROPERTIES */
 	public readonly string $name;
@@ -453,7 +453,7 @@ final class ast_unset_statement extends ast_reset_statement
  * ```
  * PHP first writes become declarations during parsing; this node represents a write to an existing local.
  */
-class ast_assignment_statement extends ast_storage_write
+class ast_assignment_statement extends ast_storage_write implements local_scalar_fact
 {
 	/** PROPERTIES */
 	/** Native owning; assignment expression child. */

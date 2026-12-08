@@ -3,6 +3,38 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+final class watch_subscription
+{
+	public readonly weak<dependency_watcher> $watcher;
+	public uint16 $uses;
+
+	public function __construct(set:$watcher, set:$uses)
+	{
+	}
+}
+
+struct watched_symbol
+{
+	public weak<symbol_entry> $symbol;
+	public bool $invoked = false;
+}
+
+final class watch_targets
+{
+	public readonly weak<dependency_watcher> $watcher;
+	public hash<watched_symbol,uint64> $symbols = [];
+
+	public function __construct(set:$watcher)
+	{
+	}
+}
+
+/** Shared reverse index for retirement and cycle validation. */
+final class watch_target_index
+{
+	public hash<watch_targets,uint64> $entries = [];
+}
+
 /** Invalidation target for prepared bodies and inline struct layouts. */
 interface dependency_watcher {
 	/** Stable source identity for the lifetime of registered subscriptions; forget before changing ownership. */
@@ -73,29 +105,29 @@ final class Dependency_Watches
 	 * Native non-owning symbols/watchers, grouped by stable source key. Owning buckets never escape this coordinator.
 	 * @var \SplObjectStorage<symbol_entry,\ArrayObject<string,\SplObjectStorage<dependency_watcher,int>>>
 	 */
-	###:migration_issue:ownership:class:Dependency_Watches:property:observers:type:\SplObjectStorage Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	###:migration_issue:invalid_type:class:Dependency_Watches:property:observers:type:\SplObjectStorage Review the native contract and ownership before translation.
-	private \SplObjectStorage $observers /** SplObjectStorage<symbol_entry,ArrayObject<string,SplObjectStorage<dependency_watcher,uint16>>> */;
+
+
+	private hash<hash<hash<watch_subscription,uint64>,string>,uint64> $observers /** SplObjectStorage<symbol_entry,ArrayObject<string,SplObjectStorage<dependency_watcher,uint16>>> */;
 	/**
 	 * Native non-owning reverse index for watcher retirement and subscription replacement.
 	 * @var \SplObjectStorage<dependency_watcher,\SplObjectStorage<symbol_entry,bool>>
 	 */
-	###:migration_issue:ownership:class:Dependency_Watches:property:targets:type:\SplObjectStorage Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	###:migration_issue:invalid_type:class:Dependency_Watches:property:targets:type:\SplObjectStorage Review the native contract and ownership before translation.
-	private \SplObjectStorage $targets /** SplObjectStorage<dependency_watcher,SplObjectStorage<symbol_entry,bool>> */;
+
+
+	private watch_target_index $targets /** SplObjectStorage<dependency_watcher,SplObjectStorage<symbol_entry,bool>> */;
 	/**
-	 * Native non-owning pending notifications; retired watchers must remain alive until dispatch completes.
+	 * The pending delivery owns each recipient through dispatch, including retired watchers.
 	 * @var \SplObjectStorage<dependency_watcher,null>
 	 */
-	###:migration_issue:ownership:class:Dependency_Watches:property:pending:type:\SplObjectStorage Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	###:migration_issue:invalid_type:class:Dependency_Watches:property:pending:type:\SplObjectStorage Review the native contract and ownership before translation.
-	private \SplObjectStorage $pending /** SplObjectStorage<dependency_watcher,null> */;
+
+
+	private hash<dependency_watcher,uint64> $pending /** SplObjectStorage<dependency_watcher,null> */;
 
 	/** @var array<int,ast_function_body> Roots containing named or concrete closure reference returns. */
-	###:migration_issue:identity_key:class:Dependency_Watches:property:reference_callers:type:array Sparse object identities. Check key width and retirement of watches before choosing detached storage.
-	private array $reference_callers = [];
+	###:migration_map:class:Dependency_Watches:property:reference_callers:from:array:to:hash<weak<ast_function_body>,int>
+	private hash<weak<ast_function_body>,int> $reference_callers = [];
 	/** @var array<int,list<reference_callable_site>> Sites owned by each live prepared body. */
-	private array $callable_sites = [];
+	private hash<vector<weak<ast_expression>>,int> $callable_sites = [];
 	private bool $reference_cycles_checked = false;
 	/** Edges involving a concrete closure, keyed by the actual calling body. */
 	###:migration_issue:invalid_type:class:Dependency_Watches:property:closure_edges:type:?\WeakMap Review the native contract and ownership before translation.
@@ -104,11 +136,12 @@ final class Dependency_Watches
 	/** Session-owned demand graph, allocated only by programs that call static methods. */
 	private ?Called_Methods $called_method_cache = null;
 
-	public readonly ?mt_worker_roots $mt;
+	private hash<vector<weak<ast_call_expression>>,int> $worker_batches = [];
+	private bool $workers_checked = false;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Dependency_Watches:method:__construct
-	public function __construct(set:$mt = null)
+	public function __construct()
 	{
 		throw new \Exception("Unported class:Dependency_Watches:method:__construct");
 	}
@@ -161,6 +194,14 @@ final class Dependency_Watches
 	/** Check direct calls reachable from reference-returning functions. Removing edges cannot create a cycle. */
 	###:migration_stub:class:Dependency_Watches:method:validate_reference_calls
 	public function validate_reference_calls(): void
+	{
+	}
+
+	public function worker_batch(ast_function_body $caller, ast_call_expression $batch): void
+	{
+	}
+
+	public function validate_workers(): void
 	{
 	}
 
@@ -237,22 +278,22 @@ final class Reference_Call_Cycles
 	###:migration_map:class:Reference_Call_Cycles:property:active:from:array:to:hash<bool,int> Preserve the PHP key and element contract.
 	private hash<bool,int> $active = [];
 	/** @var object[] Nodes awaiting component assignment. */
-	###:migration_issue:union:class:Reference_Call_Cycles:property:stack:type:array Reference cycles include function bodies and lambda sites. Preserve syntax identities and distinguish active traversal from saved edges.
-	private array $stack = [];
+	###:migration_map:class:Reference_Call_Cycles:property:stack:from:array:to:vector<reference_call_node>
+	private vector<reference_call_node> $stack = [];
 	/** @var diagnostic[] Cycle members with reference results. */
 	private vector<diagnostic> $errors = [];
 
 	/** @var array<int,array<int,object>> Caller-to-group and group-to-target adjacency for this validation. */
-	###:migration_issue:union:class:Reference_Call_Cycles:property:indirect:type:array Reference cycles include function bodies and lambda sites. Preserve syntax identities and distinguish active traversal from saved edges.
-	private array $indirect = [];
+	###:migration_map:class:Reference_Call_Cycles:property:indirect:from:array:to:hash<hash<weak<reference_call_node>,int>,int>
+	private hash<hash<weak<reference_call_node>,int>,int> $indirect = [];
 
-	private readonly \SplObjectStorage $targets;
+	private readonly watch_target_index $targets;
 	private readonly ?\WeakMap $closure_edges;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Reference_Call_Cycles:method:__construct
-	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:__construct:parameter:targets:type:\SplObjectStorage Review the native contract and ownership before translation.
-	###:migration_issue:invalid_type:class:Reference_Call_Cycles:property:targets:type:\SplObjectStorage Review the native contract and ownership before translation.
+
+
 	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:__construct:parameter:closure_edges:type:?\WeakMap Review the native contract and ownership before translation.
 	###:migration_issue:invalid_type:class:Reference_Call_Cycles:property:closure_edges:type:?\WeakMap Review the native contract and ownership before translation.
 	public function __construct(set:$targets, set:$closure_edges)
@@ -276,7 +317,7 @@ final class Reference_Call_Cycles
 	###:migration_stub:class:Reference_Call_Cycles:method:validate
 	###:migration_issue:union:class:Reference_Call_Cycles:method:validate:parameter:roots:type:array Reference cycles include function bodies and lambda sites. Preserve syntax identities and distinguish active traversal from saved edges.
 	###:migration_issue:identity_key:class:Reference_Call_Cycles:method:validate:parameter:sites:type:array Sparse object identities. Check key width and retirement of watches before choosing detached storage.
-	public function validate(array $roots, array $sites): void
+	public function validate(hash<weak<ast_function_body>,int> $roots, hash<vector<weak<ast_expression>>,int> $sites): void
 	{
 	}
 

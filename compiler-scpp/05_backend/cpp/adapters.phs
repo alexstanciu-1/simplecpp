@@ -42,8 +42,8 @@ final readonly class cpp_inline_adapter
 	public vector<cpp_adapter_parameter> $parameters /** list<cpp_adapter_parameter> */;
 	public type_definition $result;
 	/** @var type_definition[] Native non-owning concrete types used only by the body; also part of specialization identity. */
-	###:migration_issue:ownership:class:cpp_inline_adapter:property:body_types:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	public array $body_types /** list<type_definition> */;
+	###:migration_map:class:cpp_inline_adapter:property:body_types:from:array:to:vector<weak<type_definition>>
+	public vector<weak<type_definition>> $body_types /** list<type_definition> */;
 	public bool $requires_rtti;
 	/** The result borrows an adjusted pointer from the input owner. */
 	public bool $pointer_result;

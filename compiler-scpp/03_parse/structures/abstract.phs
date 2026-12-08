@@ -147,6 +147,37 @@ interface ast_declaration_site
 	public function lexical_root(): ast_file_node;
 }
 
+/** A declaration in the file inventory, including published members and the implicit entry. */
+interface ast_file_declaration extends ast_declaration_interface, ast_declaration_site
+{
+}
+
+/** Lexically owned function, constant or static property declared inside a record. */
+interface ast_record_member extends ast_file_declaration
+{
+	public function attach(ast_node $parent): void;
+}
+
+/** One source fragment in the ordered parts of an interpolated string. */
+interface ast_interpolation_part
+{
+	public function attach(ast_node $parent): void;
+	public function reset_preparation(): void;
+}
+
+/** An authored or parser-produced output slot in a take expression. */
+interface ast_take_output
+{
+	public function attach(ast_node $parent): void;
+	public function reset_preparation(): void;
+}
+
+/** A lexical block or traversal owning resources in a suspended generator. */
+interface ast_resume_scope
+{
+	public function lexical_root(): ast_file_node;
+}
+
 /** Common weak-slot view for prepared name occurrences. */
 interface prepared_name_target {
 }
@@ -162,12 +193,17 @@ interface name_binding extends prepared_name_target
 	public function symbol_key(): string;
 }
 
-/** Shared mutable body storage contract for local declarations and by-value parameters. */
-interface ast_local_binding extends ast_declaration_interface, ast_declaration_site, name_binding, prepared_call_target {
-	public function storage_id(): int /** uint32 */;
-	public function type_def(): type_definition;
+/** Common scalar fact for a prepared initializer or assignment. */
+interface local_scalar_fact
+{
 	public function constant(): constant_fact;
 	public function constant_known(): bool;
+}
+
+/** Shared mutable body storage contract for local declarations and by-value parameters. */
+interface ast_local_binding extends local_scalar_fact, ast_declaration_interface, ast_declaration_site, name_binding, prepared_call_target {
+	public function storage_id(): int /** uint32 */;
+	public function type_def(): type_definition;
 }
 
 /**
@@ -440,7 +476,7 @@ enum update_operator: int
 
 
 /** A published nominal application type; struct layout and enum cases keep their distinct owners. */
-interface ast_type_declaration extends ast_declaration_interface, ast_declaration_site
+interface ast_type_declaration extends ast_file_declaration
 {
 	public function type_definition(): type_definition;
 }
@@ -455,8 +491,8 @@ interface ast_method_owner extends ast_type_declaration
 trait ast_methods
 {
 	/** @var ast_function_declaration[] Native non-owning method index into the source declaration inventory. */
-	###:migration_issue:ownership:class:ast_methods:property:methods:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	public readonly array $methods /** array<string,ast_function_declaration> */;
+	###:migration_map:class:ast_methods:property:methods:from:array:to:hash<weak<ast_function_declaration>,string>
+	public readonly hash<weak<ast_function_declaration>,string> $methods /** array<string,ast_function_declaration> */;
 
 	###:migration_stub:class:ast_methods:method:method
 	public function method(string $name): ?ast_function_declaration

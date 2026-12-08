@@ -83,8 +83,8 @@ trait concrete_value_storage
 trait collection_specializations
 {
 	/** Native owning outer identities; their element links back non-owningly. @var type_definition[] */
-	###:migration_issue:ownership:class:collection_specializations:property:collections:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
-	private array $collections /** array<string,type_definition> */ = [];
+	###:migration_map:class:collection_specializations:property:collections:from:array:to:hash<type_definition,string>
+	private hash<type_definition,string> $collections /** array<string,type_definition> */ = [];
 
 	/** Cache only supported identities on the element generation; no global cache retains retired declarations. */
 	###:migration_stub:class:collection_specializations:method:collection_type
