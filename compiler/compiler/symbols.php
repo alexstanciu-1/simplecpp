@@ -62,7 +62,7 @@ final class Symbol_Publication implements declaration_sink
 		// Capture the dependency role before publication rewrites links on reused AST declarations.
 		/** @var array<string,ast_function_declaration> $old_functions */
 		$old_functions = [];
-		$old_contracts = ($dependencies !== null) && ($previous !== null) ? self::declaration_contracts($previous, old_functions: $old_functions) : [];
+		$old_contracts = ($dependencies !== null) && ($previous !== null) ? self::declaration_contracts($previous, $old_functions, collect_old_functions: true) : [];
 		$scope = $this->collection->publish($previous);
 		ksort($scope->declarations, \SORT_STRING);
 		foreach ($files as $file) {
@@ -71,7 +71,8 @@ final class Symbol_Publication implements declaration_sink
 		if ($dependencies !== null)
 		{
 			$dependencies->retain(self::watchers($files));
-			self::notify($scope, $dependencies, $old_contracts, self::declaration_contracts($scope), $old_functions);
+			$current = self::declaration_contracts($scope, $old_functions, collect_old_functions: false);
+			self::notify($scope, $dependencies, $old_contracts, $current, $old_functions);
 		}
 		return $scope;
 	}
@@ -120,7 +121,7 @@ final class Symbol_Publication implements declaration_sink
 		}
 		/** @var array<string,ast_function_declaration> $old_functions */
 		$old_functions = [];
-		$old = self::declaration_contracts($scope, $keys, $old_functions);
+		$old = self::declaration_contracts($scope, $old_functions, collect_old_functions: true, keys: $keys);
 		$collection->publish_changes($removed, $keys, static fn(ast_node $a, ast_node $b): int /** int32 */ =>
 			strcmp($a->source()->path, $b->source()->path) ?: ($a->start <=> $b->start));
 		foreach ($files as $file) {
@@ -144,7 +145,8 @@ final class Symbol_Publication implements declaration_sink
 				}
 			}
 		}
-		self::notify($scope, $dependencies, $old, self::declaration_contracts($scope, $keys), $old_functions);
+		$current = self::declaration_contracts($scope, $old_functions, collect_old_functions: false, keys: $keys);
+		self::notify($scope, $dependencies, $old, $current, $old_functions);
 		return $scope;
 	}
 
@@ -185,9 +187,10 @@ final class Symbol_Publication implements declaration_sink
 	 *
 	 * @param array<string,bool>|null $keys Null requests the complete inventory for full publication.
 	 * @return array<string,string|null>
-	 * @param array<string,ast_function_declaration>|null $old_functions
+	 * @param array<string,ast_function_declaration> $old_functions Filled before publication and preserved during the current snapshot.
 	 */
-	private static function declaration_contracts(scope $scope, ?array $keys /** array<string,bool>|null */ = null, ?array &$old_functions /** array<string,ast_function_declaration>|null */ = null): array /** array<string,?string> */
+	private static function declaration_contracts(scope $scope, array &$old_functions /** array<string,ast_function_declaration> */,
+		bool $collect_old_functions, ?array $keys /** array<string,bool>|null */ = null): array /** array<string,?string> */
 	{
 		/** @var array<string,string|null> $contracts */
 		$contracts = [];
@@ -215,7 +218,7 @@ final class Symbol_Publication implements declaration_sink
 			}
 			else {
 				/** @var ast_function_declaration $head */
-				if ($old_functions !== null && $head->parameters !== []) $old_functions[$key] = $head;
+				if ($collect_old_functions && $head->parameters !== []) $old_functions[$key] = $head;
 				// A generator return type retains its producer declaration.
 				$producer = $head->return_type_reference?->name === Iterator_Contract::NAME ? spl_object_id($head) : null;
 				$contracts[$key] = json_encode([$producer, $head->is_async, $head->is_private, $head->is_protected, $head->is_static, $head->is_virtual, $head->is_override, $head->is_final, $head->is_abstract, $head->returns_reference, self::signature_type($head->return_type_reference), array_map(

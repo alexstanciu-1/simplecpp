@@ -327,8 +327,9 @@ final class Parser
 			$fragment->root = $file;
 			$contributions = [];
 			$nested = [];
+			$fragment_aliases = [];
 			$fragment->enter_declaring_type($qualified_consumer);
-			$contributed = Record_Syntax::members($fragment, $fragment->grammar(), $qualified_consumer, record_kind::structure, true, true, $contributions, $nested, origin_name: $origin->short_name);
+			$contributed = Record_Syntax::members($fragment, $fragment->grammar(), $qualified_consumer, record_kind::structure, true, true, $contributions, $nested, $fragment_aliases, origin_name: $origin->short_name);
 			foreach ($contributed as $key => $field) {
 				if (isset($data[ast_global_declaration::class][$key])) $this->trait_conflict('property', $consumer, $data[ast_global_declaration::class][$key], $field, $origin);
 				if (isset($fields[$key])) $this->trait_conflict('field', $consumer, $fields[$key], $field, $origin);

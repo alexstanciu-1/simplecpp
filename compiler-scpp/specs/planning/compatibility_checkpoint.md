@@ -583,3 +583,17 @@ All 151 files parsed. Grouped preparation still reports 39 diagnostics in
 23 files. The old-function inventory now reports the deferred reference default
 at the same site where its array type previously failed. All G7 payloads are
 qualified. The omitted writable argument belongs to G6.
+
+### G6 explicit publication and trait-parser outputs
+
+Both publication paths fill the old-function map before replacing declarations
+and preserve it when reading current contracts. On a cross-file parameter
+rename, the named caller received the unknown-label diagnostic and the
+positional caller stayed prepared. Restoring the name recovered the named call
+through both full and changed-source publication.
+
+Record parsing requires an alias map. Trait-body reparsing supplies its own
+empty map. The PHP-flavor native regression exercised a working direct alias,
+the diagnostic for an alias block inside a trait, and recovery matching a
+fresh compile. All 151 files parsed. The two writable-default diagnostics
+cleared, leaving 37 grouped preparation diagnostics across 21 files. G6 is complete.

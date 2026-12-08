@@ -123,7 +123,7 @@ final class Record_Syntax
 	 * @return ast_instance_field[]
 	 */
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, array &$members /** list<ast_record_member> */, array &$uses /** array<string,ast_type_reference> */, array &$aliases /** array<string,list<trait_method_alias>> */ = [], ?string $origin_name = null, bool $readonly_class = false): array /** array<string,ast_instance_field> */
+		bool $derived, bool $trait, array &$members /** list<ast_record_member> */, array &$uses /** array<string,ast_type_reference> */, array &$aliases /** array<string,list<trait_method_alias>> */, ?string $origin_name = null, bool $readonly_class = false): array /** array<string,ast_instance_field> */
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;

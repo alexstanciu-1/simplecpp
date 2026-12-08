@@ -34,6 +34,7 @@ def prove(work, flavor):
         ('host', host.replace('name as', 'missing as'), 'Unknown trait method for alias'),
         ('host', host.replace('private namespace_name', 'private original'), 'Trait alias conflicts'),
         ('host', host.replace(use, use + 'use Another;'), 'Naming and Another'),
+        ('host', trait('Wrapper', use), 'Trait aliases require one direct use in a class or struct'),
         ('host', host, b'544'),
         ('naming', trait('Naming', common.replace('return 4;', f'return {receiver}missing();')), f'naming.{source_suffix(flavor)}:2:'),
         ('naming', trait('Naming', common.replace('4', '7')), b'877'),

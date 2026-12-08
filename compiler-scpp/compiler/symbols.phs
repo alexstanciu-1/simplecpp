@@ -84,11 +84,11 @@ final class Symbol_Publication implements declaration_sink
 	 *
 	 * @param bool[]|null $keys Null requests the complete inventory for full publication.
 	 * @return (string|null)[]
-	 * @param ast_function_declaration[]|null $old_functions
+	 * @param ast_function_declaration[] $old_functions Filled before publication and preserved during the current snapshot.
 	 */
 	###:migration_stub:class:Symbol_Publication:method:declaration_contracts
-	###:migration_issue:default:class:Symbol_Publication:method:declaration_contracts:parameter:old_functions:type:?hash Defaulted writable output still requires a call contract.
-	private static function declaration_contracts(scope $scope, ?hash<bool,string> $keys /** array<string,bool>|null */ = null, ?hash<ast_function_declaration,string> &$old_functions = null): hash<?string,string> /** array<string,?string> */
+	private static function declaration_contracts(scope $scope, hash<ast_function_declaration,string> &$old_functions,
+		bool $collect_old_functions, ?hash<bool,string> $keys /** array<string,bool>|null */ = null): hash<?string,string> /** array<string,?string> */
 	{
 		return [];
 	}

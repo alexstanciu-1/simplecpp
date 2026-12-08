@@ -107,5 +107,35 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	verify($observer->calls === 4 && $scope->entry('func:shared') === $entry && $entry->declaration() === $c->functions()[0],
 		'Removing ambiguous head did not restore surviving declaration');
 }
+// A parameter rename changes only name-dependent calls, for both publication entry points.
+foreach (['full', 'changed'] as $path) {
+	$frontend = new Source_Frontend();
+	$collect = static fn(string $file, string $text) => $frontend->collect(new source_file($file, $text, flavor::php));
+	$provider = static fn(string $name) => $collect('provider', 'function pick(int $' . $name . '):int { return $' . $name . '; }');
+	$files = [
+		'provider' => $provider('value'),
+		'callers' => $collect('callers', 'function named():int { return pick(value: 7); } function positional():int { return pick(7); }'),
+		'entry' => $collect('entry', 'return named();'),
+	];
+	$scope = Symbol_Publication::completed($files);
+	$program = \scpp\compiler\Program_Preparation::prepare('entry', $files, new \scpp\compiler\entry_target(31), $scope);
+	$watches = $program->dependencies;
+	[$named, $positional] = $files['callers']->functions();
+	foreach (['renamed', 'value'] as $parameter) {
+		$old = $files['provider'];
+		$files['provider'] = $provider($parameter);
+		if ($path === 'full') Symbol_Publication::completed($files, $scope, $watches);
+		else Symbol_Publication::changes(['provider' => $files['provider']], [$old], $scope, $watches);
+		verify(!$named->body()->is_prepared() && $positional->body()->is_prepared(), "$path rename invalidation");
+		\scpp\compiler\Function_Preparation::declarations($scope, $watches);
+		try {
+			\scpp\compiler\Function_Preparation::bodies($files['callers'], $scope, $watches);
+			verify($parameter === 'value' && $named->body()->is_prepared(), "$path expected rename diagnostic");
+		} catch (\scpp\compiler\diagnostic $error) {
+			verify($parameter === 'renamed' && str_contains($error->getMessage(), 'Unknown named argument: value'),
+				"$path unexpected diagnostic: " . $error->getMessage());
+		}
+	}
+}
 echo "Changed-source publication: selective contracts, stable slots, duplicates and recovery passed for all flavors\n";
 }

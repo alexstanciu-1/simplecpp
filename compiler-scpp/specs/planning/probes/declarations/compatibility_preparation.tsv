@@ -36,5 +36,3 @@ Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_safety.phs	30	Unknown o
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/object_access.phs	17	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/prepare.phs	719	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/readonly.phs	75	Unknown or unsupported return type: never
-Reference output defaults	compiler-scpp/03_parse/structs.phs	41	Reference parameter defaults are deferred
-Reference output defaults	compiler-scpp/compiler/symbols.phs	91	Reference parameter defaults are deferred

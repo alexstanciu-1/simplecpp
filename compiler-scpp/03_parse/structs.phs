@@ -36,9 +36,8 @@ final class Record_Syntax
 	###:migration_map:class:Record_Syntax:method:members:return:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
 	###:migration_map:class:Record_Syntax:method:members:parameter:members:from:array:to:vector<ast_record_member> Preserve occurrence order.
 	###:migration_map:class:Record_Syntax:method:members:parameter:uses:from:array:to:hash<ast_type_reference,string> Preserve string keys and insertion order.
-	###:migration_issue:default:class:Record_Syntax:method:members:parameter:aliases:type:array Preserve the collection default when omitted.
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, vector<ast_record_member> &$members, hash<ast_type_reference,string> &$uses, hash<vector<trait_method_alias>,string> &$aliases /** array<string,list<trait_method_alias>> */ = [], ?string $origin_name = null, bool $readonly_class = false): hash<ast_instance_field,string>
+		bool $derived, bool $trait, vector<ast_record_member> &$members, hash<ast_type_reference,string> &$uses, hash<vector<trait_method_alias>,string> &$aliases /** array<string,list<trait_method_alias>> */, ?string $origin_name = null, bool $readonly_class = false): hash<ast_instance_field,string>
 	{
 		return [];
 	}
