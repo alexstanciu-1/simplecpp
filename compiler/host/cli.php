@@ -111,10 +111,10 @@ final class Compiler_Cli
 	}
 
 	/** Keep human-readable diagnostics by default and serialize each collected error separately on request. */
-	private static function report_failure(\RuntimeException $error, bool $structured): void
+	private static function report_failure(\RuntimeException $error /** Exception */, bool $structured): void
 	{
 		if (!$structured) {
-			fwrite(\STDERR, $error->getMessage() . "\n");
+			fwrite(\STDERR, ($error instanceof compiler_diagnostic ? $error->diagnostic_text() : $error->getMessage()) . "\n");
 			return;
 		}
 		$items = $error instanceof diagnostic_group ? $error->diagnostics : [$error];

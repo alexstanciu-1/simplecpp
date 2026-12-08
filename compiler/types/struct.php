@@ -178,8 +178,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** Resolve children first; diagnose inline cycles and the deferred recursive concrete-field boundary.
-	 * @param bool[] $active @param array<string,\RuntimeException> $failed */
-	public function prepare_layout(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,\RuntimeException> */, bool $concrete_field = false): record_layout_state
+	 * @param bool[] $active @param array<string,compiler_diagnostic> $failed */
+	public function prepare_layout(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */, bool $concrete_field = false): record_layout_state
 	{
 		if ($this->layout_state !== record_layout_state::pending) return $this->layout_state;
 		if (isset($failed[$this->name])) throw $failed[$this->name];
@@ -198,7 +198,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		$active[$this->name] = $concrete_field;
 		try {
 			return $this->prepare_members($symbols, $active, $work, $failed);
-		} catch (diagnostic|diagnostic_group $error) {
+		} catch (compiler_diagnostic $error) {
 			$failed[$this->name] = $error;
 			throw $error;
 		} finally {
@@ -207,8 +207,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** Complete the layout only after every independent field succeeds.
-	 * @param bool[] $active @param array<string,\RuntimeException> $failed */
-	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,\RuntimeException> */): record_layout_state
+	 * @param bool[] $active @param array<string,compiler_diagnostic> $failed */
+	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): record_layout_state
 	{
 		$this->dependencies->forget($this);
 		$this->base_type = null;
@@ -762,9 +762,9 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** STATIC METHODS */
 	/** Prepare each nested layout dependency in storage order, with the caller's active cycle path.
-	 * @param bool[] $active @param array<string,\RuntimeException> $failed */
+	 * @param bool[] $active @param array<string,compiler_diagnostic> $failed */
 	private static function prepare_collection_records(application_collection_type $type, scope $symbols,
-		array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,\RuntimeException> */): void
+		array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,compiler_diagnostic> */): void
 	{
 		foreach ($type->concrete_types() as $argument) {
 			if ($argument instanceof application_collection_type) {

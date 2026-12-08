@@ -3,8 +3,15 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Shared failure retained by layout preparation and reported by the host. */
+abstract class compiler_diagnostic extends \RuntimeException
+{
+	/** Human-readable diagnostic including source locations. */
+	abstract public function diagnostic_text(): string;
+}
+
 /** A source-language failure carrying the original source snapshot and byte offset, formatted as path:line:column. */
-final class diagnostic extends \RuntimeException
+final class diagnostic extends compiler_diagnostic
 {
 	/** Native shared-owning; diagnostic retains source bytes. */
 	public readonly source_file $source;
@@ -24,6 +31,11 @@ final class diagnostic extends \RuntimeException
 		parent::__construct($source->path . ':' . $location->line . ':' . $location->column . ': ' . $message);
 	}
 
+	public function diagnostic_text(): string
+	{
+		return $this->getMessage();
+	}
+
 	/** Preserve point diagnostics when a producer has only an insertion or error anchor. @return array<string,mixed> */
 	public function structured(): array
 	{
@@ -39,7 +51,7 @@ final class diagnostic extends \RuntimeException
  * Minimal batch failure: all duplicate diagnostics, formatted one per line for the CLI.
  * Example: three declarations of ping produce two diagnostics, both naming the original location.
  */
-final class diagnostic_group extends \RuntimeException
+final class diagnostic_group extends compiler_diagnostic
 {
 	/** @var diagnostic[] Native owning diagnostic values. */
 	public readonly array $diagnostics /** non-empty-list<diagnostic> */;
@@ -57,6 +69,11 @@ final class diagnostic_group extends \RuntimeException
 		$this->diagnostics = $diagnostics;
 		parent::__construct(implode("\n", array_map(static fn(diagnostic $error): string => $error->getMessage(),
 					$diagnostics)));
+	}
+
+	public function diagnostic_text(): string
+	{
+		return $this->getMessage();
 	}
 
 	/** The same field failure can reach several declarations through inline layout dependencies.

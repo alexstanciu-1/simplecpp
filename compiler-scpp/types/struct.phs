@@ -156,13 +156,13 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Resolve children first; diagnose inline cycles and the deferred recursive concrete-field boundary. @param bool[] $active */
 	###:migration_stub:class:record_type_definition:method:prepare_layout
 	###:migration_map:class:record_type_definition:method:prepare_layout:parameter:active:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	public function prepare_layout(scope $symbols, hash<bool,string> &$active, ?preparation_work $work, hash<\RuntimeException,string> &$failed, bool $concrete_field = false): record_layout_state
+	public function prepare_layout(scope $symbols, hash<bool,string> &$active, ?preparation_work $work, hash<compiler_diagnostic,string> &$failed, bool $concrete_field = false): record_layout_state
 	{
 		throw new \Exception("Unported class:record_type_definition:method:prepare_layout");
 	}
 
 	###:migration_stub:class:record_type_definition:method:prepare_members
-	private function prepare_members(scope $symbols, hash<bool,string> &$active, ?preparation_work $work, hash<\RuntimeException,string> &$failed): record_layout_state
+	private function prepare_members(scope $symbols, hash<bool,string> &$active, ?preparation_work $work, hash<compiler_diagnostic,string> &$failed): record_layout_state
 	{
 		throw new \Exception("Unported layout preparation");
 	}
@@ -437,7 +437,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	###:migration_stub:class:record_type_definition:method:prepare_collection_records
 	###:migration_map:class:record_type_definition:method:prepare_collection_records:parameter:active:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private static function prepare_collection_records(application_collection_type $type, scope $symbols,
-		hash<bool,string> &$active, ?preparation_work $work, hash<\RuntimeException,string> &$failed): void
+		hash<bool,string> &$active, ?preparation_work $work, hash<compiler_diagnostic,string> &$failed): void
 	{
 	}
 }

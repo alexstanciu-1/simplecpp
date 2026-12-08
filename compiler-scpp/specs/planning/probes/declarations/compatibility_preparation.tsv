@@ -1,12 +1,6 @@
 common_fix	file	staged_line	diagnostic
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	111	Unknown or unsupported parameter type: \Closure
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	120	Unknown or unsupported parameter type: \Closure
-Exception hierarchy	compiler-scpp/compiler/diagnostics.phs	7	Base must be a class
-Exception hierarchy	compiler-scpp/compiler/diagnostics.phs	40	Base must be a class
-Exception hierarchy	compiler-scpp/host/cli.phs	25	Unknown or unsupported parameter type: \RuntimeException
-Exception hierarchy	compiler-scpp/types/struct.phs	159	Unknown or unsupported type: \RuntimeException
-Exception hierarchy	compiler-scpp/types/struct.phs	165	Unknown or unsupported type: \RuntimeException
-Exception hierarchy	compiler-scpp/types/struct.phs	440	Unknown or unsupported type: \RuntimeException
 Generator bridge interfaces	compiler-scpp/05_backend/cpp/concrete.phs	14	Implemented type must be an interface
 Identity and weak storage	compiler-scpp/compiler/dependencies.phs	134	Unknown or unsupported type: \WeakMap
 Identity and weak storage	compiler-scpp/compiler/dependencies.phs	291	Unknown or unsupported type: \WeakMap

@@ -656,3 +656,19 @@ adjacent declarations in one scope, a return to a previous namespace and an
 intervening global declaration. All 66 generated artifacts matched 833631b01
 byte for byte. The partition regression passed. All 151 mirror files parsed,
 with 24 grouped preparation diagnostics across 18 files. G9 is complete.
+
+### G10 exception hierarchy and layout failure storage
+
+The three layout parameters share a string-keyed map of compiler diagnostics.
+Single and grouped diagnostics have a common base with a typed text accessor.
+The PHP CLI retains its runtime-exception catch boundary. The mirror uses the
+native Exception root for its reporting parameter.
+
+The [layout probe](probes/declarations/layout_failure.php) requested the same
+invalid layout twice for both failure kinds and checked object identity, source
+ownership, offsets, error order and active-path cleanup. The
+[native transport probe](probes/declarations/diagnostic_transport.py) tested
+shared map entries, virtual message dispatch and typed rethrows. CLI stdout,
+stderr and status matched 312cf3d0f byte for byte in text and JSON for single,
+grouped and host failures. All 151 mirror files parsed. The six hierarchy
+diagnostics cleared, leaving 18 preparation diagnostics across 15 files.

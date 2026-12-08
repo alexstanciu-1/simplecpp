@@ -104,7 +104,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 06_native/target	2	2	0	0	0
 boot	0	0	0	0	0
 compiler/dependencies	104	98	1	5	12
-compiler/diagnostics	20	19	0	1	0
+compiler/diagnostics	23	22	0	1	0
 compiler/flavor	11	11	0	0	0
 compiler/frontend	32	31	1	0	0
 compiler/generation_cleanup	6	6	0	0	0
@@ -146,6 +146,6 @@ types/position_index	20	19	0	1	0
 types/resolution	93	93	0	0	0
 types/runtime	191	190	1	0	12
 types/segment	42	42	0	0	0
-types/struct	242	235	0	7	4
+types/struct	242	238	0	4	4
 types/vector	14	13	0	1	0
 types/void	4	4	0	0	0

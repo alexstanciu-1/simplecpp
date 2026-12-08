@@ -859,25 +859,25 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/collect/collect	return	scpp\compiler\Body_Collection::produced_binding	both	141	ast_produced_binding			66	ast_produced_binding		prepared	verified	ast_produced_binding	prepared
 03_parse/collect/collect	return	scpp\compiler\Body_Collection::publish_scope	both	158	scope			79	scope		prepared	verified	scope	prepared
 03_parse/collect/collect	return	scpp\compiler\Body_Collection::statement	both	60	void			60	void		prepared	verified	void	prepared
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::callable($function)	both	115	ast_function_declaration			65	ast_function_declaration		type resolved independently	verified	ast_function_declaration	type resolved independently
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::duplicate($first)	both	143	ast_declaration_site			79	ast_declaration_site		type resolved independently	verified	ast_declaration_site	type resolved independently
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::duplicate($kind)	both	143	string			79	string		type resolved independently	verified	string	type resolved independently
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::duplicate($node)	both	143	ast_declaration_site			79	ast_declaration_site		type resolved independently	verified	ast_declaration_site	type resolved independently
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::file($nodes)	both	19	array		list<ast_file_declaration>	21	vector<ast_file_declaration>		type resolved independently	verified	vector<ast_file_declaration>	type resolved independently
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::callable($function)	both	115	ast_function_declaration			65	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::duplicate($first)	both	143	ast_declaration_site			79	ast_declaration_site		prepared	verified	ast_declaration_site	prepared
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::duplicate($kind)	both	143	string			79	string		prepared	verified	string	prepared
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::duplicate($node)	both	143	ast_declaration_site			79	ast_declaration_site		prepared	verified	ast_declaration_site	prepared
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::file($nodes)	both	19	array		list<ast_file_declaration>	21	vector<ast_file_declaration>		prepared	verified	vector<ast_file_declaration>	prepared
 03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::kind($node)	both	129	ast_file_declaration			72	ast_file_declaration		prepared	verified	ast_file_declaration	prepared
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::locals($body)	both	63	ast_statement_block			44	ast_statement_block		type resolved independently	verified	ast_statement_block	type resolved independently
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::ordered($errors)	both	158	array		list<diagnostic>	90	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::program($files)	both	98	array		array<string,ast_file_node>	57	hash<ast_file_node,string>		type resolved independently	verified	hash<ast_file_node,string>	type resolved independently
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::program($symbols)	both	98	scope			57	scope		type resolved independently	verified	scope	type resolved independently
-03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::published($symbols)	both	45	scope			32	scope		type resolved independently	verified	scope	type resolved independently
-03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::callable	both	115	array		list<diagnostic>	65	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
-03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::duplicate	both	143	diagnostic			79	diagnostic		type resolved independently	verified	diagnostic	type resolved independently
-03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::file	both	19	array		list<diagnostic>	21	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::locals($body)	both	63	ast_statement_block			44	ast_statement_block		prepared	verified	ast_statement_block	prepared
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::ordered($errors)	both	158	array		list<diagnostic>	90	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::program($files)	both	98	array		array<string,ast_file_node>	57	hash<ast_file_node,string>		prepared	verified	hash<ast_file_node,string>	prepared
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::program($symbols)	both	98	scope			57	scope		prepared	verified	scope	prepared
+03_parse/collect/diagnostics	parameter	scpp\compiler\Declaration_Diagnostics::published($symbols)	both	45	scope			32	scope		prepared	verified	scope	prepared
+03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::callable	both	115	array		list<diagnostic>	65	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
+03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::duplicate	both	143	diagnostic			79	diagnostic		prepared	verified	diagnostic	prepared
+03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::file	both	19	array		list<diagnostic>	21	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
 03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::kind	both	129	string			72	string		prepared	verified	string	prepared
-03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::locals	both	63	array		list<diagnostic>	44	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
-03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::ordered	both	158	array		list<diagnostic>	90	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
-03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::program	both	98	array		list<diagnostic>	57	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
-03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::published	both	45	array		list<diagnostic>	32	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
+03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::locals	both	63	array		list<diagnostic>	44	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
+03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::ordered	both	158	array		list<diagnostic>	90	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
+03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::program	both	98	array		list<diagnostic>	57	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
+03_parse/collect/diagnostics	return	scpp\compiler\Declaration_Diagnostics::published	both	45	array		list<diagnostic>	32	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
 03_parse/collect/scope	field	scpp\compiler\Scope_Collection::$pending	both	21	array		array<uint64,ast_declaration_interface>	13	vector<ast_declaration_interface>		prepared	needs a decision		Check conflicting container contracts against producers before changing storage
 03_parse/collect/scope	field	scpp\compiler\Scope_Collection::$published	both	22	bool			14	bool		prepared	verified	bool	prepared
 03_parse/collect/scope	field	scpp\compiler\Scope_Collection::$scope	both	14	scope			10	scope		prepared	verified	scope	prepared
@@ -2759,10 +2759,10 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/source	parameter	scpp\compiler\ast_file_node::__construct($namespace)	both	151	?string			136	?string		type resolved independently	verified	?string	type resolved independently
 03_parse/structures/source	parameter	scpp\compiler\ast_file_node::__construct($tokens)	both	151	token_list			136	token_list		type resolved independently	verified	token_list	type resolved independently
 03_parse/structures/source	parameter	scpp\compiler\ast_file_node::byte_at($position)	both	388	int		uint32	308	int		prepared	known mapping to apply	uint32	PHP inline width hint
-03_parse/structures/source	parameter	scpp\compiler\ast_file_node::complete($declarations)	both	208	array		array<string,ast_file_declaration>	171	hash<uint32,string>		type resolved independently	needs a decision		Check conflicting container contracts against producers before changing storage
-03_parse/structures/source	parameter	scpp\compiler\ast_file_node::complete($diagnostics)	both	209	array		list<diagnostic>	172	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
-03_parse/structures/source	parameter	scpp\compiler\ast_file_node::complete($imports)	both	210	array		list<ast_import>	173	vector<ast_import>		type resolved independently	verified	vector<ast_import>	type resolved independently
-03_parse/structures/source	parameter	scpp\compiler\ast_file_node::complete($nodes)	both	209	array		list<ast_file_declaration>	172	vector<ast_file_declaration>		type resolved independently	verified	vector<ast_file_declaration>	type resolved independently
+03_parse/structures/source	parameter	scpp\compiler\ast_file_node::complete($declarations)	both	208	array		array<string,ast_file_declaration>	171	hash<uint32,string>		prepared	needs a decision		Check conflicting container contracts against producers before changing storage
+03_parse/structures/source	parameter	scpp\compiler\ast_file_node::complete($diagnostics)	both	209	array		list<diagnostic>	172	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
+03_parse/structures/source	parameter	scpp\compiler\ast_file_node::complete($imports)	both	210	array		list<ast_import>	173	vector<ast_import>		prepared	verified	vector<ast_import>	prepared
+03_parse/structures/source	parameter	scpp\compiler\ast_file_node::complete($nodes)	both	209	array		list<ast_file_declaration>	172	vector<ast_file_declaration>		prepared	verified	vector<ast_file_declaration>	prepared
 03_parse/structures/source	parameter	scpp\compiler\ast_file_node::constant_key($name)	both	364	string			282	string		prepared	verified	string	prepared
 03_parse/structures/source	parameter	scpp\compiler\ast_file_node::function_key($name)	both	311	string			235	string		prepared	verified	string	prepared
 03_parse/structures/source	parameter	scpp\compiler\ast_file_node::imported_function_target($name)	both	317	string			242	string		prepared	verified	string	prepared
@@ -2793,7 +2793,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/source	return	scpp\compiler\ast_file_node::__construct	both	151				136			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/source	return	scpp\compiler\ast_file_node::begin_preparation	both	161	void			143	void		prepared	verified	void	prepared
 03_parse/structures/source	return	scpp\compiler\ast_file_node::byte_at	both	388	int		uint32	308	uint32		prepared	verified	uint32	prepared
-03_parse/structures/source	return	scpp\compiler\ast_file_node::complete	both	210	void			173	void		type resolved independently	verified	void	type resolved independently
+03_parse/structures/source	return	scpp\compiler\ast_file_node::complete	both	210	void			173	void		prepared	verified	void	prepared
 03_parse/structures/source	return	scpp\compiler\ast_file_node::constant_key	both	364	string			282	string		prepared	verified	string	prepared
 03_parse/structures/source	return	scpp\compiler\ast_file_node::constants	both	371	array		list<ast_constant_declaration>	290	vector<ast_constant_declaration>		prepared	verified	vector<ast_constant_declaration>	prepared
 03_parse/structures/source	return	scpp\compiler\ast_file_node::function_key	both	311	string			235	string		prepared	verified	string	prepared
@@ -2930,7 +2930,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/structs	parameter	scpp\compiler\ast_field_expression::__construct($field)	both	301	string			319	string		prepared	verified	string	prepared
 03_parse/structures/structs	parameter	scpp\compiler\ast_field_expression::__construct($receiver)	both	301	ast_expression			319	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/structs	parameter	scpp\compiler\ast_field_expression::settle_field($type)	both	338	type_definition			356	type_definition		prepared	verified	type_definition	prepared
-03_parse/structures/structs	parameter	scpp\compiler\ast_field_expression::unknown_field($type)	both	317	type_definition			337	type_definition		type resolved independently	verified	type_definition	type resolved independently
+03_parse/structures/structs	parameter	scpp\compiler\ast_field_expression::unknown_field($type)	both	317	type_definition			337	type_definition		prepared	verified	type_definition	prepared
 03_parse/structures/structs	parameter	scpp\compiler\ast_instance_field::__construct($end)	both	39	int		uint32	41	uint32		prepared	verified	uint32	prepared
 03_parse/structures/structs	parameter	scpp\compiler\ast_instance_field::__construct($initializer)	both	40	?ast_expression			42	?ast_expression		prepared	verified	?ast_expression	prepared
 03_parse/structures/structs	parameter	scpp\compiler\ast_instance_field::__construct($name)	both	39	string			41	string		prepared	verified	string	prepared
@@ -2993,7 +2993,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/structs	return	scpp\compiler\ast_field_expression::reset_preparation	both	310	void			331	void		prepared	verified	void	prepared
 03_parse/structures/structs	return	scpp\compiler\ast_field_expression::settle_field	both	338	void			356	void		prepared	verified	void	prepared
 03_parse/structures/structs	return	scpp\compiler\ast_field_expression::shares_receiver_storage	both	332	bool			350	bool		prepared	verified	bool	prepared
-03_parse/structures/structs	return	scpp\compiler\ast_field_expression::unknown_field	both	317	diagnostic			337	diagnostic		type resolved independently	verified	diagnostic	type resolved independently
+03_parse/structures/structs	return	scpp\compiler\ast_field_expression::unknown_field	both	317	diagnostic			337	diagnostic		prepared	verified	diagnostic	prepared
 03_parse/structures/structs	return	scpp\compiler\ast_instance_field::__construct	both	39				41			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/structs	return	scpp\compiler\ast_instance_field::attach_all	both	94	void			90	void		prepared	verified	void	prepared
 03_parse/structures/structs	return	scpp\compiler\ast_instance_field::duplicate_category	both	82	declaration_duplicate_category			75	declaration_duplicate_category		prepared	verified	declaration_duplicate_category	prepared
@@ -3244,8 +3244,8 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::constant_base($record)	both	216	ast_record_declaration			69	ast_record_declaration		type resolved independently	verified	ast_record_declaration	type resolved independently
 04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::constant_base($symbols)	both	216	scope			69	scope		type resolved independently	verified	scope	type resolved independently
 04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::constant_base($visited)	both	217	array	&	array<string,bool>	70	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::cycle($key)	both	107	string			36	string		type resolved independently	verified	string	type resolved independently
-04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::cycle($path)	both	107	array		array<string,ast_computed_integer_constant>	36	hash<ast_computed_integer_constant,string>		type resolved independently	verified	hash<ast_computed_integer_constant,string>	type resolved independently
+04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::cycle($key)	both	107	string			36	string		prepared	verified	string	prepared
+04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::cycle($path)	both	107	array		array<string,ast_computed_integer_constant>	36	hash<ast_computed_integer_constant,string>		prepared	verified	hash<ast_computed_integer_constant,string>	prepared
 04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::declarations($dependencies)	both	10	Dependency_Watches			11	Dependency_Watches		type resolved independently	verified	Dependency_Watches	type resolved independently
 04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::declarations($symbols)	both	10	scope			11	scope		type resolved independently	verified	scope	type resolved independently
 04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::member_constant($context)	both	188	ast_node			61	ast_node		type resolved independently	verified	ast_node	type resolved independently
@@ -3273,7 +3273,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/literals	parameter	scpp\compiler\Literal_Declaration_Preparation::reference($symbols)	both	232	scope			81	scope		type resolved independently	verified	scope	type resolved independently
 04_analyze/prepare/literals	return	scpp\compiler\Literal_Declaration_Preparation::bind_member_default	both	175	bool			55	bool		type resolved independently	verified	bool	type resolved independently
 04_analyze/prepare/literals	return	scpp\compiler\Literal_Declaration_Preparation::constant_base	both	217	?ast_record_declaration			70	?ast_record_declaration		type resolved independently	verified	?ast_record_declaration	type resolved independently
-04_analyze/prepare/literals	return	scpp\compiler\Literal_Declaration_Preparation::cycle	both	107	diagnostic			36	diagnostic		type resolved independently	verified	diagnostic	type resolved independently
+04_analyze/prepare/literals	return	scpp\compiler\Literal_Declaration_Preparation::cycle	both	107	diagnostic			36	diagnostic		prepared	verified	diagnostic	prepared
 04_analyze/prepare/literals	return	scpp\compiler\Literal_Declaration_Preparation::declarations	both	10	void			11	void		type resolved independently	verified	void	type resolved independently
 04_analyze/prepare/literals	return	scpp\compiler\Literal_Declaration_Preparation::member_constant	both	189	symbol_entry			62	symbol_entry		type resolved independently	verified	symbol_entry	type resolved independently
 04_analyze/prepare/literals	return	scpp\compiler\Literal_Declaration_Preparation::member_table	both	67	void			26	void		type resolved independently	verified	void	type resolved independently
@@ -3533,8 +3533,8 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::guard_iteration_source($function)	both	1120	statement_return_target			307	statement_return_target		prepared	verified	statement_return_target	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::guard_iteration_source($source)	both	1120	ast_local_binding			307	ast_local_binding		prepared	verified	ast_local_binding	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::has_receiver($receiver)	both	2896	ast_name_expression			639	ast_name_expression		prepared	verified	ast_name_expression	prepared
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::invalid_case_label($construct)	both	715	string			196	string		type resolved independently	verified	string	type resolved independently
-04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::invalid_case_label($label)	both	715	ast_expression			196	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::invalid_case_label($construct)	both	715	string			196	string		prepared	verified	string	prepared
+04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::invalid_case_label($label)	both	715	ast_expression			196	ast_expression		prepared	verified	ast_expression	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::invalidate_references($call)	both	2554	ast_expression			561	ast_expression		prepared	verified	ast_expression	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::invalidate_references($writes)	both	2554	array		list<uint32>	561	vector<uint32>		prepared	verified	vector<uint32>	prepared
 04_analyze/prepare/prepare	parameter	scpp\compiler\Preparation::join_initialization($incoming)	both	4108	array		array<string,int>	866	hash<int,string>		prepared	verified	hash<int,string>	prepared
@@ -3748,7 +3748,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::guard_iteration_peer	mirror only					312	void		prepared	verified		Mirror-only site; prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::guard_iteration_source	both	1120	void			307	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::has_receiver	both	2896	bool			639	bool		prepared	verified	bool	prepared
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::invalid_case_label	both	715	diagnostic			196	diagnostic		type resolved independently	verified	diagnostic	type resolved independently
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::invalid_case_label	both	715	diagnostic			196	diagnostic		prepared	verified	diagnostic	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::invalidate_references	both	2554	void			561	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::join_initialization	both	4108	array		array<string,int>	866	hash<int,string>		prepared	verified	hash<int,string>	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::joined_batch	both	3148	void			707	void		prepared	verified	void	prepared
@@ -5434,26 +5434,29 @@ compiler/dependencies	return	scpp\compiler\reference_call_node::cycle_return_tar
 compiler/dependencies	return	scpp\compiler\reference_call_target::cycle_callee	both	24	?reference_call_node			59	?reference_call_node		prepared	verified	?reference_call_node	prepared
 compiler/dependencies	return	scpp\compiler\watch_subscription::__construct	mirror only					11			prepared	verified		Mirror-only site; prepared
 compiler/dependencies	return	scpp\compiler\watch_targets::__construct	mirror only					27			prepared	verified		Mirror-only site; prepared
-compiler/diagnostics	field	scpp\compiler\diagnostic::$message_text	both	11	string			11	string		type resolved independently	verified	string	type resolved independently
-compiler/diagnostics	field	scpp\compiler\diagnostic::$offset	both	13	int		uint32	13	uint32		type resolved independently	verified	uint32	type resolved independently
-compiler/diagnostics	field	scpp\compiler\diagnostic::$source	both	10	source_file			10	source_file		type resolved independently	verified	source_file	type resolved independently
-compiler/diagnostics	field	scpp\compiler\diagnostic::$span_end	both	17	?int			16	?int		type resolved independently	verified	?int	type resolved independently
-compiler/diagnostics	field	scpp\compiler\diagnostic::$span_start	both	17	?int			15	?int		type resolved independently	verified	?int	type resolved independently
-compiler/diagnostics	field	scpp\compiler\diagnostic_group::$diagnostics	both	45	array		non-empty-list<diagnostic>	44	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($message)	both	17	string			21	string		type resolved independently	verified	string	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($offset)	both	16	int		uint32	20	uint32		type resolved independently	verified	uint32	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($source)	both	16	source_file			20	source_file		type resolved independently	verified	source_file	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_end)	both	17	?int			21	set:		type resolved independently	verified	?int	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_start)	both	17	?int			21	set:		type resolved independently	verified	?int	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::__construct($diagnostics)	both	52	array		non-empty-list<diagnostic>	53	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($errors)	both	64	array	&	array<string,diagnostic>	59	hash<diagnostic,string>	&	type resolved independently	verified	hash<diagnostic,string>	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($failure)	both	64	diagnostic|self			59	diagnostic|diagnostic_group			needs a decision		Review type difference, external contract or unavailable preparation evidence
-compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::raise($errors)	both	73	array		array<string,diagnostic>	64	hash<diagnostic,string>		type resolved independently	verified	hash<diagnostic,string>	type resolved independently
-compiler/diagnostics	return	scpp\compiler\diagnostic::__construct	both	16				20			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-compiler/diagnostics	return	scpp\compiler\diagnostic::structured	both	28	array		array<string,mixed>	29	mixed		type resolved independently	verified	mixed	type resolved independently
-compiler/diagnostics	return	scpp\compiler\diagnostic_group::__construct	both	52				53			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-compiler/diagnostics	return	scpp\compiler\diagnostic_group::collect	both	64	void			59	void		type resolved independently	verified	void	type resolved independently
-compiler/diagnostics	return	scpp\compiler\diagnostic_group::raise	both	73	void			64	void		type resolved independently	verified	void	type resolved independently
+compiler/diagnostics	field	scpp\compiler\diagnostic::$message_text	both	18	string			18	string		prepared	verified	string	prepared
+compiler/diagnostics	field	scpp\compiler\diagnostic::$offset	both	20	int		uint32	20	uint32		prepared	verified	uint32	prepared
+compiler/diagnostics	field	scpp\compiler\diagnostic::$source	both	17	source_file			17	source_file		prepared	verified	source_file	prepared
+compiler/diagnostics	field	scpp\compiler\diagnostic::$span_end	both	24	?int			23	?int		prepared	verified	?int	prepared
+compiler/diagnostics	field	scpp\compiler\diagnostic::$span_start	both	24	?int			22	?int		prepared	verified	?int	prepared
+compiler/diagnostics	field	scpp\compiler\diagnostic_group::$diagnostics	both	57	array		non-empty-list<diagnostic>	57	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
+compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($message)	both	24	string			28	string		prepared	verified	string	prepared
+compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($offset)	both	23	int		uint32	27	uint32		prepared	verified	uint32	prepared
+compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($source)	both	23	source_file			27	source_file		prepared	verified	source_file	prepared
+compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_end)	both	24	?int			28	set:		prepared	verified	?int	prepared
+compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_start)	both	24	?int			28	set:		prepared	verified	?int	prepared
+compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::__construct($diagnostics)	both	64	array		non-empty-list<diagnostic>	66	vector<diagnostic>		prepared	verified	vector<diagnostic>	prepared
+compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($errors)	both	81	array	&	array<string,diagnostic>	78	hash<diagnostic,string>	&	prepared	verified	hash<diagnostic,string>	prepared
+compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($failure)	both	81	diagnostic|self			78	diagnostic|diagnostic_group		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::raise($errors)	both	90	array		array<string,diagnostic>	83	hash<diagnostic,string>		prepared	verified	hash<diagnostic,string>	prepared
+compiler/diagnostics	return	scpp\compiler\compiler_diagnostic::diagnostic_text	both	10	string			10	string		prepared	verified	string	prepared
+compiler/diagnostics	return	scpp\compiler\diagnostic::__construct	both	23				27			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+compiler/diagnostics	return	scpp\compiler\diagnostic::diagnostic_text	both	34	string			34	string		prepared	verified	string	prepared
+compiler/diagnostics	return	scpp\compiler\diagnostic::structured	both	40	array		array<string,mixed>	42	mixed		prepared	verified	mixed	prepared
+compiler/diagnostics	return	scpp\compiler\diagnostic_group::__construct	both	64				66			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+compiler/diagnostics	return	scpp\compiler\diagnostic_group::collect	both	81	void			78	void		prepared	verified	void	prepared
+compiler/diagnostics	return	scpp\compiler\diagnostic_group::diagnostic_text	both	74	string			72	string		prepared	verified	string	prepared
+compiler/diagnostics	return	scpp\compiler\diagnostic_group::raise	both	90	void			83	void		prepared	verified	void	prepared
 compiler/flavor	enum case	scpp\compiler\flavor::cpp	both	13	scpp\compiler\flavor			13	scpp\compiler\flavor		prepared	verified	scpp\compiler\flavor	prepared
 compiler/flavor	enum case	scpp\compiler\flavor::js	both	15	scpp\compiler\flavor			15	scpp\compiler\flavor		prepared	verified	scpp\compiler\flavor	prepared
 compiler/flavor	enum case	scpp\compiler\flavor::php	both	14	scpp\compiler\flavor			14	scpp\compiler\flavor		prepared	verified	scpp\compiler\flavor	prepared
@@ -5784,11 +5787,11 @@ host/build_records	return	scpp\compiler\project_build_report::fields	both	194	ar
 host/build_records	return	scpp\compiler\project_build_report::with_native	both	204	self			142	project_build_report		prepared	verified	project_build_report	prepared; lexical self
 host/cli	parameter	scpp\compiler\Compiler_Cli::compile($arguments)	both	149	array		list<string>	44	vector<string>		prepared	verified	vector<string>	prepared
 host/cli	parameter	scpp\compiler\Compiler_Cli::compile($flavor)	both	149	flavor			44	flavor		prepared	verified	flavor	prepared
-host/cli	parameter	scpp\compiler\Compiler_Cli::report_failure($error)	both	114	\RuntimeException			25	\RuntimeException			needs a decision		Review type difference, external contract or unavailable preparation evidence
-host/cli	parameter	scpp\compiler\Compiler_Cli::report_failure($structured)	both	114	bool			25	bool		type resolved independently	verified	bool	type resolved independently
+host/cli	parameter	scpp\compiler\Compiler_Cli::report_failure($error)	both	114	\RuntimeException		Exception	25	Exception		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+host/cli	parameter	scpp\compiler\Compiler_Cli::report_failure($structured)	both	114	bool			25	bool		prepared	verified	bool	prepared
 host/cli	parameter	scpp\compiler\Compiler_Cli::run($arguments)	both	17	array		list<string>	18	vector<string>		prepared	verified	vector<string>	prepared
 host/cli	return	scpp\compiler\Compiler_Cli::compile	both	149	int		int32	44	int32		prepared	verified	int32	prepared
-host/cli	return	scpp\compiler\Compiler_Cli::report_failure	both	114	void			25	void		type resolved independently	verified	void	type resolved independently
+host/cli	return	scpp\compiler\Compiler_Cli::report_failure	both	114	void			25	void		prepared	verified	void	prepared
 host/cli	return	scpp\compiler\Compiler_Cli::run	both	17	int		int32	18	int32		prepared	verified	int32	prepared
 host/cli	return	scpp\compiler\Compiler_Cli::usage	both	127	string			31	string		prepared	verified	string	prepared
 host/compilation	parameter	scpp\compiler\Compilation_Inspection::binding($statement)	both	191	ast_local_declaration|ast_storage_write|ast_call_statement			61	ast_binding_action		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
@@ -7546,21 +7549,21 @@ types/struct	parameter	scpp\compiler\record_type_definition::method_symbol($watc
 types/struct	parameter	scpp\compiler\record_type_definition::permits_protected_access($context)	both	614	ast_node			346	ast_node		prepared	verified	ast_node	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::permits_protected_access($receiver)	both	614	?self			346	?record_type_definition		prepared	verified	?record_type_definition	prepared; lexical self
 types/struct	parameter	scpp\compiler\record_type_definition::permits_protected_access($watcher)	both	615	?dependency_watcher			347	?dependency_watcher		prepared	verified	?dependency_watcher	prepared
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($active)	both	767	array	&	array<string,bool>	440	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($failed)	both	767	array	&	array<string,\RuntimeException>	440	hash<\RuntimeException,string>	&		needs a decision		Select a collection, record or boundary contract
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($symbols)	both	766	scope			439	scope		type resolved independently	verified	scope	type resolved independently
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($type)	both	766	application_collection_type			439	application_collection_type		type resolved independently	verified	application_collection_type	type resolved independently
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($work)	both	767	?preparation_work			440	?preparation_work		type resolved independently	verified	?preparation_work	type resolved independently
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($active)	both	767	array	&	array<string,bool>	440	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($failed)	both	767	array	&	array<string,compiler_diagnostic>	440	hash<compiler_diagnostic,string>	&	prepared	verified	hash<compiler_diagnostic,string>	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($symbols)	both	766	scope			439	scope		prepared	verified	scope	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($type)	both	766	application_collection_type			439	application_collection_type		prepared	verified	application_collection_type	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_collection_records($work)	both	767	?preparation_work			440	?preparation_work		prepared	verified	?preparation_work	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::prepare_iterator($symbols)	both	394	scope			178	scope		prepared	verified	scope	prepared
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($active)	both	182	array	&	array<string,bool>	159	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($concrete_field)	both	182	bool			159	bool		type resolved independently	verified	bool	type resolved independently
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($failed)	both	182	array	&	array<string,\RuntimeException>	159	hash<\RuntimeException,string>	&		needs a decision		Select a collection, record or boundary contract
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($symbols)	both	182	scope			159	scope		type resolved independently	verified	scope	type resolved independently
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($work)	both	182	?preparation_work			159	?preparation_work		type resolved independently	verified	?preparation_work	type resolved independently
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_members($active)	both	211	array	&	array<string,bool>	165	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_members($failed)	both	211	array	&	array<string,\RuntimeException>	165	hash<\RuntimeException,string>	&		needs a decision		Select a collection, record or boundary contract
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_members($symbols)	both	211	scope			165	scope		type resolved independently	verified	scope	type resolved independently
-types/struct	parameter	scpp\compiler\record_type_definition::prepare_members($work)	both	211	?preparation_work			165	?preparation_work		type resolved independently	verified	?preparation_work	type resolved independently
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($active)	both	182	array	&	array<string,bool>	159	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($concrete_field)	both	182	bool			159	bool		prepared	verified	bool	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($failed)	both	182	array	&	array<string,compiler_diagnostic>	159	hash<compiler_diagnostic,string>	&	prepared	verified	hash<compiler_diagnostic,string>	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($symbols)	both	182	scope			159	scope		prepared	verified	scope	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_layout($work)	both	182	?preparation_work			159	?preparation_work		prepared	verified	?preparation_work	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_members($active)	both	211	array	&	array<string,bool>	165	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_members($failed)	both	211	array	&	array<string,compiler_diagnostic>	165	hash<compiler_diagnostic,string>	&	prepared	verified	hash<compiler_diagnostic,string>	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_members($symbols)	both	211	scope			165	scope		prepared	verified	scope	prepared
+types/struct	parameter	scpp\compiler\record_type_definition::prepare_members($work)	both	211	?preparation_work			165	?preparation_work		prepared	verified	?preparation_work	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::require_complete_value($runtime_owned)	both	694	bool			380	bool		prepared	verified	bool	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::require_complete_value($site)	both	694	ast_node			380	ast_node		prepared	verified	ast_node	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::require_destruction($runtime_owned)	both	703	bool			386	bool		prepared	verified	bool	prepared
@@ -7658,10 +7661,10 @@ types/struct	return	scpp\compiler\record_type_definition::lower_scalar_conversio
 types/struct	return	scpp\compiler\record_type_definition::method_symbol	both	576	?symbol_entry			332	?symbol_entry		type resolved independently	verified	?symbol_entry	type resolved independently
 types/struct	return	scpp\compiler\record_type_definition::permits_protected_access	both	615	bool			347	bool		prepared	verified	bool	prepared
 types/struct	return	scpp\compiler\record_type_definition::polymorphic	both	606	bool			339	bool		prepared	verified	bool	prepared
-types/struct	return	scpp\compiler\record_type_definition::prepare_collection_records	both	767	void			440	void		type resolved independently	verified	void	type resolved independently
+types/struct	return	scpp\compiler\record_type_definition::prepare_collection_records	both	767	void			440	void		prepared	verified	void	prepared
 types/struct	return	scpp\compiler\record_type_definition::prepare_iterator	both	394	void			178	void		prepared	verified	void	prepared
-types/struct	return	scpp\compiler\record_type_definition::prepare_layout	both	182	record_layout_state			159	record_layout_state		type resolved independently	verified	record_layout_state	type resolved independently
-types/struct	return	scpp\compiler\record_type_definition::prepare_members	both	211	record_layout_state			165	record_layout_state		type resolved independently	verified	record_layout_state	type resolved independently
+types/struct	return	scpp\compiler\record_type_definition::prepare_layout	both	182	record_layout_state			159	record_layout_state		prepared	verified	record_layout_state	prepared
+types/struct	return	scpp\compiler\record_type_definition::prepare_members	both	211	record_layout_state			165	record_layout_state		prepared	verified	record_layout_state	prepared
 types/struct	return	scpp\compiler\record_type_definition::record_result	both	741	record_result_type_definition			411	record_result_type_definition		prepared	verified	record_result_type_definition	prepared
 types/struct	return	scpp\compiler\record_type_definition::require_complete_value	both	694	void			380	void		prepared	verified	void	prepared
 types/struct	return	scpp\compiler\record_type_definition::require_destruction	both	703	void			386	void		prepared	verified	void	prepared

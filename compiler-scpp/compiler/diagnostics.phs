@@ -3,8 +3,15 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Shared failure retained by layout preparation and reported by the host. */
+abstract class compiler_diagnostic extends Exception
+{
+	/** Human-readable diagnostic including source locations. */
+	abstract public function diagnostic_text(): string;
+}
+
 /** A source-language failure carrying the original source snapshot and byte offset, formatted as path:line:column. */
-final class diagnostic extends \RuntimeException
+final class diagnostic extends compiler_diagnostic
 {
 	/** Native shared-owning; diagnostic retains source bytes. */
 	public readonly source_file $source;
@@ -23,6 +30,12 @@ final class diagnostic extends \RuntimeException
 		throw new \Exception("Unported class:diagnostic:method:__construct");
 	}
 
+	###:migration_stub:class:diagnostic:method:diagnostic_text
+	public override function diagnostic_text(): string
+	{
+		return "";
+	}
+
 	/** Preserve point diagnostics when a producer has only an insertion or error anchor. @return array<string,mixed> */
 	###:migration_stub:class:diagnostic:method:structured
 	###:migration_map:class:diagnostic:method:structured:return:from:array:to:mixed Published report boundary.
@@ -37,7 +50,7 @@ final class diagnostic extends \RuntimeException
  * Minimal batch failure: all duplicate diagnostics, formatted one per line for the CLI.
  * Example: three declarations of ping produce two diagnostics, both naming the original location.
  */
-final class diagnostic_group extends \RuntimeException
+final class diagnostic_group extends compiler_diagnostic
 {
 	/** @var diagnostic[] Native owning diagnostic values. */
 	###:migration_map:class:diagnostic_group:property:diagnostics:from:array:to:vector<diagnostic> Validate non-empty before exposing the first diagnostic.
@@ -53,6 +66,12 @@ final class diagnostic_group extends \RuntimeException
 	public function __construct(vector<diagnostic> $diagnostics /** non-empty-list<diagnostic> */)
 	{
 		throw new \Exception("Unported class:diagnostic_group:method:__construct");
+	}
+
+	###:migration_stub:class:diagnostic_group:method:diagnostic_text
+	public override function diagnostic_text(): string
+	{
+		return "";
 	}
 
 	###:migration_stub:class:diagnostic_group:method:collect

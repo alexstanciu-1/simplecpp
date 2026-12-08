@@ -22,7 +22,7 @@ final class Compiler_Cli
 
 	/** Keep human-readable diagnostics by default and serialize each collected error separately on request. */
 	###:migration_stub:class:Compiler_Cli:method:report_failure
-	private static function report_failure(\RuntimeException $error, bool $structured): void
+	private static function report_failure(Exception $error, bool $structured): void
 	{
 	}
 
