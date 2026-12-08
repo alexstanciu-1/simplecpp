@@ -1135,3 +1135,14 @@ The constructor initializes both readonly links from their corresponding declara
 arguments using `weak()`. All 152 staged files parsed, grouped preparation reported
 zero diagnostics, and the project command completed C++ publication. Executable
 body parity and native compilation are outside this declaration probe.
+
+### Native object compilation
+
+The private record layout walk now follows optional field storage to its payload
+before collecting declarations. In the regenerated mirror the only changed
+translation unit was `03_parse/structures/structs.cpp`, which now includes
+`enum_dependency_use.hpp` for `ast_nullsafe_member::$enum_property`.
+
+All 152 staged sources parsed and prepared without diagnostics. Clang 18.1.3
+on dev002 compiled all 153 manifest entries to fresh objects with C++23, libc++
+and `-O2`, without a forced include. Linking and execution remain unverified.

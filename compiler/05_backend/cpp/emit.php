@@ -1320,6 +1320,7 @@ CPP;
 		}
 		foreach ($record->fields as $field) {
 			$type = $field->storage_type();
+			if ($type instanceof application_optional_type) $type = $type->payload_type;
 			if ($type instanceof record_type_definition || $type instanceof enum_type_definition) {
 				$this->type_prototypes($type->declaration, $seen, $unit_headers, $runtime_headers, $layouts, $owners);
 			} elseif ($type instanceof record_handle_definition) {
