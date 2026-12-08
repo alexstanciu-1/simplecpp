@@ -1,2 +1,1 @@
 common_fix	file	staged_line	diagnostic
-Readonly initialization	compiler-scpp/types/struct.phs	13	Readonly property is not initialized: contract

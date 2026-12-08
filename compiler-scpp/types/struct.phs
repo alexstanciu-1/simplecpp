@@ -11,6 +11,8 @@ final class method_adaptation
 
 	public function __construct(ast_function_declaration $contract, ast_function_declaration $implementation)
 	{
+		$this->contract = weak($contract);
+		$this->implementation = weak($implementation);
 	}
 }
 

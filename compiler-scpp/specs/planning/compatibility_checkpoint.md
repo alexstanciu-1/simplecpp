@@ -1128,3 +1128,10 @@ field name weak after ordinary instance access.
 All 152 files parsed. Grouped preparation and a run retaining the four new
 helper bodies both reported only method_adaptation::$contract. Its constructor
 is empty and also declares a readonly weak implementation link.
+
+### Method adaptation weak links
+
+The constructor initializes both readonly links from their corresponding declaration
+arguments using `weak()`. All 152 staged files parsed, grouped preparation reported
+zero diagnostics, and the project command completed C++ publication. Executable
+body parity and native compilation are outside this declaration probe.
