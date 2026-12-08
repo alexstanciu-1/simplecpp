@@ -154,7 +154,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/modules	field	scpp\compiler\source_unit::$module	both	147	module			141	module		prepared	needs a decision		Validate ownership and lifetime at this site
 01_prepare_inputs/modules	field	scpp\compiler\source_unit::$mtime	both	152	int		int64	146	int		prepared	verified	int	prepared
 01_prepare_inputs/modules	field	scpp\compiler\source_unit::$path	both	148	string			142	string		prepared	verified	string	prepared
-01_prepare_inputs/modules	field	scpp\compiler\source_unit::$size	both	154	int		uint64	148	int		prepared	known mapping to apply	uint64	PHP inline width hint
+01_prepare_inputs/modules	field	scpp\compiler\source_unit::$size	both	154	int		uint64	148	uint64		prepared	verified	uint64	prepared
 01_prepare_inputs/modules	field	scpp\compiler\source_unit::$status	both	150	change_status			144	change_status		prepared	verified	change_status	prepared
 01_prepare_inputs/modules	parameter	scpp\compiler\compilation_session::__construct($cpp_namespace)	both	53	string			58	string		prepared	verified	string	prepared
 01_prepare_inputs/modules	parameter	scpp\compiler\compilation_session::__construct($entry)	both	53	module			58	module		prepared	verified	module	prepared

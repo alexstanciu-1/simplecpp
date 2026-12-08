@@ -15,6 +15,7 @@ class Packet {
     public vector<Flavor> $tags = [];
     public hash<Flavor,string> $labels = [];
     public ?hash<string,string> $changes = null;
+    public uint64 $size;
     public ?uint32 $u = null;
     public ?int32 $i = null;
     public ?uint16 $conversion = null;
@@ -34,6 +35,7 @@ $p->completion = (uint8)255;
 if ((int)$p->conversion !== 65535 || (int)$p->completion !== 255) { return 93; }
 $p->conversion = (uint16)0;
 if ($p->conversion === null || (int)$p->conversion !== 0) { return 94; }
+var_dump($p->size);
 $p->tags[] = Flavor::red;
 $p->labels["r"] = Flavor::red;
 $rows hash<Row,uint32> = [];
@@ -43,7 +45,8 @@ $rows[$k] = new Row();
 $wide hash<Row,uint64> = [];
 $first = stable_hash_string_u64("abc");
 $second = stable_hash_string_u64("xyz");
-$wide[$first] = $rows[$k];
+$p->size = $first;
+$wide[$p->size] = $rows[$k];
 $wide[$second] = new Row();
 if (count($wide) !== 2 || $wide[$first] !== $rows[$k] || $wide[$second] === $rows[$k]) { return 91; }
 $text hash<?string,string> = [];
@@ -90,7 +93,7 @@ def check(work):
             fresh.stdin.close()
             fresh.wait()
         assert artifacts(output) == before == artifacts(work / 'fresh')
-        measure(output, work / 'native', b'redred81value0429496729522')
+        measure(output, work / 'native', b'int(0)\nredred81value0429496729522')
     finally:
         process.stdin.close()
         process.wait()

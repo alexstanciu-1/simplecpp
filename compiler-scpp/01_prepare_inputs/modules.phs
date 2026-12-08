@@ -145,7 +145,7 @@ final class source_unit
 	/** Filesystem timestamp in seconds. */
 	public int $mtime /** int64 */ = 0;
 	/** File size in bytes. */
-	public int $size /** uint64 */ = 0;
+	public uint64 $size;
 	/**
 	 * Retained frontend root; unchanged generations share this reference. Null before
 	 * collection/native inputs.
