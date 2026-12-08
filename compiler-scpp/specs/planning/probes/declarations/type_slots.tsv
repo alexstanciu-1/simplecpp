@@ -5688,32 +5688,38 @@ host/build_records	return	scpp\compiler\native_toolchain_configuration::__constr
 host/build_records	return	scpp\compiler\project_build_report::__construct	both	131				109			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 host/build_records	return	scpp\compiler\project_build_report::fields	both	148	array		array<string,mixed>	121	array			needs a decision		Select a collection, record or boundary contract
 host/build_records	return	scpp\compiler\project_build_report::with_native	both	157	self			126	project_build_report		prepared	verified	project_build_report	prepared; lexical self
-host/cli	parameter	scpp\compiler\Compiler_Cli::compile($arguments)	both	148	array		list<string>	44	vector<string>		prepared	verified	vector<string>	prepared
-host/cli	parameter	scpp\compiler\Compiler_Cli::compile($flavor)	both	148	flavor			44	flavor		prepared	verified	flavor	prepared
-host/cli	parameter	scpp\compiler\Compiler_Cli::report_failure($error)	both	113	\RuntimeException			25	\RuntimeException			needs a decision		Review type difference, external contract or unavailable preparation evidence
-host/cli	parameter	scpp\compiler\Compiler_Cli::report_failure($structured)	both	113	bool			25	bool		type resolved independently	verified	bool	type resolved independently
+host/cli	parameter	scpp\compiler\Compiler_Cli::compile($arguments)	both	149	array		list<string>	44	vector<string>		prepared	verified	vector<string>	prepared
+host/cli	parameter	scpp\compiler\Compiler_Cli::compile($flavor)	both	149	flavor			44	flavor		prepared	verified	flavor	prepared
+host/cli	parameter	scpp\compiler\Compiler_Cli::report_failure($error)	both	114	\RuntimeException			25	\RuntimeException			needs a decision		Review type difference, external contract or unavailable preparation evidence
+host/cli	parameter	scpp\compiler\Compiler_Cli::report_failure($structured)	both	114	bool			25	bool		type resolved independently	verified	bool	type resolved independently
 host/cli	parameter	scpp\compiler\Compiler_Cli::run($arguments)	both	17	array		list<string>	18	vector<string>		prepared	verified	vector<string>	prepared
-host/cli	return	scpp\compiler\Compiler_Cli::compile	both	148	int		int32	44	int32		prepared	verified	int32	prepared
-host/cli	return	scpp\compiler\Compiler_Cli::report_failure	both	113	void			25	void		type resolved independently	verified	void	type resolved independently
+host/cli	return	scpp\compiler\Compiler_Cli::compile	both	149	int		int32	44	int32		prepared	verified	int32	prepared
+host/cli	return	scpp\compiler\Compiler_Cli::report_failure	both	114	void			25	void		type resolved independently	verified	void	type resolved independently
 host/cli	return	scpp\compiler\Compiler_Cli::run	both	17	int		int32	18	int32		prepared	verified	int32	prepared
-host/cli	return	scpp\compiler\Compiler_Cli::usage	both	126	string			31	string		prepared	verified	string	prepared
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::binding($statement)	both	184	ast_local_declaration|ast_storage_write|ast_call_statement			56	ast_binding_action		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::body($program)	both	85	ast_statement_block			48	ast_statement_block		type resolved independently	verified	ast_statement_block	type resolved independently
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::collection($file)	both	14	ast_file_node			16	ast_file_node		type resolved independently	verified	ast_file_node	type resolved independently
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::global_row($global)	both	71	ast_global_declaration			36	ast_global_declaration		type resolved independently	verified	ast_global_declaration	type resolved independently
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::program($program)	both	49	prepared_entry			28	prepared_entry		type resolved independently	verified	prepared_entry	type resolved independently
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::value($value)	both	222	ast_expression			68	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::write_scalar($key)	both	354	string			75	string		type resolved independently	verified	string	type resolved independently
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::write_scalar($row)	both	354	array	&	mixed[]	75	array	&		needs a decision		Boundary, identity or shape needs site-specific qualification
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::write_scalar($type)	PHP only	354	type_definition							known mapping to apply	type_definition	Mirror declaration absent at this path; reconcile symbol first
-host/compilation	parameter	scpp\compiler\Compilation_Inspection::write_scalar($value)	both	355	int|float|bool|null|constant_evaluation		int64|float64|bool|null|constant_evaluation	76	constant_fact		type resolved independently	verified	constant_fact	Five-state numeric constant contract
-host/compilation	return	scpp\compiler\Compilation_Inspection::binding	both	184	array		array<string,mixed>	56	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/compilation	return	scpp\compiler\Compilation_Inspection::body	both	85	array		array<string,mixed>	48	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/compilation	return	scpp\compiler\Compilation_Inspection::collection	both	14	array		array<string,mixed>	16	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/compilation	return	scpp\compiler\Compilation_Inspection::global_row	both	71	array		array<string,mixed>	36	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/compilation	return	scpp\compiler\Compilation_Inspection::program	both	49	array		array<string,mixed>	28	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/compilation	return	scpp\compiler\Compilation_Inspection::value	both	222	array		array<string,mixed>	68	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/compilation	return	scpp\compiler\Compilation_Inspection::write_scalar	both	355	void			76	void		type resolved independently	verified	void	type resolved independently
+host/cli	return	scpp\compiler\Compiler_Cli::usage	both	127	string			31	string		prepared	verified	string	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::binding($statement)	both	191	ast_local_declaration|ast_storage_write|ast_call_statement			61	ast_binding_action		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::binding_row($statement)	both	196	ast_local_declaration|ast_storage_write|ast_call_statement			66	ast_binding_action		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::body($program)	both	87	ast_statement_block			48	ast_statement_block		prepared	verified	ast_statement_block	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::body_row($program)	both	92	ast_statement_block			53	ast_statement_block		prepared	verified	ast_statement_block	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::collection($file)	both	16	ast_file_node			16	ast_file_node		prepared	verified	ast_file_node	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::global_row($global)	both	73	ast_global_declaration			36	ast_global_declaration		prepared	verified	ast_global_declaration	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::program($program)	both	51	prepared_entry			28	prepared_entry		prepared	verified	prepared_entry	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::value($value)	both	234	ast_expression			78	ast_expression		prepared	verified	ast_expression	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::value_row($value)	both	239	ast_expression			83	ast_expression		prepared	verified	ast_expression	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::write_scalar($key)	both	378	string			89	string		prepared	verified	string	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::write_scalar($row)	both	378	inspection_writer			89	inspection_writer		prepared	verified	inspection_writer	prepared
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::write_scalar($type)	PHP only	378	type_definition							known mapping to apply	type_definition	Mirror declaration absent at this path; reconcile symbol first
+host/compilation	parameter	scpp\compiler\Compilation_Inspection::write_scalar($value)	both	379	int|float|bool|null|constant_evaluation		int64|float64|bool|null|constant_evaluation	90	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
+host/compilation	return	scpp\compiler\Compilation_Inspection::binding	both	191	array		array<string,mixed>	61	mixed		prepared	verified	mixed	prepared
+host/compilation	return	scpp\compiler\Compilation_Inspection::binding_row	both	196	inspection_writer			66	inspection_writer		prepared	verified	inspection_writer	prepared
+host/compilation	return	scpp\compiler\Compilation_Inspection::body	both	87	array		array<string,mixed>	48	mixed		prepared	verified	mixed	prepared
+host/compilation	return	scpp\compiler\Compilation_Inspection::body_row	both	92	inspection_writer			53	inspection_writer		prepared	verified	inspection_writer	prepared
+host/compilation	return	scpp\compiler\Compilation_Inspection::collection	both	16	array		array<string,mixed>	16	mixed		prepared	verified	mixed	prepared
+host/compilation	return	scpp\compiler\Compilation_Inspection::global_row	both	73	array		array<string,mixed>	36	mixed		prepared	verified	mixed	prepared
+host/compilation	return	scpp\compiler\Compilation_Inspection::program	both	51	array		array<string,mixed>	28	mixed		prepared	verified	mixed	prepared
+host/compilation	return	scpp\compiler\Compilation_Inspection::value	both	234	array		array<string,mixed>	78	mixed		prepared	verified	mixed	prepared
+host/compilation	return	scpp\compiler\Compilation_Inspection::value_row	both	239	inspection_writer			83	inspection_writer		prepared	verified	inspection_writer	prepared
+host/compilation	return	scpp\compiler\Compilation_Inspection::write_scalar	both	379	void			90	void		prepared	verified	void	prepared
 host/fragment_worker	parameter	fragment_bytes($length)	both	9	int			3	int		prepared	verified	int	prepared
 host/fragment_worker	return	fragment_bytes	both	9	string			3	string		prepared	verified	string	prepared
 host/frontend_service	constant	scpp\compiler\Frontend_Service::IDLE_SECONDS	both	12	int		uint32	12	uint32		prepared	verified	uint32	prepared
@@ -5732,6 +5738,15 @@ host/frontend_service	return	scpp\compiler\Frontend_Service::request	both	21	arr
 host/frontend_service	return	scpp\compiler\Frontend_Service::root	both	208	string			39	string		prepared	verified	string	prepared
 host/frontend_service	return	scpp\compiler\Frontend_Service::serve	both	87	void			34	void		type resolved independently	verified	void	type resolved independently
 host/frontend_service	return	scpp\compiler\Frontend_Service::write	both	252	void			74	void		type resolved independently	verified	void	type resolved independently
+host/inspection_writer	field	scpp\compiler\inspection_writer::$fields	both	9	array		array<string,mixed>	10	mixed		prepared	verified	mixed	prepared
+host/inspection_writer	parameter	scpp\compiler\inspection_writer::__construct($fields)	both	11	array		array<string,mixed>	13	mixed		prepared	verified	mixed	prepared
+host/inspection_writer	parameter	scpp\compiler\inspection_writer::append($key)	both	21	string			21	string		prepared	verified	string	prepared
+host/inspection_writer	parameter	scpp\compiler\inspection_writer::append($value)	both	21	mixed			21	mixed		prepared	verified	mixed	prepared
+host/inspection_writer	parameter	scpp\compiler\inspection_writer::field($key)	both	16	string			17	string		prepared	verified	string	prepared
+host/inspection_writer	parameter	scpp\compiler\inspection_writer::field($value)	both	16	mixed			17	mixed		prepared	verified	mixed	prepared
+host/inspection_writer	return	scpp\compiler\inspection_writer::__construct	both	11				13			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+host/inspection_writer	return	scpp\compiler\inspection_writer::append	both	21	void			21	void		prepared	verified	void	prepared
+host/inspection_writer	return	scpp\compiler\inspection_writer::field	both	16	void			17	void		prepared	verified	void	prepared
 host/native_build	constant	scpp\compiler\Native_Build::CONTEXT_STAMP	both	11	string			14	string		prepared	verified	string	prepared
 host/native_build	parameter	scpp\compiler\Native_Build::build($config)	both	169	native_toolchain_configuration			85	native_toolchain_configuration		prepared	verified	native_toolchain_configuration	prepared
 host/native_build	parameter	scpp\compiler\Native_Build::build($directory)	both	170	string			86	string		prepared	verified	string	prepared
@@ -5841,19 +5856,23 @@ host/selector	parameter	scpp\compiler\Selector_Command::run($args)	both	56	array
 host/selector	parameter	scpp\compiler\Selector_Command::trees($paths)	both	14	array		list<string>	20	vector<string>		prepared	verified	vector<string>	prepared
 host/selector	return	scpp\compiler\Selector_Command::run	both	56	int			29	int		prepared	verified	int	prepared
 host/selector	return	scpp\compiler\Selector_Command::trees	both	14	int			20	int		prepared	verified	int	prepared
-host/syntax	parameter	scpp\compiler\Syntax_Inspection::expression($expression)	both	103	ast_expression			50	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-host/syntax	parameter	scpp\compiler\Syntax_Inspection::file($file)	both	14	ast_file_node			16	ast_file_node		type resolved independently	verified	ast_file_node	type resolved independently
-host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($end)	both	89	?int		uint32	36	?uint32		type resolved independently	verified	?uint32	type resolved independently
-host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($name)	both	89	string			36	string		type resolved independently	verified	string	type resolved independently
-host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($owner)	both	89	ast_node			36	ast_node		type resolved independently	verified	ast_node	type resolved independently
-host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($position)	both	89	int		uint32	36	uint32		type resolved independently	verified	uint32	type resolved independently
-host/syntax	parameter	scpp\compiler\Syntax_Inspection::span($span)	both	79	ast_node			24	ast_node		type resolved independently	verified	ast_node	type resolved independently
-host/syntax	parameter	scpp\compiler\Syntax_Inspection::statement($statement)	both	288	ast_statement			64	ast_statement		type resolved independently	verified	ast_statement	type resolved independently
-host/syntax	return	scpp\compiler\Syntax_Inspection::expression	both	103	array		array<string,mixed>	50	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/syntax	return	scpp\compiler\Syntax_Inspection::file	both	14	array		array<string,mixed>	16	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/syntax	return	scpp\compiler\Syntax_Inspection::name	both	89	array		array{text:string,span:array{start:uint32,end:uint32}}	36	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/syntax	return	scpp\compiler\Syntax_Inspection::span	both	79	array		array{start:uint32,end:uint32}	24	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/syntax	return	scpp\compiler\Syntax_Inspection::statement	both	288	array		array<string,mixed>	64	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::expression($expression)	both	103	ast_expression			45	ast_expression		prepared	verified	ast_expression	prepared
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::expression_row($expression)	both	108	ast_expression			50	ast_expression		prepared	verified	ast_expression	prepared
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::file($file)	both	16	ast_file_node			16	ast_file_node		prepared	verified	ast_file_node	prepared
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($end)	both	89	?int		uint32	31	?uint32		prepared	verified	?uint32	prepared
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($name)	both	89	string			31	string		prepared	verified	string	prepared
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($owner)	both	89	ast_node			31	ast_node		prepared	verified	ast_node	prepared
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::name($position)	both	89	int		uint32	31	uint32		prepared	verified	uint32	prepared
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::span($span)	both	81	ast_node			22	ast_node		prepared	verified	ast_node	prepared
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::statement($statement)	both	293	ast_statement			64	ast_statement		prepared	verified	ast_statement	prepared
+host/syntax	parameter	scpp\compiler\Syntax_Inspection::statement_row($statement)	both	298	ast_statement			69	ast_statement		prepared	verified	ast_statement	prepared
+host/syntax	return	scpp\compiler\Syntax_Inspection::expression	both	103	array		array<string,mixed>	45	mixed		prepared	verified	mixed	prepared
+host/syntax	return	scpp\compiler\Syntax_Inspection::expression_row	both	108	inspection_writer			50	inspection_writer		prepared	verified	inspection_writer	prepared
+host/syntax	return	scpp\compiler\Syntax_Inspection::file	both	16	array		array<string,mixed>	16	mixed		prepared	verified	mixed	prepared
+host/syntax	return	scpp\compiler\Syntax_Inspection::name	both	89	inspection_writer			31	inspection_writer		prepared	verified	inspection_writer	prepared
+host/syntax	return	scpp\compiler\Syntax_Inspection::span	both	81	inspection_writer			22	inspection_writer		prepared	verified	inspection_writer	prepared
+host/syntax	return	scpp\compiler\Syntax_Inspection::statement	both	293	array		array<string,mixed>	64	mixed		prepared	verified	mixed	prepared
+host/syntax	return	scpp\compiler\Syntax_Inspection::statement_row	both	298	inspection_writer			69	inspection_writer		prepared	verified	inspection_writer	prepared
 types/async	field	scpp\compiler\async_task_binding::$identity	both	10	string			10	string		prepared	verified	string	prepared
 types/async	field	scpp\compiler\async_task_storage::$task_binding	mirror only					58	?async_task_binding		type resolved independently	verified		Mirror-only site; type resolved independently
 types/async	field	scpp\compiler\concrete_async_task::$task_binding	PHP only	54	?async_task_binding							known mapping to apply	?async_task_binding	Mirror declaration absent at this path; reconcile symbol first

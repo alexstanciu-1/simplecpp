@@ -12,10 +12,10 @@ final class Compilation_Inspection
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Compilation_Inspection:method:collection
-	###:migration_issue:record_shape:class:Compilation_Inspection:method:collection:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
-	public static function collection(ast_file_node $file): array /** array<string,mixed> */
+	###:migration_map:class:Compilation_Inspection:method:collection:return:from:array:to:mixed Ordered fields at the inspection boundary.
+	public static function collection(ast_file_node $file): mixed
 	{
-		return [];
+		return null;
 	}
 
 	/**
@@ -24,18 +24,18 @@ final class Compilation_Inspection
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Compilation_Inspection:method:program
-	###:migration_issue:record_shape:class:Compilation_Inspection:method:program:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
-	public static function program(prepared_entry $program): array /** array<string,mixed> */
+	###:migration_map:class:Compilation_Inspection:method:program:return:from:array:to:mixed Ordered fields at the inspection boundary.
+	public static function program(prepared_entry $program): mixed
 	{
-		return [];
+		return null;
 	}
 
 	/** Inspect the converted global initializer in both whole-program and per-file reports. @return mixed[] */
 	###:migration_stub:class:Compilation_Inspection:method:global_row
-	###:migration_issue:record_shape:class:Compilation_Inspection:method:global_row:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
-	public static function global_row(ast_global_declaration $global): array /** array<string,mixed> */
+	###:migration_map:class:Compilation_Inspection:method:global_row:return:from:array:to:mixed Ordered fields at the inspection boundary.
+	public static function global_row(ast_global_declaration $global): mixed
 	{
-		return [];
+		return null;
 	}
 
 	/**
@@ -44,18 +44,28 @@ final class Compilation_Inspection
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Compilation_Inspection:method:body
-	###:migration_issue:record_shape:class:Compilation_Inspection:method:body:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
-	public static function body(ast_statement_block $program): array /** array<string,mixed> */
+	###:migration_map:class:Compilation_Inspection:method:body:return:from:array:to:mixed Ordered fields at the inspection boundary.
+	public static function body(ast_statement_block $program): mixed
 	{
-		return [];
+		return null;
+	}
+
+	private static function body_row(ast_statement_block $program): inspection_writer
+	{
+		throw new \Exception("Declaration stub");
 	}
 
 	/** @return mixed[] Declaration/write facts shared by body inspection and for headers. */
 	###:migration_stub:class:Compilation_Inspection:method:binding
-	###:migration_issue:record_shape:class:Compilation_Inspection:method:binding:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
-	private static function binding(ast_binding_action $statement): array /** array<string,mixed> */
+	###:migration_map:class:Compilation_Inspection:method:binding:return:from:array:to:mixed Ordered fields at the inspection boundary.
+	private static function binding(ast_binding_action $statement): mixed
 	{
-		return [];
+		return null;
+	}
+
+	private static function binding_row(ast_binding_action $statement): inspection_writer
+	{
+		throw new \Exception("Declaration stub");
 	}
 
 	/**
@@ -64,15 +74,19 @@ final class Compilation_Inspection
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Compilation_Inspection:method:value
-	###:migration_issue:record_shape:class:Compilation_Inspection:method:value:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
-	private static function value(ast_expression $value): array /** array<string,mixed> */
+	###:migration_map:class:Compilation_Inspection:method:value:return:from:array:to:mixed Ordered fields at the inspection boundary.
+	private static function value(ast_expression $value): mixed
 	{
-		return [];
+		return null;
 	}
-	/** Write the JSON field directly; its numeric strings must round-trip exactly. @param mixed[] $row */
+
+	private static function value_row(ast_expression $value): inspection_writer
+	{
+		throw new \Exception("Declaration stub");
+	}
+	/** Write the JSON field directly; its numeric strings must round-trip exactly. */
 	###:migration_stub:class:Compilation_Inspection:method:write_scalar
-	###:migration_issue:record_shape:class:Compilation_Inspection:method:write_scalar:parameter:row:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
-	private static function write_scalar(array &$row, string $key,
+	private static function write_scalar(inspection_writer $row, string $key,
 		constant_fact $value): void
 	{
 	}

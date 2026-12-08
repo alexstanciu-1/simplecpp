@@ -31,13 +31,6 @@ Collection and record mappings	compiler-scpp/compiler/symbols.phs	92	Unknown or 
 Collection and record mappings	compiler-scpp/host/build_records.phs	75	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/host/build_records.phs	121	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/host/build_records.phs	181	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/compilation.phs	16	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/compilation.phs	28	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/compilation.phs	36	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/compilation.phs	48	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/compilation.phs	56	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/compilation.phs	68	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/compilation.phs	75	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/host/frontend_service.phs	23	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/host/frontend_service.phs	74	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/host/native_build.phs	28	Unknown or unsupported return type: array
@@ -47,11 +40,6 @@ Collection and record mappings	compiler-scpp/host/native_build.phs	48	Unknown or
 Collection and record mappings	compiler-scpp/host/native_build.phs	62	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/host/native_build.phs	68	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/host/program.phs	79	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/host/syntax.phs	16	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/syntax.phs	24	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/syntax.phs	36	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/syntax.phs	50	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/host/syntax.phs	64	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/types/runtime.phs	223	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/types/runtime.phs	245	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/types/runtime.phs	365	Unsupported instance field type: array

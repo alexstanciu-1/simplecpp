@@ -83,6 +83,7 @@ final class Compiler_Cli
 			}
 			if ($arguments[1] === 'parse')
 			{
+				require_once __DIR__ . '/syntax.php';
 				$file = (new Source_Frontend())->parse_file($arguments[3], $flavor);
 				fwrite(\STDOUT, json_encode(Syntax_Inspection::file($file), \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT)
 					. "\n");
@@ -150,6 +151,7 @@ final class Compiler_Cli
 		$source = File_Loader::load($arguments[3], $flavor);
 		$collection = (new Source_Frontend())->collect($source);
 		if ($arguments[1] === 'collect') {
+			require_once __DIR__ . '/compilation.php';
 			$data = Compilation_Inspection::collection($collection);
 		}
 		else
@@ -157,6 +159,7 @@ final class Compiler_Cli
 			$target = Native_Target::load($arguments[4]);
 			$program = (new Preparation())->prepare($collection, $target);
 			if ($arguments[1] === 'prepare') {
+				require_once __DIR__ . '/compilation.php';
 				$data = Compilation_Inspection::program($program);
 			}
 			else

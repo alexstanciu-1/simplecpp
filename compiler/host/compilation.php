@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/inspection_writer.php';
+
 /** Transient JSON views expose stage contracts without putting serialization on retained records. */
 final class Compilation_Inspection
 {
@@ -27,18 +29,18 @@ final class Compilation_Inspection
 				'return_type' => $function->return_type_reference?->spelling(),
 				'body_locals' => count($function->optional_body()?->locals ?? [])];
 		}
-		$result = ['locals' => $locals, 'references' => $references, 'functions' => $functions];
-		$result['globals'] = array_map(static fn(ast_global_declaration $global): array => [
+		$result = new inspection_writer(['locals' => $locals, 'references' => $references, 'functions' => $functions]);
+		$result->field('globals', array_map(static fn(ast_global_declaration $global): array => [
 			'name' => $global->name(), 'symbol' => $global->symbol_key(), 'type' => $global->type_reference?->spelling(),
-		], $file->globals());
-		$result['constants'] = array_map(static fn(ast_constant_declaration $constant): array => [
+		], $file->globals()));
+		$result->field('constants', array_map(static fn(ast_constant_declaration $constant): array => [
 			'name' => $constant->name(), 'symbol' => $constant->symbol_key(), 'type' => $constant->type_reference?->spelling(),
-		], $file->constants());
+		], $file->constants()));
 		if ($file->diagnostics !== []) {
-			$result['diagnostics'] = array_map(static fn(diagnostic $error): string => $error->getMessage(),
-				$file->diagnostics);
+			$result->field('diagnostics', array_map(static fn(diagnostic $error): string => $error->getMessage(),
+				$file->diagnostics));
 		}
-		return $result;
+		return $result->fields;
 	}
 
 	/**
@@ -49,32 +51,32 @@ final class Compilation_Inspection
 	public static function program(prepared_entry $program): array /** array<string,mixed> */
 	{
 		$body = $program->body();
-		$result = $body === null ? ['statements' => [], 'work' => ['statements' => 0, 'expressions' => 0, 'name_lookups' => 0]] : self::body($body);
-		$result['native_int_digits'] = $program->target->digits;
-		$result['functions'] = [];
-		$result['globals'] = array_map(self::global_row(...), $program->file->globals());
-		$result['constants'] = array_map(static fn(ast_constant_declaration $constant): array => [
+		$result = $body === null ? new inspection_writer(['statements' => [], 'work' => ['statements' => 0, 'expressions' => 0, 'name_lookups' => 0]]) : self::body_row($body);
+		$result->field('native_int_digits', $program->target->digits);
+		$result->field('functions', []);
+		$result->field('globals', array_map(self::global_row(...), $program->file->globals()));
+		$result->field('constants', array_map(static fn(ast_constant_declaration $constant): array => [
 			'name' => $constant->name(), 'type' => $constant->type_def()->name,
 			'conversion' => value_conversion::name($constant->initialization()), 'initializer' => self::value($constant->initializer),
-		], $program->file->constants());
-		$program->file->visit_implementations(static function (ast_function_declaration $function) use (&$result): void {
-			$result['functions'][] = ['name' => $function->name(), 'called_type' => $function->instance?->called->declaration()->name(), 'return_type' => $function->return_type_def()->name,
+		], $program->file->constants()));
+		$program->file->visit_implementations(static function (ast_function_declaration $function) use ($result): void {
+			$result->append('functions', ['name' => $function->name(), 'called_type' => $function->instance?->called->declaration()->name(), 'return_type' => $function->return_type_def()->name,
 				'parameters' => array_map(static fn(ast_parameter_declaration $parameter): array => [
 					'name' => $parameter->short_name, 'type' => $parameter->type_def()->name, 'id' => $parameter->storage_id(),
 					'passing' => $parameter->mode->name, 'default_conversion' => $parameter->effective_default() === null ? null : value_conversion::name($parameter->default_conversion()),
-				], $function->parameters), 'body' => $function->optional_body() === null ? null : self::body($function->body())];
+				], $function->parameters), 'body' => $function->optional_body() === null ? null : self::body($function->body())]);
 		});
-		return $result;
+		return $result->fields;
 	}
 
 	/** Inspect the converted global initializer in both whole-program and per-file reports. @return mixed[] */
 	public static function global_row(ast_global_declaration $global): array /** array<string,mixed> */
 	{
 		$type = $global->type_def();
-		$row = ['name' => $global->name(), 'type' => $type->name];
-		if ($global->initializer === null) $row['initializer'] = null;
+		$row = new inspection_writer(['name' => $global->name(), 'type' => $type->name]);
+		if ($global->initializer === null) $row->field('initializer', null);
 		else self::write_scalar($row, 'initializer', $type, $type->evaluate_constant($global->initialization(), $global->initializer));
-		return $row;
+		return $row->fields;
 	}
 
 	/**
@@ -83,6 +85,11 @@ final class Compilation_Inspection
 	 * @return mixed[]
 	 */
 	public static function body(ast_statement_block $program): array /** array<string,mixed> */
+	{
+		return self::body_row($program)->fields;
+	}
+
+	private static function body_row(ast_statement_block $program): inspection_writer
 	{
 		if ($program instanceof ast_function_body) {
 			$program->require_prepared();
@@ -175,29 +182,34 @@ final class Compilation_Inspection
 					'arguments' => array_map(self::value(...), $signature instanceof runtime_function ? $call->runtime_operands() : $call->arguments)];
 			}
 		}
-		return ['statements' => $statements,
+		return new inspection_writer(['statements' => $statements,
 			'work' => $program instanceof ast_function_body ? ['statements' => $program->statement_visits, 'expressions' => $program->expression_visits,
-				'name_lookups' => $program->name_lookups] : null];
+				'name_lookups' => $program->name_lookups] : null]);
 	}
 
 	/** @return mixed[] Declaration/write facts shared by body inspection and for headers. */
 	private static function binding(ast_local_declaration|ast_storage_write|ast_call_statement $statement): array /** array<string,mixed> */
 	{
-		if ($statement instanceof ast_call_statement) return ['kind' => 'call', 'value' => self::value($statement->value)];
+		return self::binding_row($statement)->fields;
+	}
+
+	private static function binding_row(ast_local_declaration|ast_storage_write|ast_call_statement $statement): inspection_writer
+	{
+		if ($statement instanceof ast_call_statement) return new inspection_writer(['kind' => 'call', 'value' => self::value($statement->value)]);
 		if ($statement instanceof ast_local_declaration) {
-			return ['kind' => 'local', 'id' => $statement->id,
-				'type' => $statement->type_def()->name, 'initializer' => self::value($statement->initializer)];
+			return new inspection_writer(['kind' => 'local', 'id' => $statement->id,
+				'type' => $statement->type_def()->name, 'initializer' => self::value($statement->initializer)]);
 		}
 		if ($statement instanceof ast_property_update || $statement instanceof ast_index_update) {
-			return ['kind' => $statement instanceof ast_index_update ? 'indexed_update' : 'property_update', 'target' => self::value($statement->target),
-				'operator' => $statement->operator->name, 'postfix' => $statement->postfix];
+			return new inspection_writer(['kind' => $statement instanceof ast_index_update ? 'indexed_update' : 'property_update', 'target' => self::value($statement->target),
+				'operator' => $statement->operator->name, 'postfix' => $statement->postfix]);
 		}
 		if ($statement instanceof ast_reset_statement) {
-			return ['kind' => $statement::OPERATION, 'id' => $statement->local_def()->storage_id()];
+			return new inspection_writer(['kind' => $statement::OPERATION, 'id' => $statement->local_def()->storage_id()]);
 		}
 		if ($statement instanceof ast_update_statement) {
-			return ['kind' => 'update', 'id' => $statement->local_def()->storage_id(),
-				'operator' => $statement->operator->name, 'postfix' => $statement->postfix];
+			return new inspection_writer(['kind' => 'update', 'id' => $statement->local_def()->storage_id(),
+				'operator' => $statement->operator->name, 'postfix' => $statement->postfix]);
 		}
 		$row = ($statement instanceof ast_index_compound ? ['kind' => 'indexed_compound', 'target' => self::value($statement->target)]
 			: ($statement instanceof ast_property_compound
@@ -211,7 +223,7 @@ final class Compilation_Inspection
 			$row['left_conversion'] = value_conversion::name($statement->left_conversion());
 			$row['write_back'] = value_conversion::name($statement->write_back());
 		}
-		return $row;
+		return new inspection_writer($row);
 	}
 
 	/**
@@ -221,144 +233,156 @@ final class Compilation_Inspection
 	 */
 	private static function value(ast_expression $value): array /** array<string,mixed> */
 	{
+		return self::value_row($value)->fields;
+	}
+
+	private static function value_row(ast_expression $value): inspection_writer
+	{
 		if ($value instanceof ast_throw_expression) {
-			return ['kind' => 'throw', 'value' => self::value($value->operand)];
+			return new inspection_writer(['kind' => 'throw', 'value' => self::value($value->operand)]);
 		}
 		$type = $value->type_def();
-		$row = ['type' => $type->name];
-		if ($value instanceof ast_await_expression) $row += ['kind' => 'await', 'operand' => self::value($value->operand)];
+		$row = new inspection_writer(['type' => $type->name]);
+		if ($value instanceof ast_await_expression) {
+			$row->field('kind', 'await');
+			$row->field('operand', self::value($value->operand));
+		}
 		self::write_scalar($row, 'constant', $type, $value->constant());
-		$row['constant_known'] = $value->constant_known();
+		$row->field('constant_known', $value->constant_known());
 		if ($value instanceof ast_construction_expression) {
-			$row['arguments'] = array_map(self::value(...), $value->arguments);
+			$row->field('arguments', array_map(self::value(...), $value->arguments));
 		}
 		if ($value instanceof ast_keyed_collection_expression) {
 			$entries = [];
 			foreach ($value->entries as $entry) $entries[] = ['key' => self::value($entry->key), 'value' => self::value($entry->value)];
-			$row['entries'] = $entries;
+			$row->field('entries', $entries);
 		}
 		if ($value instanceof ast_collection_expression) {
-			$row['elements'] = array_map(self::value(...), $value->elements);
+			$row->field('elements', array_map(self::value(...), $value->elements));
 		}
 		if ($value instanceof ast_interpolated_string) {
-			$row['parts'] = array_map(self::value(...), $value->parts);
+			$row->field('parts', array_map(self::value(...), $value->parts));
 		}
 		if ($value->parent instanceof ast_interpolated_string && !($value instanceof ast_interpolation_text)) {
-			$row['conversion'] = value_conversion::name($value->conversion());
+			$row->field('conversion', value_conversion::name($value->conversion()));
 		}
 		if ($value instanceof ast_cast_expression) {
-			$row['conversion'] = value_conversion::name($value->conversion());
-			$row['operand'] = self::value($value->operand);
+			$row->field('conversion', value_conversion::name($value->conversion()));
+			$row->field('operand', self::value($value->operand));
 		}
 		if ($value instanceof ast_unary_expression) {
-			$row['operator'] = $value->operator->name;
-			$row['operand'] = self::value($value->operand);
+			$row->field('operator', $value->operator->name);
+			$row->field('operand', self::value($value->operand));
 		}
 		if ($value instanceof ast_update_expression) {
-			$row += ['kind' => $value->update->postfix ? 'postfix_update' : 'prefix_update',
-				'id' => $value->update->local_def()->storage_id(),
-				'operator' => $value->update->operator->name];
+			$row->field('kind', $value->update->postfix ? 'postfix_update' : 'prefix_update');
+			$row->field('id', $value->update->local_def()->storage_id());
+			$row->field('operator', $value->update->operator->name);
 		}
 		if ($value instanceof ast_condition_assignment) {
-			$row += ['kind' => 'condition_assignment', 'target' => $value->target->local_def()->storage_id(),
-				'conversion' => value_conversion::name($value->conversion), 'value' => self::value($value->value)];
+			$row->field('kind', 'condition_assignment');
+			$row->field('target', $value->target->local_def()->storage_id());
+			$row->field('conversion', value_conversion::name($value->conversion));
+			$row->field('value', self::value($value->value));
 		}
 		if ($value instanceof ast_ternary_expression) {
-			$row += ['condition' => self::value($value->condition), 'when_true' => $value->when_true === null ? null : self::value($value->when_true), 'when_false' => self::value($value->when_false)];
+			$row->field('condition', self::value($value->condition));
+			$row->field('when_true', $value->when_true === null ? null : self::value($value->when_true));
+			$row->field('when_false', self::value($value->when_false));
 		}
 		if ($value instanceof ast_match_expression) {
-			$row['subject'] = self::value($value->subject);
-			$row['arms'] = array_map(static fn(ast_match_arm $arm): array => (count($arm->labels) > 1
+			$row->field('subject', self::value($value->subject));
+			$row->field('arms', array_map(static fn(ast_match_arm $arm): array => (count($arm->labels) > 1
 				? ['labels' => array_map(self::value(...), $arm->labels)]
-				: ['label' => $arm->labels === [] ? null : self::value($arm->labels[0])]) + ['result' => self::value($arm->result)], $value->arms);
+				: ['label' => $arm->labels === [] ? null : self::value($arm->labels[0])]) + ['result' => self::value($arm->result)], $value->arms));
 		}
 		if ($value instanceof ast_object_access_expression) {
-			$row['operator'] = $value->test ? 'instanceof' : 'object_cast';
-			$row['target'] = $value->target->spelling();
-			$row['dynamic_check'] = $value->dynamic_check();
-			$row['operand'] = self::value($value->operand);
+			$row->field('operator', $value->test ? 'instanceof' : 'object_cast');
+			$row->field('target', $value->target->spelling());
+			$row->field('dynamic_check', $value->dynamic_check());
+			$row->field('operand', self::value($value->operand));
 		}
 		if ($value instanceof ast_ownership_expression) {
-			$row['operator'] = $value->lock ? 'lock' : 'weak';
-			$row['operand'] = self::value($value->operand);
+			$row->field('operator', $value->lock ? 'lock' : 'weak');
+			$row->field('operand', self::value($value->operand));
 		}
 		if (($value instanceof ast_not_expression) || ($value instanceof ast_isset_expression)) {
-			$row['operator'] = $value instanceof ast_isset_expression ? 'isset' : 'logical_not';
-			$row['operand'] = self::value($value->operand);
+			$row->field('operator', $value instanceof ast_isset_expression ? 'isset' : 'logical_not');
+			$row->field('operand', self::value($value->operand));
 		}
 		if ($value instanceof ast_nullsafe_member) {
-			$row['operand'] = self::value($value->operand);
+			$row->field('operand', self::value($value->operand));
 			if ($value->has_suffix()) {
-				$row['ordinary_suffix'] = true;
-				$row['guarded_end'] = $value->guarded_member->end;
+				$row->field('ordinary_suffix', true);
+				$row->field('guarded_end', $value->guarded_member->end);
 			}
 		}
 		if ($value instanceof ast_field_expression) {
-			$row['field'] = $value->field;
-			$row['receiver'] = self::value($value->receiver);
+			$row->field('field', $value->field);
+			$row->field('receiver', self::value($value->receiver));
 		}
 		if ($value instanceof ast_index_expression) {
-			$row['receiver'] = self::value($value->receiver);
-			$row['index'] = self::value($value->index);
+			$row->field('receiver', self::value($value->receiver));
+			$row->field('index', self::value($value->index));
 		}
-		if ($value instanceof ast_comparison_chain) $row['links'] = array_map(self::value(...), $value->links);
+		if ($value instanceof ast_comparison_chain) $row->field('links', array_map(self::value(...), $value->links));
 
 		if ($value instanceof ast_key_comparison && $value->tests_key()) {
-			$row['operator'] = $value->operator === binary_operator::identical ? 'key_missing' : 'key_present';
-			$row['receiver'] = self::value($value->left->receiver);
-			$row['index'] = self::value($value->left->index);
+			$row->field('operator', $value->operator === binary_operator::identical ? 'key_missing' : 'key_present');
+			$row->field('receiver', self::value($value->left->receiver));
+			$row->field('index', self::value($value->left->index));
 			return $row;
 		}
 		if ($value instanceof ast_binary_expression) {
 			if (!$value->operator->lazy()) {
-				$row['execution_type'] = $value->execution_type()->name;
-				$row['left_conversion'] = value_conversion::name($value->left_conversion);
-				$row['right_conversion'] = value_conversion::name($value->right_conversion);
+				$row->field('execution_type', $value->execution_type()->name);
+				$row->field('left_conversion', value_conversion::name($value->left_conversion));
+				$row->field('right_conversion', value_conversion::name($value->right_conversion));
 			}
-			$row['operator'] = $value->operator->name;
-			if (!($value instanceof ast_continued_comparison)) $row['left'] = self::value($value->left);
-			$row['right'] = self::value($value->right);
+			$row->field('operator', $value->operator->name);
+			if (!($value instanceof ast_continued_comparison)) $row->field('left', self::value($value->left));
+			$row->field('right', self::value($value->right));
 		}
 		if ($value instanceof ast_lambda_expression) {
-			$row['body'] = $value->body instanceof ast_block ? self::body($value->body) : self::value($value->body);
-			if ($value->type_def()->borrows_receiver) $row['receiver_capture'] = true;
-			if (count($value->captures) === 1) $row['capture'] = self::value($value->captures[0]->initializer);
-			elseif ($value->captures !== []) $row['captures'] = array_map(static fn(ast_closure_capture $capture) => self::value($capture->initializer), $value->captures);
+			$row->field('body', $value->body instanceof ast_block ? self::body($value->body) : self::value($value->body));
+			if ($value->type_def()->borrows_receiver) $row->field('receiver_capture', true);
+			if (count($value->captures) === 1) $row->field('capture', self::value($value->captures[0]->initializer));
+			elseif ($value->captures !== []) $row->field('captures', array_map(static fn(ast_closure_capture $capture) => self::value($capture->initializer), $value->captures));
 			foreach ($value->captures as $capture) {
-				if ($capture->by_reference) $row['reference_captures'][] = $capture->short_name;
+				if ($capture->by_reference) $row->append('reference_captures', $capture->short_name);
 			}
 		}
-		if ($value instanceof ast_callable_reference) $row['target'] = $value->name;
+		if ($value instanceof ast_callable_reference) $row->field('target', $value->name);
 		if (isset($value->named)) {
-			$row['labels'] = $value->named->labels;
-			$row['parameter_slots'] = $value->named->slots;
+			$row->field('labels', $value->named->labels);
+			$row->field('parameter_slots', $value->named->slots);
 		}
 		if ($value instanceof ast_call_expression) {
-			$row['target'] = $value->target_name();
-			if ($value->ancestor_dispatch) $row['dispatch'] = 'ancestor';
-			$row['arguments'] = array_map(self::value(...), $value->runtime_binding() !== null
-					? $value->runtime_operands() : $value->arguments);
+			$row->field('target', $value->target_name());
+			if ($value->ancestor_dispatch) $row->field('dispatch', 'ancestor');
+			$row->field('arguments', array_map(self::value(...), $value->runtime_binding() !== null
+					? $value->runtime_operands() : $value->arguments));
 		}
 		if ($value instanceof ast_string_expression) {
-			$row['bytes_hex'] = bin2hex($value->bytes());
+			$row->field('bytes_hex', bin2hex($value->bytes()));
 		}
 		if ($value instanceof ast_name_expression) {
-			if ($value instanceof ast_qualified_data) $row['receiver'] = self::value($value->receiver);
+			if ($value instanceof ast_qualified_data) $row->field('receiver', self::value($value->receiver));
 			$declaration = $value->declaration();
-			$row['binding'] = $declaration instanceof ast_local_binding
-				? $declaration->storage_id() : $declaration->symbol_key();
+			$row->field('binding', $declaration instanceof ast_local_binding
+				? $declaration->storage_id() : $declaration->symbol_key());
 		}
 		return $row;
 	}
-	/** Write the JSON field directly; its numeric strings must round-trip exactly. @param mixed[] $row */
-	private static function write_scalar(array &$row, string $key, type_definition $type,
+	/** Write the JSON field directly; its numeric strings must round-trip exactly. */
+	private static function write_scalar(inspection_writer $row, string $key, type_definition $type,
 		int|float|bool|null|constant_evaluation $value /** int64|float64|bool|null|constant_evaluation */): void
 	{
-		$row[$key] = $value === null || $value === constant_evaluation::unavailable ? null : match ($type->scalar_kind()) {
+		$row->field($key, $value === null || $value === constant_evaluation::unavailable ? null : match ($type->scalar_kind()) {
 			value_kind::integer => (string)$value,
 			value_kind::floating => type_float64::instance()->cpp_constant($value),
 			value_kind::boolean => $value,
 			default => throw new \LogicException('Unexpected scalar fact for ' . $type->name),
-		};
+		});
 	}
 }

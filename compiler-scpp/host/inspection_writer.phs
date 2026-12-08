@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Ordered, boxed presentation fields are materialized only for inspection. */
+final class inspection_writer
+{
+	###:migration_map:class:inspection_writer:property:fields:from:array:to:mixed Ordered inspection fields.
+	public private(set) mixed $fields;
+
+	###:migration_map:class:inspection_writer:method:__construct:parameter:fields:from:array:to:mixed Initial inspection fields.
+	public function __construct(mixed $fields)
+	{
+	}
+
+	public function field(string $key, mixed $value): void
+	{
+	}
+
+	public function append(string $key, mixed $value): void
+	{
+	}
+}

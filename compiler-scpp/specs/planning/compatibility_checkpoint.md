@@ -360,3 +360,23 @@ the existing version-5 build inputs in place and the CLI no-op preserved
 manifest bytes and artifact timestamps. File and block provider caches also
 reused the pre-change bundle. All 150 mirror files parse; grouped preparation
 reports 92 diagnostics in 39 files. This closes all 23 G3 diagnostics.
+
+### G4-A and G4-B inspection output
+
+Syntax, collection and preparation inspection share the host inspection writer.
+The writer preserves insertion order and exposes the materialized fields to PHP
+callers, including the compiler panel. The PHP-flavor mirror maps those output
+fields to boxed presentation values. The CLI loads the inspectors on demand.
+
+Against `091162a8f`, the raw stdout, stderr and exit status matched in all 39
+parse, collect and prepare comparisons. The fixtures cover all four flavors,
+empty output collections, named arguments, declaration rows, exact scalar
+formatting, duplicate declarations, syntax errors and unresolved calls. A
+shutdown probe observed the writer on parse and verified that ordinary C++
+emission did not load it. Reproduce with
+`python3 -B compiler/tests/inspection_output_parity.py BASELINE_CHECKOUT`,
+using the same generated compiler files and configured native layout facts.
+
+All 151 mirror files parse. Grouped preparation reports 80 diagnostics in
+37 files, down from 92 in 39. The twelve removed sites account for all of
+G4-A and G4-B. Thirteen of the original 25 G4 diagnostics remain.
