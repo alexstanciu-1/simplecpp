@@ -4286,96 +4286,96 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::allocation_factory($default_linkage)	both	833	string			384	string		type resolved independently	verified	string	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::allocation_factory($headers)	both	833	array	&	array<string,bool>	384	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::allocation_factory($type)	both	833	shared_record_type_definition			384	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($declarations)	both	1396	cpp_declaration_requirements		cpp_declaration_requirements	527	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($depth)	both	1395	int			526	int		prepared	verified	int	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($globals)	both	1395	array	&	array<string,ast_global_declaration>	526	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($headers)	both	1396	array	&	array<string,bool>	527	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($slot)	both	1395	string			526	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($steps)	both	1396	array	&	list<string>	527	vector<string>	&	prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($value)	both	1395	ast_expression			526	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::async_statement($statement)	both	1419	string			533	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::base_initializer($declarations)	both	4797	cpp_declaration_requirements		cpp_declaration_requirements	1210	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::base_initializer($globals)	both	4796	array	&	array<string,ast_global_declaration>	1209	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::base_initializer($headers)	both	4797	array	&	array<string,bool>	1210	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::base_initializer($site)	both	4796	ast_base_initialization			1209	ast_base_initialization		prepared	verified	ast_base_initialization	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($declarations)	both	1395	cpp_declaration_requirements		cpp_declaration_requirements	527	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($depth)	both	1394	int			526	int		prepared	verified	int	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($globals)	both	1394	array	&	array<string,ast_global_declaration>	526	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($headers)	both	1395	array	&	array<string,bool>	527	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($slot)	both	1394	string			526	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($steps)	both	1395	array	&	list<string>	527	vector<string>	&	prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::append_string_operand($value)	both	1394	ast_expression			526	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::async_statement($statement)	both	1418	string			533	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::base_initializer($declarations)	both	4796	cpp_declaration_requirements		cpp_declaration_requirements	1210	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::base_initializer($globals)	both	4795	array	&	array<string,ast_global_declaration>	1209	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::base_initializer($headers)	both	4796	array	&	array<string,bool>	1210	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::base_initializer($site)	both	4795	ast_base_initialization			1209	ast_base_initialization		prepared	verified	ast_base_initialization	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binary_operands($left)	both	254	string	&		230	string	&	prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binary_operands($required_headers)	both	254	array	&	array<string,bool>	230	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binary_operands($right)	both	254	string	&		230	string	&	prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binary_operands($value)	both	254	ast_binary_expression			230	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($borrow_snapshot)	both	2917	bool			919	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($declarations)	both	2916	cpp_declaration_requirements		cpp_declaration_requirements	918	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($global_references)	both	2915	array	&	array<string,ast_global_declaration>	917	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($headers)	both	2916	array	&	array<string,bool>	918	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($operand_override)	both	2917	?string			919	?string		prepared	verified	?string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($snapshot)	both	2916	?string	&		918	?string	&	prepared	verified	?string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($snapshot_name)	both	2916	string			918	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($statement)	both	2914	ast_local_declaration|ast_storage_write			916	ast_binding_statement		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding_initialization($prefix)	both	3034	string			933	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding_initialization($statement)	both	3034	ast_local_declaration|ast_storage_write			933	ast_binding_statement		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding_initialization($value)	both	3034	string			933	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($declarations)	both	2684	cpp_declaration_requirements		cpp_declaration_requirements	790	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($globals)	both	2683	array	&	array<string,ast_global_declaration>	789	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($headers)	both	2684	array	&	array<string,bool>	790	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($leaf)	both	2683	?boxed_key_site			789	?boxed_key_site		prepared	verified	?boxed_key_site	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($row)	both	2683	ast_expression			789	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($steps)	both	2684	array	&	list<string>	790	vector<string>	&	prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($borrow_snapshot)	both	2916	bool			919	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($declarations)	both	2915	cpp_declaration_requirements		cpp_declaration_requirements	918	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($global_references)	both	2914	array	&	array<string,ast_global_declaration>	917	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($headers)	both	2915	array	&	array<string,bool>	918	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($operand_override)	both	2916	?string			919	?string		prepared	verified	?string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($snapshot)	both	2915	?string	&		918	?string	&	prepared	verified	?string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($snapshot_name)	both	2915	string			918	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding($statement)	both	2913	ast_local_declaration|ast_storage_write			916	ast_binding_statement		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding_initialization($prefix)	both	3033	string			933	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding_initialization($statement)	both	3033	ast_local_declaration|ast_storage_write			933	ast_binding_statement		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::binding_initialization($value)	both	3033	string			933	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($declarations)	both	2683	cpp_declaration_requirements		cpp_declaration_requirements	790	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($globals)	both	2682	array	&	array<string,ast_global_declaration>	789	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($headers)	both	2683	array	&	array<string,bool>	790	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($leaf)	both	2682	?boxed_key_site			789	?boxed_key_site		prepared	verified	?boxed_key_site	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($row)	both	2682	ast_expression			789	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::boxed_path_keys($steps)	both	2683	array	&	list<string>	790	vector<string>	&	prepared	verified	vector<string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::call_token($token)	both	200	int		uint32	186	uint32		prepared	verified	uint32	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::callable_dependencies($declarations)	both	4580	cpp_declaration_requirements		cpp_declaration_requirements	1154	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::callable_dependencies($signature)	both	4580	callback_type_definition			1154	callback_type_definition		prepared	verified	callback_type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::callable_forwards($type)	both	5171	owned_callable_type			1415	owned_callable_type		prepared	verified	owned_callable_type	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($arms)	both	2234	array		list<ast_dispatch_clause>	615	vector<ast_dispatch_clause>		prepared	verified	vector<ast_dispatch_clause>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($carrier)	both	2233	carrier_type_definition			614	carrier_type_definition		prepared	verified	carrier_type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($declarations)	both	2234	cpp_declaration_requirements		cpp_declaration_requirements	615	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($dispatch)	both	2233	constant_dispatch			614	constant_dispatch		prepared	verified	constant_dispatch	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($globals)	both	2234	array	&	array<string,ast_global_declaration>	615	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($headers)	both	2234	array	&	array<string,bool>	615	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($operand)	both	2233	string			614	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::callable_dependencies($declarations)	both	4579	cpp_declaration_requirements		cpp_declaration_requirements	1154	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::callable_dependencies($signature)	both	4579	callback_type_definition			1154	callback_type_definition		prepared	verified	callback_type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::callable_forwards($type)	both	5170	owned_callable_type			1415	owned_callable_type		prepared	verified	owned_callable_type	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($arms)	both	2233	array		list<ast_dispatch_clause>	615	vector<ast_dispatch_clause>		prepared	verified	vector<ast_dispatch_clause>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($carrier)	both	2232	carrier_type_definition			614	carrier_type_definition		prepared	verified	carrier_type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($declarations)	both	2233	cpp_declaration_requirements		cpp_declaration_requirements	615	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($dispatch)	both	2232	constant_dispatch			614	constant_dispatch		prepared	verified	constant_dispatch	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($globals)	both	2233	array	&	array<string,ast_global_declaration>	615	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($headers)	both	2233	array	&	array<string,bool>	615	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::carrier_clause_index($operand)	both	2232	string			614	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::chain_operand($declarations)	both	312	cpp_declaration_requirements		cpp_declaration_requirements	255	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::chain_operand($global_references)	both	311	array	&	array<string,ast_global_declaration>	254	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::chain_operand($index)	both	311	int			254	int		prepared	verified	int	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::chain_operand($operand)	both	311	ast_expression			254	ast_expression		prepared	verified	ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::chain_operand($required_headers)	both	312	array	&	array<string,bool>	255	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::chain_operand($steps)	both	311	string	&		254	string	&	prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collect_signature_types($declarations)	both	4768	cpp_declaration_requirements		cpp_declaration_requirements	1189	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collect_signature_types($function)	both	4768	ast_function_declaration			1189	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collect_signature_types($declarations)	both	4767	cpp_declaration_requirements		cpp_declaration_requirements	1189	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collect_signature_types($function)	both	4767	ast_function_declaration			1189	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_reader_signature($function)	both	587	ast_function_declaration			294	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_reader_signature($input)	both	587	ast_parameter_declaration			294	ast_parameter_declaration		prepared	verified	ast_parameter_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($declarations)	both	2644	cpp_declaration_requirements		cpp_declaration_requirements	756	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($globals)	both	2643	array	&	array<string,ast_global_declaration>	755	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($headers)	both	2644	array	&	array<string,bool>	756	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($root)	both	2643	ast_storage_root			755	ast_storage_root		prepared	verified	ast_storage_root	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($steps)	both	2644	array	&	list<string>	756	vector<string>	&	prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($call)	both	4514	ast_call_expression			1129	ast_call_expression		prepared	verified	ast_call_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($declarations)	both	4515	cpp_declaration_requirements		cpp_declaration_requirements	1130	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($function)	both	4514	collection_transform_function			1129	collection_transform_function		prepared	verified	collection_transform_function	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($globals)	both	4515	array	&	array<string,ast_global_declaration>	1130	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($headers)	both	4515	array	&	array<string,bool>	1130	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($declarations)	both	2507	cpp_declaration_requirements		cpp_declaration_requirements	708	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($global_references)	both	2506	array	&	array<string,ast_global_declaration>	707	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($headers)	both	2507	array	&	array<string,bool>	708	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($snapshot)	both	2507	?string	&		708	?string	&	prepared	verified	?string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($snapshot_name)	both	2507	string			708	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($statement)	both	2505	ast_assignment_statement			706	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_left($headers)	both	2576	array	&	array<string,bool>	716	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_left($left)	both	2576	string			716	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_left($statement)	both	2576	ast_assignment_statement			716	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_left($type)	both	2576	type_definition			716	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($headers)	both	2590	array	&	array<string,bool>	725	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($left)	both	2589	string			724	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($right)	both	2589	string			724	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($statement)	both	2589	ast_assignment_statement			724	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($type)	both	2589	type_definition			724	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::condition($condition)	both	1335	ast_expression			480	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::condition($declarations)	both	1336	cpp_declaration_requirements		cpp_declaration_requirements	481	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::condition($global_references)	both	1335	array	&	array<string,ast_global_declaration>	480	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::condition($headers)	both	1336	array	&	array<string,bool>	481	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conditional_assignment($declarations)	both	2440	cpp_declaration_requirements		cpp_declaration_requirements	692	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conditional_assignment($globals)	both	2440	array	&	array<string,ast_global_declaration>	692	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conditional_assignment($headers)	both	2440	array	&	array<string,bool>	692	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conditional_assignment($statement)	both	2440	ast_assignment_statement			692	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::constant_compound_operand($value)	both	5224	ast_expression			1436	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::constructor_parameters($constructor)	both	4932	?ast_function_declaration			1257	?ast_function_declaration		prepared	verified	?ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::constructor_parameters($headers)	both	4932	array	&	array<string,bool>	1257	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($declarations)	both	2643	cpp_declaration_requirements		cpp_declaration_requirements	756	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($globals)	both	2642	array	&	array<string,ast_global_declaration>	755	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($headers)	both	2643	array	&	array<string,bool>	756	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($root)	both	2642	ast_storage_root			755	ast_storage_root		prepared	verified	ast_storage_root	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_root_place($steps)	both	2643	array	&	list<string>	756	vector<string>	&	prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($call)	both	4513	ast_call_expression			1129	ast_call_expression		prepared	verified	ast_call_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($declarations)	both	4514	cpp_declaration_requirements		cpp_declaration_requirements	1130	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($function)	both	4513	collection_transform_function			1129	collection_transform_function		prepared	verified	collection_transform_function	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($globals)	both	4514	array	&	array<string,ast_global_declaration>	1130	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::collection_transform($headers)	both	4514	array	&	array<string,bool>	1130	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($declarations)	both	2506	cpp_declaration_requirements		cpp_declaration_requirements	708	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($global_references)	both	2505	array	&	array<string,ast_global_declaration>	707	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($headers)	both	2506	array	&	array<string,bool>	708	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($snapshot)	both	2506	?string	&		708	?string	&	prepared	verified	?string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($snapshot_name)	both	2506	string			708	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound($statement)	both	2504	ast_assignment_statement			706	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_left($headers)	both	2575	array	&	array<string,bool>	716	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_left($left)	both	2575	string			716	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_left($statement)	both	2575	ast_assignment_statement			716	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_left($type)	both	2575	type_definition			716	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($headers)	both	2589	array	&	array<string,bool>	725	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($left)	both	2588	string			724	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($right)	both	2588	string			724	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($statement)	both	2588	ast_assignment_statement			724	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::compound_result($type)	both	2588	type_definition			724	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::condition($condition)	both	1334	ast_expression			480	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::condition($declarations)	both	1335	cpp_declaration_requirements		cpp_declaration_requirements	481	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::condition($global_references)	both	1334	array	&	array<string,ast_global_declaration>	480	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::condition($headers)	both	1335	array	&	array<string,bool>	481	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conditional_assignment($declarations)	both	2439	cpp_declaration_requirements		cpp_declaration_requirements	692	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conditional_assignment($globals)	both	2439	array	&	array<string,ast_global_declaration>	692	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conditional_assignment($headers)	both	2439	array	&	array<string,bool>	692	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conditional_assignment($statement)	both	2439	ast_assignment_statement			692	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::constant_compound_operand($value)	both	5223	ast_expression			1436	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::constructor_parameters($constructor)	both	4931	?ast_function_declaration			1257	?ast_function_declaration		prepared	verified	?ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::constructor_parameters($headers)	both	4931	array	&	array<string,bool>	1257	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conversion($conversion)	both	207	int		uint16	193	uint16		prepared	verified	uint16	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conversion($source_type)	both	208	?type_definition			194	?type_definition		prepared	verified	?type_definition	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conversion($syntax)	both	208	?ast_expression			194	?ast_expression		prepared	verified	?ast_expression	prepared
@@ -4390,170 +4390,169 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::declaration_initialization($headers)	both	671	array	&	array<string,bool>	345	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::declaration_initialization($literal)	both	670	ast_expression			344	ast_expression		prepared	verified	ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::declaration_initialization($type)	both	670	type_definition			344	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::discard_qualifier($declarations)	both	4173	cpp_declaration_requirements		cpp_declaration_requirements	1059	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::discard_qualifier($globals)	both	4172	array	&	array<string,ast_global_declaration>	1058	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::discard_qualifier($headers)	both	4173	array	&	array<string,bool>	1059	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::discard_qualifier($receiver)	both	4172	ast_expression			1058	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::dynamic_field_key($name)	both	5069	string			1338	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::discard_qualifier($declarations)	both	4172	cpp_declaration_requirements		cpp_declaration_requirements	1059	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::discard_qualifier($globals)	both	4171	array	&	array<string,ast_global_declaration>	1058	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::discard_qualifier($headers)	both	4172	array	&	array<string,bool>	1059	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::discard_qualifier($receiver)	both	4171	ast_expression			1058	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::dynamic_field_key($name)	both	5068	string			1338	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::emit($program)	both	879	prepared_entry			419	prepared_entry		prepared	verified	prepared_entry	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::emits_reordered_base($constructor)	both	4784	ast_function_declaration			1195	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::emits_reordered_base($constructor)	both	4783	ast_function_declaration			1195	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::entry_body($program)	both	884	prepared_entry			425	prepared_entry		prepared	verified	prepared_entry	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_declaration($includes)	both	348	array	&	array<string,bool>	271	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_declaration($node)	both	348	ast_enum_declaration			271	ast_enum_declaration		prepared	verified	ast_enum_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_helper($type)	both	635	enum_type_definition			336	enum_type_definition		prepared	verified	enum_type_definition	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_helper($use)	both	635	dependency_use			336	dependency_use		prepared	verified	dependency_use	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::enum_helper_signature($binding)	both	629	runtime_function			329	runtime_function		prepared	verified	runtime_function	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exact_interface_slot($method)	both	5118	ast_function_declaration			1378	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exact_interface_slot($record)	both	5118	ast_record_declaration			1378	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_origin($site)	both	5013	ast_node			1304	ast_node		prepared	verified	ast_node	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($declarations)	both	2276	cpp_declaration_requirements		cpp_declaration_requirements	645	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($function)	both	2275	statement_return_target			644	statement_return_target		prepared	verified	statement_return_target	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($globals)	both	2277	array	&	array<string,ast_global_declaration>	646	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($headers)	both	2277	array	&	array<string,bool>	646	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($syntax)	both	2275	ast_try_statement			644	ast_try_statement		prepared	verified	ast_try_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::final_view_name($record)	both	5143	ast_record_declaration			1393	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($declarations)	both	2900	cpp_declaration_requirements		cpp_declaration_requirements	901	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($globals)	both	2900	array	&	array<string,ast_global_declaration>	901	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($headers)	both	2900	array	&	array<string,bool>	901	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($item)	both	2900	ast_statement			901	ast_statement		prepared	verified	ast_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($snapshot)	both	2901	?string	&		902	?string	&	prepared	verified	?string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($snapshot_name)	both	2901	string			902	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exact_interface_slot($method)	both	5117	ast_function_declaration			1378	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exact_interface_slot($record)	both	5117	ast_record_declaration			1378	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_origin($site)	both	5012	ast_node			1304	ast_node		prepared	verified	ast_node	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($declarations)	both	2275	cpp_declaration_requirements		cpp_declaration_requirements	645	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($function)	both	2274	statement_return_target			644	statement_return_target		prepared	verified	statement_return_target	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($globals)	both	2276	array	&	array<string,ast_global_declaration>	646	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($headers)	both	2276	array	&	array<string,bool>	646	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::exception_region($syntax)	both	2274	ast_try_statement			644	ast_try_statement		prepared	verified	ast_try_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::final_view_name($record)	both	5142	ast_record_declaration			1393	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($declarations)	both	2899	cpp_declaration_requirements		cpp_declaration_requirements	901	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($globals)	both	2899	array	&	array<string,ast_global_declaration>	901	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($headers)	both	2899	array	&	array<string,bool>	901	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($item)	both	2899	ast_statement			901	ast_statement		prepared	verified	ast_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($snapshot)	both	2900	?string	&		902	?string	&	prepared	verified	?string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::for_action($snapshot_name)	both	2900	string			902	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::formatted_text($operand)	both	239	string			219	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::formatted_text($required_headers)	both	239	array	&	array<string,bool>	219	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::formatted_text($site)	both	239	ast_expression			219	ast_expression		prepared	verified	ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::formatted_text($target)	both	239	callable_signature			219	callable_signature		prepared	verified	callable_signature	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::forward_argument($parameter)	both	4868	ast_parameter_declaration			1225	ast_parameter_declaration		prepared	verified	ast_parameter_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::forward_argument($parameter)	both	4867	ast_parameter_declaration			1225	ast_parameter_declaration		prepared	verified	ast_parameter_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::function_declaration($includes)	both	569	array	&	array<string,bool>	287	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::function_declaration($node)	both	569	ast_function_declaration			287	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::function_name($declaration)	both	5379	ast_function_declaration			1537	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::function_scope($method)	both	5356	ast_function_declaration			1523	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::function_name($declaration)	both	5378	ast_function_declaration			1537	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::function_scope($method)	both	5355	ast_function_declaration			1523	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::global_declaration($includes)	both	605	array	&	array<string,bool>	310	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::global_declaration($node)	both	605	ast_global_declaration			310	ast_global_declaration		prepared	verified	ast_global_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::global_name($declaration)	both	5347	ast_global_declaration			1516	ast_global_declaration		prepared	verified	ast_global_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::handle_header_name($type)	both	5051	record_type_definition			1318	record_type_definition		prepared	verified	record_type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::imports($flavor)	both	5271	string			1463	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_callable_presence($declarations)	both	4180	cpp_declaration_requirements		cpp_declaration_requirements	1069	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_callable_presence($globals)	both	4180	array	&	array<string,ast_global_declaration>	1069	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_callable_presence($headers)	both	4180	array	&	array<string,bool>	1069	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_callable_presence($test)	both	4180	ast_isset_expression			1069	ast_isset_expression		prepared	verified	ast_isset_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($declarations)	both	2620	cpp_declaration_requirements		cpp_declaration_requirements	740	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($globals)	both	2619	array	&	array<string,ast_global_declaration>	739	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($headers)	both	2620	array	&	array<string,bool>	740	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::global_name($declaration)	both	5346	ast_global_declaration			1516	ast_global_declaration		prepared	verified	ast_global_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::handle_header_name($type)	both	5050	record_type_definition			1318	record_type_definition		prepared	verified	record_type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::imports($flavor)	both	5270	string			1463	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_callable_presence($declarations)	both	4179	cpp_declaration_requirements		cpp_declaration_requirements	1069	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_callable_presence($globals)	both	4179	array	&	array<string,ast_global_declaration>	1069	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_callable_presence($headers)	both	4179	array	&	array<string,bool>	1069	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_callable_presence($test)	both	4179	ast_isset_expression			1069	ast_isset_expression		prepared	verified	ast_isset_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($declarations)	both	2619	cpp_declaration_requirements		cpp_declaration_requirements	740	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($globals)	both	2618	array	&	array<string,ast_global_declaration>	739	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($headers)	both	2619	array	&	array<string,bool>	740	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($root)	mirror only					739	?ast_storage_root		prepared	verified		Mirror-only site; prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($statement)	both	2619	ast_index_compound|ast_property_compound			739	ast_assignment_statement		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($statement)	both	2618	ast_index_compound|ast_property_compound			739	ast_assignment_statement		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_compound($target)	mirror only					739	ast_index_store_receiver		prepared	verified		Mirror-only site; prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($declarations)	both	2716	cpp_declaration_requirements		cpp_declaration_requirements	809	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($globals)	both	2715	array	&	array<string,ast_global_declaration>	808	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($headers)	both	2716	array	&	array<string,bool>	809	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($recheck)	both	2715	bool			808	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($result)	both	2715	string			808	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($declarations)	both	2715	cpp_declaration_requirements		cpp_declaration_requirements	809	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($globals)	both	2714	array	&	array<string,ast_global_declaration>	808	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($headers)	both	2715	array	&	array<string,bool>	809	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($recheck)	both	2714	bool			808	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($result)	both	2714	string			808	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($root)	mirror only					808	?ast_storage_root		prepared	verified		Mirror-only site; prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($statement)	PHP only	2715	ast_index_compound|ast_index_update|ast_property_compound|ast_property_update							needs a decision	ast_index_compound|ast_index_update|ast_property_compound|ast_property_update	Mirror declaration absent at this path; reconcile symbol first
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($steps)	both	2717	array	&	list<string>	810	vector<string>	&	prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($statement)	PHP only	2714	ast_index_compound|ast_index_update|ast_property_compound|ast_property_update							needs a decision	ast_index_compound|ast_index_update|ast_property_compound|ast_property_update	Mirror declaration absent at this path; reconcile symbol first
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($steps)	both	2716	array	&	list<string>	810	vector<string>	&	prepared	verified	vector<string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_mutation($target)	mirror only					808	ast_index_store_receiver		prepared	verified		Mirror-only site; prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($declarations)	both	2776	cpp_declaration_requirements		cpp_declaration_requirements	843	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($globals)	both	2775	array	&	array<string,ast_global_declaration>	842	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($headers)	both	2776	array	&	array<string,bool>	843	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($declarations)	both	2775	cpp_declaration_requirements		cpp_declaration_requirements	843	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($globals)	both	2774	array	&	array<string,ast_global_declaration>	842	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($headers)	both	2775	array	&	array<string,bool>	843	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($root)	mirror only					842	?ast_storage_root		prepared	verified		Mirror-only site; prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($statement)	both	2775	ast_index_update|ast_property_update			842	ast_update_statement		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($statement)	both	2774	ast_index_update|ast_property_update			842	ast_update_statement		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::indexed_update($target)	mirror only					842	ast_index_store_receiver		prepared	verified		Mirror-only site; prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_literal_argument($argument)	both	5239	ast_expression			1443	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_literal_argument($conversion)	both	5239	int			1443	int		prepared	verified	int	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_literal_argument($type)	both	5239	type_definition			1443	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_scalar_conversion($conversion)	both	5260	int			1457	int		prepared	verified	int	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_scalar_conversion($type)	both	5260	type_definition			1457	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($declarations)	both	3051	cpp_declaration_requirements		cpp_declaration_requirements	950	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($globals)	both	3051	array	&	array<string,ast_global_declaration>	950	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($headers)	both	3051	array	&	array<string,bool>	950	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($literal)	both	3050	ast_collection_expression			949	ast_collection_expression		prepared	verified	ast_collection_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($target)	both	3050	string			949	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inline_headers($files)	both	5127	array		array<string,string>	1386	hash<string,string>		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inline_headers($text)	both	5127	string			1386	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::integer_spelling($integer)	both	5098	int		int64	1367	int		prepared	verified	int	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interface_forward($headers)	both	4876	array	&	array<string,bool>	1233	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interface_forward($method)	both	4876	ast_function_declaration			1233	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interface_forward($record)	both	4876	ast_record_declaration			1233	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_literal_argument($argument)	both	5238	ast_expression			1443	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_literal_argument($conversion)	both	5238	int			1443	int		prepared	verified	int	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_literal_argument($type)	both	5238	type_definition			1443	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_scalar_conversion($conversion)	both	5259	int			1457	int		prepared	verified	int	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inert_scalar_conversion($type)	both	5259	type_definition			1457	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($declarations)	both	3050	cpp_declaration_requirements		cpp_declaration_requirements	950	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($globals)	both	3050	array	&	array<string,ast_global_declaration>	950	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($headers)	both	3050	array	&	array<string,bool>	950	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($literal)	both	3049	ast_collection_expression			949	ast_collection_expression		prepared	verified	ast_collection_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::initialize_fixed_elements($target)	both	3049	string			949	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inline_headers($files)	both	5126	array		array<string,string>	1386	hash<string,string>		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::inline_headers($text)	both	5126	string			1386	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::integer_spelling($integer)	both	5097	int		int64	1367	int		prepared	verified	int	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interface_forward($headers)	both	4875	array	&	array<string,bool>	1233	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interface_forward($method)	both	4875	ast_function_declaration			1233	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interface_forward($record)	both	4875	ast_record_declaration			1233	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interpolation_part($declarations)	both	226	cpp_declaration_requirements		cpp_declaration_requirements	209	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interpolation_part($global_references)	both	225	array	&	array<string,ast_global_declaration>	208	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interpolation_part($part)	both	225	ast_expression			208	ast_expression		prepared	verified	ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interpolation_part($required_headers)	both	226	array	&	array<string,bool>	209	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::interpolation_part($type)	both	225	type_definition			208	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($declarations)	both	4291	cpp_declaration_requirements		cpp_declaration_requirements	1114	cpp_declaration_requirements		type resolved independently	verified	cpp_declaration_requirements	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($function)	both	4289	ast_function_declaration|ast_lambda_expression|callback_type_definition|runtime_function|data_constructor_signature			1112	invocation_target		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($global_references)	both	4290	array	&	array<string,ast_global_declaration>	1113	hash<ast_global_declaration,string>	&	type resolved independently	verified	hash<ast_global_declaration,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($name)	both	4290	string			1113	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($native_result)	both	4291	?string			1114	?string		type resolved independently	verified	?string	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($required_headers)	both	4291	array	&	array<string,bool>	1114	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($result)	both	4290	type_definition			1113	type_definition		type resolved independently	verified	type_definition	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($selected_receiver)	both	4292	?string			1115	?string		type resolved independently	verified	?string	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($statement_setup)	both	4291	?array	&	list<string>	1114	?array	&		needs a decision	?vector<string>	Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($value)	both	4289	ast_invocation_expression			1112	ast_invocation_expression		type resolved independently	verified	ast_invocation_expression	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::iteration_store($element)	both	2426	ast_writable_element			678	ast_writable_element		prepared	verified	ast_writable_element	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::iteration_store($value)	both	2426	string			678	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::join_scoped($fragments)	both	5280	array		array<K,string>	1472	array			known mapping to apply	vector<string>	Explicit mirror mapping or homogeneous PHP hint
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::join_scoped($only_scope)	both	5280	?string	&		1472	?string	&	type resolved independently	verified	?string	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::join_scoped($scopes)	both	5280	array		array<K,string>	1472	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::joined_batch($declarations)	both	4596	cpp_declaration_requirements		cpp_declaration_requirements	1168	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::joined_batch($global_references)	both	4595	array	&	array<string,ast_global_declaration>	1167	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::joined_batch($required_headers)	both	4596	array	&	array<string,bool>	1168	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::joined_batch($value)	both	4595	ast_call_expression			1167	ast_call_expression		prepared	verified	ast_call_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::labelled_transfer($statement)	both	2116	ast_loop_transfer			561	ast_loop_transfer		prepared	verified	ast_loop_transfer	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::lambda($declarations)	both	4713	cpp_declaration_requirements		cpp_declaration_requirements	1182	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::lambda($globals)	both	4713	array	&	array<string,ast_global_declaration>	1182	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::lambda($headers)	both	4713	array	&	array<string,bool>	1182	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::lambda($lambda)	both	4713	ast_lambda_expression			1182	ast_lambda_expression		prepared	verified	ast_lambda_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::local_update($snapshot)	both	3015	bool			926	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::local_update($update)	both	3015	ast_update_statement			926	ast_update_statement		prepared	verified	ast_update_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($declarations)	both	2143	cpp_declaration_requirements		cpp_declaration_requirements	583	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($first_initializer)	both	2144	?string			584	?string		prepared	verified	?string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($function)	both	2144	statement_return_target			584	statement_return_target		prepared	verified	statement_return_target	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($globals)	both	2143	array	&	array<string,ast_global_declaration>	583	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($headers)	both	2143	array	&	array<string,bool>	583	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($loop)	both	2143	ast_repeating_statement			583	ast_repeating_statement		prepared	verified	ast_repeating_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($resume)	both	2144	?cpp_resume_context			584	?cpp_resume_context		prepared	verified	?cpp_resume_context	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($declarations)	both	2794	cpp_declaration_requirements		cpp_declaration_requirements	858	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($globals)	both	2793	array	&	array<string,ast_global_declaration>	857	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($headers)	both	2794	array	&	array<string,bool>	858	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($match)	both	2793	ast_match_expression			857	ast_match_expression		prepared	verified	ast_match_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($result)	both	2794	?Cpp_Staged_Result			858	?Cpp_Staged_Result		prepared	verified	?Cpp_Staged_Result	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::matches_first_hash_read($loop)	both	2125	ast_foreach_statement			568	ast_foreach_statement		prepared	verified	ast_foreach_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_operand($declarations)	both	4216	cpp_declaration_requirements		cpp_declaration_requirements	1078	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_operand($globals)	both	4216	array	&	array<string,ast_global_declaration>	1078	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_operand($headers)	both	4216	array	&	array<string,bool>	1078	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_operand($receiver)	both	4216	ast_expression			1078	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_type($type)	both	4964	type_definition			1275	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($declarations)	both	4290	cpp_declaration_requirements		cpp_declaration_requirements	1114	cpp_declaration_requirements		type resolved independently	verified	cpp_declaration_requirements	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($function)	both	4288	ast_function_declaration|ast_lambda_expression|callback_type_definition|runtime_function|data_constructor_signature			1112	invocation_target		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($global_references)	both	4289	array	&	array<string,ast_global_declaration>	1113	hash<ast_global_declaration,string>	&	type resolved independently	verified	hash<ast_global_declaration,string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($name)	both	4289	string			1113	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($native_result)	both	4290	?string			1114	?string		type resolved independently	verified	?string	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($required_headers)	both	4290	array	&	array<string,bool>	1114	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($result)	both	4289	type_definition			1113	type_definition		type resolved independently	verified	type_definition	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($selected_receiver)	both	4291	?string			1115	?string		type resolved independently	verified	?string	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($statement_setup)	both	4290	?array	&	list<string>	1114	?array	&		needs a decision	?vector<string>	Boundary, identity or shape needs site-specific qualification
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::invocation($value)	both	4288	ast_invocation_expression			1112	ast_invocation_expression		type resolved independently	verified	ast_invocation_expression	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::iteration_store($element)	both	2425	ast_writable_element			678	ast_writable_element		prepared	verified	ast_writable_element	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::iteration_store($value)	both	2425	string			678	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::join_scoped($fragments)	both	5279	array		array<K,string>	1472	array			known mapping to apply	vector<string>	Explicit mirror mapping or homogeneous PHP hint
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::join_scoped($scopes)	both	5279	array		array<K,string>	1472	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::joined_batch($declarations)	both	4595	cpp_declaration_requirements		cpp_declaration_requirements	1168	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::joined_batch($global_references)	both	4594	array	&	array<string,ast_global_declaration>	1167	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::joined_batch($required_headers)	both	4595	array	&	array<string,bool>	1168	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::joined_batch($value)	both	4594	ast_call_expression			1167	ast_call_expression		prepared	verified	ast_call_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::labelled_transfer($statement)	both	2115	ast_loop_transfer			561	ast_loop_transfer		prepared	verified	ast_loop_transfer	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::lambda($declarations)	both	4712	cpp_declaration_requirements		cpp_declaration_requirements	1182	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::lambda($globals)	both	4712	array	&	array<string,ast_global_declaration>	1182	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::lambda($headers)	both	4712	array	&	array<string,bool>	1182	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::lambda($lambda)	both	4712	ast_lambda_expression			1182	ast_lambda_expression		prepared	verified	ast_lambda_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::local_update($snapshot)	both	3014	bool			926	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::local_update($update)	both	3014	ast_update_statement			926	ast_update_statement		prepared	verified	ast_update_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($declarations)	both	2142	cpp_declaration_requirements		cpp_declaration_requirements	583	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($first_initializer)	both	2143	?string			584	?string		prepared	verified	?string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($function)	both	2143	statement_return_target			584	statement_return_target		prepared	verified	statement_return_target	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($globals)	both	2142	array	&	array<string,ast_global_declaration>	583	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($headers)	both	2142	array	&	array<string,bool>	583	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($loop)	both	2142	ast_repeating_statement			583	ast_repeating_statement		prepared	verified	ast_repeating_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::loop_body_lines($resume)	both	2143	?cpp_resume_context			584	?cpp_resume_context		prepared	verified	?cpp_resume_context	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($declarations)	both	2793	cpp_declaration_requirements		cpp_declaration_requirements	858	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($globals)	both	2792	array	&	array<string,ast_global_declaration>	857	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($headers)	both	2793	array	&	array<string,bool>	858	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($match)	both	2792	ast_match_expression			857	ast_match_expression		prepared	verified	ast_match_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::match_selection($result)	both	2793	?Cpp_Staged_Result			858	?Cpp_Staged_Result		prepared	verified	?Cpp_Staged_Result	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::matches_first_hash_read($loop)	both	2124	ast_foreach_statement			568	ast_foreach_statement		prepared	verified	ast_foreach_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_operand($declarations)	both	4215	cpp_declaration_requirements		cpp_declaration_requirements	1078	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_operand($globals)	both	4215	array	&	array<string,ast_global_declaration>	1078	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_operand($headers)	both	4215	array	&	array<string,bool>	1078	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_operand($receiver)	both	4215	ast_expression			1078	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::member_type($type)	both	4963	type_definition			1275	type_definition		prepared	verified	type_definition	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::membership_test($key_captured)	both	290	bool			240	bool		prepared	verified	bool	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::membership_test($left)	both	290	string			240	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::membership_test($required_headers)	both	290	array	&	array<string,bool>	240	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::membership_test($right)	both	290	string			240	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::membership_test($value)	both	290	ast_binary_expression			240	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name($binding)	both	2399	ast_local_binding			671	ast_local_binding		prepared	verified	ast_local_binding	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name($reference)	both	2399	bool			671	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_component($name)	both	5325	string			1492	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($declarations)	both	4081	cpp_declaration_requirements		cpp_declaration_requirements	1019	cpp_declaration_requirements		type resolved independently	verified	cpp_declaration_requirements	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($global_references)	both	4080	array	&	array<string,ast_global_declaration>	1018	hash<ast_global_declaration,string>	&	type resolved independently	verified	hash<ast_global_declaration,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($reorderable)	both	4082	bool	&		1020	bool	&	type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($required_headers)	both	4081	array	&	array<string,bool>	1019	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($value)	both	4080	ast_name_expression			1018	ast_name_expression		type resolved independently	verified	ast_name_expression	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::namespace_body($body)	both	5307	string			1478	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::namespace_body($root)	both	5307	string			1478	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($declarations)	both	2261	cpp_declaration_requirements		cpp_declaration_requirements	628	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($dispatch)	both	2261	constant_dispatch			628	constant_dispatch		prepared	verified	constant_dispatch	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($globals)	both	2261	array	&	array<string,ast_global_declaration>	628	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($headers)	both	2261	array	&	array<string,bool>	628	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($label)	both	2261	ast_expression			628	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name($binding)	both	2398	ast_local_binding			671	ast_local_binding		prepared	verified	ast_local_binding	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name($reference)	both	2398	bool			671	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_component($name)	both	5324	string			1492	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($declarations)	both	4080	cpp_declaration_requirements		cpp_declaration_requirements	1019	cpp_declaration_requirements		type resolved independently	verified	cpp_declaration_requirements	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($global_references)	both	4079	array	&	array<string,ast_global_declaration>	1018	hash<ast_global_declaration,string>	&	type resolved independently	verified	hash<ast_global_declaration,string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($reorderable)	both	4081	bool	&		1020	bool	&	type resolved independently	verified	bool	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($required_headers)	both	4080	array	&	array<string,bool>	1019	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::name_value($value)	both	4079	ast_name_expression			1018	ast_name_expression		type resolved independently	verified	ast_name_expression	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::namespace_body($body)	both	5306	string			1478	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::namespace_body($root)	both	5306	string			1478	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($declarations)	both	2260	cpp_declaration_requirements		cpp_declaration_requirements	628	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($dispatch)	both	2260	constant_dispatch			628	constant_dispatch		prepared	verified	constant_dispatch	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($globals)	both	2260	array	&	array<string,ast_global_declaration>	628	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($headers)	both	2260	array	&	array<string,bool>	628	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::native_case($label)	both	2260	ast_expression			628	ast_expression		prepared	verified	ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::needs_enum_helper($enum)	both	622	ast_enum_declaration			322	ast_enum_declaration		prepared	verified	ast_enum_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::needs_enum_helper($use)	both	622	dependency_use			322	dependency_use		prepared	verified	dependency_use	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($declarations)	both	2661	cpp_declaration_requirements		cpp_declaration_requirements	772	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($globals)	both	2660	array	&	array<string,ast_global_declaration>	771	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($headers)	both	2661	array	&	array<string,bool>	772	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($root)	both	2660	ast_storage_root			771	ast_storage_root		prepared	verified	ast_storage_root	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($row)	both	2660	ast_index_expression			771	ast_index_expression		prepared	verified	ast_index_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($steps)	both	2661	array	&	list<string>	772	vector<string>	&	prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::operand_condition($headers)	both	1360	array	&	array<string,bool>	491	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::operand_condition($negated)	both	1360	bool			491	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::operand_condition($operand)	both	1360	string			491	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::operand_condition($type)	both	1360	type_definition			491	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($declarations)	both	2660	cpp_declaration_requirements		cpp_declaration_requirements	772	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($globals)	both	2659	array	&	array<string,ast_global_declaration>	771	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($headers)	both	2660	array	&	array<string,bool>	772	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($root)	both	2659	ast_storage_root			771	ast_storage_root		prepared	verified	ast_storage_root	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($row)	both	2659	ast_index_expression			771	ast_index_expression		prepared	verified	ast_index_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::nested_collection_place($steps)	both	2660	array	&	list<string>	772	vector<string>	&	prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::operand_condition($headers)	both	1359	array	&	array<string,bool>	491	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::operand_condition($negated)	both	1359	bool			491	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::operand_condition($operand)	both	1359	string			491	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::operand_condition($type)	both	1359	type_definition			491	type_definition		prepared	verified	type_definition	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::owner_declaration($includes)	both	701	array	&	array<string,bool>	361	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::owner_declaration($type)	both	701	shared_record_type_definition			361	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::owner_factory($arguments)	both	850	string			391	string		prepared	verified	string	prepared
@@ -4565,157 +4564,156 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::owner_methods($defining_source)	both	768	bool			376	bool		type resolved independently	verified	bool	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::owner_methods($includes)	both	768	array	&	array<string,bool>	376	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::owner_methods($type)	both	768	shared_record_type_definition			376	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($borrowed_inputs)	both	4972	bool			1284	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($function)	both	4972	ast_function_declaration			1284	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($headers)	both	4972	array	&	array<string,bool>	1284	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($member)	both	4972	bool			1284	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($prototype)	both	4972	bool			1284	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($short_types)	both	4972	bool			1284	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_integer_literal($conversion)	both	5314	int		uint16	1485	uint16		prepared	verified	uint16	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_integer_literal($value)	both	5314	ast_expression			1485	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_local_read($argument)	both	5248	?ast_expression			1450	?ast_expression		prepared	verified	?ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_local_read($collection_operand)	both	5248	bool			1450	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::property_name($property)	both	5341	ast_global_declaration			1510	ast_global_declaration		prepared	verified	ast_global_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($declarations)	both	2353	cpp_declaration_requirements		cpp_declaration_requirements	663	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($function)	both	2352	statement_return_target			662	statement_return_target		prepared	verified	statement_return_target	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($globals)	both	2354	array	&	array<string,ast_global_declaration>	664	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($headers)	both	2354	array	&	array<string,bool>	664	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($syntax)	both	2352	ast_try_statement			662	ast_try_statement		prepared	verified	ast_try_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_name($declaration)	both	5331	ast_declaration_interface			1498	ast_declaration_interface		prepared	verified	ast_declaration_interface	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($declarations)	both	4156	cpp_declaration_requirements		cpp_declaration_requirements	1044	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($globals)	both	4156	array	&	array<string,ast_global_declaration>	1044	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($headers)	both	4157	array	&	array<string,bool>	1045	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($operand)	both	4155	string			1043	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($receiver)	both	4155	ast_expression			1043	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($steps)	both	4155	array	&	list<string>	1043	vector<string>	&	prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_path($name)	both	5336	string			1504	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::reader_name($function)	both	5371	ast_function_declaration			1530	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::record_declaration($includes)	both	372	array	&	array<string,bool>	279	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::record_declaration($node)	both	372	ast_record_declaration			279	ast_record_declaration		type resolved independently	verified	ast_record_declaration	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::record_declaration($only_scope)	both	372	?string	&		279	?string	&	type resolved independently	verified	?string	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::record_signature_forwards($record)	both	4899	ast_record_declaration			1241	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($borrowed_inputs)	both	4971	bool			1284	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($function)	both	4971	ast_function_declaration			1284	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($headers)	both	4971	array	&	array<string,bool>	1284	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($member)	both	4971	bool			1284	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($prototype)	both	4971	bool			1284	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($short_types)	both	4971	bool			1284	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_integer_literal($conversion)	both	5313	int		uint16	1485	uint16		prepared	verified	uint16	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_integer_literal($value)	both	5313	ast_expression			1485	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_local_read($argument)	both	5247	?ast_expression			1450	?ast_expression		prepared	verified	?ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_local_read($collection_operand)	both	5247	bool			1450	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::property_name($property)	both	5340	ast_global_declaration			1510	ast_global_declaration		prepared	verified	ast_global_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($declarations)	both	2352	cpp_declaration_requirements		cpp_declaration_requirements	663	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($function)	both	2351	statement_return_target			662	statement_return_target		prepared	verified	statement_return_target	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($globals)	both	2353	array	&	array<string,ast_global_declaration>	664	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($headers)	both	2353	array	&	array<string,bool>	664	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::protected_region($syntax)	both	2351	ast_try_statement			662	ast_try_statement		prepared	verified	ast_try_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_name($declaration)	both	5330	ast_declaration_interface			1498	ast_declaration_interface		prepared	verified	ast_declaration_interface	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($declarations)	both	4155	cpp_declaration_requirements		cpp_declaration_requirements	1044	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($globals)	both	4155	array	&	array<string,ast_global_declaration>	1044	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($headers)	both	4156	array	&	array<string,bool>	1045	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($operand)	both	4154	string			1043	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($receiver)	both	4154	ast_expression			1043	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_operand($steps)	both	4154	array	&	list<string>	1043	vector<string>	&	prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::qualified_path($name)	both	5335	string			1504	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::reader_name($function)	both	5370	ast_function_declaration			1530	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::record_declaration($includes)	both	372	array	&	array<string,bool>	279	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::record_declaration($node)	both	372	ast_record_declaration			279	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::record_signature_forwards($record)	both	4898	ast_record_declaration			1241	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::render($function)	both	900	string			439	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::render($program)	both	900	prepared_entry			439	prepared_entry		prepared	verified	prepared_entry	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::request_enum_helper($type)	both	614	enum_type_definition			317	enum_type_definition		prepared	verified	enum_type_definition	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::request_enum_helper($use)	both	614	dependency_use			317	dependency_use		prepared	verified	dependency_use	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::require_task($headers)	both	4926	array	&	array<string,bool>	1249	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::require_task($result)	both	4926	type_definition			1249	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($declarations)	both	4235	cpp_declaration_requirements		cpp_declaration_requirements	1095	cpp_declaration_requirements		type resolved independently	verified	cpp_declaration_requirements	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($full_expression)	both	4236	bool			1096	bool		type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($globals)	both	4234	array	&	array<string,ast_global_declaration>	1094	hash<ast_global_declaration,string>	&	type resolved independently	verified	hash<ast_global_declaration,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($headers)	both	4235	array	&	array<string,bool>	1095	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($inline_storage)	both	4236	?bool	&		1096	?bool	&	type resolved independently	verified	?bool	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($owner_name)	both	4236	string			1096	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($receiver)	both	4234	ast_expression			1094	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($steps)	both	4236	array	&	list<string>	1096	vector<string>	&	type resolved independently	verified	vector<string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($bare_comparison)	both	3128	bool			980	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($declarations)	both	3127	cpp_declaration_requirements		cpp_declaration_requirements	979	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($destination)	both	3128	?Cpp_Staged_Result			980	?Cpp_Staged_Result		prepared	verified	?Cpp_Staged_Result	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($global_references)	both	3127	array	&	array<string,ast_global_declaration>	979	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($logical_root)	both	3128	bool			980	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($reorderable)	both	3128	bool	&		980	bool	&	prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($required_headers)	both	3127	array	&	array<string,bool>	979	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($typed_initializer)	both	3128	bool			980	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($value)	both	3127	ast_expression			979	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_spelling($body)	both	5022	bool			1311	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_spelling($code)	both	5022	string			1311	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_spelling($scope)	both	5022	string			1311	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($branch)	both	2877	ast_expression			887	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($declarations)	both	2878	cpp_declaration_requirements		cpp_declaration_requirements	888	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($globals)	both	2877	array	&	array<string,ast_global_declaration>	887	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($headers)	both	2878	array	&	array<string,bool>	888	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($result)	both	2878	?Cpp_Staged_Result			888	?Cpp_Staged_Result		prepared	verified	?Cpp_Staged_Result	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::self_value_constructor($constructor)	both	5165	ast_function_declaration			1407	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature($function)	both	4941	ast_function_declaration			1268	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature($headers)	both	4941	array	&	array<string,bool>	1268	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature($prototype)	both	4941	bool			1268	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature($short_types)	both	4941	bool			1268	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature_type($short)	both	4994	bool			1291	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature_type($type)	both	4994	type_definition			1291	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::require_task($headers)	both	4925	array	&	array<string,bool>	1249	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::require_task($result)	both	4925	type_definition			1249	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($declarations)	both	4234	cpp_declaration_requirements		cpp_declaration_requirements	1095	cpp_declaration_requirements		type resolved independently	verified	cpp_declaration_requirements	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($full_expression)	both	4235	bool			1096	bool		type resolved independently	verified	bool	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($globals)	both	4233	array	&	array<string,ast_global_declaration>	1094	hash<ast_global_declaration,string>	&	type resolved independently	verified	hash<ast_global_declaration,string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($headers)	both	4234	array	&	array<string,bool>	1095	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($inline_storage)	both	4235	?bool	&		1096	?bool	&	type resolved independently	verified	?bool	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($owner_name)	both	4235	string			1096	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($receiver)	both	4233	ast_expression			1094	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::retained_place($steps)	both	4235	array	&	list<string>	1096	vector<string>	&	type resolved independently	verified	vector<string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($bare_comparison)	both	3127	bool			980	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($declarations)	both	3126	cpp_declaration_requirements		cpp_declaration_requirements	979	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($destination)	both	3127	?Cpp_Staged_Result			980	?Cpp_Staged_Result		prepared	verified	?Cpp_Staged_Result	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($global_references)	both	3126	array	&	array<string,ast_global_declaration>	979	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($logical_root)	both	3127	bool			980	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($reorderable)	both	3127	bool	&		980	bool	&	prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($required_headers)	both	3126	array	&	array<string,bool>	979	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($typed_initializer)	both	3127	bool			980	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_async_operand($value)	both	3126	ast_expression			979	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_spelling($body)	both	5021	bool			1311	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_spelling($code)	both	5021	string			1311	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::scoped_spelling($scope)	both	5021	string			1311	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($branch)	both	2876	ast_expression			887	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($declarations)	both	2877	cpp_declaration_requirements		cpp_declaration_requirements	888	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($globals)	both	2876	array	&	array<string,ast_global_declaration>	887	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($headers)	both	2877	array	&	array<string,bool>	888	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::selection_exit($result)	both	2877	?Cpp_Staged_Result			888	?Cpp_Staged_Result		prepared	verified	?Cpp_Staged_Result	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::self_value_constructor($constructor)	both	5164	ast_function_declaration			1407	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature($function)	both	4940	ast_function_declaration			1268	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature($headers)	both	4940	array	&	array<string,bool>	1268	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature($prototype)	both	4940	bool			1268	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature($short_types)	both	4940	bool			1268	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature_type($short)	both	4993	bool			1291	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::signature_type($type)	both	4993	type_definition			1291	type_definition		prepared	verified	type_definition	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::source_definitions($file)	both	890	ast_file_node			432	ast_file_node		prepared	verified	ast_file_node	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::source_owner($record)	both	762	record_type_definition			368	record_type_definition		prepared	verified	record_type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_call($call)	both	5089	string			1361	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_call($return_clause)	both	5089	string			1361	string		prepared	verified	string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_call($statement_setup)	both	5089	?array	&	list<string>	1361	?vector<string>	&	prepared	verified	?vector<string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_call($steps)	both	5089	array		list<string>	1361	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($condition)	both	1378	bool			508	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($declarations)	both	1377	cpp_declaration_requirements		cpp_declaration_requirements	507	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($destination)	both	1378	?Cpp_Staged_Result			508	?Cpp_Staged_Result		prepared	verified	?Cpp_Staged_Result	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($globals)	both	1377	array	&	array<string,ast_global_declaration>	507	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($headers)	both	1377	array	&	array<string,bool>	507	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($operand)	both	1377	ast_expression			507	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($body)	both	1436	ast_statement_block			551	ast_statement_block		prepared	verified	ast_statement_block	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($declarations)	both	1436	cpp_declaration_requirements		cpp_declaration_requirements	551	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($first_initializer)	both	1439	?string			554	?string		prepared	verified	?string	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($function)	both	1438	?statement_return_target			553	?statement_return_target		prepared	verified	?statement_return_target	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($global_references)	both	1437	array	&	array<string,ast_global_declaration>	552	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($required_headers)	both	1438	array	&	array<string,bool>	553	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($resume)	both	1439	?cpp_resume_context			554	?cpp_resume_context		prepared	verified	?cpp_resume_context	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::string_append_block($statements)	both	5083	array		list<string>	1353	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::string_concat($value)	both	5075	ast_expression			1345	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::suspending_collection($declarations)	both	3080	cpp_declaration_requirements		cpp_declaration_requirements	965	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::suspending_collection($globals)	both	3080	array	&	array<string,ast_global_declaration>	965	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::suspending_collection($headers)	both	3080	array	&	array<string,bool>	965	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::suspending_collection($literal)	both	3079	ast_collection_literal			964	ast_collection_literal		prepared	verified	ast_collection_literal	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($declarations)	both	2162	cpp_declaration_requirements		cpp_declaration_requirements	601	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($function)	both	2161	statement_return_target			600	statement_return_target		prepared	verified	statement_return_target	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($globals)	both	2162	array	&	array<string,ast_global_declaration>	601	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($headers)	both	2162	array	&	array<string,bool>	601	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($syntax)	both	2161	ast_switch_statement			600	ast_switch_statement		prepared	verified	ast_switch_statement	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::throw_call($declarations)	both	2863	cpp_declaration_requirements		cpp_declaration_requirements	873	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::throw_call($globals)	both	2862	array	&	array<string,ast_global_declaration>	872	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::throw_call($headers)	both	2863	array	&	array<string,bool>	873	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::throw_call($throw)	both	2862	ast_throw_expression			872	ast_throw_expression		prepared	verified	ast_throw_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_call($call)	both	5088	string			1361	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_call($return_clause)	both	5088	string			1361	string		prepared	verified	string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_call($statement_setup)	both	5088	?array	&	list<string>	1361	?vector<string>	&	prepared	verified	?vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_call($steps)	both	5088	array		list<string>	1361	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($condition)	both	1377	bool			508	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($declarations)	both	1376	cpp_declaration_requirements		cpp_declaration_requirements	507	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($destination)	both	1377	?Cpp_Staged_Result			508	?Cpp_Staged_Result		prepared	verified	?Cpp_Staged_Result	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($globals)	both	1376	array	&	array<string,ast_global_declaration>	507	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($headers)	both	1376	array	&	array<string,bool>	507	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::staged_operand($operand)	both	1376	ast_expression			507	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($body)	both	1435	ast_statement_block			551	ast_statement_block		prepared	verified	ast_statement_block	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($declarations)	both	1435	cpp_declaration_requirements		cpp_declaration_requirements	551	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($first_initializer)	both	1438	?string			554	?string		prepared	verified	?string	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($function)	both	1437	?statement_return_target			553	?statement_return_target		prepared	verified	?statement_return_target	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($global_references)	both	1436	array	&	array<string,ast_global_declaration>	552	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($required_headers)	both	1437	array	&	array<string,bool>	553	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::statements($resume)	both	1438	?cpp_resume_context			554	?cpp_resume_context		prepared	verified	?cpp_resume_context	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::string_append_block($statements)	both	5082	array		list<string>	1353	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::string_concat($value)	both	5074	ast_expression			1345	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::suspending_collection($declarations)	both	3079	cpp_declaration_requirements		cpp_declaration_requirements	965	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::suspending_collection($globals)	both	3079	array	&	array<string,ast_global_declaration>	965	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::suspending_collection($headers)	both	3079	array	&	array<string,bool>	965	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::suspending_collection($literal)	both	3078	ast_collection_literal			964	ast_collection_literal		prepared	verified	ast_collection_literal	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($declarations)	both	2161	cpp_declaration_requirements		cpp_declaration_requirements	601	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($function)	both	2160	statement_return_target			600	statement_return_target		prepared	verified	statement_return_target	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($globals)	both	2161	array	&	array<string,ast_global_declaration>	601	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($headers)	both	2161	array	&	array<string,bool>	601	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::switch_lines($syntax)	both	2160	ast_switch_statement			600	ast_switch_statement		prepared	verified	ast_switch_statement	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::throw_call($declarations)	both	2862	cpp_declaration_requirements		cpp_declaration_requirements	873	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::throw_call($globals)	both	2861	array	&	array<string,ast_global_declaration>	872	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::throw_call($headers)	both	2862	array	&	array<string,bool>	873	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::throw_call($throw)	both	2861	ast_throw_expression			872	ast_throw_expression		prepared	verified	ast_throw_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::type_prototypes($layouts)	both	1296	array	&	list<cpp_scoped_declaration>	466	vector<cpp_scoped_declaration>	&	type resolved independently	verified	vector<cpp_scoped_declaration>	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::type_prototypes($owners)	both	1297	array	&	array<string,shared_record_type_definition>	467	hash<shared_record_type_definition,string>	&	type resolved independently	verified	hash<shared_record_type_definition,string>	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::type_prototypes($record)	both	1295	ast_type_declaration			465	ast_type_declaration		type resolved independently	verified	ast_type_declaration	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::type_prototypes($runtime_headers)	both	1296	array	&	array<string,bool>	466	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::type_prototypes($seen)	both	1295	array	&	array<string,bool>	465	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::type_prototypes($unit_headers)	both	1296	array	&	array<string,bool>	466	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::union_pointer($declarations)	both	4138	cpp_declaration_requirements		cpp_declaration_requirements	1027	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::union_pointer($local)	both	4138	ast_local_binding			1027	ast_local_binding		prepared	verified	ast_local_binding	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::union_pointer($value)	both	4138	ast_name_expression			1027	ast_name_expression		prepared	verified	ast_name_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::union_pointer($declarations)	both	4137	cpp_declaration_requirements		cpp_declaration_requirements	1027	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::union_pointer($local)	both	4137	ast_local_binding			1027	ast_local_binding		prepared	verified	ast_local_binding	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::union_pointer($value)	both	4137	ast_name_expression			1027	ast_name_expression		prepared	verified	ast_name_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::unit($entry)	both	916	?prepared_entry			446	?prepared_entry		prepared	verified	?prepared_entry	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::unit($entry_name)	both	916	string			446	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::unit($file)	both	916	ast_file_node			446	ast_file_node		prepared	verified	ast_file_node	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($bare_comparison)	both	3160	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($borrow_result)	both	3160	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($declarations)	both	3159	cpp_declaration_requirements		cpp_declaration_requirements	1003	cpp_declaration_requirements		type resolved independently	verified	cpp_declaration_requirements	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($destination)	both	3160	?Cpp_Staged_Result			1004	?Cpp_Staged_Result		type resolved independently	verified	?Cpp_Staged_Result	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($global_references)	both	3158	array	&	array<string,ast_global_declaration>	1002	hash<ast_global_declaration,string>	&	type resolved independently	verified	hash<ast_global_declaration,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($inside_scope)	both	3160	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($logical_root)	both	3160	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($reorderable)	both	3160	bool	&		1004	bool	&	type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($required_headers)	both	3159	array	&	array<string,bool>	1003	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($statement_setup)	both	3160	?array	&	list<string>	1004	?array	&		needs a decision	?vector<string>	Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($typed_initializer)	both	3160	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($value)	both	3158	ast_expression			1002	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($declarations)	both	4563	cpp_declaration_requirements		cpp_declaration_requirements	1147	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($globals)	both	4563	array	&	array<string,ast_global_declaration>	1147	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($headers)	both	4563	array	&	array<string,bool>	1147	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($pack)	both	4562	sequence_initializer_type			1146	sequence_initializer_type		prepared	verified	sequence_initializer_type	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($site)	both	4562	ast_invocation_expression			1146	ast_invocation_expression		prepared	verified	ast_invocation_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($start)	both	4562	int			1146	int		prepared	verified	int	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($steps)	both	4563	array	&	list<string>	1147	vector<string>	&	prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_bridges($record)	both	5103	ast_record_declaration			1371	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_forward($contract)	both	4851	ast_function_declaration			1218	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_forward($headers)	both	4852	array	&	array<string,bool>	1219	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_forward($method)	both	4852	ast_function_declaration			1219	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_forward($record)	both	4851	ast_record_declaration			1218	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::virtual_name($method)	both	5149	ast_function_declaration			1400	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_application_types($function)	both	5179	ast_function_declaration			1423	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_application_types($visit)	both	5179	\Closure		\Closure(type_definition,bool=):void	1423	cpp_type_visitor		prepared	verified	cpp_type_visitor	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_type_dependencies($collection_slot)	both	5195	bool			1430	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_type_dependencies($type)	both	5195	type_definition			1430	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_type_dependencies($visit)	both	5195	\Closure		\Closure(type_definition,bool=):void	1430	cpp_type_visitor		prepared	verified	cpp_type_visitor	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($bare_comparison)	both	3159	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($borrow_result)	both	3159	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($declarations)	both	3158	cpp_declaration_requirements		cpp_declaration_requirements	1003	cpp_declaration_requirements		type resolved independently	verified	cpp_declaration_requirements	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($destination)	both	3159	?Cpp_Staged_Result			1004	?Cpp_Staged_Result		type resolved independently	verified	?Cpp_Staged_Result	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($global_references)	both	3157	array	&	array<string,ast_global_declaration>	1002	hash<ast_global_declaration,string>	&	type resolved independently	verified	hash<ast_global_declaration,string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($inside_scope)	both	3159	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($logical_root)	both	3159	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($reorderable)	both	3159	bool	&		1004	bool	&	type resolved independently	verified	bool	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($required_headers)	both	3158	array	&	array<string,bool>	1003	hash<bool,string>	&	type resolved independently	verified	hash<bool,string>	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($statement_setup)	both	3159	?array	&	list<string>	1004	?array	&		needs a decision	?vector<string>	Boundary, identity or shape needs site-specific qualification
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($typed_initializer)	both	3159	bool			1004	bool		type resolved independently	verified	bool	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::value($value)	both	3157	ast_expression			1002	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($declarations)	both	4562	cpp_declaration_requirements		cpp_declaration_requirements	1147	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($globals)	both	4562	array	&	array<string,ast_global_declaration>	1147	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($headers)	both	4562	array	&	array<string,bool>	1147	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($pack)	both	4561	sequence_initializer_type			1146	sequence_initializer_type		prepared	verified	sequence_initializer_type	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($site)	both	4561	ast_invocation_expression			1146	ast_invocation_expression		prepared	verified	ast_invocation_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($start)	both	4561	int			1146	int		prepared	verified	int	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variadic_pack($steps)	both	4562	array	&	list<string>	1147	vector<string>	&	prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_bridges($record)	both	5102	ast_record_declaration			1371	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_forward($contract)	both	4850	ast_function_declaration			1218	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_forward($headers)	both	4851	array	&	array<string,bool>	1219	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_forward($method)	both	4851	ast_function_declaration			1219	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::variance_forward($record)	both	4850	ast_record_declaration			1218	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::virtual_name($method)	both	5148	ast_function_declaration			1400	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_application_types($function)	both	5178	ast_function_declaration			1423	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_application_types($visit)	both	5178	\Closure		\Closure(type_definition,bool=):void	1423	cpp_type_visitor		prepared	verified	cpp_type_visitor	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_type_dependencies($collection_slot)	both	5194	bool			1430	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_type_dependencies($type)	both	5194	type_definition			1430	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::visit_signature_type_dependencies($visit)	both	5194	\Closure		\Closure(type_definition,bool=):void	1430	cpp_type_visitor		prepared	verified	cpp_type_visitor	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::wait_signature($headers)	both	598	array	&	array<string,bool>	302	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::wait_signature($node)	both	598	ast_function_declaration			302	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::wait_signature($prototype)	both	598	bool			302	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($declarations)	both	2755	cpp_declaration_requirements		cpp_declaration_requirements	827	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($globals)	both	2754	array	&	array<string,ast_global_declaration>	826	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($headers)	both	2755	array	&	array<string,bool>	827	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($receiver)	both	2754	ast_expression			826	ast_expression		prepared	verified	ast_expression	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($steps)	both	2756	array	&	list<string>	828	vector<string>	&	prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($declarations)	both	2754	cpp_declaration_requirements		cpp_declaration_requirements	827	cpp_declaration_requirements		prepared	verified	cpp_declaration_requirements	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($globals)	both	2753	array	&	array<string,ast_global_declaration>	826	hash<ast_global_declaration,string>	&	prepared	verified	hash<ast_global_declaration,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($headers)	both	2754	array	&	array<string,bool>	827	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($receiver)	both	2753	ast_expression			826	ast_expression		prepared	verified	ast_expression	prepared
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::write_receiver($steps)	both	2755	array	&	list<string>	828	vector<string>	&	prepared	verified	vector<string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Exit::expression($conversion)	both	98	exit_conversion			68	exit_conversion		prepared	verified	exit_conversion	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Exit::expression($value)	both	98	string			68	string		prepared	verified	string	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Signature_Forwards::visit($collection_slot)	mirror only					35	bool		prepared	verified		Mirror-only site; prepared
@@ -4737,138 +4735,138 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::__construct	both	188				177			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::adapter_files	both	324	array		array<string,string>	263	hash<string,string>		prepared	verified	hash<string,string>	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::allocation_factory	both	833	string			384	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::append_string_operand	both	1396	void			527	void		prepared	verified	void	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::application_handles	both	5057	string			1325	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::async_statement	both	1419	string			533	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::base_initializer	both	4797	string			1210	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::append_string_operand	both	1395	void			527	void		prepared	verified	void	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::application_handles	both	5056	string			1325	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::async_statement	both	1418	string			533	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::base_initializer	both	4796	string			1210	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::binary_operands	both	254	void			230	void		prepared	verified	void	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::binding	both	2917	string			919	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::binding_initialization	both	3034	string			933	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::boxed_path_keys	both	2684	array		list<string>	790	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::binding	both	2916	string			919	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::binding_initialization	both	3033	string			933	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::boxed_path_keys	both	2683	array		list<string>	790	vector<string>		prepared	verified	vector<string>	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::call_token	both	200	string			186	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::callable_dependencies	both	4580	void			1154	void		prepared	verified	void	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::callable_forwards	both	5171	array		array<string,string>	1415	hash<string,string>		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::carrier_clause_index	both	2234	string			615	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::callable_dependencies	both	4579	void			1154	void		prepared	verified	void	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::callable_forwards	both	5170	array		array<string,string>	1415	hash<string,string>		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::carrier_clause_index	both	2233	string			615	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::chain_operand	both	312	string			255	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collect_signature_types	both	4768	void			1189	void		prepared	verified	void	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collect_signature_types	both	4767	void			1189	void		prepared	verified	void	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collection_reader_signature	both	587	string			294	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collection_root_place	both	2644	string			756	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collection_transform	both	4515	string			1130	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::compound	both	2507	string			708	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::compound_left	both	2576	string			716	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::compound_result	both	2590	string			725	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::condition	both	1336	string			481	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::conditional_assignment	both	2440	string			692	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::constant_compound_operand	both	5224	bool			1436	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::constructor_parameters	both	4932	string			1257	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collection_root_place	both	2643	string			756	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::collection_transform	both	4514	string			1130	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::compound	both	2506	string			708	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::compound_left	both	2575	string			716	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::compound_result	both	2589	string			725	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::condition	both	1335	string			481	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::conditional_assignment	both	2439	string			692	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::constant_compound_operand	both	5223	bool			1436	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::constructor_parameters	both	4931	string			1257	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::conversion	both	208	string			194	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::data_argument	both	867	string			405	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::data_parameters	both	856	string			399	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::declaration_initialization	both	671	string			345	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::discard_qualifier	both	4173	string			1059	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::dynamic_field_key	both	5069	string			1338	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::discard_qualifier	both	4172	string			1059	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::dynamic_field_key	both	5068	string			1338	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::emit	both	879	string			419	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::emits_reordered_base	both	4784	bool			1195	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::emits_reordered_base	both	4783	bool			1195	bool		prepared	verified	bool	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::entry_body	both	884	string			425	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::enum_declaration	both	348	string			271	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::enum_helper	both	635	string			336	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::enum_helper_signature	both	629	string			329	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::exact_interface_slot	both	5118	?ast_function_declaration			1378	?ast_function_declaration		prepared	verified	?ast_function_declaration	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::exception_origin	both	5013	string			1304	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::exception_region	both	2277	array		list<string>	646	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::final_view_name	both	5143	string			1393	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::for_action	both	2901	string			902	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::exact_interface_slot	both	5117	?ast_function_declaration			1378	?ast_function_declaration		prepared	verified	?ast_function_declaration	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::exception_origin	both	5012	string			1304	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::exception_region	both	2276	array		list<string>	646	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::final_view_name	both	5142	string			1393	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::for_action	both	2900	string			902	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::formatted_text	both	239	string			219	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::forward_argument	both	4868	string			1225	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::forward_argument	both	4867	string			1225	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::function_declaration	both	569	string			287	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::function_name	both	5379	string			1537	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::function_scope	both	5356	string			1523	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::function_name	both	5378	string			1537	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::function_scope	both	5355	string			1523	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::global_declaration	both	605	string			310	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::global_name	both	5347	string			1516	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::handle_header_name	both	5051	string			1318	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::imports	both	5271	string			1463	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::indexed_callable_presence	both	4180	string			1069	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::indexed_compound	both	2620	string			740	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::indexed_mutation	both	2717	cpp_indexed_mutation			810	cpp_indexed_mutation		prepared	verified	cpp_indexed_mutation	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::indexed_update	both	2776	string			843	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::inert_literal_argument	both	5239	bool			1443	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::inert_scalar_conversion	both	5260	bool			1457	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::initialize_fixed_elements	both	3051	array		list<string>	950	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::inline_headers	both	5127	string			1386	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::integer_spelling	both	5098	string			1367	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::interface_forward	both	4876	string			1233	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::global_name	both	5346	string			1516	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::handle_header_name	both	5050	string			1318	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::imports	both	5270	string			1463	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::indexed_callable_presence	both	4179	string			1069	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::indexed_compound	both	2619	string			740	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::indexed_mutation	both	2716	cpp_indexed_mutation			810	cpp_indexed_mutation		prepared	verified	cpp_indexed_mutation	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::indexed_update	both	2775	string			843	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::inert_literal_argument	both	5238	bool			1443	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::inert_scalar_conversion	both	5259	bool			1457	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::initialize_fixed_elements	both	3050	array		list<string>	950	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::inline_headers	both	5126	string			1386	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::integer_spelling	both	5097	string			1367	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::interface_forward	both	4875	string			1233	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::interpolation_part	both	226	string			209	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::invocation	both	4292	string			1115	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::iteration_store	both	2426	string			678	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::join_scoped	both	5280	string			1472	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::joined_batch	both	4596	string			1168	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::labelled_transfer	both	2116	string			561	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::lambda	both	4713	string			1182	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::local_imports	both	5007	string			1297	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::local_update	both	3015	string			926	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::loop_body_lines	both	2144	array		list<string>	584	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::match_selection	both	2794	string			858	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::matches_first_hash_read	both	2125	bool			568	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::member_operand	both	4216	string			1078	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::member_type	both	4964	string			1275	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::invocation	both	4291	string			1115	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::iteration_store	both	2425	string			678	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::join_scoped	both	5279	cpp_scoped_declaration			1472	cpp_scoped_declaration		type resolved independently	verified	cpp_scoped_declaration	type resolved independently
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::joined_batch	both	4595	string			1168	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::labelled_transfer	both	2115	string			561	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::lambda	both	4712	string			1182	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::local_imports	both	5006	string			1297	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::local_update	both	3014	string			926	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::loop_body_lines	both	2143	array		list<string>	584	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::match_selection	both	2793	string			858	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::matches_first_hash_read	both	2124	bool			568	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::member_operand	both	4215	string			1078	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::member_type	both	4963	string			1275	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::membership_test	both	290	string			240	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::name	both	2399	string			671	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::name_component	both	5325	string			1492	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::name_value	both	4082	string			1020	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::namespace_body	both	5307	string			1478	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::native_case	both	2261	string			628	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::name	both	2398	string			671	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::name_component	both	5324	string			1492	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::name_value	both	4081	string			1020	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::namespace_body	both	5306	string			1478	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::native_case	both	2260	string			628	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::needs_enum_helper	both	622	bool			322	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::nested_collection_place	both	2661	string			772	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::operand_condition	both	1360	string			491	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::nested_collection_place	both	2660	string			772	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::operand_condition	both	1359	string			491	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::owner_declaration	both	701	string			361	string		type resolved independently	verified	string	type resolved independently
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::owner_factory	both	850	string			391	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::owner_guard	both	873	string			412	string		type resolved independently	verified	string	type resolved independently
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::owner_header	both	687	string			353	string		type resolved independently	verified	string	type resolved independently
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::owner_methods	both	768	string			376	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::parameters	both	4972	array		list<string>	1284	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::plain_integer_literal	both	5314	?string			1485	?string		prepared	verified	?string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::plain_local_read	both	5248	bool			1450	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::property_name	both	5341	string			1510	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::protected_region	both	2354	array		list<string>	664	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::qualified_name	both	5331	string			1498	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::qualified_operand	both	4157	string			1045	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::qualified_path	both	5336	string			1504	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::reader_name	both	5371	string			1530	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::record_declaration	both	372	string			279	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::record_signature_forwards	both	4899	array		array<string,string>	1241	hash<string,string>		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::parameters	both	4971	array		list<string>	1284	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::plain_integer_literal	both	5313	?string			1485	?string		prepared	verified	?string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::plain_local_read	both	5247	bool			1450	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::property_name	both	5340	string			1510	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::protected_region	both	2353	array		list<string>	664	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::qualified_name	both	5330	string			1498	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::qualified_operand	both	4156	string			1045	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::qualified_path	both	5335	string			1504	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::reader_name	both	5370	string			1530	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::record_declaration	both	372	cpp_scoped_declaration			279	cpp_scoped_declaration		prepared	verified	cpp_scoped_declaration	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::record_signature_forwards	both	4898	array		array<string,string>	1241	hash<string,string>		prepared	verified	hash<string,string>	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::render	both	900	string			439	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::request_enum_helper	both	614	void			317	void		prepared	verified	void	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::require_task	both	4926	string			1249	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::retained_place	both	4236	string			1096	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::scoped_async_operand	both	3128	string			980	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::scoped_spelling	both	5022	string			1311	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::selection_exit	both	2878	string			888	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::self_value_constructor	both	5165	bool			1407	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::signature	both	4941	string			1268	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::signature_type	both	4994	string			1291	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::require_task	both	4925	string			1249	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::retained_place	both	4235	string			1096	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::scoped_async_operand	both	3127	string			980	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::scoped_spelling	both	5021	string			1311	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::selection_exit	both	2877	string			888	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::self_value_constructor	both	5164	bool			1407	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::signature	both	4940	string			1268	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::signature_type	both	4993	string			1291	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::source_definitions	both	890	string			432	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::source_owner	both	762	bool			368	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::source_path_header	both	5064	string			1332	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::staged_call	both	5089	string			1361	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::staged_operand	both	1378	cpp_staged_operand			508	cpp_staged_operand		prepared	verified	cpp_staged_operand	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::statements	both	1439	array		list<string>	554	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::string_append_block	both	5083	string			1353	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::string_concat	both	5075	bool			1345	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::suspending_collection	both	3080	string			965	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::switch_lines	both	2162	array		list<string>	601	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::throw_call	both	2863	string			873	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::source_path_header	both	5063	string			1332	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::staged_call	both	5088	string			1361	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::staged_operand	both	1377	cpp_staged_operand			508	cpp_staged_operand		prepared	verified	cpp_staged_operand	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::statements	both	1438	array		list<string>	554	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::string_append_block	both	5082	string			1353	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::string_concat	both	5074	bool			1345	bool		prepared	verified	bool	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::suspending_collection	both	3079	string			965	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::switch_lines	both	2161	array		list<string>	601	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::throw_call	both	2862	string			873	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::type_prototypes	both	1297	void			467	void		type resolved independently	verified	void	type resolved independently
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::union_pointer	both	4138	?string			1027	?string		prepared	verified	?string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::union_pointer	both	4137	?string			1027	?string		prepared	verified	?string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::unit	both	916	string			446	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::value	both	3160	string			1004	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::variadic_pack	both	4563	string			1147	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::variance_bridges	both	5103	array		array<string,method_adaptation>	1371	hash<method_adaptation,string>		prepared	verified	hash<method_adaptation,string>	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::variance_forward	both	4852	string			1219	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::virtual_name	both	5149	string			1400	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::visit_signature_application_types	both	5179	void			1423	void		prepared	verified	void	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::visit_signature_type_dependencies	both	5195	void			1430	void		prepared	verified	void	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::value	both	3159	string			1004	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::variadic_pack	both	4562	string			1147	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::variance_bridges	both	5102	array		array<string,method_adaptation>	1371	hash<method_adaptation,string>		prepared	verified	hash<method_adaptation,string>	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::variance_forward	both	4851	string			1219	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::virtual_name	both	5148	string			1400	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::visit_signature_application_types	both	5178	void			1423	void		prepared	verified	void	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::visit_signature_type_dependencies	both	5194	void			1430	void		prepared	verified	void	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::wait_signature	both	598	string			302	string		prepared	verified	string	prepared
-05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::write_receiver	both	2756	string			828	string		prepared	verified	string	prepared
+05_backend/cpp/emit	return	scpp\compiler\Cpp_Emitter::write_receiver	both	2755	string			828	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Exit::expression	both	98	string			68	string		prepared	verified	string	prepared
 05_backend/cpp/emit	return	scpp\compiler\Cpp_Signature_Forwards::visit	both	79	void			35	void		prepared	verified	void	prepared
 05_backend/cpp/emit	return	scpp\compiler\cpp_closure_emission_state::__construct	both	52				18			prepared	verified	implicit void	Lifecycle signature on both source ASTs

@@ -62,6 +62,19 @@ foreach ([
 	verify([$cursor->position(), $cursor->offset()] === [$position, $offset], 'Cursor after ' . $text);
 }
 
+// A single namespace can be merged into a later preamble. Empty or mixed output has no such scope.
+$one = "namespace A {\nstruct One;\n}\n";
+$two = "namespace B {\nstruct Two;\n}\n";
+foreach ([
+	[[], [], '', ''],
+	[[4 => $one, 8 => '', 10 => $one], [10 => 'A'], 'A', "namespace A {\nstruct One;\nstruct One;\n}\n"],
+	[['first' => $one, 'next' => $two, 'last' => $one], ['next' => 'B'], '', $one . "\n" . $two . "\n" . $one],
+	[[$one, 'int global;', $one], [], '', $one . "\nint global;\n\n" . $one],
+] as [$fragments, $scopes, $scope, $text]) {
+	$result = \scpp\compiler\Cpp_Emitter::join_scoped($fragments, $scopes);
+	verify([$result->scope, $result->declaration] === [$scope, $text], 'Scoped declaration changed');
+}
+
 $outputs = [];
 $fixtures = [];
 foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)

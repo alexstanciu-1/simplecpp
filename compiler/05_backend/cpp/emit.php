@@ -369,7 +369,7 @@ CPP;
 	}
 
 	/** Spell the payload layout shared by private units and published headers. @param bool[] $includes */
-	public function record_declaration(ast_record_declaration $node, array &$includes /** array<string,bool> */, ?string &$only_scope = null): string
+	public function record_declaration(ast_record_declaration $node, array &$includes /** array<string,bool> */): cpp_scoped_declaration
 	{
 		$layout = [];
 		$result_declaration = '';
@@ -562,7 +562,7 @@ CPP;
 		$pieces[] = self::namespace_body($scope, 'struct ' . Cpp_Identifier::source($node->short_name)
 			. ($node->is_final ? ' final' : '') . ($bases === [] ? '' : ' : ' . implode(', ', $bases)) . " {\n" . implode("\n", $layout) . "\n};\n");
 		$pieces[] = $result_declaration;
-		return self::join_scoped($pieces, $scopes, $only_scope);
+		return self::join_scoped($pieces, $scopes);
 	}
 
 	/** Spell a free prototype, including a generator layout when needed. @param bool[] $includes */
@@ -755,7 +755,7 @@ struct $weak : ::scpp::application_weak<$owner, $record> {
 CPP;
 		$scopes = [count($forwards) => $scope];
 		$forwards[] = self::namespace_body($scope, ($same_scope ? "struct $name;\n" : '') . $handles . "\n");
-		return "#ifndef $guard\n#define $guard\n" . self::join_scoped($forwards, $scopes) . $result . "\n#endif\n";
+		return "#ifndef $guard\n#define $guard\n" . self::join_scoped($forwards, $scopes)->declaration . $result . "\n#endif\n";
 	}
 
 	/** Class allocations in a project have one defining source. Standalone emission keeps header-only linkage. */
@@ -1268,12 +1268,12 @@ CPP;
 			$scopes[count($preamble)] = $prototype_scopes[$index] ?? '';
 			$preamble[] = $declaration;
 		}
-		$text = $header . self::namespace_body($this->root, self::join_scoped($preamble, $scopes));
+		$text = $header . self::namespace_body($this->root, self::join_scoped($preamble, $scopes)->declaration);
 		if ($adapter_files === []) {
 			$this->partition_preamble = $text;
 			$offset = count($preamble);
 			foreach ($definition_scopes as $index => $scope) $scopes[$offset + $index] = $scope;
-			return $header . self::namespace_body($this->root, self::join_scoped(array_merge($preamble, $definitions), $scopes));
+			return $header . self::namespace_body($this->root, self::join_scoped(array_merge($preamble, $definitions), $scopes)->declaration);
 		}
 		$adapter_includes = '';
 		foreach ($adapter_files as $path => $_) {
@@ -1281,7 +1281,7 @@ CPP;
 		}
 		$text .= $this->headers === null ? self::inline_headers($adapter_includes, $adapter_files) : $adapter_includes;
 		$this->partition_preamble = $text;
-		return $text . self::namespace_body($this->root, self::join_scoped($definitions, $definition_scopes));
+		return $text . self::namespace_body($this->root, self::join_scoped($definitions, $definition_scopes)->declaration);
 	}
 
 	/**
@@ -1322,8 +1322,7 @@ CPP;
 				$owners[$type->payload->name] = $type->payload->shared;
 			}
 		}
-		$declaration = $this->record_declaration($record, $runtime_headers, $scope);
-		$layouts[] = new cpp_scoped_declaration($scope, $declaration);
+		$layouts[] = $this->record_declaration($record, $runtime_headers);
 	}
 
 	/**
@@ -5277,7 +5276,7 @@ CPP;
 	 * @template K of array-key
 	 * @param array<K,string> $fragments @param array<K,string> $scopes Sparse scopes use the same positions or symbols as their fragments.
 	 */
-	public static function join_scoped(array $fragments /** array<K,string> */, array $scopes /** array<K,string> */, ?string &$only_scope = null): string
+	public static function join_scoped(array $fragments /** array<K,string> */, array $scopes /** array<K,string> */): cpp_scoped_declaration
 	{
 		$chunks = [];
 		$only_scope = '';
@@ -5301,7 +5300,7 @@ CPP;
 			$previous = $scope;
 		}
 		if ($previous !== '') $chunks[] = "}\n";
-		return implode('', $chunks);
+		return new cpp_scoped_declaration($only_scope, implode('', $chunks));
 	}
 
 	public static function namespace_body(string $root, string $body): string

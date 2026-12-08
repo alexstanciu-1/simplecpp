@@ -276,9 +276,9 @@ final class Cpp_Emitter
 	/** Spell the payload layout shared by private units and published headers. @param bool[] $includes */
 	###:migration_stub:class:Cpp_Emitter:method:record_declaration
 	###:migration_map:class:Cpp_Emitter:method:record_declaration:parameter:includes:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	public function record_declaration(ast_record_declaration $node, hash<bool,string> &$includes, ?string &$only_scope = null): string
+	public function record_declaration(ast_record_declaration $node, hash<bool,string> &$includes): cpp_scoped_declaration
 	{
-		return "";
+		throw new Exception("Declaration stub");
 	}
 
 	/** Spell a free prototype, including a generator layout when needed. @param bool[] $includes */
@@ -1469,9 +1469,9 @@ final class Cpp_Emitter
 	###:migration_stub:class:Cpp_Emitter:method:join_scoped
 	###:migration_map:class:Cpp_Emitter:method:join_scoped:parameter:fragments:from:array:to:vector<string> Preserve emission order.
 	###:migration_issue:identity_key:class:Cpp_Emitter:method:join_scoped:parameter:scopes:type:array Sparse definition ordinals. Omitted entries fall back to the enclosing scope or unpartitioned output.
-	public static function join_scoped(array $fragments, array $scopes, ?string &$only_scope = null): string
+	public static function join_scoped(array $fragments, array $scopes): cpp_scoped_declaration
 	{
-		return "";
+		throw new Exception("Declaration stub");
 	}
 
 	###:migration_stub:class:Cpp_Emitter:method:namespace_body

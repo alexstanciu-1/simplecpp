@@ -90,7 +90,7 @@ final class Cpp_Partitions
 		}
 		$names = [$header];
 		foreach ($bodies as $group => $body) {
-			$text = '#include "' . basename($header) . "\"\n" . Cpp_Emitter::namespace_body($root, Cpp_Emitter::join_scoped($body, $scopes[$group]));
+			$text = '#include "' . basename($header) . "\"\n" . Cpp_Emitter::namespace_body($root, Cpp_Emitter::join_scoped($body, $scopes[$group])->declaration);
 			if ($group === 0) {
 				$unit = $text;
 			} else {

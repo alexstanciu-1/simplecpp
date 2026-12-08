@@ -483,3 +483,14 @@ entry point. Against 3cd7f38c2, twelve probes across the four flavors matched
 on names, classification, next token positions, byte offsets and diagnostics.
 All 151 files parse. Exactly four namespace diagnostics cleared, leaving 52
 preparation diagnostics in 26 files.
+
+### G6 scoped C++ emission
+
+`record_declaration()` and `join_scoped()` return the existing
+`cpp_scoped_declaration`. Private layout assembly retains that result directly;
+header, partition and unit writers consume its text. Empty and mixed-scope
+output use an empty scope. Sparse keys and inferred forward-declaration scopes
+retain their original behavior. Five direct comparisons and all 66 artifacts
+from the namespace regression matched 426662bde byte for byte. Namespace and
+partition checks passed. All 151 staged files parse; exactly the two output
+defaults cleared, leaving 50 diagnostics across 26 files.

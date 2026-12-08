@@ -195,7 +195,7 @@ CPP;
 			ksort($record_headers, \SORT_STRING);
 			foreach ($record_headers as $record_header => $_) $text .= "#include \"$record_header\"\n";
 			$this->files['units/' . $header] = $text . Cpp_Emitter::namespace_body(
-				$program->session?->cpp_namespace ?? 'App', Cpp_Emitter::join_scoped($owners + $lines, $line_scopes));
+				$program->session?->cpp_namespace ?? 'App', Cpp_Emitter::join_scoped($owners + $lines, $line_scopes)->declaration);
 		}
 		foreach ($results as $task => $type) $this->plan_grouped_task($task, $type, $emitter, $root);
 		ksort($this->files, \SORT_STRING);
@@ -345,7 +345,7 @@ CPP;
 				$needs_methods = $needs_methods || $child !== self::record_header($type->declaration);
 			}
 		}
-		$definition = $emitter->record_declaration($record, $includes);
+		$definition = $emitter->record_declaration($record, $includes)->declaration;
 		$text = "// Generated inline record layout.\n#pragma once\n";
 		foreach ($includes as $include => $_) $text .= "#include <$include>\n";
 		foreach ($children as $child => $_) $text .= "#include \"$child\"\n";
