@@ -83,7 +83,7 @@ final class segment_type extends type_definition implements python_index_read_ty
 	}
 
 	###:migration_stub:class:segment_type:method:cardinality_result
-	public override function cardinality_result(collection_cardinality $operation): type_definition
+	public override function cardinality_result(collection_cardinality $operation): ?type_definition
 	{
 		throw new \Exception("Unported class:segment_type:method:cardinality_result");
 	}

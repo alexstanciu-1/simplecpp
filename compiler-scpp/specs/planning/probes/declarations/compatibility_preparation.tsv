@@ -1,9 +1,2 @@
 common_fix	file	staged_line	diagnostic
-Override has no inherited virtual target	compiler-scpp/types/hash.phs	182	Override has no inherited virtual target: scpp\compiler\weak_hash_type::lower_cpp_write
-Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	197	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_lambda_expression::accepts_argument_count
-Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	826	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_function_declaration::accepts_argument_count
-Override signature must match exactly except for compatible shared values	compiler-scpp/types/fixed_array.phs	128	Override signature must match exactly except for compatible shared values: scpp\compiler\fixed_array_type::cardinality_result
-Override signature must match exactly except for compatible shared values	compiler-scpp/types/fixed_array.phs	221	Override signature must match exactly except for compatible shared values: scpp\compiler\constant_table_type::iteration_key_type
-Override signature must match exactly except for compatible shared values	compiler-scpp/types/fixed_array.phs	245	Override signature must match exactly except for compatible shared values: scpp\compiler\constant_table_type::cardinality_result
-Override signature must match exactly except for compatible shared values	compiler-scpp/types/hash.phs	212	Override signature must match exactly except for compatible shared values: scpp\compiler\weak_hash_type::cardinality_result
-Override signature must match exactly except for compatible shared values	compiler-scpp/types/segment.phs	86	Override signature must match exactly except for compatible shared values: scpp\compiler\segment_type::cardinality_result
+Constructor stub fallthrough	compiler-scpp/01_prepare_inputs/expression_provider.phs	63	Readonly property is not initialized: providers

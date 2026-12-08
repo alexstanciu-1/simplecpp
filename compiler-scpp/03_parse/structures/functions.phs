@@ -151,7 +151,7 @@ trait ast_parameter_list
 
 	/** Defaults form a trailing suffix; only the first omitted parameter needs inspection. */
 	###:migration_stub:class:ast_parameter_list:method:accepts_argument_count
-	public function accepts_argument_count(uint32 $supplied /** uint32 */): bool
+	public function accepts_argument_count(int $supplied): bool
 	{
 		return false;
 	}
@@ -194,7 +194,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	}
 
 	###:migration_stub:class:ast_lambda_expression:method:accepts_argument_count:trait:ast_parameter_list
-	public override function accepts_argument_count(uint32 $supplied /** uint32 */): bool
+	public override function accepts_argument_count(int $supplied): bool
 	{
 		return false;
 	}
@@ -823,7 +823,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	###:migration_stub:class:ast_function_declaration:method:accepts_argument_count:trait:ast_parameter_list
-	public override function accepts_argument_count(uint32 $supplied /** uint32 */): bool
+	public override function accepts_argument_count(int $supplied): bool
 	{
 		return false;
 	}

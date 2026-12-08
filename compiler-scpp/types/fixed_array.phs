@@ -125,7 +125,7 @@ final class fixed_array_type extends type_definition implements container_type, 
 	}
 
 	###:migration_stub:class:fixed_array_type:method:cardinality_result
-	public override function cardinality_result(collection_cardinality $operation): type_definition
+	public override function cardinality_result(collection_cardinality $operation): ?type_definition
 	{
 		throw new \Exception("Unported class:fixed_array_type:method:cardinality_result");
 	}
@@ -218,7 +218,7 @@ final class constant_table_type extends type_definition implements indexed_colle
 	}
 
 	###:migration_stub:class:constant_table_type:method:iteration_key_type
-	public override function iteration_key_type(): type_definition
+	public override function iteration_key_type(): ?type_definition
 	{
 		throw new \Exception("Declaration stub");
 	}
@@ -242,7 +242,7 @@ final class constant_table_type extends type_definition implements indexed_colle
 	}
 
 	###:migration_stub:class:constant_table_type:method:cardinality_result
-	public override function cardinality_result(collection_cardinality $operation): type_definition
+	public override function cardinality_result(collection_cardinality $operation): ?type_definition
 	{
 		throw new \Exception("Declaration stub");
 	}

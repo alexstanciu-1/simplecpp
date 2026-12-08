@@ -935,3 +935,15 @@ their shared trait to int, matching the five nullable return contracts and
 removing the unsupported override cleared all eight diagnostics. The next
 reported error was an uninitialized readonly providers property in the staged
 expression_provider.phs. These trial changes are not in the mirror.
+
+### Signature alignment and constructor staging
+
+The arity, optional return and weak-hash trait-hook changes cleared all eight
+previous diagnostics. All 152 files parsed. The first visible body diagnostic
+is now the uninitialized readonly providers field in Expression_Providers.
+PHP assigns providers, inputs and fingerprint after processing registrations.
+The authored mirror constructor throws. The declaration probe strips its body
+and emits an empty constructor, creating a successful fallthrough path. Restoring
+only that throw in a temporary staged project cleared this diagnostic; the next
+reported field was modules in 01_prepare_inputs/modules.phs. The readonly
+contract and the actual probe are unchanged by this batch.

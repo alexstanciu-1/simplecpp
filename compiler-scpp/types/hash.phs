@@ -179,7 +179,7 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	}
 
 	###:migration_stub:class:weak_hash_type:method:lower_cpp_write
-	public override function lower_cpp_write(string $receiver, string $key, string $value): string
+	public function lower_cpp_write(string $receiver, string $key, string $value): string
 	{
 		return "";
 	}
@@ -209,7 +209,7 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	}
 
 	###:migration_stub:class:weak_hash_type:method:cardinality_result
-	public override function cardinality_result(collection_cardinality $operation): type_definition
+	public override function cardinality_result(collection_cardinality $operation): ?type_definition
 	{
 		throw new \Exception("Unported class:weak_hash_type:method:cardinality_result");
 	}
