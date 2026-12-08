@@ -30,6 +30,10 @@ the complete handle and the common storage implementation. This permits copying,
 traversal and destruction without including the class payload layout. Hashes of
 class handles with runtime scalar keys use the same publication rule.
 
+A `?vector<Node>` can return absence or a present vector, including an empty one.
+Returning an existing vector preserves a snapshot of its slots. Replacing a source
+slot leaves the returned handle pointing to the same node.
+
 ## Ownership and preparation
 
 Type arguments resolve through the ordinary application lookup and stable symbol

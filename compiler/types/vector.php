@@ -26,6 +26,14 @@ abstract class vector_type_definition extends type_definition implements readonl
 	}
 
 	/** METHODS */
+
+	/** The canonical vector owns the optional identity for this element generation. */
+	public function optional_owner_vector(): ?type_definition
+	{
+		if (!($this->element_type instanceof shared_record_type_definition) || !$this->element_type->required) return null;
+		return $this->collections['nullable'] ??= new nullable_owner_vector_type($this);
+	}
+
 	public function lower_cpp_empty_local(string $name): string
 	{
 		return $this->cpp_type() . " $name{}";

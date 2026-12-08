@@ -8,8 +8,7 @@ final class Mt_Traversal
 {
 	/** Return executable children in source order. Null marks unaudited syntax. @return ast_node[]|null */
 	###:migration_stub:class:Mt_Traversal:method:children
-	###:migration_issue:nullable:class:Mt_Traversal:method:children:return:type:?array Preserve the distinction between missing traversal metadata and a leaf.
-	public static function children(ast_node $node): ?array /** list<ast_node>|null */
+	public static function children(ast_node $node): ?vector<ast_node> /** list<ast_node>|null */
 	{
 		return null;
 	}

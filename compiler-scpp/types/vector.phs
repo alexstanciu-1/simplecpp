@@ -27,6 +27,13 @@ abstract class vector_type_definition extends type_definition implements readonl
 	}
 
 	/** METHODS */
+
+	###:migration_stub:class:vector_type_definition:method:optional_owner_vector
+	public function optional_owner_vector(): ?type_definition
+	{
+		return null;
+	}
+
 	###:migration_stub:class:vector_type_definition:method:lower_cpp_empty_local
 	public function lower_cpp_empty_local(string $name): string
 	{

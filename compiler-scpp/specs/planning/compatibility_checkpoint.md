@@ -221,12 +221,13 @@ The resident probe restores the original generated artifacts after invalid edits
 | `vector<string>` | Pass | Pass | Pass |
 | `hash<int,string>` | Pass | Pass | Pass |
 | `hash<bool,string>`, `hash<uint16,string>` | Pass | Pass | Pass |
-| `vector<ast_node>`, `vector<ast_field_assignment>`, `hash<ast_function_declaration,string>` | Missing carrier | Missing carrier | Missing carrier |
+| `vector<ast_node>`, `vector<ast_field_assignment>` | Pass | Pass | Pass |
+| `hash<ast_function_declaration,string>` | Missing carrier | Missing carrier | Missing carrier |
 
 The production publication now admits the optional string-vector instance field
 and publishes the nullable string-keyed integer hash. The mirror uses these
 for published parameter names and the incoming initialization join state.
-The two AST vector payloads and the AST function hash remain unpublished.
+The AST function hash remains unpublished.
 Omitted writable outputs require a separate call contract.
 
 ### Optional publication and synchronous backend visitors
@@ -554,3 +555,16 @@ All 151 staged files parsed; grouped preparation reports 41 diagnostics in 25 fi
 became visible: the fresh-object default for `Parser::__construct($availability)`
 and the writable empty-map default for `Record_Syntax::members($aliases)`.
 The existing writable old-function map in symbol publication is still open.
+
+### G7 optional vectors of AST nodes
+
+`Mt_Traversal::children()` and `Destination_Plan::writes()` use optional vectors
+of required class handles. The vector owns its optional type identity for the
+lifetime of its declaration generation. The native probe distinguishes absent
+and present-empty returns. Replacing a source slot leaves the returned vector
+pointing at the original node, including subsequent mutations to that node.
+For each return type, an incompatible signature edit preserved the previous
+artifacts and recovery reproduced the fresh C++ byte for byte.
+
+All 151 files parsed. Grouped preparation fell from 41 diagnostics in 25 files
+to 39 in 23. Both return slots are verified in the declaration inventory.

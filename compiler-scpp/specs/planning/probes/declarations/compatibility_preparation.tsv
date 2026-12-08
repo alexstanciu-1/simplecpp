@@ -5,8 +5,6 @@ Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	6
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	633	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	653	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	653	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/04_analyze/prepare/destination.phs	28	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/04_analyze/prepare/mt_traversal.phs	12	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	568	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	633	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1503	Unknown or unsupported parameter type: array

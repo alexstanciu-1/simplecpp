@@ -24,8 +24,7 @@ final class Destination_Plan
 	/** METHODS */
 	/** @return ast_field_assignment[]|null Null means ordinary lowering. */
 	###:migration_stub:class:Destination_Plan:method:writes
-	###:migration_issue:nullable:class:Destination_Plan:method:writes:return:type:?array Distinguish an unselected statement from a selected sequence with no writes.
-	public function writes(ast_statement $statement): ?array
+	public function writes(ast_statement $statement): ?vector<ast_field_assignment>
 	{
 		return null;
 	}

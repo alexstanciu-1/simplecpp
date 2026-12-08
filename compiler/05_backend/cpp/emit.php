@@ -2947,7 +2947,8 @@ CPP;
 		}
 		if ($statement instanceof ast_local_declaration) {
 			$type = $statement->type_def();
-			if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
+			$storage = $type instanceof application_optional_type ? $type->payload_type : $type;
+			if ($storage instanceof application_collection_type) $this->concrete_collections->request($storage);
 			if ($type instanceof record_type_definition) {
 				$declarations->syntax($type->declaration->symbol_key(), $type->declaration);
 			}
@@ -5258,7 +5259,7 @@ CPP;
 			return;
 		}
 		if ($type instanceof segment_type) self::visit_signature_type_dependencies($type->element, $visit);
-		if ($type instanceof nullable_enum_type_definition || $type instanceof record_result_type_definition) $visit($type->payload_type);
+		if ($type instanceof application_optional_type || $type instanceof record_result_type_definition) self::visit_signature_type_dependencies($type->payload_type, $visit);
 		if ($type instanceof record_handle_definition || $type instanceof record_type_definition || $type instanceof enum_type_definition) $visit($type, $collection_slot);
 	}
 

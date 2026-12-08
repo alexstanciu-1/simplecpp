@@ -278,6 +278,7 @@ CPP;
 		$headers = [];
 		foreach ($record->fields as $field) {
 			$type = $field->storage_type();
+			if ($type instanceof application_optional_type) $type = $type->payload_type;
 			if ($type instanceof application_collection_type) {
 				self::visit_collection_owners($type, function (record_type_definition $payload) use ($emitter, $root, $header, &$methods, &$headers, &$includes): bool {
 					if ($emitter->source_owner($payload)) return false;
@@ -328,7 +329,7 @@ CPP;
 		}
 		foreach ($record->fields as $field) {
 			$type = $field->storage_type();
-			if ($type instanceof nullable_enum_type_definition) $type = $type->payload_type;
+			if ($type instanceof application_optional_type) $type = $type->payload_type;
 			if ($type instanceof application_collection_type) {
 				$children[$this->publish_collection($type, $emitter, $root)] = true;
 				$needs_methods = $needs_methods || self::visit_collection_owners($type,
@@ -421,7 +422,9 @@ CPP;
 			}
 			if (!($node instanceof ast_record_declaration)) continue;
 			foreach ($node->fields as $field) {
-				if (!($field->type_def() instanceof application_collection_type)) continue;
+				$type = $field->type_def();
+				if ($type instanceof application_optional_type) $type = $type->payload_type;
+				if (!($type instanceof application_collection_type)) continue;
 				$this->publish_record($node, $emitter, $root);
 				break;
 			}

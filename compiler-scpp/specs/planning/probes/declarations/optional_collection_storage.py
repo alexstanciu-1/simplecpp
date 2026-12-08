@@ -85,6 +85,78 @@ return 8;
             .replace('VECTOR_FIELD', 'public ?vector<string> $names = null;'))
 
 
+def check_node_vectors(work):
+    app = work / 'nodes'
+    app.mkdir()
+    source_edit(app / 'module.json', json.dumps({'entry': 'main.phs'}))
+    source_edit(app / 'nodes.phs', 'abstract class ast_node { public int $value = 7; } '
+                'class ast_field_assignment extends ast_node {}')
+    producer = app / 'producer.phs'
+    producers = []
+    calls = []
+    for name in ('ast_node', 'ast_field_assignment'):
+        producers.append(f"""
+function snapshot_{name}(bool $known, vector<{name}> &$source):?vector<{name}> {{
+    if (!$known) {{ return null; }}
+    return $source;
+}}
+""")
+        calls.append(f"""
+function verify_{name}():bool {{
+    $items vector<{name}> = [];
+    if (snapshot_{name}(false, $items) !== null) {{ return false; }}
+    $empty = snapshot_{name}(true, $items);
+    if ($empty === null) {{ return false; }}
+    $node = new ast_field_assignment();
+    $items[] = $node;
+    $saved = snapshot_{name}(true, $items);
+    $items[0] = new ast_field_assignment();
+    $node->value = 23;
+    $snapshot vector<{name}> = $saved;
+    $old = $snapshot[0];
+    $replacement = $items[0];
+    $emptyItems vector<{name}> = $empty;
+    return count($emptyItems) === 0 && $old->value === 23 && $replacement->value === 7;
+}}
+""")
+    source_edit(app / 'local.phs', 'class LocalNode {} function checkLocal():bool { '
+                '$local ?vector<LocalNode> = null; return $local === null; }')
+    text = ''.join(producers)
+    source_edit(producer, text)
+    source_edit(app / 'main.phs', ''.join(calls) +
+                'if (checkLocal() && verify_ast_node() && verify_ast_field_assignment()) { return 8; } return 1;')
+    out = work / 'node-out'
+    resident = service(app, out)
+    try:
+        built = invoke(resident)
+        assert 'error' not in built, built
+        expected = artifacts(out)
+        measure(out, work / 'node-native', b'')
+        for name in ('ast_node', 'ast_field_assignment'):
+            signature = f'):?vector<{name}>'
+            edited = text.replace(signature + ' {\n    if (!$known) { return null; }\n    return $source;',
+                                  '):?vector<string> { return null;')
+            assert edited != text
+            source_edit(producer, edited)
+            failed = invoke(resident)
+            assert 'error' in failed and artifacts(out) == expected, failed
+            source_edit(producer, text)
+            restored = invoke(resident)
+            assert 'error' not in restored and artifacts(out) == expected, restored
+        fresh_out = work / 'node-fresh'
+        fresh = service(app, fresh_out)
+        try:
+            built = invoke(fresh)
+            assert 'error' not in built and artifacts(fresh_out) == expected, built
+        finally:
+            fresh.stdin.close()
+            fresh.wait()
+        measure(out, work / 'node-recovered', b'')
+    finally:
+        resident.stdin.close()
+        resident.wait()
+
+
 def check(work):
     app = work / 'app'
     app.mkdir()
@@ -125,7 +197,7 @@ def check(work):
             for position in ('local', 'instance field', 'parameter'):
                 source_edit(main, declaration(payload, position))
                 result = invoke(process)
-                if payload in ('hash<string,string>', 'hash<int,string>', 'hash<bool,string>', 'hash<uint16,string>', 'vector<string>'):
+                if payload != 'hash<ast_function_declaration,string>':
                     assert 'error' not in result, (payload, position, result)
                     continue
                 message = f'Unavailable runtime specialization: nullable<{payload}>'
@@ -140,4 +212,5 @@ def check(work):
 
 if __name__ == '__main__':
     with TemporaryDirectory() as work:
+        check_node_vectors(Path(work))
         check(Path(work))

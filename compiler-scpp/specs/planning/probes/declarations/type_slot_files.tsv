@@ -56,7 +56,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 04_analyze/prepare/bound_slots	16	16	0	0	0
 04_analyze/prepare/byte_view	11	11	0	0	0
 04_analyze/prepare/called_methods	35	33	2	0	0
-04_analyze/prepare/destination	18	15	1	2	0
+04_analyze/prepare/destination	18	16	1	1	0
 04_analyze/prepare/enums	9	9	0	0	0
 04_analyze/prepare/functions	41	41	0	0	0
 04_analyze/prepare/imports	8	8	0	0	0
@@ -65,7 +65,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 04_analyze/prepare/methods	34	33	0	1	0
 04_analyze/prepare/mt_provisioning	15	14	0	1	8
 04_analyze/prepare/mt_safety	14	13	0	1	0
-04_analyze/prepare/mt_traversal	2	1	0	1	0
+04_analyze/prepare/mt_traversal	2	2	0	0	0
 04_analyze/prepare/object_access	8	7	0	1	0
 04_analyze/prepare/prepare	446	427	5	14	5
 04_analyze/prepare/program	15	15	0	0	0
@@ -134,7 +134,7 @@ types/async	19	16	3	0	3
 types/availability	15	14	0	1	0
 types/boxed	118	118	0	0	0
 types/callback	83	81	0	2	3
-types/carrier	105	104	0	1	0
+types/carrier	109	108	0	1	0
 types/conversion	46	46	0	0	9
 types/definition	456	453	0	3	3
 types/enum	45	44	0	1	0
@@ -147,5 +147,5 @@ types/resolution	93	93	0	0	0
 types/runtime	191	174	6	11	12
 types/segment	42	42	0	0	0
 types/struct	242	235	0	7	4
-types/vector	14	13	0	1	0
+types/vector	15	14	0	1	0
 types/void	4	4	0	0	0

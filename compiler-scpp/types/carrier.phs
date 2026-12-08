@@ -166,8 +166,80 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 }
 
-/** Canonical nullable transport for a source-declared enum, owned by that enum. */
-final class nullable_enum_type_definition extends carrier_type_definition
+/** Native optional storage for an application-defined payload. */
+abstract class application_optional_type extends carrier_type_definition
+{
+	###:migration_stub:class:application_optional_type:method:__construct
+	protected function __construct(type_definition $payload)
+	{
+		throw new \Exception("Unported class:application_optional_type:method:__construct");
+	}
+
+	###:migration_stub:class:application_optional_type:method:supports_instance_field
+	public function supports_instance_field(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:application_optional_type:method:lower_cpp_borrow
+	public function lower_cpp_borrow(string $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:application_optional_type:method:accepts_empty
+	public function accepts_empty(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:application_optional_type:method:supports_coalescing
+	public function supports_coalescing(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:application_optional_type:method:implicit_extraction
+	public function implicit_extraction(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:application_optional_type:method:sentinel_factory
+	public function sentinel_factory(string $state): ?string
+	{
+		return null;
+	}
+
+
+	###:migration_stub:class:application_optional_type:method:lower_cpp_extract
+	public function lower_cpp_extract(string $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:application_optional_type:method:lower_cpp_presence
+	public function lower_cpp_presence(string $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:application_optional_type:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:application_optional_type:method:cpp_headers
+	public function cpp_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+}
+
+/** Nullable nominal enum preserving its dispatch label type. */
+final class nullable_enum_type_definition extends application_optional_type
 {
 	###:migration_stub:class:nullable_enum_type_definition:method:__construct
 	public function __construct(enum_type_definition $payload)
@@ -175,72 +247,20 @@ final class nullable_enum_type_definition extends carrier_type_definition
 		throw new \Exception("Unported class:nullable_enum_type_definition:method:__construct");
 	}
 
-	###:migration_stub:class:nullable_enum_type_definition:method:supports_instance_field
-	public function supports_instance_field(): bool
-	{
-		return false;
-	}
-
-	###:migration_stub:class:nullable_enum_type_definition:method:lower_cpp_borrow
-	public function lower_cpp_borrow(string $value): string
-	{
-		return "";
-	}
-
 	###:migration_stub:class:nullable_enum_type_definition:method:dispatch_label_type
 	public function dispatch_label_type(): type_definition
 	{
 		throw new \Exception("Unported class:nullable_enum_type_definition:method:dispatch_label_type");
 	}
+}
 
-	###:migration_stub:class:nullable_enum_type_definition:method:accepts_empty
-	public function accepts_empty(): bool
+/** Nullable snapshot of a vector of required application class owners. */
+final class nullable_owner_vector_type extends application_optional_type
+{
+	###:migration_stub:class:nullable_owner_vector_type:method:__construct
+	public function __construct(vector_type_definition $payload)
 	{
-		return false;
-	}
-
-	###:migration_stub:class:nullable_enum_type_definition:method:supports_coalescing
-	public function supports_coalescing(): bool
-	{
-		return false;
-	}
-
-	###:migration_stub:class:nullable_enum_type_definition:method:implicit_extraction
-	public function implicit_extraction(): bool
-	{
-		return false;
-	}
-
-	###:migration_stub:class:nullable_enum_type_definition:method:sentinel_factory
-	public function sentinel_factory(string $state): ?string
-	{
-		return null;
-	}
-
-
-	###:migration_stub:class:nullable_enum_type_definition:method:lower_cpp_extract
-	public function lower_cpp_extract(string $value): string
-	{
-		return "";
-	}
-
-	###:migration_stub:class:nullable_enum_type_definition:method:lower_cpp_presence
-	public function lower_cpp_presence(string $value): string
-	{
-		return "";
-	}
-
-	###:migration_stub:class:nullable_enum_type_definition:method:cpp_type
-	public function cpp_type(): string
-	{
-		return "";
-	}
-
-	/** @return string[] */
-	###:migration_stub:class:nullable_enum_type_definition:method:cpp_headers
-	public function cpp_headers(): vector<string> /** list<string> */
-	{
-		return [];
+		throw new \Exception("Unported class:nullable_owner_vector_type:method:__construct");
 	}
 }
 

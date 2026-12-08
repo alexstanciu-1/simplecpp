@@ -261,10 +261,10 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 }
 
-/** Canonical nullable transport for a source-declared enum, owned by that enum. */
-final class nullable_enum_type_definition extends carrier_type_definition
+/** Native optional storage for an application-defined payload. */
+abstract class application_optional_type extends carrier_type_definition
 {
-	public function __construct(enum_type_definition $payload)
+	protected function __construct(type_definition $payload)
 	{
 		parent::__construct('nullable', $payload);
 	}
@@ -277,11 +277,6 @@ final class nullable_enum_type_definition extends carrier_type_definition
 	public function lower_cpp_borrow(string $value): string
 	{
 		return '(' . $value . ').value()';
-	}
-
-	public function dispatch_label_type(): type_definition
-	{
-		return $this->payload_type;
 	}
 
 	public function accepts_empty(): bool
@@ -324,6 +319,29 @@ final class nullable_enum_type_definition extends carrier_type_definition
 	public function cpp_headers(): array /** list<string> */
 	{
 		return ['optional', ...$this->payload_type->cpp_headers()];
+	}
+}
+
+/** Nullable nominal enum preserving its dispatch label type. */
+final class nullable_enum_type_definition extends application_optional_type
+{
+	public function __construct(enum_type_definition $payload)
+	{
+		parent::__construct($payload);
+	}
+
+	public function dispatch_label_type(): type_definition
+	{
+		return $this->payload_type;
+	}
+}
+
+/** Nullable snapshot of a vector of required application class owners. */
+final class nullable_owner_vector_type extends application_optional_type
+{
+	public function __construct(vector_type_definition $payload)
+	{
+		parent::__construct($payload);
 	}
 }
 

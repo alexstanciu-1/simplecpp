@@ -248,6 +248,7 @@ final class Type_Resolution
 	{
 		if ($target instanceof shared_record_type_definition) return $target->payload->shared;
 		if ($target instanceof enum_type_definition) return $target->nullable;
+		if ($target instanceof application_vector_type) return $target->optional_owner_vector();
 		return type_registry::specialize('nullable', $target);
 	}
 
