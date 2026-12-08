@@ -38,12 +38,17 @@ final class Project_Compiler
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Project_Compiler:method:run
-	###:migration_issue:record_shape:class:Project_Compiler:method:run:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	###:migration_map:class:Project_Compiler:method:run:return:from:array:to:project_build_report Published report boundary.
 	###:migration_issue:default:class:Project_Compiler:method:run:parameter:optimize_functions:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Project_Compiler:method:run:parameter:optimize_functions:from:array:to:vector<string> Keep spelling order.
-	public function run(string $path, string $facts, string $directory, bool $force = false, vector<string> $optimize_functions = []): array /** array<string,mixed> */
+	public function run(string $path, string $facts, string $directory, bool $force = false, vector<string> $optimize_functions = []): project_build_report
 	{
-		return [];
+		throw new \Exception("Declaration stub");
+	}
+
+	public function run_report(string $path, string $facts, string $directory, bool $force, vector<string> $optimize_functions): project_build_report
+	{
+		throw new \Exception("Declaration stub");
 	}
 
 	/**
@@ -52,11 +57,11 @@ final class Project_Compiler
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Project_Compiler:method:run_loaded
-	###:migration_issue:record_shape:class:Project_Compiler:method:run_loaded:return:type:array Preserve the positional snapshot, cache, state and settled tuple.
+	###:migration_map:class:Project_Compiler:method:run_loaded:return:from:array:to:project_build_report Published report boundary.
 	###:migration_map:class:Project_Compiler:method:run_loaded:parameter:optimize_functions:from:array:to:vector<string> Preserve occurrence order.
-	public function run_loaded(compilation_session $session, string $facts, string $directory, bool $force, vector<string> $optimize_functions): array /** array<string,mixed> */
+	public function run_loaded(compilation_session $session, string $facts, string $directory, bool $force, vector<string> $optimize_functions): project_build_report
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	###:migration_stub:method:project_report
@@ -81,7 +86,7 @@ final class Project_Compiler
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Project_Compiler:method:compile
-	###:migration_issue:record_shape:class:Project_Compiler:method:compile:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	###:migration_map:class:Project_Compiler:method:compile:return:from:array:to:project_build_report Published report boundary.
 	###:migration_issue:record_shape:class:Project_Compiler:method:compile:parameter:state:type:?array Model named report or snapshot fields and preserve optional keys at the host boundary.
 	###:migration_issue:default:class:Project_Compiler:method:compile:parameter:changes:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Project_Compiler:method:compile:parameter:changes:from:array:to:hash<string,string> Preserve string keys and insertion order.
@@ -89,14 +94,14 @@ final class Project_Compiler
 	###:migration_map:class:Project_Compiler:method:compile:parameter:optimize_functions:from:array:to:vector<string> Keep spelling order.
 	public function compile(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state = null,
 		hash<string,string> $changes = [],
-		?cpp_bundle_prior $previous = null, vector<string> $optimize_functions = []): array /** array<string,mixed> */
+		?cpp_bundle_prior $previous = null, vector<string> $optimize_functions = []): project_build_report
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 	###:migration_stub:method:compile_report
-	private function compile_report(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state,
-		hash<string,string> $changes, ?cpp_bundle_prior $previous,
-		vector<string> $optimize_functions): project_build_report
+	public function compile_report(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state = null,
+		hash<string,string> $changes = [], ?cpp_bundle_prior $previous = null,
+		vector<string> $optimize_functions = []): project_build_report
 	{
 		throw new \Exception("Declaration stub");
 	}

@@ -27,9 +27,10 @@ final class diagnostic extends \RuntimeException
 	/** Preserve point diagnostics when a producer has only an insertion or error anchor. @return array<string,mixed> */
 	public function structured(): array
 	{
-		return ['path' => $this->source->logical_path ?? $this->source->path,
+		require_once __DIR__ . '/../host/inspection_writer.php';
+		return (new inspection_writer(['path' => $this->source->logical_path ?? $this->source->path,
 			'start' => $this->span_start ?? $this->offset, 'end' => $this->span_end ?? $this->offset,
-			'severity' => 'error', 'message' => $this->message_text];
+			'severity' => 'error', 'message' => $this->message_text]))->fields;
 	}
 
 }

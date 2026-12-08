@@ -52,8 +52,14 @@ final class Project_Compiler
 	 */
 	public function run(string $path, string $facts, string $directory, bool $force = false, array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
 	{
+		return $this->run_report($path, $facts, $directory, $force, $optimize_functions)->fields();
+	}
+
+	/** @param string[] $optimize_functions */
+	public function run_report(string $path, string $facts, string $directory, bool $force, array $optimize_functions /** list<string> */): project_build_report
+	{
 		$session = (new Module_Loader($this->runtime))->load($path, $directory);
-		return $this->run_loaded($session, $facts, $directory, $force, $optimize_functions);
+		return $this->project_report($session, $facts, $directory, $force, $optimize_functions);
 	}
 
 	/**
@@ -127,9 +133,9 @@ final class Project_Compiler
 	/** @param string[] $changes
 	 * @param string[] $optimize_functions
 	 */
-	private function compile_report(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state,
-		array $changes /** array<string,string> */, ?cpp_bundle_prior $previous,
-		array $optimize_functions /** list<string> */): project_build_report
+	public function compile_report(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state = null,
+		array $changes /** array<string,string> */ = [], ?cpp_bundle_prior $previous = null,
+		array $optimize_functions /** list<string> */ = []): project_build_report
 	{
 		$target = Native_Target::load($facts);
 		$read_started = time();

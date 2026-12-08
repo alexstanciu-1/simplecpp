@@ -5370,21 +5370,21 @@ compiler/diagnostics	field	scpp\compiler\diagnostic::$offset	both	13	int		uint32
 compiler/diagnostics	field	scpp\compiler\diagnostic::$source	both	10	source_file			10	source_file		type resolved independently	verified	source_file	type resolved independently
 compiler/diagnostics	field	scpp\compiler\diagnostic::$span_end	both	17	?int			16	?int		type resolved independently	verified	?int	type resolved independently
 compiler/diagnostics	field	scpp\compiler\diagnostic::$span_start	both	17	?int			15	?int		type resolved independently	verified	?int	type resolved independently
-compiler/diagnostics	field	scpp\compiler\diagnostic_group::$diagnostics	both	44	array		non-empty-list<diagnostic>	44	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
+compiler/diagnostics	field	scpp\compiler\diagnostic_group::$diagnostics	both	45	array		non-empty-list<diagnostic>	44	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($message)	both	17	string			21	string		type resolved independently	verified	string	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($offset)	both	16	int		uint32	20	uint32		type resolved independently	verified	uint32	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($source)	both	16	source_file			20	source_file		type resolved independently	verified	source_file	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_end)	both	17	?int			21	set:		type resolved independently	verified	?int	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_start)	both	17	?int			21	set:		type resolved independently	verified	?int	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::__construct($diagnostics)	both	51	array		non-empty-list<diagnostic>	53	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($errors)	both	63	array	&	array<string,diagnostic>	59	hash<diagnostic,string>	&	type resolved independently	verified	hash<diagnostic,string>	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($failure)	both	63	diagnostic|self			59	diagnostic|diagnostic_group			needs a decision		Review type difference, external contract or unavailable preparation evidence
-compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::raise($errors)	both	72	array		array<string,diagnostic>	64	hash<diagnostic,string>		type resolved independently	verified	hash<diagnostic,string>	type resolved independently
+compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::__construct($diagnostics)	both	52	array		non-empty-list<diagnostic>	53	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
+compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($errors)	both	64	array	&	array<string,diagnostic>	59	hash<diagnostic,string>	&	type resolved independently	verified	hash<diagnostic,string>	type resolved independently
+compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($failure)	both	64	diagnostic|self			59	diagnostic|diagnostic_group			needs a decision		Review type difference, external contract or unavailable preparation evidence
+compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::raise($errors)	both	73	array		array<string,diagnostic>	64	hash<diagnostic,string>		type resolved independently	verified	hash<diagnostic,string>	type resolved independently
 compiler/diagnostics	return	scpp\compiler\diagnostic::__construct	both	16				20			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-compiler/diagnostics	return	scpp\compiler\diagnostic::structured	both	28	array		array<string,mixed>	29	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-compiler/diagnostics	return	scpp\compiler\diagnostic_group::__construct	both	51				53			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-compiler/diagnostics	return	scpp\compiler\diagnostic_group::collect	both	63	void			59	void		type resolved independently	verified	void	type resolved independently
-compiler/diagnostics	return	scpp\compiler\diagnostic_group::raise	both	72	void			64	void		type resolved independently	verified	void	type resolved independently
+compiler/diagnostics	return	scpp\compiler\diagnostic::structured	both	28	array		array<string,mixed>	29	mixed		type resolved independently	verified	mixed	type resolved independently
+compiler/diagnostics	return	scpp\compiler\diagnostic_group::__construct	both	52				53			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+compiler/diagnostics	return	scpp\compiler\diagnostic_group::collect	both	64	void			59	void		type resolved independently	verified	void	type resolved independently
+compiler/diagnostics	return	scpp\compiler\diagnostic_group::raise	both	73	void			64	void		type resolved independently	verified	void	type resolved independently
 compiler/flavor	enum case	scpp\compiler\flavor::cpp	both	13	scpp\compiler\flavor			13	scpp\compiler\flavor		prepared	verified	scpp\compiler\flavor	prepared
 compiler/flavor	enum case	scpp\compiler\flavor::js	both	15	scpp\compiler\flavor			15	scpp\compiler\flavor		prepared	verified	scpp\compiler\flavor	prepared
 compiler/flavor	enum case	scpp\compiler\flavor::php	both	14	scpp\compiler\flavor			14	scpp\compiler\flavor		prepared	verified	scpp\compiler\flavor	prepared
@@ -5457,13 +5457,13 @@ compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__cons
 compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($directory)	both	28	string			30	string		prepared	verified	string	prepared
 compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($runtime)	both	28	?string			30	?string		prepared	verified	?string	prepared
 compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::__construct($target)	both	28	entry_target			30	entry_target		prepared	verified	entry_target	prepared
-compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::compile($optimize_functions)	both	59	array		list<string>	57	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::compile($session)	both	59	compilation_session			57	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
-compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::run($optimize_functions)	both	42	array		list<string>	45	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
+compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::compile($optimize_functions)	both	58	array		list<string>	57	vector<string>		prepared	verified	vector<string>	prepared
+compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::compile($session)	both	58	compilation_session			57	compilation_session		prepared	verified	compilation_session	prepared
+compiler/incremental_project	parameter	scpp\compiler\Incremental_Project::run($optimize_functions)	both	42	array		list<string>	45	vector<string>		prepared	verified	vector<string>	prepared
 compiler/incremental_project	return	scpp\compiler\Incremental_Project::__construct	both	28				30			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-compiler/incremental_project	return	scpp\compiler\Incremental_Project::compile	both	59	array		array<string,mixed>	57	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-compiler/incremental_project	return	scpp\compiler\Incremental_Project::run	both	42	array		array<string,mixed>	45	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-compiler/incremental_project	return	scpp\compiler\Incremental_Project::session	both	89	?compilation_session			64	?compilation_session		prepared	verified	?compilation_session	prepared
+compiler/incremental_project	return	scpp\compiler\Incremental_Project::compile	both	58	incremental_build_report			57	incremental_build_report		prepared	verified	incremental_build_report	prepared
+compiler/incremental_project	return	scpp\compiler\Incremental_Project::run	both	42	array		array<string,mixed>	45	incremental_build_report		prepared	verified	incremental_build_report	prepared
+compiler/incremental_project	return	scpp\compiler\Incremental_Project::session	both	87	?compilation_session			64	?compilation_session		prepared	verified	?compilation_session	prepared
 compiler/names	constant	scpp\compiler\Cpp_Identifier::KEYWORDS	both	35	string			31	string		prepared	verified	string	prepared
 compiler/names	field	scpp\compiler\cpp_name_parts::$local_name	both	10	string			10	string		prepared	verified	string	prepared
 compiler/names	field	scpp\compiler\cpp_name_parts::$scope	both	9	string			9	string		prepared	verified	string	prepared
@@ -5515,46 +5515,52 @@ compiler/program	return	scpp\compiler\Program_Frontend::prepare_sources	both	20	
 compiler/program	return	scpp\compiler\Program_Frontend::run	both	33	prepared_program			38	prepared_program		prepared	verified	prepared_program	prepared
 compiler/project	field	scpp\compiler\Project_Compiler::$runtime	both	10	?string			10	?string		prepared	verified	?string	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::__construct($runtime)	both	13	?string			14	?string		prepared	verified	?string	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile($changes)	both	120	array		array<string,string>	91	hash<string,string>		type resolved independently	verified	hash<string,string>	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile($directory)	both	119	string			90	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile($facts)	both	119	string			90	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile($optimize_functions)	both	121	array		list<string>	92	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile($previous)	both	121	array|cpp_bundle_prior|null		array<string,mixed>	92	?cpp_bundle_prior		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile($session)	both	119	compilation_session			90	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile($state)	both	119	?project_input_snapshot			90	?project_input_snapshot		type resolved independently	verified	?project_input_snapshot	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($changes)	both	131	array		array<string,string>	98	hash<string,string>		prepared	verified	hash<string,string>	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($directory)	both	130	string			97	string		prepared	verified	string	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($facts)	both	130	string			97	string		prepared	verified	string	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($optimize_functions)	both	132	array		list<string>	99	vector<string>		prepared	verified	vector<string>	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($previous)	both	131	?cpp_bundle_prior			98	?cpp_bundle_prior		prepared	verified	?cpp_bundle_prior	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($session)	both	130	compilation_session			97	compilation_session		prepared	verified	compilation_session	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($state)	both	130	?project_input_snapshot			97	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile($changes)	both	126	array		array<string,string>	96	hash<string,string>		prepared	verified	hash<string,string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile($directory)	both	125	string			95	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile($facts)	both	125	string			95	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile($optimize_functions)	both	127	array		list<string>	97	vector<string>		prepared	verified	vector<string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile($previous)	both	127	array|cpp_bundle_prior|null		array<string,mixed>	97	?cpp_bundle_prior		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile($session)	both	125	compilation_session			95	compilation_session		prepared	verified	compilation_session	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile($state)	both	125	?project_input_snapshot			95	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($changes)	both	137	array		array<string,string>	103	hash<string,string>		prepared	verified	hash<string,string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($directory)	both	136	string			102	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($facts)	both	136	string			102	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($optimize_functions)	both	138	array		list<string>	104	vector<string>		prepared	verified	vector<string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($previous)	both	137	?cpp_bundle_prior			103	?cpp_bundle_prior		prepared	verified	?cpp_bundle_prior	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($session)	both	136	compilation_session			102	compilation_session		prepared	verified	compilation_session	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($state)	both	136	?project_input_snapshot			102	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($output_directory)	both	21	?string			25	?string		prepared	verified	?string	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($path)	both	21	string			25	string		prepared	verified	string	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($previous)	both	21	?compilation_session			25	?compilation_session		prepared	verified	?compilation_session	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($provider_sites)	both	22	array		array<string,array<string,provider_source_cache>>	26	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($directory)	both	70	string			63	string		prepared	verified	string	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($facts)	both	70	string			63	string		prepared	verified	string	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($force)	both	70	bool			63	bool		prepared	verified	bool	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($optimize_functions)	both	71	array		list<string>	64	vector<string>		prepared	verified	vector<string>	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($session)	both	70	compilation_session			63	compilation_session		prepared	verified	compilation_session	prepared
-compiler/project	parameter	scpp\compiler\Project_Compiler::run($directory)	both	53	string			44	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::run($facts)	both	53	string			44	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::run($force)	both	53	bool			44	bool		type resolved independently	verified	bool	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::run($optimize_functions)	both	53	array		list<string>	44	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::run($path)	both	53	string			44	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($directory)	both	64	string			57	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($facts)	both	64	string			57	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($force)	both	64	bool			57	bool		type resolved independently	verified	bool	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($optimize_functions)	both	64	array		list<string>	57	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($session)	both	64	compilation_session			57	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
+compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($directory)	both	76	string			68	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($facts)	both	76	string			68	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($force)	both	76	bool			68	bool		prepared	verified	bool	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($optimize_functions)	both	77	array		list<string>	69	vector<string>		prepared	verified	vector<string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::project_report($session)	both	76	compilation_session			68	compilation_session		prepared	verified	compilation_session	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run($directory)	both	53	string			44	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run($facts)	both	53	string			44	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run($force)	both	53	bool			44	bool		prepared	verified	bool	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run($optimize_functions)	both	53	array		list<string>	44	vector<string>		prepared	verified	vector<string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run($path)	both	53	string			44	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($directory)	both	70	string			62	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($facts)	both	70	string			62	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($force)	both	70	bool			62	bool		prepared	verified	bool	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($optimize_functions)	both	70	array		list<string>	62	vector<string>		prepared	verified	vector<string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($session)	both	70	compilation_session			62	compilation_session		prepared	verified	compilation_session	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_report($directory)	both	59	string			49	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_report($facts)	both	59	string			49	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_report($force)	both	59	bool			49	bool		prepared	verified	bool	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_report($optimize_functions)	both	59	array		list<string>	49	vector<string>		prepared	verified	vector<string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::run_report($path)	both	59	string			49	string		prepared	verified	string	prepared
 compiler/project	return	scpp\compiler\Project_Compiler::__construct	both	13				14			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-compiler/project	return	scpp\compiler\Project_Compiler::compile	both	121	array		array<string,mixed>	92	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-compiler/project	return	scpp\compiler\Project_Compiler::compile_report	both	132	project_build_report			99	project_build_report		prepared	verified	project_build_report	prepared
+compiler/project	return	scpp\compiler\Project_Compiler::compile	both	127	array		array<string,mixed>	97	project_build_report		prepared	verified	project_build_report	prepared
+compiler/project	return	scpp\compiler\Project_Compiler::compile_report	both	138	project_build_report			104	project_build_report		prepared	verified	project_build_report	prepared
 compiler/project	return	scpp\compiler\Project_Compiler::frontend	both	22	compilation_session			26	compilation_session		prepared	verified	compilation_session	prepared
-compiler/project	return	scpp\compiler\Project_Compiler::project_report	both	71	project_build_report			64	project_build_report		prepared	verified	project_build_report	prepared
-compiler/project	return	scpp\compiler\Project_Compiler::run	both	53	array		array<string,mixed>	44	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-compiler/project	return	scpp\compiler\Project_Compiler::run_loaded	both	64	array		array<string,mixed>	57	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+compiler/project	return	scpp\compiler\Project_Compiler::project_report	both	77	project_build_report			69	project_build_report		prepared	verified	project_build_report	prepared
+compiler/project	return	scpp\compiler\Project_Compiler::run	both	53	array		array<string,mixed>	44	project_build_report		prepared	verified	project_build_report	prepared
+compiler/project	return	scpp\compiler\Project_Compiler::run_loaded	both	70	array		array<string,mixed>	62	project_build_report		prepared	verified	project_build_report	prepared
+compiler/project	return	scpp\compiler\Project_Compiler::run_report	both	59	project_build_report			49	project_build_report		prepared	verified	project_build_report	prepared
 compiler/symbols	field	scpp\compiler\Symbol_Publication::$collection	both	11	Scope_Collection			11	Scope_Collection		prepared	verified	Scope_Collection	prepared
 compiler/symbols	field	scpp\compiler\Symbol_Publication::$published	both	12	bool			12	bool		prepared	verified	bool	prepared
 compiler/symbols	parameter	scpp\compiler\Symbol_Publication::changes($dependencies)	both	102	Dependency_Watches			62	Dependency_Watches		type resolved independently	verified	Dependency_Watches	type resolved independently
@@ -5595,20 +5601,23 @@ compiler/traits	parameter	scpp\compiler\Trait_Composition::visit($origins)	both	
 compiler/traits	parameter	scpp\compiler\Trait_Composition::visit($use)	both	54	ast_type_reference			24	ast_type_reference		prepared	verified	ast_type_reference	prepared
 compiler/traits	return	scpp\compiler\Trait_Composition::replacements	both	10	array		array<string,ast_file_node>	12	hash<ast_file_node,string>		prepared	verified	hash<ast_file_node,string>	prepared
 compiler/traits	return	scpp\compiler\Trait_Composition::visit	both	55	void			25	void		prepared	verified	void	prepared
-host/build_records	field	scpp\compiler\frontend_change_counts::$added	both	166	int		uint32	135	uint32		prepared	verified	uint32	prepared
-host/build_records	field	scpp\compiler\frontend_change_counts::$changed	both	167	int		uint32	136	uint32		prepared	verified	uint32	prepared
-host/build_records	field	scpp\compiler\frontend_change_counts::$removed	both	168	int		uint32	137	uint32		prepared	verified	uint32	prepared
-host/build_records	field	scpp\compiler\frontend_change_counts::$reused	both	169	int		uint32	138	uint32		prepared	verified	uint32	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$application	both	189	?string			154	?string		prepared	verified	?string	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$counts	both	196	?frontend_change_counts			161	?frontend_change_counts		prepared	verified	?frontend_change_counts	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$frontend_ms	both	193	?float			158	?float		prepared	verified	?float	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$generation	both	191	?int		uint32	156	?uint32		prepared	verified	?uint32	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$idle_seconds	both	190	?int		uint32	155	?uint32		prepared	verified	?uint32	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$mode	both	192	?string			157	?string		prepared	verified	?string	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$pid	both	188	?int		int32	153	?int32		prepared	verified	?int32	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$running	both	187	bool			152	bool		prepared	verified	bool	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$sources	both	194	?int		uint32	159	?uint32		prepared	verified	?uint32	prepared
-host/build_records	field	scpp\compiler\frontend_service_status::$symbols	both	195	?int		uint32	160	?uint32		prepared	verified	?uint32	prepared
+host/build_records	field	scpp\compiler\frontend_change_counts::$added	both	197	int		uint32	156	uint32		prepared	verified	uint32	prepared
+host/build_records	field	scpp\compiler\frontend_change_counts::$changed	both	198	int		uint32	157	uint32		prepared	verified	uint32	prepared
+host/build_records	field	scpp\compiler\frontend_change_counts::$removed	both	199	int		uint32	158	uint32		prepared	verified	uint32	prepared
+host/build_records	field	scpp\compiler\frontend_change_counts::$reused	both	200	int		uint32	159	uint32		prepared	verified	uint32	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$application	both	220	?string			175	?string		prepared	verified	?string	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$counts	both	227	?frontend_change_counts			182	?frontend_change_counts		prepared	verified	?frontend_change_counts	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$frontend_ms	both	224	?float			179	?float		prepared	verified	?float	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$generation	both	222	?int		uint32	177	?uint32		prepared	verified	?uint32	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$idle_seconds	both	221	?int		uint32	176	?uint32		prepared	verified	?uint32	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$mode	both	223	?string			178	?string		prepared	verified	?string	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$pid	both	219	?int		int32	174	?int32		prepared	verified	?int32	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$running	both	218	bool			173	bool		prepared	verified	bool	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$sources	both	225	?int		uint32	180	?uint32		prepared	verified	?uint32	prepared
+host/build_records	field	scpp\compiler\frontend_service_status::$symbols	both	226	?int		uint32	181	?uint32		prepared	verified	?uint32	prepared
+host/build_records	field	scpp\compiler\incremental_build_report::$emitted_sources	both	171	array		list<string>	137	vector<string>		prepared	verified	vector<string>	prepared
+host/build_records	field	scpp\compiler\incremental_build_report::$manifest	both	172	string			138	string		prepared	verified	string	prepared
+host/build_records	field	scpp\compiler\incremental_build_report::$preparation	both	169	preparation_counts			136	preparation_counts		prepared	verified	preparation_counts	prepared
 host/build_records	field	scpp\compiler\native_build_report::$executable	both	68	?string			58	?string		prepared	verified	?string	prepared
 host/build_records	field	scpp\compiler\native_build_report::$graph	both	62	?string			52	?string		prepared	verified	?string	prepared
 host/build_records	field	scpp\compiler\native_build_report::$native_ms	both	67	float			57	float		prepared	verified	float	prepared
@@ -5626,26 +5635,29 @@ host/build_records	field	scpp\compiler\native_toolchain_configuration::$jobs	bot
 host/build_records	field	scpp\compiler\native_toolchain_configuration::$link_flags	both	13	array		list<string>	13	vector<string>		prepared	verified	vector<string>	prepared
 host/build_records	field	scpp\compiler\native_toolchain_configuration::$ninja	both	15	string			15	string		prepared	verified	string	prepared
 host/build_records	field	scpp\compiler\native_toolchain_configuration::$python	both	16	string			16	string		prepared	verified	string	prepared
-host/build_records	field	scpp\compiler\project_build_report::$changes	both	124	?array		array<string,string>|null	102	?hash<string,string>		prepared	verified	?hash<string,string>	prepared
-host/build_records	field	scpp\compiler\project_build_report::$manifest	both	119	string			97	string		prepared	verified	string	prepared
-host/build_records	field	scpp\compiler\project_build_report::$native	both	125	?native_build_report			103	?native_build_report		prepared	verified	?native_build_report	prepared
-host/build_records	field	scpp\compiler\project_build_report::$rebuilt	both	122	bool			100	bool		prepared	verified	bool	prepared
-host/build_records	field	scpp\compiler\project_build_report::$sources	both	120	int		uint32	98	uint32		prepared	verified	uint32	prepared
-host/build_records	field	scpp\compiler\project_build_report::$translation_units	both	121	int		uint32	99	uint32		prepared	verified	uint32	prepared
-host/build_records	parameter	scpp\compiler\frontend_change_counts::__construct($added)	both	171	int		uint32	140	set:		prepared	verified	uint32	prepared
-host/build_records	parameter	scpp\compiler\frontend_change_counts::__construct($changed)	both	172	int		uint32	141	set:		prepared	verified	uint32	prepared
-host/build_records	parameter	scpp\compiler\frontend_change_counts::__construct($removed)	both	173	int		uint32	142	set:		prepared	verified	uint32	prepared
-host/build_records	parameter	scpp\compiler\frontend_change_counts::__construct($reused)	both	174	int		uint32	143	set:		prepared	verified	uint32	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($application)	both	202	?string			167	set:		prepared	verified	?string	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($counts)	both	209	?frontend_change_counts			174	set:		prepared	verified	?frontend_change_counts	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($frontend_ms)	both	206	?float			171	set:		prepared	verified	?float	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($generation)	both	204	?int		uint32	169	set:		prepared	verified	?uint32	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($idle_seconds)	both	203	?int		uint32	168	set:		prepared	verified	?uint32	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($mode)	both	205	?string			170	set:		prepared	verified	?string	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($pid)	both	201	?int		int32	166	set:		prepared	verified	?int32	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($running)	both	200	bool			165	set:		prepared	verified	bool	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($sources)	both	207	?int		uint32	172	set:		prepared	verified	?uint32	prepared
-host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($symbols)	both	208	?int		uint32	173	set:		prepared	verified	?uint32	prepared
+host/build_records	field	scpp\compiler\project_build_report::$changes	both	125	?array		array<string,string>|null	102	?hash<string,string>		prepared	verified	?hash<string,string>	prepared
+host/build_records	field	scpp\compiler\project_build_report::$manifest	both	120	string			97	string		prepared	verified	string	prepared
+host/build_records	field	scpp\compiler\project_build_report::$native	both	126	?native_build_report			103	?native_build_report		prepared	verified	?native_build_report	prepared
+host/build_records	field	scpp\compiler\project_build_report::$rebuilt	both	123	bool			100	bool		prepared	verified	bool	prepared
+host/build_records	field	scpp\compiler\project_build_report::$sources	both	121	int		uint32	98	uint32		prepared	verified	uint32	prepared
+host/build_records	field	scpp\compiler\project_build_report::$translation_units	both	122	int		uint32	99	uint32		prepared	verified	uint32	prepared
+host/build_records	parameter	scpp\compiler\frontend_change_counts::__construct($added)	both	202	int		uint32	161	set:		prepared	verified	uint32	prepared
+host/build_records	parameter	scpp\compiler\frontend_change_counts::__construct($changed)	both	203	int		uint32	162	set:		prepared	verified	uint32	prepared
+host/build_records	parameter	scpp\compiler\frontend_change_counts::__construct($removed)	both	204	int		uint32	163	set:		prepared	verified	uint32	prepared
+host/build_records	parameter	scpp\compiler\frontend_change_counts::__construct($reused)	both	205	int		uint32	164	set:		prepared	verified	uint32	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($application)	both	233	?string			188	set:		prepared	verified	?string	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($counts)	both	240	?frontend_change_counts			195	set:		prepared	verified	?frontend_change_counts	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($frontend_ms)	both	237	?float			192	set:		prepared	verified	?float	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($generation)	both	235	?int		uint32	190	set:		prepared	verified	?uint32	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($idle_seconds)	both	234	?int		uint32	189	set:		prepared	verified	?uint32	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($mode)	both	236	?string			191	set:		prepared	verified	?string	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($pid)	both	232	?int		int32	187	set:		prepared	verified	?int32	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($running)	both	231	bool			186	set:		prepared	verified	bool	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($sources)	both	238	?int		uint32	193	set:		prepared	verified	?uint32	prepared
+host/build_records	parameter	scpp\compiler\frontend_service_status::__construct($symbols)	both	239	?int		uint32	194	set:		prepared	verified	?uint32	prepared
+host/build_records	parameter	scpp\compiler\incremental_build_report::__construct($emitted_sources)	both	176	array		list<string>	141	set:		prepared	verified	vector<string>	prepared
+host/build_records	parameter	scpp\compiler\incremental_build_report::__construct($manifest)	both	176	string			141	set:		prepared	verified	string	prepared
+host/build_records	parameter	scpp\compiler\incremental_build_report::__construct($preparation)	both	176	preparation_counts			141	set:		prepared	verified	preparation_counts	prepared
 host/build_records	parameter	scpp\compiler\native_build_report::__construct($executable)	both	78	?string			68	set:		prepared	verified	?string	prepared
 host/build_records	parameter	scpp\compiler\native_build_report::__construct($graph)	both	72	?string			62	set:		prepared	verified	?string	prepared
 host/build_records	parameter	scpp\compiler\native_build_report::__construct($native_ms)	both	77	float			67	set:		prepared	verified	float	prepared
@@ -5653,12 +5665,12 @@ host/build_records	parameter	scpp\compiler\native_build_report::__construct($pro
 host/build_records	parameter	scpp\compiler\native_build_report::__construct($qualification)	both	74	?string			64	set:		prepared	verified	?string	prepared
 host/build_records	parameter	scpp\compiler\native_build_report::__construct($qualification_key)	both	75	?string			65	set:		prepared	verified	?string	prepared
 host/build_records	parameter	scpp\compiler\native_build_report::__construct($qualification_ms)	both	76	float			66	set:		prepared	verified	float	prepared
-host/build_records	parameter	scpp\compiler\native_build_report::completed($executable)	both	108	string			87	string		prepared	verified	string	prepared
-host/build_records	parameter	scpp\compiler\native_build_report::completed($native_ms)	both	108	float			87	float		prepared	verified	float	prepared
-host/build_records	parameter	scpp\compiler\native_build_report::completed($process)	both	107	native_process_result			86	native_process_result		prepared	verified	native_process_result	prepared
-host/build_records	parameter	scpp\compiler\native_build_report::completed($qualification_key)	both	107	?string			86	?string		prepared	verified	?string	prepared
-host/build_records	parameter	scpp\compiler\native_build_report::completed($qualification_ms)	both	107	float			86	float		prepared	verified	float	prepared
-host/build_records	parameter	scpp\compiler\native_build_report::graph($path)	both	102	string			81	string		prepared	verified	string	prepared
+host/build_records	parameter	scpp\compiler\native_build_report::completed($executable)	both	109	string			87	string		prepared	verified	string	prepared
+host/build_records	parameter	scpp\compiler\native_build_report::completed($native_ms)	both	109	float			87	float		prepared	verified	float	prepared
+host/build_records	parameter	scpp\compiler\native_build_report::completed($process)	both	108	native_process_result			86	native_process_result		prepared	verified	native_process_result	prepared
+host/build_records	parameter	scpp\compiler\native_build_report::completed($qualification_key)	both	108	?string			86	?string		prepared	verified	?string	prepared
+host/build_records	parameter	scpp\compiler\native_build_report::completed($qualification_ms)	both	108	float			86	float		prepared	verified	float	prepared
+host/build_records	parameter	scpp\compiler\native_build_report::graph($path)	both	103	string			81	string		prepared	verified	string	prepared
 host/build_records	parameter	scpp\compiler\native_process_result::__construct($exit_code)	both	48	int		int32	41	set:		prepared	verified	int32	prepared
 host/build_records	parameter	scpp\compiler\native_process_result::__construct($stderr)	both	50	string			43	set:		prepared	verified	string	prepared
 host/build_records	parameter	scpp\compiler\native_process_result::__construct($stdout)	both	49	string			42	set:		prepared	verified	string	prepared
@@ -5669,25 +5681,28 @@ host/build_records	parameter	scpp\compiler\native_toolchain_configuration::__con
 host/build_records	parameter	scpp\compiler\native_toolchain_configuration::__construct($link_flags)	both	25	array		list<string>	25	set:		prepared	verified	vector<string>	prepared
 host/build_records	parameter	scpp\compiler\native_toolchain_configuration::__construct($ninja)	both	27	string			27	set:		prepared	verified	string	prepared
 host/build_records	parameter	scpp\compiler\native_toolchain_configuration::__construct($python)	both	28	string			28	set:		prepared	verified	string	prepared
-host/build_records	parameter	scpp\compiler\project_build_report::__construct($changes)	both	135	?array		array<string,string>|null	113	set:		prepared	verified	?hash<string,string>	prepared
-host/build_records	parameter	scpp\compiler\project_build_report::__construct($manifest)	both	131	string			109	set:		prepared	verified	string	prepared
-host/build_records	parameter	scpp\compiler\project_build_report::__construct($native)	both	136	?native_build_report			114	set:		prepared	verified	?native_build_report	prepared
-host/build_records	parameter	scpp\compiler\project_build_report::__construct($rebuilt)	both	134	bool			112	set:		prepared	verified	bool	prepared
-host/build_records	parameter	scpp\compiler\project_build_report::__construct($sources)	both	132	int		uint32	110	set:		prepared	verified	uint32	prepared
-host/build_records	parameter	scpp\compiler\project_build_report::__construct($translation_units)	both	133	int		uint32	111	set:		prepared	verified	uint32	prepared
-host/build_records	parameter	scpp\compiler\project_build_report::with_native($native)	both	157	native_build_report			126	native_build_report		prepared	verified	native_build_report	prepared
-host/build_records	return	scpp\compiler\frontend_change_counts::__construct	both	171				140			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-host/build_records	return	scpp\compiler\frontend_service_status::__construct	both	200				165			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-host/build_records	return	scpp\compiler\frontend_service_status::fields	both	225	array		array<string,mixed>	181	array			needs a decision		Select a collection, record or boundary contract
+host/build_records	parameter	scpp\compiler\project_build_report::__construct($changes)	both	136	?array		array<string,string>|null	113	set:		prepared	verified	?hash<string,string>	prepared
+host/build_records	parameter	scpp\compiler\project_build_report::__construct($manifest)	both	132	string			109	set:		prepared	verified	string	prepared
+host/build_records	parameter	scpp\compiler\project_build_report::__construct($native)	both	137	?native_build_report			114	set:		prepared	verified	?native_build_report	prepared
+host/build_records	parameter	scpp\compiler\project_build_report::__construct($rebuilt)	both	135	bool			112	set:		prepared	verified	bool	prepared
+host/build_records	parameter	scpp\compiler\project_build_report::__construct($sources)	both	133	int		uint32	110	set:		prepared	verified	uint32	prepared
+host/build_records	parameter	scpp\compiler\project_build_report::__construct($translation_units)	both	134	int		uint32	111	set:		prepared	verified	uint32	prepared
+host/build_records	parameter	scpp\compiler\project_build_report::fields($json_changes)	both	149	bool			121	bool		prepared	verified	bool	prepared
+host/build_records	parameter	scpp\compiler\project_build_report::with_native($native)	both	159	native_build_report			126	native_build_report		prepared	verified	native_build_report	prepared
+host/build_records	return	scpp\compiler\frontend_change_counts::__construct	both	202				161			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+host/build_records	return	scpp\compiler\frontend_service_status::__construct	both	231				186			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+host/build_records	return	scpp\compiler\frontend_service_status::fields	both	256	array		array<string,mixed>	202	array			needs a decision		Select a collection, record or boundary contract
+host/build_records	return	scpp\compiler\incremental_build_report::__construct	both	176				141			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+host/build_records	return	scpp\compiler\incremental_build_report::fields	both	184	array		array<string,mixed>	147	mixed		prepared	verified	mixed	prepared
 host/build_records	return	scpp\compiler\native_build_report::__construct	both	72				62			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-host/build_records	return	scpp\compiler\native_build_report::completed	both	108	self			87	native_build_report		prepared	verified	native_build_report	prepared; lexical self
-host/build_records	return	scpp\compiler\native_build_report::fields	both	91	array		array<string,mixed>	75	array			needs a decision		Select a collection, record or boundary contract
-host/build_records	return	scpp\compiler\native_build_report::graph	both	102	self			81	native_build_report		prepared	verified	native_build_report	prepared; lexical self
+host/build_records	return	scpp\compiler\native_build_report::completed	both	109	self			87	native_build_report		prepared	verified	native_build_report	prepared; lexical self
+host/build_records	return	scpp\compiler\native_build_report::fields	both	91	array		array<string,mixed>	75	mixed		prepared	verified	mixed	prepared
+host/build_records	return	scpp\compiler\native_build_report::graph	both	103	self			81	native_build_report		prepared	verified	native_build_report	prepared; lexical self
 host/build_records	return	scpp\compiler\native_process_result::__construct	both	48				41			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 host/build_records	return	scpp\compiler\native_toolchain_configuration::__construct	both	23				23			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-host/build_records	return	scpp\compiler\project_build_report::__construct	both	131				109			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-host/build_records	return	scpp\compiler\project_build_report::fields	both	148	array		array<string,mixed>	121	array			needs a decision		Select a collection, record or boundary contract
-host/build_records	return	scpp\compiler\project_build_report::with_native	both	157	self			126	project_build_report		prepared	verified	project_build_report	prepared; lexical self
+host/build_records	return	scpp\compiler\project_build_report::__construct	both	132				109			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+host/build_records	return	scpp\compiler\project_build_report::fields	both	149	array		array<string,mixed>	121	mixed		prepared	verified	mixed	prepared
+host/build_records	return	scpp\compiler\project_build_report::with_native	both	159	self			126	project_build_report		prepared	verified	project_build_report	prepared; lexical self
 host/cli	parameter	scpp\compiler\Compiler_Cli::compile($arguments)	both	149	array		list<string>	44	vector<string>		prepared	verified	vector<string>	prepared
 host/cli	parameter	scpp\compiler\Compiler_Cli::compile($flavor)	both	149	flavor			44	flavor		prepared	verified	flavor	prepared
 host/cli	parameter	scpp\compiler\Compiler_Cli::report_failure($error)	both	114	\RuntimeException			25	\RuntimeException			needs a decision		Review type difference, external contract or unavailable preparation evidence
@@ -5786,7 +5801,7 @@ host/native_build	return	scpp\compiler\Native_Build::executable	both	299	string	
 host/native_build	return	scpp\compiler\Native_Build::execute	both	271	native_process_result			95	native_process_result		prepared	verified	native_process_result	prepared
 host/native_build	return	scpp\compiler\Native_Build::ninja_path	both	321	string			116	string		prepared	verified	string	prepared
 host/native_build	return	scpp\compiler\Native_Build::report	both	67	native_build_report			48	native_build_report		type resolved independently	verified	native_build_report	type resolved independently
-host/native_build	return	scpp\compiler\Native_Build::run	both	61	array		array<string,mixed>	42	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+host/native_build	return	scpp\compiler\Native_Build::run	both	61	array		array<string,mixed>	42	native_build_report		type resolved independently	verified	native_build_report	type resolved independently
 host/native_build	return	scpp\compiler\Native_Build::run_with_bundle	both	84	native_build_report			62	native_build_report		type resolved independently	verified	native_build_report	type resolved independently
 host/native_build	return	scpp\compiler\Native_Build::shell	both	315	string			109	string		prepared	verified	string	prepared
 host/native_build	return	scpp\compiler\Native_Build::string	both	332	string			123	string		prepared	verified	string	prepared
@@ -5813,14 +5828,14 @@ host/program	field	scpp\compiler\program_options::$functions	both	11	array		list
 host/program	parameter	scpp\compiler\Program_Command::build($arguments)	both	28	array		list<string>	26	vector<string>		prepared	verified	vector<string>	prepared
 host/program	parameter	scpp\compiler\Program_Command::options($flags)	both	66	array		list<string>	50	vector<string>		prepared	verified	vector<string>	prepared
 host/program	parameter	scpp\compiler\Program_Command::project($arguments)	both	52	array		list<string>	39	vector<string>		prepared	verified	vector<string>	prepared
-host/program	parameter	scpp\compiler\Program_Command::report($result)	both	119	array		array<string,mixed>	79	array			needs a decision		Boundary, identity or shape needs site-specific qualification
+host/program	parameter	scpp\compiler\Program_Command::report($result)	both	117	project_build_report			76	project_build_report		prepared	verified	project_build_report	prepared
 host/program	parameter	scpp\compiler\Program_Command::run($arguments)	both	85	array		list<string>	63	vector<string>		prepared	verified	vector<string>	prepared
 host/program	parameter	scpp\compiler\program_options::__construct($force)	both	14	bool			13	set:		prepared	verified	bool	prepared
 host/program	parameter	scpp\compiler\program_options::__construct($functions)	both	14	array		list<string>	13	set:		prepared	verified	vector<string>	prepared
 host/program	return	scpp\compiler\Program_Command::build	both	28	int		int32	26	int32		prepared	verified	int32	prepared
 host/program	return	scpp\compiler\Program_Command::options	both	66	?program_options			50	?program_options		prepared	verified	?program_options	prepared
 host/program	return	scpp\compiler\Program_Command::project	both	52	int		int32	39	int32		prepared	verified	int32	prepared
-host/program	return	scpp\compiler\Program_Command::report	both	119	int		int32	79	int32		type resolved independently	verified	int32	type resolved independently
+host/program	return	scpp\compiler\Program_Command::report	both	117	int		int32	76	int32		prepared	verified	int32	prepared
 host/program	return	scpp\compiler\Program_Command::run	both	85	int		int32	63	int32		prepared	verified	int32	prepared
 host/program	return	scpp\compiler\program_options::__construct	both	14				13			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 host/qualification	constant	scpp\compiler\Qualification_Cache::CACHE_SCHEMA	both	9	int		uint32	9	uint32		prepared	verified	uint32	prepared

@@ -44,7 +44,7 @@ final class Incremental_Project
 		$this->session = $this->compiler->frontend($this->application, $this->session, $this->directory, $this->provider_sites);
 		$session = $this->session;
 		try {
-			return $this->compile($session, $optimize_functions);
+			return $this->compile($session, $optimize_functions)->fields();
 		}
 		catch (\Throwable $error) {
 			Generation_Cleanup::failed($session);
@@ -54,9 +54,8 @@ final class Incremental_Project
 
 	/** Continue a published frontend generation; only successful output acknowledges downstream work.
 	 * @param string[] $optimize_functions
-	 * @return mixed[]
 	 */
-	private function compile(compilation_session $session, array $optimize_functions /** list<string> */): array /** array<string,mixed> */
+	private function compile(compilation_session $session, array $optimize_functions /** list<string> */): incremental_build_report
 	{
 		$report = Incremental_Preparation::prepare($session, $this->target);
 		$files = $session->files();
@@ -81,8 +80,7 @@ final class Incremental_Project
 		$this->output = $output;
 		$session->preparation_work->complete_emission();
 		Generation_Cleanup::close($session);
-		return ['preparation' => ['prepared' => $report->prepared, 'reused' => $report->reused], 'emitted_sources' => $output->emitted_sources,
-			'manifest' => $this->directory . '/manifest.json'];
+		return new incremental_build_report($report, $output->emitted_sources, $this->directory . '/manifest.json');
 	}
 
 	/** Current analysis state remains available after a preparation error; a parse failure retains the prior generation. */

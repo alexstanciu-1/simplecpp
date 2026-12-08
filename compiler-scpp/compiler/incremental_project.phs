@@ -39,12 +39,12 @@ final class Incremental_Project
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Incremental_Project:method:run
-	###:migration_issue:record_shape:class:Incremental_Project:method:run:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	###:migration_map:class:Incremental_Project:method:run:return:from:array:to:incremental_build_report Published report boundary.
 	###:migration_issue:default:class:Incremental_Project:method:run:parameter:optimize_functions:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Incremental_Project:method:run:parameter:optimize_functions:from:array:to:vector<string> Preserve occurrence order.
-	public function run(vector<string> $optimize_functions = []): array /** array<string,mixed> */
+	public function run(vector<string> $optimize_functions = []): incremental_build_report
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	/** Continue a published frontend generation; only successful output acknowledges downstream work.
@@ -52,11 +52,11 @@ final class Incremental_Project
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Incremental_Project:method:compile
-	###:migration_issue:record_shape:class:Incremental_Project:method:compile:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	###:migration_map:class:Incremental_Project:method:compile:return:from:array:to:incremental_build_report Published report boundary.
 	###:migration_map:class:Incremental_Project:method:compile:parameter:optimize_functions:from:array:to:vector<string> Preserve occurrence order.
-	private function compile(compilation_session $session, vector<string> $optimize_functions): array /** array<string,mixed> */
+	private function compile(compilation_session $session, vector<string> $optimize_functions): incremental_build_report
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	/** Current analysis state remains available after a preparation error; a parse failure retains the prior generation. */

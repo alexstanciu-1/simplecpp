@@ -25,10 +25,10 @@ final class diagnostic extends \RuntimeException
 
 	/** Preserve point diagnostics when a producer has only an insertion or error anchor. @return array<string,mixed> */
 	###:migration_stub:class:diagnostic:method:structured
-	###:migration_issue:record_shape:class:diagnostic:method:structured:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
-	public function structured(): array
+	###:migration_map:class:diagnostic:method:structured:return:from:array:to:mixed Published report boundary.
+	public function structured(): mixed
 	{
-		return [];
+		return null;
 	}
 
 }

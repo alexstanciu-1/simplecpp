@@ -37,11 +37,11 @@ final class Native_Build
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Native_Build:method:run
-	###:migration_issue:record_shape:class:Native_Build:method:run:return:type:array Preserve the named build report and optional change metadata.
+	###:migration_map:class:Native_Build:method:run:return:from:array:to:native_build_report Published report boundary.
 	###:migration_issue:record_shape:class:Native_Build:method:run:parameter:config:type:array Model tool paths, ordered flags and job limits separately.
-	public static function run(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): array /** array<string,mixed> */
+	public static function run(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): native_build_report
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	###:migration_stub:method:report

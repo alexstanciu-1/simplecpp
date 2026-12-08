@@ -90,12 +90,13 @@ final readonly class native_build_report
 	/** Preserve the host API and CLI field order. @return mixed[] */
 	public function fields(): array /** array<string,mixed> */
 	{
-		if ($this->graph !== null) return ['graph' => $this->graph];
-		$row = ['exit_code' => $this->process->exit_code, 'stdout' => $this->process->stdout, 'stderr' => $this->process->stderr,
+		require_once __DIR__ . '/inspection_writer.php';
+		if ($this->graph !== null) return (new inspection_writer(['graph' => $this->graph]))->fields;
+		$row = new inspection_writer(['exit_code' => $this->process->exit_code, 'stdout' => $this->process->stdout, 'stderr' => $this->process->stderr,
 			'qualification' => $this->qualification, 'qualification_key' => $this->qualification_key,
-			'qualification_ms' => $this->qualification_ms, 'native_ms' => $this->native_ms];
-		if ($this->executable !== null) $row['executable'] = $this->executable;
-		return $row;
+			'qualification_ms' => $this->qualification_ms, 'native_ms' => $this->native_ms]);
+		if ($this->executable !== null) $row->field('executable', $this->executable);
+		return $row->fields;
 	}
 
 	/** STATIC METHODS */
@@ -145,18 +146,48 @@ final readonly class project_build_report
 
 	/** METHODS */
 	/** @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bool $json_changes = false): array /** array<string,mixed> */
 	{
-		$row = ['manifest' => $this->manifest, 'sources' => $this->sources, 'translation_units' => $this->translation_units,
-			'rebuilt' => $this->rebuilt];
-		if ($this->changes !== null) $row['changes'] = $this->changes;
-		if ($this->native !== null) $row['native'] = $this->native->fields();
-		return $row;
+		require_once __DIR__ . '/inspection_writer.php';
+		$row = new inspection_writer(['manifest' => $this->manifest, 'sources' => $this->sources, 'translation_units' => $this->translation_units,
+			'rebuilt' => $this->rebuilt]);
+		if ($this->changes !== null) $row->field('changes', $json_changes ? (object)$this->changes : $this->changes);
+		if ($this->native !== null) $row->field('native', $this->native->fields());
+		return $row->fields;
 	}
 
 	public function with_native(native_build_report $native): self
 	{
 		return new self($this->manifest, $this->sources, $this->translation_units, $this->rebuilt, $this->changes, $native);
+	}
+}
+
+/** Result of one successfully published resident compilation. */
+final readonly class incremental_build_report
+{
+	/** PROPERTIES */
+	public preparation_counts $preparation;
+	/** @var string[] */
+	public array $emitted_sources /** list<string> */;
+	public string $manifest;
+
+	/** CONSTRUCTOR */
+	/** @param string[] $emitted_sources */
+	public function __construct(preparation_counts $preparation, array $emitted_sources /** list<string> */, string $manifest)
+	{
+		$this->preparation = $preparation;
+		$this->emitted_sources = $emitted_sources;
+		$this->manifest = $manifest;
+	}
+
+	/** METHODS */
+	public function fields(): array /** array<string,mixed> */
+	{
+		require_once __DIR__ . '/inspection_writer.php';
+		return (new inspection_writer([
+			'preparation' => ['prepared' => $this->preparation->prepared, 'reused' => $this->preparation->reused],
+			'emitted_sources' => $this->emitted_sources, 'manifest' => $this->manifest,
+		]))->fields;
 	}
 }
 

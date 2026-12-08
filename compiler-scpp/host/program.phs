@@ -71,12 +71,9 @@ final class Program_Command
 	 *
 	 * $result: compilation report.
 	 * Return: process exit status.
-	 *
-	 * @param mixed[] $result
 	 */
 	###:migration_stub:class:Program_Command:method:report
-	###:migration_issue:record_shape:class:Program_Command:method:report:parameter:result:type:array Preserve the named build report and optional change metadata.
-	private static function report(array $result /** array<string,mixed> */): int32 /** int32 */
+	private static function report(project_build_report $result): int32 /** int32 */
 	{
 		return 0;
 	}

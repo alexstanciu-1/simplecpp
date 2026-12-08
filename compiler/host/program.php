@@ -38,7 +38,7 @@ final class Program_Command
 		Native_Build::check_dependencies($session);
 		$report = (new Project_Compiler())->project_report($session, $arguments[3], $arguments[4], false, $options->functions);
 		$native = Native_Build::report($arguments[4], $arguments[5], $config);
-		self::report($report->with_native($native)->fields());
+		self::report($report->with_native($native));
 		return $native->process->exit_code === 0 ? 0 : 1;
 	}
 
@@ -57,7 +57,7 @@ final class Program_Command
 				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
-		return self::report((new Project_Compiler())->run($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions));
+		return self::report((new Project_Compiler())->run_report($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions));
 	}
 
 	/** Parse optional body selections shared by both project entry points.
@@ -104,7 +104,7 @@ final class Program_Command
 			$requests[$path] = $flavor;
 		}
 		$session = Program_Loader::inventory($arguments[2], $arguments[3], $requests);
-		return self::report((new Project_Compiler())->compile($session, $arguments[4], $arguments[5]));
+		return self::report((new Project_Compiler())->compile_report($session, $arguments[4], $arguments[5]));
 	}
 
 	/**
@@ -113,15 +113,10 @@ final class Program_Command
 	 *
 	 * $result: compilation report.
 	 * Return: process exit status.
-	 *
-	 * @param mixed[] $result
 	 */
-	private static function report(array $result /** array<string,mixed> */): int /** int32 */
+	private static function report(project_build_report $result): int /** int32 */
 	{
-		if (isset($result['changes'])) {
-			$result['changes'] = (object) $result['changes'];
-		}
-		fwrite(\STDOUT, json_encode($result, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n");
+		fwrite(\STDOUT, json_encode($result->fields(json_changes: true), \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n");
 		return 0;
 	}
 }

@@ -71,10 +71,10 @@ final readonly class native_build_report
 
 	/** METHODS */
 	/** Preserve the host API and CLI field order. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	###:migration_map:class:native_build_report:method:fields:return:from:array:to:mixed Published report boundary.
+	public function fields(): mixed
 	{
-		return [];
+		return null;
 	}
 
 	/** STATIC METHODS */
@@ -117,15 +117,36 @@ final readonly class project_build_report
 
 	/** METHODS */
 	/** @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	###:migration_map:class:project_build_report:method:fields:return:from:array:to:mixed Published report boundary.
+	public function fields(bool $json_changes = false): mixed
 	{
-		return [];
+		return null;
 	}
 
 	public function with_native(native_build_report $native): project_build_report
 	{
 		throw new \Exception("Declaration stub");
+	}
+}
+
+/** Result of one successfully published resident compilation. */
+final readonly class incremental_build_report
+{
+	/** PROPERTIES */
+	public preparation_counts $preparation;
+	public vector<string> $emitted_sources;
+	public string $manifest;
+
+	/** CONSTRUCTOR */
+	public function __construct(set:$preparation, set:$emitted_sources, set:$manifest)
+	{
+	}
+
+	/** METHODS */
+	###:migration_map:class:incremental_build_report:method:fields:return:from:array:to:mixed Ordered host report.
+	public function fields(): mixed
+	{
+		return null;
 	}
 }
 

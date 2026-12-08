@@ -380,3 +380,24 @@ using the same generated compiler files and configured native layout facts.
 All 151 mirror files parse. Grouped preparation reports 80 diagnostics in
 37 files, down from 92 in 39. The twelve removed sites account for all of
 G4-A and G4-B. Thirteen of the original 25 G4 diagnostics remain.
+
+### G4 build reports and structured diagnostics
+
+Project and native build handoffs retain their typed reports until presentation.
+The resident compiler returns a report containing preparation counts, ordered
+emitted sources and the manifest path. PHP array views keep their keys and
+types. The CLI requests object encoding for the project change map, including
+an empty map. A diagnostic uses the ordered writer only for structured output.
+
+Against `d044edaa7`, the cold, warm, forced, explicit-inventory, native success,
+native failure and structured-error CLI runs matched on raw stdout, stderr and
+exit status. The native CLI test used a controlled build driver and clock.
+Serialized PHP views matched for project, native, graph-only, point and span
+diagnostics and resident builds. A no-op prepared zero bodies, a helper edit
+prepared one, an invalid edit failed, and the repaired generation matched the
+complete set of lowered C++ sources and headers from a fresh compilation.
+Reproduce with `python3 -B compiler/tests/build_report_parity.py BASELINE_CHECKOUT`.
+
+All 151 mirror files parse. Grouped preparation reports 70 diagnostics across
+34 files. The three remaining G4 sites are the frontend status fields, service
+request result and service message write parameter.
