@@ -100,7 +100,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_destination_append) {
-				$text .= $this->destination_append($step, $flow, $actions);
+				$text .= $this->destination_append($step, $flow, $actions, $scratch);
 				continue;
 			}
 			if ($step instanceof lowered_sequence_op || $step instanceof lowered_sequence_assignment) {
@@ -537,7 +537,9 @@ trait Scalar_Llvm_Function
 				$view = self::operand($step->arguments[0]);
 				$index = self::operand($step->arguments[1]);
 				$read = $flow->name('byte');
-				$text .= "  %$read.valid = icmp ult i64 $index, $view.length\n"
+				$text .= "  %$read.nonnegative = icmp sge i64 $index, 0\n"
+					. "  %$read.below_end = icmp slt i64 $index, $view.length\n"
+					. "  %$read.valid = and i1 %$read.nonnegative, %$read.below_end\n"
 					. "  br i1 %$read.valid, label %$read.load, label %$read.failure\n$read.failure:\n"
 					. $flow->call('void @scpp_byte_bounds_failure()', '', $actions)
 					. "  unreachable\n$read.load:\n  %$read.address = getelementptr i8, ptr $view, i64 $index\n"
