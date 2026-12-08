@@ -6,29 +6,29 @@ namespace scpp\compiler;
 /** Parse record members and preserve their declaration order and visibility. */
 final class Record_Syntax
 {
-	/** Parse members in source order. @param (ast_function_declaration|ast_constant_declaration|ast_global_declaration)[] $members */
+	/** Parse members in source order. @param list<ast_record_member> $members */
 	###:migration_stub:class:Record_Syntax:method:read
 	###:migration_issue:union:class:Record_Syntax:method:read:return:type:ast_record_declaration|ast_trait_declaration Preserve these alternatives and their narrowing rules.
-	###:migration_issue:union:class:Record_Syntax:method:read:parameter:members:type:array Use declaration interface only with a check for the three admitted member kinds.
-	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_function_declaration|ast_constant_declaration|ast_global_declaration> */): ast_record_declaration|ast_trait_declaration
+	###:migration_map:class:Record_Syntax:method:read:parameter:members:from:array:to:vector<ast_record_member>
+	public static function read(Parser $parser, statement_grammar $grammar, vector<ast_record_member> &$members): ast_record_declaration|ast_trait_declaration
 	{
 		throw new \Exception("Unported class:Record_Syntax:method:read");
 	}
 
 	/**
-	 * @param ast_node[] $members
+	 * @param ast_record_member[] $members
 	 * @param array<string,list<array{string,string,int}>> $aliases Original name, private alias and adaptation token position.
 	 * @param ast_type_reference[] $uses
 	 * @return ast_instance_field[]
 	 */
 	###:migration_stub:class:Record_Syntax:method:members
 	###:migration_map:class:Record_Syntax:method:members:return:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
-	###:migration_map:class:Record_Syntax:method:members:parameter:members:from:array:to:vector<ast_node> Preserve occurrence order.
+	###:migration_map:class:Record_Syntax:method:members:parameter:members:from:array:to:vector<ast_record_member> Preserve occurrence order.
 	###:migration_map:class:Record_Syntax:method:members:parameter:uses:from:array:to:hash<ast_type_reference,string> Preserve string keys and insertion order.
 	###:migration_issue:default:class:Record_Syntax:method:members:parameter:aliases:type:array Preserve the collection default when omitted.
 	###:migration_issue:record_shape:class:Record_Syntax:method:members:parameter:aliases:type:array Group ordered original name, alias and token position by direct trait name.
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, vector<ast_node> &$members, hash<ast_type_reference,string> &$uses, array &$aliases /** array<string,list<array{string,string,int}>> */ = [], ?string $origin_name = null, bool $readonly_class = false): hash<ast_instance_field,string>
+		bool $derived, bool $trait, vector<ast_record_member> &$members, hash<ast_type_reference,string> &$uses, array &$aliases /** array<string,list<array{string,string,int}>> */ = [], ?string $origin_name = null, bool $readonly_class = false): hash<ast_instance_field,string>
 	{
 		return [];
 	}

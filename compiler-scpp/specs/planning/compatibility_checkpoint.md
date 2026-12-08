@@ -153,3 +153,24 @@ Fresh grouped preparation parsed 148 handwritten files and the generated `value_
 | M | 42 | Applied the agreed ownership and identity rules to inventories, reverse indexes, callbacks and per-body context. File-local first bindings use ordered vector positions. Pending delivery retains its recipients. |
 
 Weak vector elements and uint64 hash keys use the bootstrap's collection recipes. The [nominal cache probe](probes/declarations/nominal_pair_slots.py) compiles both weak slot layouts, keeps two same-name generations live, expires the result and component independently, then checks a rejected layout edit and recovery. Implementing lookup, sweeping and retirement in the compiler mirror remains part of its executable-body port. The grouped probe verifies declaration preparation with staged stub bodies.
+
+## Whole-tree declaration type inventory
+
+The [slot inventory](probes/declarations/type_slots.tsv) starts with the PHP source AST. The [file totals](probes/declarations/type_slot_files.tsv) cover all 148 handwritten pairs, including the three files with zero named slots. Generated files participate in grouped preparation but are outside the handwritten denominator. Reproduce both tables from the repository root with `python3 compiler-scpp/specs/planning/probes/declarations/type_inventory.py compiler-scpp/specs/planning/probes/declarations/type_slots.tsv`.
+
+| PHP slot | Verified | Known mapping to apply | Needs a decision | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Fields | 815 | 150 | 74 | 1,039 |
+| Parameters | 3,303 | 423 | 100 | 3,826 |
+| Returns | 1,931 | 151 | 67 | 2,149 |
+| Constants | 59 | 9 | 1 | 69 |
+| Enum cases | 197 | 0 | 0 | 197 |
+| **Total** | **6,305** | **733** | **242** | **7,280** |
+
+Count each source-declared slot once. A promoted constructor argument contributes both a parameter and a field. Constructors have an implicit result slot. Named methods and functions include interface and trait declarations. Anonymous functions inside bodies, local variables, inherited copies and synthesized declarations are outside this pass. Enum cases are counted separately from ordinary constants. The row checks the case's nominal type. Initializer values, defaults and executable bodies require their own checks.
+
+The `preparation` column records a settled fact read from the actual declaration or successful independent lookup of that slot's written type in the published project scope. The probe checks its grouped diagnostics against the CLI by source, offsets, message and multiplicity. A type can resolve even when a sibling prevents signature or layout preparation. The `status` column separately compares the PHP type, native hint, transport mode and reviewed mappings. A narrower PHP width hint can therefore keep a successfully prepared native `int` in the worklist. Seven verified PHP slots have differently named native counterparts: five getter-only interface properties and two source-path descriptors. Their basis identifies the replacement.
+
+“Known mapping to apply” includes matching spellings still awaiting type qualification and clear types whose containing symbol needs mirroring. “Needs a decision” includes sites where the evidence does not establish a safe mapping. Review these by common contract, especially persisted and host formats, weak ownership, and disagreements over collection keys and ordering. The counts measure type slots, not the number of design questions. The 182 mirror-only slots are listed separately to support the reverse parity check.
+
+The first corrections use `vector<ast_file_declaration>` for file diagnostic inputs and `vector<ast_record_member>` throughout the parser's writable member-list path. The current PHP producers append methods, constants and static properties; those all implement the member interface. All five parameter types resolved independently. The 149-file grouped run still exposes the same 168 diagnostics. Two fresh inventory generations produced byte-identical TSVs.

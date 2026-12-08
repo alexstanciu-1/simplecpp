@@ -87,16 +87,16 @@ final class Parser
 	 * @param array<string,list<array{string,string,int}>> $aliases Original name, private alias and adaptation token position.
 	 * @param ast_type_reference[] $uses
 	 * @param ast_instance_field[] $fields
-	 * @param ast_node[] $members
+	 * @param ast_record_member[] $members
 	 */
 	###:migration_stub:class:Parser:method:contribute
 	###:migration_map:class:Parser:method:contribute:parameter:uses:from:array:to:hash<ast_type_reference,string> Preserve string keys and insertion order.
 	###:migration_issue:record_shape:class:Parser:method:contribute:parameter:aliases:type:array Group ordered original name, alias and token position by direct trait name.
 	###:migration_map:class:Parser:method:contribute:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
-	###:migration_map:class:Parser:method:contribute:parameter:members:from:array:to:vector<ast_node> Preserve occurrence order.
+	###:migration_map:class:Parser:method:contribute:parameter:members:from:array:to:vector<ast_record_member> Preserve occurrence order.
 	###:migration_map:class:Parser:method:contribute:parameter:hooks:from:array:to:hash<vector<ast_function_declaration>,string> Keep contribution order within a hook.
 	public function contribute(string $consumer, hash<ast_type_reference,string> $uses,
-		array $aliases /** array<string,list<array{string,string,int}>> */, hash<ast_instance_field,string> &$fields, vector<ast_node> &$members, hash<vector<ast_function_declaration>,string> &$hooks): void
+		array $aliases /** array<string,list<array{string,string,int}>> */, hash<ast_instance_field,string> &$fields, vector<ast_record_member> &$members, hash<vector<ast_function_declaration>,string> &$hooks): void
 	{
 	}
 

@@ -25,6 +25,7 @@ function without_bodies(string $source): string
         if ($depth > 0) {
             if ($token->is(['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) ++$depth;
             elseif ($token->is('}') && --$depth === 0) $result .= '}';
+            $result .= str_repeat("\n", substr_count($token->text, "\n"));
             continue;
         }
         if ($token->is(T_FUNCTION)) $signature = true;
@@ -41,13 +42,13 @@ function skeleton(string $source): string
 {
     $result = without_bodies($source);
     $result = preg_replace('/\b((?:(?:public|private|protected|final|abstract)\s+)*)(override|virtual)\s+(?=function\b)/', '#[Native_$2] $1', $result);
-    $result = preg_replace('/^\s*include as \(\): void;/m', '', $result);
+    $result = preg_replace('/^[ \t]*include as \(\): void;/m', '', $result);
     // Keep field-backed inputs distinct when parsing the native declarations with ext-ast.
     $result = preg_replace('/\bset:\s*(?=\$)/', '#[NativeFieldParameter] ', $result);
-    $result = preg_replace('/^struct (\w+)\s*\{/m', '#[NativeStruct] class $1 {', $result);
+    $result = preg_replace('/^struct (\w+)(\s*)\{/m', '#[NativeStruct] class $1$2{', $result);
     // Only the intermediate native files need this adaptation.
     do {
-        $result = preg_replace_callback('/\b(callback|vector|hash|weak|weak_hash|detached|fixed_array)<([?\w,\\\\ ]+)>/',
+        $result = preg_replace_callback('/\b(callback|vector|hash|weak|weak_hash|detached|fixed_array|function)<([()?\w,\\\\ ]+)>/',
             static fn($m) => 'NativeGeneric_' . bin2hex(str_replace(' ', '', $m[0])), $result, -1, $changes);
     } while ($changes);
     return preg_replace('/\bconst (NativeGeneric_\w+)\s*&/', 'Readonly_$1 &', $result);
@@ -128,6 +129,8 @@ function inventory(string $path): array
     collect($ast, '', $result);
     return $result;
 }
+
+if (realpath($_SERVER['SCRIPT_FILENAME']) !== __FILE__) return;
 
 if ($argc !== 3 || !is_dir($argv[1]) || !is_dir($argv[2])) {
     fwrite(STDERR, "Usage: php inventory.php <PHP compiler directory> <skeleton directory>\n");

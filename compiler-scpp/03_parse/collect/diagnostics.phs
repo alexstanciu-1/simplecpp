@@ -13,12 +13,12 @@ final class Declaration_Diagnostics
 	/**
 	 * Completed bodies are available now; diagnostics never prevent parsing later declarations.
 	 *
-	 * @param (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $nodes
+	 * @param list<ast_file_declaration> $nodes
 	 * @return diagnostic[]
 	 */
 	###:migration_stub:class:Declaration_Diagnostics:method:file
-	###:migration_issue:union:class:Declaration_Diagnostics:method:file:parameter:nodes:type:array Keep original syntax order and admit only the four file declaration kinds.
-	public static function file(array $nodes /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */): vector<diagnostic> /** list<diagnostic> */
+	###:migration_map:class:Declaration_Diagnostics:method:file:parameter:nodes:from:array:to:vector<ast_file_declaration>
+	public static function file(vector<ast_file_declaration> $nodes): vector<diagnostic> /** list<diagnostic> */
 	{
 		return [];
 	}

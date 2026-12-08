@@ -270,10 +270,10 @@ final class Parser
 	 * @param array<string,list<trait_method_alias>> $aliases Original name, private alias and adaptation token position.
 	 * @param ast_type_reference[] $uses
 	 * @param ast_instance_field[] $fields
-	 * @param ast_node[] $members
+	 * @param ast_record_member[] $members
 	 */
 	public function contribute(string $consumer, array $uses /** array<string,ast_type_reference> */,
-		array $aliases /** array<string,list<trait_method_alias>> */, array &$fields /** array<string,ast_instance_field> */, array &$members /** list<ast_node> */, array &$hooks /** array<string,list<ast_function_declaration>> */): void
+		array $aliases /** array<string,list<trait_method_alias>> */, array &$fields /** array<string,ast_instance_field> */, array &$members /** list<ast_record_member> */, array &$hooks /** array<string,list<ast_function_declaration>> */): void
 	{
 		if ($uses === []) return;
 		$context = $this->root->trait_context ??= new trait_file_context();
