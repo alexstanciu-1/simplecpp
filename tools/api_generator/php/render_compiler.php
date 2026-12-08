@@ -385,7 +385,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if ($keyContract === null && isset($runtime['hashes']) && in_array($identity, concreteRecipe('collections/hash')->application_scalar_values, true)) {
             $typeTraits = "\tuse concrete_value_storage;\n\n";
         }
-        if (in_array($identity, positionIndexKeys($runtime), true)) {
+        if (in_array($identity, positionIndexKeys($runtime), true)
+            || (isset($runtime['vectors']) && in_array($identity, concreteRecipe('collections/vector')->application_scalar_elements, true))) {
             $typeTraits .= "\tuse collection_specializations;\n";
             if (!str_contains($typeTraits, 'use concrete_value_storage;')) $typeTraits .= "\tuse concrete_value_storage;\n";
         }

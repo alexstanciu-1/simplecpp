@@ -477,6 +477,7 @@ JS:  function result(value: int = 8): int { return value; }
 
 Optional parameters must form a trailing suffix. Defaults admit the existing integer,
 float, bool, string and null literal syntax, without widening literal spelling rules.
+A by-value typed vector or hash also accepts the empty literal `[]`. Each omission constructs an independent empty collection of the declared type.
 The written parameter type authorizes the same generated checked conversion as a
 supplied argument; for example, `byte value = 255` is valid and `= 256` rejects.
 Null defaults are admitted only where the existing conversion contract permits null;

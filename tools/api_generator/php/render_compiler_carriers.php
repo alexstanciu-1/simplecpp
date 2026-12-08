@@ -15,7 +15,7 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
     if (isset($runtime['boxed_dispatch'])) {
         foreach ($runtime['boxed']['families'] as $box) $payloads[$box['name']] = ['class' => 'type_' . $box['name']];
     }
-    foreach ($runtime['regex_carriers'] ?? [] as $carrier) {
+    foreach ([...($runtime['hash_carriers'] ?? []), ...($runtime['regex_carriers'] ?? [])] as $carrier) {
         $payloads[$carrier['payload']] = ['class' => 'type_' . $carrier['payload']];
     }
     $cases = [];
@@ -30,7 +30,7 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
             . "\tpublic static function instance(): self { return self::\$instance ??= new self(); }\n}\n";
         $literals[] = "\t\t\t$name => $class::instance(),";
     }
-    foreach ([...($runtime['carriers'] ?? []), ...($runtime['json_carriers'] ?? []), ...($runtime['regex_carriers'] ?? []), ...($runtime['resource_carriers'] ?? [])] as $carrier) {
+    foreach ([...($runtime['carriers'] ?? []), ...($runtime['hash_carriers'] ?? []), ...($runtime['json_carriers'] ?? []), ...($runtime['regex_carriers'] ?? []), ...($runtime['resource_carriers'] ?? [])] as $carrier) {
         $payload = $payloads[$carrier['payload']] ?? null;
         if ($payload === null) continue;
         $export = isset($carrier['header']) ? ['symbol' => 'scpp::' . $carrier['name']] : typeExport($runtime['submodules'], $carrier['name']);
@@ -57,6 +57,8 @@ function compilerCarrierTypes(?array $runtime, array $definitions): array {
             $peerEquality = readFile(__DIR__ . '/../templates/carriers/error_equality.php.tpl');
         }
         $code .= strtr(readFile(__DIR__ . '/../templates/carriers/carrier_type.php.tpl'), [
+            '@storage_traits@' => isset($runtime['hashes']) && in_array($carrier['name'], concreteRecipe('collections/hash')->application_scalar_values, true)
+                ? "\tuse concrete_value_storage;\n\n" : '',
             '@instance_field@' => $carrier['instance_field'] ? 'true' : 'false',
             '@sentinel_cases@' => implode("\n", $sentinelCases),
             '@presence_expression@' => $presenceExpression,

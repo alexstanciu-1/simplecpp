@@ -2,7 +2,7 @@
 /** Canonical published @class@ identity; shared transport uses metadata-selected state admission and runtime bindings. */
 final class @class@ extends carrier_type_definition
 {
-	private static ?self $instance = null;
+@storage_traits@	private static ?self $instance = null;
 
 	private function __construct()
 	{

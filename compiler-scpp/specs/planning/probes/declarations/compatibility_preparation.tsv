@@ -22,8 +22,10 @@ Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.
 Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	148	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	166	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	180	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	196	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	215	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/structures.phs	41	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/02_tokenize/tokens.phs	123	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/03_parse/collect/collect.phs	12	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/03_parse/collect/collect.phs	15	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/03_parse/collect/collect.phs	29	Unsupported instance field type: array
@@ -73,6 +75,7 @@ Collection and record mappings	compiler-scpp/05_backend/cpp/bundle.phs	175	Unkno
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle.phs	233	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	11	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	25	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	63	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	121	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	138	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/concrete.phs	76	Unsupported instance field type: array
@@ -104,6 +107,8 @@ Collection and record mappings	compiler-scpp/compiler/project.phs	44	Unknown or 
 Collection and record mappings	compiler-scpp/compiler/project.phs	57	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/compiler/symbols.phs	96	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/host/build_records.phs	75	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/host/build_records.phs	121	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/host/build_records.phs	181	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/host/compilation.phs	28	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/host/compilation.phs	36	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/host/compilation.phs	56	Unknown or unsupported return type: array
@@ -132,12 +137,6 @@ Collection and record mappings	compiler-scpp/types/runtime.phs	56	Unsupported in
 Collection and record mappings	compiler-scpp/types/runtime.phs	145	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/types/struct.phs	73	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/types/struct.phs	76	Unsupported instance field type: array
-Collection parameter defaults	compiler-scpp/01_prepare_inputs/changes.phs	16	Parameter defaults require literals
-Collection parameter defaults	compiler-scpp/01_prepare_inputs/changes.phs	74	Parameter defaults require literals
-Collection parameter defaults	compiler-scpp/02_tokenize/structures.phs	140	Parameter defaults require literals
-Collection parameter defaults	compiler-scpp/03_parse/structures/functions.phs	891	Parameter defaults require literals
-Collection parameter defaults	compiler-scpp/05_backend/cpp/structures.phs	61	Parameter defaults require literals
-Collection parameter defaults	compiler-scpp/types/availability.phs	20	Parameter defaults require literals
 Deferred field initialization	compiler-scpp/04_analyze/prepare/prepare.phs	92	Required property needs a constructor: symbols
 Deferred field initialization	compiler-scpp/04_analyze/prepare/prepare.phs	95	Required property needs a constructor: owner
 Exception hierarchy	compiler-scpp/compiler/diagnostics.phs	7	Base must be a class
@@ -178,23 +177,4 @@ Optional enum fields	compiler-scpp/03_parse/structures/functions.phs	311	Unsuppo
 Optional enum fields	compiler-scpp/03_parse/structures/structs.phs	369	Unsupported instance field type: nullable<dependency_use>
 Reference output defaults	compiler-scpp/03_parse/namespaces.phs	48	Reference parameter defaults are deferred
 Reference output defaults	compiler-scpp/03_parse/namespaces.phs	55	Reference parameter defaults are deferred
-Runtime publication	compiler-scpp/01_prepare_inputs/program.phs	11	Unavailable runtime specialization: hash<flavor,string>
-Runtime publication	compiler-scpp/01_prepare_inputs/program.phs	50	Unavailable runtime specialization: hash<flavor,string>
-Runtime publication	compiler-scpp/01_prepare_inputs/project_records.phs	69	Unavailable runtime specialization: hash<nullable<string>,string>
-Runtime publication	compiler-scpp/01_prepare_inputs/project_records.phs	119	Unavailable runtime specialization: hash<nullable<string>,string>
-Runtime publication	compiler-scpp/01_prepare_inputs/provider_records.phs	188	Unavailable runtime specialization: hash<provider_saved_syntax,uint32>
-Runtime publication	compiler-scpp/02_tokenize/python_layout.phs	14	Unavailable runtime specialization: vector<token_kind>
-Runtime publication	compiler-scpp/02_tokenize/tokens.phs	82	Unavailable runtime specialization: hash<token_kind,string>
-Runtime publication	compiler-scpp/03_parse/parser.phs	38	Unavailable runtime specialization: nullable<uint32>
-Runtime publication	compiler-scpp/03_parse/structures/collections.phs	30	Unavailable runtime specialization: vector<uint16>
-Runtime publication	compiler-scpp/03_parse/structures/structs.phs	180	Unavailable runtime specialization: vector<uint16>
-Runtime publication	compiler-scpp/04_analyze/prepare/readonly.phs	41	Unavailable runtime specialization: hash<uint8,string>
-Runtime publication	compiler-scpp/05_backend/cpp/bundle_records.phs	39	Unavailable runtime specialization: hash<uint8,string>
-Runtime publication	compiler-scpp/05_backend/cpp/emit.phs	90	Unavailable runtime specialization: hash<uint8,string>
-Runtime publication	compiler-scpp/host/build_records.phs	102	Unavailable runtime specialization: nullable<hash<string,string>>
-Runtime publication	compiler-scpp/host/build_records.phs	153	Unavailable runtime specialization: nullable<int32>
-Runtime publication	compiler-scpp/host/build_records.phs	155	Unavailable runtime specialization: nullable<uint32>
-Runtime publication	compiler-scpp/host/build_records.phs	156	Unavailable runtime specialization: nullable<uint32>
-Runtime publication	compiler-scpp/host/build_records.phs	159	Unavailable runtime specialization: nullable<uint32>
-Runtime publication	compiler-scpp/host/build_records.phs	160	Unavailable runtime specialization: nullable<uint32>
 Structured host input	compiler-scpp/host/qualification.phs	65	Unknown or unsupported type: \stdClass

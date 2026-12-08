@@ -66,7 +66,8 @@ def proof(work, quick=False):
         header = plan['submodules']['nodes'][provider]['header']
         assert json.loads(run(['php', runner, compiler])) == ['hash<int64,string>', 'scpp::hash_int64_string', [header], observations, ['has', header, 'bool_t'], ['find', header, 'nullable<int64>']]
         after = {p.name: p.read_bytes() for p in (compiler / 'types').glob('*.php')}
-        assert {k:v for k,v in before.items() if k not in ('hashes.php', 'registry.php')} == {k:v for k,v in after.items() if k not in ('hashes.php', 'registry.php')}
+        assert {k:v for k,v in before.items() if k not in ('hashes.php', 'registry.php', 'carriers.php')} == {k:v for k,v in after.items() if k not in ('hashes.php', 'registry.php', 'carriers.php')}
+        assert before['carriers.php'].replace(b'scpp/hashes.hpp', header.encode()) == after['carriers.php']
         normalized = b''.join(line.replace(header.encode(), b'scpp/hashes.hpp') if b'new runtime_function' in line and b'type_hash_' in line else line
                               for line in after['registry.php'].splitlines(keepends=True))
         assert normalized == before['registry.php'], 'Unexpected registry changes beyond method provider relocation'
@@ -79,7 +80,7 @@ def proof(work, quick=False):
         assert 'lower_cpp_iteration_next_key(' in (compiler / 'types/hashes.php').read_text()
         run(['clang++', '-std=c++23', '-stdlib=libc++', '-Werror', '-fsyntax-only',
              '-I'+str(runtime / 'public'), '-I'+str(ROOT / 'runtime/src/hash'),
-             '-I'+str(ROOT / 'runtime/src/numeric'), runtime / 'src/hash.cpp'])
+             '-I'+str(ROOT / 'runtime/src/numeric'), '-I'+str(ROOT / 'runtime/src/sequence'), runtime / 'src/hash.cpp'])
 
     emit(metadata, publication)
     for invalid in ('key', 'value', 'duplicate', 'provider', 'legacy_header', 'cycle', 'nullable', 'construction'):

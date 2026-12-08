@@ -7,6 +7,8 @@ namespace scpp\compiler;
 final class enum_type_definition extends type_definition
 {
 	use nominal_async_task;
+	use collection_specializations;
+	use concrete_value_storage;
 
 	/** PROPERTIES */
 	/** Native non-owning defining AST. */

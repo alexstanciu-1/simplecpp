@@ -27,7 +27,7 @@
     "ordinary": {"header": "scpp/php/hash_isset.hpp", "payloads": ["int64", "string", "shared_owner"]},
     "regex": {"header": "scpp/php/regex_hash_isset.hpp", "payloads": "all"}
   },
-  "application_scalar_values": ["bool_t"],
+  "application_scalar_values": ["bool_t", "uint8", "nullable_string"],
   "coalescing_lookup": {"member": "lookup_entry", "source_index": true},
   "entry_presence": {"protocol": "key_lookup", "owner_probe": "has_present_owner"},
   "checked_slot": {"method": "checked_slot", "key": "k", "value": "v", "missing": "hash_missing_key"},

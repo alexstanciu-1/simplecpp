@@ -10,6 +10,7 @@
     "resize": {"parameters": ["count", "value"], "result": "void", "mutates": true},
     "compact": {"parameters": ["count"], "result": "void", "mutates": true, "adaptation": "optional_capacity"}
   },
+  "application_scalar_elements": ["uint16"],
   "position_index_keys": ["int32", "uint32", "int64"],
   "borrowed_append_cursor": true,
   "default_construction": "empty",

@@ -875,7 +875,7 @@ function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void 
     literals($m, ['source_type' => 'hash', 'binding' => 'ordered_typed_swiss', 'construction' => 'empty', 'count_type' => 'int64', 'key_policy' => 'strict', 'read' => 'value_copy', 'optional_lookup' => 'nullable', 'append' => 'max_live_nonnegative_plus_one']);
     $keys = names(at($m, 'key_types'), 'Duplicate hash key type');
     $values = names(at($m, 'value_types'), 'Duplicate hash value type');
-    requireThat($keys === ['int64', 'string'] && !array_diff($values, ['uint8', 'int64', 'string', 'vector_string']), 'Unsupported hash type policy');
+    requireThat(array_values(array_diff($keys, ['uint32'])) === ['int64', 'string'] && !array_diff($values, ['uint8', 'int64', 'string', 'vector_string']), 'Unsupported hash type policy');
     $initialization = $m->initialization ?? null;
     $callables = [];
     if ($initialization !== null) {
@@ -918,7 +918,7 @@ function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void 
     requireThat(hasValue($plan, 'bool_t'), 'Hash requires published bool_t');
     $hashes = [];
     foreach(listValue(at($p, 'specializations')) as $item) {
-        fields($item, ['key', 'value']);
+        fields($item, ['key', 'value', 'nullable']);
         $key = textValue(at($item, 'key'));
         $value = textValue(at($item, 'value'));
         requireThat(in_array($key, $keys, true) && in_array($value, $values, true), 'Unsupported hash key or value type');
@@ -930,6 +930,11 @@ function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void 
         $name = "hash_{$value}_$key";
         requireThat(!property_exists($plan['aliases'], $name), 'Conflicting hash name');
         requireThat(!isset($hashes[$name]), 'Duplicate hash specialization');
+        if (property_exists($item, 'nullable') && boolean($item->nullable)) {
+            $prototype = array_column($plan['carriers'], null, 'name')[$nullable];
+            $plan['hash_carriers'][] = ['name' => 'nullable_' . $name, 'payload' => $name, 'header' => $header,
+                'instance_field' => true] + $prototype;
+        }
         $methods = [];
         foreach([['size', [], 'int64', false], ['empty', [], 'bool_t', false], ['has', ["const $key&"], 'bool_t', false], ['at', ["const $key&"], $value, false], ['find', ["const $key&"], $nullable, false], ['set', [$key, $value], 'void', true], ['remove', ["const $key&"], 'bool_t', true], ['reserve', ['int64'], 'void', true], ['clear', [], 'void', true]] as [$method, $arguments, $result, $mutates]) {
             $row = ['name' => $method] + compact('arguments', 'result', 'mutates');
@@ -951,7 +956,7 @@ function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void 
     }
     requireThat($hashes !== [], 'Empty hash publication');
     ksort($hashes, SORT_STRING);
-    publishTypeExports($plan['submodules'], 'hashes', array_keys($hashes));
+    publishTypeExports($plan['submodules'], 'hashes', [...array_keys($hashes), ...array_column($plan['hash_carriers'] ?? [], 'name')]);
     $dependencies = ['bool_t', 'int64'];
     foreach ($hashes as $hash) $dependencies = array_merge($dependencies, [$hash['key'], $hash['value'], 'nullable_' . $hash['value']]);
     $plan['hash_publication'] = ['provider' => $provider, 'requires' => exportProviders($plan['submodules'], array_values(array_unique($dependencies)))];

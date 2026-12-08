@@ -408,6 +408,13 @@ final class Function_Preparation
 		if ($parameter->mode !== passing_mode::value) {
 			throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Reference parameter defaults are deferred');
 		}
+		if ($default instanceof ast_collection_expression && !($default instanceof ast_tuple_expression) && $default->elements === []
+			&& ($parameter_type instanceof sequence_initializer_type || $parameter_type instanceof keyed_initializer_type)
+			&& $parameter_type instanceof indexed_collection_type && !($parameter_type instanceof boxed_type_definition)) {
+			$default->settle_collection($parameter_type);
+			$parameter->settle_default(value_conversion::identity);
+			return;
+		}
 		if ($parameter_type instanceof enum_type_definition) {
 			if (!($default instanceof ast_name_expression)
 				|| !Enum_Preparation::reference($default, $symbols, $watcher, $dependencies)) {

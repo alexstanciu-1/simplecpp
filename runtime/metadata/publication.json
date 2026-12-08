@@ -775,6 +775,8 @@
   "carriers": {
     "header": "scpp/carriers.hpp",
     "specializations": [
+      {"family": "nullable", "payload": "int32", "instance_field": true},
+      {"family": "nullable", "payload": "uint32", "instance_field": true},
       {
         "family": "nullable",
         "payload": "uint8"
@@ -873,7 +875,8 @@
       },
       {
         "value": "string",
-        "key": "string"
+        "key": "string",
+        "nullable": true
       }
     ]
   }

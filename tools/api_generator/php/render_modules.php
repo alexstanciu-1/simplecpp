@@ -7,6 +7,11 @@ function renderHashes(array $plan, array &$files, array &$groups): void {
     }
     $hashes = $plan['hashes'];
     [$h, $d, $issetHeader] = renderHashTypes($plan, $hashes['specializations'], true);
+    foreach ($plan['hash_carriers'] ?? [] as $carrier) {
+        [$declaration, $definition] = renderCarrier($plan, $carrier);
+        $h .= "namespace scpp {\n$declaration}\n";
+        $d .= includeHeader('carrier_semantics.hpp') . "namespace scpp {\n$definition}\n";
+    }
     $groups[] = ['provider' => $plan['hash_publication']['provider'], 'declarations' => $h, 'system' => []];
     $files['public/' . concreteRecipe('collections/hash')->indexed_probes->ordinary->header] = BANNER . "#pragma once\n" . includeHeader($hashes['header']) . $issetHeader;
     $files['src/hash.cpp'] = BANNER . includeHeader($hashes['header']) . includeHeader('concrete_index_impl.hpp')

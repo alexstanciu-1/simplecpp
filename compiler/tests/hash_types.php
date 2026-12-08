@@ -69,7 +69,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		verify($type->concrete_storage_support('nothrow_move_constructible') === true, 'Missing concrete storage contract');
 	}
 	foreach (['hash' => 'two arguments', 'hash<int>' => 'two arguments', 'hash<int,string,bool>' => 'two arguments',
-		'hash<byte,string>' => 'Unavailable runtime specialization', 'hash<int,bool>' => 'Unavailable runtime specialization',
+		'hash<float,string>' => 'Unavailable runtime specialization', 'hash<int,bool>' => 'Unavailable runtime specialization',
 		'hash<string,Missing>' => 'Unknown or unsupported type',
 		'nullable<hash<int,string>>' => 'Unavailable runtime specialization', 'int<string>' => 'does not accept arguments',
 		'vector<int,string>' => 'one argument'] as $text => $message) {
