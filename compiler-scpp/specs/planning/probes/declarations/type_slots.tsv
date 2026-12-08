@@ -5645,7 +5645,7 @@ compiler/symbols	parameter	scpp\compiler\Symbol_Publication::completed($dependen
 compiler/symbols	parameter	scpp\compiler\Symbol_Publication::completed($files)	both	85	array		array<string,ast_file_node>	48	hash<ast_file_node,string>		type resolved independently	verified	hash<ast_file_node,string>	type resolved independently
 compiler/symbols	parameter	scpp\compiler\Symbol_Publication::completed($previous)	both	85	?scope			48	?scope		type resolved independently	verified	?scope	type resolved independently
 compiler/symbols	parameter	scpp\compiler\Symbol_Publication::declaration_contracts($keys)	both	190	?array		array<string,bool>|null	91	?hash<bool,string>		type resolved independently	verified	?hash<bool,string>	type resolved independently
-compiler/symbols	parameter	scpp\compiler\Symbol_Publication::declaration_contracts($old_functions)	both	190	?array	&	array<string,ast_function_declaration>|null	91	?array	&		needs a decision	?hash<ast_function_declaration,string>	Validate ownership and lifetime at this site
+compiler/symbols	parameter	scpp\compiler\Symbol_Publication::declaration_contracts($old_functions)	both	190	?array	&	array<string,ast_function_declaration>|null	91	?hash<ast_function_declaration,string>	&	type resolved independently	verified	?hash<ast_function_declaration,string>	type resolved independently
 compiler/symbols	parameter	scpp\compiler\Symbol_Publication::declaration_contracts($scope)	both	190	scope			91	scope		type resolved independently	verified	scope	type resolved independently
 compiler/symbols	parameter	scpp\compiler\Symbol_Publication::discovered($declaration)	both	22	ast_file_declaration			24	ast_file_declaration		prepared	verified	ast_file_declaration	prepared
 compiler/symbols	parameter	scpp\compiler\Symbol_Publication::notify($current)	both	158	array		array<string,?string>	75	hash<?string,string>		type resolved independently	verified	hash<?string,string>	type resolved independently
@@ -6263,7 +6263,7 @@ types/carrier	parameter	scpp\compiler\carrier_type_definition::require_extractio
 types/carrier	parameter	scpp\compiler\carrier_type_definition::require_operator_payload($site)	both	196	ast_expression			125	ast_expression		prepared	verified	ast_expression	prepared
 types/carrier	parameter	scpp\compiler\carrier_type_definition::sentinel_factory($state)	both	32	string			33	string		prepared	verified	string	prepared
 types/carrier	parameter	scpp\compiler\nullable_enum_type_definition::__construct($payload)	both	328	enum_type_definition			245	enum_type_definition		prepared	verified	enum_type_definition	prepared
-types/carrier	parameter	scpp\compiler\nullable_owner_vector_type::__construct($payload)	both	342	vector_type_definition			261	vector_type_definition		prepared	verified	vector_type_definition	prepared
+types/carrier	parameter	scpp\compiler\nullable_owner_collection_type::__construct($payload)	both	342	type_definition			261	type_definition		prepared	verified	type_definition	prepared
 types/carrier	parameter	scpp\compiler\record_result_type_definition::__construct($payload)	both	351	type_definition			271	type_definition		prepared	verified	type_definition	prepared
 types/carrier	parameter	scpp\compiler\record_result_type_definition::lower_cpp_extract($value)	both	376	string			301	string		prepared	verified	string	prepared
 types/carrier	parameter	scpp\compiler\record_result_type_definition::lower_cpp_presence($value)	both	381	string			307	string		prepared	verified	string	prepared
@@ -6312,7 +6312,7 @@ types/carrier	return	scpp\compiler\carrier_type_definition::supports_inferred_lo
 types/carrier	return	scpp\compiler\carrier_type_definition::supports_static_property	both	50	bool			54	bool		prepared	verified	bool	prepared
 types/carrier	return	scpp\compiler\nullable_enum_type_definition::__construct	both	328				245			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/carrier	return	scpp\compiler\nullable_enum_type_definition::dispatch_label_type	both	333	type_definition			251	type_definition		prepared	verified	type_definition	prepared
-types/carrier	return	scpp\compiler\nullable_owner_vector_type::__construct	both	342				261			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/carrier	return	scpp\compiler\nullable_owner_collection_type::__construct	both	342				261			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/carrier	return	scpp\compiler\record_result_type_definition::__construct	both	351				271			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/carrier	return	scpp\compiler\record_result_type_definition::accepts_empty	both	356	bool			277	bool		prepared	verified	bool	prepared
 types/carrier	return	scpp\compiler\record_result_type_definition::cpp_headers	both	393	array		list<string>	320	vector<string>		prepared	verified	vector<string>	prepared
@@ -6377,465 +6377,467 @@ types/conversion	field	scpp\compiler\constant_fact::$integer_value	mirror only		
 types/conversion	field	scpp\compiler\constant_fact::$kind	mirror only					21	constant_fact_kind		prepared	verified		Mirror-only site; prepared
 types/conversion	parameter	scpp\compiler\value_conversion::name($code)	both	71	int		uint16	87	uint16		prepared	verified	uint16	prepared
 types/conversion	return	scpp\compiler\value_conversion::name	both	71	string			87	string		prepared	verified	string	prepared
-types/definition	enum case	scpp\compiler\collection_cardinality::count	both	297	scpp\compiler\collection_cardinality			292	scpp\compiler\collection_cardinality		prepared	verified	scpp\compiler\collection_cardinality	prepared
-types/definition	enum case	scpp\compiler\collection_cardinality::empty	both	298	scpp\compiler\collection_cardinality			293	scpp\compiler\collection_cardinality		prepared	verified	scpp\compiler\collection_cardinality	prepared
-types/definition	enum case	scpp\compiler\constant_dispatch::byte_equality	both	590	scpp\compiler\constant_dispatch			578	scpp\compiler\constant_dispatch		prepared	verified	scpp\compiler\constant_dispatch	prepared
-types/definition	enum case	scpp\compiler\constant_dispatch::enum_switch	both	589	scpp\compiler\constant_dispatch			577	scpp\compiler\constant_dispatch		prepared	verified	scpp\compiler\constant_dispatch	prepared
-types/definition	enum case	scpp\compiler\constant_dispatch::integer_switch	both	588	scpp\compiler\constant_dispatch			576	scpp\compiler\constant_dispatch		prepared	verified	scpp\compiler\constant_dispatch	prepared
-types/definition	enum case	scpp\compiler\encoding_shape::leaf	both	453	scpp\compiler\encoding_shape			448	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
-types/definition	enum case	scpp\compiler\encoding_shape::mapping	both	459	scpp\compiler\encoding_shape			454	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
-types/definition	enum case	scpp\compiler\encoding_shape::null_value	both	454	scpp\compiler\encoding_shape			449	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
-types/definition	enum case	scpp\compiler\encoding_shape::optional	both	457	scpp\compiler\encoding_shape			452	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
-types/definition	enum case	scpp\compiler\encoding_shape::owner	both	461	scpp\compiler\encoding_shape			456	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
-types/definition	enum case	scpp\compiler\encoding_shape::record	both	460	scpp\compiler\encoding_shape			455	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
-types/definition	enum case	scpp\compiler\encoding_shape::sequence	both	458	scpp\compiler\encoding_shape			453	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
-types/definition	enum case	scpp\compiler\encoding_shape::signed_integer	both	455	scpp\compiler\encoding_shape			450	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
-types/definition	enum case	scpp\compiler\encoding_shape::unsigned_integer	both	456	scpp\compiler\encoding_shape			451	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
+types/definition	enum case	scpp\compiler\collection_cardinality::count	both	304	scpp\compiler\collection_cardinality			298	scpp\compiler\collection_cardinality		prepared	verified	scpp\compiler\collection_cardinality	prepared
+types/definition	enum case	scpp\compiler\collection_cardinality::empty	both	305	scpp\compiler\collection_cardinality			299	scpp\compiler\collection_cardinality		prepared	verified	scpp\compiler\collection_cardinality	prepared
+types/definition	enum case	scpp\compiler\constant_dispatch::byte_equality	both	597	scpp\compiler\constant_dispatch			584	scpp\compiler\constant_dispatch		prepared	verified	scpp\compiler\constant_dispatch	prepared
+types/definition	enum case	scpp\compiler\constant_dispatch::enum_switch	both	596	scpp\compiler\constant_dispatch			583	scpp\compiler\constant_dispatch		prepared	verified	scpp\compiler\constant_dispatch	prepared
+types/definition	enum case	scpp\compiler\constant_dispatch::integer_switch	both	595	scpp\compiler\constant_dispatch			582	scpp\compiler\constant_dispatch		prepared	verified	scpp\compiler\constant_dispatch	prepared
+types/definition	enum case	scpp\compiler\encoding_shape::leaf	both	460	scpp\compiler\encoding_shape			454	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
+types/definition	enum case	scpp\compiler\encoding_shape::mapping	both	466	scpp\compiler\encoding_shape			460	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
+types/definition	enum case	scpp\compiler\encoding_shape::null_value	both	461	scpp\compiler\encoding_shape			455	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
+types/definition	enum case	scpp\compiler\encoding_shape::optional	both	464	scpp\compiler\encoding_shape			458	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
+types/definition	enum case	scpp\compiler\encoding_shape::owner	both	468	scpp\compiler\encoding_shape			462	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
+types/definition	enum case	scpp\compiler\encoding_shape::record	both	467	scpp\compiler\encoding_shape			461	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
+types/definition	enum case	scpp\compiler\encoding_shape::sequence	both	465	scpp\compiler\encoding_shape			459	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
+types/definition	enum case	scpp\compiler\encoding_shape::signed_integer	both	462	scpp\compiler\encoding_shape			456	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
+types/definition	enum case	scpp\compiler\encoding_shape::unsigned_integer	both	463	scpp\compiler\encoding_shape			457	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
 types/definition	field	scpp\compiler\collection_specializations::$collections	both	87	array		array<string,type_definition>	87	hash<type_definition,string>		type resolved independently	verified	hash<type_definition,string>	type resolved independently
-types/definition	field	scpp\compiler\hash_key_specializations::$hashes	both	105	?\WeakMap		\WeakMap<type_definition,array<string,\WeakReference<type_definition>>>|null	102	?\WeakMap			needs a decision		Review type difference, external contract or unavailable preparation evidence
+types/definition	field	scpp\compiler\hash_key_specializations::$hashes	both	112	?\WeakMap		\WeakMap<type_definition,array<string,\WeakReference<type_definition>>>|null	108	?\WeakMap			needs a decision		Review type difference, external contract or unavailable preparation evidence
 types/definition	field	scpp\compiler\initialization_transport::$element	both	9	string			9	string		prepared	verified	string	prepared
 types/definition	field	scpp\compiler\initialization_transport::$factory	both	11	string			11	string		prepared	verified	string	prepared
 types/definition	field	scpp\compiler\initialization_transport::$inline_entries	both	12	int		uint32	12	uint32		prepared	verified	uint32	prepared
 types/definition	field	scpp\compiler\initialization_transport::$input	both	10	string			10	string		prepared	verified	string	prepared
-types/definition	field	scpp\compiler\type_definition::$name	both	628	string			611	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_append_value($receiver)	both	198	string			188	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_append_value($value)	both	198	string			188	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_insert_entry($key)	both	200	string			191	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_insert_entry($receiver)	both	200	string			191	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_insert_entry($value)	both	200	string			191	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\appendable_collection_type::lower_cpp_append_value($receiver)	both	482	string			477	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\appendable_collection_type::lower_cpp_append_value($value)	both	482	string			477	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_index($index)	both	526	string			521	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_index($key)	both	526	ast_expression			521	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_index($receiver)	both	526	string			521	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_mutation_read($index)	both	528	string			524	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_mutation_read($key)	both	528	ast_expression			524	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_mutation_read($receiver)	both	528	string			524	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\coalescing_index_read_type::lower_cpp_coalescing_lookup($index)	both	341	string			337	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\coalescing_index_read_type::lower_cpp_coalescing_lookup($key)	both	341	ast_expression			337	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\coalescing_index_read_type::lower_cpp_coalescing_lookup($receiver)	both	341	string			337	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\collection_entry_source::lower_cpp_entry_cursor($receiver)	both	153	string			143	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_key($key)	both	538	string			534	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_key($syntax)	both	538	ast_expression			534	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_replace($index)	both	541	string			538	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_replace($key)	both	541	ast_expression			538	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_replace($receiver)	both	541	string			538	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_replace($value)	both	541	string			538	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_stable_write($key)	both	564	string			553	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_stable_write($receiver)	both	564	string			553	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_stable_write($value)	both	564	string			553	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($adapters)	both	548	?Cpp_Adapters			546	?Cpp_Adapters		type resolved independently	verified	?Cpp_Adapters	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($key)	both	547	string			545	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($receiver)	both	547	string			545	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($rhs_steps)	both	548	?string			546	?string		type resolved independently	verified	?string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($value)	both	547	string			545	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($write)	both	547	ast_index_assignment			545	ast_index_assignment		type resolved independently	verified	ast_index_assignment	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_write($key)	both	539	string			535	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_write($receiver)	both	539	string			535	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_write($value)	both	539	string			535	string		type resolved independently	verified	string	type resolved independently
+types/definition	field	scpp\compiler\type_definition::$name	both	635	string			617	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_append_value($receiver)	both	205	string			194	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_append_value($value)	both	205	string			194	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_insert_entry($key)	both	207	string			197	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_insert_entry($receiver)	both	207	string			197	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\append_entry_insert::lower_cpp_insert_entry($value)	both	207	string			197	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\appendable_collection_type::lower_cpp_append_value($receiver)	both	489	string			483	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\appendable_collection_type::lower_cpp_append_value($value)	both	489	string			483	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_index($index)	both	533	string			527	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_index($key)	both	533	ast_expression			527	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_index($receiver)	both	533	string			527	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_mutation_read($index)	both	535	string			530	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_mutation_read($key)	both	535	ast_expression			530	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+types/definition	parameter	scpp\compiler\checked_indexed_mutation::lower_cpp_mutation_read($receiver)	both	535	string			530	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\coalescing_index_read_type::lower_cpp_coalescing_lookup($index)	both	348	string			343	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\coalescing_index_read_type::lower_cpp_coalescing_lookup($key)	both	348	ast_expression			343	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\coalescing_index_read_type::lower_cpp_coalescing_lookup($receiver)	both	348	string			343	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\collection_entry_source::lower_cpp_entry_cursor($receiver)	both	160	string			149	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_key($key)	both	545	string			540	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_key($syntax)	both	545	ast_expression			540	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_replace($index)	both	548	string			544	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_replace($key)	both	548	ast_expression			544	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_replace($receiver)	both	548	string			544	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_replace($value)	both	548	string			544	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_stable_write($key)	both	571	string			559	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_stable_write($receiver)	both	571	string			559	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_stable_write($value)	both	571	string			559	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($adapters)	both	555	?Cpp_Adapters			552	?Cpp_Adapters		type resolved independently	verified	?Cpp_Adapters	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($key)	both	554	string			551	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($receiver)	both	554	string			551	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($rhs_steps)	both	555	?string			552	?string		type resolved independently	verified	?string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($value)	both	554	string			551	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_store($write)	both	554	ast_index_assignment			551	ast_index_assignment		type resolved independently	verified	ast_index_assignment	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_write($key)	both	546	string			541	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_write($receiver)	both	546	string			541	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\collection_keyed_store::lower_cpp_write($value)	both	546	string			541	string		type resolved independently	verified	string	type resolved independently
 types/definition	parameter	scpp\compiler\collection_specializations::collection_type($family)	both	90	string			91	string		type resolved independently	verified	string	type resolved independently
 types/definition	parameter	scpp\compiler\collection_specializations::collection_type($key)	both	90	?type_definition			91	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/definition	parameter	scpp\compiler\collection_value_source::lower_cpp_value_cursor($receiver)	both	135	string			125	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\collection_specializations::optional_owner_collection($element)	both	101	type_definition			97	type_definition		type resolved independently	verified	type_definition	type resolved independently
+types/definition	parameter	scpp\compiler\collection_value_source::lower_cpp_value_cursor($receiver)	both	142	string			131	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\concrete_value_storage::concrete_storage_support($requirement)	both	76	string			76	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_entry_presence($key)	both	520	string			515	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_entry_presence($receiver)	both	520	string			515	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_key($key)	both	518	string			513	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_key($syntax)	both	518	ast_expression			513	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_write($key)	both	519	string			514	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_write($receiver)	both	519	string			514	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_write($value)	both	519	string			514	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\constant_dispatch::enum_case_name($label)	both	610	ast_expression			595	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\constant_dispatch::integer_label($label)	both	600	ast_expression			589	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\constant_dispatch::static_binding($label)	both	593	ast_expression			582	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\constant_dispatch::string_label_bytes($label)	both	616	ast_expression			601	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\counted_collection_type::cardinality_result($operation)	both	304	collection_cardinality			299	collection_cardinality		prepared	verified	collection_cardinality	prepared
-types/definition	parameter	scpp\compiler\counted_collection_type::lower_cpp_cardinality($operation)	both	305	collection_cardinality			300	collection_cardinality		prepared	verified	collection_cardinality	prepared
-types/definition	parameter	scpp\compiler\counted_collection_type::lower_cpp_cardinality($receiver)	both	305	string			300	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_entry_presence($key)	both	527	string			521	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_entry_presence($receiver)	both	527	string			521	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_key($key)	both	525	string			519	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_key($syntax)	both	525	ast_expression			519	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_write($key)	both	526	string			520	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_write($receiver)	both	526	string			520	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\conditional_index_store_type::lower_cpp_write($value)	both	526	string			520	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\constant_dispatch::enum_case_name($label)	both	617	ast_expression			601	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\constant_dispatch::integer_label($label)	both	607	ast_expression			595	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\constant_dispatch::static_binding($label)	both	600	ast_expression			588	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\constant_dispatch::string_label_bytes($label)	both	623	ast_expression			607	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\counted_collection_type::cardinality_result($operation)	both	311	collection_cardinality			305	collection_cardinality		prepared	verified	collection_cardinality	prepared
+types/definition	parameter	scpp\compiler\counted_collection_type::lower_cpp_cardinality($operation)	both	312	collection_cardinality			306	collection_cardinality		prepared	verified	collection_cardinality	prepared
+types/definition	parameter	scpp\compiler\counted_collection_type::lower_cpp_cardinality($receiver)	both	312	string			306	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\destination_append_type::destination_append_definition($values)	both	65	array		array<string,string>	64	vector<string>		prepared	needs a decision		Check conflicting container contracts against producers before changing storage
-types/definition	parameter	scpp\compiler\entry_result_builder::lower_cpp_insert_entry($key)	both	192	string			182	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\entry_result_builder::lower_cpp_insert_entry($receiver)	both	192	string			182	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\entry_result_builder::lower_cpp_insert_entry($value)	both	192	string			182	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\hash_key_specializations::keyed_collection_type($family)	both	113	string			112	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\hash_key_specializations::keyed_collection_type($value)	both	113	type_definition			112	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/definition	parameter	scpp\compiler\index_read_type::lower_cpp_index($index)	both	382	string			378	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\index_read_type::lower_cpp_index($key)	both	382	ast_expression			378	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\index_read_type::lower_cpp_index($receiver)	both	382	string			378	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\index_read_type::prepare_index($value)	both	381	ast_index_expression			377	ast_index_expression		prepared	verified	ast_index_expression	prepared
-types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($adapters)	both	492	?Cpp_Adapters			487	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
-types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($key)	both	491	string			486	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($receiver)	both	491	string			486	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($rhs_steps)	both	492	?string			487	?string		prepared	verified	?string	prepared
-types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($value)	both	491	string			486	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($write)	both	491	ast_index_assignment			486	ast_index_assignment		prepared	verified	ast_index_assignment	prepared
-types/definition	parameter	scpp\compiler\index_write_type::prepare_key($key)	both	488	ast_expression			483	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\indexed_entry_read::prepare_index($value)	both	396	ast_index_expression			393	ast_index_expression		type resolved independently	verified	ast_index_expression	type resolved independently
-types/definition	parameter	scpp\compiler\indexed_entry_read::prepare_key($key)	both	393	ast_expression			389	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_mutation_read($index)	both	503	string			498	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_mutation_read($key)	both	503	ast_expression			498	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_mutation_read($receiver)	both	503	string			498	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_replace($index)	both	504	string			499	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_replace($key)	both	504	ast_expression			499	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_replace($receiver)	both	504	string			499	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_replace($value)	both	504	string			499	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\indexed_presence_type::lower_cpp_key($key)	both	320	string			315	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\indexed_presence_type::lower_cpp_key($syntax)	both	320	ast_expression			315	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\indexed_presence_type::require_entry_probe($collections)	both	322	Cpp_Concrete_Collections			318	Cpp_Concrete_Collections		prepared	verified	Cpp_Concrete_Collections	prepared
-types/definition	parameter	scpp\compiler\indexed_presence_type::require_entry_probe($headers)	both	322	array	&	array<string,bool>	318	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+types/definition	parameter	scpp\compiler\entry_result_builder::lower_cpp_insert_entry($key)	both	199	string			188	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\entry_result_builder::lower_cpp_insert_entry($receiver)	both	199	string			188	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\entry_result_builder::lower_cpp_insert_entry($value)	both	199	string			188	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\hash_key_specializations::keyed_collection_type($family)	both	120	string			118	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\hash_key_specializations::keyed_collection_type($value)	both	120	type_definition			118	type_definition		type resolved independently	verified	type_definition	type resolved independently
+types/definition	parameter	scpp\compiler\index_read_type::lower_cpp_index($index)	both	389	string			384	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\index_read_type::lower_cpp_index($key)	both	389	ast_expression			384	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\index_read_type::lower_cpp_index($receiver)	both	389	string			384	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\index_read_type::prepare_index($value)	both	388	ast_index_expression			383	ast_index_expression		prepared	verified	ast_index_expression	prepared
+types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($adapters)	both	499	?Cpp_Adapters			493	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
+types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($key)	both	498	string			492	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($receiver)	both	498	string			492	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($rhs_steps)	both	499	?string			493	?string		prepared	verified	?string	prepared
+types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($value)	both	498	string			492	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\index_write_type::lower_cpp_store($write)	both	498	ast_index_assignment			492	ast_index_assignment		prepared	verified	ast_index_assignment	prepared
+types/definition	parameter	scpp\compiler\index_write_type::prepare_key($key)	both	495	ast_expression			489	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\indexed_entry_read::prepare_index($value)	both	403	ast_index_expression			399	ast_index_expression		type resolved independently	verified	ast_index_expression	type resolved independently
+types/definition	parameter	scpp\compiler\indexed_entry_read::prepare_key($key)	both	400	ast_expression			395	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_mutation_read($index)	both	510	string			504	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_mutation_read($key)	both	510	ast_expression			504	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_mutation_read($receiver)	both	510	string			504	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_replace($index)	both	511	string			505	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_replace($key)	both	511	ast_expression			505	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_replace($receiver)	both	511	string			505	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\indexed_mutation_type::lower_cpp_replace($value)	both	511	string			505	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\indexed_presence_type::lower_cpp_key($key)	both	327	string			321	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\indexed_presence_type::lower_cpp_key($syntax)	both	327	ast_expression			321	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\indexed_presence_type::require_entry_probe($collections)	both	329	Cpp_Concrete_Collections			324	Cpp_Concrete_Collections		prepared	verified	Cpp_Concrete_Collections	prepared
+types/definition	parameter	scpp\compiler\indexed_presence_type::require_entry_probe($headers)	both	329	array	&	array<string,bool>	324	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 types/definition	parameter	scpp\compiler\initialization_transport::__construct($element)	both	14	string			15	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\initialization_transport::__construct($factory)	both	14	string			15	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\initialization_transport::__construct($inline_entries)	both	14	int		uint32	15	uint32		prepared	verified	uint32	prepared
 types/definition	parameter	scpp\compiler\initialization_transport::__construct($input)	both	14	string			15	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_initialize($prefix)	both	269	string			264	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_initialize($receiver)	both	269	string			264	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_next($key)	both	273	?string			268	?string		prepared	verified	?string	prepared
-types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_next($prefix)	both	273	string			268	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_next($receiver)	both	273	string			268	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_next($value)	both	273	string			268	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_storage($keyed)	both	268	bool			263	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_current_value($position)	both	291	string			286	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_current_value($receiver)	both	291	string			286	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_next_key($output)	both	290	string			285	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_next_key($prefix)	both	290	string			285	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_next_key($receiver)	both	290	string			285	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\keyed_entry_insert::lower_cpp_insert_entry($key)	both	209	string			201	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\keyed_entry_insert::lower_cpp_insert_entry($receiver)	both	209	string			201	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\keyed_entry_insert::lower_cpp_insert_entry($value)	both	209	string			201	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_initialize($prefix)	both	276	string			270	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_initialize($receiver)	both	276	string			270	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_next($key)	both	280	?string			274	?string		prepared	verified	?string	prepared
+types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_next($prefix)	both	280	string			274	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_next($receiver)	both	280	string			274	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_next($value)	both	280	string			274	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\iterable_type::lower_cpp_iteration_storage($keyed)	both	275	bool			269	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_current_value($position)	both	298	string			292	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_current_value($receiver)	both	298	string			292	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_next_key($output)	both	297	string			291	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_next_key($prefix)	both	297	string			291	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\key_iterable_type::lower_cpp_iteration_next_key($receiver)	both	297	string			291	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\keyed_entry_insert::lower_cpp_insert_entry($key)	both	216	string			207	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\keyed_entry_insert::lower_cpp_insert_entry($receiver)	both	216	string			207	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\keyed_entry_insert::lower_cpp_insert_entry($value)	both	216	string			207	string		type resolved independently	verified	string	type resolved independently
 types/definition	parameter	scpp\compiler\keyed_initializer_type::lower_cpp_key($key)	both	44	string			42	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\keyed_initializer_type::lower_cpp_key($syntax)	both	44	ast_expression			42	ast_expression		prepared	verified	ast_expression	prepared
 types/definition	parameter	scpp\compiler\keyed_initializer_type::prepare_key($key)	both	43	ast_expression			41	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\map_source::mapped_result_type($element)	both	165	type_definition			155	type_definition		prepared	verified	type_definition	prepared
-types/definition	parameter	scpp\compiler\membership_type::lower_cpp_membership($headers)	both	313	array	&	array<string,bool>	308	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-types/definition	parameter	scpp\compiler\membership_type::lower_cpp_membership($key)	both	313	string			308	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\membership_type::lower_cpp_membership($needle)	both	313	ast_expression			308	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\membership_type::lower_cpp_membership($receiver)	both	313	string			308	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\membership_type::prepare_membership($site)	both	311	ast_binary_expression			306	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
-types/definition	parameter	scpp\compiler\native_sequence_type::lower_cpp_append_value($receiver)	both	469	string			464	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\native_sequence_type::lower_cpp_append_value($value)	both	469	string			464	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\native_sequence_type::lower_cpp_element_read($index)	both	468	string			463	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\native_sequence_type::lower_cpp_element_read($receiver)	both	468	string			463	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_key($key)	both	510	string			505	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_key($syntax)	both	510	ast_expression			505	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_slot($key)	both	511	string			506	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_slot($receiver)	both	511	string			506	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_write($key)	both	512	string			507	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_write($receiver)	both	512	string			507	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_write($value)	both	512	string			507	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_key($key)	both	574	string			563	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_key($syntax)	both	574	ast_expression			563	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($adapters)	both	577	?Cpp_Adapters			567	?Cpp_Adapters		type resolved independently	verified	?Cpp_Adapters	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($key)	both	577	string			567	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($receiver)	both	577	string			567	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($rhs_steps)	both	577	?string			567	?string		type resolved independently	verified	?string	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($value)	both	577	string			567	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($write)	both	577	ast_index_assignment			567	ast_index_assignment		type resolved independently	verified	ast_index_assignment	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_write($key)	both	575	string			564	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_write($receiver)	both	575	string			564	string		type resolved independently	verified	string	type resolved independently
-types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_write($value)	both	575	string			564	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\map_source::mapped_result_type($element)	both	172	type_definition			161	type_definition		prepared	verified	type_definition	prepared
+types/definition	parameter	scpp\compiler\membership_type::lower_cpp_membership($headers)	both	320	array	&	array<string,bool>	314	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+types/definition	parameter	scpp\compiler\membership_type::lower_cpp_membership($key)	both	320	string			314	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\membership_type::lower_cpp_membership($needle)	both	320	ast_expression			314	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\membership_type::lower_cpp_membership($receiver)	both	320	string			314	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\membership_type::prepare_membership($site)	both	318	ast_binary_expression			312	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
+types/definition	parameter	scpp\compiler\native_sequence_type::lower_cpp_append_value($receiver)	both	476	string			470	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\native_sequence_type::lower_cpp_append_value($value)	both	476	string			470	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\native_sequence_type::lower_cpp_element_read($index)	both	475	string			469	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\native_sequence_type::lower_cpp_element_read($receiver)	both	475	string			469	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_key($key)	both	517	string			511	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_key($syntax)	both	517	ast_expression			511	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_slot($key)	both	518	string			512	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_slot($receiver)	both	518	string			512	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_write($key)	both	519	string			513	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_write($receiver)	both	519	string			513	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\nested_index_storage_type::lower_cpp_write($value)	both	519	string			513	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_key($key)	both	581	string			569	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_key($syntax)	both	581	ast_expression			569	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($adapters)	both	584	?Cpp_Adapters			573	?Cpp_Adapters		type resolved independently	verified	?Cpp_Adapters	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($key)	both	584	string			573	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($receiver)	both	584	string			573	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($rhs_steps)	both	584	?string			573	?string		type resolved independently	verified	?string	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($value)	both	584	string			573	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_store($write)	both	584	ast_index_assignment			573	ast_index_assignment		type resolved independently	verified	ast_index_assignment	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_write($key)	both	582	string			570	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_write($receiver)	both	582	string			570	string		type resolved independently	verified	string	type resolved independently
+types/definition	parameter	scpp\compiler\ordered_keyed_store::lower_cpp_write($value)	both	582	string			570	string		type resolved independently	verified	string	type resolved independently
 types/definition	parameter	scpp\compiler\presence_test_type::lower_cpp_presence($value)	both	31	string			29	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\runtime_field_type::runtime_field($name)	both	369	string			365	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\runtime_kind_type::lower_cpp_kind_test($kind)	both	146	value_kind			136	value_kind		prepared	verified	value_kind	prepared
-types/definition	parameter	scpp\compiler\runtime_kind_type::lower_cpp_kind_test($operand)	both	146	string			136	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\scoped_byte_read_type::is_byte_length($function)	both	431	runtime_function			426	runtime_function		prepared	verified	runtime_function	prepared
-types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_empty_local($name)	both	443	string			438	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($adapters)	both	447	?Cpp_Adapters			442	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
-types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($conversion)	both	447	int		uint16	442	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($element)	both	447	ast_expression			442	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($receiver)	both	447	string			442	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($value)	both	447	string			442	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::__construct($name)	both	631	string			615	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::accepts_name($name)	both	813	string			825	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::binary_headers($operator)	both	903	binary_operator			913	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::binary_result($operator)	both	841	binary_operator			851	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::binary_result($right)	both	841	type_definition			851	type_definition		prepared	verified	type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::binary_syntax_allowed($operator)	both	835	binary_operator			844	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::binary_syntax_allowed($site)	both	835	ast_node			844	ast_node		prepared	verified	ast_node	prepared
-types/definition	parameter	scpp\compiler\type_definition::checked_integer_operand($parameter)	both	1255	string			1144	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::checked_integer_operand($syntax)	both	1255	?ast_expression			1144	?ast_expression		prepared	verified	?ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::checked_integer_operand($value)	both	1255	string			1144	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::collection_type($family)	both	720	string			716	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::collection_type($key)	both	720	?type_definition			716	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::concrete_storage_support($requirement)	both	708	string			702	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::conversion_headers($conversion)	both	1177	int		uint16	1088	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\type_definition::convert_constant($conversion)	mirror only					1072	int		prepared	verified		Mirror-only site; prepared
-types/definition	parameter	scpp\compiler\type_definition::convert_constant($value)	mirror only					1072	constant_fact		prepared	verified		Mirror-only site; prepared
-types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($conversion)	both	1206	int		uint16	1108	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($source)	both	1206	ast_expression			1108	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_binary_reorderable($operator)	both	933	binary_operator			948	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_binary_reorderable($same_spelling)	both	933	bool			948	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_compound_operator($operator)	both	862	binary_operator			871	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_conversion_adapter($conversion)	both	1099	int		uint16	1058	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_conversion_adapter($source)	both	1099	?type_definition			1058	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_direct_binary($expr)	both	945	ast_binary_expression			962	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_direct_binary($operands_safe)	both	945	bool			962	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_direct_binary($same_spelling)	both	945	bool			962	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_exact_binary_result($operator)	both	897	binary_operator			906	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_unary_reorderable($operator)	both	962	unary_operator			981	unary_operator		prepared	verified	unary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_value_helper($operator)	both	939	binary_operator			955	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::evaluate_constant($conversion)	both	1165	int		uint16	1080	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\type_definition::evaluate_constant($source)	both	1165	ast_expression			1080	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::independent_local_call($local)	both	1234	ast_expression			1138	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::independent_local_call($operand)	both	1234	ast_expression			1138	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::keyed_collection_type($family)	both	702	string			695	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::keyed_collection_type($value)	both	702	type_definition			695	type_definition		prepared	verified	type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($left)	both	867	string			877	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($operator)	both	867	binary_operator			877	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($right)	both	867	string			877	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($right_type)	both	867	type_definition			877	type_definition		prepared	verified	type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($typed_initializer)	both	867	bool			877	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_condition($negated)	both	973	bool			993	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_condition($value)	both	973	string			993	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($adapters)	both	1105	?Cpp_Adapters			1065	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($conversion)	both	1105	int		uint16	1065	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($source_type)	both	1105	?type_definition			1065	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($syntax)	both	1105	?ast_expression			1065	?ast_expression		prepared	verified	?ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($value)	both	1105	string			1065	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($adapters)	both	1093	?Cpp_Adapters			1051	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($conversion)	both	1093	int		uint16	1051	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($operand)	both	1093	string			1051	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($syntax)	both	1093	ast_expression			1051	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_hash_key($key)	both	692	string			683	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_key_equal($left)	both	697	string			689	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_key_equal($right)	both	697	string			689	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_literal($syntax)	both	999	ast_expression			1023	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_output($operand)	both	808	?string			819	?string		prepared	verified	?string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_output($value)	both	808	ast_expression			819	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_unary($operand)	both	956	string			974	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_unary($operator)	both	956	unary_operator			974	unary_operator		prepared	verified	unary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_update($operator)	both	990	update_operator			1013	update_operator		prepared	verified	update_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_update($postfix)	both	990	bool			1013	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_update($target)	both	990	string			1013	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_null_presence_comparison($expr)	both	886	ast_binary_expression			899	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_null_presence_comparison($null_value)	both	886	string			899	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_null_presence_comparison($presence)	both	886	string			899	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($bare_comparison)	both	880	bool			892	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($expr)	both	879	ast_binary_expression			891	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($left)	both	879	string			891	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($right)	both	879	string			891	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($typed_initializer)	both	879	bool			891	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_prepared_compound($left)	both	873	string			884	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_prepared_compound($right)	both	873	string			884	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_prepared_compound($site)	both	873	ast_assignment_statement			884	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($conversion)	both	1199	int		uint16	1101	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($source_type)	both	1199	?type_definition			1101	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($syntax)	both	1199	?ast_expression			1101	?ast_expression		prepared	verified	?ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($value)	both	1199	string			1101	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::matches($other)	both	650	type_definition			637	type_definition		prepared	verified	type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::native_string_formatter($fallback)	both	732	bool			730	bool		prepared	verified	bool	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_binary($value)	both	825	ast_binary_expression			838	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_compound($right)	both	847	type_definition			858	type_definition		prepared	verified	type_definition	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_compound($value)	both	847	ast_assignment_statement			858	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_condition($value)	both	968	ast_expression			988	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_conversion($context)	both	1027	conversion_context			1044	conversion_context		prepared	verified	conversion_context	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_conversion($value)	both	1027	ast_expression			1044	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_declaration_conversion($context)	both	1016	conversion_context			1037	conversion_context		prepared	verified	conversion_context	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_declaration_conversion($value)	both	1016	ast_expression			1037	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_literal($syntax)	both	819	ast_expression			832	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_local_initializer($context)	both	1005	conversion_context			1030	conversion_context		prepared	verified	conversion_context	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_local_initializer($value)	both	1005	ast_expression			1030	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_scalar_conversion($context)	both	1189	conversion_context			1095	conversion_context		prepared	verified	conversion_context	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_scalar_conversion($value)	both	1189	ast_expression			1095	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::prepare_unary($value)	both	951	ast_unary_expression			969	ast_unary_expression		prepared	verified	ast_unary_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::runtime_method($name)	both	726	string			723	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::scalar_conversion_headers($conversion)	both	1219	int		uint16	1123	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\type_definition::stable_cpp_operand($operand)	both	1226	ast_expression			1131	ast_expression		prepared	verified	ast_expression	prepared
-types/definition	parameter	scpp\compiler\type_definition::supports_compound($operator)	both	856	binary_operator			864	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::supports_output($flavor)	both	796	flavor			805	flavor		prepared	verified	flavor	prepared
-types/definition	parameter	scpp\compiler\type_definition::supports_update($operator)	both	985	update_operator			1007	update_operator		prepared	verified	update_operator	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_read($loop_start)	both	282	int			277	int		prepared	verified	int	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_read($receiver)	both	282	string			277	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_reference($loop_start)	both	284	int			279	int		prepared	verified	int	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_reference($receiver)	both	284	string			279	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_replace($loop_start)	both	283	int			278	int		prepared	verified	int	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_replace($receiver)	both	283	string			278	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_replace($value)	both	283	string			278	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_open($lines)	both	280	array	&	list<string>	275	vector<string>	&	prepared	verified	vector<string>	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_open($loop_start)	both	280	int			275	int		prepared	verified	int	prepared
-types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_open($receiver)	both	280	string			275	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\append_entry_insert::lower_cpp_append_value	both	198	string			188	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\append_entry_insert::lower_cpp_insert_entry	both	200	string			191	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\appendable_collection_type::lower_cpp_append_value	both	482	string			477	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\appendable_collection_type::write_type	both	481	type_definition			476	type_definition		prepared	verified	type_definition	prepared
+types/definition	parameter	scpp\compiler\runtime_field_type::runtime_field($name)	both	376	string			371	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\runtime_kind_type::lower_cpp_kind_test($kind)	both	153	value_kind			142	value_kind		prepared	verified	value_kind	prepared
+types/definition	parameter	scpp\compiler\runtime_kind_type::lower_cpp_kind_test($operand)	both	153	string			142	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\scoped_byte_read_type::is_byte_length($function)	both	438	runtime_function			432	runtime_function		prepared	verified	runtime_function	prepared
+types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_empty_local($name)	both	450	string			444	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($adapters)	both	454	?Cpp_Adapters			448	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
+types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($conversion)	both	454	int		uint16	448	uint16		prepared	verified	uint16	prepared
+types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($element)	both	454	ast_expression			448	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($receiver)	both	454	string			448	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($value)	both	454	string			448	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::__construct($name)	both	638	string			621	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::accepts_name($name)	both	820	string			831	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::binary_headers($operator)	both	910	binary_operator			919	binary_operator		prepared	verified	binary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::binary_result($operator)	both	848	binary_operator			857	binary_operator		prepared	verified	binary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::binary_result($right)	both	848	type_definition			857	type_definition		prepared	verified	type_definition	prepared
+types/definition	parameter	scpp\compiler\type_definition::binary_syntax_allowed($operator)	both	842	binary_operator			850	binary_operator		prepared	verified	binary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::binary_syntax_allowed($site)	both	842	ast_node			850	ast_node		prepared	verified	ast_node	prepared
+types/definition	parameter	scpp\compiler\type_definition::checked_integer_operand($parameter)	both	1262	string			1150	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::checked_integer_operand($syntax)	both	1262	?ast_expression			1150	?ast_expression		prepared	verified	?ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::checked_integer_operand($value)	both	1262	string			1150	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::collection_type($family)	both	727	string			722	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::collection_type($key)	both	727	?type_definition			722	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	parameter	scpp\compiler\type_definition::concrete_storage_support($requirement)	both	715	string			708	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::conversion_headers($conversion)	both	1184	int		uint16	1094	uint16		prepared	verified	uint16	prepared
+types/definition	parameter	scpp\compiler\type_definition::convert_constant($conversion)	mirror only					1078	int		prepared	verified		Mirror-only site; prepared
+types/definition	parameter	scpp\compiler\type_definition::convert_constant($value)	mirror only					1078	constant_fact		prepared	verified		Mirror-only site; prepared
+types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($conversion)	both	1213	int		uint16	1114	uint16		prepared	verified	uint16	prepared
+types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($source)	both	1213	ast_expression			1114	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_binary_reorderable($operator)	both	940	binary_operator			954	binary_operator		prepared	verified	binary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_binary_reorderable($same_spelling)	both	940	bool			954	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_compound_operator($operator)	both	869	binary_operator			877	binary_operator		prepared	verified	binary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_conversion_adapter($conversion)	both	1106	int		uint16	1064	uint16		prepared	verified	uint16	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_conversion_adapter($source)	both	1106	?type_definition			1064	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_direct_binary($expr)	both	952	ast_binary_expression			968	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_direct_binary($operands_safe)	both	952	bool			968	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_direct_binary($same_spelling)	both	952	bool			968	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_exact_binary_result($operator)	both	904	binary_operator			912	binary_operator		prepared	verified	binary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_unary_reorderable($operator)	both	969	unary_operator			987	unary_operator		prepared	verified	unary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::cpp_value_helper($operator)	both	946	binary_operator			961	binary_operator		prepared	verified	binary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::evaluate_constant($conversion)	both	1172	int		uint16	1086	uint16		prepared	verified	uint16	prepared
+types/definition	parameter	scpp\compiler\type_definition::evaluate_constant($source)	both	1172	ast_expression			1086	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::independent_local_call($local)	both	1241	ast_expression			1144	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::independent_local_call($operand)	both	1241	ast_expression			1144	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::keyed_collection_type($family)	both	709	string			701	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::keyed_collection_type($value)	both	709	type_definition			701	type_definition		prepared	verified	type_definition	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($left)	both	874	string			883	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($operator)	both	874	binary_operator			883	binary_operator		prepared	verified	binary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($right)	both	874	string			883	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($right_type)	both	874	type_definition			883	type_definition		prepared	verified	type_definition	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($typed_initializer)	both	874	bool			883	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_condition($negated)	both	980	bool			999	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_condition($value)	both	980	string			999	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($adapters)	both	1112	?Cpp_Adapters			1071	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($conversion)	both	1112	int		uint16	1071	uint16		prepared	verified	uint16	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($source_type)	both	1112	?type_definition			1071	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($syntax)	both	1112	?ast_expression			1071	?ast_expression		prepared	verified	?ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($value)	both	1112	string			1071	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($adapters)	both	1100	?Cpp_Adapters			1057	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($conversion)	both	1100	int		uint16	1057	uint16		prepared	verified	uint16	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($operand)	both	1100	string			1057	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($syntax)	both	1100	ast_expression			1057	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_hash_key($key)	both	699	string			689	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_key_equal($left)	both	704	string			695	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_key_equal($right)	both	704	string			695	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_literal($syntax)	both	1006	ast_expression			1029	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_output($operand)	both	815	?string			825	?string		prepared	verified	?string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_output($value)	both	815	ast_expression			825	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_unary($operand)	both	963	string			980	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_unary($operator)	both	963	unary_operator			980	unary_operator		prepared	verified	unary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_update($operator)	both	997	update_operator			1019	update_operator		prepared	verified	update_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_update($postfix)	both	997	bool			1019	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_update($target)	both	997	string			1019	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_null_presence_comparison($expr)	both	893	ast_binary_expression			905	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_null_presence_comparison($null_value)	both	893	string			905	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_null_presence_comparison($presence)	both	893	string			905	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($bare_comparison)	both	887	bool			898	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($expr)	both	886	ast_binary_expression			897	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($left)	both	886	string			897	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($right)	both	886	string			897	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary($typed_initializer)	both	886	bool			897	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_prepared_compound($left)	both	880	string			890	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_prepared_compound($right)	both	880	string			890	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_prepared_compound($site)	both	880	ast_assignment_statement			890	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($conversion)	both	1206	int		uint16	1107	uint16		prepared	verified	uint16	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($source_type)	both	1206	?type_definition			1107	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($syntax)	both	1206	?ast_expression			1107	?ast_expression		prepared	verified	?ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($value)	both	1206	string			1107	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::matches($other)	both	657	type_definition			643	type_definition		prepared	verified	type_definition	prepared
+types/definition	parameter	scpp\compiler\type_definition::native_string_formatter($fallback)	both	739	bool			736	bool		prepared	verified	bool	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_binary($value)	both	832	ast_binary_expression			844	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_compound($right)	both	854	type_definition			864	type_definition		prepared	verified	type_definition	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_compound($value)	both	854	ast_assignment_statement			864	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_condition($value)	both	975	ast_expression			994	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_conversion($context)	both	1034	conversion_context			1050	conversion_context		prepared	verified	conversion_context	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_conversion($value)	both	1034	ast_expression			1050	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_declaration_conversion($context)	both	1023	conversion_context			1043	conversion_context		prepared	verified	conversion_context	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_declaration_conversion($value)	both	1023	ast_expression			1043	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_literal($syntax)	both	826	ast_expression			838	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_local_initializer($context)	both	1012	conversion_context			1036	conversion_context		prepared	verified	conversion_context	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_local_initializer($value)	both	1012	ast_expression			1036	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_scalar_conversion($context)	both	1196	conversion_context			1101	conversion_context		prepared	verified	conversion_context	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_scalar_conversion($value)	both	1196	ast_expression			1101	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::prepare_unary($value)	both	958	ast_unary_expression			975	ast_unary_expression		prepared	verified	ast_unary_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::runtime_method($name)	both	733	string			729	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\type_definition::scalar_conversion_headers($conversion)	both	1226	int		uint16	1129	uint16		prepared	verified	uint16	prepared
+types/definition	parameter	scpp\compiler\type_definition::stable_cpp_operand($operand)	both	1233	ast_expression			1137	ast_expression		prepared	verified	ast_expression	prepared
+types/definition	parameter	scpp\compiler\type_definition::supports_compound($operator)	both	863	binary_operator			870	binary_operator		prepared	verified	binary_operator	prepared
+types/definition	parameter	scpp\compiler\type_definition::supports_output($flavor)	both	803	flavor			811	flavor		prepared	verified	flavor	prepared
+types/definition	parameter	scpp\compiler\type_definition::supports_update($operator)	both	992	update_operator			1013	update_operator		prepared	verified	update_operator	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_read($loop_start)	both	289	int			283	int		prepared	verified	int	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_read($receiver)	both	289	string			283	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_reference($loop_start)	both	291	int			285	int		prepared	verified	int	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_reference($receiver)	both	291	string			285	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_replace($loop_start)	both	290	int			284	int		prepared	verified	int	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_replace($receiver)	both	290	string			284	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_iteration_replace($value)	both	290	string			284	string		prepared	verified	string	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_open($lines)	both	287	array	&	list<string>	281	vector<string>	&	prepared	verified	vector<string>	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_open($loop_start)	both	287	int			281	int		prepared	verified	int	prepared
+types/definition	parameter	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_open($receiver)	both	287	string			281	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\append_entry_insert::lower_cpp_append_value	both	205	string			194	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\append_entry_insert::lower_cpp_insert_entry	both	207	string			197	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\appendable_collection_type::lower_cpp_append_value	both	489	string			483	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\appendable_collection_type::write_type	both	488	type_definition			482	type_definition		prepared	verified	type_definition	prepared
 types/definition	return	scpp\compiler\application_collection_type::concrete_recipe	both	51	string			49	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\application_collection_type::concrete_types	both	53	array		array<string,type_definition>	52	hash<weak<type_definition>,string>		prepared	verified	hash<weak<type_definition>,string>	prepared; non-owning elements in typed inventory
 types/definition	return	scpp\compiler\application_collection_type::cpp_headers	both	58	array		list<string>	57	vector<string>		prepared	verified	vector<string>	prepared
 types/definition	return	scpp\compiler\application_collection_type::cpp_type	both	56	string			55	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\application_collection_type::recipe_arguments	both	55	array		array<string,string>	54	hash<string,string>		prepared	verified	hash<string,string>	prepared
-types/definition	return	scpp\compiler\application_indexed_presence_type::entry_presence_method	both	329	string			325	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\application_indexed_presence_type::entry_probe_key_type	both	328	type_definition			324	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\checked_indexed_mutation::lower_cpp_index	both	526	string			521	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\checked_indexed_mutation::lower_cpp_mutation_read	both	528	string			524	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\coalescing_index_read_type::lower_cpp_coalescing_lookup	both	341	string			337	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\collection_entry_source::cpp_entry_key_type	both	152	string			142	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\collection_entry_source::lower_cpp_entry_cursor	both	153	string			143	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_key	both	538	string			534	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_replace	both	541	string			538	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_stable_write	both	564	string			553	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_store	both	548	string			546	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_write	both	539	string			535	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\collection_keyed_store::write_type	both	537	type_definition			533	type_definition		type resolved independently	verified	type_definition	type resolved independently
+types/definition	return	scpp\compiler\application_indexed_presence_type::entry_presence_method	both	336	string			331	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\application_indexed_presence_type::entry_probe_key_type	both	335	type_definition			330	type_definition		prepared	verified	type_definition	prepared
+types/definition	return	scpp\compiler\checked_indexed_mutation::lower_cpp_index	both	533	string			527	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\checked_indexed_mutation::lower_cpp_mutation_read	both	535	string			530	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\coalescing_index_read_type::lower_cpp_coalescing_lookup	both	348	string			343	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\collection_entry_source::cpp_entry_key_type	both	159	string			148	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\collection_entry_source::lower_cpp_entry_cursor	both	160	string			149	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_key	both	545	string			540	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_replace	both	548	string			544	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_stable_write	both	571	string			559	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_store	both	555	string			552	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\collection_keyed_store::lower_cpp_write	both	546	string			541	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\collection_keyed_store::write_type	both	544	type_definition			539	type_definition		type resolved independently	verified	type_definition	type resolved independently
 types/definition	return	scpp\compiler\collection_specializations::collection_type	both	90	?type_definition			91	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/definition	return	scpp\compiler\collection_value_source::iteration_output_type	both	133	?string			123	?string		prepared	verified	?string	prepared
-types/definition	return	scpp\compiler\collection_value_source::iteration_value_type	both	131	type_definition			121	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\collection_value_source::lower_cpp_value_cursor	both	135	string			125	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\collection_specializations::optional_owner_collection	both	101	?type_definition			97	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
+types/definition	return	scpp\compiler\collection_value_source::iteration_output_type	both	140	?string			129	?string		prepared	verified	?string	prepared
+types/definition	return	scpp\compiler\collection_value_source::iteration_value_type	both	138	type_definition			127	type_definition		prepared	verified	type_definition	prepared
+types/definition	return	scpp\compiler\collection_value_source::lower_cpp_value_cursor	both	142	string			131	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\concrete_value_storage::concrete_storage_support	both	76	?bool			76	?bool		type resolved independently	verified	?bool	type resolved independently
-types/definition	return	scpp\compiler\conditional_index_store_type::lower_cpp_entry_presence	both	520	string			515	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\conditional_index_store_type::lower_cpp_key	both	518	string			513	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\conditional_index_store_type::lower_cpp_write	both	519	string			514	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\constant_dispatch::enum_case_name	both	610	?string			595	?string		prepared	verified	?string	prepared
-types/definition	return	scpp\compiler\constant_dispatch::integer_label	both	600	?int			589	?int		prepared	verified	?int	prepared
-types/definition	return	scpp\compiler\constant_dispatch::static_binding	both	593	?name_binding			582	?name_binding		prepared	verified	?name_binding	prepared
-types/definition	return	scpp\compiler\constant_dispatch::string_label_bytes	both	616	?string			601	?string		prepared	verified	?string	prepared
-types/definition	return	scpp\compiler\counted_collection_type::cardinality_result	both	304	?type_definition			299	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	return	scpp\compiler\counted_collection_type::lower_cpp_cardinality	both	305	string			300	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\conditional_index_store_type::lower_cpp_entry_presence	both	527	string			521	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\conditional_index_store_type::lower_cpp_key	both	525	string			519	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\conditional_index_store_type::lower_cpp_write	both	526	string			520	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\constant_dispatch::enum_case_name	both	617	?string			601	?string		prepared	verified	?string	prepared
+types/definition	return	scpp\compiler\constant_dispatch::integer_label	both	607	?int			595	?int		prepared	verified	?int	prepared
+types/definition	return	scpp\compiler\constant_dispatch::static_binding	both	600	?name_binding			588	?name_binding		prepared	verified	?name_binding	prepared
+types/definition	return	scpp\compiler\constant_dispatch::string_label_bytes	both	623	?string			607	?string		prepared	verified	?string	prepared
+types/definition	return	scpp\compiler\counted_collection_type::cardinality_result	both	311	?type_definition			305	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	return	scpp\compiler\counted_collection_type::lower_cpp_cardinality	both	312	string			306	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\destination_append_type::destination_append_definition	both	65	string			64	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\entry_result_builder::lower_cpp_empty	both	191	string			181	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\entry_result_builder::lower_cpp_insert_entry	both	192	string			182	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\filled_collection_type::filled_function	both	475	runtime_function			470	runtime_function		prepared	verified	runtime_function	prepared
-types/definition	return	scpp\compiler\hash_key_specializations::hash_key_supported	both	107	bool			105	bool		type resolved independently	verified	bool	type resolved independently
-types/definition	return	scpp\compiler\hash_key_specializations::keyed_collection_type	both	113	?type_definition			112	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/definition	return	scpp\compiler\index_read_type::lower_cpp_index	both	382	string			378	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\index_read_type::prepare_index	both	381	void			377	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\index_write_type::lower_cpp_store	both	492	string			487	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\index_write_type::prepare_key	both	488	void			483	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\index_write_type::write_type	both	489	type_definition			484	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\indexed_collection_type::lower_cpp_empty	both	437	string			432	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\indexed_entry_read::iteration_value_type	both	394	type_definition			390	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/definition	return	scpp\compiler\indexed_entry_read::prepare_index	both	396	void			393	void		type resolved independently	verified	void	type resolved independently
-types/definition	return	scpp\compiler\indexed_entry_read::prepare_key	both	393	void			389	void		type resolved independently	verified	void	type resolved independently
-types/definition	return	scpp\compiler\indexed_mutation_type::lower_cpp_mutation_read	both	503	string			498	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\indexed_mutation_type::lower_cpp_replace	both	504	string			499	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\indexed_presence_type::lower_cpp_key	both	320	string			315	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\indexed_presence_type::require_entry_probe	both	322	void			318	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\indexed_presence_type::supports_indexed_presence	both	319	bool			314	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\inheritable_type_definition::exception_descendant	both	1268	bool			1153	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\entry_result_builder::lower_cpp_empty	both	198	string			187	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\entry_result_builder::lower_cpp_insert_entry	both	199	string			188	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\filled_collection_type::filled_function	both	482	runtime_function			476	runtime_function		prepared	verified	runtime_function	prepared
+types/definition	return	scpp\compiler\hash_key_specializations::hash_key_supported	both	114	bool			111	bool		type resolved independently	verified	bool	type resolved independently
+types/definition	return	scpp\compiler\hash_key_specializations::keyed_collection_type	both	120	?type_definition			118	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
+types/definition	return	scpp\compiler\index_read_type::lower_cpp_index	both	389	string			384	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\index_read_type::prepare_index	both	388	void			383	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\index_write_type::lower_cpp_store	both	499	string			493	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\index_write_type::prepare_key	both	495	void			489	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\index_write_type::write_type	both	496	type_definition			490	type_definition		prepared	verified	type_definition	prepared
+types/definition	return	scpp\compiler\indexed_collection_type::lower_cpp_empty	both	444	string			438	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\indexed_entry_read::iteration_value_type	both	401	type_definition			396	type_definition		type resolved independently	verified	type_definition	type resolved independently
+types/definition	return	scpp\compiler\indexed_entry_read::prepare_index	both	403	void			399	void		type resolved independently	verified	void	type resolved independently
+types/definition	return	scpp\compiler\indexed_entry_read::prepare_key	both	400	void			395	void		type resolved independently	verified	void	type resolved independently
+types/definition	return	scpp\compiler\indexed_mutation_type::lower_cpp_mutation_read	both	510	string			504	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\indexed_mutation_type::lower_cpp_replace	both	511	string			505	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\indexed_presence_type::lower_cpp_key	both	327	string			321	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\indexed_presence_type::require_entry_probe	both	329	void			324	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\indexed_presence_type::supports_indexed_presence	both	326	bool			320	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\inheritable_type_definition::exception_descendant	both	1275	bool			1159	bool		prepared	verified	bool	prepared
 types/definition	return	scpp\compiler\initialization_transport::__construct	both	14				15			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-types/definition	return	scpp\compiler\iterable_type::iteration_key_type	both	271	?type_definition			266	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	return	scpp\compiler\iterable_type::iteration_method	both	267	?ast_function_declaration			262	?ast_function_declaration		prepared	verified	?ast_function_declaration	prepared
-types/definition	return	scpp\compiler\iterable_type::iteration_output_type	both	266	?string			261	?string		prepared	verified	?string	prepared
-types/definition	return	scpp\compiler\iterable_type::iteration_value_type	both	270	type_definition			265	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\iterable_type::lower_cpp_iteration_initialize	both	269	string			264	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\iterable_type::lower_cpp_iteration_next	both	273	string			268	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\iterable_type::lower_cpp_iteration_storage	both	268	string			263	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\key_iterable_type::lower_cpp_iteration_current_value	both	291	string			286	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\key_iterable_type::lower_cpp_iteration_next_key	both	290	string			285	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\key_lookup_type::lookup_function	both	347	runtime_function			343	runtime_function		prepared	verified	runtime_function	prepared
-types/definition	return	scpp\compiler\key_presence_type::presence_function	both	335	runtime_function			331	runtime_function		prepared	verified	runtime_function	prepared
-types/definition	return	scpp\compiler\keyed_entry_insert::lower_cpp_insert_entry	both	209	string			201	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\iterable_type::iteration_key_type	both	278	?type_definition			272	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	return	scpp\compiler\iterable_type::iteration_method	both	274	?ast_function_declaration			268	?ast_function_declaration		prepared	verified	?ast_function_declaration	prepared
+types/definition	return	scpp\compiler\iterable_type::iteration_output_type	both	273	?string			267	?string		prepared	verified	?string	prepared
+types/definition	return	scpp\compiler\iterable_type::iteration_value_type	both	277	type_definition			271	type_definition		prepared	verified	type_definition	prepared
+types/definition	return	scpp\compiler\iterable_type::lower_cpp_iteration_initialize	both	276	string			270	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\iterable_type::lower_cpp_iteration_next	both	280	string			274	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\iterable_type::lower_cpp_iteration_storage	both	275	string			269	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\key_iterable_type::lower_cpp_iteration_current_value	both	298	string			292	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\key_iterable_type::lower_cpp_iteration_next_key	both	297	string			291	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\key_lookup_type::lookup_function	both	354	runtime_function			349	runtime_function		prepared	verified	runtime_function	prepared
+types/definition	return	scpp\compiler\key_presence_type::presence_function	both	342	runtime_function			337	runtime_function		prepared	verified	runtime_function	prepared
+types/definition	return	scpp\compiler\keyed_entry_insert::lower_cpp_insert_entry	both	216	string			207	string		type resolved independently	verified	string	type resolved independently
 types/definition	return	scpp\compiler\keyed_initializer_type::keyed_initialization	both	42	initialization_transport			40	initialization_transport		prepared	verified	initialization_transport	prepared
 types/definition	return	scpp\compiler\keyed_initializer_type::lower_cpp_key	both	44	string			42	string		prepared	verified	string	prepared
 types/definition	return	scpp\compiler\keyed_initializer_type::prepare_key	both	43	void			41	void		prepared	verified	void	prepared
 types/definition	return	scpp\compiler\keyed_initializer_type::write_type	both	45	type_definition			43	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\map_source::mapped_result_type	both	165	?type_definition			155	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	return	scpp\compiler\membership_type::lower_cpp_membership	both	313	string			308	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\membership_type::prepare_membership	both	311	void			306	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\native_sequence_type::lower_cpp_append_value	both	469	string			464	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\native_sequence_type::lower_cpp_element_read	both	468	string			463	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\native_sequence_type::write_type	both	467	type_definition			462	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\nested_index_storage_type::lower_cpp_key	both	510	string			505	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\nested_index_storage_type::lower_cpp_slot	both	511	string			506	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\nested_index_storage_type::lower_cpp_write	both	512	string			507	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\ordered_keyed_store::lower_cpp_key	both	574	string			563	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\ordered_keyed_store::lower_cpp_store	both	577	string			567	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\ordered_keyed_store::lower_cpp_write	both	575	string			564	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\ordered_keyed_store::write_type	both	573	type_definition			562	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/definition	return	scpp\compiler\positional_entry_key::cpp_entry_key_type	both	247	string			241	string		type resolved independently	verified	string	type resolved independently
-types/definition	return	scpp\compiler\positional_subset::subset_result_type	both	238	?type_definition			231	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
+types/definition	return	scpp\compiler\map_source::mapped_result_type	both	172	?type_definition			161	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	return	scpp\compiler\membership_type::lower_cpp_membership	both	320	string			314	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\membership_type::prepare_membership	both	318	void			312	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\native_sequence_type::lower_cpp_append_value	both	476	string			470	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\native_sequence_type::lower_cpp_element_read	both	475	string			469	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\native_sequence_type::write_type	both	474	type_definition			468	type_definition		prepared	verified	type_definition	prepared
+types/definition	return	scpp\compiler\nested_index_storage_type::lower_cpp_key	both	517	string			511	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\nested_index_storage_type::lower_cpp_slot	both	518	string			512	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\nested_index_storage_type::lower_cpp_write	both	519	string			513	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\ordered_keyed_store::lower_cpp_key	both	581	string			569	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\ordered_keyed_store::lower_cpp_store	both	584	string			573	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\ordered_keyed_store::lower_cpp_write	both	582	string			570	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\ordered_keyed_store::write_type	both	580	type_definition			568	type_definition		type resolved independently	verified	type_definition	type resolved independently
+types/definition	return	scpp\compiler\positional_entry_key::cpp_entry_key_type	both	254	string			247	string		type resolved independently	verified	string	type resolved independently
+types/definition	return	scpp\compiler\positional_subset::subset_result_type	both	245	?type_definition			237	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/definition	return	scpp\compiler\presence_test_type::lower_cpp_presence	both	31	string			29	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\runtime_field_type::runtime_field	both	369	?type_definition			365	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	return	scpp\compiler\runtime_kind_type::lower_cpp_kind_test	both	146	string			136	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\same_type_subset::subset_result_type	both	256	type_definition			251	type_definition		type resolved independently	verified	type_definition	type resolved independently
-types/definition	return	scpp\compiler\scoped_byte_read_type::byte_view_header	both	430	string			425	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\scoped_byte_read_type::is_byte_length	both	431	bool			426	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\sequence_initializer_type::list_initialization	both	445	?initialization_transport			440	?initialization_transport		prepared	verified	?initialization_transport	prepared
-types/definition	return	scpp\compiler\sequence_initializer_type::lower_cpp_empty_local	both	443	string			438	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append	both	447	string			442	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\sequence_initializer_type::write_type	both	446	type_definition			441	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\shared_value_lookup_type::shared_lookup_function	both	353	?runtime_function			349	?runtime_function		prepared	verified	?runtime_function	prepared
-types/definition	return	scpp\compiler\subset_source::subset_result_type	both	159	?type_definition			149	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	return	scpp\compiler\type_definition::__clone	both	749	void			750	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\type_definition::__construct	both	631				615			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-types/definition	return	scpp\compiler\type_definition::accepts_name	both	813	bool			825	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::async_task	both	668	?async_task_binding			658	?async_task_binding		prepared	verified	?async_task_binding	prepared
-types/definition	return	scpp\compiler\type_definition::binary_headers	both	903	array		list<string>	913	vector<string>		prepared	verified	vector<string>	prepared
-types/definition	return	scpp\compiler\type_definition::binary_result	both	841	?type_definition			851	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	return	scpp\compiler\type_definition::binary_syntax_allowed	both	835	bool			844	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::checked_integer_operand	both	1255	string			1144	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::collection_type	both	720	?type_definition			716	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	return	scpp\compiler\type_definition::concrete_identity	both	656	string			644	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::concrete_storage_support	both	708	?bool			702	?bool		prepared	verified	?bool	prepared
-types/definition	return	scpp\compiler\type_definition::condition_headers	both	979	array		list<string>	1000	vector<string>		prepared	verified	vector<string>	prepared
-types/definition	return	scpp\compiler\type_definition::constant_dispatch	both	682	?constant_dispatch			671	?constant_dispatch		prepared	verified	?constant_dispatch	prepared
-types/definition	return	scpp\compiler\type_definition::conversion_headers	both	1177	array		list<string>	1088	vector<string>		prepared	verified	vector<string>	prepared
-types/definition	return	scpp\compiler\type_definition::convert_constant	mirror only					1072	constant_fact		prepared	verified		Mirror-only site; prepared
-types/definition	return	scpp\compiler\type_definition::convert_scalar_constant	both	1206	int|float|bool|null|constant_evaluation		int64|float64|bool|null|constant_evaluation	1108	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
-types/definition	return	scpp\compiler\type_definition::copy_has_no_observable_effects	both	915	bool			927	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_binary_reorderable	both	933	bool			948	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_compound_operator	both	862	?string			871	?string		prepared	verified	?string	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_conversion_adapter	both	1099	?cpp_inline_adapter			1058	?cpp_inline_adapter		prepared	verified	?cpp_inline_adapter	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_direct_binary	both	945	bool			962	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_exact_binary_result	both	897	?type_definition			906	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_headers	both	1213	array		list<string>	1116	vector<string>		prepared	verified	vector<string>	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_trivial_value	both	927	bool			941	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_type	both	996	string			1019	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_unary_reorderable	both	962	bool			981	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::cpp_value_helper	both	939	bool			955	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::default_type	both	714	type_definition			709	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\type_definition::dispatch_label_type	both	677	type_definition			665	type_definition		prepared	verified	type_definition	prepared
-types/definition	return	scpp\compiler\type_definition::evaluate_constant	both	1165	int|float|bool|null|constant_evaluation		int64|float64|bool|null|constant_evaluation	1080	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
-types/definition	return	scpp\compiler\type_definition::hash_key_supported	both	687	bool			677	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::independent_local_call	both	1234	bool			1138	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::iteration	both	738	?iterable_type			737	?iterable_type		prepared	verified	?iterable_type	prepared
-types/definition	return	scpp\compiler\type_definition::iteration_output_type	both	743	?string			743	?string		prepared	verified	?string	prepared
-types/definition	return	scpp\compiler\type_definition::keyed_collection_type	both	702	?type_definition			695	?type_definition		prepared	verified	?type_definition	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_binary	both	867	string			877	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_condition	both	973	string			993	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_conversion	both	1105	string			1065	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_exact_argument	both	1093	string			1051	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_hash_key	both	692	?string			683	?string		prepared	verified	?string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_key_equal	both	697	?string			689	?string		prepared	verified	?string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_literal	both	999	string			1023	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_output	both	808	string			819	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_unary	both	956	string			974	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_cpp_update	both	990	string			1013	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_null_presence_comparison	both	886	string			899	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_prepared_binary	both	880	string			892	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_prepared_compound	both	873	string			884	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::lower_scalar_conversion	both	1199	string			1101	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\type_definition::matches	both	650	bool			637	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::mutates_referenced_value	both	909	bool			920	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::native_string_formatter	both	732	?runtime_function			730	?runtime_function		prepared	verified	?runtime_function	prepared
-types/definition	return	scpp\compiler\type_definition::output_headers	both	802	array		list<string>	812	vector<string>		prepared	verified	vector<string>	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_binary	both	825	void			838	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_compound	both	847	void			858	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_condition	both	968	void			988	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_conversion	both	1027	int		uint16	1044	uint16		prepared	verified	uint16	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_declaration_conversion	both	1016	int		uint16	1037	uint16		prepared	verified	uint16	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_literal	both	819	void			832	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_local_initializer	both	1005	int		uint16	1030	uint16		prepared	verified	uint16	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_scalar_conversion	both	1189	int		uint16	1095	uint16		prepared	verified	uint16	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_unary	both	951	void			969	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\type_definition::private_copy_allocation_only	both	921	bool			934	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::runtime_method	both	726	?published_runtime_call			723	?runtime_call_candidate		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
-types/definition	return	scpp\compiler\type_definition::scalar_conversion_headers	both	1219	array		list<string>	1123	vector<string>		prepared	verified	vector<string>	prepared
-types/definition	return	scpp\compiler\type_definition::scalar_kind	both	790	?value_kind			798	?value_kind		prepared	verified	?value_kind	prepared
-types/definition	return	scpp\compiler\type_definition::stable_cpp_operand	both	1226	bool			1131	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::structural_encoding	both	638	?encoding_shape			623	?encoding_shape		prepared	verified	?encoding_shape	prepared
-types/definition	return	scpp\compiler\type_definition::structural_reader	both	644	?string			630	?string		prepared	verified	?string	prepared
-types/definition	return	scpp\compiler\type_definition::supports_async_parameter	both	662	bool			651	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::supports_compound	both	856	bool			864	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::supports_default_static_property	both	778	bool			784	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::supports_global_storage	both	760	bool			763	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::supports_inferred_local	both	754	bool			756	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::supports_instance_field	both	766	bool			770	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::supports_output	both	796	bool			805	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::supports_scalar_condition	both	784	bool			791	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::supports_static_property	both	772	bool			777	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\type_definition::supports_update	both	985	bool			1007	bool		prepared	verified	bool	prepared
-types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_iteration_read	both	282	string			277	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_iteration_reference	both	284	string			279	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_iteration_replace	both	283	string			278	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_close	both	281	string			276	string		prepared	verified	string	prepared
-types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_open	both	280	void			275	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\runtime_field_type::runtime_field	both	376	?type_definition			371	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	return	scpp\compiler\runtime_kind_type::lower_cpp_kind_test	both	153	string			142	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\same_type_subset::subset_result_type	both	263	type_definition			257	type_definition		type resolved independently	verified	type_definition	type resolved independently
+types/definition	return	scpp\compiler\scoped_byte_read_type::byte_view_header	both	437	string			431	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\scoped_byte_read_type::is_byte_length	both	438	bool			432	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\sequence_initializer_type::list_initialization	both	452	?initialization_transport			446	?initialization_transport		prepared	verified	?initialization_transport	prepared
+types/definition	return	scpp\compiler\sequence_initializer_type::lower_cpp_empty_local	both	450	string			444	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append	both	454	string			448	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\sequence_initializer_type::write_type	both	453	type_definition			447	type_definition		prepared	verified	type_definition	prepared
+types/definition	return	scpp\compiler\shared_value_lookup_type::shared_lookup_function	both	360	?runtime_function			355	?runtime_function		prepared	verified	?runtime_function	prepared
+types/definition	return	scpp\compiler\subset_source::subset_result_type	both	166	?type_definition			155	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	return	scpp\compiler\type_definition::__clone	both	756	void			756	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\type_definition::__construct	both	638				621			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+types/definition	return	scpp\compiler\type_definition::accepts_name	both	820	bool			831	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::async_task	both	675	?async_task_binding			664	?async_task_binding		prepared	verified	?async_task_binding	prepared
+types/definition	return	scpp\compiler\type_definition::binary_headers	both	910	array		list<string>	919	vector<string>		prepared	verified	vector<string>	prepared
+types/definition	return	scpp\compiler\type_definition::binary_result	both	848	?type_definition			857	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	return	scpp\compiler\type_definition::binary_syntax_allowed	both	842	bool			850	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::checked_integer_operand	both	1262	string			1150	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::collection_type	both	727	?type_definition			722	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	return	scpp\compiler\type_definition::concrete_identity	both	663	string			650	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::concrete_storage_support	both	715	?bool			708	?bool		prepared	verified	?bool	prepared
+types/definition	return	scpp\compiler\type_definition::condition_headers	both	986	array		list<string>	1006	vector<string>		prepared	verified	vector<string>	prepared
+types/definition	return	scpp\compiler\type_definition::constant_dispatch	both	689	?constant_dispatch			677	?constant_dispatch		prepared	verified	?constant_dispatch	prepared
+types/definition	return	scpp\compiler\type_definition::conversion_headers	both	1184	array		list<string>	1094	vector<string>		prepared	verified	vector<string>	prepared
+types/definition	return	scpp\compiler\type_definition::convert_constant	mirror only					1078	constant_fact		prepared	verified		Mirror-only site; prepared
+types/definition	return	scpp\compiler\type_definition::convert_scalar_constant	both	1213	int|float|bool|null|constant_evaluation		int64|float64|bool|null|constant_evaluation	1114	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
+types/definition	return	scpp\compiler\type_definition::copy_has_no_observable_effects	both	922	bool			933	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_binary_reorderable	both	940	bool			954	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_compound_operator	both	869	?string			877	?string		prepared	verified	?string	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_conversion_adapter	both	1106	?cpp_inline_adapter			1064	?cpp_inline_adapter		prepared	verified	?cpp_inline_adapter	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_direct_binary	both	952	bool			968	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_exact_binary_result	both	904	?type_definition			912	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_headers	both	1220	array		list<string>	1122	vector<string>		prepared	verified	vector<string>	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_trivial_value	both	934	bool			947	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_type	both	1003	string			1025	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_unary_reorderable	both	969	bool			987	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::cpp_value_helper	both	946	bool			961	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::default_type	both	721	type_definition			715	type_definition		prepared	verified	type_definition	prepared
+types/definition	return	scpp\compiler\type_definition::dispatch_label_type	both	684	type_definition			671	type_definition		prepared	verified	type_definition	prepared
+types/definition	return	scpp\compiler\type_definition::evaluate_constant	both	1172	int|float|bool|null|constant_evaluation		int64|float64|bool|null|constant_evaluation	1086	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
+types/definition	return	scpp\compiler\type_definition::hash_key_supported	both	694	bool			683	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::independent_local_call	both	1241	bool			1144	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::iteration	both	745	?iterable_type			743	?iterable_type		prepared	verified	?iterable_type	prepared
+types/definition	return	scpp\compiler\type_definition::iteration_output_type	both	750	?string			749	?string		prepared	verified	?string	prepared
+types/definition	return	scpp\compiler\type_definition::keyed_collection_type	both	709	?type_definition			701	?type_definition		prepared	verified	?type_definition	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_binary	both	874	string			883	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_condition	both	980	string			999	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_conversion	both	1112	string			1071	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_exact_argument	both	1100	string			1057	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_hash_key	both	699	?string			689	?string		prepared	verified	?string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_key_equal	both	704	?string			695	?string		prepared	verified	?string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_literal	both	1006	string			1029	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_output	both	815	string			825	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_unary	both	963	string			980	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_cpp_update	both	997	string			1019	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_null_presence_comparison	both	893	string			905	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_prepared_binary	both	887	string			898	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_prepared_compound	both	880	string			890	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::lower_scalar_conversion	both	1206	string			1107	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\type_definition::matches	both	657	bool			643	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::mutates_referenced_value	both	916	bool			926	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::native_string_formatter	both	739	?runtime_function			736	?runtime_function		prepared	verified	?runtime_function	prepared
+types/definition	return	scpp\compiler\type_definition::output_headers	both	809	array		list<string>	818	vector<string>		prepared	verified	vector<string>	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_binary	both	832	void			844	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_compound	both	854	void			864	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_condition	both	975	void			994	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_conversion	both	1034	int		uint16	1050	uint16		prepared	verified	uint16	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_declaration_conversion	both	1023	int		uint16	1043	uint16		prepared	verified	uint16	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_literal	both	826	void			838	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_local_initializer	both	1012	int		uint16	1036	uint16		prepared	verified	uint16	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_scalar_conversion	both	1196	int		uint16	1101	uint16		prepared	verified	uint16	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_unary	both	958	void			975	void		prepared	verified	void	prepared
+types/definition	return	scpp\compiler\type_definition::private_copy_allocation_only	both	928	bool			940	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::runtime_method	both	733	?published_runtime_call			729	?runtime_call_candidate		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+types/definition	return	scpp\compiler\type_definition::scalar_conversion_headers	both	1226	array		list<string>	1129	vector<string>		prepared	verified	vector<string>	prepared
+types/definition	return	scpp\compiler\type_definition::scalar_kind	both	797	?value_kind			804	?value_kind		prepared	verified	?value_kind	prepared
+types/definition	return	scpp\compiler\type_definition::stable_cpp_operand	both	1233	bool			1137	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::structural_encoding	both	645	?encoding_shape			629	?encoding_shape		prepared	verified	?encoding_shape	prepared
+types/definition	return	scpp\compiler\type_definition::structural_reader	both	651	?string			636	?string		prepared	verified	?string	prepared
+types/definition	return	scpp\compiler\type_definition::supports_async_parameter	both	669	bool			657	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::supports_compound	both	863	bool			870	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::supports_default_static_property	both	785	bool			790	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::supports_global_storage	both	767	bool			769	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::supports_inferred_local	both	761	bool			762	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::supports_instance_field	both	773	bool			776	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::supports_output	both	803	bool			811	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::supports_scalar_condition	both	791	bool			797	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::supports_static_property	both	779	bool			783	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\type_definition::supports_update	both	992	bool			1013	bool		prepared	verified	bool	prepared
+types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_iteration_read	both	289	string			283	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_iteration_reference	both	291	string			285	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_iteration_replace	both	290	string			284	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_close	both	288	string			282	string		prepared	verified	string	prepared
+types/definition	return	scpp\compiler\writable_iteration_type::lower_cpp_writable_iteration_open	both	287	void			281	void		prepared	verified	void	prepared
 types/enum	field	scpp\compiler\enum_type_definition::$backing	both	21	?type_definition			22	?type_definition		prepared	verified	?type_definition	prepared
 types/enum	field	scpp\compiler\enum_type_definition::$declaration	both	15	ast_enum_declaration			16	ast_enum_declaration		prepared	needs a decision		Validate ownership and lifetime at this site
 types/enum	field	scpp\compiler\enum_type_definition::$from_value_function	both	27	?runtime_function			28	?runtime_function		prepared	verified	?runtime_function	prepared
@@ -7115,15 +7117,15 @@ types/position_index	return	scpp\compiler\position_index_type::runtime_method	bo
 types/position_index	return	scpp\compiler\position_index_type::supports_inferred_local	both	42	bool			48	bool		prepared	verified	bool	prepared
 types/position_index	return	scpp\compiler\position_index_type::verify_scope	both	58	void			64	void		prepared	verified	void	prepared
 types/resolution	constant	scpp\compiler\Type_Resolution::VARIADIC_FAMILY	both	9	string			9	string		prepared	verified	string	prepared
-types/resolution	parameter	scpp\compiler\Type_Resolution::application($dependencies)	both	257	?Dependency_Watches			112	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::application($symbols)	both	256	scope			111	scope		type resolved independently	verified	scope	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::application($syntax)	both	256	ast_type_reference			111	ast_type_reference		type resolved independently	verified	ast_type_reference	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::application($watcher)	both	256	dependency_watcher			111	dependency_watcher		type resolved independently	verified	dependency_watcher	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::argument($dependencies)	both	358	?Dependency_Watches			148	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::argument($namespace)	both	357	?string			147	?string		type resolved independently	verified	?string	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::argument($symbols)	both	357	?scope			147	?scope		type resolved independently	verified	?scope	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::argument($syntax)	both	357	ast_type_reference			147	ast_type_reference		type resolved independently	verified	ast_type_reference	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::argument($watcher)	both	358	?dependency_watcher			148	?dependency_watcher		type resolved independently	verified	?dependency_watcher	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::application($dependencies)	both	260	?Dependency_Watches			112	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::application($symbols)	both	259	scope			111	scope		type resolved independently	verified	scope	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::application($syntax)	both	259	ast_type_reference			111	ast_type_reference		type resolved independently	verified	ast_type_reference	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::application($watcher)	both	259	dependency_watcher			111	dependency_watcher		type resolved independently	verified	dependency_watcher	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::argument($dependencies)	both	361	?Dependency_Watches			148	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::argument($namespace)	both	360	?string			147	?string		type resolved independently	verified	?string	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::argument($symbols)	both	360	?scope			147	?scope		type resolved independently	verified	?scope	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::argument($syntax)	both	360	ast_type_reference			147	ast_type_reference		type resolved independently	verified	ast_type_reference	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::argument($watcher)	both	361	?dependency_watcher			148	?dependency_watcher		type resolved independently	verified	?dependency_watcher	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::callback($dependencies)	both	140	?Dependency_Watches			52	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::callback($function)	both	139	ast_function_declaration			51	ast_function_declaration		type resolved independently	verified	ast_function_declaration	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::callback($parameter)	both	139	ast_parameter_declaration			51	ast_parameter_declaration		type resolved independently	verified	ast_parameter_declaration	type resolved independently
@@ -7140,11 +7142,11 @@ types/resolution	parameter	scpp\compiler\Type_Resolution::class_union($namespace
 types/resolution	parameter	scpp\compiler\Type_Resolution::class_union($symbols)	both	123	scope			43	scope		type resolved independently	verified	scope	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::class_union($syntax)	both	123	ast_compound_type_reference			43	ast_compound_type_reference		type resolved independently	verified	ast_compound_type_reference	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::class_union($watcher)	both	124	dependency_watcher			44	dependency_watcher		type resolved independently	verified	dependency_watcher	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::collection($element)	both	338	type_definition			134	type_definition		prepared	verified	type_definition	prepared
-types/resolution	parameter	scpp\compiler\Type_Resolution::collection($family)	both	338	string			134	string		prepared	verified	string	prepared
-types/resolution	parameter	scpp\compiler\Type_Resolution::collection($key)	both	338	?type_definition			134	?type_definition		prepared	verified	?type_definition	prepared
-types/resolution	parameter	scpp\compiler\Type_Resolution::core_class($file)	both	282	ast_file_node			119	ast_file_node		prepared	verified	ast_file_node	prepared
-types/resolution	parameter	scpp\compiler\Type_Resolution::core_class($name)	both	282	string			119	string		prepared	verified	string	prepared
+types/resolution	parameter	scpp\compiler\Type_Resolution::collection($element)	both	341	type_definition			134	type_definition		prepared	verified	type_definition	prepared
+types/resolution	parameter	scpp\compiler\Type_Resolution::collection($family)	both	341	string			134	string		prepared	verified	string	prepared
+types/resolution	parameter	scpp\compiler\Type_Resolution::collection($key)	both	341	?type_definition			134	?type_definition		prepared	verified	?type_definition	prepared
+types/resolution	parameter	scpp\compiler\Type_Resolution::core_class($file)	both	285	ast_file_node			119	ast_file_node		prepared	verified	ast_file_node	prepared
+types/resolution	parameter	scpp\compiler\Type_Resolution::core_class($name)	both	285	string			119	string		prepared	verified	string	prepared
 types/resolution	parameter	scpp\compiler\Type_Resolution::handle($dependencies)	both	202	?Dependency_Watches			81	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::handle($namespace)	both	201	?string			80	?string		type resolved independently	verified	?string	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::handle($symbols)	both	201	scope			80	scope		type resolved independently	verified	scope	type resolved independently
@@ -7167,44 +7169,44 @@ types/resolution	parameter	scpp\compiler\Type_Resolution::optional_type($symbols
 types/resolution	parameter	scpp\compiler\Type_Resolution::optional_type($syntax)	both	232	ast_type_reference			96	ast_type_reference		type resolved independently	verified	ast_type_reference	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::optional_type($watcher)	both	233	dependency_watcher			97	dependency_watcher		type resolved independently	verified	dependency_watcher	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::readonly_collection_input($type)	both	188	?type_definition			66	?type_definition		prepared	verified	?type_definition	prepared
-types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($allow_void)	both	292	bool			126	bool		type resolved independently	verified	bool	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($dependencies)	both	293	?Dependency_Watches			127	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($namespace)	both	293	?string			127	?string		type resolved independently	verified	?string	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($symbols)	both	292	?scope			126	?scope		type resolved independently	verified	?scope	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($syntax)	both	292	ast_type_reference			126	ast_type_reference		type resolved independently	verified	ast_type_reference	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($watcher)	both	293	?dependency_watcher			127	?dependency_watcher		type resolved independently	verified	?dependency_watcher	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($allow_void)	both	295	bool			126	bool		type resolved independently	verified	bool	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($dependencies)	both	296	?Dependency_Watches			127	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($namespace)	both	296	?string			127	?string		type resolved independently	verified	?string	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($symbols)	both	295	?scope			126	?scope		type resolved independently	verified	?scope	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($syntax)	both	295	ast_type_reference			126	ast_type_reference		type resolved independently	verified	ast_type_reference	type resolved independently
+types/resolution	parameter	scpp\compiler\Type_Resolution::resolve($watcher)	both	296	?dependency_watcher			127	?dependency_watcher		type resolved independently	verified	?dependency_watcher	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::signature($allow_void)	both	57	bool			36	bool		type resolved independently	verified	bool	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::signature($dependencies)	both	57	?Dependency_Watches			36	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::signature($function)	both	56	ast_function_declaration			35	ast_function_declaration		type resolved independently	verified	ast_function_declaration	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::signature($symbols)	both	56	scope			35	scope		type resolved independently	verified	scope	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::signature($syntax)	both	56	ast_type_reference			35	ast_type_reference		type resolved independently	verified	ast_type_reference	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::signature($watcher)	both	57	?dependency_watcher			36	?dependency_watcher		type resolved independently	verified	?dependency_watcher	type resolved independently
-types/resolution	parameter	scpp\compiler\Type_Resolution::specialize($element)	both	348	type_definition			141	type_definition		prepared	verified	type_definition	prepared
-types/resolution	parameter	scpp\compiler\Type_Resolution::specialize($key)	both	348	?type_definition			141	?type_definition		prepared	verified	?type_definition	prepared
-types/resolution	parameter	scpp\compiler\Type_Resolution::specialize($syntax)	both	348	ast_type_reference			141	ast_type_reference		prepared	verified	ast_type_reference	prepared
+types/resolution	parameter	scpp\compiler\Type_Resolution::specialize($element)	both	351	type_definition			141	type_definition		prepared	verified	type_definition	prepared
+types/resolution	parameter	scpp\compiler\Type_Resolution::specialize($key)	both	351	?type_definition			141	?type_definition		prepared	verified	?type_definition	prepared
+types/resolution	parameter	scpp\compiler\Type_Resolution::specialize($syntax)	both	351	ast_type_reference			141	ast_type_reference		prepared	verified	ast_type_reference	prepared
 types/resolution	parameter	scpp\compiler\Type_Resolution::storage($dependencies)	both	25	?Dependency_Watches			28	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::storage($namespace)	both	24	?string			27	?string		type resolved independently	verified	?string	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::storage($symbols)	both	24	scope			27	scope		type resolved independently	verified	scope	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::storage($syntax)	both	24	ast_type_reference			27	ast_type_reference		type resolved independently	verified	ast_type_reference	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::storage($watcher)	both	24	dependency_watcher			27	dependency_watcher		type resolved independently	verified	dependency_watcher	type resolved independently
 types/resolution	parameter	scpp\compiler\Type_Resolution::supports_variadic_pack($type)	both	12	?type_definition			13	?type_definition		prepared	verified	?type_definition	prepared
-types/resolution	return	scpp\compiler\Type_Resolution::application	both	257	?type_definition			112	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/resolution	return	scpp\compiler\Type_Resolution::argument	both	358	type_definition			148	type_definition		type resolved independently	verified	type_definition	type resolved independently
+types/resolution	return	scpp\compiler\Type_Resolution::application	both	260	?type_definition			112	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
+types/resolution	return	scpp\compiler\Type_Resolution::argument	both	361	type_definition			148	type_definition		type resolved independently	verified	type_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::callback	both	140	callback_type_definition			52	callback_type_definition		type resolved independently	verified	callback_type_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::callback_component	both	194	bool			73	bool		prepared	verified	bool	prepared
 types/resolution	return	scpp\compiler\Type_Resolution::callback_signature	both	152	callback_type_definition			60	callback_type_definition		type resolved independently	verified	callback_type_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::class_union	both	124	class_union_type_definition			44	class_union_type_definition		type resolved independently	verified	class_union_type_definition	type resolved independently
-types/resolution	return	scpp\compiler\Type_Resolution::collection	both	338	?type_definition			134	?type_definition		prepared	verified	?type_definition	prepared
-types/resolution	return	scpp\compiler\Type_Resolution::core_class	both	282	?type_exception			119	?type_exception		prepared	verified	?type_exception	prepared
+types/resolution	return	scpp\compiler\Type_Resolution::collection	both	341	?type_definition			134	?type_definition		prepared	verified	?type_definition	prepared
+types/resolution	return	scpp\compiler\Type_Resolution::core_class	both	285	?type_exception			119	?type_exception		prepared	verified	?type_exception	prepared
 types/resolution	return	scpp\compiler\Type_Resolution::handle	both	202	record_handle_definition			81	record_handle_definition		type resolved independently	verified	record_handle_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::local	both	18	?type_definition			20	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::named	both	219	?type_definition			89	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::nullable_value	both	247	?type_definition			104	?type_definition		prepared	verified	?type_definition	prepared
 types/resolution	return	scpp\compiler\Type_Resolution::optional_type	both	233	?type_definition			97	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::readonly_collection_input	both	188	bool			66	bool		prepared	verified	bool	prepared
-types/resolution	return	scpp\compiler\Type_Resolution::resolve	both	293	?type_definition			127	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
+types/resolution	return	scpp\compiler\Type_Resolution::resolve	both	296	?type_definition			127	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::signature	both	57	?type_definition			36	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/resolution	return	scpp\compiler\Type_Resolution::specialize	both	348	type_definition			141	type_definition		prepared	verified	type_definition	prepared
+types/resolution	return	scpp\compiler\Type_Resolution::specialize	both	351	type_definition			141	type_definition		prepared	verified	type_definition	prepared
 types/resolution	return	scpp\compiler\Type_Resolution::storage	both	25	?type_definition			28	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/resolution	return	scpp\compiler\Type_Resolution::supports_variadic_pack	both	12	bool			13	bool		prepared	verified	bool	prepared
 types/runtime	enum case	scpp\compiler\runtime_factory::array_filter	both	251	scpp\compiler\runtime_factory			349	scpp\compiler\runtime_factory		prepared	verified	scpp\compiler\runtime_factory	prepared
@@ -7701,18 +7703,17 @@ types/struct	return	scpp\compiler\weak_record_type_definition::runtime_method	bo
 types/vector	field	scpp\compiler\vector_type_definition::$element_type	both	19	type_definition			20	type_definition		prepared	needs a decision		Validate ownership and lifetime at this site
 types/vector	parameter	scpp\compiler\vector_type_definition::__construct($element)	both	22	type_definition			24	type_definition		prepared	verified	type_definition	prepared
 types/vector	parameter	scpp\compiler\vector_type_definition::__construct($name)	both	22	string			24	string		prepared	verified	string	prepared
-types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_empty_local($name)	both	37	string			38	string		prepared	verified	string	prepared
-types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_membership($headers)	both	63	array	&	array<string,bool>	61	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_membership($key)	both	63	string			61	string		prepared	verified	string	prepared
-types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_membership($needle)	both	63	ast_expression			61	ast_expression		prepared	verified	ast_expression	prepared
-types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_membership($receiver)	both	63	string			61	string		prepared	verified	string	prepared
-types/vector	parameter	scpp\compiler\vector_type_definition::prepare_membership($site)	both	48	ast_binary_expression			51	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
+types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_empty_local($name)	both	29	string			31	string		prepared	verified	string	prepared
+types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_membership($headers)	both	55	array	&	array<string,bool>	54	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
+types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_membership($key)	both	55	string			54	string		prepared	verified	string	prepared
+types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_membership($needle)	both	55	ast_expression			54	ast_expression		prepared	verified	ast_expression	prepared
+types/vector	parameter	scpp\compiler\vector_type_definition::lower_cpp_membership($receiver)	both	55	string			54	string		prepared	verified	string	prepared
+types/vector	parameter	scpp\compiler\vector_type_definition::prepare_membership($site)	both	40	ast_binary_expression			44	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
 types/vector	return	scpp\compiler\vector_type_definition::__construct	both	22				24			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-types/vector	return	scpp\compiler\vector_type_definition::lower_cpp_empty_local	both	37	string			38	string		prepared	verified	string	prepared
-types/vector	return	scpp\compiler\vector_type_definition::lower_cpp_membership	both	63	string			61	string		prepared	verified	string	prepared
-types/vector	return	scpp\compiler\vector_type_definition::optional_owner_vector	both	31	?type_definition			32	?type_definition		prepared	verified	?type_definition	prepared
-types/vector	return	scpp\compiler\vector_type_definition::prepare_membership	both	48	void			51	void		prepared	verified	void	prepared
-types/vector	return	scpp\compiler\vector_type_definition::structural_encoding	both	42	?encoding_shape			44	?encoding_shape		prepared	verified	?encoding_shape	prepared
+types/vector	return	scpp\compiler\vector_type_definition::lower_cpp_empty_local	both	29	string			31	string		prepared	verified	string	prepared
+types/vector	return	scpp\compiler\vector_type_definition::lower_cpp_membership	both	55	string			54	string		prepared	verified	string	prepared
+types/vector	return	scpp\compiler\vector_type_definition::prepare_membership	both	40	void			44	void		prepared	verified	void	prepared
+types/vector	return	scpp\compiler\vector_type_definition::structural_encoding	both	34	?encoding_shape			37	?encoding_shape		prepared	verified	?encoding_shape	prepared
 types/void	field	scpp\compiler\type_void::$instance	both	9	?self			9	?type_void		prepared	verified	?type_void	prepared; lexical self
 types/void	return	scpp\compiler\type_void::__construct	both	11				12			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/void	return	scpp\compiler\type_void::cpp_type	both	16	string			18	string		prepared	verified	string	prepared

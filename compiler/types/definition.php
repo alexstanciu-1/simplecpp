@@ -96,6 +96,13 @@ trait collection_specializations
 		if ($type !== null) $this->collections[$identity] = $type;
 		return $type;
 	}
+
+	/** The canonical collection owns the optional identity for this element generation. */
+	public function optional_owner_collection(type_definition $element): ?type_definition
+	{
+		if (!($element instanceof shared_record_type_definition) || !$element->required) return null;
+		return $this->collections['nullable'] ??= new nullable_owner_collection_type($this);
+	}
 }
 
 /** Weak canonical pair index: a surviving key must not retain retired value declarations or hash definitions. */

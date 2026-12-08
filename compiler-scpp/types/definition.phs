@@ -92,6 +92,12 @@ trait collection_specializations
 	{
 		return null;
 	}
+
+	###:migration_stub:class:collection_specializations:method:optional_owner_collection
+	public function optional_owner_collection(type_definition $element): ?type_definition
+	{
+		return null;
+	}
 }
 
 /** Weak canonical pair index: a surviving key must not retain retired value declarations or hash definitions. */

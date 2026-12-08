@@ -29,6 +29,11 @@ are distinct states. Assigning a hash to the carrier preserves a snapshot.
 The regex-enabled profile additionally requests vector_string values with
 string keys for named capture columns.
 
+A string-keyed hash of required application class owners also has optional
+storage, for example `?hash<Declaration,string>`. A present empty hash differs
+from absence. Copying a populated hash into the optional snapshots its entries
+and retains the same objects even after source entries are replaced.
+
 Publication requires int64 counts, bool_t, the requested key/value types and an
 existing nullable specialization for each value type. No hidden dependency or
 alternate lookup carrier is synthesized. String keys use complete bytes including

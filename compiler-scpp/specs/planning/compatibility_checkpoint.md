@@ -222,12 +222,12 @@ The resident probe restores the original generated artifacts after invalid edits
 | `hash<int,string>` | Pass | Pass | Pass |
 | `hash<bool,string>`, `hash<uint16,string>` | Pass | Pass | Pass |
 | `vector<ast_node>`, `vector<ast_field_assignment>` | Pass | Pass | Pass |
-| `hash<ast_function_declaration,string>` | Missing carrier | Missing carrier | Missing carrier |
+| `hash<ast_function_declaration,string>` | Pass | Pass | Pass |
 
 The production publication now admits the optional string-vector instance field
 and publishes the nullable string-keyed integer hash. The mirror uses these
 for published parameter names and the incoming initialization join state.
-The AST function hash remains unpublished.
+The AST function hash shares the optional storage used by owner vectors.
 Omitted writable outputs require a separate call contract.
 
 ### Optional publication and synchronous backend visitors
@@ -568,3 +568,18 @@ artifacts and recovery reproduced the fresh C++ byte for byte.
 
 All 151 files parsed. Grouped preparation fell from 41 diagnostics in 25 files
 to 39 in 23. Both return slots are verified in the declaration inventory.
+
+### G7 optional declaration hash
+
+The old-function inventory in `Symbol_Publication::declaration_contracts()`
+uses `?hash<ast_function_declaration,string>`. Its native snapshot owns the
+string-keyed slots and retains the declarations they contained. The native
+probe checks absent and present-empty returns and replaces a populated source
+entry before reading the original declaration through the snapshot. An invalid
+cross-file return-type edit preserved the published artifacts. Recovery matched
+a fresh compile byte for byte and passed native execution.
+
+All 151 files parsed. Grouped preparation still reports 39 diagnostics in
+23 files. The old-function inventory now reports the deferred reference default
+at the same site where its array type previously failed. All G7 payloads are
+qualified. The omitted writable argument belongs to G6.
