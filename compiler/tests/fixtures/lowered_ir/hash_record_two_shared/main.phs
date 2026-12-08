@@ -1,0 +1,52 @@
+struct Item {
+    public int $id;
+    public function __destruct() { echo "P", $this->id; }
+}
+struct Pair {
+    public shared<Item> $left;
+    public shared<Item> $right;
+    public int $id;
+    public function __destruct() { echo "D", $this->id; }
+}
+function same_key(string $key):string { return $key; }
+function probe(int $mode):void {
+    $rows hash<Pair,string> = [];
+    {
+        $p shared<Item> = new Item();
+        $p->id = 4;
+        $pair Pair; $pair->id = 1;
+        $pair->left = $p;
+        $pair->right = $p;
+        $rows["pair"] = $pair;
+    }
+    echo "|";
+    $other = $rows;
+    {
+        $edit = $other["pair"];
+        if ($edit->left !== $edit->right) { throw new Exception("lost alias"); }
+        $edit->left->id = 7;
+        $edit->id = 2;
+        echo "alias", $edit->right->id;
+        if ($mode === 5) {
+            $dups hash<Pair,string> = ["k"=>$edit,same_key("k")=>$edit];
+        }
+        if ($mode !== 4) {
+            $fresh shared<Item> = new Item();
+            $fresh->id = 8;
+            if ($mode === 2) { $edit->right = $fresh; }
+            else { $edit->left = $fresh; }
+            if ($mode === 6) { $edit->right = $edit->left; }
+        } else { $edit->right = $edit->left; }
+        $other["pair"] = $edit;
+    }
+    {
+        $old = $rows["pair"];
+        $new = $other["pair"];
+        echo "|", $old->left->id, $old->right->id, "/", $new->left->id, $new->right->id, "|";
+        if ($old->left !== $old->right) { throw new Exception("changed original slots"); }
+        if ($mode === 3) { throw new Exception("after replacement"); }
+    }
+    echo "R"; $rows->remove("pair"); echo "|";
+    $other->remove("pair"); echo "|";
+}
+probe(cli_argc()); return 0;
