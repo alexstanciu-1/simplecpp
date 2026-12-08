@@ -994,3 +994,11 @@ parse stub. Its required-root accessor also passed a focused PHP-flavor compilat
 
 All 152 files parsed. Grouped preparation now reports one visible diagnostic in
 the ast_storage_write constructor stub, which omits the parent span arguments.
+
+### Storage write construction
+
+The mirror forwards the token span to the parent and initializes the readonly
+name. A native probe ran the authored constructor with a recording base in
+place of the still-stubbed ast_node constructor and observed 17:259:counter.
+All 152 files parsed. The next visible parent-constructor arity diagnostic
+is in ast_statement_block in 03_parse/structures/blocks.phs.

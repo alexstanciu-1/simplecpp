@@ -475,10 +475,10 @@ abstract class ast_storage_write extends ast_binding_statement
 
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions for the complete write statement or header clause. */
-	###:migration_stub:class:ast_storage_write:method:__construct
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name)
 	{
-		throw new \Exception("Unported class:ast_storage_write:method:__construct");
+		parent::__construct($start, $end);
+		$this->name = $name;
 	}
 
 	/** METHODS */
