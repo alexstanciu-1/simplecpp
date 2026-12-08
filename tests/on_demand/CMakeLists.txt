@@ -199,3 +199,7 @@ if(SCPP_ENABLE_JSON)
     ${PROJECT_SOURCE_DIR}/compiler/tests/selector_writer_native.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
   set_tests_properties(compiler_selector_writer_hotel PROPERTIES LABELS on_demand)
 endif()
+
+add_test(NAME compiler_enum_table_full COMMAND ${Python3_EXECUTABLE} -B
+  ${PROJECT_SOURCE_DIR}/compiler/tests/enum_table_native.py --full)
+set_tests_properties(compiler_enum_table_full PROPERTIES LABELS on_demand)

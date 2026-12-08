@@ -58,3 +58,9 @@ The native tests exercised field default storage and cross-file edits, readonly 
 Ported the PHP bootstrap support from `3e88200dd`. All six files previously blocked by `public private(set)` passed that declaration. Five now parse throughout; `03_parse/cursor.phs` reaches its keyword-named method `Syntax_Cursor::take`. Retrying the 25 prior failures left 20, and a full staged run confirmed **124 of 144 files parsed**. The combined project now stops at the fixed enum table `Tokenizer::PUNCTUATION` before preparation.
 
 The native regression covers owner writes and outside reads, subclass and external rejection of writes and mutable-reference binding, and resident/fresh agreement when a field changes from private-set to public and back.
+
+## After fixed enum constant tables
+
+Ported the bootstrap implementation from `2a03b96a4` using the compatibility branch's typed declaration requirements and layout records. Of 20 prior failures, three files now parse throughout: `02_tokenize/tokens.phs`, `compiler/dependencies.phs` and `host/qualification.phs`. The latter reaches parsing through the shared fixed-array constant syntax; its string table still needs separate preparation verification. The full staged run confirms **127 of 144 files parsed**. The first combined failure is the keyword-named enum case in the default `member_visibility::public` in `Constant_Syntax::read`.
+
+A focused native fixture using the mirror's two table declarations returned all 59 punctuation cases and all four dependency helper cases in PHP order, with identical names and backing values. Both tables lowered to inline constexpr arrays. With optimization disabled, both symbols were visible in read-only sections with no startup initializer. The native regression also checks write rejection and fresh/resident agreement on a cross-file case rename and recovery.

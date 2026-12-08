@@ -6,8 +6,8 @@ namespace scpp\compiler;
 /** Normalize PHP case declarations and C++/JS comma-separated cases without resolving values. */
 final class Enum_Syntax
 {
-	/** Retain cases and source callables. @param ast_function_declaration[] $members */
-	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_function_declaration> */): ast_enum_declaration
+	/** Retain cases and source callables. @param ast_record_member[] $members */
+	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_record_member> */): ast_enum_declaration
 	{
 		$c = $parser->cursor;
 		$start = $c->position();
@@ -31,6 +31,12 @@ final class Enum_Syntax
 				if ($flavor === flavor::cpp) {
 					$c->take(token_kind::colon, ':'); continue;
 				}
+			}
+			if ($flavor === flavor::php && $c->keyword('const')) {
+				$constant = Constant_Syntax::read($parser, owner: $name);
+				if (!($constant instanceof ast_enum_table_constant)) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$at]->offset, 'Enum constants require a fixed enum table');
+				$members[] = $constant;
+				continue;
 			}
 			if ($c->keyword('private') || $c->keyword('static') || $c->keyword('protected')) {
 				throw new diagnostic($c->tokens->source, $c->offset(), 'Enum methods must be public instance methods');
@@ -67,6 +73,9 @@ final class Enum_Syntax
 		}
 		$c->take(token_kind::rbrace, '}');
 		if ($flavor === flavor::cpp && $c->is(token_kind::semicolon)) $c->take(token_kind::semicolon, ';');
+		foreach ($members as $member) {
+			if ($member instanceof ast_enum_table_constant && isset($cases[$member->short_name])) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset, 'Enum table conflicts with case: ' . $member->short_name);
+		}
 		return new ast_enum_declaration($name, $parser->source_namespace(), $backing, $cases, $start, $c->position(), $members);
 	}
 }

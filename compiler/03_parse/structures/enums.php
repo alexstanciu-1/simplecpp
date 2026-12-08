@@ -57,17 +57,17 @@ final class ast_enum_declaration extends ast_node implements ast_method_owner
 	public readonly enum_type_definition $definition;
 
 	/** CONSTRUCTOR */
-	/** @param ast_enum_case[] $cases @param ast_function_declaration[] $members */
+	/** @param ast_enum_case[] $cases @param ast_record_member[] $members */
 	public function __construct(string $name, ?string $namespace, ?ast_type_reference $backing,
-		array $cases /** array<string,ast_enum_case> */, int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_function_declaration> */ = [])
+		array $cases /** array<string,ast_enum_case> */, int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_record_member> */ = [])
 	{
 		parent::__construct($start, $end);
 		$this->short_name = $name;
 		$this->namespace = $namespace;
 		$methods = [];
-		foreach ($members as $method) {
-			$method->attach($this);
-			$methods[$method->short_name] ??= $method;
+		foreach ($members as $member) {
+			$member->attach($this);
+			if ($member instanceof ast_function_declaration) $methods[$member->short_name] ??= $member;
 		}
 		$this->methods = $methods;
 		$this->backing = $backing;

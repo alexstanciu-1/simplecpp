@@ -107,3 +107,14 @@ stage measurement.
 | cpp | 185.91 | 19.27 | 16.49 | 75 |
 | php | 127.17 | 14.00 | 7.99 | 59 |
 | js | 119.47 | 11.53 | 7.64 | 57 |
+
+### PHP fixed enum tables
+
+A class or struct can declare a member such as
+`private const fixed_array<Kind,2> ORDER = [Kind::last, Kind::first];`.
+An enum can publish a table of its own cases using `public const` and
+`self::Case` entries. The literal extent must equal the number of entries;
+each entry resolves to a case of the declared nominal enum. Iteration and
+checked indexing return those cases in list order, including repeated entries.
+The table is immutable and cannot supply writable references. C++ emission
+uses an inline constexpr array of the enum's selected storage width.

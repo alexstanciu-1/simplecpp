@@ -166,3 +166,81 @@ final class fixed_array_type extends type_definition implements container_type, 
 		return $shape;
 	}
 }
+
+/** Immutable member table of nominal enum cases. Its extent and values are fixed at declaration time. */
+final class enum_table_type extends type_definition implements indexed_collection_type, iterable_type, counted_collection_type
+{
+	use indexed_entry_read;
+
+	public function __construct(public readonly enum_type_definition $element, public readonly int $extent /** uint32 */)
+	{
+		parent::__construct('fixed_array<' . $element->name . ',' . $extent . '>');
+	}
+
+	public function cpp_type(): string
+	{
+		return 'std::array<' . $this->element->cpp_type() . ', ' . $this->extent . '>';
+	}
+
+	public function cpp_headers(): array /** list<string> */
+	{
+		return ['array', 'scpp/fixed_array.hpp'];
+	}
+
+	public function lower_cpp_empty(): string
+	{
+		return '{}';
+	}
+
+	public function iteration_method(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	public function iteration_value_type(): type_definition
+	{
+		return $this->element;
+	}
+
+	public function iteration_key_type(): type_definition
+	{
+		return type_int64::instance();
+	}
+
+	public function lower_cpp_iteration_storage(bool $keyed): string
+	{
+		return 'scpp::int64 iteration_position{};';
+	}
+
+	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
+	{
+		return '';
+	}
+
+	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
+	{
+		$position = $prefix . 'iteration_position';
+		$save_key = $key === null ? '' : "$key = $position, ";
+		return "($position < {$this->extent} && ($save_key$value = {$receiver}[{$position}++], true))";
+	}
+
+	public function cardinality_result(collection_cardinality $operation): type_definition
+	{
+		return $operation === collection_cardinality::count ? type_int64::instance() : type_bool::instance();
+	}
+
+	public function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
+	{
+		return $operation === collection_cardinality::count ? 'static_cast<scpp::int64>((' . $receiver . ').size())' : '(' . $receiver . ').empty()';
+	}
+
+	public function prepare_key(ast_expression $key): void
+	{
+		if ($key->type_def() !== type_int64::instance()) throw new diagnostic($key->source(), $key->byte_start(), 'Enum table index requires int64');
+	}
+
+	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
+	{
+		return '(' . $receiver . ')[scpp::fixed_array_index(' . $index . ', ' . $this->extent . ')]';
+	}
+}

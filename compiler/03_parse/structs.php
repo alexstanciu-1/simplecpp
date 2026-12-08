@@ -214,13 +214,13 @@ final class Record_Syntax
 			$visibility = $private ? member_visibility::private : ($protected ? member_visibility::protected : member_visibility::public);
 			if ($static && $flavor === flavor::cpp && $c->next_is(token_kind::identifier)
 				&& $c->tokens->text_at($c->position() + 1) === 'constexpr') {
-				$members[] = Constant_Syntax::read($parser, $visibility);
+				$members[] = Constant_Syntax::read($parser, $visibility, owner: $name);
 				continue;
 			}
 			if ($static) $c->take_keyword('static');
 			self::modifiers($c, $modifiers, false);
 			if (!$static && $flavor !== flavor::cpp && $c->keyword('const')) {
-				$members[] = Constant_Syntax::read($parser, $visibility);
+				$members[] = Constant_Syntax::read($parser, $visibility, owner: $name);
 				continue;
 			}
 			$readonly = !$python && $c->tokens->text_at($c->position()) === 'readonly';

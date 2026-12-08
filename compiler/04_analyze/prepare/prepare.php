@@ -1352,6 +1352,7 @@ final class Preparation
 		$type = $this->symbols->entry($syntax->lexical_root()->type_key($qualifier));
 		$this->dependencies?->watch($type, $this->owner);
 		$record = $type->declaration();
+		if ($record instanceof ast_enum_declaration && $syntax->constant_only) return $this->bind_literal($syntax, $this->symbols->entry('const:' . $record->name() . '::' . $name));
 		if (!($record instanceof ast_record_declaration)) return false;
 		return $this->bind_record_data($syntax, $record->definition, $name, $qualifier);
 	}

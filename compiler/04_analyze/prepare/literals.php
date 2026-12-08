@@ -13,7 +13,7 @@ final class Literal_Declaration_Preparation
 		foreach ($symbols->declarations as $declaration)
 		{
 			if (!($declaration instanceof ast_literal_declaration) || $declaration->initializer === null || $declaration->type_ready()
-				|| $declaration->initializer instanceof ast_collection_expression || $declaration->initializer instanceof ast_keyed_collection_expression) {
+				|| ($declaration->initializer instanceof ast_collection_expression && !($declaration instanceof ast_enum_table_constant)) || $declaration->initializer instanceof ast_keyed_collection_expression) {
 				continue;
 			}
 			self::prepare($declaration, $symbols, $dependencies, $path);
@@ -26,13 +26,17 @@ final class Literal_Declaration_Preparation
 	 */
 	private static function prepare(ast_literal_declaration $declaration, scope $symbols, Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */): void
 	{
+		if ($declaration instanceof ast_enum_table_constant) {
+			self::enum_table($declaration, $symbols, $dependencies);
+			return;
+		}
 		if ($declaration instanceof ast_computed_integer_constant) {
 			$key = $declaration->symbol_key();
 			if (isset($path[$key])) {
 				throw self::cycle($path, $key);
 			}
 			$path[$key] = $declaration;
-			$retry = $declaration->begin_fold($symbols, $dependencies);
+			$retry = $declaration->begin_evaluation($symbols, $dependencies);
 			try {
 				self::operand($declaration->initializer, $declaration, $symbols, $dependencies, $path, $retry);
 				$declaration->settle_type(type_int64::instance());
@@ -56,6 +60,31 @@ final class Literal_Declaration_Preparation
 		}
 		$conversion = $type->prepare_declaration_conversion($declaration->initializer, $declaration->type_reference !== null ? conversion_context::typed_destination : conversion_context::inference);
 		$declaration->settle_type($type, $conversion);
+	}
+
+	/** Resolve every entry against the declared nominal enum, including across source edits. */
+	private static function enum_table(ast_enum_table_constant $declaration, scope $symbols, Dependency_Watches $dependencies): void
+	{
+		$declaration->begin_evaluation($symbols, $dependencies);
+		$syntax = $declaration->type_reference->first_child;
+		$bound = $syntax?->next_sibling;
+		$list = $declaration->initializer;
+		if (!($bound instanceof ast_extent_literal) || $bound->extent !== count($list->elements)) {
+			throw new diagnostic($list->source(), $list->byte_start(), 'Enum table requires a literal extent matching its element count');
+		}
+		$entry = $symbols->entry($syntax->lexical_root()->type_key($syntax->name));
+		$dependencies->watch($entry, $declaration);
+		$enum = $entry->declaration();
+		if (!($enum instanceof ast_enum_declaration) || $syntax->first_child !== null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Enum table requires a nominal enum element');
+		foreach ($list->elements as $item) {
+			$item->reset_preparation();
+			if ($item::class !== ast_name_expression::class || !Enum_Preparation::reference($item, $symbols, $declaration, $dependencies) || $item->type_def() !== $enum->definition) {
+				throw new diagnostic($item->source(), $item->byte_start(), 'Expected a case of ' . $enum->name());
+			}
+		}
+		$type = new enum_table_type($enum->definition, $bound->extent);
+		$list->settle_collection($type);
+		$declaration->settle_type($type);
 	}
 
 	/**

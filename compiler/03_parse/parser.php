@@ -1586,6 +1586,20 @@ final class Parser
 		}
 	}
 
+	/** Parse an ordered table with the containing type available for self::Case. */
+	public function table_initializer(string $owner): ast_collection_expression
+	{
+		$previous = $this->declaring_type;
+		$this->declaring_type = $owner;
+		try {
+			$list = $this->value();
+		} finally {
+			$this->declaring_type = $previous;
+		}
+		if ($list::class !== ast_collection_expression::class) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Expected an ordered enum case list');
+		return $list;
+	}
+
 	/** Parse a declaration literal, optionally retaining a name for an enum field default. */
 	public function literal_initializer(string $diagnostic, bool $allow_case = false, bool $allow_collection = false): ast_expression
 	{

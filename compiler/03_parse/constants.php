@@ -7,7 +7,7 @@ namespace scpp\compiler;
 final class Constant_Syntax
 {
 	/** Normalize required flavor type/name spelling and retain one initializer node. */
-	public static function read(Parser $parser, member_visibility $visibility = member_visibility::public, bool $namespace_constant = false): ast_constant_declaration
+	public static function read(Parser $parser, member_visibility $visibility = member_visibility::public, bool $namespace_constant = false, ?string $owner = null): ast_constant_declaration
 	{
 		$cursor = $parser->cursor;
 		$start = $cursor->position();
@@ -30,6 +30,11 @@ final class Constant_Syntax
 			$name = $cursor->name(token_kind::identifier);
 		}
 		$cursor->take(token_kind::assign, '=');
+		if ($owner !== null && $cursor->tokens->source->flavor === flavor::php && $type->name === 'fixed_array') {
+			$list = $parser->table_initializer($owner);
+			$end = $cursor->take(token_kind::semicolon, '; after enum table') + 1;
+			return new ast_enum_table_constant($start, $end, $name, $parser->source_namespace(), $type, $list, $visibility);
+		}
 		$initializer = $namespace_constant && type_int64::instance()->accepts_name($type->spelling())
 			? $parser->integer_initializer() : $parser->literal_initializer('Constant initializer requires a literal');
 		$end = $cursor->take(token_kind::semicolon, '; after constant initializer') + 1;

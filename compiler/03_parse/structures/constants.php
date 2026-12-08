@@ -42,7 +42,7 @@ class ast_constant_declaration extends ast_literal_declaration
 {
 	public function name(): string
 	{
-		return ($this->parent ?? null) instanceof ast_record_declaration
+		return ($this->parent ?? null) instanceof ast_method_owner
 			? $this->parent->name() . '::' . $this->short_name : parent::name();
 	}
 
@@ -75,8 +75,8 @@ class ast_constant_declaration extends ast_literal_declaration
 	}
 }
 
-/** A folded integer watches its inputs and propagates invalidation through its own published symbol. */
-final class ast_computed_integer_constant extends ast_constant_declaration implements dependency_watcher
+/** A dependent constant invalidates its consumers when a referenced declaration changes. */
+abstract class ast_dependent_constant extends ast_constant_declaration implements dependency_watcher
 {
 	private ?Dependency_Watches $dependencies = null;
 	private ?symbol_entry $entry = null;
@@ -87,7 +87,7 @@ final class ast_computed_integer_constant extends ast_constant_declaration imple
 	}
 
 	/** Replace previous subscriptions only when re-preparing this declaration. */
-	public function begin_fold(scope $symbols, Dependency_Watches $dependencies): bool
+	public function begin_evaluation(scope $symbols, Dependency_Watches $dependencies): bool
 	{
 		$retry = $this->entry !== null;
 		if ($retry) $this->dependencies->forget($this);
@@ -101,4 +101,14 @@ final class ast_computed_integer_constant extends ast_constant_declaration imple
 		$this->reset_preparation();
 		$this->dependencies?->changed($this->entry);
 	}
+}
+
+/** Integer expression folded during declaration preparation. */
+final class ast_computed_integer_constant extends ast_dependent_constant
+{
+}
+
+/** Ordered nominal enum cases published as immutable inline storage. */
+final class ast_enum_table_constant extends ast_dependent_constant
+{
 }

@@ -1156,6 +1156,15 @@ CPP;
 			}
 			$function = $declarations->syntax[$key];
 			if ($function instanceof ast_enum_declaration) continue;
+			if ($function instanceof ast_enum_table_constant) {
+				$type = $function->type_def();
+				$cases = [];
+				foreach ($function->initializer->elements as $item) $cases[] = $type->element->cpp_case($item->declaration());
+				$required_headers['array'] = true;
+				$layouts[] = new cpp_scoped_declaration('', 'inline constexpr ' . $type->cpp_type() . ' scpp_table_'
+					. self::qualified_name($function) . '{' . implode(', ', $cases) . "};\n");
+				continue;
+			}
 			if ($function instanceof ast_record_declaration) {
 				$this->type_prototypes($function, $records, $unit_headers, $required_headers, $layouts, $owners);
 				continue;
@@ -4059,6 +4068,12 @@ CPP;
 		}
 		if ($declaration instanceof runtime_integer_constant) {
 			return $declaration->value . 'LL';
+		}
+		if ($declaration instanceof ast_enum_table_constant) {
+			$enum = $declaration->type_def()->element->declaration;
+			$declarations->syntax($enum->symbol_key(), $enum);
+			$declarations->syntax($declaration->symbol_key(), $declaration);
+			return 'scpp_table_' . self::qualified_name($declaration);
 		}
 		if ($declaration instanceof ast_computed_integer_constant) return self::integer_spelling($declaration->constant());
 		if ($declaration instanceof ast_constant_declaration) {
