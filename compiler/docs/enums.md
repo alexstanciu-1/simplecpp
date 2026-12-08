@@ -136,20 +136,24 @@ qualification checks. Artifacts: `/tmp/scpp-enum-fields-verified/{fixtures,resul
 ## Function and method parameter defaults
 
 Ordinary functions, instance/static methods and constructors accept trailing exact-enum
-case defaults. Reference defaults remain rejected. The existing parser
+case defaults. A nullable enum parameter can default to a case of that enum
+or to null. Omission uses the declared default. An explicit null stays absent,
+including when the default is a present case with backing value zero.
+Reference defaults remain rejected. The existing parser
 already retains the default expression; no parser, binder or lowering changes are
 needed. No AST classes, properties, indexes or conversion records are added.
 
 `Function_Preparation::declarations` resolves a case through
 `Enum_Preparation::reference` with the callable as watcher. It then uses the existing
 typed-destination conversion and `settle_default` path. The enum case link lives on
-the parameter's existing name expression; the existing conversion is identity.
+the parameter's existing name expression. Required destinations use identity
+conversion and nullable destinations wrap the resolved case.
 This happens once per invalidated signature, not per call. Resolution uses the
 declaration's file namespace/imports even when the caller has a same-named enum.
 
 Omitted arguments reuse the prepared parameter expression in the common emitter;
 explicit arguments retain ordinary binding. Native calls receive the case constant
-directly, without runtime lookup or default wrappers. Existing signature watches
+in the declared parameter representation without a runtime lookup. Existing signature watches
 propagate enum changes to callable observers. This keeps the current conservative
 invalidation policy, including explicit callers, rather than adding omission-specific
 watch tables. Unchanged signatures skip preparation and no-op runs prepare no bodies.
@@ -159,8 +163,8 @@ functions, inline/shared instance receivers, static methods, multiple trailing
 defaults, omitted/explicit arguments, declaration-scope imports and rooted case
 names, changed defaults and backing values/width, case deletion, repeated failed
 retries and recovery against fresh artifacts. Reference defaults,
-wrong enum cases, integer/null/computed defaults and required-after-optional
-parameters are rejected before native compilation.
+wrong enum cases, integer/computed defaults, null defaults on required enum types,
+and required-after-optional parameters are rejected before native compilation.
 
 Verification passed 15 native fixtures and five regression suites (enum fields,
 enum defaults, scalar parameter defaults and their native proof, and struct methods).

@@ -586,6 +586,8 @@ if(BUILD_TESTING)
   add_test(NAME compiler_nullable_enum_fields_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/nullable_enum_fields_native.py)
   scpp_fixture_test(enum_fields php_constructor)
   set_tests_properties(compiler_enum_fields compiler_enum_fields_native PROPERTIES TIMEOUT 120)
+  add_test(NAME compiler_nullable_enum_defaults_native COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/nullable_enum_defaults_native.py)
   add_test(NAME compiler_enum_defaults COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/enum_defaults.php)
   scpp_fixture_test(enum_defaults php_0 php_2)
   set_tests_properties(compiler_enum_defaults compiler_enum_defaults_native PROPERTIES TIMEOUT 120)

@@ -998,12 +998,12 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/flavors/cpp	parameter	scpp\compiler\Cpp_Grammar::function_header($protected)	both	58	bool			26	bool		prepared	verified	bool	prepared
 03_parse/flavors/cpp	parameter	scpp\compiler\Cpp_Grammar::function_header($static)	both	58	bool			26	bool		prepared	verified	bool	prepared
 03_parse/flavors/cpp	parameter	scpp\compiler\Cpp_Grammar::function_start($parser)	both	18	Parser			19	Parser		prepared	verified	Parser	prepared
-03_parse/flavors/cpp	parameter	scpp\compiler\Cpp_Grammar::statement($collector)	both	69	Body_Collection			33	Body_Collection		type resolved independently	verified	Body_Collection	type resolved independently
-03_parse/flavors/cpp	parameter	scpp\compiler\Cpp_Grammar::statement($parser)	both	69	Parser			33	Parser		type resolved independently	verified	Parser	type resolved independently
-03_parse/flavors/cpp	parameter	scpp\compiler\Cpp_Grammar::statement($terminator)	both	69	?token_kind			33	?token_kind		type resolved independently	verified	?token_kind	type resolved independently
+03_parse/flavors/cpp	parameter	scpp\compiler\Cpp_Grammar::statement($collector)	both	69	Body_Collection			33	Body_Collection		prepared	verified	Body_Collection	prepared
+03_parse/flavors/cpp	parameter	scpp\compiler\Cpp_Grammar::statement($parser)	both	69	Parser			33	Parser		prepared	verified	Parser	prepared
+03_parse/flavors/cpp	parameter	scpp\compiler\Cpp_Grammar::statement($terminator)	both	69	?token_kind			33	?token_kind		prepared	verified	?token_kind	prepared
 03_parse/flavors/cpp	return	scpp\compiler\Cpp_Grammar::function_header	both	58	ast_function_declaration			26	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 03_parse/flavors/cpp	return	scpp\compiler\Cpp_Grammar::function_start	both	18	bool			19	bool		prepared	verified	bool	prepared
-03_parse/flavors/cpp	return	scpp\compiler\Cpp_Grammar::statement	both	69	ast_statement			33	ast_statement		type resolved independently	verified	ast_statement	type resolved independently
+03_parse/flavors/cpp	return	scpp\compiler\Cpp_Grammar::statement	both	69	ast_statement			33	ast_statement		prepared	verified	ast_statement	prepared
 03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::function_header($alias)	both	22	?string			24	?string		prepared	verified	?string	prepared
 03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::function_header($method)	both	22	bool			24	bool		prepared	verified	bool	prepared
 03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::function_header($parser)	both	22	Parser			24	Parser		prepared	verified	Parser	prepared
@@ -1011,12 +1011,12 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::function_header($protected)	both	22	bool			24	bool		prepared	verified	bool	prepared
 03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::function_header($static)	both	22	bool			24	bool		prepared	verified	bool	prepared
 03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::function_start($parser)	both	17	Parser			18	Parser		prepared	verified	Parser	prepared
-03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::statement($collector)	both	28	Body_Collection			31	Body_Collection		type resolved independently	verified	Body_Collection	type resolved independently
-03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::statement($parser)	both	28	Parser			31	Parser		type resolved independently	verified	Parser	type resolved independently
-03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::statement($terminator)	both	28	?token_kind			31	?token_kind		type resolved independently	verified	?token_kind	type resolved independently
+03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::statement($collector)	both	28	Body_Collection			31	Body_Collection		prepared	verified	Body_Collection	prepared
+03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::statement($parser)	both	28	Parser			31	Parser		prepared	verified	Parser	prepared
+03_parse/flavors/js	parameter	scpp\compiler\Js_Grammar::statement($terminator)	both	28	?token_kind			31	?token_kind		prepared	verified	?token_kind	prepared
 03_parse/flavors/js	return	scpp\compiler\Js_Grammar::function_header	both	22	ast_function_declaration			24	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 03_parse/flavors/js	return	scpp\compiler\Js_Grammar::function_start	both	17	bool			18	bool		prepared	verified	bool	prepared
-03_parse/flavors/js	return	scpp\compiler\Js_Grammar::statement	both	28	ast_statement			31	ast_statement		type resolved independently	verified	ast_statement	type resolved independently
+03_parse/flavors/js	return	scpp\compiler\Js_Grammar::statement	both	28	ast_statement			31	ast_statement		prepared	verified	ast_statement	prepared
 03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::function_header($alias)	both	22	?string			24	?string		prepared	verified	?string	prepared
 03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::function_header($method)	both	22	bool			24	bool		prepared	verified	bool	prepared
 03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::function_header($parser)	both	22	Parser			24	Parser		prepared	verified	Parser	prepared
@@ -1024,12 +1024,12 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::function_header($protected)	both	22	bool			24	bool		prepared	verified	bool	prepared
 03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::function_header($static)	both	22	bool			24	bool		prepared	verified	bool	prepared
 03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::function_start($parser)	both	17	Parser			18	Parser		prepared	verified	Parser	prepared
-03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::statement($collector)	both	28	Body_Collection			31	Body_Collection		type resolved independently	verified	Body_Collection	type resolved independently
-03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::statement($parser)	both	28	Parser			31	Parser		type resolved independently	verified	Parser	type resolved independently
-03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::statement($terminator)	both	28	?token_kind			31	?token_kind		type resolved independently	verified	?token_kind	type resolved independently
+03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::statement($collector)	both	28	Body_Collection			31	Body_Collection		prepared	verified	Body_Collection	prepared
+03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::statement($parser)	both	28	Parser			31	Parser		prepared	verified	Parser	prepared
+03_parse/flavors/php	parameter	scpp\compiler\Php_Grammar::statement($terminator)	both	28	?token_kind			31	?token_kind		prepared	verified	?token_kind	prepared
 03_parse/flavors/php	return	scpp\compiler\Php_Grammar::function_header	both	22	ast_function_declaration			24	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 03_parse/flavors/php	return	scpp\compiler\Php_Grammar::function_start	both	17	bool			18	bool		prepared	verified	bool	prepared
-03_parse/flavors/php	return	scpp\compiler\Php_Grammar::statement	both	28	ast_statement			31	ast_statement		type resolved independently	verified	ast_statement	type resolved independently
+03_parse/flavors/php	return	scpp\compiler\Php_Grammar::statement	both	28	ast_statement			31	ast_statement		prepared	verified	ast_statement	prepared
 03_parse/flavors/python	constant	scpp\compiler\Python_Grammar::COMPARISON_PRECEDENCE	both	10	int			10	int		prepared	verified	int	prepared
 03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::function_header($alias)	both	17	?string			19	?string		prepared	verified	?string	prepared
 03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::function_header($method)	both	17	bool			19	bool		prepared	verified	bool	prepared
@@ -1039,13 +1039,13 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::function_header($static)	both	17	bool			19	bool		prepared	verified	bool	prepared
 03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::function_start($parser)	both	12	Parser			13	Parser		prepared	verified	Parser	prepared
 03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::precedence($operator)	both	40	binary_operator			33	binary_operator		prepared	verified	binary_operator	prepared
-03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::statement($collector)	both	23	Body_Collection			26	Body_Collection		type resolved independently	verified	Body_Collection	type resolved independently
-03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::statement($parser)	both	23	Parser			26	Parser		type resolved independently	verified	Parser	type resolved independently
-03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::statement($terminator)	both	23	?token_kind			26	?token_kind		type resolved independently	verified	?token_kind	type resolved independently
+03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::statement($collector)	both	23	Body_Collection			26	Body_Collection		prepared	verified	Body_Collection	prepared
+03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::statement($parser)	both	23	Parser			26	Parser		prepared	verified	Parser	prepared
+03_parse/flavors/python	parameter	scpp\compiler\Python_Grammar::statement($terminator)	both	23	?token_kind			26	?token_kind		prepared	verified	?token_kind	prepared
 03_parse/flavors/python	return	scpp\compiler\Python_Grammar::function_header	both	17	ast_function_declaration			19	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 03_parse/flavors/python	return	scpp\compiler\Python_Grammar::function_start	both	12	bool			13	bool		prepared	verified	bool	prepared
 03_parse/flavors/python	return	scpp\compiler\Python_Grammar::precedence	both	40	int		uint8	33	uint8		prepared	verified	uint8	prepared
-03_parse/flavors/python	return	scpp\compiler\Python_Grammar::statement	both	23	ast_statement			26	ast_statement		type resolved independently	verified	ast_statement	type resolved independently
+03_parse/flavors/python	return	scpp\compiler\Python_Grammar::statement	both	23	ast_statement			26	ast_statement		prepared	verified	ast_statement	prepared
 03_parse/globals	parameter	scpp\compiler\Global_Syntax::read($parser)	both	10	Parser			11	Parser		prepared	verified	Parser	prepared
 03_parse/globals	parameter	scpp\compiler\Global_Syntax::read($static)	both	10	bool			11	bool		prepared	verified	bool	prepared
 03_parse/globals	parameter	scpp\compiler\Global_Syntax::read($visibility)	both	10	member_visibility			11	member_visibility		prepared	verified	member_visibility	prepared
@@ -1123,10 +1123,10 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/parser	parameter	scpp\compiler\Parser::arguments($allow_unpack)	both	1253	bool			376	bool		prepared	verified	bool	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::arm_body($collector)	both	760	Body_Collection			222	Body_Collection		prepared	verified	Body_Collection	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::arm_body($grammar)	both	760	statement_grammar			222	statement_grammar		prepared	verified	statement_grammar	prepared
-03_parse/parser	parameter	scpp\compiler\Parser::assignment($intent)	both	2839	assignment_intent			809	assignment_intent		type resolved independently	verified	assignment_intent	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::assignment($name)	both	2839	string			809	string		type resolved independently	verified	string	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::assignment($start)	both	2839	int		uint32	809	uint32		type resolved independently	verified	uint32	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::assignment($terminator)	both	2840	?token_kind			810	?token_kind		type resolved independently	verified	?token_kind	type resolved independently
+03_parse/parser	parameter	scpp\compiler\Parser::assignment($intent)	both	2839	assignment_intent			809	assignment_intent		prepared	verified	assignment_intent	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::assignment($name)	both	2839	string			809	string		prepared	verified	string	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::assignment($start)	both	2839	int		uint32	809	uint32		prepared	verified	uint32	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::assignment($terminator)	both	2840	?token_kind			810	?token_kind		prepared	verified	?token_kind	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::assignment_chain($collector)	both	2803	Body_Collection			802	Body_Collection		prepared	verified	Body_Collection	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::assignment_chain($name_kind)	both	2803	token_kind			802	token_kind		prepared	verified	token_kind	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::atom($argument_operand)	both	2392	bool			722	bool		prepared	verified	bool	prepared
@@ -1165,10 +1165,10 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/parser	parameter	scpp\compiler\Parser::contribute($members)	both	306	array	&	list<ast_record_member>	133	vector<ast_record_member>	&	prepared	verified	vector<ast_record_member>	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::contribute($uses)	both	305	array		array<string,ast_type_reference>	132	hash<ast_type_reference,string>		prepared	verified	hash<ast_type_reference,string>	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::create_root($namespace)	both	112	?string			92	?string		prepared	verified	?string	prepared
-03_parse/parser	parameter	scpp\compiler\Parser::declaration($name)	both	2636	string			729	string		type resolved independently	verified	string	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::declaration($start)	both	2636	int		uint32	729	uint32		type resolved independently	verified	uint32	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::declaration($terminator)	both	2636	?token_kind			729	?token_kind		type resolved independently	verified	?token_kind	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::declaration($type_reference)	both	2636	?ast_type_reference			729	?ast_type_reference		type resolved independently	verified	?ast_type_reference	type resolved independently
+03_parse/parser	parameter	scpp\compiler\Parser::declaration($name)	both	2636	string			729	string		prepared	verified	string	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::declaration($start)	both	2636	int		uint32	729	uint32		prepared	verified	uint32	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::declaration($terminator)	both	2636	?token_kind			729	?token_kind		prepared	verified	?token_kind	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::declaration($type_reference)	both	2636	?ast_type_reference			729	?ast_type_reference		prepared	verified	?ast_type_reference	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::destructure($collector)	both	441	Body_Collection			161	Body_Collection		prepared	verified	Body_Collection	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::destructure($statements)	both	441	array	&	list<ast_statement>	161	vector<ast_statement>	&	prepared	verified	vector<ast_statement>	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::enter_declaring_type($owner)	both	1622	?string			486	?string		prepared	verified	?string	prepared
@@ -1233,11 +1233,11 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/parser	parameter	scpp\compiler\Parser::primary($field_target)	both	1857	bool			570	bool		prepared	verified	bool	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::probe_position($index)	both	2883	int			853	int		prepared	verified	int	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::property_statement_start($prefix)	both	2678	bool			743	bool		prepared	verified	bool	prepared
-03_parse/parser	parameter	scpp\compiler\Parser::property_update($operator)	both	2696	update_operator			755	update_operator		type resolved independently	verified	update_operator	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::property_update($postfix)	both	2696	bool			755	bool		type resolved independently	verified	bool	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::property_update($start)	both	2696	int		uint32	755	uint32		type resolved independently	verified	uint32	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::property_update($target)	both	2696	ast_expression			755	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::property_update($terminator)	both	2697	?token_kind			756	?token_kind		type resolved independently	verified	?token_kind	type resolved independently
+03_parse/parser	parameter	scpp\compiler\Parser::property_update($operator)	both	2696	update_operator			755	update_operator		prepared	verified	update_operator	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::property_update($postfix)	both	2696	bool			755	bool		prepared	verified	bool	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::property_update($start)	both	2696	int		uint32	755	uint32		prepared	verified	uint32	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::property_update($target)	both	2696	ast_expression			755	ast_expression		prepared	verified	ast_expression	prepared
+03_parse/parser	parameter	scpp\compiler\Parser::property_update($terminator)	both	2697	?token_kind			756	?token_kind		prepared	verified	?token_kind	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::property_write($target)	both	1692	ast_storage_root			519	ast_storage_root		prepared	verified	ast_storage_root	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::provider_expression($syntax)	both	2155	provider_syntax			660	provider_syntax		prepared	verified	provider_syntax	prepared
 03_parse/parser	parameter	scpp\compiler\Parser::provider_position($blocks)	both	2873	array		array<int,provider_syntax>	839	hash<provider_syntax,int>		prepared	verified	hash<provider_syntax,int>	prepared
@@ -1303,13 +1303,13 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/parser	parameter	scpp\compiler\statement_grammar::function_header($protected)	both	63	bool			40	bool		prepared	verified	bool	prepared
 03_parse/parser	parameter	scpp\compiler\statement_grammar::function_header($static)	both	63	bool			40	bool		prepared	verified	bool	prepared
 03_parse/parser	parameter	scpp\compiler\statement_grammar::function_start($parser)	both	62	Parser			39	Parser		prepared	verified	Parser	prepared
-03_parse/parser	parameter	scpp\compiler\statement_grammar::statement($collector)	both	61	Body_Collection			38	Body_Collection		type resolved independently	verified	Body_Collection	type resolved independently
-03_parse/parser	parameter	scpp\compiler\statement_grammar::statement($parser)	both	61	Parser			38	Parser		type resolved independently	verified	Parser	type resolved independently
-03_parse/parser	parameter	scpp\compiler\statement_grammar::statement($terminator)	both	61	?token_kind			38	?token_kind		type resolved independently	verified	?token_kind	type resolved independently
+03_parse/parser	parameter	scpp\compiler\statement_grammar::statement($collector)	both	61	Body_Collection			38	Body_Collection		prepared	verified	Body_Collection	prepared
+03_parse/parser	parameter	scpp\compiler\statement_grammar::statement($parser)	both	61	Parser			38	Parser		prepared	verified	Parser	prepared
+03_parse/parser	parameter	scpp\compiler\statement_grammar::statement($terminator)	both	61	?token_kind			38	?token_kind		prepared	verified	?token_kind	prepared
 03_parse/parser	return	scpp\compiler\Parser::__construct	both	101				81			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/parser	return	scpp\compiler\Parser::arguments	both	1253	parsed_arguments			376	parsed_arguments		prepared	verified	parsed_arguments	prepared
 03_parse/parser	return	scpp\compiler\Parser::arm_body	both	760	ast_block			222	ast_block		prepared	verified	ast_block	prepared
-03_parse/parser	return	scpp\compiler\Parser::assignment	both	2840	ast_assignment_statement			810	ast_assignment_statement		type resolved independently	verified	ast_assignment_statement	type resolved independently
+03_parse/parser	return	scpp\compiler\Parser::assignment	both	2840	ast_assignment_statement			810	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
 03_parse/parser	return	scpp\compiler\Parser::assignment_chain	both	2803	ast_block_statement			802	ast_block_statement		prepared	verified	ast_block_statement	prepared
 03_parse/parser	return	scpp\compiler\Parser::assignment_value	both	1599	ast_expression			472	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/parser	return	scpp\compiler\Parser::atom	both	2392	ast_expression			722	ast_expression		prepared	verified	ast_expression	prepared
@@ -1335,7 +1335,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/parser	return	scpp\compiler\Parser::constant_label	both	703	ast_expression			201	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/parser	return	scpp\compiler\Parser::contribute	both	306	void			133	void		prepared	verified	void	prepared
 03_parse/parser	return	scpp\compiler\Parser::create_root	both	112	ast_file_node			92	ast_file_node		prepared	verified	ast_file_node	prepared
-03_parse/parser	return	scpp\compiler\Parser::declaration	both	2636	ast_local_declaration			729	ast_local_declaration		type resolved independently	verified	ast_local_declaration	type resolved independently
+03_parse/parser	return	scpp\compiler\Parser::declaration	both	2636	ast_local_declaration			729	ast_local_declaration		prepared	verified	ast_local_declaration	prepared
 03_parse/parser	return	scpp\compiler\Parser::destructure	both	441	void			161	void		prepared	verified	void	prepared
 03_parse/parser	return	scpp\compiler\Parser::echo_statement	both	1399	ast_echo_statement			417	ast_echo_statement		prepared	verified	ast_echo_statement	prepared
 03_parse/parser	return	scpp\compiler\Parser::enter_declaring_type	both	1622	?string			486	?string		prepared	verified	?string	prepared
@@ -1381,7 +1381,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/parser	return	scpp\compiler\Parser::primary	both	1857	ast_expression			570	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/parser	return	scpp\compiler\Parser::probe_position	both	2883	bool			853	bool		prepared	verified	bool	prepared
 03_parse/parser	return	scpp\compiler\Parser::property_statement_start	both	2678	bool			743	bool		prepared	verified	bool	prepared
-03_parse/parser	return	scpp\compiler\Parser::property_update	both	2697	ast_property_update			756	ast_property_update		type resolved independently	verified	ast_property_update	type resolved independently
+03_parse/parser	return	scpp\compiler\Parser::property_update	both	2697	ast_property_update			756	ast_property_update		prepared	verified	ast_property_update	prepared
 03_parse/parser	return	scpp\compiler\Parser::property_write	both	1692	ast_statement			519	ast_statement		prepared	verified	ast_statement	prepared
 03_parse/parser	return	scpp\compiler\Parser::provider_expression	both	2155	ast_expression			660	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/parser	return	scpp\compiler\Parser::provider_position	both	2873	bool			839	bool		prepared	verified	bool	prepared
@@ -1423,7 +1423,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/parser	return	scpp\compiler\parsed_arguments::named_binding	both	51	?Named_Arguments			28	?Named_Arguments		prepared	verified	?Named_Arguments	prepared
 03_parse/parser	return	scpp\compiler\statement_grammar::function_header	both	63	ast_function_declaration			40	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 03_parse/parser	return	scpp\compiler\statement_grammar::function_start	both	62	bool			39	bool		prepared	verified	bool	prepared
-03_parse/parser	return	scpp\compiler\statement_grammar::statement	both	61	ast_statement			38	ast_statement		type resolved independently	verified	ast_statement	type resolved independently
+03_parse/parser	return	scpp\compiler\statement_grammar::statement	both	61	ast_statement			38	ast_statement		prepared	verified	ast_statement	prepared
 03_parse/structs	field	scpp\compiler\trait_method_alias::$adaptation_token	both	11	int		uint32	11	uint32		prepared	verified	uint32	prepared
 03_parse/structs	field	scpp\compiler\trait_method_alias::$alias_name	both	10	string			10	string		prepared	verified	string	prepared
 03_parse/structs	field	scpp\compiler\trait_method_alias::$original_name	both	9	string			9	string		prepared	verified	string	prepared
@@ -3187,9 +3187,9 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/enums	parameter	scpp\compiler\Enum_Preparation::reference($watcher)	both	74	dependency_watcher			17	dependency_watcher		prepared	verified	dependency_watcher	prepared
 04_analyze/prepare/enums	return	scpp\compiler\Enum_Preparation::declaration	both	10	void			11	void		prepared	verified	void	prepared
 04_analyze/prepare/enums	return	scpp\compiler\Enum_Preparation::reference	both	74	bool			17	bool		prepared	verified	bool	prepared
-04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::bodies($dependencies)	both	485	?Dependency_Watches			86	?Dependency_Watches		prepared	verified	?Dependency_Watches	prepared
-04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::bodies($file)	both	485	ast_file_node			86	ast_file_node		prepared	verified	ast_file_node	prepared
-04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::bodies($symbols)	both	485	scope			86	scope		prepared	verified	scope	prepared
+04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::bodies($dependencies)	both	486	?Dependency_Watches			86	?Dependency_Watches		prepared	verified	?Dependency_Watches	prepared
+04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::bodies($file)	both	486	ast_file_node			86	ast_file_node		prepared	verified	ast_file_node	prepared
+04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::bodies($symbols)	both	486	scope			86	scope		prepared	verified	scope	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::declarations($dependencies)	both	228	?Dependency_Watches			41	?Dependency_Watches		prepared	verified	?Dependency_Watches	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::declarations($layout_errors)	both	228	array		array<string,diagnostic>	41	hash<diagnostic,string>		prepared	verified	hash<diagnostic,string>	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::declarations($symbols)	both	228	scope			41	scope		prepared	verified	scope	prepared
@@ -3200,8 +3200,8 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::parameter_default($parameter)	both	436	ast_parameter_declaration			72	ast_parameter_declaration		prepared	verified	ast_parameter_declaration	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::parameter_default($symbols)	both	436	scope			72	scope		prepared	verified	scope	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::parameter_default($watcher)	both	436	dependency_watcher			72	dependency_watcher		prepared	verified	dependency_watcher	prepared
-04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::reference_return_origin($declaration)	both	467	statement_return_target			79	statement_return_target		prepared	verified	statement_return_target	prepared
-04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::reference_return_origin($type)	both	467	type_definition			79	type_definition		prepared	verified	type_definition	prepared
+04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::reference_return_origin($declaration)	both	468	statement_return_target			79	statement_return_target		prepared	verified	statement_return_target	prepared
+04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::reference_return_origin($type)	both	468	type_definition			79	type_definition		prepared	verified	type_definition	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::require_pack_type($parameter)	both	428	ast_parameter_declaration			66	ast_parameter_declaration		prepared	verified	ast_parameter_declaration	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::require_pack_type($type)	both	428	?type_definition			66	?type_definition		prepared	verified	?type_definition	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::reset($function)	both	10	ast_function_declaration			11	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
@@ -3215,12 +3215,12 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::signature($watcher)	both	293	dependency_watcher			60	dependency_watcher		prepared	verified	dependency_watcher	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::signature_layouts_ready($symbols)	both	281	scope			53	scope		prepared	verified	scope	prepared
 04_analyze/prepare/functions	parameter	scpp\compiler\Function_Preparation::signature_layouts_ready($type)	both	281	?ast_type_reference			53	?ast_type_reference		prepared	verified	?ast_type_reference	prepared
-04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::bodies	both	485	void			86	void		prepared	verified	void	prepared
+04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::bodies	both	486	void			86	void		prepared	verified	void	prepared
 04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::declarations	both	228	scope			41	scope		prepared	verified	scope	prepared
 04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::expression	both	137	void			35	void		prepared	verified	void	prepared
 04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::independent_signature	both	267	bool			47	bool		prepared	verified	bool	prepared
 04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::parameter_default	both	436	void			72	void		prepared	verified	void	prepared
-04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::reference_return_origin	both	467	int		uint32	79	uint32		prepared	verified	uint32	prepared
+04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::reference_return_origin	both	468	int		uint32	79	uint32		prepared	verified	uint32	prepared
 04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::require_pack_type	both	428	void			66	void		prepared	verified	void	prepared
 04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::reset	both	10	void			11	void		prepared	verified	void	prepared
 04_analyze/prepare/functions	return	scpp\compiler\Function_Preparation::reset_block	both	25	void			23	void		prepared	verified	void	prepared

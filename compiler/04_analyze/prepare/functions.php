@@ -448,7 +448,8 @@ final class Function_Preparation
 			$parameter->settle_default(value_conversion::identity);
 			return;
 		}
-		if ($parameter_type instanceof enum_type_definition) {
+		if ($parameter_type instanceof enum_type_definition
+			|| ($parameter_type instanceof nullable_enum_type_definition && $default instanceof ast_name_expression)) {
 			if (!($default instanceof ast_name_expression)
 				|| !Enum_Preparation::reference($default, $symbols, $watcher, $dependencies)) {
 				throw new diagnostic($default->source(), $default->byte_start(), 'Enum parameter default requires an enum case');

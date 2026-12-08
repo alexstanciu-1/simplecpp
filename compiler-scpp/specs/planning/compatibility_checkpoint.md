@@ -771,3 +771,15 @@ field and the vector element's field after the original owner left scope.
 
 All 152 mirror files parsed. The header union diagnostic cleared. The eight
 nullable enum defaults across five files remain.
+
+### Nullable enum parameter defaults
+
+Shared parameter preparation resolves a named case for a nullable enum
+destination through the existing enum resolver and stores the ordinary
+typed-destination conversion. A native PHP-flavor fixture checks the omitted
+zero-backed case, explicit null, a different case and an omitted null default.
+A foreign enum with identical backing is rejected. Renaming a case invalidates
+the unchanged signature and repairing the default matches fresh compilation.
+
+All 152 mirror files parsed. All eight optional terminator diagnostics cleared.
+Grouped preparation now reports one missing override on Cpp_Grammar::function_header.
