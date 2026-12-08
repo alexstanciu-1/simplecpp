@@ -1435,7 +1435,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/blocks	field	scpp\compiler\ast_take_expression::$outputs	both	296	array		list<ast_take_output>	286	vector<ast_take_output>		prepared	verified	vector<ast_take_output>	prepared
 03_parse/structures/blocks	field	scpp\compiler\ast_take_expression::$slots	both	293	array		list<ast_local_binding>	283	vector<weak<ast_local_binding>>		prepared	verified	vector<weak<ast_local_binding>>	prepared; non-owning elements in typed inventory
 03_parse/structures/blocks	field	scpp\compiler\ast_take_statement::$value	both	312	ast_take_expression			306	ast_take_expression		prepared	verified	ast_take_expression	prepared
-03_parse/structures/blocks	field	scpp\compiler\ast_throw_expression::$conversion	both	201	?int		uint16	202	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/blocks	field	scpp\compiler\ast_throw_expression::$conversion	both	201	?int		uint16	202	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/blocks	field	scpp\compiler\ast_throw_expression::$operand	both	198	ast_expression			199	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/blocks	field	scpp\compiler\ast_throw_statement::$operation	both	220	ast_throw_expression			219	ast_throw_expression		prepared	verified	ast_throw_expression	prepared
 03_parse/structures/blocks	field	scpp\compiler\ast_try_statement::$body	both	259	ast_block			252	ast_block		prepared	verified	ast_block	prepared
@@ -1510,7 +1510,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/blocks	return	scpp\compiler\ast_throw_statement::__construct	both	222				222			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/blocks	return	scpp\compiler\ast_try_statement::__construct	both	277				272			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/blocks	return	scpp\compiler\ast_writable_element::origin	both	186	?self			190	?ast_writable_element		prepared	verified	?ast_writable_element	prepared; lexical self
-03_parse/structures/collections	field	scpp\compiler\ast_append_statement::$conversion	both	233	?int		uint16	213	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/collections	field	scpp\compiler\ast_append_statement::$conversion	both	233	?int		uint16	213	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_append_statement::$prepared_root	both	231	?ast_storage_root			211	?ast_storage_root		prepared	needs a decision		Validate ownership and lifetime at this site
 03_parse/structures/collections	field	scpp\compiler\ast_append_statement::$receiver	both	225	ast_index_path			205	ast_index_store_receiver		prepared	verified	ast_index_store_receiver	Shared indexed-store receiver contract
 03_parse/structures/collections	field	scpp\compiler\ast_append_statement::$value	both	227	ast_expression			207	ast_expression		prepared	verified	ast_expression	prepared
@@ -1520,7 +1520,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/collections	field	scpp\compiler\ast_collection_literal::$record_call	both	9	?ast_data_construction			11	?ast_data_construction		prepared	verified	?ast_data_construction	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_collection_literal::$suspends	mirror only					10	bool		prepared	verified		Mirror-only site; prepared
 03_parse/structures/collections	field	scpp\compiler\ast_destructure_read::$last	both	209	bool			186	bool		prepared	verified	bool	prepared
-03_parse/structures/collections	field	scpp\compiler\ast_index_assignment::$conversion	both	280	?int		uint16	261	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/collections	field	scpp\compiler\ast_index_assignment::$conversion	both	280	?int		uint16	261	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_index_assignment::$index	both	272	ast_expression			253	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_index_assignment::$prepared_root	both	278	?ast_storage_root			259	?ast_storage_root		prepared	needs a decision		Validate ownership and lifetime at this site
 03_parse/structures/collections	field	scpp\compiler\ast_index_assignment::$receiver	both	270	ast_index_path			251	ast_index_store_receiver		prepared	verified	ast_index_store_receiver	Shared indexed-store receiver contract
@@ -1532,14 +1532,14 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/collections	field	scpp\compiler\ast_index_update::$target	both	365	ast_index_expression			333	ast_index_expression		prepared	verified	ast_index_expression	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_keyed_collection_expression::$entries	both	87	array		list<ast_keyed_entry>	90	vector<ast_keyed_entry>		prepared	verified	vector<ast_keyed_entry>	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_keyed_collection_expression::$suspends	PHP only	90	bool							known mapping to apply	bool	Mirror declaration absent at this path; reconcile symbol first
-03_parse/structures/collections	field	scpp\compiler\ast_keyed_entry::$conversion	both	71	?int		uint16	75	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/collections	field	scpp\compiler\ast_keyed_entry::$conversion	both	71	?int		uint16	75	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_keyed_entry::$key	both	68	ast_expression			72	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_keyed_entry::$value	both	69	ast_expression			73	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/collections	field	scpp\compiler\prepared_index_mutation::$prepared_root	both	327	?ast_storage_root			297	?ast_storage_root			known mapping to apply	?ast_storage_root	Spelling matches; native type qualification outstanding
 03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::__construct($end)	both	237	int		uint32	218	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::__construct($receiver)	both	237	ast_index_path			218	ast_index_store_receiver		prepared	verified	ast_index_store_receiver	Shared indexed-store receiver contract
 03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::__construct($value)	both	237	ast_expression			218	ast_expression		prepared	verified	ast_expression	prepared
-03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::settle_append($conversion)	both	247	int		uint16	225	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::settle_append($conversion)	both	247	int		uint16	225	uint16		prepared	verified	uint16	prepared
 03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::settle_append($prepared_root)	both	247	?ast_storage_root			225	?ast_storage_root		prepared	verified	?ast_storage_root	prepared
 03_parse/structures/collections	parameter	scpp\compiler\ast_collection_expression::__construct($elements)	both	33	array		list<ast_expression>	37	vector<ast_expression>		prepared	verified	vector<ast_expression>	prepared
 03_parse/structures/collections	parameter	scpp\compiler\ast_collection_expression::__construct($end)	both	33	int		uint32	37	int		prepared	known mapping to apply	uint32	PHP inline width hint
@@ -1556,7 +1556,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/collections	parameter	scpp\compiler\ast_index_assignment::__construct($index)	both	284	ast_expression			266	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/collections	parameter	scpp\compiler\ast_index_assignment::__construct($receiver)	both	284	ast_index_path			266	ast_index_store_receiver		prepared	verified	ast_index_store_receiver	Shared indexed-store receiver contract
 03_parse/structures/collections	parameter	scpp\compiler\ast_index_assignment::__construct($value)	both	284	ast_expression			266	ast_expression		prepared	verified	ast_expression	prepared
-03_parse/structures/collections	parameter	scpp\compiler\ast_index_assignment::settle_write($conversion)	both	296	int		uint16	273	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/collections	parameter	scpp\compiler\ast_index_assignment::settle_write($conversion)	both	296	int		uint16	273	uint16		prepared	verified	uint16	prepared
 03_parse/structures/collections	parameter	scpp\compiler\ast_index_assignment::settle_write($prepared_root)	both	296	?ast_storage_root			273	?ast_storage_root		prepared	verified	?ast_storage_root	prepared
 03_parse/structures/collections	parameter	scpp\compiler\ast_index_compound::__construct($end)	both	345	int		uint32	315	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/collections	parameter	scpp\compiler\ast_index_compound::__construct($operator)	both	345	binary_operator			315	binary_operator		prepared	verified	binary_operator	prepared
@@ -1583,17 +1583,17 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/collections	parameter	scpp\compiler\ast_keyed_entry::__construct($key)	both	73	ast_expression			78	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/collections	parameter	scpp\compiler\ast_keyed_entry::__construct($value)	both	73	ast_expression			78	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_append_statement::__construct	both	237				218			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-03_parse/structures/collections	return	scpp\compiler\ast_append_statement::conversion	both	253	int		uint16	230	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/collections	return	scpp\compiler\ast_append_statement::conversion	both	253	int		uint16	230	uint16		prepared	verified	uint16	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_append_statement::reset_preparation	both	258	void			236	void		prepared	verified	void	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_append_statement::settle_append	both	247	void			225	void		prepared	verified	void	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_collection_expression::__construct	both	33				37			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-03_parse/structures/collections	return	scpp\compiler\ast_collection_expression::element_conversion	both	48	int		uint16	53	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/collections	return	scpp\compiler\ast_collection_expression::element_conversion	both	48	int		uint16	53	uint16		prepared	verified	uint16	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_collection_expression::reset_preparation	both	53	void			59	void		prepared	verified	void	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_collection_expression::settle_collection	both	42	void			48	void		prepared	verified	void	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_collection_literal::settle_record	both	11	void			14	void		prepared	verified	void	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_destructure_read::__construct	both	209				189			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/collections	return	scpp\compiler\ast_index_assignment::__construct	both	284				266			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-03_parse/structures/collections	return	scpp\compiler\ast_index_assignment::conversion	both	302	int		uint16	278	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/collections	return	scpp\compiler\ast_index_assignment::conversion	both	302	int		uint16	278	uint16		prepared	verified	uint16	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_index_assignment::index_operand	both	313	?ast_expression			244	?ast_expression		prepared	verified	?ast_expression	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_index_assignment::reset_preparation	both	307	void			284	void		prepared	verified	void	prepared
 03_parse/structures/collections	return	scpp\compiler\ast_index_assignment::settle_write	both	296	void			273	void		prepared	verified	void	prepared
@@ -1616,20 +1616,20 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/common	constant	scpp\compiler\ast_clean_statement::OPERATION	both	423	string			425	string		prepared	verified	string	prepared
 03_parse/structures/common	constant	scpp\compiler\ast_unset_statement::OPERATION	both	439	string			437	string		prepared	verified	string	prepared
 03_parse/structures/common	field	scpp\compiler\ast_assignment_snapshot::$context_target	both	390	string			390	string		prepared	verified	string	prepared
-03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$conversion	both	480	?int		uint16	467	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$conversion	both	480	?int		uint16	467	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$execution_type	both	482	?type_definition			470	?type_definition		prepared	needs a decision		Validate ownership and lifetime at this site
 03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$intent	both	474	assignment_intent			461	assignment_intent		prepared	verified	assignment_intent	prepared
-03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$left_conversion	both	484	int		uint16	472	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$left_conversion	both	484	int		uint16	472	uint16		prepared	verified	uint16	prepared
 03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$operator	both	476	?binary_operator			463	?binary_operator		prepared	verified	?binary_operator	prepared
 03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$value	both	473	ast_expression			460	ast_expression		prepared	verified	ast_expression	prepared
-03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$write_back	both	486	int		uint16	474	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/common	field	scpp\compiler\ast_assignment_statement::$write_back	both	486	int		uint16	474	uint16		prepared	verified	uint16	prepared
 03_parse/structures/common	field	scpp\compiler\ast_destructure_position::$position	both	31	int		uint32	32	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/common	field	scpp\compiler\ast_destructure_source::$borrow	both	400	bool			403	bool		prepared	verified	bool	prepared
 03_parse/structures/common	field	scpp\compiler\ast_keyword_expression::$word	both	61	string			65	string		prepared	verified	string	prepared
 03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$constant	both	271	int|float|bool|null		int64|float64|bool|null	284	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
 03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$constant_known	PHP only	273	bool							known mapping to apply	bool	Mirror declaration absent at this path; reconcile symbol first
 03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$id	both	263	int		uint32	276	int		prepared	known mapping to apply	uint32	PHP inline width hint
-03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$initialization	both	275	?int		uint16	286	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$initialization	both	275	?int		uint16	286	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$initializer	both	265	ast_expression			278	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$type_def	both	269	?type_definition			282	?type_definition		prepared	verified	?type_definition	prepared
 03_parse/structures/common	field	scpp\compiler\ast_local_declaration::$type_reference	both	261	?ast_type_reference			274	?ast_type_reference		prepared	verified	?ast_type_reference	prepared
@@ -1656,12 +1656,12 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::prepare_coalescing_assignment($storage)	both	520	type_definition			504	type_definition		prepared	verified	type_definition	prepared
 03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::prepare_local_compound($local)	both	536	ast_local_binding			517	ast_local_binding		prepared	verified	ast_local_binding	prepared
 03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::prepare_storage_compound($storage)	both	543	type_definition			523	type_definition		prepared	verified	type_definition	prepared
-03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_assignment($conversion)	both	513	int		uint16	498	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_assignment($conversion)	both	513	int		uint16	498	uint16		prepared	verified	uint16	prepared
 03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_assignment($local)	both	513	ast_local_binding			498	ast_local_binding		prepared	verified	ast_local_binding	prepared
 03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($execution)	both	564	type_definition			529	type_definition		prepared	verified	type_definition	prepared
-03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($left)	both	565	int		uint16	530	int		prepared	known mapping to apply	uint16	PHP inline width hint
-03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($right)	both	565	int		uint16	530	int		prepared	known mapping to apply	uint16	PHP inline width hint
-03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($write_back)	both	565	int		uint16	530	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($left)	both	565	int		uint16	530	uint16		prepared	verified	uint16	prepared
+03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($right)	both	565	int		uint16	530	uint16		prepared	verified	uint16	prepared
+03_parse/structures/common	parameter	scpp\compiler\ast_assignment_statement::settle_compound($write_back)	both	565	int		uint16	530	uint16		prepared	verified	uint16	prepared
 03_parse/structures/common	parameter	scpp\compiler\ast_clean_statement::prepare_reset($local)	both	426	ast_local_binding			429	ast_local_binding		prepared	verified	ast_local_binding	prepared
 03_parse/structures/common	parameter	scpp\compiler\ast_destructure_position::__construct($position)	both	31	int		uint32	35	set:		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/common	parameter	scpp\compiler\ast_destructure_position::__construct($start)	both	31	int		uint32	35	int		prepared	known mapping to apply	uint32	PHP inline width hint
@@ -1680,7 +1680,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::__construct($type_reference)	both	284	?ast_type_reference			296	?ast_type_reference		prepared	verified	?ast_type_reference	prepared
 03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::identify($id)	both	312	int		uint32	321	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::settle_type($constant)	both	326	int|float|bool|null|constant_evaluation		int64|float64|bool|null|constant_evaluation	332	constant_fact		type resolved independently	verified	constant_fact	Five-state numeric constant contract
-03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::settle_type($conversion)	both	327	int		uint16	333	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::settle_type($conversion)	both	327	int		uint16	333	uint16		type resolved independently	verified	uint16	type resolved independently
 03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::settle_type($known)	PHP only	327	bool							known mapping to apply	bool	Mirror declaration absent at this path; reconcile symbol first
 03_parse/structures/common	parameter	scpp\compiler\ast_local_declaration::settle_type($type)	both	326	type_definition			332	type_definition		type resolved independently	verified	type_definition	type resolved independently
 03_parse/structures/common	parameter	scpp\compiler\ast_name_expression::__construct($constant_only)	both	112	bool			116	bool		prepared	verified	bool	prepared
@@ -1728,9 +1728,9 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::calculates_value	both	530	bool			510	bool		prepared	verified	bool	prepared
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::constant	both	599	int|float|bool|null		int64|float64|bool|null	560	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::constant_known	both	606	bool			567	bool		prepared	verified	bool	prepared
-03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::conversion	both	593	int		uint16	553	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::conversion	both	593	int		uint16	553	uint16		prepared	verified	uint16	prepared
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::execution_type	both	576	type_definition			535	type_definition		prepared	verified	type_definition	prepared
-03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::left_conversion	both	581	int		uint16	541	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::left_conversion	both	581	int		uint16	541	uint16		prepared	verified	uint16	prepared
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::prepare_coalescing_assignment	both	520	void			504	void		prepared	verified	void	prepared
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::prepare_local_compound	both	536	void			517	void		prepared	verified	void	prepared
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::prepare_storage_compound	both	543	void			523	void		prepared	verified	void	prepared
@@ -1738,7 +1738,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::settle_assignment	both	513	void			498	void		prepared	verified	void	prepared
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::settle_compound	both	565	void			530	void		prepared	verified	void	prepared
 03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::simple_compound_rhs	both	507	bool			492	bool		prepared	verified	bool	prepared
-03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::write_back	both	587	int		uint16	547	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/common	return	scpp\compiler\ast_assignment_statement::write_back	both	587	int		uint16	547	uint16		prepared	verified	uint16	prepared
 03_parse/structures/common	return	scpp\compiler\ast_clean_statement::prepare_reset	both	426	void			429	void		prepared	verified	void	prepared
 03_parse/structures/common	return	scpp\compiler\ast_destructure_position::__construct	both	31				35			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/common	return	scpp\compiler\ast_destructure_source::reset_preparation	both	402	void			406	void		prepared	verified	void	prepared
@@ -1755,7 +1755,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/common	return	scpp\compiler\ast_local_declaration::direct_signature	mirror only					265	?callable_signature		prepared	verified		Mirror-only site; prepared
 03_parse/structures/common	return	scpp\compiler\ast_local_declaration::duplicate_category	both	297	declaration_duplicate_category			303	declaration_duplicate_category		prepared	verified	declaration_duplicate_category	prepared
 03_parse/structures/common	return	scpp\compiler\ast_local_declaration::identify	both	312	void			321	void		prepared	verified	void	prepared
-03_parse/structures/common	return	scpp\compiler\ast_local_declaration::initialization	both	356	int		uint16	358	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/common	return	scpp\compiler\ast_local_declaration::initialization	both	356	int		uint16	358	uint16		prepared	verified	uint16	prepared
 03_parse/structures/common	return	scpp\compiler\ast_local_declaration::name_position	both	366	int		uint32	369	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/common	return	scpp\compiler\ast_local_declaration::reset_preparation	both	317	void			326	void		prepared	verified	void	prepared
 03_parse/structures/common	return	scpp\compiler\ast_local_declaration::settle_type	both	327	void			333	void		type resolved independently	verified	void	type resolved independently
@@ -1888,18 +1888,18 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/expressions	enum case	scpp\compiler\unary_operator::positive	both	239	scpp\compiler\unary_operator			202	scpp\compiler\unary_operator		prepared	verified	scpp\compiler\unary_operator	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$execution_type	both	166	?type_definition			143	?type_definition		prepared	needs a decision		Validate ownership and lifetime at this site
 03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$left	both	159	ast_expression			135	ast_expression		prepared	verified	ast_expression	prepared
-03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$left_conversion	both	170	int		uint16	147	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$left_conversion	both	170	int		uint16	147	uint16		prepared	verified	uint16	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$operator	both	162	binary_operator			138	binary_operator		prepared	verified	binary_operator	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$peer_equality	both	168	?prepared_peer_equality			145	?prepared_peer_equality		prepared	verified	?prepared_peer_equality	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$right	both	161	ast_expression			137	ast_expression		prepared	verified	ast_expression	prepared
-03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$right_conversion	both	172	int		uint16	149	int		prepared	known mapping to apply	uint16	PHP inline width hint
-03_parse/structures/expressions	field	scpp\compiler\ast_cast_expression::$conversion	both	301	?int		uint16	261	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/expressions	field	scpp\compiler\ast_binary_expression::$right_conversion	both	172	int		uint16	149	uint16		prepared	verified	uint16	prepared
+03_parse/structures/expressions	field	scpp\compiler\ast_cast_expression::$conversion	both	301	?int		uint16	261	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_cast_expression::$operand	both	295	ast_expression			255	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_cast_expression::$text_formatter	both	299	?callable_signature			259	weak<callable_signature>		prepared	verified	weak<callable_signature>	Observer link to the declaring owner
 03_parse/structures/expressions	field	scpp\compiler\ast_cast_expression::$type_reference	both	293	ast_type_reference			253	ast_type_reference		prepared	verified	ast_type_reference	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_comparison_chain::$links	both	106	array		list<ast_binary_expression>	80	vector<ast_binary_expression>		prepared	verified	vector<ast_binary_expression>	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_comparison_chain::$suspends	both	103	bool			78	bool		prepared	verified	bool	prepared
-03_parse/structures/expressions	field	scpp\compiler\ast_condition_assignment::$conversion	both	390	?int		uint16	346	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/expressions	field	scpp\compiler\ast_condition_assignment::$conversion	both	390	?int		uint16	346	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_condition_assignment::$target	both	392	ast_name_expression			348	ast_name_expression		prepared	verified	ast_name_expression	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_condition_assignment::$value	both	393	ast_expression			349	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_isset_expression::$indexed_entry	both	343	?ast_index_expression			301	?ast_index_expression		prepared	verified	?ast_index_expression	prepared
@@ -1909,24 +1909,24 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/expressions	field	scpp\compiler\ast_unary_expression::$operator	both	247	unary_operator			210	unary_operator		prepared	verified	unary_operator	prepared
 03_parse/structures/expressions	field	scpp\compiler\ast_update_expression::$update	both	369	ast_update_statement			324	ast_update_statement		prepared	verified	ast_update_statement	prepared
 03_parse/structures/expressions	field	scpp\compiler\prepared_peer_equality::$execution	both	139	?type_definition			115	?type_definition		prepared	verified	?type_definition	prepared
-03_parse/structures/expressions	field	scpp\compiler\prepared_peer_equality::$left_conversion	both	140	int		uint16	116	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/expressions	field	scpp\compiler\prepared_peer_equality::$left_conversion	both	140	int		uint16	116	uint16		prepared	verified	uint16	prepared
 03_parse/structures/expressions	field	scpp\compiler\prepared_peer_equality::$observation	both	145	?result_observation			119	?result_observation		prepared	verified	?result_observation	prepared
 03_parse/structures/expressions	field	scpp\compiler\prepared_peer_equality::$operator	both	138	binary_operator			114	binary_operator		prepared	verified	binary_operator	prepared
-03_parse/structures/expressions	field	scpp\compiler\prepared_peer_equality::$right_conversion	both	141	int		uint16	117	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/expressions	field	scpp\compiler\prepared_peer_equality::$right_conversion	both	141	int		uint16	117	uint16		prepared	verified	uint16	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::__construct($left)	both	177	ast_expression			155	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::__construct($operator)	both	177	binary_operator			155	binary_operator		prepared	verified	binary_operator	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::__construct($right)	both	177	ast_expression			155	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($execution)	both	189	?type_definition			163	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($folded)	both	190	?int		?int64	164	?int		type resolved independently	verified	?int	type resolved independently
-03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($left)	both	190	int		uint16	164	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($left)	both	190	int		uint16	164	uint16		type resolved independently	verified	uint16	type resolved independently
 03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($peer_equality)	both	190	?prepared_peer_equality			164	?prepared_peer_equality		type resolved independently	verified	?prepared_peer_equality	type resolved independently
 03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($result)	both	189	type_definition			163	type_definition		type resolved independently	verified	type_definition	type resolved independently
-03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($right)	both	190	int		uint16	164	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/expressions	parameter	scpp\compiler\ast_binary_expression::settle_binary($right)	both	190	int		uint16	164	uint16		type resolved independently	verified	uint16	type resolved independently
 03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::__construct($end)	both	305	int		uint32	266	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::__construct($operand)	both	306	ast_expression			267	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::__construct($start)	both	305	int		uint32	266	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::__construct($type_reference)	both	305	ast_type_reference			266	ast_type_reference		prepared	verified	ast_type_reference	prepared
-03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::settle_cast($conversion)	both	317	int		uint16	275	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::settle_cast($conversion)	both	317	int		uint16	275	uint16		prepared	verified	uint16	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_cast_expression::settle_cast($type)	both	317	type_definition			275	type_definition		prepared	verified	type_definition	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_comparison_chain::__construct($end)	both	106	int			85	int		prepared	verified	int	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_comparison_chain::__construct($links)	both	106	array		list<ast_binary_expression>	85	set:		prepared	verified	vector<ast_binary_expression>	prepared
@@ -1935,7 +1935,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/expressions	parameter	scpp\compiler\ast_condition_assignment::__construct($start)	both	392	int		uint32	352	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/expressions	parameter	scpp\compiler\ast_condition_assignment::__construct($target)	both	392	ast_name_expression			352	set:		prepared	verified	ast_name_expression	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_condition_assignment::__construct($value)	both	393	ast_expression			353	set:		prepared	verified	ast_expression	prepared
-03_parse/structures/expressions	parameter	scpp\compiler\ast_condition_assignment::settle_assignment($conversion)	both	418	int		uint16	366	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/expressions	parameter	scpp\compiler\ast_condition_assignment::settle_assignment($conversion)	both	418	int		uint16	366	uint16		prepared	verified	uint16	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_condition_assignment::settle_assignment($local)	both	418	ast_local_declaration			366	ast_local_declaration		prepared	verified	ast_local_declaration	prepared
 03_parse/structures/expressions	parameter	scpp\compiler\ast_isset_expression::__construct($end)	both	346	int		uint32	305	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/expressions	parameter	scpp\compiler\ast_isset_expression::__construct($operand)	both	346	ast_expression			305	ast_expression		prepared	verified	ast_expression	prepared
@@ -1964,7 +1964,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/expressions	return	scpp\compiler\ast_binary_expression::reset_preparation	both	207	void			174	void		prepared	verified	void	prepared
 03_parse/structures/expressions	return	scpp\compiler\ast_binary_expression::settle_binary	both	190	void			164	void		type resolved independently	verified	void	type resolved independently
 03_parse/structures/expressions	return	scpp\compiler\ast_cast_expression::__construct	both	305				266			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-03_parse/structures/expressions	return	scpp\compiler\ast_cast_expression::conversion	both	323	int		uint16	280	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/expressions	return	scpp\compiler\ast_cast_expression::conversion	both	323	int		uint16	280	uint16		prepared	verified	uint16	prepared
 03_parse/structures/expressions	return	scpp\compiler\ast_cast_expression::reset_preparation	both	328	void			285	void		prepared	verified	void	prepared
 03_parse/structures/expressions	return	scpp\compiler\ast_cast_expression::settle_cast	both	317	void			275	void		prepared	verified	void	prepared
 03_parse/structures/expressions	return	scpp\compiler\ast_comparison_chain::__construct	both	106				85			prepared	verified	implicit void	Lifecycle signature on both source ASTs
@@ -2061,7 +2061,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$body	both	211	ast_closure_body			201	ast_expression|ast_block			known mapping to apply	ast_closure_body	Current PHP nominal contract replaces mirror union
 03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$borrowed_writes	both	196	array		list<uint32>	197	vector<uint32>		prepared	verified	vector<uint32>	prepared
 03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$captures	both	211	array		list<ast_closure_capture>	202	vector<ast_closure_capture>		prepared	verified	vector<ast_closure_capture>	prepared
-03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$conversion	both	193	int		uint16	194	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$conversion	both	193	int		uint16	194	uint16		prepared	verified	uint16	prepared
 03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$explicit_receiver	both	212	bool			203	bool		prepared	verified	bool	prepared
 03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$is_async	PHP only	204	bool							known mapping to apply	bool	Mirror declaration absent at this path; reconcile symbol first
 03_parse/structures/functions	field	scpp\compiler\ast_lambda_expression::$is_implicit_entry	PHP only	201	bool							known mapping to apply	bool	Mirror declaration absent at this path; reconcile symbol first
@@ -2072,7 +2072,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/functions	field	scpp\compiler\ast_named_call::$named	both	627	Named_Arguments			673	Named_Arguments		prepared	verified	Named_Arguments	prepared
 03_parse/structures/functions	field	scpp\compiler\ast_named_call::$unpacked	both	632	bool			675	bool		prepared	verified	bool	prepared
 03_parse/structures/functions	field	scpp\compiler\ast_provider_call::$syntax	both	1204	provider_syntax			1161	provider_syntax		prepared	verified	provider_syntax	prepared
-03_parse/structures/functions	field	scpp\compiler\ast_return_statement::$conversion	both	1166	?int		uint16|null	1126	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/functions	field	scpp\compiler\ast_return_statement::$conversion	both	1166	?int		uint16|null	1126	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/functions	field	scpp\compiler\ast_return_statement::$value	both	1162	?ast_expression			1122	?ast_expression		prepared	verified	?ast_expression	prepared
 03_parse/structures/functions	field	scpp\compiler\ast_unpacked_call::$unpacked	PHP only	500	bool							known mapping to apply	bool	Mirror declaration absent at this path; reconcile symbol first
 03_parse/structures/functions	field	scpp\compiler\statement_return_target::$is_async	PHP only	149	bool							verified	is_async	Getter-only interface property mapped to checked accessor methods
@@ -2204,7 +2204,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/functions	parameter	scpp\compiler\ast_lambda_expression::parameter_name($slot)	mirror only					221	int		type resolved independently	verified		Mirror-only site; type resolved independently
 03_parse/structures/functions	parameter	scpp\compiler\ast_lambda_expression::parameter_required($slot)	mirror only					226	int		type resolved independently	verified		Mirror-only site; type resolved independently
 03_parse/structures/functions	parameter	scpp\compiler\ast_lambda_expression::settle_lambda($borrowed_writes)	both	247	array		list<uint32>	278	vector<uint32>		type resolved independently	verified	vector<uint32>	type resolved independently
-03_parse/structures/functions	parameter	scpp\compiler\ast_lambda_expression::settle_lambda($conversion)	both	247	int		uint16	278	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/functions	parameter	scpp\compiler\ast_lambda_expression::settle_lambda($conversion)	both	247	int		uint16	278	uint16		type resolved independently	verified	uint16	type resolved independently
 03_parse/structures/functions	parameter	scpp\compiler\ast_lambda_expression::settle_lambda($type)	both	247	lambda_type_definition			278	lambda_type_definition		type resolved independently	verified	lambda_type_definition	type resolved independently
 03_parse/structures/functions	parameter	scpp\compiler\ast_named_call::__construct($arguments)	both	631	array		list<ast_expression>	682	vector<ast_expression>		prepared	verified	vector<ast_expression>	prepared
 03_parse/structures/functions	parameter	scpp\compiler\ast_named_call::__construct($end)	both	630	int		uint32	681	int		prepared	known mapping to apply	uint32	PHP inline width hint
@@ -2228,7 +2228,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/functions	parameter	scpp\compiler\ast_return_statement::__construct($end)	both	1173	int		uint32	1134	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/functions	parameter	scpp\compiler\ast_return_statement::__construct($start)	both	1173	int		uint32	1134	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/functions	parameter	scpp\compiler\ast_return_statement::__construct($value)	both	1174	?ast_expression			1135	?ast_expression		prepared	verified	?ast_expression	prepared
-03_parse/structures/functions	parameter	scpp\compiler\ast_return_statement::settle_conversion($conversion)	both	1182	int		uint16	1142	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/functions	parameter	scpp\compiler\ast_return_statement::settle_conversion($conversion)	both	1182	int		uint16	1142	uint16		prepared	verified	uint16	prepared
 03_parse/structures/functions	parameter	scpp\compiler\statement_return_target::parameter_at($slot)	mirror only					137	int		prepared	verified		Mirror-only site; prepared
 03_parse/structures/functions	return	scpp\compiler\Named_Arguments::__construct	both	544				615			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/functions	return	scpp\compiler\Named_Arguments::bind_slots	both	551	void			625	void		prepared	verified	void	prepared
@@ -2244,7 +2244,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::callable_binding	both	427	?ast_local_binding			482	?ast_local_binding		prepared	verified	?ast_local_binding	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::chain_receiver	mirror only					342	?ast_expression		prepared	verified		Mirror-only site; prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::constructed_record	both	366	?ast_record_declaration			408	?ast_record_declaration		prepared	verified	?ast_record_declaration	prepared
-03_parse/structures/functions	return	scpp\compiler\ast_call_expression::conversion	both	474	int		uint16	533	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/functions	return	scpp\compiler\ast_call_expression::conversion	both	474	int		uint16	533	uint16		prepared	verified	uint16	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::direct_signature	mirror only					291	?callable_signature		prepared	verified		Mirror-only site; prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::expression_qualified	both	317	bool			359	bool		prepared	verified	bool	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_call_expression::function_def	both	432	callable_signature			489	callable_signature		prepared	verified	callable_signature	prepared
@@ -2352,7 +2352,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/functions	return	scpp\compiler\ast_parameter_list::variadic_slot	both	158	?int			149	?int		type resolved independently	verified	?int	type resolved independently
 03_parse/structures/functions	return	scpp\compiler\ast_provider_call::__construct	both	1207				1166			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/functions	return	scpp\compiler\ast_return_statement::__construct	both	1173				1134			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-03_parse/structures/functions	return	scpp\compiler\ast_return_statement::conversion	both	1190	int		uint16	1147	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/functions	return	scpp\compiler\ast_return_statement::conversion	both	1190	int		uint16	1147	uint16		prepared	verified	uint16	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_return_statement::reset_preparation	both	1195	void			1153	void		prepared	verified	void	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_return_statement::settle_conversion	both	1182	void			1142	void		prepared	verified	void	prepared
 03_parse/structures/functions	return	scpp\compiler\ast_unpacked_call::has_unpacked_tail	mirror only					556	bool		prepared	verified		Mirror-only site; prepared
@@ -2378,7 +2378,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/imports	parameter	scpp\compiler\ast_import::__construct($start)	both	19	int		uint32	20	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/imports	parameter	scpp\compiler\ast_import::__construct($target)	both	20	string			21	string		prepared	verified	string	prepared
 03_parse/structures/imports	return	scpp\compiler\ast_import::__construct	both	19				20			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-03_parse/structures/literals	field	scpp\compiler\ast_literal_declaration::$initialization	both	26	?int		uint16	24	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/literals	field	scpp\compiler\ast_literal_declaration::$initialization	both	26	?int		uint16	24	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/literals	field	scpp\compiler\ast_literal_declaration::$initializer	both	20	?ast_expression			18	?ast_expression		prepared	verified	?ast_expression	prepared
 03_parse/structures/literals	field	scpp\compiler\ast_literal_declaration::$trait_origin	both	15	?ast_trait_declaration			13	?ast_trait_declaration		prepared	needs a decision		Validate ownership and lifetime at this site
 03_parse/structures/literals	field	scpp\compiler\ast_literal_declaration::$type_def	both	24	?type_definition			22	?type_definition		prepared	verified	?type_definition	prepared
@@ -2391,10 +2391,10 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/literals	parameter	scpp\compiler\ast_literal_declaration::__construct($start)	both	30	int		uint32	29	int		type resolved independently	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/literals	parameter	scpp\compiler\ast_literal_declaration::__construct($type_reference)	both	31	?ast_type_reference			30	?ast_type_reference		type resolved independently	verified	?ast_type_reference	type resolved independently
 03_parse/structures/literals	parameter	scpp\compiler\ast_literal_declaration::__construct($visibility)	both	31	member_visibility			30	member_visibility		type resolved independently	verified	member_visibility	type resolved independently
-03_parse/structures/literals	parameter	scpp\compiler\ast_literal_declaration::settle_type($conversion)	both	57	int		uint16	49	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/literals	parameter	scpp\compiler\ast_literal_declaration::settle_type($conversion)	both	57	int		uint16	49	uint16		type resolved independently	verified	uint16	type resolved independently
 03_parse/structures/literals	parameter	scpp\compiler\ast_literal_declaration::settle_type($type)	both	57	type_definition			49	type_definition		type resolved independently	verified	type_definition	type resolved independently
 03_parse/structures/literals	return	scpp\compiler\ast_literal_declaration::__construct	both	30				29			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-03_parse/structures/literals	return	scpp\compiler\ast_literal_declaration::initialization	both	67	int		uint16	54	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/literals	return	scpp\compiler\ast_literal_declaration::initialization	both	67	int		uint16	54	uint16		prepared	verified	uint16	prepared
 03_parse/structures/literals	return	scpp\compiler\ast_literal_declaration::reset_preparation	both	44	void			37	void		prepared	verified	void	prepared
 03_parse/structures/literals	return	scpp\compiler\ast_literal_declaration::settle_type	both	57	void			49	void		type resolved independently	verified	void	type resolved independently
 03_parse/structures/literals	return	scpp\compiler\ast_literal_declaration::type_def	both	72	type_definition			60	type_definition		prepared	verified	type_definition	prepared
@@ -2403,7 +2403,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/loops	field	scpp\compiler\ast_for_statement::$initializers	both	71	array		list<ast_statement>	72	vector<ast_statement>		prepared	verified	vector<ast_statement>	prepared
 03_parse/structures/loops	field	scpp\compiler\ast_for_statement::$scope	both	73	scope			75	scope		prepared	verified	scope	prepared
 03_parse/structures/loops	field	scpp\compiler\ast_for_statement::$updates	both	72	array		list<ast_statement>	74	vector<ast_statement>		prepared	verified	vector<ast_statement>	prepared
-03_parse/structures/loops	field	scpp\compiler\ast_foreach_statement::$conversion	both	132	?int		uint16	145	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/loops	field	scpp\compiler\ast_foreach_statement::$conversion	both	132	?int		uint16	145	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/loops	field	scpp\compiler\ast_foreach_statement::$destination	both	130	?ast_local_binding			143	?ast_local_binding		prepared	needs a decision		Validate ownership and lifetime at this site
 03_parse/structures/loops	field	scpp\compiler\ast_foreach_statement::$key	both	122	?ast_produced_binding			135	?ast_produced_binding		prepared	verified	?ast_produced_binding	prepared
 03_parse/structures/loops	field	scpp\compiler\ast_foreach_statement::$keys_only	both	134	bool			147	bool		prepared	verified	bool	prepared
@@ -2461,8 +2461,8 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/match	field	scpp\compiler\ast_match_expression::$subject	both	63	ast_expression			57	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/match	field	scpp\compiler\ast_match_expression::$suspends	both	68	bool			62	bool		prepared	verified	bool	prepared
 03_parse/structures/match	field	scpp\compiler\ast_ternary_expression::$condition	both	50	ast_expression			42	ast_expression		prepared	verified	ast_expression	prepared
-03_parse/structures/match	field	scpp\compiler\ast_ternary_expression::$false_conversion	both	48	int		uint16	40	int		prepared	known mapping to apply	uint16	PHP inline width hint
-03_parse/structures/match	field	scpp\compiler\ast_ternary_expression::$true_conversion	both	47	int		uint16	39	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/match	field	scpp\compiler\ast_ternary_expression::$false_conversion	both	48	int		uint16	40	uint16		prepared	verified	uint16	prepared
+03_parse/structures/match	field	scpp\compiler\ast_ternary_expression::$true_conversion	both	47	int		uint16	39	uint16		prepared	verified	uint16	prepared
 03_parse/structures/match	field	scpp\compiler\ast_ternary_expression::$when_false	both	51	ast_expression			44	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/match	field	scpp\compiler\ast_ternary_expression::$when_true	both	50	?ast_expression			43	?ast_expression		prepared	verified	?ast_expression	prepared
 03_parse/structures/match	parameter	scpp\compiler\ast_match_arm::__construct($end)	both	15	int		uint32	17	int		prepared	known mapping to apply	uint32	PHP inline width hint
@@ -2525,7 +2525,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::__construct($name)	both	30	string			33	string		type resolved independently	verified	string	type resolved independently
 03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::__construct($start)	both	31	int		uint32	34	int		type resolved independently	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::__construct($type_reference)	both	30	?ast_type_reference			33	?ast_type_reference		type resolved independently	verified	?ast_type_reference	type resolved independently
-03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::settle_default($conversion)	both	89	int		uint16	86	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::settle_default($conversion)	both	89	int		uint16	86	uint16		prepared	verified	uint16	prepared
 03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::settle_type($type)	both	76	type_definition			75	type_definition		prepared	verified	type_definition	prepared
 03_parse/structures/parameters	return	scpp\compiler\ast_field_parameter::effective_default	both	133	?ast_expression			121	?ast_expression		prepared	verified	?ast_expression	prepared
 03_parse/structures/parameters	return	scpp\compiler\ast_field_parameter::field	both	128	?ast_instance_field			120	?ast_instance_field		prepared	verified	?ast_instance_field	prepared
@@ -2533,7 +2533,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::__construct	both	30				33			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::constant	both	105	int|float|bool|null		int64|float64|bool|null	97	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
 03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::constant_known	both	111	bool			104	bool		prepared	verified	bool	prepared
-03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::default_conversion	both	84	int		uint16	80	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::default_conversion	both	84	int		uint16	80	uint16		prepared	verified	uint16	prepared
 03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::direct_signature	mirror only					9	?callable_signature		prepared	verified		Mirror-only site; prepared
 03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::duplicate_category	both	56	declaration_duplicate_category			51	declaration_duplicate_category		prepared	verified	declaration_duplicate_category	prepared
 03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::effective_default	both	46	?ast_expression			42	?ast_expression		prepared	verified	?ast_expression	prepared
@@ -2661,7 +2661,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/source	return	scpp\compiler\reflection_attribute_use::__construct	both	14				11			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/source	return	scpp\compiler\resolved_attribute_binding::__construct	both	82				61			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/strings	field	scpp\compiler\ast_interpolated_string::$parts	both	176	array		list<ast_interpolation_part>	186	vector<ast_interpolation_part>		prepared	verified	vector<ast_interpolation_part>	prepared
-03_parse/structures/strings	field	scpp\compiler\ast_interpolation_conversion::$conversion	both	94	?int		uint16|null	92	?int			known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/strings	field	scpp\compiler\ast_interpolation_conversion::$conversion	both	94	?int		uint16|null	92	?uint16			known mapping to apply	?uint16	Matches PHP hint; native qualification outstanding
 03_parse/structures/strings	field	scpp\compiler\ast_interpolation_conversion::$text_formatter	both	92	?callable_signature			90	weak<callable_signature>			known mapping to apply	weak<callable_signature>	Observer link to the declaring owner
 03_parse/structures/strings	field	scpp\compiler\ast_string_expression::$decoded_bytes	both	18	?string			18	?string		prepared	verified	?string	prepared
 03_parse/structures/strings	field	scpp\compiler\ast_string_part_range::$length	both	49	int		uint32	45	int			known mapping to apply	uint32	PHP inline width hint
@@ -2679,7 +2679,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/strings	parameter	scpp\compiler\ast_string_token_slice::__construct($token)	both	72	int		uint32	72	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/strings	return	scpp\compiler\ast_interpolated_string::__construct	both	179				191			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/strings	return	scpp\compiler\ast_interpolated_string::settle_string	both	188	void			197	void		prepared	verified	void	prepared
-03_parse/structures/strings	return	scpp\compiler\ast_interpolation_conversion::conversion	both	113	int		uint16	101	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/strings	return	scpp\compiler\ast_interpolation_conversion::conversion	both	113	int		uint16	101	uint16		type resolved independently	verified	uint16	type resolved independently
 03_parse/structures/strings	return	scpp\compiler\ast_interpolation_conversion::prepare_text	both	97	void			96	void		type resolved independently	verified	void	type resolved independently
 03_parse/structures/strings	return	scpp\compiler\ast_interpolation_conversion::reset_preparation	PHP only	118	void							known mapping to apply	void	Mirror declaration absent at this path; reconcile symbol first
 03_parse/structures/strings	return	scpp\compiler\ast_interpolation_conversion::reset_text_conversion	mirror only					106	void		type resolved independently	verified		Mirror-only site; type resolved independently
@@ -2707,7 +2707,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/structs	field	scpp\compiler\ast_construction_expression::$conversions	both	204	array		list<uint16>	180	vector<uint16>		prepared	verified	vector<uint16>	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_construction_expression::$named	both	208	?Named_Arguments			182	?Named_Arguments		prepared	verified	?Named_Arguments	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_construction_expression::$unpacked	both	208	bool			183	bool		prepared	verified	bool	prepared
-03_parse/structures/structs	field	scpp\compiler\ast_field_assignment::$conversion	both	404	?int		uint16	425	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/structs	field	scpp\compiler\ast_field_assignment::$conversion	both	404	?int		uint16	425	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_field_assignment::$retain_selected_owner	both	400	bool			421	bool		prepared	verified	bool	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_field_assignment::$target	both	394	ast_storage_root			415	ast_storage_root		prepared	verified	ast_storage_root	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_field_assignment::$transfer	both	402	bool			423	bool		prepared	verified	bool	prepared
@@ -2715,7 +2715,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/structs	field	scpp\compiler\ast_field_expression::$field	both	294	string			313	string		prepared	verified	string	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_field_expression::$key_write_root	both	298	?ast_storage_root			317	?ast_storage_root		prepared	verified	?ast_storage_root	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_field_expression::$receiver	both	293	ast_expression			312	ast_expression		prepared	verified	ast_expression	prepared
-03_parse/structures/structs	field	scpp\compiler\ast_instance_field::$conversion	both	33	int		uint16	34	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/structs	field	scpp\compiler\ast_instance_field::$conversion	both	33	int		uint16	34	uint16		prepared	verified	uint16	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_instance_field::$initializer	both	25	?ast_expression			26	?ast_expression		prepared	verified	?ast_expression	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_instance_field::$is_private	both	26	bool			27	bool		prepared	verified	bool	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_instance_field::$is_private_set	both	28	bool			29	bool		prepared	verified	bool	prepared
@@ -2725,7 +2725,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/structs	field	scpp\compiler\ast_instance_field::$type_def	both	35	?type_definition			36	?type_definition		prepared	verified	?type_definition	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_instance_field::$type_reference	both	23	ast_type_reference			24	ast_type_reference		prepared	verified	ast_type_reference	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_new_expression::$target	both	276	ast_type_reference			289	ast_type_reference		prepared	verified	ast_type_reference	prepared
-03_parse/structures/structs	field	scpp\compiler\ast_nullsafe_member::$conversion	both	356	int		uint16	370	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/structs	field	scpp\compiler\ast_nullsafe_member::$conversion	both	356	int		uint16	370	uint16		prepared	verified	uint16	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_nullsafe_member::$enum_property	both	355	?dependency_use			369	?dependency_use		prepared	verified	?dependency_use	prepared
 03_parse/structures/structs	field	scpp\compiler\ast_nullsafe_member::$guarded_member	both	361	ast_member_site			372	weak<ast_member_site>		prepared	verified	weak<ast_member_site>	Observer link to the declaring owner
 03_parse/structures/structs	field	scpp\compiler\ast_nullsafe_member::$operand	both	353	ast_chain_site			367	ast_chain_site		prepared	verified	ast_chain_site	prepared
@@ -2820,7 +2820,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/structs	return	scpp\compiler\ast_base_initialization::__construct	both	468				482			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/structs	return	scpp\compiler\ast_base_statement::__construct	both	483				495			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/structs	return	scpp\compiler\ast_construction_expression::__construct	both	207				190			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-03_parse/structures/structs	return	scpp\compiler\ast_construction_expression::conversion	both	222	int		uint16	211	int		prepared	known mapping to apply	uint16	PHP inline width hint
+03_parse/structures/structs	return	scpp\compiler\ast_construction_expression::conversion	both	222	int		uint16	211	uint16		prepared	verified	uint16	prepared
 03_parse/structures/structs	return	scpp\compiler\ast_construction_expression::has_unpacked_tail	mirror only					198	bool		prepared	verified		Mirror-only site; prepared
 03_parse/structures/structs	return	scpp\compiler\ast_construction_expression::reset_preparation	both	227	void			217	void		prepared	verified	void	prepared
 03_parse/structures/structs	return	scpp\compiler\ast_construction_expression::settle_construction	both	216	void			206	void		prepared	verified	void	prepared
@@ -2920,9 +2920,9 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/types	return	scpp\compiler\ast_type_reference::spelling	both	32	string			28	string		prepared	verified	string	prepared
 03_parse/structures/types	return	scpp\compiler\ast_variadic_type_reference::__construct	both	81				66			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/types	return	scpp\compiler\ast_variadic_type_reference::spelling	both	86	string			72	string		prepared	verified	string	prepared
-03_parse/structures/yield	field	scpp\compiler\ast_yield_statement::$conversion	both	15	?int		uint16	15	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/yield	field	scpp\compiler\ast_yield_statement::$conversion	both	15	?int		uint16	15	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/yield	field	scpp\compiler\ast_yield_statement::$key	both	12	?ast_expression			12	?ast_expression		prepared	verified	?ast_expression	prepared
-03_parse/structures/yield	field	scpp\compiler\ast_yield_statement::$key_conversion	both	17	?int		uint16	17	?int		prepared	known mapping to apply	?uint16	PHP inline width hint
+03_parse/structures/yield	field	scpp\compiler\ast_yield_statement::$key_conversion	both	17	?int		uint16	17	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/yield	field	scpp\compiler\ast_yield_statement::$value	both	10	ast_expression			10	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/yield	parameter	scpp\compiler\ast_yield_statement::__construct($end)	both	20	int		uint32	21	int		prepared	known mapping to apply	uint32	PHP inline width hint
 03_parse/structures/yield	parameter	scpp\compiler\ast_yield_statement::__construct($key)	both	20	?ast_expression			21	?ast_expression		prepared	verified	?ast_expression	prepared
@@ -3605,10 +3605,10 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepare_await_context	both	3122	void			695	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepare_formatter	both	2789	?callable_signature			602	?callable_signature		prepared	verified	?callable_signature	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepare_index_mutation	both	1133	?ast_storage_root			320	?ast_storage_root		prepared	verified	?ast_storage_root	prepared
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepare_local_initialization	both	1324	int		uint16	364	int		prepared	known mapping to apply	uint16	PHP inline width hint
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepare_local_initialization	both	1324	int		uint16	364	uint16		prepared	verified	uint16	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepare_take	both	1770	void			499	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepare_throw	both	1703	void			462	void		prepared	verified	void	prepared
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepared_return_conversion	both	2951	int		uint16	663	int		prepared	known mapping to apply	uint16	PHP inline width hint
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepared_return_conversion	both	2951	int		uint16	663	uint16		prepared	verified	uint16	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::prepared_selection_result	both	1752	void			487	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::qualified_call	both	3545	bool			736	bool		prepared	verified	bool	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::receiver_owner	both	2985	ast_method_owner			676	ast_method_owner		prepared	verified	ast_method_owner	prepared
@@ -3629,7 +3629,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::reserve_array_bytes	both	1111	void			303	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::resolve_value_name	both	2367	bool			530	bool		prepared	verified	bool	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::retain_member_place	both	1399	void			398	void		prepared	verified	void	prepared
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::return_conversion	both	2939	int		uint16	656	int		prepared	known mapping to apply	uint16	PHP inline width hint
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::return_conversion	both	2939	int		uint16	656	uint16		prepared	verified	uint16	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::rewrite_input	both	2568	type_definition			570	type_definition		type resolved independently	verified	type_definition	type resolved independently
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::runtime_call	both	2588	void			577	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::selection_result	both	1745	void			481	void		prepared	verified	void	prepared
@@ -3641,12 +3641,12 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::take_guard	both	874	?int			253	?int		prepared	verified	?int	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::take_paths	both	864	void			247	void		type resolved independently	verified	void	type resolved independently
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::ternary	both	1712	void			468	void		prepared	verified	void	prepared
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::ternary_arm	both	1737	int		uint16	474	int		prepared	known mapping to apply	uint16	PHP inline width hint
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::ternary_arm	both	1737	int		uint16	474	uint16		prepared	verified	uint16	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::track_take_status	both	1819	void			505	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::transfer	both	596	int			160	int		prepared	verified	int	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::try_statement	both	529	int		uint8	146	int		prepared	known mapping to apply	uint8	PHP inline width hint
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::value	both	1829	void			511	void		prepared	verified	void	prepared
-04_analyze/prepare/prepare	return	scpp\compiler\Preparation::value_argument	both	3979	int		uint16	821	int		prepared	known mapping to apply	uint16	PHP inline width hint
+04_analyze/prepare/prepare	return	scpp\compiler\Preparation::value_argument	both	3979	int		uint16	821	uint16		prepared	verified	uint16	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::view_call	both	767	bool			231	bool		prepared	verified	bool	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::watch_encode_schema	both	2780	void			596	void		prepared	verified	void	prepared
 04_analyze/prepare/prepare	return	scpp\compiler\Preparation::watch_union_source	both	3754	void			788	void		prepared	verified	void	prepared
@@ -3855,7 +3855,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/adapters	field	scpp\compiler\cpp_adapter_parameter::$type	both	18	type_definition			18	type_definition		prepared	verified	type_definition	prepared
 05_backend/cpp/adapters	field	scpp\compiler\cpp_inline_adapter::$body	both	55	string			50	string		prepared	verified	string	prepared
 05_backend/cpp/adapters	field	scpp\compiler\cpp_inline_adapter::$body_types	both	51	array		list<type_definition>	46	vector<weak<type_definition>>		prepared	verified	vector<weak<type_definition>>	prepared; non-owning elements in typed inventory
-05_backend/cpp/adapters	field	scpp\compiler\cpp_inline_adapter::$continuation	both	60	int		uint16	55	int		prepared	known mapping to apply	uint16	PHP inline width hint
+05_backend/cpp/adapters	field	scpp\compiler\cpp_inline_adapter::$continuation	both	60	int		uint16	55	uint16		prepared	verified	uint16	prepared
 05_backend/cpp/adapters	field	scpp\compiler\cpp_inline_adapter::$headers	both	58	array		list<string>	53	vector<string>		prepared	verified	vector<string>	prepared
 05_backend/cpp/adapters	field	scpp\compiler\cpp_inline_adapter::$noexcept	both	56	bool			51	bool		prepared	verified	bool	prepared
 05_backend/cpp/adapters	field	scpp\compiler\cpp_inline_adapter::$parameters	both	48	array		list<cpp_adapter_parameter>	42	vector<cpp_adapter_parameter>		prepared	verified	vector<cpp_adapter_parameter>	prepared
@@ -3877,7 +3877,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/adapters	parameter	scpp\compiler\cpp_adapter_parameter::__construct($type)	both	22	type_definition			23	type_definition		prepared	verified	type_definition	prepared
 05_backend/cpp/adapters	parameter	scpp\compiler\cpp_inline_adapter::__construct($body)	both	68	string			69	string		type resolved independently	verified	string	type resolved independently
 05_backend/cpp/adapters	parameter	scpp\compiler\cpp_inline_adapter::__construct($body_types)	both	69	array		list<type_definition>	70	vector<type_definition>		type resolved independently	verified	vector<type_definition>	type resolved independently
-05_backend/cpp/adapters	parameter	scpp\compiler\cpp_inline_adapter::__construct($continuation)	both	68	int		uint16	69	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+05_backend/cpp/adapters	parameter	scpp\compiler\cpp_inline_adapter::__construct($continuation)	both	68	int		uint16	69	uint16		type resolved independently	verified	uint16	type resolved independently
 05_backend/cpp/adapters	parameter	scpp\compiler\cpp_inline_adapter::__construct($headers)	both	68	array		list<string>	69	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
 05_backend/cpp/adapters	parameter	scpp\compiler\cpp_inline_adapter::__construct($noexcept)	both	68	bool			69	bool		type resolved independently	verified	bool	type resolved independently
 05_backend/cpp/adapters	parameter	scpp\compiler\cpp_inline_adapter::__construct($parameters)	both	67	array		list<cpp_adapter_parameter>	68	vector<cpp_adapter_parameter>		type resolved independently	verified	vector<cpp_adapter_parameter>	type resolved independently
@@ -4210,7 +4210,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::constant_compound_operand($value)	both	5224	ast_expression			1423	ast_expression		prepared	verified	ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::constructor_parameters($constructor)	both	4932	?ast_function_declaration			1233	?ast_function_declaration		prepared	verified	?ast_function_declaration	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::constructor_parameters($headers)	both	4932	array	&	array<string,bool>	1233	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conversion($conversion)	both	207	int		uint16	158	int		prepared	known mapping to apply	uint16	PHP inline width hint
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conversion($conversion)	both	207	int		uint16	158	uint16		prepared	verified	uint16	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conversion($source_type)	both	208	?type_definition			159	?type_definition		prepared	verified	?type_definition	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conversion($syntax)	both	208	?ast_expression			159	?ast_expression		prepared	verified	?ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::conversion($type)	both	207	type_definition			158	type_definition		prepared	verified	type_definition	prepared
@@ -4220,7 +4220,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::data_parameters($forwarding)	both	856	bool			372	bool		prepared	verified	bool	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::data_parameters($headers)	both	856	array	&	array<string,bool>	372	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::data_parameters($signature)	both	856	data_constructor_signature			372	data_constructor_signature		prepared	verified	data_constructor_signature	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::declaration_initialization($conversion)	both	670	int		uint16	317	int		prepared	known mapping to apply	uint16	PHP inline width hint
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::declaration_initialization($conversion)	both	670	int		uint16	317	uint16		prepared	verified	uint16	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::declaration_initialization($headers)	both	671	array	&	array<string,bool>	318	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::declaration_initialization($literal)	both	670	ast_expression			317	ast_expression		prepared	verified	ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::declaration_initialization($type)	both	670	type_definition			317	type_definition		prepared	verified	type_definition	prepared
@@ -4410,7 +4410,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($member)	both	4972	bool			1260	bool		prepared	verified	bool	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($prototype)	both	4972	bool			1260	bool		prepared	verified	bool	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::parameters($short_types)	both	4972	bool			1260	bool		prepared	verified	bool	prepared
-05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_integer_literal($conversion)	both	5314	int		uint16	1480	int		prepared	known mapping to apply	uint16	PHP inline width hint
+05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_integer_literal($conversion)	both	5314	int		uint16	1480	uint16		prepared	verified	uint16	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_integer_literal($value)	both	5314	ast_expression			1480	ast_expression		prepared	verified	ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_local_read($argument)	both	5248	?ast_expression			1445	?ast_expression		prepared	verified	?ast_expression	prepared
 05_backend/cpp/emit	parameter	scpp\compiler\Cpp_Emitter::plain_local_read($collection_operand)	both	5248	bool			1445	bool		prepared	verified	bool	prepared
@@ -5176,7 +5176,7 @@ compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::begin_lambda($
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::begin_lambda($owner)	both	160	ast_function_body			178	ast_function_body		type resolved independently	verified	ast_function_body	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::callable_site($owner)	both	171	ast_function_body			184	ast_function_body		type resolved independently	verified	ast_function_body	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::callable_site($site)	both	171	ast_lambda_expression|ast_callable_reference|ast_call_expression			184	reference_callable_site		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
-compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::changed($only)	both	285	int		uint16	229	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::changed($only)	both	285	int		uint16	229	uint16		type resolved independently	verified	uint16	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::changed($symbol)	both	285	symbol_entry			229	symbol_entry		type resolved independently	verified	symbol_entry	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::closure_call($caller)	both	181	reference_call_node			190	reference_call_node		type resolved independently	verified	reference_call_node	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::closure_call($target)	both	181	reference_call_target			190	reference_call_target		type resolved independently	verified	reference_call_target	type resolved independently
@@ -5195,11 +5195,11 @@ compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::static_call($c
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::static_call($caller)	both	111	dependency_watcher			152	dependency_watcher		type resolved independently	verified	dependency_watcher	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::static_call($method)	both	111	symbol_entry			152	symbol_entry		type resolved independently	verified	symbol_entry	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch($symbol)	both	128	symbol_entry			166	symbol_entry		type resolved independently	verified	symbol_entry	type resolved independently
-compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch($uses)	both	128	int		uint16	166	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch($uses)	both	128	int		uint16	166	uint16		type resolved independently	verified	uint16	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch($watcher)	both	128	dependency_watcher			166	dependency_watcher		type resolved independently	verified	dependency_watcher	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch_call($caller)	both	151	ast_function_body			172	ast_function_body		type resolved independently	verified	ast_function_body	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch_call($symbol)	both	151	symbol_entry			172	symbol_entry		type resolved independently	verified	symbol_entry	type resolved independently
-compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch_call($uses)	both	151	int		uint16	172	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::watch_call($uses)	both	151	int		uint16	172	uint16		type resolved independently	verified	uint16	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::worker_batch($batch)	both	200	ast_call_expression			200	ast_call_expression		type resolved independently	verified	ast_call_expression	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Dependency_Watches::worker_batch($caller)	both	200	ast_function_body			200	ast_function_body		type resolved independently	verified	ast_function_body	type resolved independently
 compiler/dependencies	parameter	scpp\compiler\Reference_Call_Cycles::__construct($closure_edges)	both	398	?\WeakMap			299	set:			needs a decision		Review type difference, external contract or unavailable preparation evidence
@@ -5771,7 +5771,7 @@ types/boxed	parameter	scpp\compiler\boxed_type_definition::admits_pair($peer)	bo
 types/boxed	parameter	scpp\compiler\boxed_type_definition::box_cpp($syntax)	both	196	ast_expression			183	ast_expression		prepared	verified	ast_expression	prepared
 types/boxed	parameter	scpp\compiler\boxed_type_definition::box_cpp($value)	both	196	string			183	string		prepared	verified	string	prepared
 types/boxed	parameter	scpp\compiler\boxed_type_definition::boxed_result($operator)	both	307	binary_operator			239	binary_operator		prepared	verified	binary_operator	prepared
-types/boxed	parameter	scpp\compiler\boxed_type_definition::cpp_conversion_adapter($conversion)	both	216	int		uint16	207	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/boxed	parameter	scpp\compiler\boxed_type_definition::cpp_conversion_adapter($conversion)	both	216	int		uint16	207	uint16		prepared	verified	uint16	prepared
 types/boxed	parameter	scpp\compiler\boxed_type_definition::cpp_conversion_adapter($source)	both	216	?type_definition			207	?type_definition		prepared	verified	?type_definition	prepared
 types/boxed	parameter	scpp\compiler\boxed_type_definition::export_factory($element)	both	200	type_definition			188	type_definition		prepared	verified	type_definition	prepared
 types/boxed	parameter	scpp\compiler\boxed_type_definition::exports_scalar($element)	both	210	type_definition			200	type_definition		prepared	verified	type_definition	prepared
@@ -5870,7 +5870,7 @@ types/boxed	return	scpp\compiler\boxed_type_definition::prepare_compound	both	31
 types/boxed	return	scpp\compiler\boxed_type_definition::prepare_index	both	69	void			64	void		prepared	verified	void	prepared
 types/boxed	return	scpp\compiler\boxed_type_definition::prepare_key	both	60	void			58	void		prepared	verified	void	prepared
 types/boxed	return	scpp\compiler\boxed_type_definition::prepare_membership	both	44	void			46	void		prepared	verified	void	prepared
-types/boxed	return	scpp\compiler\boxed_type_definition::prepare_scalar_conversion	both	243	int		uint16	214	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/boxed	return	scpp\compiler\boxed_type_definition::prepare_scalar_conversion	both	243	int		uint16	214	uint16		prepared	verified	uint16	prepared
 types/boxed	return	scpp\compiler\boxed_type_definition::python_equality	both	283	bool			226	bool		prepared	verified	bool	prepared
 types/boxed	return	scpp\compiler\boxed_type_definition::structural_encoding	both	29	?encoding_shape			28	?encoding_shape		prepared	verified	?encoding_shape	prepared
 types/boxed	return	scpp\compiler\boxed_type_definition::supports_inferred_local	both	184	bool			170	bool		prepared	verified	bool	prepared
@@ -5910,7 +5910,7 @@ types/callback	parameter	scpp\compiler\callback_type_definition::prepare_scalar_
 types/callback	parameter	scpp\compiler\callback_type_definition::require_target($site)	both	95	ast_callable_reference			108	ast_callable_reference		prepared	verified	ast_callable_reference	prepared
 types/callback	parameter	scpp\compiler\callback_type_definition::require_target($target)	both	95	ast_function_declaration			108	ast_function_declaration		prepared	verified	ast_function_declaration	prepared
 types/callback	parameter	scpp\compiler\callback_view_type::lower_cpp_invoke($view)	both	131	string			134	string		prepared	verified	string	prepared
-types/callback	parameter	scpp\compiler\callback_view_type::lower_scalar_conversion($conversion)	both	142	int		uint16	147	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/callback	parameter	scpp\compiler\callback_view_type::lower_scalar_conversion($conversion)	both	142	int		uint16	147	uint16		prepared	verified	uint16	prepared
 types/callback	parameter	scpp\compiler\callback_view_type::lower_scalar_conversion($source_type)	both	142	?type_definition			147	?type_definition		prepared	verified	?type_definition	prepared
 types/callback	parameter	scpp\compiler\callback_view_type::lower_scalar_conversion($syntax)	both	142	?ast_expression			147	?ast_expression		prepared	verified	?ast_expression	prepared
 types/callback	parameter	scpp\compiler\callback_view_type::lower_scalar_conversion($value)	both	142	string			147	string		prepared	verified	string	prepared
@@ -5938,7 +5938,7 @@ types/callback	return	scpp\compiler\callback_type_definition::cycle_return_targe
 types/callback	return	scpp\compiler\callback_type_definition::input_mode	both	38	passing_mode			61	passing_mode		prepared	verified	passing_mode	prepared
 types/callback	return	scpp\compiler\callback_type_definition::input_spelling	both	27	string			49	string		prepared	verified	string	prepared
 types/callback	return	scpp\compiler\callback_type_definition::matches	both	73	bool			94	bool		prepared	verified	bool	prepared
-types/callback	return	scpp\compiler\callback_type_definition::prepare_scalar_conversion	both	79	int		uint16	101	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/callback	return	scpp\compiler\callback_type_definition::prepare_scalar_conversion	both	79	int		uint16	101	uint16		prepared	verified	uint16	prepared
 types/callback	return	scpp\compiler\callback_type_definition::require_target	both	95	void			108	void		prepared	verified	void	prepared
 types/callback	return	scpp\compiler\callback_type_definition::result_suffix	both	33	string			55	string		prepared	verified	string	prepared
 types/callback	return	scpp\compiler\callback_type_definition::variadic_slot	mirror only					10	?int		prepared	verified		Mirror-only site; prepared
@@ -5960,7 +5960,7 @@ types/callback	return	scpp\compiler\owned_callable_type::lower_cpp_condition	bot
 types/callback	return	scpp\compiler\owned_callable_type::lower_cpp_presence	both	242	string			238	string		prepared	verified	string	prepared
 types/callback	return	scpp\compiler\owned_callable_type::matches	both	204	bool			194	bool		prepared	verified	bool	prepared
 types/callback	return	scpp\compiler\owned_callable_type::prepare_condition	both	233	void			227	void		prepared	verified	void	prepared
-types/callback	return	scpp\compiler\owned_callable_type::prepare_scalar_conversion	both	248	int		uint16	245	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/callback	return	scpp\compiler\owned_callable_type::prepare_scalar_conversion	both	248	int		uint16	245	uint16		prepared	verified	uint16	prepared
 types/callback	return	scpp\compiler\owned_callable_type::supports_inferred_local	both	227	bool			220	bool		prepared	verified	bool	prepared
 types/callback	return	scpp\compiler\owned_callable_type::supports_instance_field	both	222	bool			214	bool		prepared	verified	bool	prepared
 types/carrier	field	scpp\compiler\carrier_sentinel_type_definition::$state	both	384	string			309	string		prepared	verified	string	prepared
@@ -5972,7 +5972,7 @@ types/carrier	parameter	scpp\compiler\carrier_sentinel_type_definition::lower_cp
 types/carrier	parameter	scpp\compiler\carrier_sentinel_type_definition::prepare_literal($syntax)	both	392	ast_expression			318	ast_expression		prepared	verified	ast_expression	prepared
 types/carrier	parameter	scpp\compiler\carrier_type_definition::__construct($family)	both	15	string			17	string		prepared	verified	string	prepared
 types/carrier	parameter	scpp\compiler\carrier_type_definition::__construct($payload)	both	15	type_definition			17	type_definition		prepared	verified	type_definition	prepared
-types/carrier	parameter	scpp\compiler\carrier_type_definition::cpp_conversion_adapter($conversion)	both	231	int		uint16	156	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/carrier	parameter	scpp\compiler\carrier_type_definition::cpp_conversion_adapter($conversion)	both	231	int		uint16	156	uint16		prepared	verified	uint16	prepared
 types/carrier	parameter	scpp\compiler\carrier_type_definition::cpp_conversion_adapter($source)	both	231	?type_definition			156	?type_definition		prepared	verified	?type_definition	prepared
 types/carrier	parameter	scpp\compiler\carrier_type_definition::cpp_direct_binary($expr)	both	172	ast_binary_expression			111	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
 types/carrier	parameter	scpp\compiler\carrier_type_definition::cpp_direct_binary($operands_safe)	both	172	bool			111	bool		prepared	verified	bool	prepared
@@ -6039,7 +6039,7 @@ types/carrier	return	scpp\compiler\carrier_type_definition::lower_prepared_binar
 types/carrier	return	scpp\compiler\carrier_type_definition::lower_result_observation	both	79	string			82	string		prepared	verified	string	prepared
 types/carrier	return	scpp\compiler\carrier_type_definition::nullable_comparison_method	both	126	?string			96	?string		prepared	verified	?string	prepared
 types/carrier	return	scpp\compiler\carrier_type_definition::prepare_condition	both	213	void			137	void		prepared	verified	void	prepared
-types/carrier	return	scpp\compiler\carrier_type_definition::prepare_construction	both	241	int		uint16	163	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/carrier	return	scpp\compiler\carrier_type_definition::prepare_construction	both	241	int		uint16	163	uint16		prepared	verified	uint16	prepared
 types/carrier	return	scpp\compiler\carrier_type_definition::require_extraction	both	205	void			131	void		prepared	verified	void	prepared
 types/carrier	return	scpp\compiler\carrier_type_definition::require_operator_payload	both	196	void			125	void		prepared	verified	void	prepared
 types/carrier	return	scpp\compiler\carrier_type_definition::sentinel_factory	both	32	?string			33	?string		prepared	verified	?string	prepared
@@ -6284,7 +6284,7 @@ types/definition	parameter	scpp\compiler\runtime_kind_type::lower_cpp_kind_test(
 types/definition	parameter	scpp\compiler\scoped_byte_read_type::is_byte_length($function)	both	431	runtime_function			426	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
 types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_empty_local($name)	both	443	string			438	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($adapters)	both	447	?Cpp_Adapters			442	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
-types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($conversion)	both	447	int		uint16	442	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($conversion)	both	447	int		uint16	442	uint16		prepared	verified	uint16	prepared
 types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($element)	both	447	ast_expression			442	ast_expression		prepared	verified	ast_expression	prepared
 types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($receiver)	both	447	string			442	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\sequence_initializer_type::lower_cpp_sequence_append($value)	both	447	string			442	string		prepared	verified	string	prepared
@@ -6301,16 +6301,16 @@ types/definition	parameter	scpp\compiler\type_definition::checked_integer_operan
 types/definition	parameter	scpp\compiler\type_definition::collection_type($family)	both	720	string			716	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\type_definition::collection_type($key)	both	720	?type_definition			716	?type_definition		prepared	verified	?type_definition	prepared
 types/definition	parameter	scpp\compiler\type_definition::concrete_storage_support($requirement)	both	708	string			702	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::conversion_headers($conversion)	both	1177	int		uint16	1088	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	parameter	scpp\compiler\type_definition::conversion_headers($conversion)	both	1177	int		uint16	1088	uint16		prepared	verified	uint16	prepared
 types/definition	parameter	scpp\compiler\type_definition::convert_constant($conversion)	mirror only					1072	int		prepared	verified		Mirror-only site; prepared
 types/definition	parameter	scpp\compiler\type_definition::convert_constant($value)	mirror only					1072	constant_fact		prepared	verified		Mirror-only site; prepared
-types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($conversion)	both	1206	int		uint16	1108	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($conversion)	both	1206	int		uint16	1108	uint16		prepared	verified	uint16	prepared
 types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($source)	PHP only	1206	ast_expression							known mapping to apply	ast_expression	Mirror declaration absent at this path; reconcile symbol first
 types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($value)	mirror only					1108	constant_fact		prepared	verified		Mirror-only site; prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_binary_reorderable($operator)	both	933	binary_operator			948	binary_operator		prepared	verified	binary_operator	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_binary_reorderable($same_spelling)	both	933	bool			948	bool		prepared	verified	bool	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_compound_operator($operator)	both	862	binary_operator			871	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::cpp_conversion_adapter($conversion)	both	1099	int		uint16	1058	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	parameter	scpp\compiler\type_definition::cpp_conversion_adapter($conversion)	both	1099	int		uint16	1058	uint16		prepared	verified	uint16	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_conversion_adapter($source)	both	1099	?type_definition			1058	?type_definition		prepared	verified	?type_definition	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_direct_binary($expr)	both	945	ast_binary_expression			962	ast_binary_expression		prepared	verified	ast_binary_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_direct_binary($operands_safe)	both	945	bool			962	bool		prepared	verified	bool	prepared
@@ -6318,7 +6318,7 @@ types/definition	parameter	scpp\compiler\type_definition::cpp_direct_binary($sam
 types/definition	parameter	scpp\compiler\type_definition::cpp_exact_binary_result($operator)	both	897	binary_operator			906	binary_operator		prepared	verified	binary_operator	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_unary_reorderable($operator)	both	962	unary_operator			981	unary_operator		prepared	verified	unary_operator	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_value_helper($operator)	both	939	binary_operator			955	binary_operator		prepared	verified	binary_operator	prepared
-types/definition	parameter	scpp\compiler\type_definition::evaluate_constant($conversion)	both	1165	int		uint16	1080	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	parameter	scpp\compiler\type_definition::evaluate_constant($conversion)	both	1165	int		uint16	1080	uint16		prepared	verified	uint16	prepared
 types/definition	parameter	scpp\compiler\type_definition::evaluate_constant($source)	both	1165	ast_expression			1080	ast_expression		prepared	verified	ast_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::independent_local_call($local)	both	1234	ast_expression			1138	ast_expression		prepared	verified	ast_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::independent_local_call($operand)	both	1234	ast_expression			1138	ast_expression		prepared	verified	ast_expression	prepared
@@ -6332,12 +6332,12 @@ types/definition	parameter	scpp\compiler\type_definition::lower_cpp_binary($type
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_condition($negated)	both	973	bool			993	bool		prepared	verified	bool	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_condition($value)	both	973	string			993	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($adapters)	both	1105	?Cpp_Adapters			1065	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($conversion)	both	1105	int		uint16	1065	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($conversion)	both	1105	int		uint16	1065	uint16		prepared	verified	uint16	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($source_type)	both	1105	?type_definition			1065	?type_definition		prepared	verified	?type_definition	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($syntax)	both	1105	?ast_expression			1065	?ast_expression		prepared	verified	?ast_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_conversion($value)	both	1105	string			1065	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($adapters)	both	1093	?Cpp_Adapters			1051	?Cpp_Adapters		prepared	verified	?Cpp_Adapters	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($conversion)	both	1093	int		uint16	1051	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($conversion)	both	1093	int		uint16	1051	uint16		prepared	verified	uint16	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($operand)	both	1093	string			1051	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_exact_argument($syntax)	both	1093	ast_expression			1051	ast_expression		prepared	verified	ast_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_cpp_hash_key($key)	both	692	string			683	string		prepared	verified	string	prepared
@@ -6362,7 +6362,7 @@ types/definition	parameter	scpp\compiler\type_definition::lower_prepared_binary(
 types/definition	parameter	scpp\compiler\type_definition::lower_prepared_compound($left)	both	873	string			884	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_prepared_compound($right)	both	873	string			884	string		prepared	verified	string	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_prepared_compound($site)	both	873	ast_assignment_statement			884	ast_assignment_statement		prepared	verified	ast_assignment_statement	prepared
-types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($conversion)	both	1199	int		uint16	1101	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($conversion)	both	1199	int		uint16	1101	uint16		prepared	verified	uint16	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($source_type)	both	1199	?type_definition			1101	?type_definition		prepared	verified	?type_definition	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($syntax)	both	1199	?ast_expression			1101	?ast_expression		prepared	verified	?ast_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::lower_scalar_conversion($value)	both	1199	string			1101	string		prepared	verified	string	prepared
@@ -6383,7 +6383,7 @@ types/definition	parameter	scpp\compiler\type_definition::prepare_scalar_convers
 types/definition	parameter	scpp\compiler\type_definition::prepare_scalar_conversion($value)	both	1189	ast_expression			1095	ast_expression		prepared	verified	ast_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::prepare_unary($value)	both	951	ast_unary_expression			969	ast_unary_expression		prepared	verified	ast_unary_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::runtime_method($name)	both	726	string			723	string		prepared	verified	string	prepared
-types/definition	parameter	scpp\compiler\type_definition::scalar_conversion_headers($conversion)	both	1219	int		uint16	1123	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	parameter	scpp\compiler\type_definition::scalar_conversion_headers($conversion)	both	1219	int		uint16	1123	uint16		prepared	verified	uint16	prepared
 types/definition	parameter	scpp\compiler\type_definition::stable_cpp_operand($operand)	both	1226	ast_expression			1131	ast_expression		prepared	verified	ast_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::supports_compound($operator)	both	856	binary_operator			864	binary_operator		prepared	verified	binary_operator	prepared
 types/definition	parameter	scpp\compiler\type_definition::supports_output($flavor)	both	796	flavor			805	flavor		prepared	verified	flavor	prepared
@@ -6555,11 +6555,11 @@ types/definition	return	scpp\compiler\type_definition::output_headers	both	802	a
 types/definition	return	scpp\compiler\type_definition::prepare_binary	both	825	void			838	void		prepared	verified	void	prepared
 types/definition	return	scpp\compiler\type_definition::prepare_compound	both	847	void			858	void		prepared	verified	void	prepared
 types/definition	return	scpp\compiler\type_definition::prepare_condition	both	968	void			988	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_conversion	both	1027	int		uint16	1044	int		prepared	known mapping to apply	uint16	PHP inline width hint
-types/definition	return	scpp\compiler\type_definition::prepare_declaration_conversion	both	1016	int		uint16	1037	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	return	scpp\compiler\type_definition::prepare_conversion	both	1027	int		uint16	1044	uint16		prepared	verified	uint16	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_declaration_conversion	both	1016	int		uint16	1037	uint16		prepared	verified	uint16	prepared
 types/definition	return	scpp\compiler\type_definition::prepare_literal	both	819	void			832	void		prepared	verified	void	prepared
-types/definition	return	scpp\compiler\type_definition::prepare_local_initializer	both	1005	int		uint16	1030	int		prepared	known mapping to apply	uint16	PHP inline width hint
-types/definition	return	scpp\compiler\type_definition::prepare_scalar_conversion	both	1189	int		uint16	1095	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/definition	return	scpp\compiler\type_definition::prepare_local_initializer	both	1005	int		uint16	1030	uint16		prepared	verified	uint16	prepared
+types/definition	return	scpp\compiler\type_definition::prepare_scalar_conversion	both	1189	int		uint16	1095	uint16		prepared	verified	uint16	prepared
 types/definition	return	scpp\compiler\type_definition::prepare_unary	both	951	void			969	void		prepared	verified	void	prepared
 types/definition	return	scpp\compiler\type_definition::private_copy_allocation_only	both	921	bool			934	bool		prepared	verified	bool	prepared
 types/definition	return	scpp\compiler\type_definition::runtime_method	both	726	?published_runtime_call			723	?runtime_call_candidate		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
@@ -6637,7 +6637,7 @@ types/exception	parameter	scpp\compiler\type_exception::__construct($handle)	bot
 types/exception	parameter	scpp\compiler\type_exception::__construct($header)	both	17	string			23	string		prepared	verified	string	prepared
 types/exception	parameter	scpp\compiler\type_exception::__construct($message)	both	17	string			23	string		prepared	verified	string	prepared
 types/exception	parameter	scpp\compiler\type_exception::__construct($name)	both	17	string			23	string		prepared	verified	string	prepared
-types/exception	parameter	scpp\compiler\type_exception::cpp_conversion_adapter($conversion)	both	84	int		uint16	80	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/exception	parameter	scpp\compiler\type_exception::cpp_conversion_adapter($conversion)	both	84	int		uint16	80	uint16		prepared	verified	uint16	prepared
 types/exception	parameter	scpp\compiler\type_exception::cpp_conversion_adapter($source)	both	84	?type_definition			80	?type_definition		prepared	verified	?type_definition	prepared
 types/exception	parameter	scpp\compiler\type_exception::instance($factory)	both	90	string			87	string		prepared	verified	string	prepared
 types/exception	parameter	scpp\compiler\type_exception::instance($handle)	both	90	string			87	string		prepared	verified	string	prepared
@@ -6658,7 +6658,7 @@ types/exception	return	scpp\compiler\type_exception::exception_descendant	both	2
 types/exception	return	scpp\compiler\type_exception::instance	both	90	self			87	type_exception		prepared	verified	type_exception	prepared; lexical self
 types/exception	return	scpp\compiler\type_exception::lower_cpp_condition	both	69	string			67	string		prepared	verified	string	prepared
 types/exception	return	scpp\compiler\type_exception::prepare_condition	both	65	void			62	void		prepared	verified	void	prepared
-types/exception	return	scpp\compiler\type_exception::prepare_scalar_conversion	both	75	int		uint16	74	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/exception	return	scpp\compiler\type_exception::prepare_scalar_conversion	both	75	int		uint16	74	uint16		prepared	verified	uint16	prepared
 types/exception	return	scpp\compiler\type_exception::runtime_method	both	49	?runtime_function			50	?runtime_function		type resolved independently	verified	?runtime_function	type resolved independently
 types/exception	return	scpp\compiler\type_exception::supports_inferred_local	both	60	bool			56	bool		prepared	verified	bool	prepared
 types/exception	return	scpp\compiler\type_exception::supports_instance_field	both	43	bool			43	bool		prepared	verified	bool	prepared
@@ -6742,7 +6742,7 @@ types/fixed_array	return	scpp\compiler\fixed_array_type::lower_cpp_store	both	13
 types/fixed_array	return	scpp\compiler\fixed_array_type::lower_cpp_value_cursor	both	97	string			99	string		prepared	verified	string	prepared
 types/fixed_array	return	scpp\compiler\fixed_array_type::mapped_result_type	both	50	?type_definition			43	?type_definition		prepared	verified	?type_definition	prepared
 types/fixed_array	return	scpp\compiler\fixed_array_type::prepare_key	both	124	void			123	void		prepared	verified	void	prepared
-types/fixed_array	return	scpp\compiler\fixed_array_type::prepare_scalar_conversion	both	145	int		uint16	141	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/fixed_array	return	scpp\compiler\fixed_array_type::prepare_scalar_conversion	both	145	int		uint16	141	uint16		prepared	verified	uint16	prepared
 types/fixed_array	return	scpp\compiler\fixed_array_type::resolve	both	159	self			149	fixed_array_type		prepared	verified	fixed_array_type	prepared; lexical self
 types/fixed_array	return	scpp\compiler\fixed_array_type::supports_instance_field	both	72	bool			69	bool		prepared	verified	bool	prepared
 types/fixed_array	return	scpp\compiler\fixed_array_type::supports_static_property	both	77	bool			75	bool		prepared	verified	bool	prepared
@@ -6771,7 +6771,7 @@ types/generator	return	scpp\compiler\generator_type_definition::iteration_value_
 types/generator	return	scpp\compiler\generator_type_definition::lower_cpp_iteration_initialize	both	65	string			70	string		prepared	verified	string	prepared
 types/generator	return	scpp\compiler\generator_type_definition::lower_cpp_iteration_next	both	70	string			76	string		prepared	verified	string	prepared
 types/generator	return	scpp\compiler\generator_type_definition::lower_cpp_iteration_storage	both	60	string			64	string		prepared	verified	string	prepared
-types/generator	return	scpp\compiler\generator_type_definition::prepare_scalar_conversion	both	38	int		uint16	40	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/generator	return	scpp\compiler\generator_type_definition::prepare_scalar_conversion	both	38	int		uint16	40	uint16		prepared	verified	uint16	prepared
 types/generator	return	scpp\compiler\generator_type_definition::supports_inferred_local	both	32	bool			33	bool		prepared	verified	bool	prepared
 types/hash	field	scpp\compiler\hash_type_definition::$key_type	both	18	type_definition			20	type_definition		prepared	needs a decision		Validate ownership and lifetime at this site
 types/hash	field	scpp\compiler\hash_type_definition::$value_type	both	16	type_definition			17	type_definition		prepared	needs a decision		Validate ownership and lifetime at this site
@@ -7188,7 +7188,7 @@ types/segment	return	scpp\compiler\segment_type::lower_cpp_index	both	64	string	
 types/segment	return	scpp\compiler\segment_type::lower_cpp_store	both	75	string			80	string		prepared	verified	string	prepared
 types/segment	return	scpp\compiler\segment_type::prepare_index	both	58	void			63	void		prepared	verified	void	prepared
 types/segment	return	scpp\compiler\segment_type::prepare_key	both	52	void			58	void		prepared	verified	void	prepared
-types/segment	return	scpp\compiler\segment_type::prepare_scalar_conversion	both	45	int		uint16	52	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/segment	return	scpp\compiler\segment_type::prepare_scalar_conversion	both	45	int		uint16	52	uint16		prepared	verified	uint16	prepared
 types/segment	return	scpp\compiler\segment_type::write_type	both	70	type_definition			74	type_definition		prepared	verified	type_definition	prepared
 types/segment	return	scpp\compiler\type_segment_range::__construct	both	96				102			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 types/segment	return	scpp\compiler\type_segment_range::cpp_headers	both	112	array		list<string>	121	vector<string>		prepared	verified	vector<string>	prepared
@@ -7235,7 +7235,7 @@ types/struct	field	scpp\compiler\weak_record_type_definition::$emptiness	both	81
 types/struct	parameter	scpp\compiler\class_union_type_definition::__construct($base)	both	1003	shared_record_type_definition			647	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently
 types/struct	parameter	scpp\compiler\class_union_type_definition::__construct($first)	both	1003	record_type_definition			647	record_type_definition		type resolved independently	verified	record_type_definition	type resolved independently
 types/struct	parameter	scpp\compiler\class_union_type_definition::__construct($second)	both	1003	record_type_definition			647	record_type_definition		type resolved independently	verified	record_type_definition	type resolved independently
-types/struct	parameter	scpp\compiler\class_union_type_definition::cpp_conversion_adapter($conversion)	both	1052	int		uint16	693	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/struct	parameter	scpp\compiler\class_union_type_definition::cpp_conversion_adapter($conversion)	both	1052	int		uint16	693	uint16		prepared	verified	uint16	prepared
 types/struct	parameter	scpp\compiler\class_union_type_definition::cpp_conversion_adapter($source)	both	1052	?type_definition			693	?type_definition		prepared	verified	?type_definition	prepared
 types/struct	parameter	scpp\compiler\class_union_type_definition::has_arm($record)	both	1029	record_type_definition			673	record_type_definition		prepared	verified	record_type_definition	prepared
 types/struct	parameter	scpp\compiler\class_union_type_definition::prepare_scalar_conversion($context)	both	1041	conversion_context			687	conversion_context		prepared	verified	conversion_context	prepared
@@ -7244,11 +7244,11 @@ types/struct	parameter	scpp\compiler\class_union_type_definition::receiver_view(
 types/struct	parameter	scpp\compiler\class_union_type_definition::remaining_arm($tested)	both	1035	record_type_definition			680	record_type_definition		type resolved independently	verified	record_type_definition	type resolved independently
 types/struct	parameter	scpp\compiler\intersection_type_definition::__construct($base)	both	1066	shared_record_type_definition			708	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently
 types/struct	parameter	scpp\compiler\intersection_type_definition::__construct($capability)	both	1066	shared_record_type_definition			708	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently
-types/struct	parameter	scpp\compiler\intersection_type_definition::cpp_conversion_adapter($conversion)	both	1110	int		uint16	736	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/struct	parameter	scpp\compiler\intersection_type_definition::cpp_conversion_adapter($conversion)	both	1110	int		uint16	736	uint16		prepared	verified	uint16	prepared
 types/struct	parameter	scpp\compiler\intersection_type_definition::cpp_conversion_adapter($source)	both	1110	?type_definition			736	?type_definition		prepared	verified	?type_definition	prepared
 types/struct	parameter	scpp\compiler\intersection_type_definition::prepare_scalar_conversion($context)	both	1096	conversion_context			729	conversion_context		prepared	verified	conversion_context	prepared
 types/struct	parameter	scpp\compiler\intersection_type_definition::prepare_scalar_conversion($value)	both	1096	ast_expression			729	ast_expression		prepared	verified	ast_expression	prepared
-types/struct	parameter	scpp\compiler\intersection_type_definition::project($conversion)	both	1121	int		uint16	743	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+types/struct	parameter	scpp\compiler\intersection_type_definition::project($conversion)	both	1121	int		uint16	743	uint16		type resolved independently	verified	uint16	type resolved independently
 types/struct	parameter	scpp\compiler\intersection_type_definition::project($target)	both	1121	shared_record_type_definition			743	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently
 types/struct	parameter	scpp\compiler\intersection_type_definition::receiver_view($body)	both	1080	ast_function_body			722	ast_function_body		type resolved independently	verified	ast_function_body	type resolved independently
 types/struct	parameter	scpp\compiler\intersection_type_definition::receiver_view($dependencies)	both	1080	?Dependency_Watches			722	?Dependency_Watches		type resolved independently	verified	?Dependency_Watches	type resolved independently
@@ -7280,7 +7280,7 @@ types/struct	parameter	scpp\compiler\record_type_definition::lower_cpp_iteration
 types/struct	parameter	scpp\compiler\record_type_definition::lower_cpp_iteration_next($receiver)	both	453	string			219	string		prepared	verified	string	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::lower_cpp_iteration_next($value)	both	453	string			219	string		prepared	verified	string	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::lower_cpp_iteration_storage($keyed)	both	443	bool			207	bool		prepared	verified	bool	prepared
-types/struct	parameter	scpp\compiler\record_type_definition::lower_scalar_conversion($conversion)	both	723	int		uint16	398	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/struct	parameter	scpp\compiler\record_type_definition::lower_scalar_conversion($conversion)	both	723	int		uint16	398	uint16		prepared	verified	uint16	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::lower_scalar_conversion($source_type)	both	723	?type_definition			398	?type_definition		prepared	verified	?type_definition	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::lower_scalar_conversion($syntax)	both	723	?ast_expression			398	?ast_expression		prepared	verified	?ast_expression	prepared
 types/struct	parameter	scpp\compiler\record_type_definition::lower_scalar_conversion($value)	both	723	string			398	string		prepared	verified	string	prepared
@@ -7323,10 +7323,10 @@ types/struct	parameter	scpp\compiler\record_type_definition::validate_inherited_
 types/struct	parameter	scpp\compiler\shared_record_type_definition::__construct($payload)	both	842	record_type_definition			513	record_type_definition		type resolved independently	verified	record_type_definition	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::__construct($required)	both	842	bool			513	bool		type resolved independently	verified	bool	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::admits_view($source)	both	932	self			597	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently; lexical self
-types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($conversion)	both	983	int		uint16	624	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($conversion)	both	983	int		uint16	624	uint16		type resolved independently	verified	uint16	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($source)	PHP only	983	ast_expression							known mapping to apply	ast_expression	Mirror declaration absent at this path; reconcile symbol first
 types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($value)	mirror only					624	constant_fact		type resolved independently	verified		Mirror-only site; type resolved independently
-types/struct	parameter	scpp\compiler\shared_record_type_definition::cpp_conversion_adapter($conversion)	both	963	int		uint16	611	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+types/struct	parameter	scpp\compiler\shared_record_type_definition::cpp_conversion_adapter($conversion)	both	963	int		uint16	611	uint16		type resolved independently	verified	uint16	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::cpp_conversion_adapter($source)	both	963	?type_definition			611	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::cpp_direct_binary($expr)	both	925	ast_binary_expression			590	ast_binary_expression		type resolved independently	verified	ast_binary_expression	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::cpp_direct_binary($operands_safe)	both	925	bool			590	bool		type resolved independently	verified	bool	type resolved independently
@@ -7341,7 +7341,7 @@ types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_prepar
 types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_prepared_binary($left)	both	912	string			583	string		type resolved independently	verified	string	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_prepared_binary($right)	both	912	string			583	string		type resolved independently	verified	string	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_prepared_binary($typed_initializer)	both	912	bool			583	bool		type resolved independently	verified	bool	type resolved independently
-types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_scalar_conversion($conversion)	both	975	int		uint16	618	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_scalar_conversion($conversion)	both	975	int		uint16	618	uint16		type resolved independently	verified	uint16	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_scalar_conversion($source_type)	both	975	?type_definition			618	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_scalar_conversion($syntax)	both	975	?ast_expression			618	?ast_expression		type resolved independently	verified	?ast_expression	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::lower_scalar_conversion($value)	both	975	string			618	string		type resolved independently	verified	string	type resolved independently
@@ -7356,13 +7356,13 @@ types/struct	return	scpp\compiler\class_union_type_definition::cpp_conversion_ad
 types/struct	return	scpp\compiler\class_union_type_definition::cpp_type	both	1012	string			654	string		prepared	verified	string	prepared
 types/struct	return	scpp\compiler\class_union_type_definition::has_arm	both	1029	bool			673	bool		prepared	verified	bool	prepared
 types/struct	return	scpp\compiler\class_union_type_definition::mutates_referenced_value	both	1024	bool			667	bool		prepared	verified	bool	prepared
-types/struct	return	scpp\compiler\class_union_type_definition::prepare_scalar_conversion	both	1041	int		uint16	687	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/struct	return	scpp\compiler\class_union_type_definition::prepare_scalar_conversion	both	1041	int		uint16	687	uint16		prepared	verified	uint16	prepared
 types/struct	return	scpp\compiler\class_union_type_definition::receiver_view	both	1018	?shared_record_type_definition			661	?shared_record_type_definition		type resolved independently	verified	?shared_record_type_definition	type resolved independently
 types/struct	return	scpp\compiler\class_union_type_definition::remaining_arm	both	1035	shared_record_type_definition			680	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently
 types/struct	return	scpp\compiler\intersection_type_definition::__construct	both	1066				708			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
 types/struct	return	scpp\compiler\intersection_type_definition::cpp_conversion_adapter	both	1110	?cpp_inline_adapter			736	?cpp_inline_adapter		prepared	verified	?cpp_inline_adapter	prepared
 types/struct	return	scpp\compiler\intersection_type_definition::cpp_type	both	1074	string			715	string		prepared	verified	string	prepared
-types/struct	return	scpp\compiler\intersection_type_definition::prepare_scalar_conversion	both	1096	int		uint16	729	int		prepared	known mapping to apply	uint16	PHP inline width hint
+types/struct	return	scpp\compiler\intersection_type_definition::prepare_scalar_conversion	both	1096	int		uint16	729	uint16		prepared	verified	uint16	prepared
 types/struct	return	scpp\compiler\intersection_type_definition::project	both	1121	cpp_inline_adapter			743	cpp_inline_adapter		type resolved independently	verified	cpp_inline_adapter	type resolved independently
 types/struct	return	scpp\compiler\intersection_type_definition::receiver_view	both	1080	?shared_record_type_definition			722	?shared_record_type_definition		type resolved independently	verified	?shared_record_type_definition	type resolved independently
 types/struct	return	scpp\compiler\method_adaptation::__construct	both	12				12			prepared	verified	implicit void	Lifecycle signature on both source ASTs
@@ -7436,7 +7436,7 @@ types/struct	return	scpp\compiler\shared_record_type_definition::lower_scalar_co
 types/struct	return	scpp\compiler\shared_record_type_definition::mutates_referenced_value	both	865	bool			538	bool		type resolved independently	verified	bool	type resolved independently
 types/struct	return	scpp\compiler\shared_record_type_definition::prepare_binary	both	898	void			577	void		type resolved independently	verified	void	type resolved independently
 types/struct	return	scpp\compiler\shared_record_type_definition::prepare_condition	both	877	void			552	void		type resolved independently	verified	void	type resolved independently
-types/struct	return	scpp\compiler\shared_record_type_definition::prepare_scalar_conversion	both	938	int		uint16	604	int		type resolved independently	known mapping to apply	uint16	PHP inline width hint
+types/struct	return	scpp\compiler\shared_record_type_definition::prepare_scalar_conversion	both	938	int		uint16	604	uint16		type resolved independently	verified	uint16	type resolved independently
 types/struct	return	scpp\compiler\shared_record_type_definition::structural_encoding	both	860	?encoding_shape			532	?encoding_shape		type resolved independently	verified	?encoding_shape	type resolved independently
 types/struct	return	scpp\compiler\shared_record_type_definition::supports_static_property	both	855	bool			526	bool		type resolved independently	verified	bool	type resolved independently
 types/struct	return	scpp\compiler\shared_record_type_definition::target_type	both	850	self			520	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently; lexical self

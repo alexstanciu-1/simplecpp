@@ -155,7 +155,7 @@ final class Cpp_Emitter
 
 	/** Route prepared conversions through private adapter demand without changing ordinary type-owned lowering. */
 	###:migration_stub:class:Cpp_Emitter:method:conversion
-	private function conversion(type_definition $type, int $conversion /** uint16 */, string $value,
+	private function conversion(type_definition $type, uint16 $conversion /** uint16 */, string $value,
 		?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
@@ -314,7 +314,7 @@ final class Cpp_Emitter
 	/** Lower an approved declaration default and collect its public header dependencies. @param bool[] $headers */
 	###:migration_stub:class:Cpp_Emitter:method:declaration_initialization
 	###:migration_map:class:Cpp_Emitter:method:declaration_initialization:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function declaration_initialization(type_definition $type, ast_expression $literal, int $conversion /** uint16 */,
+	private function declaration_initialization(type_definition $type, ast_expression $literal, uint16 $conversion /** uint16 */,
 		hash<bool,string> &$headers): string
 	{
 		return "";
@@ -1477,7 +1477,7 @@ final class Cpp_Emitter
 
 	/** The typed destination supplies the native type. Leave the signed minimum to the literal renderer. */
 	###:migration_stub:class:Cpp_Emitter:method:plain_integer_literal
-	private static function plain_integer_literal(ast_expression $value, int $conversion /** uint16 */): ?string
+	private static function plain_integer_literal(ast_expression $value, uint16 $conversion /** uint16 */): ?string
 	{
 		return null;
 	}

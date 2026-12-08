@@ -395,7 +395,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** Snapshot a field value before overwriting storage that might own its containing allocation. */
 	###:migration_stub:class:record_type_definition:method:lower_scalar_conversion
-	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	public function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
 	}
@@ -601,27 +601,27 @@ final class shared_record_type_definition extends record_handle_definition imple
 
 	/** Same-payload contracts share storage; required destinations check potentially empty owners. */
 	###:migration_stub:class:shared_record_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	/** Select the shared-view pattern from settled conversion facts; no ancestry query occurs here. */
 	###:migration_stub:class:shared_record_type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}
 
 	/** Emit remaining presence/empty conversion after any concrete view adapter. */
 	###:migration_stub:class:shared_record_type_definition:method:lower_scalar_conversion
-	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	public function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:convert_scalar_constant
-	public function convert_scalar_constant(int $conversion /** uint16 */, constant_fact $value): constant_fact
+	public function convert_scalar_constant(uint16 $conversion /** uint16 */, constant_fact $value): constant_fact
 	{
 		$fact constant_fact;
 		return $fact;
@@ -684,13 +684,13 @@ final class class_union_type_definition extends type_definition
 
 	/** Test membership before choosing the existing shared-owner conversion. */
 	###:migration_stub:class:class_union_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:class_union_type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}
@@ -726,21 +726,21 @@ final class intersection_type_definition extends type_definition
 
 	/** Prove both components from the declared argument type and record the native view adjustments. */
 	###:migration_stub:class:intersection_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	/** Bind once by transferring the input snapshot into one owner and setting its two typed views. */
 	###:migration_stub:class:intersection_type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}
 
 	/** Transfer the retained owner to a constituent view; the source parameter is a by-value snapshot. */
 	###:migration_stub:class:intersection_type_definition:method:project
-	public function project(shared_record_type_definition $target, int $conversion /** uint16 */): cpp_inline_adapter
+	public function project(shared_record_type_definition $target, uint16 $conversion /** uint16 */): cpp_inline_adapter
 	{
 		throw new \Exception("Unported class:intersection_type_definition:method:project");
 	}

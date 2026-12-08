@@ -439,7 +439,7 @@ interface sequence_initializer_type extends indexed_collection_type
 	/** Null selects ordered append; a binding selects private bulk transport. */
 	public function list_initialization(): ?initialization_transport;
 	public function write_type(): type_definition;
-	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value, ?Cpp_Adapters $adapters = null): string;
+	public function lower_cpp_sequence_append(ast_expression $element, uint16 $conversion /** uint16 */, string $receiver, string $value, ?Cpp_Adapters $adapters = null): string;
 }
 
 /** Structural traversal selected by the canonical type and its publication. Native uint8. */
@@ -1027,42 +1027,42 @@ abstract class type_definition
 
 	/** Initialize owned storage from a binding using its published copy contract or its source conversion rules. */
 	###:migration_stub:class:type_definition:method:prepare_local_initializer
-	final public function prepare_local_initializer(ast_expression $value, conversion_context $context): int /** uint16 */
+	final public function prepare_local_initializer(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	/** A written PHP integer declaration explicitly requests decimal parsing. */
 	###:migration_stub:class:type_definition:method:prepare_declaration_conversion
-	final public function prepare_declaration_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	final public function prepare_declaration_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	/** Select scalar work once, with carrier transport encoded independently in the prepared integer. */
 	###:migration_stub:class:type_definition:method:prepare_conversion
-	final public function prepare_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	final public function prepare_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	/** Lower a prepared operand for an overload requiring this exact native representation. */
 	###:migration_stub:class:type_definition:method:lower_cpp_exact_argument
-	public function lower_cpp_exact_argument(ast_expression $syntax, int $conversion /** uint16 */, string $operand, ?Cpp_Adapters $adapters = null): string
+	public function lower_cpp_exact_argument(ast_expression $syntax, uint16 $conversion /** uint16 */, string $operand, ?Cpp_Adapters $adapters = null): string
 	{
 		return "";
 	}
 
 	/** A concrete adapter request for an already-prepared conversion; ordinary conversions need none. */
 	###:migration_stub:class:type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}
 
 	/** Consume transport flags and the already-approved scalar operation; never re-decide admission. */
 	###:migration_stub:class:type_definition:method:lower_cpp_conversion
-	final public function lower_cpp_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null, ?Cpp_Adapters $adapters = null): string
+	final public function lower_cpp_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null, ?Cpp_Adapters $adapters = null): string
 	{
 		return "";
 	}
@@ -1077,7 +1077,7 @@ abstract class type_definition
 
 	/** Evaluate only a known source fact; conversion handlers may explicitly decline evaluation. */
 	###:migration_stub:class:type_definition:method:evaluate_constant
-	final public function evaluate_constant(int $conversion /** uint16 */, ast_expression $source): constant_fact
+	final public function evaluate_constant(uint16 $conversion /** uint16 */, ast_expression $source): constant_fact
 	{
 		$fact constant_fact;
 		return $fact;
@@ -1085,27 +1085,27 @@ abstract class type_definition
 
 	/** @return string[] Includes for the prepared payload conversion and destination carrier. */
 	###:migration_stub:class:type_definition:method:conversion_headers
-	final public function conversion_headers(int $conversion /** uint16 */): vector<string> /** list<string> */
+	final public function conversion_headers(uint16 $conversion /** uint16 */): vector<string> /** list<string> */
 	{
 		return [];
 	}
 
 	/** Same-type initialization needs no work; other rules are generated on the destination definition. */
 	###:migration_stub:class:type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:type_definition:method:lower_scalar_conversion
-	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	public function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
 	}
 
 	/** Convert only an already-checked constant; the tag distinguishes known null from unknown. */
 	###:migration_stub:class:type_definition:method:convert_scalar_constant
-	public function convert_scalar_constant(int $conversion /** uint16 */, constant_fact $value): constant_fact
+	public function convert_scalar_constant(uint16 $conversion /** uint16 */, constant_fact $value): constant_fact
 	{
 		$fact constant_fact;
 		return $fact;
@@ -1120,7 +1120,7 @@ abstract class type_definition
 
 	/** @return string[] Public runtime includes required by the selected conversion only. */
 	###:migration_stub:class:type_definition:method:scalar_conversion_headers
-	public function scalar_conversion_headers(int $conversion /** uint16 */): vector<string> /** list<string> */
+	public function scalar_conversion_headers(uint16 $conversion /** uint16 */): vector<string> /** list<string> */
 	{
 		return [];
 	}

@@ -89,7 +89,7 @@ trait ast_interpolation_conversion
 	/** Non-owning prepared link to the core interface method or a cached runtime formatter. */
 	public weak<callable_signature> $text_formatter;
 	/** Prepared fact: scalar-to-string operation, cleared for incremental re-preparation. */
-	private ?int $conversion /** uint16|null */ = null;
+	private ?uint16 $conversion /** uint16|null */ = null;
 
 	/** Select scalar formatting, including runtime kind selection for a PHP mixed operand. */
 	###:migration_stub:class:ast_interpolation_conversion:method:prepare_text
@@ -98,7 +98,7 @@ trait ast_interpolation_conversion
 	}
 
 	###:migration_stub:class:ast_interpolation_conversion:method:conversion
-	public function conversion(): int /** uint16 */
+	public function conversion(): uint16 /** uint16 */
 	{
 		return 0;
 	}

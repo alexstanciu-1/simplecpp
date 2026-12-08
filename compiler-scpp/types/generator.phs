@@ -37,7 +37,7 @@ final class generator_type_definition extends type_definition implements iterabl
 
 	/** Only a fresh producer result may initialize storage; named cursor copies/moves are deferred. */
 	###:migration_stub:class:generator_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}

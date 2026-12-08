@@ -71,13 +71,13 @@ final class type_exception extends inheritable_type_definition
 
 	/** Source shared owners widen by transferring a retained reference, with an adjusted payload view. */
 	###:migration_stub:class:type_exception:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:type_exception:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}

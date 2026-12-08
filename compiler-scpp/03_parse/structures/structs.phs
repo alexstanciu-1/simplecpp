@@ -31,7 +31,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 
 	/** PREP FACTS */
 	/** Prepared fact: typed destination conversion for the written literal or enum case. */
-	public int $conversion /** uint16 */ = value_conversion::identity;
+	public uint16 $conversion /** uint16 */ = value_conversion::identity;
 	/** Prepared fact: canonical type once the immutable declaration layout has been validated. */
 	private ?type_definition $type_def = null;
 
@@ -208,7 +208,7 @@ abstract class ast_construction_expression extends ast_invocation_expression
 	}
 
 	###:migration_stub:class:ast_construction_expression:method:conversion
-	public function conversion(int $index /** uint32 */): int /** uint16 */
+	public function conversion(int $index /** uint32 */): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -367,7 +367,7 @@ final class ast_nullsafe_member extends ast_expression
 	public readonly ast_chain_site $operand;
 	/** Prepared enum helper for a guarded case property; null for ordinary member access. */
 	public ?dependency_use $enum_property = null;
-	public int $conversion /** uint16 */ = value_conversion::identity;
+	public uint16 $conversion /** uint16 */ = value_conversion::identity;
 
 	private weak<ast_member_site> $guarded_member;
 
@@ -422,7 +422,7 @@ final class ast_field_assignment extends ast_statement
 	/** Prepared fact: true only for a proven terminal whole-value transfer. */
 	public bool $transfer = false;
 	/** Prepared fact: assignment conversion, cleared before each preparation. */
-	public ?int $conversion /** uint16 */ = null;
+	public ?uint16 $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:ast_field_assignment:method:__construct

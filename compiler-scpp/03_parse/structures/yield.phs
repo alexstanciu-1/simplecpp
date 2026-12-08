@@ -12,9 +12,9 @@ final class ast_yield_statement extends ast_statement
 	public readonly ?ast_expression $key;
 
 	/** Prepared output conversion; null until preparation or after reset. */
-	public ?int $conversion /** uint16 */ = null;
+	public ?uint16 $conversion /** uint16 */ = null;
 	/** Prepared key conversion; null for value-only yields or before preparation. */
-	public ?int $key_conversion /** uint16 */ = null;
+	public ?uint16 $key_conversion /** uint16 */ = null;
 
 	/** $start/$end are the statement's token boundaries. */
 	###:migration_stub:class:ast_yield_statement:method:__construct

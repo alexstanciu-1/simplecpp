@@ -52,7 +52,7 @@ final readonly class cpp_inline_adapter
 	/** @var string[] Explicit runtime provider headers needed by the pattern body. */
 	public vector<string> $headers /** list<string> */;
 	/** Occurrence-specific remaining prepared conversion; excluded from native adapter identity. */
-	public int $continuation /** uint16 */;
+	public uint16 $continuation /** uint16 */;
 
 	/** CONSTRUCTOR */
 	/** Retain a concrete pattern expansion; this is not a general C++ template parser. @param cpp_adapter_parameter[] $parameters
@@ -66,7 +66,7 @@ final readonly class cpp_inline_adapter
 	###:migration_issue:default:class:cpp_inline_adapter:method:__construct:parameter:body_types:type:array Preserve the collection default when omitted.
 	###:migration_map:class:cpp_inline_adapter:method:__construct:parameter:body_types:from:array:to:vector<type_definition> Preserve occurrence order.
 	public function __construct(string $pattern, vector<cpp_adapter_parameter> $parameters, type_definition $result,
-		string $body, bool $noexcept, int $continuation /** uint16 */ = value_conversion::identity, vector<string> $headers = [],
+		string $body, bool $noexcept, uint16 $continuation /** uint16 */ = value_conversion::identity, vector<string> $headers = [],
 		vector<type_definition> $body_types = [], bool $requires_rtti = false, bool $pointer_result = false)
 	{
 		throw new \Exception("Unported class:cpp_inline_adapter:method:__construct");

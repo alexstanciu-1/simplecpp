@@ -49,7 +49,7 @@ final class segment_type extends type_definition implements python_index_read_ty
 	}
 
 	###:migration_stub:class:segment_type:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}

@@ -17,6 +17,8 @@ class Packet {
     public ?hash<string,string> $changes = null;
     public ?uint32 $u = null;
     public ?int32 $i = null;
+    public ?uint16 $conversion = null;
+    public ?uint8 $completion = null;
 }
 function fill(vector<uint16> $v = [], hash<uint8,string> $h = []): int {
     $v[] = (uint16)9;
@@ -26,6 +28,12 @@ function fill(vector<uint16> $v = [], hash<uint8,string> $h = []): int {
 """
 MAIN = """
 $p = new Packet();
+if ($p->conversion !== null || $p->completion !== null) { return 92; }
+$p->conversion = (uint16)65535;
+$p->completion = (uint8)255;
+if ((int)$p->conversion !== 65535 || (int)$p->completion !== 255) { return 93; }
+$p->conversion = (uint16)0;
+if ($p->conversion === null || (int)$p->conversion !== 0) { return 94; }
 $p->tags[] = Flavor::red;
 $p->labels["r"] = Flavor::red;
 $rows hash<Row,uint32> = [];

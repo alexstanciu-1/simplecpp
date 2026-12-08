@@ -77,13 +77,13 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 	}
 
 	###:migration_stub:class:ast_parameter_declaration:method:default_conversion
-	public function default_conversion(): int /** uint16 */
+	public function default_conversion(): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:ast_parameter_declaration:method:settle_default
-	public function settle_default(int $conversion /** uint16 */): void
+	public function settle_default(uint16 $conversion /** uint16 */): void
 	{
 	}
 

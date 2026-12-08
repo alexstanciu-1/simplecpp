@@ -31,7 +31,7 @@ def proof(work):
     compiler_root = ROOT / 'compiler'
     boot = (compiler_root / 'boot.php').read_text().split("require_once __DIR__ . '/generated/", 1)[0]
     runner.write_text(boot.replace('__DIR__', repr(str(compiler_root)))
-        + "foreach (['int32','uint32','int64','null','bool','uint8','float64','string','registry'] as $name) require $argv[1].'/types/'.$name.'.php';\n"
+        + "foreach (['uint16','int32','uint32','int64','null','bool','uint8','float64','string','registry'] as $name) require $argv[1].'/types/'.$name.'.php';\n"
         + "$t=\\scpp\\compiler\\type_registry::specialize('nullable',\\scpp\\compiler\\type_registry::integer());\n"
         + "echo json_encode($t === null ? null : [$t->name,$t->cpp_type(),$t->cpp_headers()]);\n")
 
@@ -47,7 +47,7 @@ def proof(work):
     assert sorted(c['name'] for c in default['carriers']) == sorted(
         f"{c['family']}_{c['payload']}" for c in requested)
     assert [c['name'] for c in default['carriers'] if c['instance_field']] == [
-        'nullable_bool_t', 'nullable_float64', 'nullable_int32', 'nullable_int64', 'nullable_string', 'nullable_uint32']
+        'nullable_bool_t', 'nullable_float64', 'nullable_int32', 'nullable_int64', 'nullable_string', 'nullable_uint16', 'nullable_uint32', 'nullable_uint8']
     assert default['carrier_families']['result']['default_state'] == 'value'
     assert default['carrier_families']['result_or_bool']['states'] == {'value': 'payload', 'false': None, 'true': None}
     for carrier in default['carriers']:

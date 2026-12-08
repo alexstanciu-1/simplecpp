@@ -283,7 +283,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	/** Prepared fact: scalar initializer value and known state. The default is unknown. */
 	protected constant_fact $constant;
 	/** Prepared fact: destination-bound conversion; null until initialization is approved. */
-	protected ?int $initialization /** uint16 */ = null;
+	protected ?uint16 $initialization /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -330,7 +330,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	/** Attach the approved initialization facts after source preparation and conversion checks succeed. */
 	###:migration_stub:class:ast_local_declaration:method:settle_type
 	public function settle_type(type_definition $type, constant_fact $constant,
-		int $conversion /** uint16 */ = value_conversion::identity): void
+		uint16 $conversion /** uint16 */ = value_conversion::identity): void
 	{
 	}
 
@@ -355,7 +355,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	}
 
 	###:migration_stub:class:ast_local_declaration:method:initialization
-	public function initialization(): int /** uint16 */
+	public function initialization(): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -464,14 +464,14 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 
 	/** PREP FACTS */
 	/** Prepared fact: approved RHS conversion for assignment or compound; null before settlement or after reset. */
-	protected ?int $conversion /** uint16 */ = null;
+	protected ?uint16 $conversion /** uint16 */ = null;
 	/** Prepared fact: non-owning calculation type; null until compound settlement or after reset. */
 	###:migration_issue:ownership:class:ast_assignment_statement:property:execution_type:type:?type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	protected ?type_definition $execution_type = null;
 	/** Prepared fact: conversion of the saved destination into the calculation type. */
-	protected int $left_conversion /** uint16 */ = value_conversion::identity;
+	protected uint16 $left_conversion /** uint16 */ = value_conversion::identity;
 	/** Prepared fact: conversion of the calculated result back into the destination type. */
-	protected int $write_back /** uint16 */ = value_conversion::identity;
+	protected uint16 $write_back /** uint16 */ = value_conversion::identity;
 
 	/** CONSTRUCTOR */
 	/**
@@ -495,7 +495,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	}
 
 	###:migration_stub:class:ast_assignment_statement:method:settle_assignment
-	public function settle_assignment(ast_local_binding $local, int $conversion /** uint16 */): void
+	public function settle_assignment(ast_local_binding $local, uint16 $conversion /** uint16 */): void
 	{
 	}
 
@@ -527,7 +527,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	/** Attach calculation and write-back decisions without constructing synthetic expression nodes. */
 	###:migration_stub:class:ast_assignment_statement:method:settle_compound
 	public function settle_compound(type_definition $execution,
-		int $left /** uint16 */, int $right /** uint16 */, int $write_back /** uint16 */): void
+		uint16 $left /** uint16 */, uint16 $right /** uint16 */, uint16 $write_back /** uint16 */): void
 	{
 	}
 
@@ -538,19 +538,19 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	}
 
 	###:migration_stub:class:ast_assignment_statement:method:left_conversion
-	public function left_conversion(): int /** uint16 */
+	public function left_conversion(): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:ast_assignment_statement:method:write_back
-	public function write_back(): int /** uint16 */
+	public function write_back(): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:ast_assignment_statement:method:conversion
-	public function conversion(): int /** uint16 */
+	public function conversion(): uint16 /** uint16 */
 	{
 		return 0;
 	}

@@ -163,13 +163,13 @@ final class Dependency_Watches
 
 	/** Register one identity pair; repeated reads of the same symbol do not allocate additional relations. */
 	###:migration_stub:class:Dependency_Watches:method:watch
-	public function watch(symbol_entry $symbol, dependency_watcher $watcher, int $uses /** uint16 */ = 0): void
+	public function watch(symbol_entry $symbol, dependency_watcher $watcher, uint16 $uses /** uint16 */ = 0): void
 	{
 	}
 
 	/** Register the ordinary symbol watch and distinguish an invocation from a name lookup. */
 	###:migration_stub:class:Dependency_Watches:method:watch_call
-	public function watch_call(symbol_entry $symbol, ast_function_body $caller, int $uses /** uint16 */ = 0): void
+	public function watch_call(symbol_entry $symbol, ast_function_body $caller, uint16 $uses /** uint16 */ = 0): void
 	{
 	}
 
@@ -226,7 +226,7 @@ final class Dependency_Watches
 
 	/** Queue observers; publication decides which semantic changes matter and explicitly ends the batch. */
 	###:migration_stub:class:Dependency_Watches:method:changed
-	public function changed(symbol_entry $symbol, int $only /** uint16 */ = 0): void
+	public function changed(symbol_entry $symbol, uint16 $only /** uint16 */ = 0): void
 	{
 	}
 

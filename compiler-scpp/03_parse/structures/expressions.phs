@@ -113,8 +113,8 @@ final readonly class prepared_peer_equality
 {
 	public binary_operator $operator;
 	public ?type_definition $execution;
-	public int $left_conversion /** uint16 */;
-	public int $right_conversion /** uint16 */;
+	public uint16 $left_conversion /** uint16 */;
+	public uint16 $right_conversion /** uint16 */;
 
 	public ?result_observation $observation;
 
@@ -144,9 +144,9 @@ class ast_binary_expression extends ast_expression
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
 	public ?prepared_peer_equality $peer_equality = null;
 	/** Prepared fact: approved left conversion; identity before settlement or after reset. */
-	public int $left_conversion /** uint16 */ = value_conversion::identity;
+	public uint16 $left_conversion /** uint16 */ = value_conversion::identity;
 	/** Prepared fact: approved right conversion; identity before settlement or after reset. */
-	public int $right_conversion /** uint16 */ = value_conversion::identity;
+	public uint16 $right_conversion /** uint16 */ = value_conversion::identity;
 
 	/** CONSTRUCTOR */
 
@@ -161,7 +161,7 @@ class ast_binary_expression extends ast_expression
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
 	###:migration_stub:class:ast_binary_expression:method:settle_binary
 	public function settle_binary(type_definition $result, ?type_definition $execution = null,
-		int $left /** uint16 */ = value_conversion::identity, int $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null): void
+		uint16 $left /** uint16 */ = value_conversion::identity, uint16 $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null): void
 	{
 	}
 	###:migration_stub:class:ast_binary_expression:method:execution_type
@@ -258,7 +258,7 @@ final class ast_cast_expression extends ast_expression
 	/** Non-owning prepared link to the core interface method or a cached runtime formatter. */
 	public weak<callable_signature> $text_formatter;
 	/** Prepared fact: generated conversion decision; null before preparation or after reset. */
-	protected ?int $conversion /** uint16 */ = null;
+	protected ?uint16 $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions spanning the written target and operand, including operand grouping. */
@@ -272,12 +272,12 @@ final class ast_cast_expression extends ast_expression
 	/** METHODS */
 	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior. */
 	###:migration_stub:class:ast_cast_expression:method:settle_cast
-	public function settle_cast(type_definition $type, int $conversion /** uint16 */): void
+	public function settle_cast(type_definition $type, uint16 $conversion /** uint16 */): void
 	{
 	}
 
 	###:migration_stub:class:ast_cast_expression:method:conversion
-	public function conversion(): int /** uint16 */
+	public function conversion(): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -343,7 +343,7 @@ final class ast_update_expression extends ast_expression
 /** A parenthesized assignment tested by a control statement, e.g. while ((n = read()) >= 0). */
 final class ast_condition_assignment extends ast_expression
 {
-	public private(set) ?int $conversion /** uint16 */ = null;
+	public private(set) ?uint16 $conversion /** uint16 */ = null;
 
 	public readonly ast_name_expression $target;
 	public readonly ast_expression $value;
@@ -363,7 +363,7 @@ final class ast_condition_assignment extends ast_expression
 	}
 
 	###:migration_stub:class:ast_condition_assignment:method:settle_assignment
-	public function settle_assignment(ast_local_declaration $local, int $conversion /** uint16 */): void
+	public function settle_assignment(ast_local_declaration $local, uint16 $conversion /** uint16 */): void
 	{
 	}
 

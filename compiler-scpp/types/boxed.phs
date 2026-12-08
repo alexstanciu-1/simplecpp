@@ -204,14 +204,14 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 
 	/** Borrow the evaluated vector once and publish a fresh list after every element has been boxed. */
 	###:migration_stub:class:boxed_type_definition:method:cpp_conversion_adapter
-	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	public function cpp_conversion_adapter(uint16 $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
 		return null;
 	}
 
 	/** Admit copies within this family and box scalar values through the generated bindings. */
 	###:migration_stub:class:boxed_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}

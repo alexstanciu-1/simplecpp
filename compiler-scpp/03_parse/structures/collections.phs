@@ -50,7 +50,7 @@ class ast_collection_expression extends ast_collection_literal
 	}
 
 	###:migration_stub:class:ast_collection_expression:method:element_conversion
-	public function element_conversion(int $position /** uint32 */): int /** uint16 */
+	public function element_conversion(int $position /** uint32 */): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -72,7 +72,7 @@ final class ast_keyed_entry extends ast_node
 	public readonly ast_expression $key;
 	public readonly ast_expression $value;
 	/** Null until value conversion is prepared, or after reset. Keys use the strict identity contract. */
-	public ?int $conversion /** uint16 */ = null;
+	public ?uint16 $conversion /** uint16 */ = null;
 
 	###:migration_stub:class:ast_keyed_entry:method:__construct
 	public function __construct(ast_expression $key, ast_expression $value)
@@ -210,7 +210,7 @@ final class ast_append_statement extends ast_statement
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
 	public ?ast_storage_root $prepared_root = null;
 	/** Prepared fact: checked element conversion; null until preparation succeeds or after reset. */
-	protected ?int $conversion /** uint16 */ = null;
+	protected ?uint16 $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
@@ -222,12 +222,12 @@ final class ast_append_statement extends ast_statement
 
 	/** METHODS */
 	###:migration_stub:class:ast_append_statement:method:settle_append
-	public function settle_append(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
+	public function settle_append(uint16 $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
 	{
 	}
 
 	###:migration_stub:class:ast_append_statement:method:conversion
-	public function conversion(): int /** uint16 */
+	public function conversion(): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -258,7 +258,7 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
 	public ?ast_storage_root $prepared_root = null;
 	/** Prepared fact: value conversion; null before successful preparation or after reset. */
-	protected ?int $conversion /** uint16 */ = null;
+	protected ?uint16 $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
@@ -270,12 +270,12 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 
 	/** METHODS */
 	###:migration_stub:class:ast_index_assignment:method:settle_write
-	public function settle_write(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
+	public function settle_write(uint16 $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
 	{
 	}
 
 	###:migration_stub:class:ast_index_assignment:method:conversion
-	public function conversion(): int /** uint16 */
+	public function conversion(): uint16 /** uint16 */
 	{
 		return 0;
 	}

@@ -775,11 +775,13 @@
   "carriers": {
     "header": "scpp/carriers.hpp",
     "specializations": [
+      {"family": "nullable", "payload": "uint16", "instance_field": true},
       {"family": "nullable", "payload": "int32", "instance_field": true},
       {"family": "nullable", "payload": "uint32", "instance_field": true},
       {
         "family": "nullable",
-        "payload": "uint8"
+        "payload": "uint8",
+        "instance_field": true
       },
       {
         "family": "nullable",

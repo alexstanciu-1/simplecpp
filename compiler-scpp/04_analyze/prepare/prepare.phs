@@ -361,7 +361,7 @@ final class Preparation
 
 	/** Owned locals and capture fields initialize through the same source conversion and layout rules. */
 	###:migration_stub:class:Preparation:method:prepare_local_initialization
-	private function prepare_local_initialization(ast_local_declaration $declaration, type_definition $type): int /** uint16 */
+	private function prepare_local_initialization(ast_local_declaration $declaration, type_definition $type): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -471,7 +471,7 @@ final class Preparation
 
 	/** Each arm of a PHP value return has the ordinary return destination. */
 	###:migration_stub:class:Preparation:method:ternary_arm
-	private function ternary_arm(ast_expression $arm, ?type_definition $return_type, ?type_definition &$type, ?string $initializing): int /** uint16 */
+	private function ternary_arm(ast_expression $arm, ?type_definition $return_type, ?type_definition &$type, ?string $initializing): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -653,14 +653,14 @@ final class Preparation
 
 	/** Check the return operand once against the callable's declared result. */
 	###:migration_stub:class:Preparation:method:return_conversion
-	private function return_conversion(ast_expression $value, type_definition $result): int /** uint16 */
+	private function return_conversion(ast_expression $value, type_definition $result): uint16 /** uint16 */
 	{
 		return 0;
 	}
 
 	/** Apply the return contract to a settled value without evaluating its syntax again. */
 	###:migration_stub:class:Preparation:method:prepared_return_conversion
-	private function prepared_return_conversion(ast_expression $value, type_definition $result): int /** uint16 */
+	private function prepared_return_conversion(ast_expression $value, type_definition $result): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -818,7 +818,7 @@ final class Preparation
 
 	/** Prepare one declared by-value argument for native and source calls, including guarded object conversions. */
 	###:migration_stub:class:Preparation:method:value_argument
-	private function value_argument(ast_expression $argument, type_definition $type, string $label = ''): int /** uint16 */
+	private function value_argument(ast_expression $argument, type_definition $type, string $label = ''): uint16 /** uint16 */
 	{
 		return 0;
 	}

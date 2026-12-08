@@ -98,7 +98,7 @@ final class callback_type_definition extends type_definition implements referenc
 
 	/** Only capture-free closures can cross the native function-pointer boundary. */
 	###:migration_stub:class:callback_type_definition:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -144,7 +144,7 @@ final class callback_view_type extends type_definition
 	}
 
 	###:migration_stub:class:callback_view_type:method:lower_scalar_conversion
-	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	public function lower_scalar_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
 	}
@@ -242,7 +242,7 @@ final class owned_callable_type extends type_definition implements presence_test
 
 	/** Erasure preserves the exact signature and admits only independently copyable environments. */
 	###:migration_stub:class:owned_callable_type:method:prepare_scalar_conversion
-	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16 /** uint16 */
 	{
 		return 0;
 	}

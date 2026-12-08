@@ -199,7 +199,7 @@ final class ast_throw_expression extends ast_expression
 	public readonly ast_expression $operand;
 
 	/** Prepared fact: root view conversion; null until analyzed. No value type is produced. */
-	public ?int $conversion /** uint16 */ = null;
+	public ?uint16 $conversion /** uint16 */ = null;
 
 	###:migration_stub:class:ast_throw_expression:method:__construct
 	public function __construct(int $start /** uint32 */, ast_expression $operand)

@@ -191,7 +191,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 
 	/** PROPERTIES */
 	/** Prepared result conversion. */
-	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
+	public private(set) uint16 $conversion /** uint16 */ = value_conversion::identity;
 
 	/** @var int[] Prepared enclosing storage IDs that invocation may write. */
 	public private(set) vector<uint32> $borrowed_writes /** list<uint32> */ = [];
@@ -275,7 +275,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** Publish the signature, result conversion and effects together. @param int[] $borrowed_writes */
 	###:migration_stub:class:ast_lambda_expression:method:settle_lambda
 	###:migration_map:class:ast_lambda_expression:method:settle_lambda:parameter:borrowed_writes:from:array:to:vector<uint32> Preserve occurrence order.
-	public function settle_lambda(lambda_type_definition $type, int $conversion /** uint16 */, vector<uint32> $borrowed_writes): void
+	public function settle_lambda(lambda_type_definition $type, uint16 $conversion /** uint16 */, vector<uint32> $borrowed_writes): void
 	{
 	}
 
@@ -530,7 +530,7 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 
 	/** $index: argument ordinal. */
 	###:migration_stub:class:ast_call_expression:method:conversion
-	public function conversion(int $index /** uint32 */): int /** uint16 */
+	public function conversion(int $index /** uint32 */): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -1123,7 +1123,7 @@ final class ast_return_statement extends ast_statement
 
 	/** PREP FACTS */
 	/** Prepared fact: entry or function return conversion; null before preparation or for a bare return. */
-	protected ?int $conversion /** uint16|null */ = null;
+	protected ?uint16 $conversion /** uint16|null */ = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -1139,12 +1139,12 @@ final class ast_return_statement extends ast_statement
 
 	/** METHODS */
 	###:migration_stub:class:ast_return_statement:method:settle_conversion
-	public function settle_conversion(int $conversion /** uint16 */): void
+	public function settle_conversion(uint16 $conversion /** uint16 */): void
 	{
 	}
 
 	###:migration_stub:class:ast_return_statement:method:conversion
-	public function conversion(): int /** uint16 */
+	public function conversion(): uint16 /** uint16 */
 	{
 		return 0;
 	}
