@@ -29,7 +29,7 @@ final class Metadata_Visit
 	 */
 	###:migration_stub:class:Metadata_Visit:method:emit
 	###:migration_map:class:Metadata_Visit:method:emit:parameter:models:from:array:to:hash<record_type_definition,string> Preserve string keys and insertion order.
-	public static function emit(array $models, string $prefix, string $module, ?string $group, ?record_type_definition $entry): string
+	public static function emit(hash<record_type_definition,string> $models, string $prefix, string $module, ?string $group, ?record_type_definition $entry): string
 	{
 		return "";
 	}

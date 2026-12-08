@@ -34,22 +34,18 @@ final class Pipe_Provider implements expression_provider
 	private int $sequence = 0;
 	/** @var array<string,string> Uploaded sources by logical path. */
 	private hash<string,string> $sources = [];
-	/** @var array<string,array|null> Sites awaiting body generation, keyed by assigned function name. */
-	###:migration_issue:record_shape:class:Pipe_Provider:property:pending_sites:type:array Name maps to a pending request, signature and digest. Null marks reuse.
-	private array $pending_sites = [];
+	/** @var array<string,provider_pending_generation|null> Sites awaiting body generation, keyed by assigned function name. */
+	private hash<?provider_pending_generation,string> $pending_sites = [];
 	/** @var array<string,array> Last published file records, indexed by logical source. */
 	###:migration_issue:record_shape:class:Pipe_Provider:property:baseline:type:array Define persistent provider site and file metadata without retaining process handles across builds.
 	private array $baseline = [];
-	/** @var array<string,array> Current source identities, syntax metadata and typed bodies. */
-	###:migration_issue:record_shape:class:Pipe_Provider:property:files:type:array Define persistent provider site and file metadata without retaining process handles across builds.
-	public private(set) array $files = [];
+	/** @var array<string,provider_source_cache> Current source identities, syntax metadata and typed bodies. */
+	public private(set) hash<provider_source_cache,string> $files = [];
 	public bool $collecting = false;
 	/** @var array<string,array<string,array<int,bool>>> Possible saved lengths by source and byte prefix. */
-	###:migration_issue:identity_key:class:Pipe_Provider:property:block_lengths:type:array Keep nested source and block indexes sparse at the integer key.
-	private array $block_lengths = [];
+	private hash<hash<hash<bool,int>,string>,string> $block_lengths = [];
 	/** @var array<string,array<string,array<int,int>>> Duplicate occurrence ranks by file, declaration and call token. */
-	###:migration_issue:identity_key:class:Pipe_Provider:property:block_ranks:type:array Keep nested source and block indexes sparse at the integer key.
-	private array $block_ranks = [];
+	private hash<hash<hash<int,int>,string>,string> $block_ranks = [];
 
 	private readonly string $executable;
 	private readonly string $provider_id;
@@ -122,9 +118,9 @@ final class Pipe_Provider implements expression_provider
 	/** Assign the occurrence within its containing declaration; offsets only order sibling sites. @return string[] */
 	###:migration_stub:class:Pipe_Provider:method:destination
 	###:migration_issue:record_shape:class:Pipe_Provider:method:destination:return:type:array Named fields site, source, owner, companion and function.
-	private function destination(ast_provider_call $site): array
+	private function destination(ast_provider_call $site): provider_site_destination
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	###:migration_stub:class:Pipe_Provider:method:bind
@@ -136,14 +132,14 @@ final class Pipe_Provider implements expression_provider
 	/** Infer parameters in the host scope. Publish a signature for the discovery pass only. @param string[] $types */
 	###:migration_stub:class:Pipe_Provider:method:generate
 	###:migration_map:class:Pipe_Provider:method:generate:parameter:types:from:array:to:vector<string> Keep capture signature order.
-	public function generate(ast_provider_call $site, array $types, scope $symbols): void
+	public function generate(ast_provider_call $site, vector<string> $types, scope $symbols): void
 	{
 	}
 
 	/** @param array<string,array<string,string>> $companions */
 	###:migration_stub:class:Pipe_Provider:method:generate_bodies
 	###:migration_map:class:Pipe_Provider:method:generate_bodies:parameter:companions:from:array:to:hash<hash<string,string>,string> Keep companion units and named bodies keyed separately.
-	private function generate_bodies(array &$companions): void
+	private function generate_bodies(hash<hash<string,string>,string> &$companions): void
 	{
 	}
 
@@ -151,7 +147,7 @@ final class Pipe_Provider implements expression_provider
 	/** Discover signatures with ordinary host inference, then parse each companion as one ordinary source. @return ast_file_node[] */
 	###:migration_stub:class:Pipe_Provider:method:companions
 	###:migration_map:class:Pipe_Provider:method:companions:return:from:array:to:hash<ast_file_node,string> Preserve generated source keys.
-	public static function companions(compilation_session $session, entry_target $target): array
+	public static function companions(compilation_session $session, entry_target $target): hash<ast_file_node,string>
 	{
 		return [];
 	}

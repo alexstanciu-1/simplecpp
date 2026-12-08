@@ -10,7 +10,7 @@ final class Cpp_Artifact_Names
 	###:migration_stub:class:Cpp_Artifact_Names:method:paths
 	###:migration_map:class:Cpp_Artifact_Names:method:paths:return:from:array:to:hash<string,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Artifact_Names:method:paths:parameter:previous:from:array:to:hash<string,string> Preserve name or path keys during merge and filtering.
-	public static function paths(cpp_program_output $output, array $previous): array /** array<string,string> */
+	public static function paths(cpp_program_output $output, hash<string,string> $previous): hash<string,string>
 	{
 		return [];
 	}

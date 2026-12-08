@@ -21,7 +21,7 @@ final class Qualification_Cache
 	###:migration_stub:class:Qualification_Cache:method:lookup
 	###:migration_map:class:Qualification_Cache:method:lookup:parameter:link_flags:from:array:to:vector<string> Preserve occurrence order.
 	public static function lookup(string $compiler, vector<string> $flags /** list<string> */,
-		array $link_flags /** list<string> */, string $cache): ?string
+		vector<string> $link_flags, string $cache): ?string
 	{
 		return null;
 	}
@@ -33,7 +33,7 @@ final class Qualification_Cache
 	 */
 	###:migration_stub:class:Qualification_Cache:method:relative_options
 	###:migration_map:class:Qualification_Cache:method:relative_options:parameter:roots:from:array:to:vector<string> Preserve occurrence order.
-	private static function relative_options(vector<string> $options /** list<string> */, array &$roots /** list<string> */): ?bool
+	private static function relative_options(vector<string> $options /** list<string> */, vector<string> &$roots): ?bool
 	{
 		return null;
 	}

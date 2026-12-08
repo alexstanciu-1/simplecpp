@@ -43,7 +43,7 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	/** @param array<string,bool> $headers */
 	###:migration_stub:class:hash_type_definition:method:lower_cpp_membership
 	###:migration_map:class:hash_type_definition:method:lower_cpp_membership:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers): string
+	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, hash<bool,string> &$headers): string
 	{
 		return "";
 	}

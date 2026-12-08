@@ -1,0 +1,179 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One captured source and its optional timestamp-confirmation digest. */
+final readonly class project_source_stamp
+{
+	public flavor $flavor;
+	public file_stat $stat;
+	public ?string $sha256;
+
+	public function __construct(set:$flavor,
+		set:$stat,
+		set:$sha256)
+	{
+	}
+
+	/** @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}
+
+/** Captured module inputs in the version-5 project snapshot. */
+final readonly class project_module_inputs
+{
+	/** PROPERTIES */
+	public string $root;
+	public string $type;
+	public ?string $manifest;
+	/** @var string[] */
+	public vector<string> $artifacts;
+	/** @var string[] */
+	public vector<string> $dependencies;
+	/** @var project_source_stamp[] */
+	public hash<project_source_stamp,string> $sources;
+	public ?string $generated_target;
+	public ?string $expression_version;
+
+	/** CONSTRUCTOR */
+	/**
+	 * @param string[] $artifacts
+	 * @param string[] $dependencies
+	 * @param project_source_stamp[] $sources
+	 */
+	public function __construct(set:$root,
+		set:$type,
+		set:$manifest,
+		set:$artifacts,
+		set:$dependencies,
+		set:$sources,
+		set:$generated_target,
+		set:$expression_version)
+	{
+	}
+
+	/** METHODS */
+	/** @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** @param (string|null)[] $digests */
+	public function with_digests(hash<?string,string> $digests): project_module_inputs
+	{
+		throw new \Exception("Declaration stub");
+	}
+}
+
+/** Project inputs captured for reuse and checked again before publication. */
+final readonly class project_input_snapshot
+{
+	/** PROPERTIES */
+	public string $php;
+	public string $entry;
+	public bool $reflection;
+	public bool $general_api;
+	public bool $group_async_methods;
+	public string $cpp_namespace;
+	/** @var project_module_inputs[] */
+	public hash<project_module_inputs,string> $modules;
+	/** @var file_stat[] */
+	public hash<file_stat,string> $other_inputs;
+	/** @var string[] */
+	public vector<string> $optimize_functions;
+
+	/** CONSTRUCTOR */
+	/**
+	 * @param project_module_inputs[] $modules
+	 * @param file_stat[] $other_inputs
+	 * @param string[] $optimize_functions
+	 */
+	public function __construct(set:$php,
+		set:$entry,
+		set:$reflection,
+		set:$general_api,
+		set:$group_async_methods,
+		set:$cpp_namespace,
+		set:$modules,
+		set:$other_inputs,
+		set:$optimize_functions)
+	{
+	}
+
+	/** METHODS */
+	/** Preserve v5 field order for strict equality with independently decoded manifests. @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** Replace only source stamps whose content digest has changed. @param array<string,array<string,string|null>> $digests */
+	public function with_digests(hash<hash<?string,string>,string> $digests): project_input_snapshot
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	/** STATIC METHODS */
+	/** Reconstruct records only after checking the versioned input boundary. */
+	public static function restore(mixed $row): ?project_input_snapshot
+	{
+		return null;
+	}
+}
+
+/** Source identity in the transient absolute-path index used to classify edits and removals. */
+final readonly class project_source_identity
+{
+	/** PROPERTIES */
+	public string $module;
+	public string $root;
+	public string $type;
+	public string $path;
+	public project_source_stamp $stamp;
+
+	/** CONSTRUCTOR */
+	public function __construct(set:$module,
+		set:$root,
+		set:$type,
+		set:$path,
+		set:$stamp)
+	{
+	}
+
+	/** METHODS */
+	/** Compare two independent captures, including the optional content digest. */
+	public function same_as(project_source_identity $other): bool
+	{
+		return false;
+	}
+}
+
+/** Reader decision retaining the pinned snapshot through confirmation or publication. */
+final readonly class project_reuse_decision
+{
+	public cpp_bundle_snapshot $previous;
+	public ?project_input_snapshot $baseline;
+	public ?cpp_published_inventory $cached;
+	public project_input_snapshot $state;
+	/** @var string[][] */
+	public hash<vector<string>,string> $settled;
+
+	/**
+	 * @param string[][] $settled
+	 */
+	public function __construct(set:$previous,
+		set:$baseline,
+		set:$cached,
+		set:$state,
+		set:$settled)
+	{
+	}
+}

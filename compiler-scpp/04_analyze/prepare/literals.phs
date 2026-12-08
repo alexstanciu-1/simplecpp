@@ -18,7 +18,7 @@ final class Literal_Declaration_Preparation
 	 */
 	###:migration_stub:class:Literal_Declaration_Preparation:method:prepare
 	###:migration_map:class:Literal_Declaration_Preparation:method:prepare:parameter:path:from:array:to:hash<ast_computed_integer_constant,string> Preserve string keys and insertion order.
-	private static function prepare(ast_literal_declaration $declaration, scope $symbols, Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */): void
+	private static function prepare(ast_literal_declaration $declaration, scope $symbols, Dependency_Watches $dependencies, hash<ast_computed_integer_constant,string> &$path): void
 	{
 	}
 
@@ -33,7 +33,7 @@ final class Literal_Declaration_Preparation
 	 */
 	###:migration_stub:class:Literal_Declaration_Preparation:method:cycle
 	###:migration_map:class:Literal_Declaration_Preparation:method:cycle:parameter:path:from:array:to:hash<ast_computed_integer_constant,string> Preserve string keys and insertion order.
-	private static function cycle(array $path /** array<string,ast_computed_integer_constant> */, string $key): diagnostic
+	private static function cycle(hash<ast_computed_integer_constant,string> $path, string $key): diagnostic
 	{
 		throw new \Exception("Unported class:Literal_Declaration_Preparation:method:cycle");
 	}
@@ -45,7 +45,7 @@ final class Literal_Declaration_Preparation
 	###:migration_stub:class:Literal_Declaration_Preparation:method:operand
 	###:migration_map:class:Literal_Declaration_Preparation:method:operand:parameter:path:from:array:to:hash<ast_computed_integer_constant,string> Preserve string keys and insertion order.
 	private static function operand(ast_expression $expr, ast_computed_integer_constant $owner, scope $symbols,
-		Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */, bool $retry): int /** int64 */
+		Dependency_Watches $dependencies, hash<ast_computed_integer_constant,string> &$path, bool $retry): int /** int64 */
 	{
 		return 0;
 	}
@@ -72,7 +72,7 @@ final class Literal_Declaration_Preparation
 	###:migration_stub:class:Literal_Declaration_Preparation:method:reference
 	###:migration_map:class:Literal_Declaration_Preparation:method:reference:parameter:path:from:array:to:hash<ast_computed_integer_constant,string> Preserve string keys and insertion order.
 	private static function reference(ast_name_expression $expr, ast_computed_integer_constant $owner, scope $symbols,
-		Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */): int /** int64 */
+		Dependency_Watches $dependencies, hash<ast_computed_integer_constant,string> &$path): int /** int64 */
 	{
 		return 0;
 	}

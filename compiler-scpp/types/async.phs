@@ -24,7 +24,7 @@ final readonly class async_task_binding
 	 */
 	###:migration_stub:class:async_task_binding:method:require_definition
 	###:migration_map:class:async_task_binding:method:require_definition:parameter:application_results:from:array:to:hash<type_definition,string> Preserve string keys and insertion order.
-	public function require_definition(string $root, type_definition $type, hash<bool,string> &$headers, array &$application_results): string
+	public function require_definition(string $root, type_definition $type, hash<bool,string> &$headers, hash<type_definition,string> &$application_results): string
 	{
 		return "";
 	}

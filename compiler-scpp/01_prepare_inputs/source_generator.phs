@@ -32,7 +32,7 @@ final class Source_Generator
 	/** @param array<string,string> $outputs @return list<string> */
 	###:migration_stub:class:Source_Generator:method:published
 	###:migration_map:class:Source_Generator:method:published:parameter:outputs:from:array:to:hash<string,string> Preserve string keys and insertion order.
-	private static function published(string $directory, array $outputs): vector<string>
+	private static function published(string $directory, hash<string,string> $outputs): vector<string>
 	{
 		return [];
 	}

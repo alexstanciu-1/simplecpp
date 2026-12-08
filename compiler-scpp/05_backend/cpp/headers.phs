@@ -65,7 +65,7 @@ final class Cpp_Headers
 	###:migration_stub:class:Cpp_Headers:method:grouped_methods_unit
 	###:migration_map:class:Cpp_Headers:method:grouped_methods_unit:return:from:array:to:hash<string,string> Preserve name or path keys during merge and filtering.
 	###:migration_map:class:Cpp_Headers:method:grouped_methods_unit:parameter:adapters:from:array:to:hash<string,string> Preserve name or path keys during merge and filtering.
-	public function grouped_methods_unit(array $adapters): array
+	public function grouped_methods_unit(hash<string,string> $adapters): hash<string,string>
 	{
 		return [];
 	}
@@ -162,18 +162,15 @@ final class Cpp_Headers
 	/** @return string[] */
 	###:migration_stub:class:Cpp_Headers:method:files
 	###:migration_map:class:Cpp_Headers:method:files:return:from:array:to:hash<string,string> Preserve string keys and insertion order.
-	public function files(): array /** array<string,string> */
+	public function files(): hash<string,string>
 	{
 		return [];
 	}
 
 	/** STATIC METHODS */
-	/** Owner declarations suffice inside a concrete container. Publish their methods after the enclosing layout. */
-	###:migration_stub:class:Cpp_Headers:method:collection_owners
-	###:migration_issue:invalid_type:class:Cpp_Headers:method:collection_owners:return:type:\Generator Preserve lazy traversal, keys and suspension lifetime.
-	private static function collection_owners(application_collection_type $type): \Generator
+	private static function visit_collection_owners(application_collection_type $type, callback<bool,record_type_definition> $visit): bool
 	{
-		throw new \Exception("Unported class:Cpp_Headers:method:collection_owners");
+		return false;
 	}
 
 	###:migration_stub:class:Cpp_Headers:method:record_header

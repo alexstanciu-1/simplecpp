@@ -3,11 +3,40 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Input inventory for one module before graph and source validation. */
+final class module_definition
+{
+	public readonly string $root;
+	/** @var array<string,flavor> */
+	public hash<flavor,string> $sources;
+	/** @var list<string> */
+	public vector<string> $dependencies;
+	public ?string $entry;
+	public readonly string $type;
+	public readonly ?string $manifest;
+	/** @var list<string> */
+	public readonly vector<string> $artifacts;
+
+	/** Build an inventory before graph validation.
+	 * @param array<string,flavor> $sources
+	 * @param string[] $dependencies
+	 * @param string[] $artifacts
+	 */
+	public function __construct(set:$root,
+		set:$sources,
+		set:$dependencies = [],
+		set:$entry = null,
+		set:$type = 'default',
+		set:$manifest = null,
+		set:$artifacts = [])
+	{
+	}
+}
+
 /** Validates root-relative project inventory and entry selection before individual source files are read. */
 final class Program_Loader
 {
 	/** Reject ambiguous logical spellings rather than guessing identity through path normalization. */
-	###:migration_stub:class:Program_Loader:method:require_relative
 	public static function require_relative(string $path): void
 	{
 	}
@@ -17,12 +46,10 @@ final class Program_Loader
 	 *
 	 * @param flavor[] $requests
 	 */
-	###:migration_stub:class:Program_Loader:method:inventory
-	###:migration_map:class:Program_Loader:method:inventory:parameter:requests:from:array:to:hash<flavor,string> Preserve string keys and insertion order.
 	public static function inventory(string $root, string $entry,
-		array $requests /** array<string,flavor> */): compilation_session
+		hash<flavor,string> $requests): compilation_session
 	{
-		throw new \Exception("Unported class:Program_Loader:method:inventory");
+		throw new \Exception("Declaration stub");
 	}
 
 	/**
@@ -30,70 +57,57 @@ final class Program_Loader
 	 *
 	 * @param source_file[] $sources
 	 */
-	###:migration_stub:class:Program_Loader:method:memory
-	###:migration_map:class:Program_Loader:method:memory:parameter:sources:from:array:to:hash<source_file,string> Preserve string keys and insertion order.
-	public static function memory(string $entry, array $sources /** array<string,source_file> */): compilation_session
+	public static function memory(string $entry, hash<source_file,string> $sources): compilation_session
 	{
-		throw new \Exception("Unported class:Program_Loader:method:memory");
+		throw new \Exception("Declaration stub");
 	}
 
 	/**
 	 * Resolve a selected dependency closure privately before publishing the session.
-	 * @param array<string,array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> $definitions
+	 * @param array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> $definitions
 	 * The caller selects disk validation; both paths create identical ownership records.
 	 *
 	 * $selected: additional activation roots.
 	 *
 	 * @param string[] $selected
 	 */
-	###:migration_stub:class:Program_Loader:method:modules
-	###:migration_issue:record_shape:class:Program_Loader:method:modules:parameter:definitions:type:array Share a typed module definition with optional entry and ordered source, dependency and artifact inventories.
-	###:migration_issue:default:class:Program_Loader:method:modules:parameter:selected:type:array Preserve the collection default when omitted.
-	###:migration_map:class:Program_Loader:method:modules:parameter:selected:from:array:to:vector<string> Preserve occurrence order.
-	public static function modules(array $definitions /** array<string,array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public static function modules(array $definitions /** array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
 		string $entry, bool $disk = true,
-		array $selected /** list<string> */ = [], string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, bool $reflection = false): compilation_session
+		vector<string> $selected = [], string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, bool $reflection = false): compilation_session
 	{
-		throw new \Exception("Unported class:Program_Loader:method:modules");
+		throw new \Exception("Declaration stub");
 	}
 
 	/**
-	 * Resolve one module in dependency order while the enclosing inventory build owns the traversal state.
-	 * @param array<string,array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> $definitions
+	 * Resolve one module in dependency order. The boundary adapter reads only reached definitions.
+	 * @param \Closure(string):?module_definition $definition
 	 * @param module[] $modules
 	 * @param bool[] $active
 	 * @param bool[] $physical
 	 */
-	###:migration_stub:class:Program_Loader:method:visit_module
-	###:migration_issue:record_shape:class:Program_Loader:method:visit_module:parameter:definitions:type:array Share a typed module definition with optional entry and ordered source, dependency and artifact inventories.
-	###:migration_map:class:Program_Loader:method:visit_module:parameter:modules:from:array:to:hash<module,string> Preserve string keys and insertion order.
-	###:migration_map:class:Program_Loader:method:visit_module:parameter:active:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	###:migration_map:class:Program_Loader:method:visit_module:parameter:physical:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private static function visit_module(string $name,
-		array $definitions /** array<string,array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
-		bool $disk, array &$modules /** array<string,module> */, array &$active /** array<string,bool> */,
-		array &$physical /** array<string,bool> */): module
+		callback<?module_definition,string> $definition,
+		bool $disk, hash<module,string> &$modules, hash<bool,string> &$active,
+		hash<bool,string> &$physical): module
 	{
-		throw new \Exception("Unported class:Program_Loader:method:visit_module");
+		throw new \Exception("Declaration stub");
 	}
 
 	/** Lexical displacement between two canonical absolute POSIX paths. */
-	###:migration_stub:class:Program_Loader:method:displacement
 	public static function displacement(string $directory, string $target): string
 	{
 		return "";
 	}
 
 	/** Validate containment again at read time; module membership remains relative. */
-	###:migration_stub:class:Program_Loader:method:disk_path
 	private static function disk_path(source_unit $unit): string
 	{
 		return "";
 	}
 
-	###:migration_stub:class:Program_Loader:method:load
 	public static function load(source_unit $unit): source_file
 	{
-		throw new \Exception("Unported class:Program_Loader:method:load");
+		throw new \Exception("Declaration stub");
 	}
 }

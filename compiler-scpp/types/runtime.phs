@@ -76,7 +76,7 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	###:migration_issue:default:class:runtime_function:method:__construct:parameter:value_tail_types:type:array Preserve the collection default when omitted.
 	###:migration_issue:identity_key:class:runtime_function:method:__construct:parameter:value_tail_types:type:array Select stable native registry type identities for PHP class-string keys.
 	###:migration_issue:identity_key:class:runtime_function:property:value_tail_types:type:array Select stable native registry type identities for PHP class-string keys.
-	public function __construct(string $name, array $parameters /** list<type_definition> */, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, set:$required_module = null, set:$full_arity_argument = null, set:$parameter_names = null, set:$exact_arguments = false, set:$free_receiver = false, set:$fresh_owner = false, set:$retained_slot_types = [], set:$php_argument_labels = [], set:$php_exact_inputs = 0, set:$value_tail_types = [], set:$borrowed_local = null)
+	public function __construct(string $name, vector<type_definition> $parameters, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, set:$required_module = null, set:$full_arity_argument = null, set:$parameter_names = null, set:$exact_arguments = false, set:$free_receiver = false, set:$fresh_owner = false, set:$retained_slot_types = [], set:$php_argument_labels = [], set:$php_exact_inputs = 0, set:$value_tail_types = [], set:$borrowed_local = null)
 	{
 		throw new \Exception("Unported class:runtime_function:method:__construct");
 	}
@@ -125,7 +125,7 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	/** Preserve the native ownership and writable-slot policy. @param type_definition[] $parameters */
 	###:migration_stub:class:runtime_function:method:with_inputs
 	###:migration_map:class:runtime_function:method:with_inputs:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
-	public function with_inputs(array $parameters /** list<type_definition> */, string $header): self
+	public function with_inputs(vector<type_definition> $parameters, string $header): runtime_function
 	{
 		throw new \Exception("Unported class:runtime_function:method:with_inputs");
 	}
@@ -406,7 +406,7 @@ final readonly class borrowed_slot_function extends runtime_function
 	/** @param type_definition[] $parameters Fixed published operands followed by the prepared slots. */
 	###:migration_stub:class:borrowed_slot_function:method:__construct
 	###:migration_map:class:borrowed_slot_function:method:__construct:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
-	public function __construct(runtime_function $signature, array $parameters /** list<type_definition> */)
+	public function __construct(runtime_function $signature, vector<type_definition> $parameters)
 	{
 		throw new \Exception("Unported class:borrowed_slot_function:method:__construct");
 	}

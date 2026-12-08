@@ -3,6 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Source metadata observed together in one filesystem stat call. */
+final class file_stat
+{
+	public readonly int64 $mtime;
+	public readonly uint64 $size;
+
+	public function __construct(set:$mtime, set:$size)
+	{
+	}
+
+	/** @return int[] */
+	public function fields(): hash<int,string>
+	{
+		return [];
+	}
+}
+
 /**
  * Incremental frontend only: read/tokenize/parse changed sources, then publish the current symbol index.
  * Example: collect($candidate, $previous) shares unchanged AST roots and never runs preparation or backend work.
@@ -19,8 +36,8 @@ final class Incremental_Frontend
 	/** @return mixed[] */
 	###:migration_stub:class:Incremental_Frontend:method:stat
 	###:migration_issue:record_shape:class:Incremental_Frontend:method:stat:return:type:array Store signed mtime and unsigned size together.
-	private static function stat(string $path): array /** array{mtime:int64,size:uint64} */
+	private static function stat(string $path): file_stat
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 }

@@ -19,7 +19,7 @@ final class Program_Frontend
 	 */
 	###:migration_stub:class:Program_Frontend:method:prepare_sources
 	###:migration_map:class:Program_Frontend:method:prepare_sources:parameter:sources:from:array:to:hash<source_file,string> Preserve string keys and insertion order.
-	public function prepare_sources(string $entry, array $sources /** array<string,source_file> */,
+	public function prepare_sources(string $entry, hash<source_file,string> $sources,
 		entry_target $target): prepared_program
 	{
 		throw new \Exception("Unported class:Program_Frontend:method:prepare_sources");
@@ -35,7 +35,7 @@ final class Program_Frontend
 	###:migration_issue:invalid_type:class:Program_Frontend:method:run:parameter:load:type:\Closure Review the native contract and ownership before translation.
 	###:migration_map:class:Program_Frontend:method:run:parameter:snapshots:from:array:to:hash<source_file,string> Preserve string keys and insertion order.
 	private function run(compilation_session $session, entry_target $target, \Closure $load,
-		array $snapshots /** array<string,source_file> */): prepared_program
+		hash<source_file,string> $snapshots): prepared_program
 	{
 		throw new \Exception("Unported class:Program_Frontend:method:run");
 	}
@@ -43,7 +43,7 @@ final class Program_Frontend
 	/** Disk units already carry their root and relative path. @param source_file[] $snapshots */
 	###:migration_stub:class:Program_Frontend:method:load_disk
 	###:migration_map:class:Program_Frontend:method:load_disk:parameter:snapshots:from:array:to:hash<source_file,string> Preserve string keys and insertion order.
-	private static function load_disk(source_unit $unit, array $snapshots /** array<string,source_file> */): source_file
+	private static function load_disk(source_unit $unit, hash<source_file,string> $snapshots): source_file
 	{
 		throw new \Exception("Unported class:Program_Frontend:method:load_disk");
 	}
@@ -51,7 +51,7 @@ final class Program_Frontend
 	/** Preserve the caller-supplied snapshot identity and its source label. @param source_file[] $snapshots */
 	###:migration_stub:class:Program_Frontend:method:load_snapshot
 	###:migration_map:class:Program_Frontend:method:load_snapshot:parameter:snapshots:from:array:to:hash<source_file,string> Preserve string keys and insertion order.
-	private static function load_snapshot(source_unit $unit, array $snapshots /** array<string,source_file> */): source_file
+	private static function load_snapshot(source_unit $unit, hash<source_file,string> $snapshots): source_file
 	{
 		throw new \Exception("Unported class:Program_Frontend:method:load_snapshot");
 	}

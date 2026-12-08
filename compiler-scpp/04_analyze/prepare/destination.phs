@@ -39,7 +39,7 @@ final class Destination_Plan
 	/** Admit one terminal contiguous group, so the fresh local cannot escape or be used later. @param ast_statement[] $statements */
 	###:migration_stub:class:Destination_Plan:method:candidate
 	###:migration_map:class:Destination_Plan:method:candidate:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
-	private function candidate(array $statements /** list<ast_statement> */, ast_append_statement $append): void
+	private function candidate(vector<ast_statement> $statements, ast_append_statement $append): void
 	{
 	}
 
@@ -53,7 +53,7 @@ final class Destination_Plan
 	###:migration_map:class:Destination_Plan:method:select:parameter:names:from:array:to:vector<string> Preserve name order.
 	###:migration_issue:default:class:Destination_Plan:method:select:parameter:previous:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Destination_Plan:method:select:parameter:previous:from:array:to:hash<hash<Destination_Plan,string>,string> Preserve file and destination keys.
-	public static function select(prepared_program $program, array $names, array $previous = []): array
+	public static function select(prepared_program $program, vector<string> $names, hash<hash<Destination_Plan,string>,string> $previous = []): hash<hash<Destination_Plan,string>,string>
 	{
 		return [];
 	}

@@ -60,7 +60,7 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 	###:migration_issue:default:class:ast_enum_declaration:method:__construct:parameter:members:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_enum_declaration:method:__construct:parameter:members:from:array:to:vector<ast_declaration_interface> Keep methods and enum tables in source order.
 	public function __construct(string $name, ?string $namespace, ?ast_type_reference $backing,
-		array $cases /** array<string,ast_enum_case> */, int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_function_declaration|ast_member_table_constant> */ = [])
+		hash<ast_enum_case,string> $cases, int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_function_declaration|ast_member_table_constant> */ = [])
 	{
 		throw new \Exception("Unported class:ast_enum_declaration:method:__construct");
 	}

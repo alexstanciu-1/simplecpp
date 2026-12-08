@@ -22,7 +22,7 @@ trait Cpp_Record_Decoder
 	/** The inactive union member never constructs a record, including on parse failure. @param bool[] $includes */
 	###:migration_stub:class:Cpp_Record_Decoder:method:result_declaration
 	###:migration_map:class:Cpp_Record_Decoder:method:result_declaration:parameter:includes:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function result_declaration(record_type_definition $record, array &$includes /** array<string,bool> */): string
+	private function result_declaration(record_type_definition $record, hash<bool,string> &$includes): string
 	{
 		return "";
 	}
@@ -31,7 +31,7 @@ trait Cpp_Record_Decoder
 	###:migration_stub:class:Cpp_Record_Decoder:method:decode_definition
 	###:migration_issue:union:class:Cpp_Record_Decoder:method:decode_definition:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Record_Decoder:method:decode_definition:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
-	private function decode_definition(record_type_definition $record, array &$declarations, array &$headers): string
+	private function decode_definition(record_type_definition $record, array &$declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}

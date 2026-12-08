@@ -15,7 +15,7 @@ final class Program_Preparation
 	 */
 	###:migration_stub:class:Program_Preparation:method:prepare
 	###:migration_map:class:Program_Preparation:method:prepare:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
-	public static function prepare(string $entry_path, array $files /** array<string,ast_file_node> */,
+	public static function prepare(string $entry_path, hash<ast_file_node,string> $files,
 		entry_target $target, ?scope $symbols = null, ?compilation_session $session = null): prepared_program
 	{
 		throw new \Exception("Unported class:Program_Preparation:method:prepare");
@@ -24,7 +24,7 @@ final class Program_Preparation
 	/** Bind all owners before resolving field dependencies across source units. @param ast_file_node[] $files */
 	###:migration_stub:class:Program_Preparation:method:declaration_contracts
 	###:migration_map:class:Program_Preparation:method:declaration_contracts:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
-	public static function declaration_contracts(array $files /** array<string,ast_file_node> */, scope $symbols, Dependency_Watches $dependencies,
+	public static function declaration_contracts(hash<ast_file_node,string> $files, scope $symbols, Dependency_Watches $dependencies,
 		?preparation_work $work = null, bool $reflection = false): void
 	{
 	}

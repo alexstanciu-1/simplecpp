@@ -23,7 +23,7 @@ final class Bound_Slots
 	/** Validate all slots together and remember the owner for one end-of-body inspection. @param ast_expression[] $slots */
 	###:migration_stub:class:Bound_Slots:method:bind
 	###:migration_map:class:Bound_Slots:method:bind:parameter:slots:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function bind(ast_call_expression $call, array $slots /** list<ast_expression> */): void
+	public function bind(ast_call_expression $call, vector<ast_expression> $slots): void
 	{
 	}
 

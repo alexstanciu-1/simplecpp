@@ -44,6 +44,12 @@ final class Native_Build
 		return [];
 	}
 
+	###:migration_stub:method:report
+	public static function report(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): native_build_report
+	{
+		throw new \Exception("Declaration stub");
+	}
+
 	/**
 	 * The reader reservation spans manifest interpretation and all Ninja reads.
 	 * @param array<string,mixed> $config
@@ -53,9 +59,15 @@ final class Native_Build
 	###:migration_issue:record_shape:class:Native_Build:method:run_with_bundle:return:type:array Preserve the named build report and optional change metadata.
 	###:migration_issue:record_shape:class:Native_Build:method:run_with_bundle:parameter:config:type:array Model tool paths, ordered flags and job limits separately.
 	private static function run_with_bundle(string $bundle, string $directory,
-		array $config /** array<string,mixed> */, bool $publish_only): array /** array<string,mixed> */
+		array $config /** array<string,mixed> */, bool $publish_only): native_build_report
 	{
-		return [];
+		throw new \Exception("Declaration stub");
+	}
+
+	###:migration_stub:method:toolchain
+	private static function toolchain(array $config /** array<string,mixed> */): native_toolchain_configuration
+	{
+		throw new \Exception("Declaration stub");
 	}
 
 	/**
@@ -68,28 +80,21 @@ final class Native_Build
 	 * @param mixed[] $config
 	 * @return mixed[]
 	 */
-	###:migration_stub:class:Native_Build:method:build
-	###:migration_issue:record_shape:class:Native_Build:method:build:return:type:array Preserve the named build report and optional change metadata.
-	###:migration_map:class:Native_Build:method:build:parameter:units:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_map:class:Native_Build:method:build:parameter:libraries:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_map:class:Native_Build:method:build:parameter:flags:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_map:class:Native_Build:method:build:parameter:link_flags:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_issue:record_shape:class:Native_Build:method:build:parameter:config:type:array Model tool paths, ordered flags and job limits separately.
-	###:migration_map:class:Native_Build:method:build:parameter:preambles:from:array:to:hash<string,string> Preserve string keys and insertion order.
-	private static function build(array $units /** list<string> */, array $libraries /** list<string> */,
-		array $flags /** list<string> */, array $link_flags /** list<string> */, array $config /** array<string,mixed> */,
-		string $directory, int $jobs /** uint32 */, bool $publish_only, array $preambles /** array<string,string> */): array /** array<string,mixed> */
+	###:migration_stub:method:build
+	private static function build(vector<string> $units, vector<string> $libraries,
+		vector<string> $flags, native_toolchain_configuration $config,
+		string $directory, bool $publish_only, hash<string,string> $preambles): native_build_report
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	/** Files capture both streams without pipe deadlocks; the only warm invocation is Ninja. @param string[] $command @return mixed[] */
 	###:migration_stub:class:Native_Build:method:execute
 	###:migration_issue:record_shape:class:Native_Build:method:execute:return:type:array Preserve the named build report and optional change metadata.
 	###:migration_map:class:Native_Build:method:execute:parameter:command:from:array:to:vector<string> Preserve occurrence order.
-	private static function execute(array $command /** list<string> */, string $directory): array /** array<string,mixed> */
+	private static function execute(vector<string> $command, string $directory): native_process_result
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	/** Resolve executable spelling without invoking which/version tools and without collapsing symlink identity. */

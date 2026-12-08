@@ -28,7 +28,7 @@ final class Last_Use_Transfer
 	/** The field assignment must be the parameter's only use. Unknown header bindings keep the copy. @param ast_field_assignment[] $candidates */
 	###:migration_stub:class:Last_Use_Transfer:method:exclude_observed_parameters
 	###:migration_map:class:Last_Use_Transfer:method:exclude_observed_parameters:parameter:candidates:from:array:to:hash<ast_field_assignment,string> Preserve string keys and insertion order.
-	private static function exclude_observed_parameters(ast_statement_block $block, array &$candidates /** array<string,ast_field_assignment> */): void
+	private static function exclude_observed_parameters(ast_statement_block $block, hash<ast_field_assignment,string> &$candidates): void
 	{
 	}
 

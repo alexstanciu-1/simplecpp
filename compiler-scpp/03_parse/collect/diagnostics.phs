@@ -41,7 +41,7 @@ final class Declaration_Diagnostics
 	 */
 	###:migration_stub:class:Declaration_Diagnostics:method:locals
 	###:migration_map:class:Declaration_Diagnostics:method:locals:return:from:array:to:vector<diagnostic> Preserve occurrence order.
-	public static function locals(ast_statement_block $body): array /** list<diagnostic> */
+	public static function locals(ast_statement_block $body): vector<diagnostic>
 	{
 		return [];
 	}
@@ -54,7 +54,7 @@ final class Declaration_Diagnostics
 	 */
 	###:migration_stub:class:Declaration_Diagnostics:method:program
 	###:migration_map:class:Declaration_Diagnostics:method:program:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
-	public static function program(array $files /** array<string,ast_file_node> */, scope $symbols): vector<diagnostic> /** list<diagnostic> */
+	public static function program(hash<ast_file_node,string> $files, scope $symbols): vector<diagnostic> /** list<diagnostic> */
 	{
 		return [];
 	}
@@ -62,7 +62,7 @@ final class Declaration_Diagnostics
 	/** Bodyless signatures have no local scope; inspect their owned parameter inventory without allocating a scope. @return diagnostic[] */
 	###:migration_stub:class:Declaration_Diagnostics:method:callable
 	###:migration_map:class:Declaration_Diagnostics:method:callable:return:from:array:to:vector<diagnostic> Preserve occurrence order.
-	private static function callable(ast_function_declaration $function): array /** list<diagnostic> */
+	private static function callable(ast_function_declaration $function): vector<diagnostic>
 	{
 		return [];
 	}
@@ -87,7 +87,7 @@ final class Declaration_Diagnostics
 	 */
 	###:migration_stub:class:Declaration_Diagnostics:method:ordered
 	###:migration_map:class:Declaration_Diagnostics:method:ordered:parameter:errors:from:array:to:vector<diagnostic> Preserve occurrence order.
-	public static function ordered(array $errors /** list<diagnostic> */): vector<diagnostic> /** list<diagnostic> */
+	public static function ordered(vector<diagnostic> $errors): vector<diagnostic> /** list<diagnostic> */
 	{
 		return [];
 	}

@@ -55,7 +55,7 @@ final class compilation_session
 	/** @param module[] $modules */
 	###:migration_stub:class:compilation_session:method:__construct
 	###:migration_map:class:compilation_session:method:__construct:parameter:modules:from:array:to:hash<module,string> Preserve string keys and insertion order.
-	public function __construct(array $modules /** array<string,module> */, module $entry, string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, set:$reflection = false)
+	public function __construct(hash<module,string> $modules, module $entry, string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, set:$reflection = false)
 	{
 		throw new \Exception("Unported class:compilation_session:method:__construct");
 	}
@@ -81,7 +81,7 @@ final class compilation_session
 	 */
 	###:migration_stub:class:compilation_session:method:units
 	###:migration_map:class:compilation_session:method:units:return:from:array:to:hash<source_unit,string> Preserve string keys and insertion order.
-	public function units(): array /** array<string,source_unit> */
+	public function units(): hash<source_unit,string>
 	{
 		return [];
 	}
@@ -95,7 +95,7 @@ final class compilation_session
 	 */
 	###:migration_stub:class:compilation_session:method:files
 	###:migration_map:class:compilation_session:method:files:return:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
-	public function files(): array /** array<string,ast_file_node> */
+	public function files(): hash<ast_file_node,string>
 	{
 		return [];
 	}
@@ -127,7 +127,7 @@ final class module
 	###:migration_issue:default:class:module:method:__construct:parameter:artifacts:type:array Preserve the collection default when omitted.
 	###:migration_map:class:module:method:__construct:parameter:artifacts:from:array:to:vector<string> Preserve occurrence order.
 	public function __construct(string $name, string $root, string $type = 'default', ?string $manifest = null,
-		array $artifacts /** list<string> */ = [])
+		vector<string> $artifacts = [])
 	{
 		throw new \Exception("Unported class:module:method:__construct");
 	}

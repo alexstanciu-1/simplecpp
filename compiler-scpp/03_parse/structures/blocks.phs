@@ -32,7 +32,7 @@ abstract class ast_statement_block extends ast_node
 	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:locals:type:array Sparse statement positions. Keep references to the original local declarations without owning them.
 	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:references:type:array Ordered occurrences reference nested syntax nodes. Verify detached or weak storage.
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
-		array $statements /** list<ast_statement> */,
+		vector<ast_statement> $statements,
 		array $locals /** array<uint32,ast_local_declaration> */, array $references /** list<ast_name_expression> */,
 		scope $scope)
 	{
@@ -81,7 +81,7 @@ abstract class ast_branch_statement extends ast_statement
 	/** $start/$end: token positions. @param ast_branch_arm[] $arms */
 	###:migration_stub:class:ast_branch_statement:method:__construct
 	###:migration_map:class:ast_branch_statement:method:__construct:parameter:arms:from:array:to:vector<ast_branch_arm> Preserve occurrence order.
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arms /** list<ast_branch_arm> */)
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, vector<ast_branch_arm> $arms)
 	{
 		throw new \Exception("Unported class:ast_branch_statement:method:__construct");
 	}
@@ -117,7 +117,7 @@ final class ast_switch_statement extends ast_branch_statement implements ast_tra
 	/** @param list<ast_switch_arm> $arms */
 	###:migration_stub:class:ast_switch_statement:method:__construct
 	###:migration_map:class:ast_switch_statement:method:__construct:parameter:arms:from:array:to:vector<ast_switch_arm> Preserve occurrence order.
-	public function __construct(int $start, int $end, set:$subject, array $arms)
+	public function __construct(int $start, int $end, set:$subject, vector<ast_switch_arm> $arms)
 	{
 		throw new \Exception("Unported class:ast_switch_statement:method:__construct");
 	}
@@ -187,7 +187,7 @@ final class ast_writable_element extends ast_produced_binding
 {
 	/** A reference capture retains the selected slot's access restrictions. */
 	###:migration_stub:class:ast_writable_element:method:origin
-	public static function origin(?ast_local_binding $binding): ?self
+	public static function origin(?ast_local_binding $binding): ?ast_writable_element
 	{
 		return null;
 	}
@@ -269,7 +269,7 @@ final class ast_try_statement extends ast_statement
 	/** Attach disjoint lexical regions; an empty written finalizer is still a block. @param ast_catch_clause[] $handlers */
 	###:migration_stub:class:ast_try_statement:method:__construct
 	###:migration_map:class:ast_try_statement:method:__construct:parameter:handlers:from:array:to:vector<ast_catch_clause> Preserve occurrence order.
-	public function __construct(int $start /** uint32 */, ast_block $body, array $handlers /** list<ast_catch_clause> */, ?ast_block $finalizer)
+	public function __construct(int $start /** uint32 */, ast_block $body, vector<ast_catch_clause> $handlers, ?ast_block $finalizer)
 	{
 		throw new \Exception("Unported class:ast_try_statement:method:__construct");
 	}

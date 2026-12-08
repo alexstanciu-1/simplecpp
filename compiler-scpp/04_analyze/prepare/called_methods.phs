@@ -76,7 +76,7 @@ final class Called_Methods
 	###:migration_stub:class:Called_Methods:method:enqueue
 	###:migration_map:class:Called_Methods:method:enqueue:parameter:todo:from:array:to:hash<called_method_instance,string> Key by the method and called-type identity pair.
 	###:migration_map:class:Called_Methods:method:enqueue:parameter:external:from:array:to:hash<bool,string> Use the same composite pair keys as the queue.
-	private function enqueue(int $id, string $source, array &$todo, array &$external): void
+	private function enqueue(int $id, string $source, hash<called_method_instance,string> &$todo, hash<bool,string> &$external): void
 	{
 	}
 

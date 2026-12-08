@@ -45,7 +45,7 @@ final class Mt_Safety
 	/** Independent body check. Reads settled AST facts and returns only direct callees. @return ast_function_declaration[] */
 	###:migration_stub:class:Mt_Safety:method:body
 	###:migration_map:class:Mt_Safety:method:body:return:from:array:to:vector<ast_function_declaration> Preserve occurrence order.
-	private static function body(ast_statement_block $body): array /** list<ast_function_declaration> */
+	private static function body(ast_statement_block $body): vector<ast_function_declaration>
 	{
 		return [];
 	}

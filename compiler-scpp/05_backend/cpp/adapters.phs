@@ -65,9 +65,9 @@ final readonly class cpp_inline_adapter
 	###:migration_map:class:cpp_inline_adapter:method:__construct:parameter:headers:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_issue:default:class:cpp_inline_adapter:method:__construct:parameter:body_types:type:array Preserve the collection default when omitted.
 	###:migration_map:class:cpp_inline_adapter:method:__construct:parameter:body_types:from:array:to:vector<type_definition> Preserve occurrence order.
-	public function __construct(string $pattern, array $parameters /** list<cpp_adapter_parameter> */, type_definition $result,
-		string $body, bool $noexcept, int $continuation /** uint16 */ = value_conversion::identity, array $headers /** list<string> */ = [],
-		array $body_types /** list<type_definition> */ = [], bool $requires_rtti = false, bool $pointer_result = false)
+	public function __construct(string $pattern, vector<cpp_adapter_parameter> $parameters, type_definition $result,
+		string $body, bool $noexcept, int $continuation /** uint16 */ = value_conversion::identity, vector<string> $headers = [],
+		vector<type_definition> $body_types = [], bool $requires_rtti = false, bool $pointer_result = false)
 	{
 		throw new \Exception("Unported class:cpp_inline_adapter:method:__construct");
 	}
@@ -110,23 +110,19 @@ final class Cpp_Adapters
 	/** Request only when lowering an actual use; deterministic keys deduplicate across contexts and units. @param string[] $arguments */
 	###:migration_stub:class:Cpp_Adapters:method:call
 	###:migration_map:class:Cpp_Adapters:method:call:parameter:arguments:from:array:to:vector<string> Preserve occurrence order.
-	public function call(cpp_inline_adapter $request, array $arguments /** list<string> */): string
+	public function call(cpp_inline_adapter $request, vector<string> $arguments): string
 	{
 		return "";
 	}
 
-	/** Complete dependency identities, consumed by the existing unit declaration planner. @return \Generator<type_definition> */
-	###:migration_stub:class:Cpp_Adapters:method:dependencies
-	###:migration_issue:invalid_type:class:Cpp_Adapters:method:dependencies:return:type:\Generator Preserve lazy traversal, keys and suspension lifetime.
-	public function dependencies(): \Generator
+	public function append_dependencies(vector<type_definition> &$types): void
 	{
-		throw new \Exception("Unported class:Cpp_Adapters:method:dependencies");
 	}
 
 	/** Emit only this unit's demand; guarded fragments follow complete dependencies in the including unit. @return string[] */
 	###:migration_stub:class:Cpp_Adapters:method:files
 	###:migration_map:class:Cpp_Adapters:method:files:return:from:array:to:hash<string,string> Preserve string keys and insertion order.
-	public function files(): array /** array<string,string> */
+	public function files(): hash<string,string>
 	{
 		return [];
 	}

@@ -315,7 +315,7 @@ interface indexed_presence_type
 	public function lower_cpp_key(ast_expression $syntax, string $key): string;
 	/** Publish the selected overload before emitting the caller. @param array<string,bool> $headers */
 	###:migration_map:class:indexed_presence_type:method:require_entry_probe:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	public function require_entry_probe(Cpp_Concrete_Collections $collections, array &$headers): void;
+	public function require_entry_probe(Cpp_Concrete_Collections $collections, hash<bool,string> &$headers): void;
 }
 
 /** An application specialization supplies the associated key and native probe for a private overload. */

@@ -28,28 +28,28 @@ final class Python_Layout
 	/** @param token[] $tokens */
 	###:migration_stub:class:Python_Layout:method:trivia
 	###:migration_map:class:Python_Layout:method:trivia:parameter:tokens:from:array:to:vector<token> Preserve scanner emission order.
-	public function trivia(array &$tokens, string $word, int $offset): void
+	public function trivia(vector<token> &$tokens, string $word, int $offset): void
 	{
 	}
 
 	/** @param token[] $tokens */
 	###:migration_stub:class:Python_Layout:method:before_token
 	###:migration_map:class:Python_Layout:method:before_token:parameter:tokens:from:array:to:vector<token> Preserve scanner emission order.
-	public function before_token(array &$tokens, token_kind $kind, string $word, int $offset): void
+	public function before_token(vector<token> &$tokens, token_kind $kind, string $word, int $offset): void
 	{
 	}
 
 	/** @param token[] $tokens */
 	###:migration_stub:class:Python_Layout:method:indentation
 	###:migration_map:class:Python_Layout:method:indentation:parameter:tokens:from:array:to:vector<token> Preserve scanner emission order.
-	private function indentation(array &$tokens, int $offset): void
+	private function indentation(vector<token> &$tokens, int $offset): void
 	{
 	}
 
 	/** @param token[] $tokens */
 	###:migration_stub:class:Python_Layout:method:finish
 	###:migration_map:class:Python_Layout:method:finish:parameter:tokens:from:array:to:vector<token> Preserve scanner emission order.
-	public function finish(array &$tokens, int $offset): void
+	public function finish(vector<token> &$tokens, int $offset): void
 	{
 	}
 }

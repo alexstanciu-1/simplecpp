@@ -127,7 +127,7 @@ final readonly class prepared_program
 	 */
 	###:migration_stub:class:prepared_program:method:__construct
 	###:migration_map:class:prepared_program:method:__construct:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
-	public function __construct(string $entry_path, array $files /** array<string,ast_file_node> */, prepared_entry $entry,
+	public function __construct(string $entry_path, hash<ast_file_node,string> $files, prepared_entry $entry,
 		?compilation_session $session = null, ?Dependency_Watches $dependencies = null)
 	{
 		throw new \Exception("Unported class:prepared_program:method:__construct");
@@ -167,7 +167,7 @@ final class preparation_work
 	/** @return bool[] */
 	###:migration_stub:class:preparation_work:method:emission_sources
 	###:migration_map:class:preparation_work:method:emission_sources:return:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	public function emission_sources(): array /** array<string,bool> */
+	public function emission_sources(): hash<bool,string>
 	{
 		return [];
 	}

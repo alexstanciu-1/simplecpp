@@ -24,7 +24,7 @@ final class Cpp_Program
 	###:migration_issue:default:class:Cpp_Program:method:emit:parameter:prior_partitions:type:array Preserve the collection default when omitted.
 	###:migration_issue:record_shape:class:Cpp_Program:method:emit:parameter:prior_partitions:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	public static function emit(prepared_program $program, ?cpp_program_output $previous = null,
-		?array $changed /** array<string,bool>|null */ = null, array $destination_plans /** array<string,array<string,Destination_Plan>> */ = [], array $prior_partitions /** array<string,array> */ = []): cpp_program_output
+		?array $changed /** array<string,bool>|null */ = null, hash<hash<Destination_Plan,string>,string> $destination_plans = [], array $prior_partitions /** array<string,array> */ = []): cpp_program_output
 	{
 		throw new \Exception("Unported class:Cpp_Program:method:emit");
 	}
@@ -48,7 +48,7 @@ final class Cpp_Program
 	 */
 	###:migration_stub:class:Cpp_Program:method:assemble
 	###:migration_map:class:Cpp_Program:method:assemble:parameter:bodies:from:array:to:hash<string,string> Preserve string keys and insertion order.
-	public static function assemble(string $entry_path, array $bodies /** array<string,string> */, string $root = 'App'): cpp_program_output
+	public static function assemble(string $entry_path, hash<string,string> $bodies, string $root = 'App'): cpp_program_output
 	{
 		throw new \Exception("Unported class:Cpp_Program:method:assemble");
 	}

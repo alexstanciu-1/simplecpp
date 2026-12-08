@@ -9,7 +9,7 @@ final class Trait_Composition
 	/** @param ast_file_node[] $files @return ast_file_node[] Only consumer roots whose bindings changed. */
 	###:migration_stub:class:Trait_Composition:method:replacements
 	###:migration_map:class:Trait_Composition:method:replacements:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
-	public static function replacements(array $files /** array<string,ast_file_node> */): hash<ast_file_node,string> /** array<string,ast_file_node> */
+	public static function replacements(hash<ast_file_node,string> $files): hash<ast_file_node,string> /** array<string,ast_file_node> */
 	{
 		return [];
 	}
@@ -22,7 +22,7 @@ final class Trait_Composition
 	###:migration_map:class:Trait_Composition:method:visit:parameter:order:from:array:to:hash<ast_trait_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Trait_Composition:method:visit:parameter:active:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private static function visit(string $key, ast_type_reference $use, hash<ast_trait_declaration,string> $origins /** array<string,ast_trait_declaration> */,
-		array &$order /** array<string,ast_trait_declaration> */, array &$active /** array<string,bool> */): void
+		hash<ast_trait_declaration,string> &$order, hash<bool,string> &$active): void
 	{
 	}
 }

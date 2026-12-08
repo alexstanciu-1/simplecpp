@@ -36,7 +36,7 @@ final class Program_Command
 	###:migration_stub:class:Program_Command:method:options
 	###:migration_issue:nullable:class:Program_Command:method:options:return:type:?array Invalid options return null. Valid options hold force and ordered function names.
 	###:migration_map:class:Program_Command:method:options:parameter:flags:from:array:to:vector<string> Preserve CLI argument order.
-	private static function options(array $flags): ?array
+	private static function options(vector<string> $flags): ?array
 	{
 		return null;
 	}

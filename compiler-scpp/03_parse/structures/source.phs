@@ -124,7 +124,7 @@ final class ast_file_node extends ast_node
 	 */
 	###:migration_stub:class:ast_file_node:method:functions
 	###:migration_map:class:ast_file_node:method:functions:return:from:array:to:vector<ast_function_declaration> Preserve syntax order and duplicates, excluding the implicit entry.
-	public function functions(): array /** list<ast_function_declaration> */
+	public function functions(): vector<ast_function_declaration>
 	{
 		return [];
 	}
@@ -155,18 +155,14 @@ final class ast_file_node extends ast_node
 		return [];
 	}
 
-	/** Executable definitions in stable publication order. @return \Generator<ast_function_declaration> */
-	###:migration_stub:class:ast_file_node:method:implementations
-	###:migration_issue:generator:class:ast_file_node:method:implementations:return:type:Generator Preserve lazy publication order and delegated identity keys.
-	public function implementations(): \Generator
+	public function visit_implementations(callback<void,ast_function_declaration> $visit): void
 	{
-		throw new \Exception("Unported ast_file_node::implementations");
 	}
 
 	/** @return ast_global_declaration[] */
 	###:migration_stub:class:ast_file_node:method:globals
 	###:migration_map:class:ast_file_node:method:globals:return:from:array:to:vector<ast_global_declaration> Dense filtered list of original nodes.
-	public function globals(): array /** list<ast_global_declaration> */
+	public function globals(): vector<ast_global_declaration>
 	{
 		return [];
 	}
@@ -236,7 +232,7 @@ final class ast_file_node extends ast_node
 	/** @return ast_constant_declaration[] */
 	###:migration_stub:class:ast_file_node:method:constants
 	###:migration_map:class:ast_file_node:method:constants:return:from:array:to:vector<ast_constant_declaration> Dense filtered list of original nodes.
-	public function constants(): array /** list<ast_constant_declaration> */
+	public function constants(): vector<ast_constant_declaration>
 	{
 		return [];
 	}

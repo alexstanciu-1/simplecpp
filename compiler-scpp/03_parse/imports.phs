@@ -9,7 +9,7 @@ final class Import_Syntax
 	/** @return ast_import[] */
 	###:migration_stub:class:Import_Syntax:method:read
 	###:migration_map:class:Import_Syntax:method:read:return:from:array:to:vector<ast_import> Preserve occurrence order.
-	public static function read(Syntax_Cursor $cursor, Namespace_Syntax $names): array /** list<ast_import> */
+	public static function read(Syntax_Cursor $cursor, Namespace_Syntax $names): vector<ast_import>
 	{
 		return [];
 	}

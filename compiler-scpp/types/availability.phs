@@ -17,7 +17,7 @@ final readonly class type_availability
 	###:migration_stub:class:type_availability:method:__construct
 	###:migration_issue:default:class:type_availability:method:__construct:parameter:modules:type:array Preserve the collection default when omitted.
 	###:migration_map:class:type_availability:method:__construct:parameter:modules:from:array:to:vector<string> Preserve occurrence order.
-	public function __construct(array $modules /** list<string> */ = [], set:$general_api = false)
+	public function __construct(vector<string> $modules = [], set:$general_api = false)
 	{
 		throw new \Exception("Unported class:type_availability:method:__construct");
 	}
@@ -45,7 +45,7 @@ final readonly class type_availability
 
 	/** Compare immutable selections before sharing a retained syntax generation. */
 	###:migration_stub:class:type_availability:method:same_as
-	public function same_as(self $other): bool
+	public function same_as(type_availability $other): bool
 	{
 		return false;
 	}

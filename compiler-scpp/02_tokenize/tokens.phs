@@ -144,7 +144,7 @@ final class Tokenizer
 	 */
 	###:migration_stub:class:Tokenizer:method:punctuation_kinds
 	###:migration_map:class:Tokenizer:method:punctuation_kinds:return:from:array:to:vector<token_kind> Preserve scanner emission order.
-	public static function punctuation_kinds(flavor $flavor): array
+	public static function punctuation_kinds(flavor $flavor): vector<token_kind>
 	{
 		return [];
 	}

@@ -26,8 +26,7 @@ final readonly class cpp_program_output
 	/** @var string[][] Native owning source -> requested adapter header paths; retained text lives in files. */
 	public hash<vector<string>,string> $source_adapters /** array<string,list<string>> */;
 	/** @var array[] Logical sources eligible for promotion or already assigned to native parts. */
-	###:migration_issue:record_shape:class:cpp_program_output:property:partitions:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
-	public array $partitions /** array<string,array> */;
+	public hash<cpp_partition,string> $partitions;
 
 	public bool $reflection;
 	public hash<string,string> $source_namespaces /** array<string,string> */;
@@ -58,8 +57,8 @@ final readonly class cpp_program_output
 	###:migration_issue:record_shape:class:cpp_program_output:method:__construct:parameter:partitions:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	###:migration_issue:default:class:cpp_program_output:method:__construct:parameter:source_namespaces:type:array Preserve the collection default when omitted.
 	###:migration_map:class:cpp_program_output:method:__construct:parameter:source_namespaces:from:array:to:hash<string,string> Preserve string keys and insertion order.
-	public function __construct(string $entry_path, array $source_units /** array<string,string> */,
-		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, set:$reflection = false, array $partitions /** array<string,array> */ = [], set:$source_namespaces = [])
+	public function __construct(string $entry_path, hash<string,string> $source_units,
+		hash<string,string> $files, vector<string> $native_sources = [], vector<string> $link_inputs = [], vector<string> $emitted_sources = [], string $cpp_namespace = 'App', hash<vector<string>,string> $source_adapters = [], bool $group_async_methods = false, ?string $source_root = null, set:$reflection = false, hash<cpp_partition,string> $partitions = [], set:$source_namespaces = [])
 	{
 		throw new \Exception("Unported class:cpp_program_output:method:__construct");
 	}
@@ -68,7 +67,7 @@ final readonly class cpp_program_output
 	/** Native build inputs exclude generated headers; depfiles track includes. @return string[] */
 	###:migration_stub:class:cpp_program_output:method:translation_units
 	###:migration_map:class:cpp_program_output:method:translation_units:return:from:array:to:vector<string> Preserve occurrence order.
-	public function translation_units(): array /** list<string> */
+	public function translation_units(): vector<string>
 	{
 		return [];
 	}
@@ -76,7 +75,7 @@ final readonly class cpp_program_output
 	/** @return string[] */
 	###:migration_stub:class:cpp_program_output:method:headers
 	###:migration_map:class:cpp_program_output:method:headers:return:from:array:to:vector<string> Preserve occurrence order.
-	public function headers(): array /** list<string> */
+	public function headers(): vector<string>
 	{
 		return [];
 	}
@@ -96,7 +95,7 @@ final readonly class cpp_generator_layout
 	###:migration_stub:class:cpp_generator_layout:method:__construct
 	###:migration_map:class:cpp_generator_layout:method:__construct:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	###:migration_map:class:cpp_generator_layout:method:__construct:parameter:types:from:array:to:vector<type_definition> Preserve occurrence order.
-	public function __construct(string $text, array $headers /** array<string,bool> */, array $types /** list<type_definition> */)
+	public function __construct(string $text, hash<bool,string> $headers, vector<type_definition> $types)
 	{
 		throw new \Exception("Unported class:cpp_generator_layout:method:__construct");
 	}

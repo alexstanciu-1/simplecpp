@@ -102,3 +102,11 @@ All 144 staged files parse. Fresh preparation reports **214 visible diagnostics 
 | Reference output defaults | 2 | Preserve omitted output arguments at the two namespace parser APIs. |
 | Deferred field initialization | 2 | Establish when Preparation receives its symbols and owner. |
 | Traversal, bridge and host input | 3 | One each: migrate the generator traversal, supply the external generator interface, and type the decoded qualification-cache object. |
+
+## Replay against the compatibility branch
+
+The 143 mappings from the donor were already present at the 214-diagnostic checkpoint. This pass used the current PHP declarations and inline hints first, then the audited native mappings for matching declaration sites. It includes the four previously missing record files and the ordered traversal signatures from `e656da715`. The two file-local import indexes already store positions. The fixed-array interner has weak values under string keys, and the callable signature leaf has one weak handle. Weak-key interning still requires a key-lifetime contract.
+
+All **148 of 148** handwritten file pairs are present and all staged native declarations parse. The symbol inventory found zero missing or extra named entries in each of the four newly mirrored files. The [current preparation inventory](probes/declarations/compatibility_preparation.tsv) contains **199 diagnostics in 72 files**. Of these, 172 come from the original 144 paths and 27 from the four added paths. Lexical class `self` and the six obsolete PHP generator signatures no longer account for any diagnostics. The earlier tables above are historical checkpoints.
+
+The remaining array diagnostics include external provider, bundle and host report formats as well as internal indexes. Keep a wire-format adapter distinct from its in-memory record. Preserve legacy module-definition input for reached dependencies, and preserve key-driven expiry where a PHP WeakMap owns its value. A missing runtime specialization or a rejected empty parameter default is a preparation limitation even when the element type and ownership are already settled.

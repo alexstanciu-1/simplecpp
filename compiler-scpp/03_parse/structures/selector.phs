@@ -21,7 +21,7 @@ final class ast_field_selector extends ast_expression
 
 	/** Preserve source order and anchors without creating an expression for each path component. */
 	###:migration_stub:class:ast_field_selector:method:parse
-	public static function parse(Syntax_Cursor $cursor, string $name, int $start /** uint32 */): self
+	public static function parse(Syntax_Cursor $cursor, string $name, int $start /** uint32 */): ast_field_selector
 	{
 		throw new \Exception("Unported class:ast_field_selector:method:parse");
 	}

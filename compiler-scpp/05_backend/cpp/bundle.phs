@@ -151,7 +151,7 @@ final class Cpp_Bundle
 	###:migration_stub:class:Cpp_Bundle:method:baseline
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:baseline:return:type:?array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:baseline:parameter:previous:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
-	public static function baseline(array $previous /** array<string,mixed> */): ?array /** array<string,mixed> */
+	public static function baseline(array $previous /** array<string,mixed> */): ?project_input_snapshot
 	{
 		return null;
 	}
@@ -171,8 +171,8 @@ final class Cpp_Bundle
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:reuse:return:type:?array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:reuse:parameter:state:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:reuse:parameter:previous:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
-	public static function reuse(string $directory, array $state /** array<string,mixed> */,
-		array $previous /** array<string,mixed> */): ?array /** array<string,mixed> */
+	public static function reuse(string $directory, project_input_snapshot $state,
+		array $previous /** array<string,mixed> */): ?cpp_published_inventory
 	{
 		return null;
 	}
@@ -182,7 +182,7 @@ final class Cpp_Bundle
 	 */
 	###:migration_stub:class:Cpp_Bundle:method:confirm_inputs
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:confirm_inputs:parameter:state:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
-	public static function confirm_inputs(string $directory, cpp_bundle_snapshot $previous, array $state): void
+	public static function confirm_inputs(string $directory, cpp_bundle_snapshot $previous, project_input_snapshot $state): void
 	{
 	}
 
@@ -205,8 +205,14 @@ final class Cpp_Bundle
 	###:migration_issue:default:class:Cpp_Bundle:method:write:parameter:provider_sites:type:array Preserve the collection default when omitted.
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:write:parameter:provider_sites:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	public static function write(string $directory, cpp_program_output $output,
-		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */ = null,
+		vector<string> $inputs, ?project_input_snapshot $state = null,
 		?cpp_bundle_prior $previous = null, array $provider_sites /** array<string,array> */ = []): void
+	{
+	}
+
+	###:migration_stub:method:write_expected
+	public static function write_expected(string $directory, cpp_program_output $output, vector<string> $inputs,
+		?project_input_snapshot $state, ?cpp_bundle_prior $previous, array $provider_sites /** array<string,array> */): void
 	{
 	}
 
@@ -223,7 +229,7 @@ final class Cpp_Bundle
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:write_locked:parameter:previous:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	###:migration_issue:record_shape:class:Cpp_Bundle:method:write_locked:parameter:provider_sites:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
 	private static function write_locked(string $directory, cpp_program_output $output,
-		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */,
+		vector<string> $inputs, ?project_input_snapshot $state,
 		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array> */): void
 	{
 	}

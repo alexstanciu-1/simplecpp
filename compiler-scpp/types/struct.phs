@@ -3,6 +3,17 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Non-owning links from an inherited method contract to its selected implementation. */
+final class method_adaptation
+{
+	public readonly weak<ast_function_declaration> $contract;
+	public readonly weak<ast_function_declaration> $implementation;
+
+	public function __construct(ast_function_declaration $contract, ast_function_declaration $implementation)
+	{
+	}
+}
+
 /** Union field storage can be selected once every declared base chain is available. Native uint8. */
 enum record_layout_state: int
 {
@@ -67,8 +78,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	 * Prepared fact: distinct interface contracts paired with their selected implementation; native non-owning.
 	 * @var list<array{ast_function_declaration,ast_function_declaration}>
 	 */
-	###:migration_issue:record_shape:class:record_type_definition:property:interface_adaptations:type:array Keep ordered pairs of declaration references without duplicating method bodies.
-	public array $interface_adaptations /** list<array{ast_function_declaration,ast_function_declaration}> */ = [];
+	public vector<method_adaptation> $interface_adaptations = [];
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:record_type_definition:method:__construct
@@ -93,7 +103,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** Select the nearest common class and intern the pair in canonical name order. */
 	###:migration_stub:class:record_type_definition:method:class_union
-	public function class_union(self $other): ?class_union_type_definition
+	public function class_union(record_type_definition $other): ?class_union_type_definition
 	{
 		return null;
 	}
@@ -132,7 +142,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Resolve children first; diagnose inline cycles and the deferred recursive concrete-field boundary. @param bool[] $active */
 	###:migration_stub:class:record_type_definition:method:prepare_layout
 	###:migration_map:class:record_type_definition:method:prepare_layout:parameter:active:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	public function prepare_layout(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, hash<\RuntimeException,string> &$failed, bool $concrete_field = false): record_layout_state
+	public function prepare_layout(scope $symbols, hash<bool,string> &$active, ?preparation_work $work, hash<\RuntimeException,string> &$failed, bool $concrete_field = false): record_layout_state
 	{
 		throw new \Exception("Unported class:record_type_definition:method:prepare_layout");
 	}
@@ -200,7 +210,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Direct implemented or extended interfaces in source order. @return record_type_definition[] */
 	###:migration_stub:class:record_type_definition:method:interfaces
 	###:migration_map:class:record_type_definition:method:interfaces:return:from:array:to:vector<record_type_definition> Preserve occurrence order.
-	public function interfaces(): array /** list<record_type_definition> */
+	public function interfaces(): vector<record_type_definition>
 	{
 		return [];
 	}
@@ -208,14 +218,14 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Collect distinct reachable interfaces once per query. @param record_type_definition[] $seen */
 	###:migration_stub:class:record_type_definition:method:collect_interfaces
 	###:migration_map:class:record_type_definition:method:collect_interfaces:parameter:seen:from:array:to:hash<record_type_definition,string> Preserve string keys and insertion order.
-	private function collect_interfaces(array &$seen /** array<string,record_type_definition> */): void
+	private function collect_interfaces(hash<record_type_definition,string> &$seen): void
 	{
 	}
 
 	/** Read original obligations through settled edges. @return ast_function_declaration[] */
 	###:migration_stub:class:record_type_definition:method:interface_requirements
 	###:migration_map:class:record_type_definition:method:interface_requirements:return:from:array:to:vector<ast_function_declaration> Preserve occurrence order.
-	public function interface_requirements(?string $name = null): array /** list<ast_function_declaration> */
+	public function interface_requirements(?string $name = null): vector<ast_function_declaration>
 	{
 		return [];
 	}
@@ -241,7 +251,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	###:migration_stub:class:record_type_definition:method:base
-	public function base(): ?self
+	public function base(): ?record_type_definition
 	{
 		return null;
 	}
@@ -291,14 +301,14 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Publish only after the entire record contract succeeds. @param ast_function_declaration[] $hooks */
 	###:migration_stub:class:record_type_definition:method:settle_hook_slots
 	###:migration_map:class:record_type_definition:method:settle_hook_slots:parameter:hooks:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
-	public function settle_hook_slots(array $hooks /** array<string,ast_function_declaration> */): void
+	public function settle_hook_slots(hash<ast_function_declaration,string> $hooks): void
 	{
 	}
 
 	/** Authored methods and the selected abstract declarations native layout and descendant checks must see. @return ast_function_declaration[] */
 	###:migration_stub:class:record_type_definition:method:effective_methods
 	###:migration_map:class:record_type_definition:method:effective_methods:return:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
-	public function effective_methods(): array /** array<string,ast_function_declaration> */
+	public function effective_methods(): hash<ast_function_declaration,string>
 	{
 		return [];
 	}
@@ -319,7 +329,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** Protected access uses lexical ancestry and, for instance members, the receiver's declared type. */
 	###:migration_stub:class:record_type_definition:method:permits_protected_access
-	public function permits_protected_access(ast_node $context, ?self $receiver = null,
+	public function permits_protected_access(ast_node $context, ?record_type_definition $receiver = null,
 		?dependency_watcher $watcher = null): bool
 	{
 		return false;
@@ -327,14 +337,14 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** Settled nominal ancestry includes the concrete base chain and all reachable interfaces. */
 	###:migration_stub:class:record_type_definition:method:derives_from
-	public function derives_from(self $ancestor): bool
+	public function derives_from(record_type_definition $ancestor): bool
 	{
 		return false;
 	}
 
 	/** Keep inherited declarations at their owner and reject unsupported hiding. */
 	###:migration_stub:class:record_type_definition:method:validate_inherited_members
-	private function validate_inherited_members(self $parent): void
+	private function validate_inherited_members(record_type_definition $parent): void
 	{
 	}
 
@@ -413,7 +423,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	###:migration_stub:class:record_type_definition:method:prepare_collection_records
 	###:migration_map:class:record_type_definition:method:prepare_collection_records:parameter:active:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private static function prepare_collection_records(application_collection_type $type, scope $symbols,
-		array &$active /** array<string,bool> */, ?preparation_work $work, hash<\RuntimeException,string> &$failed): void
+		hash<bool,string> &$active, ?preparation_work $work, hash<\RuntimeException,string> &$failed): void
 	{
 	}
 }
@@ -562,7 +572,7 @@ final class shared_record_type_definition extends record_handle_definition
 
 	/** A view follows settled ancestry and preserves the allocation identity. */
 	###:migration_stub:class:shared_record_type_definition:method:admits_view
-	private function admits_view(self $source): bool
+	private function admits_view(shared_record_type_definition $source): bool
 	{
 		return false;
 	}

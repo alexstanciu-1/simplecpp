@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** Existing void return identity; no value literals or variable storage are admitted by preparation. */
 final class type_void extends type_definition
 {
-	private static ?self $instance = null;
+	private static ?type_void $instance = null;
 
 	###:migration_stub:class:type_void:method:__construct
 	private function __construct()
@@ -21,7 +21,7 @@ final class type_void extends type_definition
 	}
 
 	###:migration_stub:class:type_void:method:instance
-	public static function instance(): self
+	public static function instance(): type_void
 	{
 		throw new \Exception("Unported class:type_void:method:instance");
 	}

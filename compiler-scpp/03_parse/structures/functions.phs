@@ -275,7 +275,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** Publish the signature, result conversion and effects together. @param int[] $borrowed_writes */
 	###:migration_stub:class:ast_lambda_expression:method:settle_lambda
 	###:migration_map:class:ast_lambda_expression:method:settle_lambda:parameter:borrowed_writes:from:array:to:vector<uint32> Preserve occurrence order.
-	public function settle_lambda(lambda_type_definition $type, int $conversion /** uint16 */, array $borrowed_writes /** list<uint32> */): void
+	public function settle_lambda(lambda_type_definition $type, int $conversion /** uint16 */, vector<uint32> $borrowed_writes): void
 	{
 	}
 
@@ -452,7 +452,7 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	/** @return ast_expression[] Runtime operands in evaluation order; a type qualifier does not evaluate. */
 	###:migration_stub:class:ast_call_expression:method:runtime_operands
 	###:migration_map:class:ast_call_expression:method:runtime_operands:return:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function runtime_operands(?runtime_function $binding = null): array /** list<ast_expression> */
+	public function runtime_operands(?runtime_function $binding = null): vector<ast_expression>
 	{
 		return [];
 	}
@@ -580,7 +580,7 @@ final class ast_inline_job extends ast_call_expression
 	###:migration_map:class:ast_inline_job:method:__construct:parameter:inputs:from:array:to:vector<ast_expression> Preserve positional operand order.
 	###:migration_map:class:ast_inline_job:method:__construct:parameter:binding_kinds:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_map:class:ast_inline_job:property:binding_kinds:from:array:to:vector<string> Preserve occurrence order.
-	public function __construct(ast_lambda_expression $worker, array $inputs, set:$binding_kinds, set:$iteration)
+	public function __construct(ast_lambda_expression $worker, vector<ast_expression> $inputs, set:$binding_kinds, set:$iteration)
 	{
 		throw new \Exception("Unported class:ast_inline_job:method:__construct");
 	}
@@ -592,7 +592,7 @@ final class ast_parallel_expression extends ast_call_expression
 	/** @param ast_expression[] $jobs */
 	###:migration_stub:class:ast_parallel_expression:method:__construct
 	###:migration_map:class:ast_parallel_expression:method:__construct:parameter:jobs:from:array:to:vector<ast_expression> Preserve positional operand order.
-	public function __construct(int $start, int $end, array $jobs, ?ast_expression $workers)
+	public function __construct(int $start, int $end, vector<ast_expression> $jobs, ?ast_expression $workers)
 	{
 		throw new \Exception("Unported class:ast_parallel_expression:method:__construct");
 	}
@@ -679,7 +679,7 @@ final class ast_named_call extends ast_call_expression
 	###:migration_map:class:ast_named_call:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
 	###:migration_issue:identity_key:class:ast_named_call:method:__construct:parameter:labels:type:array Labels use written operand positions after a positional prefix. Verify sparse uint32 keys or store the suffix offset.
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name, ?token_kind $separator,
-		array $arguments /** list<ast_expression> */, ?ast_expression $receiver, array $labels /** array<uint32,string> */, call_qualifier $qualifier,
+		vector<ast_expression> $arguments, ?ast_expression $receiver, array $labels /** array<uint32,string> */, call_qualifier $qualifier,
 		set:$unpacked = false)
 	{
 		throw new \Exception("Unported class:ast_named_call:method:__construct");
@@ -867,7 +867,7 @@ class ast_function_declaration extends ast_node implements ast_declaration_inter
 	public bool $method_contract_ready = false;
 	/** Prepared fact: nearest overridden declaration needing a shared-value bridge; native non-owning. */
 	###:migration_issue:ownership:class:ast_function_declaration:property:adapted_base:type:?self Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public ?self $adapted_base = null;
+	public ?ast_function_declaration $adapted_base = null;
 	/** Prepared fact: this override introduces its own signature alongside the inherited slots. */
 	public bool $introduces_slot = false;
 	/** Prepared fact: canonical return type; settled before any body consumes this declaration. */
@@ -1003,7 +1003,7 @@ class ast_function_declaration extends ast_node implements ast_declaration_inter
 
 	/** Borrow the settled signature and lexical parent. Only the new executable subtree owns mutable body facts. */
 	###:migration_stub:class:ast_function_declaration:method:instantiate
-	public function instantiate(called_method_instance $instance): self
+	public function instantiate(called_method_instance $instance): ast_function_declaration
 	{
 		throw new \Exception("Unported class:ast_function_declaration:method:instantiate");
 	}
@@ -1163,7 +1163,7 @@ final class ast_provider_call extends ast_call_expression
 	/** @param ast_name_expression[] $arguments */
 	###:migration_stub:class:ast_provider_call:method:__construct
 	###:migration_map:class:ast_provider_call:method:__construct:parameter:arguments:from:array:to:vector<ast_name_expression> Preserve positional operand order.
-	public function __construct(int $start, int $end, string $name, array $arguments, provider_syntax $syntax)
+	public function __construct(int $start, int $end, string $name, vector<ast_name_expression> $arguments, provider_syntax $syntax)
 	{
 		throw new \Exception("Unported class:ast_provider_call:method:__construct");
 	}

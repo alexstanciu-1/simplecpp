@@ -15,7 +15,7 @@ final class Selector_Decoder
 	###:migration_issue:record_shape:class:Selector_Decoder:method:emit:parameter:entries:type:array Preserve model identity, child positions and field storage in a typed selector record.
 	###:migration_issue:record_shape:class:Selector_Decoder:method:emit:parameter:models:type:array Preserve model identity, child positions and field storage in a typed selector record.
 	###:migration_map:class:Selector_Decoder:method:emit:parameter:roots:from:array:to:hash<int,string> Preserve string keys and insertion order.
-	public static function emit(array $entries, array $models, array $roots): string
+	public static function emit(array $entries, array $models, hash<int,string> $roots): string
 	{
 		return "";
 	}

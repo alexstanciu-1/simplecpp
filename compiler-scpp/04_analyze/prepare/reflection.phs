@@ -20,7 +20,7 @@ final class Reflection_Preparation
 	 */
 	###:migration_stub:class:Reflection_Preparation:method:require_one
 	###:migration_map:class:Reflection_Preparation:method:require_one:parameter:models:from:array:to:hash<record_type_definition,string> Preserve string keys and insertion order.
-	public static function require_one(array $models, string $module, string $attribute): record_type_definition
+	public static function require_one(hash<record_type_definition,string> $models, string $module, string $attribute): record_type_definition
 	{
 		throw new \Exception("Unported class:Reflection_Preparation:method:require_one");
 	}

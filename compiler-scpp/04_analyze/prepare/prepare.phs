@@ -124,7 +124,7 @@ final class Preparation
 	 */
 	###:migration_stub:class:Preparation:method:body
 	###:migration_map:class:Preparation:method:body:parameter:syntax:from:array:to:vector<ast_statement> Preserve occurrence order.
-	private function body(array $syntax /** list<ast_statement> */,
+	private function body(vector<ast_statement> $syntax,
 		source_file $source, int $end /** uint32 */, ?entry_target $target, ast_function_body $owner): void
 	{
 	}
@@ -134,7 +134,7 @@ final class Preparation
 	 */
 	###:migration_stub:class:Preparation:method:sequence
 	###:migration_map:class:Preparation:method:sequence:parameter:syntax:from:array:to:vector<ast_statement> Preserve occurrence order.
-	private function sequence(array $syntax /** list<ast_statement> */, source_file $source,
+	private function sequence(vector<ast_statement> $syntax, source_file $source,
 		?entry_target $target, statement_return_target $function, ?ast_parameter_declaration $view = null): int /** uint8 */
 	{
 		return 0;
@@ -538,7 +538,7 @@ final class Preparation
 	 */
 	###:migration_stub:class:Preparation:method:bind_reference
 	###:migration_map:class:Preparation:method:bind_reference:parameter:writes:from:array:to:vector<uint32> Preserve occurrence order.
-	private function bind_reference(ast_expression $argument, type_definition $type, array &$writes /** list<uint32> */, bool $readonly = false,
+	private function bind_reference(ast_expression $argument, type_definition $type, vector<uint32> &$writes, bool $readonly = false,
 		?ast_function_declaration $target = null, string $label = ''): void
 	{
 	}
@@ -560,7 +560,7 @@ final class Preparation
 	/** A callee can replace the slot only after its arguments are evaluated. @param int[] $writes */
 	###:migration_stub:class:Preparation:method:invalidate_references
 	###:migration_map:class:Preparation:method:invalidate_references:parameter:writes:from:array:to:vector<uint32> Preserve occurrence order.
-	private function invalidate_references(ast_expression $call, array $writes /** list<uint32> */): void
+	private function invalidate_references(ast_expression $call, vector<uint32> $writes): void
 	{
 	}
 
@@ -608,7 +608,7 @@ final class Preparation
 	###:migration_stub:class:Preparation:method:check_boxed_schema
 	###:migration_map:class:Preparation:method:check_boxed_schema:parameter:seen:from:array:to:hash<bool,string> Track visited record names.
 	###:migration_map:class:Preparation:method:check_boxed_schema:parameter:path:from:array:to:vector<string> Preserve name order.
-	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, array &$seen, array &$path): void
+	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, hash<bool,string> &$seen, vector<string> &$path): void
 	{
 	}
 
@@ -633,7 +633,7 @@ final class Preparation
 	###:migration_stub:class:Preparation:method:check_encode_schema
 	###:migration_issue:union:class:Preparation:method:check_encode_schema:parameter:leaves:type:array Registry type identity selects a flag or runtime binding.
 	###:migration_map:class:Preparation:method:check_encode_schema:parameter:seen:from:array:to:hash<bool,string> Track visited record names.
-	private function check_encode_schema(record_type_definition $record, array $leaves, ast_expression $site, array &$seen, string $format): void
+	private function check_encode_schema(record_type_definition $record, array $leaves, ast_expression $site, hash<bool,string> &$seen, string $format): void
 	{
 	}
 
@@ -811,7 +811,7 @@ final class Preparation
 	###:migration_stub:class:Preparation:method:bind_arguments
 	###:migration_map:class:Preparation:method:bind_arguments:return:from:array:to:vector<uint16> Preserve occurrence order.
 	private function bind_arguments(ast_invocation_expression $call, argument_binding_target $function,
-		?string $initializing): array /** list<uint16> */
+		?string $initializing): vector<uint16>
 	{
 		return [];
 	}
@@ -847,7 +847,7 @@ final class Preparation
 	###:migration_stub:class:Preparation:method:check_decode_schema
 	###:migration_map:class:Preparation:method:check_decode_schema:parameter:records:from:array:to:hash<record_type_definition,string> Keep records keyed by name.
 	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
-		dependency_watcher $owner, array &$records, bool $json = false): void
+		dependency_watcher $owner, hash<record_type_definition,string> &$records, bool $json = false): void
 	{
 	}
 
@@ -867,7 +867,7 @@ final class Preparation
 	###:migration_map:class:Preparation:method:join_initialization:return:from:array:to:hash<int,string> Preserve string keys and insertion order.
 	###:migration_issue:nullable:class:Preparation:method:join_initialization:parameter:joined:type:?array Null denotes no predecessor state yet. Keep field-name keys when joining.
 	###:migration_map:class:Preparation:method:join_initialization:parameter:incoming:from:array:to:hash<int,string> Preserve string keys and insertion order.
-	private static function join_initialization(?array $joined, array $incoming): array
+	private static function join_initialization(?array $joined, hash<int,string> $incoming): hash<int,string>
 	{
 		return [];
 	}

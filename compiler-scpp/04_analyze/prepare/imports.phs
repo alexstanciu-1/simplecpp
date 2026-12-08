@@ -20,7 +20,7 @@ final class Import_Preparation
 	/** Check the supported kind, absolute target and namespace-body binding conflicts. @param ast_trait_declaration[] $traits */
 	###:migration_stub:class:Import_Preparation:method:error
 	###:migration_map:class:Import_Preparation:method:error:parameter:traits:from:array:to:hash<ast_trait_declaration,string> Preserve string keys and insertion order.
-	private static function error(ast_file_node $file, ast_import $import, scope $symbols, array $traits /** array<string,ast_trait_declaration> */): ?string
+	private static function error(ast_file_node $file, ast_import $import, scope $symbols, hash<ast_trait_declaration,string> $traits): ?string
 	{
 		return null;
 	}

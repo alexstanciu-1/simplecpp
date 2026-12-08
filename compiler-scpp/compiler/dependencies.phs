@@ -207,7 +207,7 @@ final class Dependency_Watches
 	 */
 	###:migration_stub:class:Dependency_Watches:method:retain
 	###:migration_map:class:Dependency_Watches:method:retain:parameter:watchers:from:array:to:vector<dependency_watcher> Preserve occurrence order.
-	public function retain(array $watchers /** list<dependency_watcher> */): void
+	public function retain(vector<dependency_watcher> $watchers): void
 	{
 	}
 
@@ -280,13 +280,8 @@ final class Reference_Call_Cycles
 	{
 	}
 
-	/** Resolve current-generation bodies lazily from watched symbols and concrete lexical invocations. */
-	###:migration_stub:class:Reference_Call_Cycles:method:callees
-	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:callees:return:type:\Generator Preserve lazy traversal, keys and suspension lifetime.
-	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:callees:parameter:body:type:object Review the native contract and ownership before translation.
-	private function callees(reference_call_node $body): \Generator
+	private function visit_edge(reference_call_node $callee, uint64 $id, size_t &$low, bool &$self_call): void
 	{
-		throw new \Exception("Unported class:Reference_Call_Cycles:method:callees");
 	}
 
 	/** Pop one complete component at its lowest discovery index and diagnose its reference-return members. */

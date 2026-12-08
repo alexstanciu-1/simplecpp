@@ -42,7 +42,7 @@ final class Incremental_Project
 	###:migration_issue:record_shape:class:Incremental_Project:method:run:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
 	###:migration_issue:default:class:Incremental_Project:method:run:parameter:optimize_functions:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Incremental_Project:method:run:parameter:optimize_functions:from:array:to:vector<string> Preserve occurrence order.
-	public function run(array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
+	public function run(vector<string> $optimize_functions = []): array /** array<string,mixed> */
 	{
 		return [];
 	}
@@ -54,7 +54,7 @@ final class Incremental_Project
 	###:migration_stub:class:Incremental_Project:method:compile
 	###:migration_issue:record_shape:class:Incremental_Project:method:compile:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
 	###:migration_map:class:Incremental_Project:method:compile:parameter:optimize_functions:from:array:to:vector<string> Preserve occurrence order.
-	private function compile(compilation_session $session, array $optimize_functions /** list<string> */): array /** array<string,mixed> */
+	private function compile(compilation_session $session, vector<string> $optimize_functions): array /** array<string,mixed> */
 	{
 		return [];
 	}

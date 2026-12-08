@@ -1,0 +1,219 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Stable identity and generated function assigned to one occurrence. */
+final class provider_site_destination
+{
+	/** PROPERTIES */
+	public readonly string $site;
+	public readonly string $source;
+	public readonly string $owner;
+	public readonly string $companion;
+	public readonly string $function;
+
+	/** CONSTRUCTOR */
+	public function __construct(set:$site, set:$source, set:$owner, set:$companion, set:$function)
+	{
+	}
+
+	/** METHODS */
+	/** Protocol v1 field names and order. @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}
+
+/** One capture in provider protocol parameter order. */
+final class provider_capture_parameter
+{
+	public readonly string $name;
+	public readonly string $type;
+	public readonly string $capture;
+
+	public function __construct(set:$name, set:$type, set:$capture)
+	{
+	}
+
+	/** Protocol v1 field names and order. @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}
+
+/** Typed generation inputs shared by the cache fingerprint and wire request. */
+final class provider_generation_payload
+{
+	/** PROPERTIES */
+	public readonly provider_site_destination $destination;
+	public readonly ?string $result_property;
+	/** @var provider_capture_parameter[] */
+	public readonly vector<provider_capture_parameter> $parameters;
+	public readonly string $return_type;
+
+	/** CONSTRUCTOR */
+	/** @param provider_capture_parameter[] $parameters */
+	public function __construct(set:$destination, set:$result_property, set:$parameters, set:$return_type)
+	{
+	}
+
+	/** METHODS */
+	/** Protocol v1 field order is also part of the serialized cache key. @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}
+
+/** One queued protocol frame and its host-side diagnostic location. */
+final class provider_exchange_request
+{
+	public readonly source_file $source;
+	public readonly uint32 $offset;
+	public readonly string $op;
+	/** @var mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public readonly array $fields /** array<string,mixed> */;
+
+	/** @param mixed[] $fields */
+	public function __construct(set:$source, set:$offset, set:$op, set:$fields)
+	{
+	}
+}
+
+/** A generation request awaiting an ordered response from the current process. */
+final class provider_pending_generation
+{
+	public readonly provider_exchange_request $request;
+	public readonly provider_site_destination $destination;
+	public readonly string $signature;
+	public readonly string $digest;
+
+	public function __construct(set:$request, set:$destination, set:$signature, set:$digest)
+	{
+	}
+}
+
+/** File-mode parse result with absolute byte offsets. */
+final class provider_saved_syntax
+{
+	/** PROPERTIES */
+	public readonly uint32 $end;
+	/** @var int[] */
+	public readonly vector<uint32> $captures;
+	public readonly string $root_type;
+	public readonly ?string $property;
+
+	/** CONSTRUCTOR */
+	/** @param int[] $captures */
+	public function __construct(set:$end, set:$captures, set:$root_type, set:$property)
+	{
+	}
+
+	/** METHODS */
+	/** Protocol v1 field names and order. @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}
+
+/** Block-mode parse result with capture offsets relative to the opening brace. */
+final class provider_saved_block
+{
+	/** PROPERTIES */
+	public readonly uint32 $length;
+	public readonly string $prefix;
+	/** @var int[] */
+	public readonly vector<uint32> $captures;
+	public readonly string $root_type;
+	public readonly ?string $property;
+
+	/** CONSTRUCTOR */
+	/** @param int[] $captures */
+	public function __construct(set:$length, set:$prefix, set:$captures, set:$root_type, set:$property)
+	{
+	}
+
+	/** METHODS */
+	/** Protocol v1 field names and order. @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}
+
+/** Handle-free companion text verified by the generation request digest. */
+final class provider_generated_site
+{
+	public readonly string $digest;
+	public readonly string $code;
+
+	public function __construct(set:$digest, set:$code)
+	{
+	}
+
+	/** Protocol v1 field names and order. @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}
+
+/** Common generation state of one cached provider source. */
+abstract class provider_source_cache
+{
+	/** @var provider_generated_site[] */
+	public hash<provider_generated_site,string> $sites = [];
+
+	/** @return array<string,mixed> Published bundle fields. */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	abstract public function fields(): array;
+}
+
+/** Published file-mode parse and generation records for one source. */
+final class provider_file_cache extends provider_source_cache
+{
+	public readonly string $digest;
+	/** @var provider_saved_syntax[] */
+	public hash<provider_saved_syntax,uint32> $syntax = [];
+
+	public function __construct(set:$digest)
+	{
+	}
+
+	/** Export the existing bundle layout, including empty maps. @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public override function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}
+
+/** Published block-mode parse and generation records for one source. */
+final class provider_block_cache extends provider_source_cache
+{
+	public readonly string $flavor;
+	/** @var provider_saved_block[] */
+	public hash<provider_saved_block,string> $blocks = [];
+
+	public function __construct(set:$flavor)
+	{
+	}
+
+	/** Export the existing bundle layout, including empty maps. @return mixed[] */
+	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
+	public override function fields(): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}

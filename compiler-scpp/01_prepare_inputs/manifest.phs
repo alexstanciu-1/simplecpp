@@ -12,9 +12,7 @@ final class Module_Loader
 	private array $documents /** array<string,\stdClass> */ = [];
 	/** @var string[] Unique module name -> canonical manifest. */
 	private hash<string,string> $paths /** array<string,string> */ = [];
-	/** @var mixed[][] */
-	###:migration_issue:record_shape:class:Module_Loader:property:definitions:type:array Share a typed module definition with optional entry and ordered source, dependency and artifact inventories.
-	private array $definitions /** array<string,array{root:string,type:string,sources:array<string,flavor>,dependencies:list<string>,manifest:string,artifacts:list<string>,entry?:string}> */ = [];
+	private hash<module_definition,string> $definitions = [];
 	private string $runtime;
 	private string $entry_manifest;
 	/** @var bool[] */
@@ -60,7 +58,7 @@ final class Module_Loader
 	###:migration_stub:class:Module_Loader:method:fields
 	###:migration_issue:invalid_type:class:Module_Loader:method:fields:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
 	###:migration_map:class:Module_Loader:method:fields:parameter:allowed:from:array:to:vector<string> Preserve occurrence order.
-	private function fields(mixed $value, array $allowed /** list<string> */, string $where): \stdClass
+	private function fields(mixed $value, vector<string> $allowed, string $where): \stdClass
 	{
 		throw new \Exception("Unported class:Module_Loader:method:fields");
 	}
@@ -73,7 +71,7 @@ final class Module_Loader
 	###:migration_stub:class:Module_Loader:method:strings
 	###:migration_map:class:Module_Loader:method:strings:return:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_issue:invalid_type:class:Module_Loader:method:strings:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
-	private function strings(mixed $value, string $where): array /** list<string> */
+	private function strings(mixed $value, string $where): vector<string>
 	{
 		return [];
 	}
@@ -104,7 +102,7 @@ final class Module_Loader
 	 */
 	###:migration_stub:class:Module_Loader:method:sources
 	###:migration_map:class:Module_Loader:method:sources:return:from:array:to:hash<flavor,string> Preserve string keys and insertion order.
-	private function sources(string $root, string $type, \stdClass $document): array /** array<string,flavor> */
+	private function sources(string $root, string $type, \stdClass $document): hash<flavor,string>
 	{
 		return [];
 	}
@@ -122,7 +120,7 @@ final class Module_Loader
 	 */
 	###:migration_stub:class:Module_Loader:method:discover
 	###:migration_map:class:Module_Loader:method:discover:return:from:array:to:vector<string> Preserve occurrence order.
-	private function discover(string $root, string $type, string $relative = ''): array /** list<string> */
+	private function discover(string $root, string $type, string $relative = ''): vector<string>
 	{
 		return [];
 	}

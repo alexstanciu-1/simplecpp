@@ -9,7 +9,7 @@ trait Cpp_Generator
 	/** Lower one source's cursor layouts before the publication join. @return cpp_generator_layout[] */
 	###:migration_stub:class:Cpp_Generator:method:generator_plans
 	###:migration_map:class:Cpp_Generator:method:generator_plans:return:from:array:to:hash<cpp_generator_layout,string> Preserve string keys and insertion order.
-	public function generator_plans(ast_file_node $file): array /** array<string,cpp_generator_layout> */
+	public function generator_plans(ast_file_node $file): hash<cpp_generator_layout,string>
 	{
 		return [];
 	}
@@ -30,7 +30,7 @@ trait Cpp_Generator
 	/** @param bool[] $headers */
 	###:migration_stub:class:Cpp_Generator:method:generator_layout
 	###:migration_map:class:Cpp_Generator:method:generator_layout:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function generator_layout(generator_type_definition $type, array &$headers /** array<string,bool> */): string
+	private function generator_layout(generator_type_definition $type, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -58,7 +58,7 @@ trait Cpp_Generator
 	###:migration_map:class:Cpp_Generator:method:generator_definition:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Generator:method:generator_definition:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function generator_definition(generator_type_definition $type, array &$declarations /** array<string,ast_function_declaration> */,
-		array &$globals /** array<string,ast_global_declaration> */, array &$headers /** array<string,bool> */): string
+		hash<ast_global_declaration,string> &$globals, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -103,8 +103,8 @@ trait Cpp_Generator
 	###:migration_stub:class:Cpp_Generator:method:generator_iteration_layout
 	###:migration_map:class:Cpp_Generator:method:generator_iteration_layout:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Generator:method:generator_iteration_layout:parameter:types:from:array:to:vector<type_definition> Preserve occurrence order.
-	private function generator_iteration_layout(ast_foreach_statement $statement, array &$headers /** array<string,bool> */,
-		array &$types /** list<type_definition> */): string
+	private function generator_iteration_layout(ast_foreach_statement $statement, hash<bool,string> &$headers,
+		vector<type_definition> &$types): string
 	{
 		return "";
 	}
@@ -119,8 +119,8 @@ trait Cpp_Generator
 	###:migration_map:class:Cpp_Generator:method:generator_iteration_receiver:parameter:declarations:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Generator:method:generator_iteration_receiver:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function generator_iteration_receiver(ast_foreach_statement $statement, string $prefix,
-		array &$globals /** array<string,ast_global_declaration> */, array &$declarations /** array<string,ast_function_declaration> */,
-		array &$headers /** array<string,bool> */): string
+		hash<ast_global_declaration,string> &$globals, array &$declarations /** array<string,ast_function_declaration> */,
+		hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -136,8 +136,8 @@ trait Cpp_Generator
 	###:migration_map:class:Cpp_Generator:method:generator_yield:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Generator:method:generator_yield:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function generator_yield(ast_yield_statement $statement, generator_type_definition $type, cpp_resume_context $resume,
-		array &$declarations /** array<string,ast_function_declaration> */, array &$globals /** array<string,ast_global_declaration> */,
-		array &$headers /** array<string,bool> */): string
+		array &$declarations /** array<string,ast_function_declaration> */, hash<ast_global_declaration,string> &$globals,
+		hash<bool,string> &$headers): string
 	{
 		return "";
 	}

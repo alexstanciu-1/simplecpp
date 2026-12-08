@@ -36,7 +36,7 @@ final class Body_Collection
 	###:migration_stub:class:Body_Collection:method:__construct
 	###:migration_issue:default:class:Body_Collection:method:__construct:parameter:parameters:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Body_Collection:method:__construct:parameter:parameters:from:array:to:vector<ast_parameter_declaration> Preserve occurrence order.
-	public function __construct(scope $parent, array $parameters /** list<ast_parameter_declaration> */ = [], ?Body_Collection $parent_collector = null)
+	public function __construct(scope $parent, vector<ast_parameter_declaration> $parameters = [], ?Body_Collection $parent_collector = null)
 	{
 		throw new \Exception("Unported class:Body_Collection:method:__construct");
 	}
@@ -84,7 +84,7 @@ final class Body_Collection
 	/** $start/$end: token positions. @param ast_statement[] $statements */
 	###:migration_stub:class:Body_Collection:method:block
 	###:migration_map:class:Body_Collection:method:block:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
-	public function block(int $start /** uint32 */, int $end /** uint32 */, array $statements /** list<ast_statement> */): ast_block
+	public function block(int $start /** uint32 */, int $end /** uint32 */, vector<ast_statement> $statements): ast_block
 	{
 		throw new \Exception("Unported class:Body_Collection:method:block");
 	}
@@ -104,7 +104,7 @@ final class Body_Collection
 	###:migration_stub:class:Body_Collection:method:body
 	###:migration_map:class:Body_Collection:method:body:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
 	public function body(int $start /** uint32 */, int $end /** uint32 */,
-		array $statements /** list<ast_statement> */, bool $signature_shared = false): ast_function_body
+		vector<ast_statement> $statements, bool $signature_shared = false): ast_function_body
 	{
 		throw new \Exception("Unported class:Body_Collection:method:body");
 	}
@@ -118,13 +118,13 @@ final class Arrow_Captures
 	/** @var bool[] */
 	private hash<bool,string> $parameters /** array<string,bool> */ = [];
 
-	private readonly ?self $outer;
+	private readonly ?Arrow_Captures $outer;
 	private readonly ?Body_Collection $lexical;
 
 	/** @param ast_parameter_declaration[] $parameters */
 	###:migration_stub:class:Arrow_Captures:method:__construct
 	###:migration_map:class:Arrow_Captures:method:__construct:parameter:parameters:from:array:to:vector<ast_parameter_declaration> Preserve occurrence order.
-	public function __construct(array $parameters /** list<ast_parameter_declaration> */, set:$outer, set:$lexical)
+	public function __construct(vector<ast_parameter_declaration> $parameters, set:$outer, set:$lexical)
 	{
 		throw new \Exception("Unported class:Arrow_Captures:method:__construct");
 	}
@@ -139,7 +139,7 @@ final class Arrow_Captures
 	/** @return ast_closure_capture[] */
 	###:migration_stub:class:Arrow_Captures:method:captures
 	###:migration_map:class:Arrow_Captures:method:captures:return:from:array:to:vector<ast_closure_capture> Preserve occurrence order.
-	public function captures(): array /** list<ast_closure_capture> */
+	public function captures(): vector<ast_closure_capture>
 	{
 		return [];
 	}

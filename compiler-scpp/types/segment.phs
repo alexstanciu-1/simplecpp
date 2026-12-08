@@ -124,7 +124,7 @@ final class type_segment_range extends type_definition
 	}
 
 	###:migration_stub:class:type_segment_range:method:instance
-	public static function instance(): self
+	public static function instance(): type_segment_range
 	{
 		throw new \Exception("Unported class:type_segment_range:method:instance");
 	}

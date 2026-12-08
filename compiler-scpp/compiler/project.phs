@@ -41,7 +41,7 @@ final class Project_Compiler
 	###:migration_issue:record_shape:class:Project_Compiler:method:run:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
 	###:migration_issue:default:class:Project_Compiler:method:run:parameter:optimize_functions:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Project_Compiler:method:run:parameter:optimize_functions:from:array:to:vector<string> Keep spelling order.
-	public function run(string $path, string $facts, string $directory, bool $force = false, array $optimize_functions = []): array /** array<string,mixed> */
+	public function run(string $path, string $facts, string $directory, bool $force = false, vector<string> $optimize_functions = []): array /** array<string,mixed> */
 	{
 		return [];
 	}
@@ -54,9 +54,16 @@ final class Project_Compiler
 	###:migration_stub:class:Project_Compiler:method:run_loaded
 	###:migration_issue:record_shape:class:Project_Compiler:method:run_loaded:return:type:array Preserve the positional snapshot, cache, state and settled tuple.
 	###:migration_map:class:Project_Compiler:method:run_loaded:parameter:optimize_functions:from:array:to:vector<string> Preserve occurrence order.
-	public function run_loaded(compilation_session $session, string $facts, string $directory, bool $force, array $optimize_functions /** list<string> */): array /** array<string,mixed> */
+	public function run_loaded(compilation_session $session, string $facts, string $directory, bool $force, vector<string> $optimize_functions): array /** array<string,mixed> */
 	{
 		return [];
+	}
+
+	###:migration_stub:method:project_report
+	public function project_report(compilation_session $session, string $facts, string $directory, bool $force,
+		vector<string> $optimize_functions): project_build_report
+	{
+		throw new \Exception("Declaration stub");
 	}
 
 	/**
@@ -80,10 +87,18 @@ final class Project_Compiler
 	###:migration_map:class:Project_Compiler:method:compile:parameter:changes:from:array:to:hash<string,string> Preserve string keys and insertion order.
 	###:migration_issue:default:class:Project_Compiler:method:compile:parameter:optimize_functions:type:array Preserve the collection default when omitted.
 	###:migration_map:class:Project_Compiler:method:compile:parameter:optimize_functions:from:array:to:vector<string> Keep spelling order.
-	public function compile(compilation_session $session, string $facts, string $directory, ?array $state /** array<string,mixed> */ = null,
-		array $changes /** array<string,string> */ = [],
-		?cpp_bundle_prior $previous = null, array $optimize_functions = []): array /** array<string,mixed> */
+	public function compile(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state = null,
+		hash<string,string> $changes = [],
+		?cpp_bundle_prior $previous = null, vector<string> $optimize_functions = []): array /** array<string,mixed> */
 	{
 		return [];
 	}
+	###:migration_stub:method:compile_report
+	private function compile_report(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state,
+		hash<string,string> $changes, ?cpp_bundle_prior $previous,
+		vector<string> $optimize_functions): project_build_report
+	{
+		throw new \Exception("Declaration stub");
+	}
+
 }

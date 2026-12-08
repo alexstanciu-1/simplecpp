@@ -16,8 +16,7 @@ final class fixed_array_type extends type_definition implements container_type, 
 
 	/** STATIC PROPERTIES */
 	/** @var array<string,\WeakReference<self>> Shapes retire with their last prepared AST fact. */
-	###:migration_issue:ownership:class:fixed_array_type:property:shapes:type:array Use weak shape references. Preserve cache misses after expiration.
-	private static array $shapes /** array<string,\WeakReference> */ = [];
+	private static weak_hash<fixed_array_type,string> $shapes = [];
 
 	/** PROPERTIES */
 	public readonly type_definition $element;
@@ -61,7 +60,7 @@ final class fixed_array_type extends type_definition implements container_type, 
 	/** @return string[] */
 	###:migration_stub:class:fixed_array_type:method:cpp_headers
 	###:migration_map:class:fixed_array_type:method:cpp_headers:return:from:array:to:vector<string> Preserve occurrence order.
-	public function cpp_headers(): array /** list<string> */
+	public function cpp_headers(): vector<string>
 	{
 		return [];
 	}
@@ -147,7 +146,7 @@ final class fixed_array_type extends type_definition implements container_type, 
 	/** STATIC METHODS */
 	/** Intern one shape by its resolved element and normalized extent. */
 	###:migration_stub:class:fixed_array_type:method:resolve
-	public static function resolve(type_definition $element, ast_extent_reference $bound, int $extent /** int64 */): self
+	public static function resolve(type_definition $element, ast_extent_reference $bound, int $extent /** int64 */): fixed_array_type
 	{
 		throw new \Exception("Unported class:fixed_array_type:method:resolve");
 	}

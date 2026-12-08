@@ -47,7 +47,7 @@ function skeleton(string $source): string
     $result = preg_replace('/^struct (\w+)\s*\{/m', '#[NativeStruct] class $1 {', $result);
     // Only the intermediate native files need this adaptation.
     do {
-        $result = preg_replace_callback('/\b(vector|hash|weak|weak_hash|detached|fixed_array)<([?\w,\\\\ ]+)>/',
+        $result = preg_replace_callback('/\b(callback|vector|hash|weak|weak_hash|detached|fixed_array)<([?\w,\\\\ ]+)>/',
             static fn($m) => 'NativeGeneric_' . bin2hex(str_replace(' ', '', $m[0])), $result, -1, $changes);
     } while ($changes);
     return preg_replace('/\bconst (NativeGeneric_\w+)\s*&/', 'Readonly_$1 &', $result);

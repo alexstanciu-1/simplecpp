@@ -28,7 +28,7 @@ final class Record_Syntax
 	###:migration_issue:default:class:Record_Syntax:method:members:parameter:aliases:type:array Preserve the collection default when omitted.
 	###:migration_issue:record_shape:class:Record_Syntax:method:members:parameter:aliases:type:array Group ordered original name, alias and token position by direct trait name.
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, array &$members /** list<ast_node> */, array &$uses /** array<string,ast_type_reference> */, array &$aliases /** array<string,list<array{string,string,int}>> */ = [], ?string $origin_name = null, bool $readonly_class = false): array /** array<string,ast_instance_field> */
+		bool $derived, bool $trait, vector<ast_node> &$members, hash<ast_type_reference,string> &$uses, array &$aliases /** array<string,list<array{string,string,int}>> */ = [], ?string $origin_name = null, bool $readonly_class = false): hash<ast_instance_field,string>
 	{
 		return [];
 	}
@@ -36,7 +36,7 @@ final class Record_Syntax
 	/** Recognize only the bounded method markers; no general attribute interpretation. @param int[] $modifiers */
 	###:migration_stub:class:Record_Syntax:method:modifiers
 	###:migration_map:class:Record_Syntax:method:modifiers:parameter:modifiers:from:array:to:hash<uint32,string> Preserve string keys and insertion order.
-	private static function modifiers(Syntax_Cursor $c, array &$modifiers /** array<string,uint32> */, bool $attributes): void
+	private static function modifiers(Syntax_Cursor $c, hash<uint32,string> &$modifiers, bool $attributes): void
 	{
 	}
 

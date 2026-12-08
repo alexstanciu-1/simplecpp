@@ -43,7 +43,7 @@ final readonly class cpp_concrete_type implements \Scpp\Api\ConcreteType, \Scpp\
 	/** @return string[] Runtime declaration dependencies; application dependencies use the existing declaration planner. */
 	###:migration_stub:class:cpp_concrete_type:method:headers
 	###:migration_map:class:cpp_concrete_type:method:headers:return:from:array:to:vector<string> Keep ordered generated fragments.
-	public function headers(): array
+	public function headers(): vector<string>
 	{
 		return [];
 	}
@@ -99,7 +99,7 @@ final class Cpp_Concrete_Collections
 	###:migration_stub:class:Cpp_Concrete_Collections:method:destination_append
 	###:migration_map:class:Cpp_Concrete_Collections:method:destination_append:parameter:writes:from:array:to:vector<ast_field_assignment> Keep destination field order.
 	###:migration_map:class:Cpp_Concrete_Collections:method:destination_append:parameter:inputs:from:array:to:vector<string> Keep ordered generated fragments.
-	public function destination_append(destination_append_type $type, array $writes, string $receiver, array $inputs): string
+	public function destination_append(destination_append_type $type, vector<ast_field_assignment> $writes, string $receiver, vector<string> $inputs): string
 	{
 		return "";
 	}
@@ -113,23 +113,20 @@ final class Cpp_Concrete_Collections
 	/** @return string[] Individually scoped declarations for the unit preamble. */
 	###:migration_stub:class:Cpp_Concrete_Collections:method:forwards
 	###:migration_map:class:Cpp_Concrete_Collections:method:forwards:return:from:array:to:vector<string> Keep ordered generated fragments.
-	public function forwards(): array
+	public function forwards(): vector<string>
 	{
 		return [];
 	}
 
-	/** @return \Generator<type_definition> Existing declaration planning supplies complete element types first. */
-	###:migration_stub:class:Cpp_Concrete_Collections:method:dependencies
-	###:migration_issue:invalid_type:class:Cpp_Concrete_Collections:method:dependencies:return:type:\Generator Preserve lazy traversal, keys and suspension lifetime.
-	public function dependencies(): \Generator
+	public function requested_types(): hash<application_collection_type,string>
 	{
-		throw new \Exception("Unported class:Cpp_Concrete_Collections:method:dependencies");
+		return [];
 	}
 
 	/** Guarded concrete definitions follow complete dependencies, just like existing inline adapters. @return string[] */
 	###:migration_stub:class:Cpp_Concrete_Collections:method:files
 	###:migration_map:class:Cpp_Concrete_Collections:method:files:return:from:array:to:hash<string,string> Preserve string keys and insertion order.
-	public function files(): array /** array<string,string> */
+	public function files(): hash<string,string>
 	{
 		return [];
 	}

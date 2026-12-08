@@ -23,7 +23,7 @@ final class ast_trait_declaration extends ast_node
 	###:migration_issue:union:class:ast_trait_declaration:method:__construct:parameter:members:type:array Ordered members share ast_declaration_interface. Restrict admitted kinds and preserve original identity.
 	###:migration_map:class:ast_trait_declaration:method:__construct:parameter:uses:from:array:to:hash<ast_type_reference,string> Preserve string keys and insertion order.
 	public function __construct(string $name, ?string $namespace, int $start /** uint32 */, int $end /** uint32 */,
-		int $body_start /** uint32 */, array $fields /** array<string,ast_instance_field> */, array $members /** list<ast_function_declaration|ast_literal_declaration> */, array $uses /** array<string,ast_type_reference> */)
+		int $body_start /** uint32 */, hash<ast_instance_field,string> $fields, array $members /** list<ast_function_declaration|ast_literal_declaration> */, hash<ast_type_reference,string> $uses)
 	{
 		throw new \Exception("Unported class:ast_trait_declaration:method:__construct");
 	}

@@ -32,7 +32,7 @@ final class Symbol_Publication implements declaration_sink
 	 */
 	###:migration_stub:class:Symbol_Publication:method:publish
 	###:migration_map:class:Symbol_Publication:method:publish:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
-	public function publish(array $files /** array<string,ast_file_node> */, ?scope $previous = null, ?Dependency_Watches $dependencies = null): scope
+	public function publish(hash<ast_file_node,string> $files, ?scope $previous = null, ?Dependency_Watches $dependencies = null): scope
 	{
 		throw new \Exception("Unported class:Symbol_Publication:method:publish");
 	}
@@ -45,7 +45,7 @@ final class Symbol_Publication implements declaration_sink
 	 */
 	###:migration_stub:class:Symbol_Publication:method:completed
 	###:migration_map:class:Symbol_Publication:method:completed:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
-	public static function completed(array $files /** array<string,ast_file_node> */, ?scope $previous = null, ?Dependency_Watches $dependencies = null): scope
+	public static function completed(hash<ast_file_node,string> $files, ?scope $previous = null, ?Dependency_Watches $dependencies = null): scope
 	{
 		throw new \Exception("Unported class:Symbol_Publication:method:completed");
 	}
@@ -58,7 +58,7 @@ final class Symbol_Publication implements declaration_sink
 	###:migration_stub:class:Symbol_Publication:method:changes
 	###:migration_map:class:Symbol_Publication:method:changes:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
 	###:migration_map:class:Symbol_Publication:method:changes:parameter:retired:from:array:to:vector<ast_file_node> Preserve occurrence order.
-	public static function changes(array $files /** array<string,ast_file_node> */, array $retired /** list<ast_file_node> */,
+	public static function changes(hash<ast_file_node,string> $files, vector<ast_file_node> $retired,
 		scope $scope, Dependency_Watches $dependencies): scope
 	{
 		throw new \Exception("Unported class:Symbol_Publication:method:changes");
@@ -112,7 +112,7 @@ final class Symbol_Publication implements declaration_sink
 	 */
 	###:migration_stub:class:Symbol_Publication:method:watchers
 	###:migration_map:class:Symbol_Publication:method:watchers:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
-	private static function watchers(array $files /** array<string,ast_file_node> */): vector<dependency_watcher> /** list<dependency_watcher> */
+	private static function watchers(hash<ast_file_node,string> $files): vector<dependency_watcher> /** list<dependency_watcher> */
 	{
 		return [];
 	}

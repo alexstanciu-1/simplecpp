@@ -97,8 +97,8 @@ final class Parser
 	###:migration_map:class:Parser:method:contribute:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
 	###:migration_map:class:Parser:method:contribute:parameter:members:from:array:to:vector<ast_node> Preserve occurrence order.
 	###:migration_map:class:Parser:method:contribute:parameter:hooks:from:array:to:hash<vector<ast_function_declaration>,string> Keep contribution order within a hook.
-	public function contribute(string $consumer, array $uses /** array<string,ast_type_reference> */,
-		array $aliases /** array<string,list<array{string,string,int}>> */, array &$fields /** array<string,ast_instance_field> */, array &$members /** list<ast_node> */, array &$hooks /** array<string,list<ast_function_declaration>> */): void
+	public function contribute(string $consumer, hash<ast_type_reference,string> $uses,
+		array $aliases /** array<string,list<array{string,string,int}>> */, hash<ast_instance_field,string> &$fields, vector<ast_node> &$members, hash<vector<ast_function_declaration>,string> &$hooks): void
 	{
 	}
 
@@ -120,14 +120,14 @@ final class Parser
 	/** Collect a source statement, expanding flat PHP bindings in their enclosing lexical scope. @param ast_statement[] $statements */
 	###:migration_stub:class:Parser:method:collect_statement
 	###:migration_map:class:Parser:method:collect_statement:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
-	private function collect_statement(statement_grammar $grammar, Body_Collection $collector, array &$statements /** list<ast_statement> */): void
+	private function collect_statement(statement_grammar $grammar, Body_Collection $collector, vector<ast_statement> &$statements): void
 	{
 	}
 
 	/** Publish the receiver once, then ordinary indexed assignments in written order. @param ast_statement[] $statements */
 	###:migration_stub:class:Parser:method:destructure
 	###:migration_map:class:Parser:method:destructure:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
-	private function destructure(Body_Collection $collector, array &$statements /** list<ast_statement> */): void
+	private function destructure(Body_Collection $collector, vector<ast_statement> &$statements): void
 	{
 	}
 
@@ -212,7 +212,7 @@ final class Parser
 	 */
 	###:migration_stub:class:Parser:method:close_suite
 	###:migration_map:class:Parser:method:close_suite:parameter:statements:from:array:to:vector<ast_statement> The final statement determines suite completion.
-	private function close_suite(token_kind $close, array $statements): int /** uint32 */
+	private function close_suite(token_kind $close, vector<ast_statement> $statements): int /** uint32 */
 	{
 		return 0;
 	}
@@ -241,7 +241,7 @@ final class Parser
 	/** Parse declarations only during initialization. A null terminator leaves the delimiter with the header. @return ast_statement[] */
 	###:migration_stub:class:Parser:method:for_actions
 	###:migration_map:class:Parser:method:for_actions:return:from:array:to:vector<ast_statement> Preserve occurrence order.
-	private function for_actions(statement_grammar $grammar, Body_Collection $header, bool $initial): array /** list<ast_statement> */
+	private function for_actions(statement_grammar $grammar, Body_Collection $header, bool $initial): vector<ast_statement>
 	{
 		return [];
 	}
@@ -301,7 +301,7 @@ final class Parser
 	 */
 	###:migration_stub:class:Parser:method:parameters
 	###:migration_map:class:Parser:method:parameters:return:from:array:to:vector<ast_parameter_declaration> Preserve occurrence order.
-	public function parameters(bool $python_receiver = false, bool $lambda = false, bool $constructor = false): array /** list<ast_parameter_declaration> */
+	public function parameters(bool $python_receiver = false, bool $lambda = false, bool $constructor = false): vector<ast_parameter_declaration>
 	{
 		return [];
 	}
@@ -344,7 +344,7 @@ final class Parser
 	/** @return ast_expression[] Only a constructor with labels owns a named binding. */
 	###:migration_stub:class:Parser:method:constructor_arguments
 	###:migration_map:class:Parser:method:constructor_arguments:return:from:array:to:vector<ast_expression> Preserve occurrence order.
-	private function constructor_arguments(?Named_Arguments &$named, ?bool &$unpacked): array /** list<ast_expression> */
+	private function constructor_arguments(?Named_Arguments &$named, ?bool &$unpacked): vector<ast_expression>
 	{
 		return [];
 	}
@@ -357,7 +357,7 @@ final class Parser
 	###:migration_stub:class:Parser:method:arguments
 	###:migration_map:class:Parser:method:arguments:return:from:array:to:vector<ast_expression> Preserve occurrence order.
 	###:migration_issue:identity_key:class:Parser:method:arguments:parameter:labels:type:?array Keep optional collection of labels by original argument position, including positional gaps.
-	private function arguments(?array &$labels = null, ?bool &$unpacked = null): array /** list<ast_expression> */
+	private function arguments(?array &$labels = null, ?bool &$unpacked = null): vector<ast_expression>
 	{
 		return [];
 	}
@@ -776,7 +776,7 @@ final class Parser
 	###:migration_stub:class:Parser:method:python_assignment_block
 	###:migration_issue:record_shape:class:Parser:method:python_assignment_block:parameter:targets:type:array Ordered pairs of token position and destination spelling.
 	###:migration_map:class:Parser:method:python_assignment_block:parameter:values:from:array:to:vector<ast_expression> Keep RHS evaluation order.
-	private function python_assignment_block(Body_Collection $collector, array $targets, array $values): ast_block_statement
+	private function python_assignment_block(Body_Collection $collector, array $targets, vector<ast_expression> $values): ast_block_statement
 	{
 		throw new \Exception("Unported class:Parser:method:python_assignment_block");
 	}

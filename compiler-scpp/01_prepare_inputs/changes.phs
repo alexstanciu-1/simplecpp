@@ -12,94 +12,49 @@ final class Project_Changes
 	 * Return: versioned saved input state.
 	 *
 	 * @param string[] $optimize_functions
-	 * @return mixed[]
 	 */
-	###:migration_stub:class:Project_Changes:method:capture
-	###:migration_issue:record_shape:class:Project_Changes:method:capture:return:type:array Type the persisted build and source metadata before comparing revisions. Preserve missing keys on old snapshots.
-	###:migration_issue:default:class:Project_Changes:method:capture:parameter:optimize_functions:type:array Preserve the collection default when omitted.
-	###:migration_map:class:Project_Changes:method:capture:parameter:optimize_functions:from:array:to:vector<string> Keep requested function names.
-	public static function capture(compilation_session $session, string $facts, string $output, array $optimize_functions = []): array /** array<string,mixed> */
+	public static function capture(compilation_session $session, string $facts, string $output, vector<string> $optimize_functions = []): project_input_snapshot
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	/** The read second and the preceding second are ambiguous, as are future file timestamps. */
-	###:migration_stub:class:Project_Changes:method:needs_confirmation
 	public static function needs_confirmation(int $mtime, int $read_started): bool
 	{
 		return false;
 	}
 
-	/**
-	 * Read only selected sources whose last successful verification still needed confirmation.
-	 * @param array<string,mixed> $state
-	 * @param array<string,mixed>|null $baseline
-	 * @param array<string,list<string>> $settled
-	 */
-	###:migration_stub:class:Project_Changes:method:confirm
-	###:migration_issue:record_shape:class:Project_Changes:method:confirm:parameter:state:type:array Type the persisted build and source metadata before comparing revisions. Preserve missing keys on old snapshots.
-	###:migration_issue:record_shape:class:Project_Changes:method:confirm:parameter:baseline:type:?array Type the persisted build and source metadata before comparing revisions. Preserve missing keys on old snapshots.
-	###:migration_map:class:Project_Changes:method:confirm:parameter:settled:from:array:to:hash<vector<string>,string> Keep ordered names per module.
-	public static function confirm(array &$state /** array<string,mixed> */, ?array $baseline /** array<string,mixed> */,
-		array &$settled /** array<string,list<string>> */): void
+	/** Confirm ambiguous source stamps on a private snapshot. @param string[][] $settled */
+	public static function confirm(project_input_snapshot $state, ?project_input_snapshot $baseline,
+		hash<vector<string>,string> &$settled): project_input_snapshot
 	{
+		throw new \Exception("Declaration stub");
 	}
 
-	###:migration_stub:class:Project_Changes:method:digest
 	public static function digest(string $path): string
 	{
 		return "";
 	}
 
-	/**
-	 * Derive a temporary path index for comparisons; source identity is serialized only under its
-	 * module.
-	 *
-	 * $state: saved input state.
-	 * Return: absolute path -> source identity and stat.
-	 *
-	 * @param mixed[]|null $state
-	 * @return mixed[]
-	 */
-	###:migration_stub:class:Project_Changes:method:sources
-	###:migration_issue:record_shape:class:Project_Changes:method:sources:return:type:array Type the persisted build and source metadata before comparing revisions. Preserve missing keys on old snapshots.
-	###:migration_issue:record_shape:class:Project_Changes:method:sources:parameter:state:type:?array Type the persisted build and source metadata before comparing revisions. Preserve missing keys on old snapshots.
-	private static function sources(?array $state /** array<string,mixed> */): array /** array<string,mixed> */
+	/** Index the captured sources by absolute path for this comparison. @return project_source_identity[] */
+	private static function sources(?project_input_snapshot $state): hash<project_source_identity,string>
 	{
 		return [];
 	}
 
-	/**
-	 * Mark active units and retain removed units until the caller completes the rebuild.
-	 *
-	 * $current: captured state.
-	 * $previous: previous successful state.
-	 * Return: removed units.
-	 *
-	 * @param mixed[] $current
-	 * @param mixed[]|null $previous
-	 * @return source_unit[]
-	 */
-	###:migration_stub:class:Project_Changes:method:mark
-	###:migration_map:class:Project_Changes:method:mark:return:from:array:to:vector<source_unit> Preserve occurrence order.
-	###:migration_issue:record_shape:class:Project_Changes:method:mark:parameter:current:type:array Type the persisted build and source metadata before comparing revisions. Preserve missing keys on old snapshots.
-	###:migration_issue:record_shape:class:Project_Changes:method:mark:parameter:previous:type:?array Type the persisted build and source metadata before comparing revisions. Preserve missing keys on old snapshots.
-	public static function mark(compilation_session $session, array $current /** array<string,mixed> */,
-		?array $previous /** array<string,mixed> */): array /** list<source_unit> */
+	/** Mark active units and retain removed units until the caller completes the rebuild. @return list<source_unit> */
+	public static function mark(compilation_session $session, project_input_snapshot $current,
+		?project_input_snapshot $previous): vector<source_unit>
 	{
 		return [];
 	}
 
 	/** Reject old/corrupt saved layouts before reconstructing removed source units. */
-	###:migration_stub:class:Project_Changes:method:valid
-	###:migration_issue:invalid_type:class:Project_Changes:method:valid:parameter:state:type:mixed Identify concrete alternatives before choosing storage.
 	public static function valid(mixed $state): bool
 	{
 		return false;
 	}
 
-	###:migration_stub:class:Project_Changes:method:valid_stat
-	###:migration_issue:invalid_type:class:Project_Changes:method:valid_stat:parameter:stat:type:mixed Identify concrete alternatives before choosing storage.
 	private static function valid_stat(mixed $stat): bool
 	{
 		return false;
@@ -110,29 +65,22 @@ final class Project_Changes
 	 *
 	 * $visited: scan policy + canonical directory.
 	 *
-	 * @param mixed[][] $files
+	 * @param file_stat[] $files
 	 * @param bool[] $visited
 	 * @param bool[] $dependency_roots
 	 */
-	###:migration_stub:class:Project_Changes:method:scan
-	###:migration_issue:record_shape:class:Project_Changes:method:scan:parameter:files:type:array Path indexes signed mtime and unsigned size.
-	###:migration_map:class:Project_Changes:method:scan:parameter:visited:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	###:migration_issue:default:class:Project_Changes:method:scan:parameter:dependency_roots:type:array Preserve the collection default when omitted.
-	###:migration_map:class:Project_Changes:method:scan:parameter:dependency_roots:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private static function scan(string $directory, array &$files /** array<string,array{mtime:int64,size:uint64}> */,
-		?string $excluded, array &$visited /** array<string,bool> */,
-		bool $compiler = false, array $dependency_roots /** array<string,bool> */ = []): void
+	private static function scan(string $directory, hash<file_stat,string> &$files,
+		?string $excluded, hash<bool,string> &$visited,
+		bool $compiler = false, hash<bool,string> $dependency_roots = []): void
 	{
 	}
 
 	/**
 	 * Capture one required input stamp, rejecting missing or unreadable files.
 	 *
-	 * @param mixed[][] $files
+	 * @param file_stat[] $files
 	 */
-	###:migration_stub:class:Project_Changes:method:file
-	###:migration_issue:record_shape:class:Project_Changes:method:file:parameter:files:type:array Path indexes signed mtime and unsigned size.
-	private static function file(string $path, array &$files /** array<string,array{mtime:int64,size:uint64}> */): void
+	private static function file(string $path, hash<file_stat,string> &$files): void
 	{
 	}
 }

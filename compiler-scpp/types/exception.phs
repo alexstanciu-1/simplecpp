@@ -84,7 +84,7 @@ final class type_exception extends inheritable_type_definition
 
 	/** STATIC METHODS */
 	###:migration_stub:class:type_exception:method:instance
-	public static function instance(string $name, string $header, string $handle, string $factory, string $message): self
+	public static function instance(string $name, string $header, string $handle, string $factory, string $message): type_exception
 	{
 		throw new \Exception("Unported class:type_exception:method:instance");
 	}

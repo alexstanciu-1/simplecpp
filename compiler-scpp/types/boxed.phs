@@ -122,7 +122,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	###:migration_stub:class:boxed_type_definition:method:lower_cpp_path_lookup
 	###:migration_issue:record_shape:class:boxed_type_definition:method:lower_cpp_path_lookup:return:type:array Keep lookup code, selected place and reversed publication code distinct.
 	###:migration_map:class:boxed_type_definition:method:lower_cpp_path_lookup:parameter:parent_keys:from:array:to:vector<string> Preserve written order.
-	private function lower_cpp_path_lookup(string $root, array $parent_keys, bool $write): array
+	private function lower_cpp_path_lookup(string $root, vector<string> $parent_keys, bool $write): array
 	{
 		return [];
 	}
