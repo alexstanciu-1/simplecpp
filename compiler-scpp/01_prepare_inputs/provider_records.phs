@@ -3,6 +3,12 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A handle-free provider record published in the bundle cache. */
+interface provider_cache_record
+{
+	public function write_fields(provider_field_writer $out): void;
+}
+
 /** Ordered protocol-v1 object consumed by the JSON frame and the generation fingerprint. */
 final class provider_field_writer
 {
@@ -17,6 +23,32 @@ final class provider_field_writer
 	/** @param provider_capture_parameter[] $rows */
 	public function captures(string $key, const vector<provider_capture_parameter> &$rows): void
 	{
+	}
+
+	public function offset(string $key, uint32 $value): void
+	{
+	}
+
+	public function offsets(string $key, const vector<uint32> &$values): void
+	{
+	}
+
+	public function syntax(string $key, const hash<provider_saved_syntax,uint32> &$rows): void
+	{
+	}
+
+	public function blocks(string $key, const hash<provider_saved_block,string> &$rows): void
+	{
+	}
+
+	public function sites(string $key, const hash<provider_generated_site,string> &$rows): void
+	{
+	}
+
+	/** Materialize one object at the bundle boundary. */
+	public static function record(provider_cache_record $row): mixed
+	{
+		return null;
 	}
 }
 
@@ -112,7 +144,7 @@ final class provider_pending_generation
 }
 
 /** File-mode parse result with absolute byte offsets. */
-final class provider_saved_syntax
+final class provider_saved_syntax implements provider_cache_record
 {
 	/** PROPERTIES */
 	public readonly uint32 $end;
@@ -128,16 +160,13 @@ final class provider_saved_syntax
 	}
 
 	/** METHODS */
-	/** Protocol v1 field names and order. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	public override function write_fields(provider_field_writer $out): void
 	{
-		return [];
 	}
 }
 
 /** Block-mode parse result with capture offsets relative to the opening brace. */
-final class provider_saved_block
+final class provider_saved_block implements provider_cache_record
 {
 	/** PROPERTIES */
 	public readonly uint32 $length;
@@ -154,16 +183,13 @@ final class provider_saved_block
 	}
 
 	/** METHODS */
-	/** Protocol v1 field names and order. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	public override function write_fields(provider_field_writer $out): void
 	{
-		return [];
 	}
 }
 
 /** Handle-free companion text verified by the generation request digest. */
-final class provider_generated_site
+final class provider_generated_site implements provider_cache_record
 {
 	public readonly string $digest;
 	public readonly string $code;
@@ -172,23 +198,18 @@ final class provider_generated_site
 	{
 	}
 
-	/** Protocol v1 field names and order. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	public override function write_fields(provider_field_writer $out): void
 	{
-		return [];
 	}
 }
 
 /** Common generation state of one cached provider source. */
-abstract class provider_source_cache
+abstract class provider_source_cache implements provider_cache_record
 {
 	/** @var provider_generated_site[] */
 	public hash<provider_generated_site,string> $sites = [];
 
-	/** @return array<string,mixed> Published bundle fields. */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	abstract public function fields(): array;
+	abstract public override function write_fields(provider_field_writer $out): void;
 }
 
 /** Published file-mode parse and generation records for one source. */
@@ -202,11 +223,8 @@ final class provider_file_cache extends provider_source_cache
 	{
 	}
 
-	/** Export the existing bundle layout, including empty maps. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public override function fields(): array /** array<string,mixed> */
+	public override function write_fields(provider_field_writer $out): void
 	{
-		return [];
 	}
 }
 
@@ -221,10 +239,7 @@ final class provider_block_cache extends provider_source_cache
 	{
 	}
 
-	/** Export the existing bundle layout, including empty maps. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public override function fields(): array /** array<string,mixed> */
+	public override function write_fields(provider_field_writer $out): void
 	{
-		return [];
 	}
 }

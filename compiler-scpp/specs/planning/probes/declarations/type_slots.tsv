@@ -208,20 +208,20 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::bind($site)	both	269	ast_call_expression			127	ast_call_expression		type resolved independently	verified	ast_call_expression	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::bind($symbols)	both	269	scope			127	scope		type resolved independently	verified	scope	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::bind($syntax)	both	269	provider_syntax			127	provider_syntax		type resolved independently	verified	provider_syntax	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($length)	both	350	int			165	int		type resolved independently	verified	int	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($opening)	both	350	int			165	int		type resolved independently	verified	int	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($source)	both	350	source_file			165	source_file		type resolved independently	verified	source_file	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::companions($session)	both	362	compilation_session			150	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::companions($target)	both	362	entry_target			150	entry_target		type resolved independently	verified	entry_target	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($length)	both	349	int			165	int		type resolved independently	verified	int	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($opening)	both	349	int			165	int		type resolved independently	verified	int	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::block_fingerprint($source)	both	349	source_file			165	source_file		type resolved independently	verified	source_file	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::companions($session)	both	361	compilation_session			150	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::companions($target)	both	361	entry_target			150	entry_target		type resolved independently	verified	entry_target	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::destination($site)	both	225	ast_provider_call			121	ast_provider_call		type resolved independently	verified	ast_provider_call	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::exchange($requests)	both	60	array		list<provider_exchange_request>	76	vector<provider_exchange_request>		type resolved independently	verified	vector<provider_exchange_request>	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::file_fingerprint($source)	both	345	source_file			160	source_file		type resolved independently	verified	source_file	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::file_fingerprint($source)	both	344	source_file			160	source_file		type resolved independently	verified	source_file	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate($site)	both	275	ast_provider_call			135	ast_provider_call		type resolved independently	verified	ast_provider_call	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate($symbols)	both	275	scope			135	scope		type resolved independently	verified	scope	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate($types)	both	275	array		list<string>	135	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate_bodies($companions)	both	325	array	&	array<string,array<string,string>>	142	hash<hash<string,string>,string>	&	type resolved independently	verified	hash<hash<string,string>,string>	type resolved independently
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generation_fingerprint($request)	PHP only	356	array		array<string,mixed>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generation_fingerprint($signature)	PHP only	356	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generate_bodies($companions)	both	324	array	&	array<string,array<string,string>>	142	hash<hash<string,string>,string>	&	type resolved independently	verified	hash<hash<string,string>,string>	type resolved independently
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generation_fingerprint($request)	PHP only	355	array		array<string,mixed>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::generation_fingerprint($signature)	PHP only	355	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse($opening_brace)	both	140	int			99	int		type resolved independently	verified	int	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse($source)	both	140	source_file			99	source_file		type resolved independently	verified	source_file	type resolved independently
 01_prepare_inputs/pipe_provider	parameter	scpp\compiler\Pipe_Provider::parse_block($key)	both	164	string			106	string		type resolved independently	verified	string	type resolved independently
@@ -249,14 +249,14 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::__construct	both	43				59			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::__destruct	both	48				66			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::bind	both	269	string			127	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::block_fingerprint	both	350	string			165	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::companions	both	362	array		array<string,ast_file_node>	150	hash<ast_file_node,string>		type resolved independently	verified	hash<ast_file_node,string>	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::block_fingerprint	both	349	string			165	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::companions	both	361	array		array<string,ast_file_node>	150	hash<ast_file_node,string>		type resolved independently	verified	hash<ast_file_node,string>	type resolved independently
 01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::destination	both	225	provider_site_destination			121	provider_site_destination		type resolved independently	verified	provider_site_destination	type resolved independently
 01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::exchange	both	60	array		array[]	76	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::file_fingerprint	both	345	string			160	string		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::file_fingerprint	both	344	string			160	string		type resolved independently	verified	string	type resolved independently
 01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generate	both	275	void			135	void		type resolved independently	verified	void	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generate_bodies	both	325	void			142	void		type resolved independently	verified	void	type resolved independently
-01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generation_fingerprint	PHP only	356	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generate_bodies	both	324	void			142	void		type resolved independently	verified	void	type resolved independently
+01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::generation_fingerprint	PHP only	355	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
 01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::parse	both	140	provider_syntax			99	provider_syntax		type resolved independently	verified	provider_syntax	type resolved independently
 01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::parse_block	both	164	pipe_syntax			106	pipe_syntax		type resolved independently	verified	pipe_syntax	type resolved independently
 01_prepare_inputs/pipe_provider	return	scpp\compiler\Pipe_Provider::parse_remote	both	203	pipe_syntax			113	pipe_syntax		type resolved independently	verified	pipe_syntax	type resolved independently
@@ -387,104 +387,129 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/project_records	return	scpp\compiler\project_source_identity::same_as	both	215	bool			153	bool		prepared	verified	bool	prepared
 01_prepare_inputs/project_records	return	scpp\compiler\project_source_stamp::__construct	both	13				13			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/project_records	return	scpp\compiler\project_source_stamp::fields	both	23	array		array<string,mixed>	21	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_block_cache::$blocks	both	266	array		array<string,provider_saved_block>	218	hash<provider_saved_block,string>		prepared	verified	hash<provider_saved_block,string>	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_block_cache::$flavor	both	264	string			216	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_capture_parameter::$capture	both	68	string			50	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_capture_parameter::$name	both	66	string			48	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_capture_parameter::$type	both	67	string			49	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_exchange_request::$fields	both	125	array		array<string,mixed>	93	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_exchange_request::$offset	both	122	int		uint32	89	uint32		prepared	verified	uint32	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_exchange_request::$op	both	123	string			90	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_exchange_request::$source	both	121	source_file			88	source_file		prepared	verified	source_file	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_field_writer::$fields	both	10	array		array<string,mixed>	10	mixed		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_file_cache::$digest	both	244	string			197	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_file_cache::$syntax	both	246	array		array<uint32,provider_saved_syntax>	199	hash<provider_saved_syntax,uint32>		prepared	verified	hash<provider_saved_syntax,uint32>	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_generated_site::$code	both	216	string			169	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_generated_site::$digest	both	215	string			168	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_generation_payload::$destination	both	90	provider_site_destination			66	provider_site_destination		prepared	verified	provider_site_destination	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_generation_payload::$parameters	both	93	array		list<provider_capture_parameter>	69	vector<provider_capture_parameter>		prepared	verified	vector<provider_capture_parameter>	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_generation_payload::$result_property	both	91	?string			67	?string		prepared	verified	?string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_generation_payload::$return_type	both	94	string			70	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_pending_generation::$destination	both	141	provider_site_destination			105	provider_site_destination		prepared	verified	provider_site_destination	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_pending_generation::$digest	both	143	string			107	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_pending_generation::$request	both	140	provider_exchange_request			104	provider_exchange_request		prepared	verified	provider_exchange_request	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_pending_generation::$signature	both	142	string			106	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$captures	both	189	array		list<uint32>	146	vector<uint32>		prepared	verified	vector<uint32>	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$length	both	186	int		uint32	143	uint32		prepared	verified	uint32	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$prefix	both	187	string			144	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$property	both	191	?string			148	?string		prepared	verified	?string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$root_type	both	190	string			147	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_syntax::$captures	both	160	array		list<uint32>	120	vector<uint32>		prepared	verified	vector<uint32>	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_syntax::$end	both	158	int		uint32	118	uint32		prepared	verified	uint32	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_syntax::$property	both	162	?string			122	?string		prepared	verified	?string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_syntax::$root_type	both	161	string			121	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$companion	both	38	string			30	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$function	both	39	string			31	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$owner	both	37	string			29	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$site	both	35	string			27	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$source	both	36	string			28	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	field	scpp\compiler\provider_source_cache::$sites	both	235	array		array<string,provider_generated_site>	187	hash<provider_generated_site,string>		prepared	verified	hash<provider_generated_site,string>	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_block_cache::__construct($flavor)	both	268	string			220	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::__construct($capture)	both	70	string			52	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::__construct($name)	both	70	string			52	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::__construct($type)	both	70	string			52	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::write_fields($out)	both	78	provider_field_writer			57	provider_field_writer		prepared	verified	provider_field_writer	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_exchange_request::__construct($fields)	both	128	array		array<string,mixed>	96	set:			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_exchange_request::__construct($offset)	both	128	int		uint32	96	set:		type resolved independently	verified	uint32	type resolved independently
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_exchange_request::__construct($op)	both	128	string			96	set:		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_exchange_request::__construct($source)	both	128	source_file			96	set:		type resolved independently	verified	source_file	type resolved independently
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::captures($key)	both	19	string			18	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::captures($rows)	both	19	array		list<provider_capture_parameter>	18	const vector<provider_capture_parameter>	&	prepared	needs a decision		Reference or variadic mode differs
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::text($key)	both	13	string			13	string		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::text($value)	both	13	?string			13	?string		prepared	verified	?string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_file_cache::__construct($digest)	both	248	string			201	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generated_site::__construct($code)	both	218	string			171	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generated_site::__construct($digest)	both	218	string			171	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::__construct($destination)	both	98	provider_site_destination			74	set:		prepared	verified	provider_site_destination	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::__construct($parameters)	both	98	array		list<provider_capture_parameter>	74	set:		prepared	verified	vector<provider_capture_parameter>	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::__construct($result_property)	both	98	?string			74	set:		prepared	verified	?string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::__construct($return_type)	both	98	string			74	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::write_fields($out)	both	108	provider_field_writer			80	provider_field_writer		prepared	verified	provider_field_writer	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_pending_generation::__construct($destination)	both	145	provider_site_destination			109	set:		prepared	verified	provider_site_destination	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_pending_generation::__construct($digest)	both	145	string			109	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_pending_generation::__construct($request)	both	145	provider_exchange_request			109	set:		prepared	verified	provider_exchange_request	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_pending_generation::__construct($signature)	both	145	string			109	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($captures)	both	195	array		list<uint32>	152	set:		prepared	verified	vector<uint32>	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($length)	both	195	int		uint32	152	set:		prepared	verified	uint32	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($prefix)	both	195	string			152	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($property)	both	195	?string			152	set:		prepared	verified	?string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($root_type)	both	195	string			152	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_syntax::__construct($captures)	both	166	array		list<uint32>	126	set:		prepared	verified	vector<uint32>	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_syntax::__construct($end)	both	166	int		uint32	126	set:		prepared	verified	uint32	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_syntax::__construct($property)	both	166	?string			126	set:		prepared	verified	?string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_syntax::__construct($root_type)	both	166	string			126	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($companion)	both	42	string			34	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($function)	both	42	string			34	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($owner)	both	42	string			34	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($site)	both	42	string			34	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($source)	both	42	string			34	set:		prepared	verified	string	prepared
-01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::write_fields($out)	both	53	provider_field_writer			40	provider_field_writer		prepared	verified	provider_field_writer	prepared
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_block_cache::__construct	both	268				220			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_block_cache::fields	both	274	array		array<string,mixed>	226	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_capture_parameter::__construct	both	70				52			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_capture_parameter::write_fields	both	78	void			57	void		prepared	verified	void	prepared
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_exchange_request::__construct	both	128				96			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::captures	both	19	void			18	void		prepared	verified	void	prepared
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::text	both	13	void			13	void		prepared	verified	void	prepared
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_file_cache::__construct	both	248				201			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_file_cache::fields	both	254	array		array<string,mixed>	207	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_generated_site::__construct	both	218				171			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_generated_site::fields	both	225	array		array<string,mixed>	177	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_generation_payload::__construct	both	98				74			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_generation_payload::write_fields	both	108	void			80	void		prepared	verified	void	prepared
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_pending_generation::__construct	both	145				109			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_saved_block::__construct	both	195				152			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_saved_block::fields	both	206	array		array<string,mixed>	159	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_saved_syntax::__construct	both	166				126			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_saved_syntax::fields	both	176	array		array<string,mixed>	133	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_site_destination::__construct	both	42				34			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_site_destination::write_fields	both	53	void			40	void		prepared	verified	void	prepared
-01_prepare_inputs/provider_records	return	scpp\compiler\provider_source_cache::fields	both	238	array		array<string,mixed>	191	array			needs a decision		Select a collection, record or boundary contract
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_block_cache::$blocks	both	309	array		array<string,provider_saved_block>	236	hash<provider_saved_block,string>		prepared	verified	hash<provider_saved_block,string>	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_block_cache::$flavor	both	307	string			234	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_capture_parameter::$capture	both	107	string			82	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_capture_parameter::$name	both	105	string			80	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_capture_parameter::$type	both	106	string			81	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_exchange_request::$fields	both	164	array		array<string,mixed>	125	array			needs a decision		Select a collection, record or boundary contract
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_exchange_request::$offset	both	161	int		uint32	121	uint32		prepared	verified	uint32	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_exchange_request::$op	both	162	string			122	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_exchange_request::$source	both	160	source_file			120	source_file		prepared	verified	source_file	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_field_writer::$fields	both	16	array		array<string,mixed>	16	mixed		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_file_cache::$digest	both	287	string			218	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_file_cache::$syntax	both	289	array		array<uint32,provider_saved_syntax>	220	hash<provider_saved_syntax,uint32>		prepared	verified	hash<provider_saved_syntax,uint32>	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_generated_site::$code	both	260	string			195	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_generated_site::$digest	both	259	string			194	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_generation_payload::$destination	both	129	provider_site_destination			98	provider_site_destination		prepared	verified	provider_site_destination	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_generation_payload::$parameters	both	132	array		list<provider_capture_parameter>	101	vector<provider_capture_parameter>		prepared	verified	vector<provider_capture_parameter>	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_generation_payload::$result_property	both	130	?string			99	?string		prepared	verified	?string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_generation_payload::$return_type	both	133	string			102	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_pending_generation::$destination	both	180	provider_site_destination			137	provider_site_destination		prepared	verified	provider_site_destination	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_pending_generation::$digest	both	182	string			139	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_pending_generation::$request	both	179	provider_exchange_request			136	provider_exchange_request		prepared	verified	provider_exchange_request	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_pending_generation::$signature	both	181	string			138	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$captures	both	230	array		list<uint32>	175	vector<uint32>		prepared	verified	vector<uint32>	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$length	both	227	int		uint32	172	uint32		prepared	verified	uint32	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$prefix	both	228	string			173	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$property	both	232	?string			177	?string		prepared	verified	?string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_block::$root_type	both	231	string			176	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_syntax::$captures	both	199	array		list<uint32>	152	vector<uint32>		prepared	verified	vector<uint32>	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_syntax::$end	both	197	int		uint32	150	uint32		prepared	verified	uint32	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_syntax::$property	both	201	?string			154	?string		prepared	verified	?string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_saved_syntax::$root_type	both	200	string			153	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$companion	both	77	string			62	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$function	both	78	string			63	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$owner	both	76	string			61	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$site	both	74	string			59	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_site_destination::$source	both	75	string			60	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	field	scpp\compiler\provider_source_cache::$sites	both	279	array		array<string,provider_generated_site>	210	hash<provider_generated_site,string>		prepared	verified	hash<provider_generated_site,string>	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_block_cache::__construct($flavor)	both	311	string			238	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_block_cache::write_fields($out)	both	316	provider_field_writer			242	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_cache_record::write_fields($out)	both	9	provider_field_writer			9	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::__construct($capture)	both	109	string			84	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::__construct($name)	both	109	string			84	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::__construct($type)	both	109	string			84	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_capture_parameter::write_fields($out)	both	117	provider_field_writer			89	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_exchange_request::__construct($fields)	both	167	array		array<string,mixed>	128	set:			needs a decision		Select a collection, record or boundary contract
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_exchange_request::__construct($offset)	both	167	int		uint32	128	set:		type resolved independently	verified	uint32	type resolved independently
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_exchange_request::__construct($op)	both	167	string			128	set:		type resolved independently	verified	string	type resolved independently
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_exchange_request::__construct($source)	both	167	source_file			128	set:		type resolved independently	verified	source_file	type resolved independently
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::blocks($key)	both	51	string			40	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::blocks($rows)	both	51	array		array<string,provider_saved_block>	40	const hash<provider_saved_block,string>	&	prepared	needs a decision		Reference or variadic mode differs
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::captures($key)	both	25	string			24	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::captures($rows)	both	25	array		list<provider_capture_parameter>	24	const vector<provider_capture_parameter>	&	prepared	needs a decision		Reference or variadic mode differs
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::offset($key)	both	36	string			28	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::offset($value)	both	36	int		uint32	28	uint32		prepared	verified	uint32	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::offsets($key)	both	41	string			32	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::offsets($values)	both	41	array		list<uint32>	32	const vector<uint32>	&	prepared	needs a decision		Reference or variadic mode differs
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::record($row)	both	62	provider_cache_record			49	provider_cache_record		prepared	verified	provider_cache_record	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::sites($key)	both	56	string			44	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::sites($rows)	both	56	array		array<string,provider_generated_site>	44	const hash<provider_generated_site,string>	&	prepared	needs a decision		Reference or variadic mode differs
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::syntax($key)	both	46	string			36	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::syntax($rows)	both	46	array		array<uint32,provider_saved_syntax>	36	const hash<provider_saved_syntax,uint32>	&	prepared	needs a decision		Reference or variadic mode differs
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::text($key)	both	19	string			19	string		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_field_writer::text($value)	both	19	?string			19	?string		prepared	verified	?string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_file_cache::__construct($digest)	both	291	string			222	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_file_cache::write_fields($out)	both	296	provider_field_writer			226	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generated_site::__construct($code)	both	262	string			197	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generated_site::__construct($digest)	both	262	string			197	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generated_site::write_fields($out)	both	268	provider_field_writer			201	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::__construct($destination)	both	137	provider_site_destination			106	set:		prepared	verified	provider_site_destination	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::__construct($parameters)	both	137	array		list<provider_capture_parameter>	106	set:		prepared	verified	vector<provider_capture_parameter>	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::__construct($result_property)	both	137	?string			106	set:		prepared	verified	?string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::__construct($return_type)	both	137	string			106	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_generation_payload::write_fields($out)	both	147	provider_field_writer			112	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_pending_generation::__construct($destination)	both	184	provider_site_destination			141	set:		prepared	verified	provider_site_destination	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_pending_generation::__construct($digest)	both	184	string			141	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_pending_generation::__construct($request)	both	184	provider_exchange_request			141	set:		prepared	verified	provider_exchange_request	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_pending_generation::__construct($signature)	both	184	string			141	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($captures)	both	236	array		list<uint32>	181	set:		prepared	verified	vector<uint32>	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($length)	both	236	int		uint32	181	set:		prepared	verified	uint32	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($prefix)	both	236	string			181	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($property)	both	236	?string			181	set:		prepared	verified	?string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::__construct($root_type)	both	236	string			181	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_block::write_fields($out)	both	246	provider_field_writer			186	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_syntax::__construct($captures)	both	205	array		list<uint32>	158	set:		prepared	verified	vector<uint32>	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_syntax::__construct($end)	both	205	int		uint32	158	set:		prepared	verified	uint32	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_syntax::__construct($property)	both	205	?string			158	set:		prepared	verified	?string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_syntax::__construct($root_type)	both	205	string			158	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_saved_syntax::write_fields($out)	both	214	provider_field_writer			163	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($companion)	both	81	string			66	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($function)	both	81	string			66	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($owner)	both	81	string			66	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($site)	both	81	string			66	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::__construct($source)	both	81	string			66	set:		prepared	verified	string	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_site_destination::write_fields($out)	both	92	provider_field_writer			72	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	parameter	scpp\compiler\provider_source_cache::write_fields($out)	both	281	provider_field_writer			212	provider_field_writer		prepared	verified	provider_field_writer	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_block_cache::__construct	both	311				238			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_block_cache::write_fields	both	316	void			242	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_cache_record::write_fields	both	9	void			9	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_capture_parameter::__construct	both	109				84			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_capture_parameter::write_fields	both	117	void			89	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_exchange_request::__construct	both	167				128			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::blocks	both	51	void			40	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::captures	both	25	void			24	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::offset	both	36	void			28	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::offsets	both	41	void			32	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::record	both	62	array		array<string,mixed>	49	mixed		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::sites	both	56	void			44	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::syntax	both	46	void			36	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_field_writer::text	both	19	void			19	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_file_cache::__construct	both	291				222			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_file_cache::write_fields	both	296	void			226	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_generated_site::__construct	both	262				197			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_generated_site::write_fields	both	268	void			201	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_generation_payload::__construct	both	137				106			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_generation_payload::write_fields	both	147	void			112	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_pending_generation::__construct	both	184				141			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_saved_block::__construct	both	236				181			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_saved_block::write_fields	both	246	void			186	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_saved_syntax::__construct	both	205				158			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_saved_syntax::write_fields	both	214	void			163	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_site_destination::__construct	both	81				66			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_site_destination::write_fields	both	92	void			72	void		prepared	verified	void	prepared
+01_prepare_inputs/provider_records	return	scpp\compiler\provider_source_cache::write_fields	both	281	void			212	void		prepared	verified	void	prepared
 01_prepare_inputs/source_generator	field	scpp\compiler\source_generator_state::$key	both	9	string			9	string		prepared	verified	string	prepared
 01_prepare_inputs/source_generator	field	scpp\compiler\source_generator_state::$outputs	both	11	array		array<string,string>	10	hash<string,string>		prepared	verified	hash<string,string>	prepared
 01_prepare_inputs/source_generator	parameter	scpp\compiler\Source_Generator::discard($directory)	both	134	string			58	string		prepared	verified	string	prepared

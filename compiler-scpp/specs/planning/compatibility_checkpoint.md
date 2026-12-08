@@ -257,3 +257,14 @@ The [provider cache comparison](../../../compiler/tests/provider_cache_compatibi
 compares raw request bytes and published site digests with an independent
 baseline. Against `e3d1252dd`, both file and block caches reused all three
 baseline sites on an unrelated edit and on the subsequent no-op.
+
+### Ordered provider cache records
+
+The six G1 cache record declarations now publish through the ordered field
+writer. The bundle comparison against `46f29a35b` matched the serialized
+provider-site records in file and block modes, including field order, sparse
+byte-offset keys, capture lists and empty maps encoded as `[]`. An unrelated
+edit and a subsequent no-op reused all three pre-change sites without a source,
+parse or generate request. All 149 staged files parse. Grouped preparation
+reports 126 diagnostics across 43 files. Six G1 storage and restore diagnostics
+remain.

@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -38,6 +39,42 @@ with open(os.environ["REQUEST_LOG"], "ab", buffering=0) as log:
 '''
 
 
+def record_edges(root):
+    # Exercise offsets and insertion orders that a sequential source scan rarely produces.
+    script = r"""
+    namespace scpp\compiler;
+    require $argv[1] . '/compiler/01_prepare_inputs/provider_records.php';
+    $file = new provider_file_cache('digest');
+    $block = new provider_block_cache('php');
+    $export = static fn($row) => method_exists($row, 'fields') ? $row->fields() : provider_field_writer::record($row);
+    $rows = [$export($file), $export($block)];
+    foreach ([12, 0, 5] as $at) $file->syntax[$at] = new provider_saved_syntax($at + 2, [], 'App', null);
+    foreach (['z', 'a'] as $name) {
+        $site = new provider_generated_site($name, "return 1;\n");
+        $file->sites[$name] = $block->sites[$name] = $site;
+        $block->blocks[$name] = new provider_saved_block(12, $name, [7, 9], 'App', 'value');
+    }
+    $rows[] = $export($file);
+    $rows[] = $export($block);
+    echo json_encode($rows, JSON_THROW_ON_ERROR);
+    """
+    wire = subprocess.check_output(['php', '-r', script, str(root)])
+    empty_file, empty_block, file, block = json.loads(wire)
+    assert empty_file['syntax'] == empty_file['sites'] == []
+    assert empty_block['blocks'] == empty_block['sites'] == []
+    assert list(file['syntax']) == ['12', '0', '5']
+    assert list(block['blocks']) == list(file['sites']) == list(block['sites']) == ['z', 'a']
+    return wire
+
+
+def persisted_records(manifest):
+    # Compare the bytes emitted by the bundle writer, including object order and [] versus {}.
+    start = re.search(r'"provider_sites"\s*:\s*', manifest).end()
+    records, end = json.JSONDecoder().raw_decode(manifest, start)
+    assert records == json.loads(manifest)['build']['provider_sites']
+    return manifest[start:end]
+
+
 def verify(work, mode, baseline, facts):
     app = work / 'billing'
     app.mkdir(parents=True)
@@ -70,11 +107,12 @@ def verify(work, mode, baseline, facts):
         frames = log.read_bytes().splitlines(keepends=True)
         counts = Counter(json.loads(frame)['op'] for frame in frames)
         assert counts == Counter(dict(zip(('source', 'parse', 'generate'), expected))), (mode, counts, expected)
-        manifest = json.loads((out / 'manifest.json').read_bytes())
+        text = (out / 'manifest.json').read_text()
+        manifest = json.loads(text)
         cache, = manifest['build']['provider_sites'].values()
         sites = cache['billing/queries.phs']['sites']
         assert len(sites) == 3
-        return sites, cache, json.loads(result.stdout)['rebuilt']
+        return sites, persisted_records(text), json.loads(result.stdout)['rebuilt']
 
     def compare(expected):
         old = run(baseline, previous, expected)
@@ -119,6 +157,7 @@ if __name__ == '__main__':
     parser.add_argument('baseline', type=Path, help='baseline checkout with matching generated compiler APIs and runtime')
     parser.add_argument('build', type=Path)
     args = parser.parse_args()
+    assert record_edges(args.baseline.resolve()) == record_edges(ROOT)
     with tempfile.TemporaryDirectory() as tmp:
         for mode in ('file', 'block'):
             verify(Path(tmp) / mode, mode, args.baseline.resolve(), args.build.resolve() / 'native-layout/facts.json')

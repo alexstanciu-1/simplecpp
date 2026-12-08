@@ -3,6 +3,12 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A handle-free provider record published in the bundle cache. */
+interface provider_cache_record
+{
+	public function write_fields(provider_field_writer $out): void;
+}
+
 /** Ordered protocol-v1 object consumed by the JSON frame and the generation fingerprint. */
 final class provider_field_writer
 {
@@ -25,6 +31,39 @@ final class provider_field_writer
 			$list[] = $item->fields;
 		}
 		$this->fields[$key] = $list;
+	}
+
+	public function offset(string $key, int $value /** uint32 */): void
+	{
+		$this->fields[$key] = $value;
+	}
+
+	public function offsets(string $key, array $values /** list<uint32> */): void
+	{
+		$this->fields[$key] = $values;
+	}
+
+	public function syntax(string $key, array $rows /** array<uint32,provider_saved_syntax> */): void
+	{
+		$this->fields[$key] = array_map(self::record(...), $rows);
+	}
+
+	public function blocks(string $key, array $rows /** array<string,provider_saved_block> */): void
+	{
+		$this->fields[$key] = array_map(self::record(...), $rows);
+	}
+
+	public function sites(string $key, array $rows /** array<string,provider_generated_site> */): void
+	{
+		$this->fields[$key] = array_map(self::record(...), $rows);
+	}
+
+	/** Materialize one object at the bundle boundary. */
+	public static function record(provider_cache_record $row): array /** array<string,mixed> */
+	{
+		$out = new self();
+		$row->write_fields($out);
+		return $out->fields;
 	}
 }
 
@@ -152,7 +191,7 @@ final class provider_pending_generation
 }
 
 /** File-mode parse result with absolute byte offsets. */
-final class provider_saved_syntax
+final class provider_saved_syntax implements provider_cache_record
 {
 	/** PROPERTIES */
 	public readonly int $end /** uint32 */;
@@ -172,15 +211,17 @@ final class provider_saved_syntax
 	}
 
 	/** METHODS */
-	/** Protocol v1 field names and order. @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return ['end' => $this->end, 'captures' => $this->captures, 'root_type' => $this->root_type, 'property' => $this->property];
+		$out->offset('end', $this->end);
+		$out->offsets('captures', $this->captures);
+		$out->text('root_type', $this->root_type);
+		$out->text('property', $this->property);
 	}
 }
 
 /** Block-mode parse result with capture offsets relative to the opening brace. */
-final class provider_saved_block
+final class provider_saved_block implements provider_cache_record
 {
 	/** PROPERTIES */
 	public readonly int $length /** uint32 */;
@@ -202,15 +243,18 @@ final class provider_saved_block
 	}
 
 	/** METHODS */
-	/** Protocol v1 field names and order. @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return ['length' => $this->length, 'prefix' => $this->prefix, 'captures' => $this->captures, 'root_type' => $this->root_type, 'property' => $this->property];
+		$out->offset('length', $this->length);
+		$out->text('prefix', $this->prefix);
+		$out->offsets('captures', $this->captures);
+		$out->text('root_type', $this->root_type);
+		$out->text('property', $this->property);
 	}
 }
 
 /** Handle-free companion text verified by the generation request digest. */
-final class provider_generated_site
+final class provider_generated_site implements provider_cache_record
 {
 	public readonly string $digest;
 	public readonly string $code;
@@ -221,21 +265,20 @@ final class provider_generated_site
 		$this->code = $code;
 	}
 
-	/** Protocol v1 field names and order. @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return ['digest' => $this->digest, 'code' => $this->code];
+		$out->text('digest', $this->digest);
+		$out->text('code', $this->code);
 	}
 }
 
 /** Common generation state of one cached provider source. */
-abstract class provider_source_cache
+abstract class provider_source_cache implements provider_cache_record
 {
 	/** @var provider_generated_site[] */
 	public array $sites /** array<string,provider_generated_site> */ = [];
 
-	/** @return array<string,mixed> Published bundle fields. */
-	abstract public function fields(): array;
+	abstract public function write_fields(provider_field_writer $out): void;
 }
 
 /** Published file-mode parse and generation records for one source. */
@@ -250,11 +293,11 @@ final class provider_file_cache extends provider_source_cache
 		$this->digest = $digest;
 	}
 
-	/** Export the existing bundle layout, including empty maps. @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return ['digest' => $this->digest, 'syntax' => array_map(static fn(provider_saved_syntax $row): array => $row->fields(), $this->syntax),
-			'sites' => array_map(static fn(provider_generated_site $row): array => $row->fields(), $this->sites)];
+		$out->text('digest', $this->digest);
+		$out->syntax('syntax', $this->syntax);
+		$out->sites('sites', $this->sites);
 	}
 }
 
@@ -270,10 +313,10 @@ final class provider_block_cache extends provider_source_cache
 		$this->flavor = $flavor;
 	}
 
-	/** Export the existing bundle layout, including empty maps. @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return ['flavor' => $this->flavor, 'blocks' => array_map(static fn(provider_saved_block $row): array => $row->fields(), $this->blocks),
-			'sites' => array_map(static fn(provider_generated_site $row): array => $row->fields(), $this->sites)];
+		$out->text('flavor', $this->flavor);
+		$out->blocks('blocks', $this->blocks);
+		$out->sites('sites', $this->sites);
 	}
 }
