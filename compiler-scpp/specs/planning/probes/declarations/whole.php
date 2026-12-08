@@ -23,15 +23,20 @@ $frontend = new scpp\compiler\Source_Frontend();
 foreach ($files as $path) {
     $src = file_get_contents('compiler-scpp/'.$path);
     $src = preg_replace('/^<\?php|^declare\(strict_types=1\);/m', '', $src);
-    $tokens = PhpToken::tokenize("<?php ".$src);
+    $src = "<?php ".$src;
+    $tokens = PhpToken::tokenize($src);
     $result = '';
     $signature = null;
     $depth = 0;
     foreach (array_slice($tokens, 1) as $t) {
         if ($depth) {
             if ($t->is(['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) ++$depth;
-            if ($t->is('}') && --$depth === 0) $result .= '}';
-            else $result .= str_repeat("\n", substr_count($t->text, "\n"));
+            if ($t->is(T_THROW) && $constructor) $preserve_body = true;
+            if ($t->is('}') && --$depth === 0) {
+                $body = substr($src, $body_start, $t->pos - $body_start);
+                // Keep the original control flow: a conditional throw may still fall through.
+                $result .= ($preserve_body ? $body : $literal.str_repeat("\n", substr_count($body, "\n"))).'}';
+            }
             continue;
         }
         if ($t->is(T_FUNCTION)) $signature = '';
@@ -48,7 +53,10 @@ foreach ($files as $path) {
                 $type === 'array' || preg_match('/^(vector|hash)</', $type) === 1 => 'return [];',
                 default => 'throw new Exception("Declaration stub");',
             };
-            $result .= '{'.$literal;
+            $constructor = preg_match('/^function\s+__construct\s*\(/i', $signature) === 1;
+            $preserve_body = false;
+            $body_start = $t->pos + 1;
+            $result .= '{';
             $signature = null;
             $depth = 1;
             continue;

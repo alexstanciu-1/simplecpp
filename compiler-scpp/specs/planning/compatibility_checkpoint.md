@@ -947,3 +947,14 @@ and emits an empty constructor, creating a successful fallthrough path. Restorin
 only that throw in a temporary staged project cleared this diagnostic; the next
 reported field was modules in 01_prepare_inputs/modules.phs. The readonly
 contract and the actual probe are unchanged by this batch.
+
+### Throwing constructor stubs
+
+The probe retains the authored constructor body when it contains an explicit
+throw, including its original conditions and source lines. The focused
+constructor_staging.py control accepts an unconditional throw and reports
+the missing readonly field on both normal and conditional fallthrough paths.
+All 152 mirror files parsed. The providers diagnostic cleared. Grouped
+preparation now reports an argument-count mismatch in pipe_syntax: its stub
+has no parent constructor call and provider_syntax requires three arguments.
+The PHP implementation forwards end, captures and handle explicitly.
