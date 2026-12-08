@@ -282,3 +282,18 @@ parse and generate requests. The persisted records matched byte for byte,
 including sparse offsets and empty maps. A cross-file capture-type edit
 regenerated one site and recovery restored the baseline. All 149 staged files
 parse. Grouped preparation now reports 120 diagnostics in 43 files, closing G1.
+
+### G2 provider requests and replies
+
+The request envelope pairs a source location with a source, parse or generate
+operation. The exchange loop checks ordered IDs and provider errors before the
+operation consumes its reply. Generation publishes bodies after the entire
+batch succeeds. The remaining G2 diagnostic is the host pipe-handle array.
+
+Against `2ed525862`, the provider compatibility check matched the raw JSON
+frames and reused the pre-change bundle with zero requests in file and block
+modes. A two-site provider withheld the first body until both requests arrived.
+A missing body and an incorrect ID each reported the second site and preserved
+the published manifest. Recovery matched the baseline with distinct bodies
+in their original slots. All 149 staged files parse. Grouped preparation now
+reports 116 diagnostics across 42 files.

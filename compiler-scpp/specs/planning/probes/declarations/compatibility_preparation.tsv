@@ -3,14 +3,10 @@ Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	93	Unknown or unsupp
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	102	Unknown or unsupported parameter type: \Closure
 Collection and record mappings	compiler-scpp/01_prepare_inputs/manifest.phs	23	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/pipe_provider.phs	33	Unsupported instance field type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/pipe_provider.phs	76	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/pipe_provider.phs	85	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/pipe_provider.phs	85	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/program.phs	75	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/project_records.phs	21	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/project_records.phs	63	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/project_records.phs	113	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	125	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/03_parse/collect/scope.phs	79	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/parser.phs	45	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/parser.phs	368	Unknown or unsupported type: array

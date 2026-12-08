@@ -4,10 +4,10 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 01_prepare_inputs/file	5	5	0	0	0
 01_prepare_inputs/manifest	49	46	0	3	0
 01_prepare_inputs/modules	57	54	0	3	0
-01_prepare_inputs/pipe_provider	88	81	2	5	0
+01_prepare_inputs/pipe_provider	83	79	2	2	0
 01_prepare_inputs/program	47	45	0	2	0
 01_prepare_inputs/project_records	76	73	0	3	0
-01_prepare_inputs/provider_records	137	126	0	11	0
+01_prepare_inputs/provider_records	178	169	0	9	0
 01_prepare_inputs/source_generator	26	22	3	1	0
 01_prepare_inputs/structures	19	18	1	0	0
 02_tokenize/python_layout	22	22	0	0	0

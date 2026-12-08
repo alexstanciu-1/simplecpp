@@ -114,18 +114,83 @@ final class provider_generation_payload
 	}
 }
 
-/** One queued protocol frame and its host-side diagnostic location. */
+/** Operation-specific wire fields and validated reply at the transport boundary. */
+interface provider_operation
+{
+	public function name(): string;
+	public function write_fields(provider_field_writer $out, provider_exchange_request $request): void;
+	public function accept(mixed $data, provider_exchange_request $request, string $provider_id): void;
+}
+
+/** Source location paired with the operation for one outgoing frame. */
 final class provider_exchange_request
 {
 	public readonly source_file $source;
-	public readonly uint32 $offset;
-	public readonly string $op;
-	/** @var mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public readonly array $fields /** array<string,mixed> */;
+	public readonly uint32 $offset /** uint32 */;
+	public readonly provider_operation $operation;
 
-	/** @param mixed[] $fields */
-	public function __construct(set:$source, set:$offset, set:$op, set:$fields)
+	public function __construct(set:$source, set:$offset, set:$operation)
+	{
+	}
+}
+
+/** Upload source bytes once and validate the acknowledgement envelope. */
+final class provider_source_request implements provider_operation
+{
+	public override function name(): string
+	{
+		return 'source';
+	}
+
+	public override function write_fields(provider_field_writer $out, provider_exchange_request $request): void
+	{
+	}
+
+	public override function accept(mixed $data, provider_exchange_request $request, string $provider_id): void
+	{
+	}
+}
+
+/** A successful parse supplies the syntax and its process-local handle. */
+final class provider_parse_request implements provider_operation
+{
+	public private(set) ?pipe_syntax $syntax = null;
+
+	public override function name(): string
+	{
+		return 'parse';
+	}
+
+	public override function write_fields(provider_field_writer $out, provider_exchange_request $request): void
+	{
+	}
+
+	public override function accept(mixed $data, provider_exchange_request $request, string $provider_id): void
+	{
+	}
+}
+
+/** One queued typed generation request and its validated companion body. */
+final class provider_generate_request implements provider_operation
+{
+	private readonly provider_generation_payload $payload;
+	private readonly string $handle;
+	public private(set) string $body = "";
+
+	public function __construct(set:$payload, set:$handle)
+	{
+	}
+
+	public override function name(): string
+	{
+		return 'generate';
+	}
+
+	public override function write_fields(provider_field_writer $out, provider_exchange_request $request): void
+	{
+	}
+
+	public override function accept(mixed $data, provider_exchange_request $request, string $provider_id): void
 	{
 	}
 }
@@ -133,12 +198,14 @@ final class provider_exchange_request
 /** A generation request awaiting an ordered response from the current process. */
 final class provider_pending_generation
 {
-	public readonly provider_exchange_request $request;
+	public readonly source_file $source;
+	public readonly uint32 $offset /** uint32 */;
+	public readonly provider_generate_request $request;
 	public readonly provider_site_destination $destination;
 	public readonly string $signature;
 	public readonly string $digest;
 
-	public function __construct(set:$request, set:$destination, set:$signature, set:$digest)
+	public function __construct(set:$source, set:$offset, set:$request, set:$destination, set:$signature, set:$digest)
 	{
 	}
 }

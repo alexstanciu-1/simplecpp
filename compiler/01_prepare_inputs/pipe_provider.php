@@ -57,8 +57,8 @@ final class Pipe_Provider implements expression_provider
 
 	/** METHODS */
 	/** Send queued frames without waiting between writes. Drain stdout concurrently so large replies cannot block the provider.
-	 * @param provider_exchange_request[] $requests @return array[] */
-	private function exchange(array $requests /** list<provider_exchange_request> */): array
+	 * @param provider_exchange_request[] $requests */
+	private function exchange(array $requests /** list<provider_exchange_request> */): void
 	{
 		$source = $requests[0]->source;
 		$offset = $requests[0]->offset;
@@ -70,14 +70,16 @@ final class Pipe_Provider implements expression_provider
 		$wire = '';
 		$first_id = $this->sequence + 1;
 		foreach ($requests as $request) {
-			$wire .= json_encode(['version'=>1,'id'=>++$this->sequence,'op'=>$request->op] + $request->fields,\JSON_THROW_ON_ERROR) . "\n";
+			$fields = new provider_field_writer();
+			$request->operation->write_fields($fields, $request);
+			$wire .= json_encode(['version'=>1,'id'=>++$this->sequence,'op'=>$request->operation->name()] + $fields->fields,\JSON_THROW_ON_ERROR) . "\n";
 		}
 		$sent = 0;
 		$pending = '';
-		$replies = [];
+		$received = 0;
 		$deadline = microtime(true) + 60;
-		while (count($replies) < count($requests)) {
-			$request = $requests[count($replies)];
+		while ($received < count($requests)) {
+			$request = $requests[$received];
 			$source = $request->source;
 			$offset = $request->offset;
 			$read = [$this->pipes[1]];
@@ -85,7 +87,7 @@ final class Pipe_Provider implements expression_provider
 			$except = [];
 			$remaining = $deadline - microtime(true);
 			if ($remaining <= 0 || !stream_select($read,$write,$except,(int)$remaining,(int)(fmod($remaining,1.0)*1000000))) {
-				throw new diagnostic($source,$offset,'Provider request timed out: ' . $this->provider_id . ' ' . $request->op);
+				throw new diagnostic($source,$offset,'Provider request timed out: ' . $this->provider_id . ' ' . $request->operation->name());
 			}
 			if ($write !== []) {
 				$count = @fwrite($this->pipes[0],substr($wire,$sent,65536));
@@ -103,12 +105,12 @@ final class Pipe_Provider implements expression_provider
 			$lines[0] = $pending . $lines[0];
 			$pending = array_pop($lines);
 			foreach ($lines as $line) {
-				$index = count($replies);
-				if (!isset($requests[$index])) throw new diagnostic($source,$offset,'Unexpected extra provider response');
-				$source = $requests[$index]->source;
-				$offset = $requests[$index]->offset;
+				if (!isset($requests[$received])) throw new diagnostic($source,$offset,'Unexpected extra provider response');
+				$request = $requests[$received];
+				$source = $request->source;
+				$offset = $request->offset;
 				$reply = json_decode($line,true);
-				if (!is_array($reply) || ($reply['id'] ?? null) !== $first_id + $index || ($reply['version'] ?? null) !== 1) {
+				if (!is_array($reply) || ($reply['id'] ?? null) !== $first_id + $received || ($reply['version'] ?? null) !== 1) {
 					throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id);
 				}
 				if (isset($reply['error'])) {
@@ -117,18 +119,12 @@ final class Pipe_Provider implements expression_provider
 					throw new diagnostic($source,is_int($position) && $position >= 0 && $position <= strlen($source->content) ? $position : $offset,
 						is_string($error['message'] ?? null) ? $error['message'] : 'Invalid provider error');
 				}
-				$replies[] = $reply;
+				$request->operation->accept($reply, $request, $this->provider_id);
+				++$received;
 				$deadline = microtime(true) + 60;
 			}
 		}
 		if ($pending !== '' || $sent !== strlen($wire)) throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id);
-		return $replies;
-	}
-
-	/** @param mixed[] $fields @return mixed[] */
-	private function request(source_file $source, int $offset, string $op, array $fields): array
-	{
-		return $this->exchange([new provider_exchange_request($source, $offset, $op, $fields)])[0];
 	}
 
 	/** @param array<string,provider_source_cache> $files */
@@ -194,9 +190,6 @@ final class Pipe_Provider implements expression_provider
 		$id = self::block_fingerprint($source, $opening, $length);
 		$relative = [];
 		foreach ($fresh->captures as $at) {
-			if (!is_int($at) || $at <= $opening || $at >= $fresh->end - 1) {
-				throw new diagnostic($source,$opening,'Expected ordered local capture offsets inside provider expression');
-			}
 			$relative[] = $at - $opening;
 		}
 		$file->blocks[$id] = new provider_saved_block($length, $length < self::PREFIX_BYTES ? '' : $prefix,
@@ -209,21 +202,12 @@ final class Pipe_Provider implements expression_provider
 	{
 		$key = $source->logical_path ?? $source->path;
 		if (!isset($this->sources[$key])) {
-			$this->request($source,$opening_brace,'source',['source'=>$key,'flavor'=>$source->flavor->value,'text'=>$source->content]);
+			$this->exchange([new provider_exchange_request($source, $opening_brace, new provider_source_request())]);
 			$this->sources[$key] = $key;
 		}
-		$data = $this->request($source,$opening_brace,'parse',['source'=>$key,'opening'=>$opening_brace]);
-		$property = $data['result_property'] ?? null;
-		if (!is_int($data['end'] ?? null) || !is_array($data['captures'] ?? null) || !array_is_list($data['captures'])
-			|| !is_string($data['handle'] ?? null) || !is_string($data['root_type'] ?? null)
-			|| !preg_match('/^[A-Za-z_]\w*(?:\\\\[A-Za-z_]\w*)*$/D',$data['root_type'])
-			|| ($property !== null && (!is_string($property) || !preg_match('/^[A-Za-z_]\w*$/D',$property)))) {
-			throw new diagnostic($source,$opening_brace,'Invalid parse result from ' . $this->provider_id);
-		}
-		if ($data['end'] <= $opening_brace || $data['end'] > strlen($source->content) || $source->content[$data['end'] - 1] !== '}') {
-			throw new diagnostic($source,$opening_brace,'Provider must consume through its closing brace');
-		}
-		return new pipe_syntax($data['end'],$data['captures'],$data['handle'],$data['root_type'],$property,$opening_brace);
+		$request = new provider_parse_request();
+		$this->exchange([new provider_exchange_request($source, $opening_brace, $request)]);
+		return $request->syntax;
 	}
 
 	/** Assign the occurrence within its containing declaration; offsets only order sibling sites. */
@@ -320,20 +304,18 @@ final class Pipe_Provider implements expression_provider
 			}
 			$handle = $fresh->payload;
 		}
-		$writer->text('handle', $handle);
 		$this->pending_sites[$name] = new provider_pending_generation(
-			new provider_exchange_request($site->source(), $site->byte_start(), 'generate', $writer->fields), $slot, $signature, $digest);
+			$site->source(), $site->byte_start(), new provider_generate_request($payload, $handle), $slot, $signature, $digest);
 	}
 
 	/** @param array<string,array<string,string>> $companions */
 	private function generate_bodies(array &$companions /** array<string,array<string,string>> */): void
 	{
 		$pending = array_values(array_filter($this->pending_sites));
-		$requests = array_map(static fn(provider_pending_generation $site): provider_exchange_request => $site->request, $pending);
-		$replies = $requests === [] ? [] : $this->exchange($requests);
-		foreach ($pending as $i => $site) {
-			$body = $replies[$i]['body'] ?? null;
-			if (!is_string($body)) throw new diagnostic($site->request->source, $site->request->offset, 'Expected generated function body');
+		$requests = array_map(static fn(provider_pending_generation $site): provider_exchange_request => new provider_exchange_request($site->source, $site->offset, $site->request), $pending);
+		if ($requests !== []) $this->exchange($requests);
+		foreach ($pending as $site) {
+			$body = $site->request->body;
 			$slot = $site->destination;
 			$this->files[$slot->source]->sites[$slot->function] = new provider_generated_site($site->digest, $site->signature . " {\n" . $body . "\n}\n");
 		}

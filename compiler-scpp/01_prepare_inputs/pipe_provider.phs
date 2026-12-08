@@ -68,23 +68,9 @@ final class Pipe_Provider implements expression_provider
 	}
 
 	/** METHODS */
-	/** Send queued frames without waiting between writes. Drain stdout concurrently so large replies cannot block the provider.
-	 * @param array[] $requests @return array[] */
-	###:migration_stub:class:Pipe_Provider:method:exchange
-	###:migration_issue:record_shape:class:Pipe_Provider:method:exchange:return:type:array Type each protocol operation and preserve reply order and site-specific error location.
-	###:migration_issue:record_shape:class:Pipe_Provider:method:exchange:parameter:requests:type:array Type each protocol operation and preserve reply order and site-specific error location.
-	private function exchange(vector<provider_exchange_request> $requests): array
+	/** Send queued frames and deliver validated replies in order. */
+	private function exchange(vector<provider_exchange_request> $requests): void
 	{
-		return [];
-	}
-
-	/** @param mixed[] $fields @return mixed[] */
-	###:migration_stub:class:Pipe_Provider:method:request
-	###:migration_issue:record_shape:class:Pipe_Provider:method:request:return:type:array Type each protocol operation and preserve reply order and site-specific error location.
-	###:migration_issue:record_shape:class:Pipe_Provider:method:request:parameter:fields:type:array Type each protocol operation and preserve reply order and site-specific error location.
-	private function request(source_file $source, int $offset, string $op, array $fields): array
-	{
-		return [];
 	}
 
 	/** @param array<string,provider_source_cache> $files */

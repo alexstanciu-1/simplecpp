@@ -154,35 +154,133 @@ final class provider_generation_payload
 	}
 }
 
-/** One queued protocol frame and its host-side diagnostic location. */
+/** Operation-specific wire fields and validated reply at the transport boundary. */
+interface provider_operation
+{
+	public function name(): string;
+	public function write_fields(provider_field_writer $out, provider_exchange_request $request): void;
+	public function accept(mixed $data, provider_exchange_request $request, string $provider_id): void;
+}
+
+/** Source location paired with the operation for one outgoing frame. */
 final class provider_exchange_request
 {
 	public readonly source_file $source;
 	public readonly int $offset /** uint32 */;
-	public readonly string $op;
-	/** @var mixed[] */
-	public readonly array $fields /** array<string,mixed> */;
+	public readonly provider_operation $operation;
 
-	/** @param mixed[] $fields */
-	public function __construct(source_file $source, int $offset /** uint32 */, string $op, array $fields /** array<string,mixed> */)
+	public function __construct(source_file $source, int $offset /** uint32 */, provider_operation $operation)
 	{
 		$this->source = $source;
 		$this->offset = $offset;
-		$this->op = $op;
-		$this->fields = $fields;
+		$this->operation = $operation;
+	}
+}
+
+/** Upload source bytes once and validate the acknowledgement envelope. */
+final class provider_source_request implements provider_operation
+{
+	public function name(): string
+	{
+		return 'source';
+	}
+
+	public function write_fields(provider_field_writer $out, provider_exchange_request $request): void
+	{
+		$out->text('source', $request->source->logical_path ?? $request->source->path);
+		$out->text('flavor', $request->source->flavor->value);
+		$out->text('text', $request->source->content);
+	}
+
+	public function accept(mixed $data, provider_exchange_request $request, string $provider_id): void
+	{
+	}
+}
+
+/** A successful parse supplies the syntax and its process-local handle. */
+final class provider_parse_request implements provider_operation
+{
+	public private(set) ?pipe_syntax $syntax = null;
+
+	public function name(): string
+	{
+		return 'parse';
+	}
+
+	public function write_fields(provider_field_writer $out, provider_exchange_request $request): void
+	{
+		$out->text('source', $request->source->logical_path ?? $request->source->path);
+		$out->offset('opening', $request->offset);
+	}
+
+	public function accept(mixed $data, provider_exchange_request $request, string $provider_id): void
+	{
+		$property = $data['result_property'] ?? null;
+		if (!is_int($data['end'] ?? null) || !is_array($data['captures'] ?? null) || !array_is_list($data['captures'])
+			|| !is_string($data['handle'] ?? null) || !is_string($data['root_type'] ?? null)
+			|| !preg_match('/^[A-Za-z_]\w*(?:\\\\[A-Za-z_]\w*)*$/D',$data['root_type'])
+			|| ($property !== null && (!is_string($property) || !preg_match('/^[A-Za-z_]\w*$/D',$property)))) {
+			throw new diagnostic($request->source,$request->offset,'Invalid parse result from ' . $provider_id);
+		}
+		if ($data['end'] <= $request->offset || $data['end'] > strlen($request->source->content) || $request->source->content[$data['end'] - 1] !== '}') {
+			throw new diagnostic($request->source,$request->offset,'Provider must consume through its closing brace');
+		}
+		$previous = $request->offset;
+		foreach ($data['captures'] as $at) {
+			if (!is_int($at) || $at <= $previous || $at >= $data['end'] - 1 || $at > 0xffffffff) {
+				throw new diagnostic($request->source, $request->offset, 'Expected ordered local capture offsets inside provider expression');
+			}
+			$previous = $at;
+		}
+		$this->syntax = new pipe_syntax($data['end'],$data['captures'],$data['handle'],$data['root_type'],$property,$request->offset);
+	}
+}
+
+/** One queued typed generation request and its validated companion body. */
+final class provider_generate_request implements provider_operation
+{
+	private readonly provider_generation_payload $payload;
+	private readonly string $handle;
+	public private(set) string $body = "";
+
+	public function __construct(provider_generation_payload $payload, string $handle)
+	{
+		$this->payload = $payload;
+		$this->handle = $handle;
+	}
+
+	public function name(): string
+	{
+		return 'generate';
+	}
+
+	public function write_fields(provider_field_writer $out, provider_exchange_request $request): void
+	{
+		$this->payload->write_fields($out);
+		$out->text('handle', $this->handle);
+	}
+
+	public function accept(mixed $data, provider_exchange_request $request, string $provider_id): void
+	{
+		if (!is_string($data['body'] ?? null)) throw new diagnostic($request->source, $request->offset, 'Expected generated function body');
+		$this->body = $data['body'];
 	}
 }
 
 /** A generation request awaiting an ordered response from the current process. */
 final class provider_pending_generation
 {
-	public readonly provider_exchange_request $request;
+	public readonly source_file $source;
+	public readonly int $offset /** uint32 */;
+	public readonly provider_generate_request $request;
 	public readonly provider_site_destination $destination;
 	public readonly string $signature;
 	public readonly string $digest;
 
-	public function __construct(provider_exchange_request $request, provider_site_destination $destination, string $signature, string $digest)
+	public function __construct(source_file $source, int $offset /** uint32 */, provider_generate_request $request, provider_site_destination $destination, string $signature, string $digest)
 	{
+		$this->source = $source;
+		$this->offset = $offset;
 		$this->request = $request;
 		$this->destination = $destination;
 		$this->signature = $signature;

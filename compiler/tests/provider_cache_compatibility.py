@@ -16,6 +16,7 @@ from provider_site_reuse import ROOT
 PROVIDER = r'''#!/usr/bin/env python3
 import json, os, re, sys
 sources, handles = {}, {}
+waiting = None
 with open(os.environ["REQUEST_LOG"], "ab", buffering=0) as log:
     for line in sys.stdin.buffer:
         log.write(line)
@@ -35,6 +36,18 @@ with open(os.environ["REQUEST_LOG"], "ab", buffering=0) as log:
         else:
             assert r["op"] == "generate" and handles[r["handle"]] == r["source"]
             reply["body"] = "$v App = ['value' => 1]; return $v;"
+            pair = os.environ.get("TEST_GENERATE_PAIR")
+            if pair:
+                reply["body"] = "// " + r["function"] + "\n" + reply["body"]
+                if waiting is None:
+                    waiting = reply
+                    continue
+                if pair == "missing-body":
+                    del reply["body"]
+                elif pair == "wrong-id":
+                    reply["id"] += 1
+                print(json.dumps(waiting), flush=True)
+                waiting = None
         print(json.dumps(reply), flush=True)
 '''
 
@@ -164,7 +177,32 @@ def verify(work, mode, baseline, facts):
     main.write_text(original)
     sites, _, _ = compare((1, 1, 1))
     assert sites == initial
-    print(f'{mode}: baseline import, no-op, moved blocks, cross-file capture edit and recovery passed')
+    # Withhold the first generate reply until the second request arrives.
+    # The old bundle must remain usable even after one valid body was received.
+    pair_source = original + '\nfunction a():App { return query { alpha }; }\nfunction b():App { return query { beta }; }'
+    main.write_text(pair_source)
+    manifest = current / 'manifest.json'
+    published = manifest.read_bytes()
+    for failure, message in [('missing-body', 'Expected generated function body'), ('wrong-id', 'Invalid provider response')]:
+        env['TEST_GENERATE_PAIR'] = failure
+        log.write_text('')
+        result = subprocess.run(['php', ROOT / 'compiler/main.php', 'project', app, facts, current, '--diagnostics=json'],
+                                env=env, capture_output=True, text=True, timeout=30)
+        assert result.returncode != 0, result.stdout
+        diag, = json.loads(result.stderr)['diagnostics']
+        assert diag['path'] == 'billing/main.phs' and message in diag['message'], diag
+        frames = [json.loads(frame) for frame in log.read_bytes().splitlines()]
+        generated = [r for r in frames if r['op'] == 'generate']
+        assert len(generated) == 2 and generated[0]['function'] != generated[1]['function'], generated
+        assert diag['start'] == pair_source.index('query { beta }'), diag
+        assert manifest.read_bytes() == published
+    env['TEST_GENERATE_PAIR'] = 'success'
+    compare((1, 2, 2))
+    recovered = json.loads(manifest.read_bytes())['build']['provider_sites']
+    sites = next(iter(recovered.values()))['billing/main.phs']['sites']
+    assert len(sites) == 2 and all('\n// ' + name + '\n' in row['code'] for name, row in sites.items())
+    run(ROOT, current, (0, 0, 0))
+    print(f'{mode}: frame parity, baseline reuse, capture recovery and ordered two-site failure/recovery passed')
 
 
 if __name__ == '__main__':
