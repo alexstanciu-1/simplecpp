@@ -57,7 +57,7 @@ final class Function_Preparation
 
 	/** Settle ordinary callable syntax. Trait hook type dependencies belong to the consuming record contract. */
 	###:migration_stub:class:Function_Preparation:method:signature
-	public static function signature(ast_function_declaration $declaration, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): void
+	public static function signature(ast_function_declaration $declaration, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, bool $types_only = false): void
 	{
 	}
 

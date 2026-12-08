@@ -188,3 +188,11 @@ The [frozen scope](probes/declarations/known_slots_add99a5d2.tsv) has 669 PHP sl
 The fresh report staged and parsed 149 files and recorded 118 declaration diagnostics in 45 files. The comparable starting point was 122 diagnostics in 46 files. Of the 7,280 PHP-authored slots across 148 handwritten file pairs, 6,947 are now verified, 92 have a separate disposition and 241 are classified for decision. Mirror-only helper declarations are outside this denominator. Preparation checks staged stub bodies and does not establish executable compiler parity.
 
 Compact conversion codes retain the low-byte conversion ID and the extract/wrap flags. Token spans use the bounded source domain. Signed validation inputs retain negative and oversized values until checked. Preparation generation numbers and aggregate counts retain a wider representation wherever a wrap could reuse a stale revision or corrupt a work report. The native source-size fixture checks default zero and a stored key with its high bit set. The async trait, return-target and formatter probes exercise shared trait storage, parameter identity, and weak-link reset and expiry.
+
+### Independent signature diagnostics
+
+The same mirror now reports 159 preparation diagnostics in 46 files, up from
+118 in 45 files, after collecting independent written types within a signature.
+All 149 staged files parse. The 41 additional diagnostics are listed in the
+[preparation inventory](probes/declarations/compatibility_preparation.tsv).
+The frozen 669-slot mapping dispositions are unchanged.

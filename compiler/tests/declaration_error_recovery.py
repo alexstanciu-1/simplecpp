@@ -1,4 +1,5 @@
 """Fresh and resident declarations report independent errors without publishing a partial build."""
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -49,11 +50,60 @@ def prove(work):
         process.wait()
 
 
-def compile_fresh(app, output):
+def compile_fresh(app, output, *flags):
     return subprocess.run(['php', ROOT / 'compiler/main.php', 'project', app,
-                           Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build/clang/native-layout/facts.json', output, '--force'],
+                           Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build/clang/native-layout/facts.json', output, '--force', *flags],
                           text=True, capture_output=True)
+
+
+def signature_edits(work):
+    app = work / 'signatures'
+    app.mkdir()
+    source_edit(app / 'module.json', '{"entry":"main.phs"}')
+    source_edit(app / 'main.phs', 'return (new Host())->read(1,2);')
+    model = app / 'host.phs'
+    good = 'class Host { public int $field; public function read(int $x, int $y):int { return $x+$y; } }'
+    broken = good.replace('int $x', 'MissingA $x').replace('int $y', 'MissingB $y').replace('):int', '):MissingR')
+    source_edit(model, good)
+    out = work / 'sig-out'
+    proc = service(app, out)
+    try:
+        assert 'error' not in invoke(proc)
+        baseline = artifacts(out)
+        one_fixed = broken.replace('MissingA', 'int')
+        for text, types in [(broken, ['MissingA', 'MissingB', 'MissingR']),
+                            (broken.replace('int $field', 'BadField $field'), ['MissingA', 'MissingB', 'MissingR']),
+                            (one_fixed, ['MissingB', 'MissingR']),
+                            (one_fixed.replace('MissingR', 'int'), ['MissingB'])]:
+            source_edit(model, text)
+            resident = invoke(proc)['error'].splitlines()
+            fresh = compile_fresh(app, work / 'sig-fresh', '--diagnostics=json')
+            assert fresh.returncode, fresh
+            items = json.loads(fresh.stderr)['diagnostics']
+            expected = (['Unsupported instance field type: BadField'] if 'BadField' in text else []) + [
+                'Unknown or unsupported ' + ('return' if t == 'MissingR' else 'parameter') + ' type: ' + t for t in types]
+            assert [item['message'] for item in items] == expected, items
+            assert [line.split(': ', 1)[1] for line in resident] == expected, resident
+            for item, word in zip(items[-len(types):], types, strict=True):
+                assert item['path'].endswith('/host.phs') and text[item['start']:item['end']] == word, item
+            assert artifacts(out) == baseline
+        # A conditional callback view depends on the first input and the result.
+        # Neither missing type should cause a secondary callback-view diagnostic.
+        source_edit(model, good + ' function visit(MissingFlag $flag, callback_view<void> $op):MissingResult {}')
+        messages = invoke(proc)['error'].splitlines()
+        assert [line.split(': ', 1)[1] for line in messages] == [
+            'Unknown or unsupported parameter type: MissingFlag', 'Unknown or unsupported return type: MissingResult'], messages
+        assert compile_fresh(app, work / 'sig-fresh').stderr.splitlines() == messages
+        assert artifacts(out) == baseline
+        source_edit(model, good)
+        assert 'error' not in invoke(proc)
+        assert compile_fresh(app, work / 'sig-fresh').returncode == 0
+        assert artifacts(out) == artifacts(work / 'sig-fresh') == baseline
+    finally:
+        proc.stdin.close()
+        proc.wait()
 
 
 with TemporaryDirectory() as directory:
     prove(Path(directory))
+    signature_edits(Path(directory))

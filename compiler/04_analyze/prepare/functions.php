@@ -244,11 +244,11 @@ final class Function_Preparation
 			if ($declaration->return_type_ready()) {
 				continue;
 			}
-			if ($layout_errors !== [] && !self::independent_signature($declaration, $symbols)) continue;
-			$dependencies?->forget($declaration);
+			$types_only = $layout_errors !== [] && !self::independent_signature($declaration, $symbols);
+			if (!$types_only) $dependencies?->forget($declaration);
 			try {
-				self::signature($declaration, $symbols, $declaration, $dependencies);
-			} catch (diagnostic $error) {
+				self::signature($declaration, $symbols, $declaration, $dependencies, $types_only);
+			} catch (diagnostic|diagnostic_group $error) {
 				diagnostic_group::collect($errors, $error);
 			}
 		}
@@ -290,105 +290,138 @@ final class Function_Preparation
 	}
 
 	/** Settle ordinary callable syntax. Trait hook type dependencies belong to the consuming record contract. */
-	public static function signature(ast_function_declaration $declaration, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): void
+	public static function signature(ast_function_declaration $declaration, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, bool $types_only = false): void
 	{
-		$type = $declaration->return_type_reference === null ? null
-			: Type_Resolution::signature($declaration->return_type_reference, $symbols, $declaration, $dependencies, true, $watcher);
-		if ($type === null) {
-			throw new diagnostic($declaration->source(), $declaration->lexical_root()->byte_at($declaration->return_type_position()),
-				'Unknown or unsupported return type: ' . $declaration->return_type_reference?->spelling());
-		}
-		if ($declaration->is_async && $type->async_task() === null) {
-			throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Unpublished async result: ' . $type->name);
+		$errors = [];
+		$type = null;
+		if (!$types_only || self::signature_layouts_ready($declaration->return_type_reference, $symbols)) {
+			try {
+				$type = $declaration->return_type_reference === null ? null
+					: Type_Resolution::signature($declaration->return_type_reference, $symbols, $declaration, $dependencies, true, $watcher);
+				if ($type === null) {
+					$syntax = $declaration->return_type_reference;
+					$start = $syntax?->byte_start() ?? $declaration->lexical_root()->byte_at($declaration->return_type_position());
+					throw new diagnostic($declaration->source(), $start,
+						'Unknown or unsupported return type: ' . $syntax?->spelling(), $start, $syntax?->byte_end());
+				}
+				if ($declaration->is_async && $type->async_task() === null) {
+					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Unpublished async result: ' . $type->name);
+				}
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+			}
 		}
 		$optional = false;
+		$first_parameter_unavailable = false;
 		foreach ($declaration->parameters as $parameter) {
-			if ($type instanceof generator_type_definition && $parameter->mode !== passing_mode::value) {
-				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Yield producers require by-value parameters');
+			if ($types_only && ($parameter instanceof ast_field_parameter || !self::signature_layouts_ready($parameter->type_reference, $symbols))) {
+				if ($parameter === $declaration->parameters[0]) $first_parameter_unavailable = true;
+				continue;
 			}
-			$parameter->reset_preparation();
-			if ($parameter instanceof ast_field_parameter) {
-				$field = $parameter->field() ?? throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a declared instance field: ' . $parameter->short_name);
-				$dependencies?->watch($symbols->entry($declaration->parent->symbol_key()), $watcher);
-				$parameter_type = $field->type_def();
-				if ($parameter_type instanceof fixed_array_type || $parameter_type->concrete_storage_support('copy_constructible') === false) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a copyable field: ' . $parameter->short_name);
+			try {
+				if ($type instanceof generator_type_definition && $parameter->mode !== passing_mode::value) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Yield producers require by-value parameters');
 				}
-			} elseif (in_array($parameter->type_reference->name, ['segment', 'read_segment', 'hash_segment', 'read_hash_segment'], true) && $parameter->type_reference->first_child !== null) {
-				if (!type_registry::HAS_MT_SEGMENTS) throw new diagnostic($parameter->source(), $parameter->byte_start(), 'MT segments unavailable in this runtime');
-				$child = $parameter->type_reference->first_child;
-				$hash = in_array($parameter->type_reference->name, ['hash_segment', 'read_hash_segment'], true);
-				$key_syntax = $child->next_sibling;
-				if (($key_syntax !== null) !== $hash || $key_syntax?->next_sibling !== null || $parameter->mode !== passing_mode::value
-					|| $parameter->default_value !== null || $declaration->is_async || $type instanceof generator_type_definition || $declaration->parent instanceof ast_method_owner) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Segment requires an ordinary free-function parameter');
-				}
-				$element = Type_Resolution::signature($child, $symbols, $declaration, $dependencies, watcher: $watcher);
-				if ($element === null || !Mt_Rules::isolated($element)) throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
-				$key = $hash ? Type_Resolution::signature($key_syntax, $symbols, $declaration, $dependencies, watcher: $watcher) : null;
-				if ($hash && $key !== type_int64::instance() && $key !== type_string::instance())
-					throw new diagnostic($key_syntax->source(), $key_syntax->byte_start(), 'Hash segment keys must be int or string');
-				$parameter_type = new segment_type($element, str_starts_with($parameter->type_reference->name, 'read_'), $key);
-			} elseif ($parameter->type_reference->name === 'callback_view' && $parameter->type_reference->first_child !== null) {
-				$flag = $declaration->parameters[0];
-				$conditional = count($declaration->parameters) === 2 && $declaration->parameters[1] === $parameter
-					&& $flag->type_def() === type_bool::instance() && $flag->mode === passing_mode::value && $flag->default_value === null;
-				if ($parameter->type_reference->spelling() !== 'callback_view<void>' || (count($declaration->parameters) !== 1 && !$conditional)
-					|| $parameter->type_reference instanceof ast_variadic_type_reference
-					|| $declaration->is_async || $declaration->returns_reference || $type !== type_void::instance()
-					|| $declaration->parent instanceof ast_method_owner || $parameter->mode !== passing_mode::value || $parameter->default_value !== null) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'A callback view requires a synchronous void free function with a required callback_view<void> parameter optionally preceded by a required by-value bool');
-				}
-				$parameter_type = new callback_view_type();
-			} else $parameter_type = $parameter->type_reference->name === 'callback' && $parameter->type_reference->first_child !== null
-				? Type_Resolution::callback($parameter, $symbols, $declaration, $watcher, $dependencies)
-				: Type_Resolution::signature($parameter->type_reference, $symbols, $declaration, $dependencies, watcher: $watcher);
-			if ($parameter_type === null) {
-				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Unknown or unsupported parameter type: ' . $parameter->type_reference->spelling());
-			}
-			if ($declaration->is_async && ($parameter->mode !== passing_mode::value || !$parameter_type->supports_async_parameter())) {
-				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
-			}
-			if ($type instanceof generator_type_definition && $parameter_type instanceof callback_type_definition) {
-				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');
-			}
-			if (($parameter_type instanceof intersection_type_definition || $parameter_type instanceof class_union_type_definition) && ($parameter->mode !== passing_mode::value || $parameter->default_value !== null || $type instanceof generator_type_definition)) {
-				throw new diagnostic($parameter->source(), $parameter->byte_start(), ($parameter_type instanceof class_union_type_definition ? 'Union' : 'Intersection') . ' requires an ordinary required by-value parameter');
-			}
-			if ($parameter_type instanceof record_type_definition && $parameter->mode === passing_mode::reference) {
-				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Writable inline struct parameters are deferred');
-			}
-			if ($parameter->mode === passing_mode::readonly_reference) {
-				$collection = Type_Resolution::readonly_collection_input($parameter_type);
-				if ($declaration->parent instanceof ast_method_owner) {
-					if (!$collection || !($declaration->parent instanceof ast_record_declaration)
-						|| $declaration->is_destructor()) {
-						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Const method references require a borrowable collection on an ordinary class, struct or interface method');
+				$parameter->reset_preparation();
+				if ($parameter instanceof ast_field_parameter) {
+					$field = $parameter->field() ?? throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a declared instance field: ' . $parameter->short_name);
+					$dependencies?->watch($symbols->entry($declaration->parent->symbol_key()), $watcher);
+					$parameter_type = $field->type_def();
+					if ($parameter_type instanceof fixed_array_type || $parameter_type->concrete_storage_support('copy_constructible') === false) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a copyable field: ' . $parameter->short_name);
 					}
-				} elseif (!$collection && !($parameter_type instanceof text_builder_type)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Const references require a borrowable collection or text builder parameter');
+				} elseif (in_array($parameter->type_reference->name, ['segment', 'read_segment', 'hash_segment', 'read_hash_segment'], true) && $parameter->type_reference->first_child !== null) {
+					if (!type_registry::HAS_MT_SEGMENTS) throw new diagnostic($parameter->source(), $parameter->byte_start(), 'MT segments unavailable in this runtime');
+					$child = $parameter->type_reference->first_child;
+					$hash = in_array($parameter->type_reference->name, ['hash_segment', 'read_hash_segment'], true);
+					$key_syntax = $child->next_sibling;
+					if (($key_syntax !== null) !== $hash || $key_syntax?->next_sibling !== null || $parameter->mode !== passing_mode::value
+						|| $parameter->default_value !== null || $declaration->is_async || $type instanceof generator_type_definition || $declaration->parent instanceof ast_method_owner) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Segment requires an ordinary free-function parameter');
+					}
+					$element = Type_Resolution::signature($child, $symbols, $declaration, $dependencies, watcher: $watcher);
+					if ($element === null || !Mt_Rules::isolated($element)) throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
+					$key = $hash ? Type_Resolution::signature($key_syntax, $symbols, $declaration, $dependencies, watcher: $watcher) : null;
+					if ($hash && $key !== type_int64::instance() && $key !== type_string::instance())
+						throw new diagnostic($key_syntax->source(), $key_syntax->byte_start(), 'Hash segment keys must be int or string');
+					$parameter_type = new segment_type($element, str_starts_with($parameter->type_reference->name, 'read_'), $key);
+				} elseif ($parameter->type_reference->name === 'callback_view' && $parameter->type_reference->first_child !== null) {
+					$flag = $declaration->parameters[0];
+					// Conditional view admission needs both the result and the preceding flag.
+					$conditional = count($declaration->parameters) === 2 && $declaration->parameters[1] === $parameter
+						&& ($first_parameter_unavailable || $flag->type_def() === type_bool::instance()) && $flag->mode === passing_mode::value && $flag->default_value === null;
+					if ($parameter->type_reference->spelling() !== 'callback_view<void>' || (count($declaration->parameters) !== 1 && !$conditional)
+						|| $parameter->type_reference instanceof ast_variadic_type_reference
+						|| $declaration->is_async || $declaration->returns_reference || ($type !== null && $type !== type_void::instance())
+						|| $declaration->parent instanceof ast_method_owner || $parameter->mode !== passing_mode::value || $parameter->default_value !== null) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'A callback view requires a synchronous void free function with a required callback_view<void> parameter optionally preceded by a required by-value bool');
+					}
+					$parameter_type = new callback_view_type();
+				} else $parameter_type = $parameter->type_reference->name === 'callback' && $parameter->type_reference->first_child !== null
+					? Type_Resolution::callback($parameter, $symbols, $declaration, $watcher, $dependencies)
+					: Type_Resolution::signature($parameter->type_reference, $symbols, $declaration, $dependencies, watcher: $watcher);
+				if ($parameter_type === null) {
+					$syntax = $parameter->type_reference;
+					$start = $syntax->byte_start();
+					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
-			}
-			if ($parameter->type_reference instanceof ast_variadic_type_reference) {
-				if (($declaration->parent instanceof ast_enum_declaration && !$declaration->is_static)
-					|| $declaration->is_destructor() || $declaration->is_async || $type instanceof generator_type_definition) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Variadic parameters require a synchronous function or ordinary method with a supported vector element');
+				if ($declaration->is_async && ($parameter->mode !== passing_mode::value || !$parameter_type->supports_async_parameter())) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
 				}
-				self::require_pack_type($parameter, $parameter_type);
-			}
-			$parameter->settle_type($parameter_type);
-			if (($optional || $parameter->effective_default() !== null) && !($parameter->type_reference instanceof ast_variadic_type_reference)) {
-				if ($parameter instanceof ast_field_parameter && $parameter->default_value === null && $field->initializer !== null) {
-					$parameter->settle_default($field->conversion);
-				} elseif ($parameter instanceof ast_field_parameter && ($parameter->default_value instanceof ast_collection_expression || $parameter->default_value instanceof ast_keyed_collection_expression)) {
-					Preparation::field_collection($parameter->default_value, $parameter_type, $watcher, $symbols, $dependencies);
-					$parameter->settle_default(value_conversion::identity);
-				} else self::parameter_default($parameter, $symbols, $watcher, $dependencies);
-				$optional = true;
+				if ($type instanceof generator_type_definition && $parameter_type instanceof callback_type_definition) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');
+				}
+				if (($parameter_type instanceof intersection_type_definition || $parameter_type instanceof class_union_type_definition) && ($parameter->mode !== passing_mode::value || $parameter->default_value !== null || $type instanceof generator_type_definition)) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), ($parameter_type instanceof class_union_type_definition ? 'Union' : 'Intersection') . ' requires an ordinary required by-value parameter');
+				}
+				if ($parameter_type instanceof record_type_definition && $parameter->mode === passing_mode::reference) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Writable inline struct parameters are deferred');
+				}
+				if ($parameter->mode === passing_mode::readonly_reference) {
+					$collection = Type_Resolution::readonly_collection_input($parameter_type);
+					if ($declaration->parent instanceof ast_method_owner) {
+						if (!$collection || !($declaration->parent instanceof ast_record_declaration)
+							|| $declaration->is_destructor()) {
+							throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Const method references require a borrowable collection on an ordinary class, struct or interface method');
+						}
+					} elseif (!$collection && !($parameter_type instanceof text_builder_type)) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Const references require a borrowable collection or text builder parameter');
+					}
+				}
+				if ($parameter->type_reference instanceof ast_variadic_type_reference) {
+					if (($declaration->parent instanceof ast_enum_declaration && !$declaration->is_static)
+						|| $declaration->is_destructor() || $declaration->is_async || $type instanceof generator_type_definition) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Variadic parameters require a synchronous function or ordinary method with a supported vector element');
+					}
+					self::require_pack_type($parameter, $parameter_type);
+				}
+				$parameter->settle_type($parameter_type);
+				if ($types_only) continue;
+				if (($optional || $parameter->effective_default() !== null) && !($parameter->type_reference instanceof ast_variadic_type_reference)) {
+					if ($parameter instanceof ast_field_parameter && $parameter->default_value === null && $field->initializer !== null) {
+						$parameter->settle_default($field->conversion);
+					} elseif ($parameter instanceof ast_field_parameter && ($parameter->default_value instanceof ast_collection_expression || $parameter->default_value instanceof ast_keyed_collection_expression)) {
+						Preparation::field_collection($parameter->default_value, $parameter_type, $watcher, $symbols, $dependencies);
+						$parameter->settle_default(value_conversion::identity);
+					} else self::parameter_default($parameter, $symbols, $watcher, $dependencies);
+					$optional = true;
+				}
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+				if ($parameter === $declaration->parameters[0]) $first_parameter_unavailable = true;
 			}
 		}
-		$reference_origin = $declaration->returns_reference ? self::reference_return_origin($declaration, $type) : null;
-		$declaration->settle_return_type($type, $reference_origin);
+		if ($errors === [] && !$types_only) {
+			try {
+				$reference_origin = $declaration->returns_reference ? self::reference_return_origin($declaration, $type) : null;
+				$declaration->settle_return_type($type, $reference_origin);
+				return;
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+			}
+		}
+		foreach ($declaration->parameters as $parameter) $parameter->reset_preparation();
+		if ($errors !== []) diagnostic_group::raise($errors);
 	}
 
 	/** Named and contextual variadics share the same owned vector storage contract. */

@@ -25,3 +25,13 @@ failed preparation must not publish executable output or reuse stale generated o
 Keep unsupported first-pass features distinct from language-invalid combinations in
 documentation and diagnostics. The v0.1 generator and other runtimes are not implicitly
 upgraded by this rule.
+
+## Declaration signatures
+
+Preparation collects independent errors in the explicitly written parameter and
+result types of a function or method. An unknown type is reported at its written
+byte span. A failed record layout can prevent checking types that depend on the
+record, field-backed inputs, or defaults. Other written types in the same
+signature can still be checked. Parameter facts are provisional until the
+complete signature succeeds. A failed or diagnostic-only check leaves the
+signature unpublished and retains its dependency watches for recovery.
