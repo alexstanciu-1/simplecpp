@@ -10,7 +10,18 @@ namespace scpp\compiler;
 abstract class vector_type_definition extends type_definition implements readonly_index_lookup_type, appendable_collection_type, indexed_mutation_type, native_sequence_type, iterable_type, membership_type
 {
 	use indexed_entry_read;
+
+	###:migration_stub:class:vector_type_definition:method:prepare_index:trait:indexed_entry_read
+	public override function prepare_index(ast_index_expression $value): void
+	{
+	}
 	use checked_indexed_mutation;
+
+	###:migration_stub:class:vector_type_definition:method:lower_cpp_mutation_read:trait:checked_indexed_mutation
+	public override function lower_cpp_mutation_read(ast_expression $key, string $receiver, string $index): string
+	{
+		return "";
+	}
 	use collection_specializations;
 	use concrete_value_storage;
 
@@ -41,7 +52,7 @@ abstract class vector_type_definition extends type_definition implements readonl
 
 	/** Admit the scalar and shared-owner equality domains that have Python representations. */
 	###:migration_stub:class:vector_type_definition:method:prepare_membership
-	public function prepare_membership(ast_binary_expression $site): void
+	public override function prepare_membership(ast_binary_expression $site): void
 	{
 	}
 
@@ -51,7 +62,7 @@ abstract class vector_type_definition extends type_definition implements readonl
 	 */
 	###:migration_stub:class:vector_type_definition:method:lower_cpp_membership
 	###:migration_map:class:vector_type_definition:method:lower_cpp_membership:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, hash<bool,string> &$headers): string
+	public override function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, hash<bool,string> &$headers): string
 	{
 		return "";
 	}

@@ -33,12 +33,12 @@ final readonly class cpp_manifest_contents implements cpp_bundle_prior
 		throw new \Exception("Declaration stub");
 	}
 
-	public function contents(): cpp_manifest_contents
+	public override function contents(): cpp_manifest_contents
 	{
 		return $this;
 	}
 
-	public function checked_manifest(string $directory): cpp_manifest_contents
+	public override function checked_manifest(string $directory): cpp_manifest_contents
 	{
 		throw new \Exception("Declaration stub");
 	}
@@ -68,7 +68,7 @@ final readonly class cpp_bundle_snapshot implements cpp_bundle_prior
 	}
 
 	/** METHODS */
-	public function contents(): cpp_manifest_contents
+	public override function contents(): cpp_manifest_contents
 	{
 		return $this->manifest;
 	}
@@ -81,7 +81,7 @@ final readonly class cpp_bundle_snapshot implements cpp_bundle_prior
 	}
 
 	###:migration_stub:class:cpp_bundle_snapshot:method:checked_manifest
-	public function checked_manifest(string $directory): cpp_manifest_contents
+	public override function checked_manifest(string $directory): cpp_manifest_contents
 	{
 		throw new \Exception("Declaration stub");
 	}

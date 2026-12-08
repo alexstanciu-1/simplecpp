@@ -56,7 +56,7 @@ class ast_collection_expression extends ast_collection_literal
 	}
 
 	###:migration_stub:class:ast_collection_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }
@@ -141,7 +141,7 @@ class ast_index_expression extends ast_index_store_receiver implements ast_chain
 	}
 
 	###:migration_stub:class:ast_index_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 

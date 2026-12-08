@@ -121,7 +121,7 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	}
 
 	###:migration_stub:class:runtime_function:method:name
-	public function name(): string
+	public override function name(): string
 	{
 		return "";
 	}
@@ -135,7 +135,7 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	}
 
 	###:migration_stub:class:runtime_function:method:return_type_def
-	public function return_type_def(): type_definition
+	public override function return_type_def(): type_definition
 	{
 		throw new \Exception("Unported class:runtime_function:method:return_type_def");
 	}

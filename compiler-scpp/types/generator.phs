@@ -24,7 +24,7 @@ final class generator_type_definition extends type_definition implements iterabl
 
 	/** METHODS */
 	###:migration_stub:class:generator_type_definition:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}
@@ -43,37 +43,37 @@ final class generator_type_definition extends type_definition implements iterabl
 	}
 
 	###:migration_stub:class:generator_type_definition:method:iteration_method
-	public function iteration_method(): ?ast_function_declaration
+	public override function iteration_method(): ?ast_function_declaration
 	{
 		return null;
 	}
 
 	###:migration_stub:class:generator_type_definition:method:iteration_value_type
-	public function iteration_value_type(): type_definition
+	public override function iteration_value_type(): type_definition
 	{
 		throw new \Exception("Unported class:generator_type_definition:method:iteration_value_type");
 	}
 
 	###:migration_stub:class:generator_type_definition:method:iteration_key_type
-	public function iteration_key_type(): ?type_definition
+	public override function iteration_key_type(): ?type_definition
 	{
 		return null;
 	}
 
 	###:migration_stub:class:generator_type_definition:method:lower_cpp_iteration_storage
-	public function lower_cpp_iteration_storage(bool $keyed): string
+	public override function lower_cpp_iteration_storage(bool $keyed): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:generator_type_definition:method:lower_cpp_iteration_initialize
-	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
+	public override function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:generator_type_definition:method:lower_cpp_iteration_next
-	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
+	public override function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
 	{
 		return "";
 	}

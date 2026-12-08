@@ -131,7 +131,7 @@ final class enum_type_definition extends type_definition
 	}
 
 	###:migration_stub:class:enum_type_definition:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}

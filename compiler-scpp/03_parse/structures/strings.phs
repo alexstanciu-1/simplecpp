@@ -29,7 +29,7 @@ class ast_string_expression extends ast_expression
 	}
 
 	###:migration_stub:class:ast_string_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }

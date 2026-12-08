@@ -16,6 +16,18 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 {
 	use ast_declaration;
 
+	###:migration_stub:class:ast_instance_field:method:name:trait:ast_declaration
+	public override function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_instance_field:method:declaration_key:trait:ast_declaration
+	public override function declaration_key(): string
+	{
+		return "";
+	}
+
 	/** PROPERTIES */
 	/** Native non-owning authored trait; null for an ordinary member. */
 	###:migration_issue:ownership:class:ast_instance_field:property:trait_origin:type:?ast_trait_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
@@ -72,13 +84,13 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	}
 
 	###:migration_stub:class:ast_instance_field:method:duplicate_category
-	public function duplicate_category(): declaration_duplicate_category
+	public override function duplicate_category(): declaration_duplicate_category
 	{
 		throw new \Exception("Unported class:ast_instance_field:method:duplicate_category");
 	}
 
 	###:migration_stub:class:ast_instance_field:method:symbol_key
-	public function symbol_key(): string
+	public override function symbol_key(): string
 	{
 		return "";
 	}
@@ -96,7 +108,25 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 final class ast_record_declaration extends ast_field_owner implements ast_method_owner
 {
 	use ast_declaration;
+
+	###:migration_stub:class:ast_record_declaration:method:name:trait:ast_declaration
+	public override function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_record_declaration:method:declaration_key:trait:ast_declaration
+	public override function declaration_key(): string
+	{
+		return "";
+	}
 	use ast_methods;
+
+	###:migration_stub:class:ast_record_declaration:method:method:trait:ast_methods
+	public override function method(string $name): ?ast_function_declaration
+	{
+		return null;
+	}
 
 	/** PROPERTIES */
 	/** @var array<string,list<ast_function_declaration>> Bodyless trait requirements grouped by effective method name. */
@@ -145,25 +175,25 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 
 	/** METHODS */
 	###:migration_stub:class:ast_record_declaration:method:type_definition
-	public function type_definition(): type_definition
+	public override function type_definition(): type_definition
 	{
 		throw new \Exception("Unported class:ast_record_declaration:method:type_definition");
 	}
 
 	###:migration_stub:class:ast_record_declaration:method:duplicate_category
-	public function duplicate_category(): declaration_duplicate_category
+	public override function duplicate_category(): declaration_duplicate_category
 	{
 		throw new \Exception("Unported class:ast_record_declaration:method:duplicate_category");
 	}
 
 	###:migration_stub:class:ast_record_declaration:method:symbol_key
-	public function symbol_key(): string
+	public override function symbol_key(): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:ast_record_declaration:method:name_position
-	public function name_position(): uint32 /** uint32 */
+	public override function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -212,7 +242,7 @@ abstract class ast_construction_expression extends ast_invocation_expression
 	}
 
 	###:migration_stub:class:ast_construction_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }
@@ -328,7 +358,7 @@ class ast_field_expression extends ast_storage_root implements ast_member_site, 
 	}
 
 	###:migration_stub:class:ast_field_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 
@@ -400,7 +430,7 @@ final class ast_nullsafe_member extends ast_discardable_expression
 	}
 
 	###:migration_stub:class:ast_nullsafe_member:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }

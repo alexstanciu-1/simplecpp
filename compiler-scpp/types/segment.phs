@@ -36,7 +36,7 @@ final class segment_type extends type_definition implements python_index_read_ty
 	}
 
 	###:migration_stub:class:segment_type:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}
@@ -55,41 +55,41 @@ final class segment_type extends type_definition implements python_index_read_ty
 	}
 
 	###:migration_stub:class:segment_type:method:prepare_key
-	public function prepare_key(ast_expression $key): void
+	public override function prepare_key(ast_expression $key): void
 	{
 	}
 
 	###:migration_stub:class:segment_type:method:prepare_index
-	public function prepare_index(ast_index_expression $value): void
+	public override function prepare_index(ast_index_expression $value): void
 	{
 	}
 
 	###:migration_stub:class:segment_type:method:lower_cpp_index
-	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
+	public override function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:segment_type:method:write_type
-	public function write_type(): type_definition
+	public override function write_type(): type_definition
 	{
 		throw new \Exception("Unported class:segment_type:method:write_type");
 	}
 
 	###:migration_stub:class:segment_type:method:lower_cpp_store
-	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+	public override function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:segment_type:method:cardinality_result
-	public function cardinality_result(collection_cardinality $operation): type_definition
+	public override function cardinality_result(collection_cardinality $operation): type_definition
 	{
 		throw new \Exception("Unported class:segment_type:method:cardinality_result");
 	}
 
 	###:migration_stub:class:segment_type:method:lower_cpp_cardinality
-	public function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
+	public override function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
 	{
 		return "";
 	}
@@ -111,7 +111,7 @@ final class type_segment_range extends type_definition
 	}
 
 	###:migration_stub:class:type_segment_range:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}

@@ -8,6 +8,18 @@ abstract class ast_literal_declaration extends ast_node implements ast_record_me
 {
 	use ast_declaration;
 
+	###:migration_stub:class:ast_literal_declaration:method:name:trait:ast_declaration
+	public override function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_literal_declaration:method:declaration_key:trait:ast_declaration
+	public override function declaration_key(): string
+	{
+		return "";
+	}
+
 	/** PROPERTIES */
 	/** Non-owning lexical origin of a composed record constant or static property. */
 	public ?ast_trait_declaration $trait_origin = null;

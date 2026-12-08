@@ -15,7 +15,7 @@ final class type_void extends type_definition
 	}
 
 	###:migration_stub:class:type_void:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}

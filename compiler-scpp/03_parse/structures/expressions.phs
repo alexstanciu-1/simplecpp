@@ -171,7 +171,7 @@ class ast_binary_expression extends ast_expression
 	}
 
 	###:migration_stub:class:ast_binary_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }
@@ -313,7 +313,7 @@ final class ast_isset_expression extends ast_expression
 	}
 
 	###:migration_stub:class:ast_isset_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }
@@ -335,7 +335,7 @@ final class ast_update_expression extends ast_expression
 	}
 
 	###:migration_stub:class:ast_update_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }
@@ -368,7 +368,7 @@ final class ast_condition_assignment extends ast_expression
 	}
 
 	###:migration_stub:class:ast_condition_assignment:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }

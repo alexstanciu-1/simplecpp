@@ -1,0 +1,42 @@
+base_method	hiding_declarations	derived_types	php_call_example
+ast_local_declaration::reset_preparation	1	ast_destructure_source	compiler/04_analyze/prepare/functions.php:115
+ast_node::byte_end	5	ast_interpolation_field, ast_interpolation_index, ast_interpolation_name, ast_joined_type_reference, ast_string_token_slice	compiler/04_analyze/prepare/functions.php:316
+ast_node::byte_start	4	ast_interpolation_field, ast_interpolation_index, ast_interpolation_name, ast_string_token_slice	compiler/04_analyze/prepare/bound_slots.php:29
+ast_node::source_text	3	ast_interpolation_name, ast_joined_type_reference, ast_string_token_slice	compiler/04_analyze/prepare/strings.php:12
+ast_parameter_declaration::effective_default	1	ast_field_parameter	compiler/04_analyze/prepare/functions.php:411
+ast_storage_write::reset_preparation	2	ast_assignment_statement, ast_index_update	compiler/04_analyze/prepare/functions.php:115
+ast_type_reference::spelling	3	ast_callable_reference_component, ast_compound_type_reference, ast_variadic_type_reference	compiler/04_analyze/prepare/functions.php:316
+runtime_function::is_reference	1	borrowed_slot_function	compiler/04_analyze/prepare/prepare.php:2716
+type_definition::async_task	3	enum_type_definition, record_handle_definition, record_type_definition	compiler/04_analyze/prepare/functions.php:318
+type_definition::binary_result	1	enum_type_definition	compiler/04_analyze/prepare/prepare.php:3775
+type_definition::collection_type	5	enum_type_definition, hash_type_definition, owned_callable_type, record_type_definition, vector_type_definition	compiler/types/resolution.php:347
+type_definition::concrete_storage_support	6	enum_type_definition, hash_type_definition, owned_callable_type, record_handle_definition, record_type_definition, vector_type_definition	compiler/04_analyze/prepare/functions.php:341
+type_definition::condition_headers	1	carrier_type_definition	compiler/05_backend/cpp/emit.php:1365
+type_definition::constant_dispatch	1	enum_type_definition	compiler/04_analyze/prepare/prepare.php:655
+type_definition::cpp_binary_reorderable	1	enum_type_definition	compiler/05_backend/cpp/emit.php:3785
+type_definition::cpp_conversion_adapter	5	boxed_type_definition, carrier_type_definition, class_union_type_definition, intersection_type_definition, type_exception	compiler/types/struct.php:1054
+type_definition::cpp_direct_binary	1	carrier_type_definition	compiler/05_backend/cpp/emit.php:3800
+type_definition::cpp_headers	12	callback_type_definition, callback_view_type, constant_table_type, enum_type_definition, fixed_array_type, generator_type_definition, owned_callable_type, position_index_type, segment_type, type_exception, type_segment_range, weak_key_map_type	compiler/05_backend/cpp/concrete.php:45
+type_definition::cpp_trivial_value	3	callback_type_definition, enum_type_definition, lambda_type_definition	compiler/05_backend/cpp/emit.php:2099
+type_definition::default_type	1	record_type_definition	compiler/05_backend/cpp/emit.php:742
+type_definition::iteration	1	record_type_definition	compiler/04_analyze/prepare/prepare.php:945
+type_definition::lower_cpp_binary	1	enum_type_definition	compiler/05_backend/cpp/emit.php:659
+type_definition::lower_cpp_condition	2	owned_callable_type, type_exception	compiler/05_backend/cpp/emit.php:1371
+type_definition::lower_cpp_literal	1	carrier_sentinel_type_definition	compiler/05_backend/cpp/emit.php:658
+type_definition::lower_cpp_update	2	boxed_type_definition, carrier_type_definition	compiler/05_backend/cpp/emit.php:2789
+type_definition::lower_prepared_binary	2	boxed_type_definition, carrier_type_definition	compiler/05_backend/cpp/emit.php:1408
+type_definition::lower_prepared_compound	1	boxed_type_definition	compiler/05_backend/cpp/emit.php:2610
+type_definition::lower_scalar_conversion	2	callback_view_type, record_type_definition	compiler/types/carrier.php:106
+type_definition::matches	2	callback_type_definition, owned_callable_type	compiler/04_analyze/prepare/methods.php:174
+type_definition::mutates_referenced_value	1	class_union_type_definition	compiler/04_analyze/prepare/prepare.php:365
+type_definition::prepare_binary	1	boxed_type_definition	compiler/04_analyze/prepare/prepare.php:2238
+type_definition::prepare_compound	1	boxed_type_definition	compiler/03_parse/structures/common.php:550
+type_definition::prepare_condition	3	carrier_type_definition, owned_callable_type, type_exception	compiler/04_analyze/prepare/prepare.php:914
+type_definition::prepare_literal	1	carrier_sentinel_type_definition	compiler/04_analyze/prepare/enums.php:32
+type_definition::prepare_scalar_conversion	9	boxed_type_definition, callback_type_definition, class_union_type_definition, fixed_array_type, generator_type_definition, intersection_type_definition, owned_callable_type, segment_type, type_exception	compiler/04_analyze/prepare/prepare.php:2740
+type_definition::runtime_method	3	position_index_type, type_exception, weak_key_map_type	compiler/04_analyze/prepare/prepare.php:3287
+type_definition::structural_encoding	5	boxed_type_definition, carrier_type_definition, hash_type_definition, record_type_definition, vector_type_definition	compiler/04_analyze/prepare/prepare.php:2837
+type_definition::supports_async_parameter	3	enum_type_definition, record_handle_definition, record_type_definition	compiler/04_analyze/prepare/functions.php:379
+type_definition::supports_inferred_local	12	boxed_type_definition, carrier_type_definition, enum_type_definition, generator_type_definition, lambda_type_definition, owned_callable_type, position_index_type, record_handle_definition, record_type_definition, type_exception, type_segment_range, weak_key_map_type	compiler/04_analyze/prepare/prepare.php:1274
+type_definition::supports_instance_field	5	enum_type_definition, fixed_array_type, owned_callable_type, type_exception, weak_key_map_type	compiler/types/struct.php:333
+type_definition::supports_static_property	2	carrier_type_definition, fixed_array_type	compiler/types/struct.php:265

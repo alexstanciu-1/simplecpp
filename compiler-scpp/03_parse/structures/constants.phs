@@ -36,7 +36,7 @@ final readonly class runtime_integer_constant implements name_binding
 	}
 
 	###:migration_stub:class:runtime_integer_constant:method:symbol_key
-	public function symbol_key(): string
+	public override function symbol_key(): string
 	{
 		return "";
 	}

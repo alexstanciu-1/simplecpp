@@ -32,7 +32,7 @@ final class position_index_type extends type_definition
 
 	/** METHODS */
 	###:migration_stub:class:position_index_type:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}

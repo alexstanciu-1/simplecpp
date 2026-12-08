@@ -143,6 +143,18 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 
 	use ast_declaration;
 
+	###:migration_stub:class:ast_produced_binding:method:name:trait:ast_declaration
+	public override function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_produced_binding:method:declaration_key:trait:ast_declaration
+	public override function declaration_key(): string
+	{
+		return "";
+	}
+
 	/** PROPERTIES */
 	public readonly uint32 $id /** uint32 */;
 
@@ -156,25 +168,25 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 
 	/** METHODS */
 	###:migration_stub:class:ast_produced_binding:method:name_position
-	public function name_position(): uint32 /** uint32 */
+	public override function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:ast_produced_binding:method:storage_id
-	public function storage_id(): uint32 /** uint32 */
+	public override function storage_id(): uint32 /** uint32 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:ast_produced_binding:method:duplicate_category
-	public function duplicate_category(): declaration_duplicate_category
+	public override function duplicate_category(): declaration_duplicate_category
 	{
 		throw new \Exception("Unported class:ast_produced_binding:method:duplicate_category");
 	}
 
 	###:migration_stub:class:ast_produced_binding:method:symbol_key
-	public function symbol_key(): string
+	public override function symbol_key(): string
 	{
 		return "";
 	}
@@ -218,7 +230,7 @@ final class ast_throw_expression extends ast_expression
 	}
 
 	###:migration_stub:class:ast_throw_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }

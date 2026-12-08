@@ -20,6 +20,18 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 {
 	use ast_declaration;
 
+	###:migration_stub:class:ast_enum_case:method:name:trait:ast_declaration
+	public override function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_enum_case:method:declaration_key:trait:ast_declaration
+	public override function declaration_key(): string
+	{
+		return "";
+	}
+
 	public readonly ast_expression $initializer;
 
 	###:migration_stub:class:ast_enum_case:method:__construct
@@ -29,13 +41,13 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 	}
 
 	###:migration_stub:class:ast_enum_case:method:duplicate_category
-	public function duplicate_category(): declaration_duplicate_category
+	public override function duplicate_category(): declaration_duplicate_category
 	{
 		throw new \Exception("Unported class:ast_enum_case:method:duplicate_category");
 	}
 
 	###:migration_stub:class:ast_enum_case:method:symbol_key
-	public function symbol_key(): string
+	public override function symbol_key(): string
 	{
 		return "";
 	}
@@ -45,7 +57,25 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 class ast_enum_declaration extends ast_node implements ast_method_owner
 {
 	use ast_declaration;
+
+	###:migration_stub:class:ast_enum_declaration:method:name:trait:ast_declaration
+	public override function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_enum_declaration:method:declaration_key:trait:ast_declaration
+	public override function declaration_key(): string
+	{
+		return "";
+	}
 	use ast_methods;
+
+	###:migration_stub:class:ast_enum_declaration:method:method:trait:ast_methods
+	public override function method(string $name): ?ast_function_declaration
+	{
+		return null;
+	}
 
 	/** PROPERTIES */
 	public readonly ?ast_type_reference $backing;
@@ -67,25 +97,25 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 
 	/** METHODS */
 	###:migration_stub:class:ast_enum_declaration:method:duplicate_category
-	public function duplicate_category(): declaration_duplicate_category
+	public override function duplicate_category(): declaration_duplicate_category
 	{
 		throw new \Exception("Unported class:ast_enum_declaration:method:duplicate_category");
 	}
 
 	###:migration_stub:class:ast_enum_declaration:method:symbol_key
-	public function symbol_key(): string
+	public override function symbol_key(): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:ast_enum_declaration:method:name_position
-	public function name_position(): uint32 /** uint32 */
+	public override function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:ast_enum_declaration:method:type_definition
-	public function type_definition(): type_definition
+	public override function type_definition(): type_definition
 	{
 		throw new \Exception("Unported class:ast_enum_declaration:method:type_definition");
 	}

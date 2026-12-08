@@ -187,6 +187,18 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 
 	use ast_parameter_list;
 
+	###:migration_stub:class:ast_lambda_expression:method:variadic_slot:trait:ast_parameter_list
+	public override function variadic_slot(): ?int
+	{
+		return null;
+	}
+
+	###:migration_stub:class:ast_lambda_expression:method:accepts_argument_count:trait:ast_parameter_list
+	public override function accepts_argument_count(uint32 $supplied /** uint32 */): bool
+	{
+		return false;
+	}
+
 	/** PROPERTIES */
 	/** Prepared result conversion. */
 	public private(set) uint16 $conversion /** uint16 */ = value_conversion::identity;
@@ -276,7 +288,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	}
 
 	###:migration_stub:class:ast_lambda_expression:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }
@@ -661,7 +673,7 @@ final class ast_named_call extends ast_call_expression
 	}
 
 	###:migration_stub:class:ast_named_call:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }
@@ -720,14 +732,14 @@ final class ast_function_body extends ast_statement_block implements dependency_
 
 	/** Bound logical source key; standalone analysis uses its source path as the unit identity. */
 	###:migration_stub:class:ast_function_body:method:dependency_source_key
-	public function dependency_source_key(): string
+	public override function dependency_source_key(): string
 	{
 		return "";
 	}
 
 	/** Invalidate completion only; observers never rebuild or traverse cached statements here. */
 	###:migration_stub:class:ast_function_body:method:invalidate_dependencies
-	public function invalidate_dependencies(): void
+	public override function invalidate_dependencies(): void
 	{
 	}
 
@@ -796,7 +808,25 @@ final class ast_function_body extends ast_statement_block implements dependency_
 class ast_function_declaration extends ast_node implements ast_record_member, dependency_watcher, callable_signature, statement_return_target, named_argument_target, argument_binding_target
 {
 	use ast_declaration { name as private namespace_name; }
+
+	###:migration_stub:class:ast_function_declaration:method:declaration_key:trait:ast_declaration
+	public override function declaration_key(): string
+	{
+		return "";
+	}
 	use ast_parameter_list;
+
+	###:migration_stub:class:ast_function_declaration:method:variadic_slot:trait:ast_parameter_list
+	public override function variadic_slot(): ?int
+	{
+		return null;
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:accepts_argument_count:trait:ast_parameter_list
+	public override function accepts_argument_count(uint32 $supplied /** uint32 */): bool
+	{
+		return false;
+	}
 
 	/** PROPERTIES */
 	/** Native non-owning authored trait; null for an ordinary member. */
@@ -907,20 +937,20 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** Qualified callable identity for diagnostics and indexes; member names belong to their declaring type. */
 	###:migration_stub:class:ast_function_declaration:method:name
-	public function name(): string
+	public override function name(): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:ast_function_declaration:method:duplicate_category
-	public function duplicate_category(): declaration_duplicate_category
+	public override function duplicate_category(): declaration_duplicate_category
 	{
 		throw new \Exception("Unported class:ast_function_declaration:method:duplicate_category");
 	}
 
 	/** Canonical global handle; the local declaration key remains usable by source-scope indexes. */
 	###:migration_stub:class:ast_function_declaration:method:symbol_key
-	public function symbol_key(): string
+	public override function symbol_key(): string
 	{
 		return "";
 	}
@@ -1037,14 +1067,14 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	###:migration_stub:class:ast_function_declaration:method:dependency_source_key
-	public function dependency_source_key(): string
+	public override function dependency_source_key(): string
 	{
 		return "";
 	}
 
 	/** A replaced payload changes the prepared function contract even when its written name stays the same. */
 	###:migration_stub:class:ast_function_declaration:method:invalidate_dependencies
-	public function invalidate_dependencies(): void
+	public override function invalidate_dependencies(): void
 	{
 	}
 
@@ -1062,7 +1092,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** Return: token position. */
 	###:migration_stub:class:ast_function_declaration:method:name_position
-	public function name_position(): uint32 /** uint32 */
+	public override function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}

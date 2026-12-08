@@ -17,7 +17,7 @@ final readonly class cpp_unsplit_partition implements cpp_partition
 	{
 	}
 
-	public function fields(bundle_field_writer $out): void
+	public override function fields(bundle_field_writer $out): void
 	{
 	}
 }
@@ -52,7 +52,7 @@ final readonly class cpp_split_partition implements cpp_partition
 		throw new \Exception("Declaration stub");
 	}
 
-	public function fields(bundle_field_writer $out): void
+	public override function fields(bundle_field_writer $out): void
 	{
 	}
 }
@@ -107,7 +107,7 @@ final readonly class cpp_published_inventory implements bundle_record
 	}
 
 	/** METHODS */
-	public function fields(bundle_field_writer $out): void
+	public override function fields(bundle_field_writer $out): void
 	{
 	}
 }
@@ -138,7 +138,7 @@ final readonly class cpp_build_reuse_metadata implements bundle_record
 	}
 
 	/** METHODS */
-	public function fields(bundle_field_writer $out): void
+	public override function fields(bundle_field_writer $out): void
 	{
 	}
 }

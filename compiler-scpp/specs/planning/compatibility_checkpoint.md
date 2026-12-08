@@ -806,3 +806,19 @@ virtual methods require an override. The other 110 declarations hide a
 nonvirtual method and need review of the base declaration and intended dispatch.
 A failed ancestor can still block dependent checks. Body preparation follows
 successful declaration contracts.
+
+### Explicit overrides and nonvirtual base methods
+
+All 181 previously reported missing overrides cleared. There are 148 modifiers
+on existing methods and 33 consumer-owned override stubs for trait contributions.
+The trait declarations stay reusable. Each consumer stub names the originating trait
+in its migration comment for the body port.
+
+All 152 files parsed. Grouped preparation now reports 135 diagnostics across 23
+files. The 120 hiding diagnostics resolve to 41 base methods via the prepared
+base type's method lookup. The [base-method inventory](probes/declarations/nonvirtual_method_groups.tsv)
+lists the derived declarations and an example PHP call per group. Of these, 100
+sites resolve to 33 methods on type_definition. The AST accounts for 19 sites
+on seven base methods, and borrowed_slot_function hides runtime_function::is_reference.
+The remaining diagnostics are nine newly visible missing interface overrides
+and six incompatible override signatures. See the [diagnostic ledger](probes/declarations/compatibility_preparation.tsv).

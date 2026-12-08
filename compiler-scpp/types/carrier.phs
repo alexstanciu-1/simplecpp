@@ -33,7 +33,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 	abstract public function sentinel_factory(string $state): ?string;
 	abstract public function implicit_extraction(): bool;
 	abstract public function lower_cpp_extract(string $value): string;
-	abstract public function lower_cpp_presence(string $value): string;
+	abstract public override function lower_cpp_presence(string $value): string;
 
 	/** A checked member receiver denotes the stored payload for this use. */
 	###:migration_stub:class:carrier_type_definition:method:lower_cpp_borrow
@@ -340,7 +340,7 @@ abstract class carrier_sentinel_type_definition extends type_definition
 	}
 
 	###:migration_stub:class:carrier_sentinel_type_definition:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}

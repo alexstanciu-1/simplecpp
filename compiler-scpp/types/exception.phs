@@ -27,7 +27,7 @@ final class type_exception extends inheritable_type_definition
 
 	/** METHODS */
 	###:migration_stub:class:type_exception:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}

@@ -269,6 +269,18 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 
 	use ast_declaration;
 
+	###:migration_stub:class:ast_local_declaration:method:name:trait:ast_declaration
+	public override function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_local_declaration:method:declaration_key:trait:ast_declaration
+	public override function declaration_key(): string
+	{
+		return "";
+	}
+
 	/** PROPERTIES */
 	/** Native owning written type syntax; null when omitted, independently of later resolution. */
 	public readonly ?ast_type_reference $type_reference;
@@ -300,19 +312,19 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 
 	/** METHODS */
 	###:migration_stub:class:ast_local_declaration:method:duplicate_category
-	public function duplicate_category(): declaration_duplicate_category
+	public override function duplicate_category(): declaration_duplicate_category
 	{
 		throw new \Exception("Unported class:ast_local_declaration:method:duplicate_category");
 	}
 
 	###:migration_stub:class:ast_local_declaration:method:symbol_key
-	public function symbol_key(): string
+	public override function symbol_key(): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:ast_local_declaration:method:storage_id
-	public function storage_id(): uint32 /** uint32 */
+	public override function storage_id(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -335,21 +347,21 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	}
 
 	###:migration_stub:class:ast_local_declaration:method:type_def
-	public function type_def(): type_definition
+	public override function type_def(): type_definition
 	{
 		throw new \Exception("Unported class:ast_local_declaration:method:type_def");
 	}
 
 	/** Return: when known. */
 	###:migration_stub:class:ast_local_declaration:method:constant
-	public function constant(): constant_fact
+	public override function constant(): constant_fact
 	{
 		$fact constant_fact;
 		return $fact;
 	}
 
 	###:migration_stub:class:ast_local_declaration:method:constant_known
-	public function constant_known(): bool
+	public override function constant_known(): bool
 	{
 		return false;
 	}
@@ -366,7 +378,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	 * Return: token position.
 	 */
 	###:migration_stub:class:ast_local_declaration:method:name_position
-	public function name_position(): uint32 /** uint32 */
+	public override function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -426,7 +438,7 @@ final class ast_clean_statement extends ast_reset_statement
 
 	/** Validate the target storage before recording the reset binding. */
 	###:migration_stub:class:ast_clean_statement:method:prepare_reset
-	public function prepare_reset(ast_local_binding $local): void
+	public override function prepare_reset(ast_local_binding $local): void
 	{
 	}
 }
@@ -438,7 +450,7 @@ final class ast_unset_statement extends ast_reset_statement
 
 	/** Validate the target storage before recording the reset binding. */
 	###:migration_stub:class:ast_unset_statement:method:prepare_reset
-	public function prepare_reset(ast_local_binding $local): void
+	public override function prepare_reset(ast_local_binding $local): void
 	{
 	}
 }
@@ -557,14 +569,14 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 
 	/** Plain writes derive the converted payload; compound results remain unknown without arithmetic folding. */
 	###:migration_stub:class:ast_assignment_statement:method:constant
-	public function constant(): constant_fact
+	public override function constant(): constant_fact
 	{
 		$fact constant_fact;
 		return $fact;
 	}
 
 	###:migration_stub:class:ast_assignment_statement:method:constant_known
-	public function constant_known(): bool
+	public override function constant_known(): bool
 	{
 		return false;
 	}

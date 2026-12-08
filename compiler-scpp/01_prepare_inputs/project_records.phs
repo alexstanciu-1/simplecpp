@@ -37,7 +37,7 @@ final readonly class project_source_stamp implements bundle_record
 	{
 	}
 
-	public function fields(bundle_field_writer $out): void
+	public override function fields(bundle_field_writer $out): void
 	{
 	}
 }
@@ -76,7 +76,7 @@ final readonly class project_module_inputs implements bundle_record
 	}
 
 	/** METHODS */
-	public function fields(bundle_field_writer $out): void
+	public override function fields(bundle_field_writer $out): void
 	{
 	}
 
@@ -123,7 +123,7 @@ final readonly class project_input_snapshot implements bundle_record
 	}
 
 	/** METHODS */
-	public function fields(bundle_field_writer $out): void
+	public override function fields(bundle_field_writer $out): void
 	{
 	}
 

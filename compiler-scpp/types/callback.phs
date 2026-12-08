@@ -71,7 +71,7 @@ final class callback_type_definition extends type_definition implements referenc
 	}
 
 	###:migration_stub:class:callback_type_definition:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}
@@ -125,7 +125,7 @@ final class callback_view_type extends type_definition
 
 	/** METHODS */
 	###:migration_stub:class:callback_view_type:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}
@@ -196,7 +196,7 @@ final class owned_callable_type extends type_definition implements presence_test
 	}
 
 	###:migration_stub:class:owned_callable_type:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}
@@ -234,7 +234,7 @@ final class owned_callable_type extends type_definition implements presence_test
 	}
 
 	###:migration_stub:class:owned_callable_type:method:lower_cpp_presence
-	public function lower_cpp_presence(string $value): string
+	public override function lower_cpp_presence(string $value): string
 	{
 		return "";
 	}
@@ -276,7 +276,7 @@ final class lambda_type_definition extends type_definition
 
 	/** The native callable type has no standalone spelling. */
 	###:migration_stub:class:lambda_type_definition:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}

@@ -7,8 +7,25 @@ namespace scpp\compiler;
 final class fixed_array_type extends type_definition implements container_type, subset_source, map_source, indexed_collection_type, index_write_type, counted_collection_type
 {
 	use indexed_entry_read;
+
+	###:migration_stub:class:fixed_array_type:method:prepare_index:trait:indexed_entry_read
+	public override function prepare_index(ast_index_expression $value): void
+	{
+	}
 	use positional_subset;
+
+	###:migration_stub:class:fixed_array_type:method:subset_result_type:trait:positional_subset
+	public override function subset_result_type(): ?type_definition
+	{
+		return null;
+	}
 	use positional_entry_key;
+
+	###:migration_stub:class:fixed_array_type:method:cpp_entry_key_type:trait:positional_entry_key
+	public override function cpp_entry_key_type(): string
+	{
+		return "";
+	}
 
 	/** CONSTANTS */
 	public const uint32 PAYLOAD_LIMIT /** uint32 */ = 4294967295;
@@ -40,13 +57,13 @@ final class fixed_array_type extends type_definition implements container_type, 
 	/** METHODS */
 	/** Inline rows cannot be passed to a mapped callback by value. */
 	###:migration_stub:class:fixed_array_type:method:mapped_result_type
-	public function mapped_result_type(type_definition $element): ?type_definition
+	public override function mapped_result_type(type_definition $element): ?type_definition
 	{
 		return null;
 	}
 
 	###:migration_stub:class:fixed_array_type:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}
@@ -78,60 +95,60 @@ final class fixed_array_type extends type_definition implements container_type, 
 	}
 
 	###:migration_stub:class:fixed_array_type:method:lower_cpp_empty
-	public function lower_cpp_empty(): string
+	public override function lower_cpp_empty(): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:fixed_array_type:method:write_type
-	public function write_type(): type_definition
+	public override function write_type(): type_definition
 	{
 		throw new \Exception("Unported class:fixed_array_type:method:write_type");
 	}
 
 	###:migration_stub:class:fixed_array_type:method:iteration_value_type
-	public function iteration_value_type(): type_definition
+	public override function iteration_value_type(): type_definition
 	{
 		throw new \Exception("Unported class:fixed_array_type:method:iteration_value_type");
 	}
 
 	###:migration_stub:class:fixed_array_type:method:lower_cpp_value_cursor
-	public function lower_cpp_value_cursor(string $receiver): string
+	public override function lower_cpp_value_cursor(string $receiver): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:fixed_array_type:method:lower_cpp_entry_cursor
-	public function lower_cpp_entry_cursor(string $receiver): string
+	public override function lower_cpp_entry_cursor(string $receiver): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:fixed_array_type:method:cardinality_result
-	public function cardinality_result(collection_cardinality $operation): type_definition
+	public override function cardinality_result(collection_cardinality $operation): type_definition
 	{
 		throw new \Exception("Unported class:fixed_array_type:method:cardinality_result");
 	}
 
 	###:migration_stub:class:fixed_array_type:method:lower_cpp_cardinality
-	public function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
+	public override function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:fixed_array_type:method:prepare_key
-	public function prepare_key(ast_expression $key): void
+	public override function prepare_key(ast_expression $key): void
 	{
 	}
 
 	###:migration_stub:class:fixed_array_type:method:lower_cpp_index
-	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
+	public override function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:fixed_array_type:method:lower_cpp_store
-	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+	public override function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
 	{
 		return "";
 	}
@@ -157,6 +174,11 @@ final class constant_table_type extends type_definition implements indexed_colle
 {
 	use indexed_entry_read;
 
+	###:migration_stub:class:constant_table_type:method:prepare_index:trait:indexed_entry_read
+	public override function prepare_index(ast_index_expression $value): void
+	{
+	}
+
 	public readonly type_definition $element;
 	public readonly uint32 $extent;
 
@@ -166,7 +188,7 @@ final class constant_table_type extends type_definition implements indexed_colle
 	}
 
 	###:migration_stub:class:constant_table_type:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}
@@ -178,55 +200,55 @@ final class constant_table_type extends type_definition implements indexed_colle
 	}
 
 	###:migration_stub:class:constant_table_type:method:lower_cpp_empty
-	public function lower_cpp_empty(): string
+	public override function lower_cpp_empty(): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:constant_table_type:method:iteration_method
-	public function iteration_method(): ?ast_function_declaration
+	public override function iteration_method(): ?ast_function_declaration
 	{
 		return null;
 	}
 
 	###:migration_stub:class:constant_table_type:method:iteration_value_type
-	public function iteration_value_type(): type_definition
+	public override function iteration_value_type(): type_definition
 	{
 		throw new \Exception("Declaration stub");
 	}
 
 	###:migration_stub:class:constant_table_type:method:iteration_key_type
-	public function iteration_key_type(): type_definition
+	public override function iteration_key_type(): type_definition
 	{
 		throw new \Exception("Declaration stub");
 	}
 
 	###:migration_stub:class:constant_table_type:method:lower_cpp_iteration_storage
-	public function lower_cpp_iteration_storage(bool $keyed): string
+	public override function lower_cpp_iteration_storage(bool $keyed): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:constant_table_type:method:lower_cpp_iteration_initialize
-	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
+	public override function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:constant_table_type:method:lower_cpp_iteration_next
-	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
+	public override function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:constant_table_type:method:cardinality_result
-	public function cardinality_result(collection_cardinality $operation): type_definition
+	public override function cardinality_result(collection_cardinality $operation): type_definition
 	{
 		throw new \Exception("Declaration stub");
 	}
 
 	###:migration_stub:class:constant_table_type:method:lower_cpp_cardinality
-	public function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
+	public override function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
 	{
 		return "";
 	}
@@ -237,7 +259,7 @@ final class constant_table_type extends type_definition implements indexed_colle
 	}
 
 	###:migration_stub:class:constant_table_type:method:lower_cpp_index
-	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
+	public override function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
 	{
 		return "";
 	}
