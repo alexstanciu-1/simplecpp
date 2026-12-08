@@ -46,7 +46,6 @@ trait Lowered_Fixed_Arrays
 	/** Select the receiver once, then publish an independent byte or row before entering the body. */
 	private function fixed_loop(ast_foreach_statement $s): void
 	{
-		$this->begin_flow();
 		$type = $s->source_value->type_def();
 		$base = $this->fixed_source($s->source_value);
 		$element = $type->element;

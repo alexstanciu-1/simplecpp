@@ -186,7 +186,6 @@ trait Lowered_Parallel
 	private function hash_segment_loop(ast_foreach_statement $s, segment_type $type): void
 	{
 		if (!self::supports_segment($type) || $s->conversion !== value_conversion::identity || $s->destination !== $s->value) Scalar_Lowering::unsupported($s);
-		$this->begin_flow();
 		$table = $this->reference($s->source_value);
 		$position = $this->function->place();
 		$this->function->store($position, 0);

@@ -18,6 +18,7 @@ require_once __DIR__ . '/callables.php';
 require_once __DIR__ . '/methods.php';
 require_once __DIR__ . '/control.php';
 require_once __DIR__ . '/collections.php';
+require_once __DIR__ . '/foreach.php';
 require_once __DIR__ . '/parallel.php';
 require_once __DIR__ . '/hashes.php';
 require_once __DIR__ . '/sequences.php';
@@ -35,7 +36,7 @@ final class Scalar_Function_Lowering
 {
 	use Scalar_Expressions, Lowered_String_Output, Lowered_Owners;
 	use Lowered_Runtime_Calls, Scalar_Calls, Lowered_Methods, Lowered_Object_Views, Lowered_Closures;
-	use Structured_Lowering, Lowered_Parallel;
+	use Structured_Lowering, Lowered_Parallel, Lowered_Foreach;
 	use Lowered_Control, Lowered_Cursors, Lowered_Collections, Lowered_Hashes, Lowered_Sequences, Lowered_Fixed_Arrays;
 	use Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
 
@@ -234,49 +235,8 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($statement)] = $this->open_cursor($statement->initializer);
 				continue;
 			}
-			if ($statement instanceof ast_foreach_statement && $statement->source_value->type_def() instanceof generator_type_definition) {
-				$source = $statement->source_value;
-				if ($source instanceof ast_name_expression && $source->type_def()->iteration_key_type() !== type_string::instance() && $source->type_def()->iteration_value_type() === type_int64::instance()) $this->cursor_loop($statement);
-				else $this->scoped(fn() => $this->cursor_loop($statement));
-				continue;
-			}
-			if ($statement instanceof ast_foreach_statement && ($next = $statement->source_value->type_def()->iteration()?->iteration_method()) !== null) {
-				$this->begin_flow();
-				$this->scoped(fn() => $this->iterator_method_loop($statement, $next));
-				continue;
-			}
-			if ($statement instanceof ast_foreach_statement && ($type = $statement->source_value->type_def()) instanceof segment_type && $type->key !== null) {
-				$this->hash_segment_loop($statement, $type);
-				continue;
-			}
-			if ($statement instanceof ast_foreach_statement && self::box_kind($statement->source_value->type_def()) !== null) {
-				$this->begin_flow();
-				$this->scoped(fn() => $this->box_loop($statement));
-				continue;
-			}
-			if ($statement instanceof ast_foreach_statement && $statement->source_value->type_def() instanceof fixed_array_type) {
-				$this->scoped(fn() => $this->fixed_loop($statement));
-				continue;
-			}
-			if ($statement instanceof ast_foreach_statement && $statement->source_value->type_def() === type_vector_int64::instance()) {
-				$this->begin_flow();
-				if ($statement->source_value instanceof ast_await_expression || $statement->source_value instanceof ast_call_expression || $statement->source_value instanceof ast_collection_expression) {
-					$this->scoped(function () use ($statement) {
-						$this->scalar_vector_loop($statement, $this->scalar_collection_operand($statement->source_value));
-					});
-				} elseif ($statement->source_value instanceof ast_field_expression) {
-					$this->scoped(fn() => $this->scalar_vector_loop($statement, $this->pack($statement->source_value)));
-				} else $this->scalar_vector_loop($statement, $this->pack($statement->source_value));
-				continue;
-			}
-			if ($statement instanceof ast_foreach_statement && $statement->source_value->type_def() === type_vector_string::instance()) {
-				$this->begin_flow();
-				$this->scoped(fn() => $this->string_vector_loop($statement));
-				continue;
-			}
-			if ($statement instanceof ast_foreach_statement && $statement->source_value->type_def() instanceof vector_type_definition) {
-				$this->begin_flow();
-				$this->scoped(fn() => $this->record_vector_loop($statement));
+			if ($statement instanceof ast_foreach_statement) {
+				$this->foreach_statement($statement);
 				continue;
 			}
 			if ($statement instanceof ast_local_declaration && self::native_value($type = $statement->type_def())) {
@@ -404,10 +364,6 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement::class === ast_index_assignment::class && $statement->receiver->type_def() instanceof hash_type_definition) {
 				$this->hash_store($statement);
-				continue;
-			}
-			if ($statement instanceof ast_foreach_statement && $statement->source_value->type_def() instanceof hash_type_definition) {
-				$this->hash_loop($statement);
 				continue;
 			}
 			if ($this->control_statement($statement)) continue;

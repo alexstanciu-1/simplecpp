@@ -345,99 +345,96 @@ trait Lowered_Hashes
 		$application = !in_array($type->value_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true) || $type->key_type instanceof shared_record_type_definition;
 		$borrow = $application && $s->value instanceof ast_writable_element;
 		if ($s->keys_only || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
-		$this->begin_flow();
-		$this->scoped(function () use ($s, $type, $application, $borrow) {
-			$table = $this->scalar_collection_operand($s->source_value);
-			$position = $this->function->place();
-			$this->function->store($position, 0);
-			$limit = $this->function->define(scalar_opcode::hash_limit, [$table]);
-			$contract = $this->function->record_tables[$table->type] ?? null;
-			$key = $this->function->place(match ($contract?->kind->value ?? $table->type) { 'hash_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner' => 'shared', default => 'i64' });
-			if ($key->type === 'shared' && $s->key !== null) {
-				$this->function->instructions[] = new lowered_owner_write($key, owner_opcode::empty, null, null, true);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $key);
-				++$this->next_guard;
-			}
-			if ($key->type === 'string') {
-				$this->function->instructions[] = new lowered_string_init($key, '', null);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $key);
-				++$this->next_guard;
-			}
-			$element_type = match ($contract?->kind->value ?? $table->type) {
-				'hash_record', 'hash_record_string' => $this->declarations->layout($type->value_type, $this->function, true)->name,
-				'hash_callable', 'hash_integer_owner' => 'shared', 'hash_byte' => 'u8', 'hash_vector' => 'vector', 'hash_nested' => 'hash_int64', default => 'i64',
-			};
-			$out = $borrow ? $this->function->temporary_place($element_type) : ($contract === null ? $this->function->place($element_type) : $this->record_slot($type->value_type));
-			if ($out->type === 'shared' && !$borrow) {
-				$this->function->instructions[] = new lowered_owner_write($out, owner_opcode::empty, null, null, true);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $out);
-				++$this->next_guard;
-			}
-			if (!$borrow && ($out->type === 'vector' || $out->type === 'hash_int64')) {
-				$this->function->define($out->type === 'vector' ? scalar_opcode::vector_init : scalar_opcode::hash_init, [$out]);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($out->type), $out);
-				++$this->next_guard;
-			}
-			$id = spl_object_id($s);
-			$advance = function ($hit, $miss) use ($borrow, $application, $s, $table, $position, $limit, $out, $key) {
-				if ($borrow) {
-					$args = [$table, $position, $limit];
-					if ($s->key !== null) $args[] = $key;
-					$ready = $this->function->define(scalar_opcode::hash_select, $args);
-				} elseif ($application && $s->key === null) {
-					$ready = $this->function->define(scalar_opcode::hash_next_value, [$table, $position, $limit, $out]);
-				} else $ready = $this->function->define(scalar_opcode::hash_next, [$table, $position, $limit, $key, $out]);
-				$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $hit, $miss);
-			};
-			$drop = !$borrow ? ($this->function->destructors[$element_type] ?? null) : null;
+		$table = $this->scalar_collection_operand($s->source_value);
+		$position = $this->function->place();
+		$this->function->store($position, 0);
+		$limit = $this->function->define(scalar_opcode::hash_limit, [$table]);
+		$contract = $this->function->record_tables[$table->type] ?? null;
+		$key = $this->function->place(match ($contract?->kind->value ?? $table->type) { 'hash_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner' => 'shared', default => 'i64' });
+		if ($key->type === 'shared' && $s->key !== null) {
+			$this->function->instructions[] = new lowered_owner_write($key, owner_opcode::empty, null, null, true);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $key);
+			++$this->next_guard;
+		}
+		if ($key->type === 'string') {
+			$this->function->instructions[] = new lowered_string_init($key, '', null);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $key);
+			++$this->next_guard;
+		}
+		$element_type = match ($contract?->kind->value ?? $table->type) {
+			'hash_record', 'hash_record_string' => $this->declarations->layout($type->value_type, $this->function, true)->name,
+			'hash_callable', 'hash_integer_owner' => 'shared', 'hash_byte' => 'u8', 'hash_vector' => 'vector', 'hash_nested' => 'hash_int64', default => 'i64',
+		};
+		$out = $borrow ? $this->function->temporary_place($element_type) : ($contract === null ? $this->function->place($element_type) : $this->record_slot($type->value_type));
+		if ($out->type === 'shared' && !$borrow) {
+			$this->function->instructions[] = new lowered_owner_write($out, owner_opcode::empty, null, null, true);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $out);
+			++$this->next_guard;
+		}
+		if (!$borrow && ($out->type === 'vector' || $out->type === 'hash_int64')) {
+			$this->function->define($out->type === 'vector' ? scalar_opcode::vector_init : scalar_opcode::hash_init, [$out]);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($out->type), $out);
+			++$this->next_guard;
+		}
+		$id = spl_object_id($s);
+		$advance = function ($hit, $miss) use ($borrow, $application, $s, $table, $position, $limit, $out, $key) {
+			if ($borrow) {
+				$args = [$table, $position, $limit];
+				if ($s->key !== null) $args[] = $key;
+				$ready = $this->function->define(scalar_opcode::hash_select, $args);
+			} elseif ($application && $s->key === null) {
+				$ready = $this->function->define(scalar_opcode::hash_next_value, [$table, $position, $limit, $out]);
+			} else $ready = $this->function->define(scalar_opcode::hash_next, [$table, $position, $limit, $key, $out]);
+			$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $hit, $miss);
+		};
+		$drop = !$borrow ? ($this->function->destructors[$element_type] ?? null) : null;
+		if ($drop !== null) {
+			$first = $this->label('first');
+			$empty = $this->label('empty');
+			$this->scoped(fn() => $advance($first, $empty));
+			$this->function->instructions[] = $first;
+		}
+		$this->scoped(function () use ($drop, $out, $advance, $id, $s, $table, $key, $borrow, $position) {
+			$test = $this->continues[$id] = $this->label('next');
+			$body = $this->label('item');
+			$end = $this->breaks[$id] = $this->label('exhausted');
 			if ($drop !== null) {
-				$first = $this->label('first');
-				$empty = $this->label('empty');
-				$this->scoped(fn() => $advance($first, $empty));
-				$this->function->instructions[] = $first;
+				$this->function->instructions[] = new lowered_cleanup_local($drop, $out);
+				++$this->next_guard;
+				$this->jump($body);
 			}
-			$this->scoped(function () use ($drop, $out, $advance, $id, $s, $table, $key, $borrow, $position) {
-				$test = $this->continues[$id] = $this->label('next');
-				$body = $this->label('item');
-				$end = $this->breaks[$id] = $this->label('exhausted');
-				if ($drop !== null) {
-					$this->function->instructions[] = new lowered_cleanup_local($drop, $out);
-					++$this->next_guard;
-					$this->jump($body);
+			$this->function->instructions[] = $test;
+			$this->scoped(fn() => $advance($body, $end));
+			$this->function->instructions[] = $body;
+			$this->scoped(function () use ($s, $table, $key, $out, $borrow, $position) {
+				if ($s->key !== null) {
+					if ($key->type === 'string') {
+						$copy = $this->function->place('string');
+						$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $key);
+						$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $copy);
+						++$this->next_guard;
+						$this->locals[spl_object_id($s->key)] = $copy;
+					} elseif ($key->type === 'shared') $this->locals[spl_object_id($s->key)] = $key;
+					else $this->initialize($s->key, $this->function->load($key));
 				}
-				$this->function->instructions[] = $test;
-				$this->scoped(fn() => $advance($body, $end));
-				$this->function->instructions[] = $body;
-				$this->scoped(function () use ($s, $table, $key, $out, $borrow, $position) {
-					if ($s->key !== null) {
-						if ($key->type === 'string') {
-							$copy = $this->function->place('string');
-							$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $key);
-							$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $copy);
-							++$this->next_guard;
-							$this->locals[spl_object_id($s->key)] = $copy;
-						} elseif ($key->type === 'shared') $this->locals[spl_object_id($s->key)] = $key;
-						else $this->initialize($s->key, $this->function->load($key));
-					}
-					$this->publish_iteration_value($s, $out);
-					$id = spl_object_id($s->value);
-					$this->locals[$id] = $out;
-					if ($borrow) $this->function->instructions[] = new lowered_hash_binding($table, $position, $out);
-					elseif ($s->value instanceof ast_writable_element) {
-						$slot = $this->function->temporary_place($out->type);
-						$this->function->instructions[] = new lowered_hash_binding($table, $position, $slot);
-						$this->locals[$id] = $slot;
-					}
-					$this->block_statements($s->body);
-				});
-				$this->jump($test);
-				$this->function->instructions[] = $end;
+				$this->publish_iteration_value($s, $out);
+				$id = spl_object_id($s->value);
+				$this->locals[$id] = $out;
+				if ($borrow) $this->function->instructions[] = new lowered_hash_binding($table, $position, $out);
+				elseif ($s->value instanceof ast_writable_element) {
+					$slot = $this->function->temporary_place($out->type);
+					$this->function->instructions[] = new lowered_hash_binding($table, $position, $slot);
+					$this->locals[$id] = $slot;
+				}
+				$this->block_statements($s->body);
 			});
-			if (isset($empty)) {
-				$this->jump($empty);
-				$this->function->instructions[] = $empty;
-			}
-			unset($this->breaks[$id], $this->continues[$id]);
+			$this->jump($test);
+			$this->function->instructions[] = $end;
 		});
+		if (isset($empty)) {
+			$this->jump($empty);
+			$this->function->instructions[] = $empty;
+		}
+		unset($this->breaks[$id], $this->continues[$id]);
 	}
 }
