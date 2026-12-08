@@ -3,6 +3,13 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Collects prerequisite statements when the caller provides a full-expression scope. */
+final class cpp_statement_setup
+{
+	/** @var string[] */
+	public array $steps /** list<string> */ = [];
+}
+
 /** C++ operand text and its ordered prerequisite statements at one evaluation point. */
 final class cpp_staged_operand
 {
@@ -1338,7 +1345,7 @@ CPP;
 		$direct = false;
 		$logical_parent = $condition->parent;
 		$negated = $logical_parent instanceof ast_not_expression;
-		$operand = $this->value($condition, $global_references, $declarations, $headers, $direct,
+		$operand = $this->value_with_order($condition, $global_references, $declarations, $headers, $direct,
 			logical_root: true, bare_comparison: !$negated);
 		if ($condition instanceof ast_binary_expression && $condition->operator->lazy()
 			&& ($negated || ($logical_parent instanceof ast_binary_expression && $logical_parent->operator->lazy()
@@ -1403,7 +1410,9 @@ CPP;
 			$this->binary_operands($value, $left, $right, $headers);
 			$text = $value->execution_type()->lower_prepared_binary($value, $left, $right);
 		} else {
-			$text = $this->value($value, $globals, $declarations, $headers, statement_setup: $inner);
+			$setup = new cpp_statement_setup();
+			$text = $this->value($value, $globals, $declarations, $headers, statement_setup: $setup);
+			$inner = $setup->steps;
 			if (!$inner) {
 				$steps[] = "const auto $slot = $text;";
 				return;
@@ -1828,7 +1837,8 @@ CPP;
 				if ($statement->target instanceof ast_qualified_data) {
 					$qualifier = $this->discard_qualifier($statement->target->receiver, $global_references, $declarations, $required_headers);
 					$lines[] = $this->async_statement($qualifier . ';');
-					$field = $this->name_value($statement->target, $global_references, $declarations, $required_headers);
+					$reorderable = false;
+					$field = $this->name_value($statement->target, $global_references, $declarations, $required_headers, $reorderable);
 				} elseif (($element = $statement->selected_record_element()) !== null) {
 					$field = $this->name($element, reference: true) . '.' . Cpp_Identifier::source($statement->target->field);
 				} elseif ($statement->target instanceof ast_field_expression && ($statement->retain_selected_owner || $before !== $this->suspensions)) {
@@ -2089,9 +2099,9 @@ CPP;
 			elseif ($statement instanceof ast_call_statement || $statement instanceof ast_discard_statement) {
 				// A discarded owning result can outlive the staged operands in expression form.
 				$type = $statement->value->type_def();
-				$setup = $statement instanceof ast_call_statement && ($type === type_void::instance() || $type->cpp_trivial_value()) ? [] : null;
+				$setup = $statement instanceof ast_call_statement && ($type === type_void::instance() || $type->cpp_trivial_value()) ? new cpp_statement_setup() : null;
 				$call = $this->value($statement->value, $global_references, $declarations, $required_headers, statement_setup: $setup) . ';';
-				$lines[] = $this->async_statement($setup ? '{ ' . implode(' ', $setup) . ' ' . $call . ' }' : $call);
+				$lines[] = $this->async_statement($setup?->steps ? '{ ' . implode(' ', $setup->steps) . ' ' . $call . ' }' : $call);
 			}
 			else {
 				throw new \LogicException('Unhandled prepared statement');
@@ -2513,7 +2523,8 @@ CPP;
 		$steps = [];
 		if ($destination instanceof ast_qualified_data) {
 			$steps[] = $this->discard_qualifier($destination->receiver, $global_references, $declarations, $headers) . ';';
-			$name = $this->name_value($destination, $global_references, $declarations, $headers);
+			$reorderable = false;
+			$name = $this->name_value($destination, $global_references, $declarations, $headers, $reorderable);
 		} elseif ($destination instanceof ast_field_expression && (!$simple_rhs || $type instanceof carrier_type_definition)) {
 			$place = $this->retained_place($destination, $global_references, $declarations, $headers, $steps);
 			$steps[] = 'auto& compound_target = ' . $place . ';';
@@ -3128,7 +3139,7 @@ CPP;
 	{
 		$start = count($this->async_steps);
 		$owned = $this->async_owned_steps;
-		$operand = $this->value($value, $global_references, $declarations, $required_headers, $reorderable,
+		$operand = $this->value_with_order($value, $global_references, $declarations, $required_headers, $reorderable,
 			$typed_initializer, $logical_root, $bare_comparison, inside_scope: true);
 		if ($owned === $this->async_owned_steps || $start === count($this->async_steps)) return $operand;
 		$name = 'result_' . $value->start . '_' . $value->end;
@@ -3139,6 +3150,20 @@ CPP;
 		$this->async_owned_steps = $owned + ($value->type_def()->cpp_trivial_value() ? 0 : 1);
 		$reorderable = false;
 		return $destination === null ? $result->operand() : '';
+	}
+
+	/** Emit an operand when its caller only needs the C++ expression.
+	 * @param ast_global_declaration[] $global_references
+	 * @param bool[] $required_headers
+	 */
+	private function value(ast_expression $value, array &$global_references /** array<string,ast_global_declaration> */,
+		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */,
+		bool $typed_initializer = false, bool $logical_root = false, bool $borrow_result = false, bool $inside_scope = false, ?Cpp_Staged_Result $destination = null, ?cpp_statement_setup $statement_setup = null): string
+	{
+		$reorderable = false;
+		return $this->value_with_order($value, $global_references, $declarations, $required_headers, $reorderable,
+			$typed_initializer, $logical_root, borrow_result: $borrow_result, inside_scope: $inside_scope,
+			destination: $destination, statement_setup: $statement_setup);
 	}
 
 	/**
@@ -3152,11 +3177,10 @@ CPP;
 	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 * @param ast_global_declaration[] $global_references
-	 * @param list<string>|null $statement_setup
 	 */
-	private function value(ast_expression $value, array &$global_references /** array<string,ast_global_declaration> */,
+	private function value_with_order(ast_expression $value, array &$global_references /** array<string,ast_global_declaration> */,
 		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */,
-		bool &$reorderable = false, bool $typed_initializer = false, bool $logical_root = false, bool $bare_comparison = false, bool $borrow_result = false, bool $inside_scope = false, ?Cpp_Staged_Result $destination = null, ?array &$statement_setup /** list<string> */ = null): string
+		bool &$reorderable, bool $typed_initializer = false, bool $logical_root = false, bool $bare_comparison = false, bool $borrow_result = false, bool $inside_scope = false, ?Cpp_Staged_Result $destination = null, ?cpp_statement_setup $statement_setup = null): string
 	{
 		if ($value === $this->guarded_receiver) {
 			$reorderable = true;
@@ -3563,7 +3587,7 @@ CPP;
 			$type = $value->type_def();
 			$conversion = $value->conversion();
 			$operand_safe = false;
-			$operand = $this->value($value->operand, $global_references, $declarations, $required_headers, $operand_safe);
+			$operand = $this->value_with_order($value->operand, $global_references, $declarations, $required_headers, $operand_safe);
 			foreach (array_merge($type->cpp_headers(), $value->operand->type_def()->cpp_headers(),
 				$type->conversion_headers($conversion)) as $header) {
 				$required_headers[$header] = true;
@@ -3574,7 +3598,7 @@ CPP;
 		}
 		if ($value instanceof ast_unary_expression) {
 			$operand_safe = false;
-			$operand = $this->value($value->operand, $global_references, $declarations, $required_headers, $operand_safe);
+			$operand = $this->value_with_order($value->operand, $global_references, $declarations, $required_headers, $operand_safe);
 			$type = $value->operand->value_type();
 			if ($value->operand->type_def() instanceof carrier_type_definition) {
 				$operand = $value->operand->type_def()->lower_cpp_extract($operand);
@@ -3638,7 +3662,7 @@ CPP;
 			$index = $value->left;
 			$receiver = $this->value($index->receiver, $global_references, $declarations, $required_headers);
 			$key_safe = false;
-			$key = $this->value($index->index, $global_references, $declarations, $required_headers, $key_safe);
+			$key = $this->value_with_order($index->index, $global_references, $declarations, $required_headers, $key_safe);
 			$type = $index->receiver->type_def();
 			// Capture the boxed value before a key call can replace its source storage.
 			if (!$key_safe) $receiver = $type->cpp_type() . '(' . $receiver . ')';
@@ -3652,8 +3676,10 @@ CPP;
 				$start = count($this->async_steps);
 				$steps = [];
 				if ($value->left instanceof ast_call_expression && ($lookup = $value->left->runtime_binding()) instanceof position_lookup_function) {
+					$setup = new cpp_statement_setup();
 					$slot = $this->invocation($value->left, $lookup, $lookup::SLOT, $value_type,
-						$global_references, $declarations, $required_headers, statement_setup: $steps);
+						$global_references, $declarations, $required_headers, statement_setup: $setup);
+					$steps = $setup->steps;
 					$required_headers[$lookup->header] = true;
 					$steps[] = 'const auto position = ' . $slot . ';';
 					$presence = 'position != UINT32_MAX';
@@ -3738,9 +3764,9 @@ CPP;
 			$type = $value->execution_type();
 			$left_safe = false;
 			$right_safe = false;
-			$left = $this->value($value->left, $global_references, $declarations, $required_headers, $left_safe);
+			$left = $this->value_with_order($value->left, $global_references, $declarations, $required_headers, $left_safe);
 			$right_start = count($this->async_steps);
-			$right = $this->value($value->right, $global_references, $declarations, $required_headers, $right_safe);
+			$right = $this->value_with_order($value->right, $global_references, $declarations, $required_headers, $right_safe);
 			if ($value->operator->membership() && $before === $this->suspensions) {
 				return $this->membership_test($value, $left, $right, $required_headers, false);
 			}
@@ -3914,7 +3940,7 @@ CPP;
 					$direct = true;
 					foreach (array_slice($operands, 1) as $index => $argument) {
 						$safe = false;
-						$operand = $this->value($argument, $global_references, $declarations, $required_headers, $safe);
+						$operand = $this->value_with_order($argument, $global_references, $declarations, $required_headers, $safe);
 						$arguments[] = $function->parameters[$index + 1]->lower_cpp_exact_argument($argument, value_conversion::identity, $operand);
 						$direct = $direct && ($safe || $argument instanceof ast_string_expression
 							|| ($argument instanceof ast_name_expression && $argument->local_binding() !== null));
@@ -3959,7 +3985,7 @@ CPP;
 						$operand = $this->retained_place($argument, $global_references, $declarations, $required_headers, $steps, full_expression: true);
 					} else {
 						$operand = $borrow_receiver && $index === 0 ? $this->member_operand($argument, $global_references, $declarations, $required_headers)
-							: $this->value($argument, $global_references, $declarations, $required_headers, $safe);
+							: $this->value_with_order($argument, $global_references, $declarations, $required_headers, $safe);
 					}
 					$conversion = $value->conversion($index);
 					if ($conversion !== value_conversion::identity) {
@@ -4009,9 +4035,9 @@ CPP;
 			if ($value instanceof ast_file_call && $value->once) {
 				// Keep every operand, including a suspension, inside the once guard.
 				$before = count($this->async_steps);
-				$setup = [];
+				$setup = new cpp_statement_setup();
 				$call = $this->invocation($value, $function, $name, $result, $global_references, $declarations, $required_headers, statement_setup: $setup);
-				$steps = array_merge(array_splice($this->async_steps, $before), $setup);
+				$steps = array_merge(array_splice($this->async_steps, $before), $setup->steps);
 				$field = 'file_invocation::current->' . substr($function->short_name, 1);
 				$guard = "if ($field != 2) { file_attempt attempt($field); " . implode(' ', $steps) . " $call; attempt.complete(); }";
 				if ($value->suspending_operands) {
@@ -4019,7 +4045,7 @@ CPP;
 					return '(void)0';
 				}
 				if ($statement_setup !== null) {
-					$statement_setup[] = $guard;
+					$statement_setup->steps[] = $guard;
 					return '(void)0';
 				}
 				return '([&]() { ' . $guard . ' }())';
@@ -4078,7 +4104,7 @@ CPP;
 	 */
 	private function name_value(ast_name_expression $value, array &$global_references /** array<string,ast_global_declaration> */,
 		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */,
-		bool &$reorderable = false): string
+		bool &$reorderable): string
 	{
 		$declaration = $value->declaration();
 		$reorderable = $value->type_def()->cpp_trivial_value() && ast_writable_element::origin($value->local_binding()) === null;
@@ -4283,11 +4309,10 @@ CPP;
 	 * @param ast_global_declaration[] $global_references
 	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
-	 * @param list<string>|null $statement_setup
 	 */
 	private function invocation(ast_invocation_expression $value, ast_function_declaration|ast_lambda_expression|callback_type_definition|runtime_function|data_constructor_signature $function,
 		string $name, type_definition $result, array &$global_references /** array<string,ast_global_declaration> */,
-		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */, ?string $native_result = null, ?array &$statement_setup /** list<string> */ = null,
+		cpp_declaration_requirements $declarations, array &$required_headers /** array<string,bool> */, ?string $native_result = null, ?cpp_statement_setup $statement_setup = null,
 		?string $selected_receiver = null): string
 	{
 		$steps = [];
@@ -4344,7 +4369,7 @@ CPP;
 			unset($operands[0], $parameters[0]);
 		} elseif ($method && $function->parent instanceof ast_enum_declaration) {
 			// Enum receivers are values; capture only when argument evaluation cannot be emitted directly.
-			$receiver = $this->value($value->receiver, $global_references, $declarations, $required_headers, $receiver_reorderable, borrow_result: true);
+			$receiver = $this->value_with_order($value->receiver, $global_references, $declarations, $required_headers, $receiver_reorderable, borrow_result: true);
 			if ($value->receiver->member_borrow !== null) {
 				$receiver = $value->receiver->member_borrow->lower_cpp_borrow($receiver);
 				$receiver_reorderable = false;
@@ -4413,7 +4438,7 @@ CPP;
 				if ($suspending && !($argument->receiver instanceof ast_this_expression)) ++$this->async_owned_steps;
 				$inline_index = null;
 			} else {
-				$operand = $by_value ? $this->value($argument, $global_references, $declarations, $required_headers, $operand_safe,
+				$operand = $by_value ? $this->value_with_order($argument, $global_references, $declarations, $required_headers, $operand_safe,
 					logical_root: $conversion === value_conversion::identity, destination: $destination) : $this->name($argument->local_def(), reference: true);
 			}
 			if ($argument instanceof ast_field_expression && $function instanceof ast_function_declaration
@@ -5084,11 +5109,11 @@ CPP;
 		return "{\n\t" . str_replace("\n", "\n\t", implode("\n", $statements)) . "\n}";
 	}
 
-	/** @param list<string> $steps @param ?list<string> $statement_setup */
-	private static function staged_call(string $call, array $steps /** list<string> */, string $return_clause, ?array &$statement_setup /** list<string> */): string
+	/** @param list<string> $steps */
+	private static function staged_call(string $call, array $steps /** list<string> */, string $return_clause, ?cpp_statement_setup $statement_setup): string
 	{
 		if ($statement_setup !== null) {
-			$statement_setup = $steps;
+			$statement_setup->steps = $steps;
 			return $call;
 		}
 		return $steps === [] ? $call : '([&]()' . $return_clause . ' { ' . implode(' ', $steps) . ' return ' . $call . '; }())';

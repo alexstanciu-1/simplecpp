@@ -494,3 +494,20 @@ retain their original behavior. Five direct comparisons and all 66 artifacts
 from the namespace regression matched 426662bde byte for byte. Namespace and
 partition checks passed. All 151 staged files parse; exactly the two output
 defaults cleared, leaving 50 diagnostics across 26 files.
+
+### G6 operand ordering and prerequisite statements
+
+Text-only consumers call `value()`; consumers deciding whether operands may be
+evaluated unsequenced receive an explicit boolean from `value_with_order()`.
+`name_value()` fills the same required output. The proof is local to lowering.
+A caller can supply `cpp_statement_setup` to collect prerequisite statements
+in the enclosing scope. Inline and reference-return calls keep their existing
+cleanup boundaries. The same buffer reaches invocation and staged-call emission.
+
+Against 23c2483e2, generated C++ matched byte for byte for the order fixture
+and all 66 namespace regression artifacts. Both order-fixture binaries printed
+`21123454abcdabcd` and exited successfully, covering reversed named arguments,
+statement calls, a reference return, concatenated calls and a skipped RHS.
+Arithmetic argument order, comparisons, PHP interpolation order, namespaces
+and native file calls passed. All 151 staged files parsed. Two reference
+defaults and two optional-array diagnostics cleared, leaving 46 in 26 files.

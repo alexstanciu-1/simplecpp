@@ -3,6 +3,12 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Ordered prerequisites emitted in the enclosing statement rather than inside the operand. */
+final class cpp_statement_setup
+{
+	public vector<string> $steps = [];
+}
+
 /** Saved enclosing state during synchronous closure emission. */
 final class cpp_closure_emission_state
 {
@@ -982,6 +988,17 @@ final class Cpp_Emitter
 		return "";
 	}
 
+	/** Emit an operand when its caller only needs the C++ expression.
+	 * @param ast_global_declaration[] $global_references
+	 * @param bool[] $required_headers
+	 */
+	private function value(ast_expression $value, hash<ast_global_declaration,string> &$global_references,
+		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers,
+		bool $typed_initializer = false, bool $logical_root = false, bool $borrow_result = false, bool $inside_scope = false, ?Cpp_Staged_Result $destination = null, ?cpp_statement_setup $statement_setup = null): string
+	{
+		return "";
+	}
+
 	/**
 	 * A staged operand with a supplied destination returns an empty operand after constructing that destination.
 	 * Only the root of an identity initializer may rely on its destination for the native result type.
@@ -993,15 +1010,13 @@ final class Cpp_Emitter
 	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 * @param ast_global_declaration[] $global_references
-	 * @param list<string>|null $statement_setup
 	 */
-	###:migration_stub:class:Cpp_Emitter:method:value
-	###:migration_map:class:Cpp_Emitter:method:value:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_map:class:Cpp_Emitter:method:value:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	###:migration_issue:nullable:class:Cpp_Emitter:method:value:parameter:statement_setup:type:?array Distinguish inline emission from an available ordered statement buffer.
-	private function value(ast_expression $value, hash<ast_global_declaration,string> &$global_references,
+	###:migration_stub:class:Cpp_Emitter:method:value_with_order
+	###:migration_map:class:Cpp_Emitter:method:value_with_order:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Emitter:method:value_with_order:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	private function value_with_order(ast_expression $value, hash<ast_global_declaration,string> &$global_references,
 		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers,
-		bool &$reorderable = false, bool $typed_initializer = false, bool $logical_root = false, bool $bare_comparison = false, bool $borrow_result = false, bool $inside_scope = false, ?Cpp_Staged_Result $destination = null, ?array &$statement_setup = null): string
+		bool &$reorderable, bool $typed_initializer = false, bool $logical_root = false, bool $bare_comparison = false, bool $borrow_result = false, bool $inside_scope = false, ?Cpp_Staged_Result $destination = null, ?cpp_statement_setup $statement_setup = null): string
 	{
 		return "";
 	}
@@ -1017,7 +1032,7 @@ final class Cpp_Emitter
 	###:migration_map:class:Cpp_Emitter:method:name_value:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function name_value(ast_name_expression $value, hash<ast_global_declaration,string> &$global_references,
 		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers,
-		bool &$reorderable = false): string
+		bool &$reorderable): string
 	{
 		return "";
 	}
@@ -1103,15 +1118,13 @@ final class Cpp_Emitter
 	 * @param ast_global_declaration[] $global_references
 	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
-	 * @param list<string>|null $statement_setup
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:invocation
 	###:migration_map:class:Cpp_Emitter:method:invocation:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Emitter:method:invocation:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	###:migration_issue:nullable:class:Cpp_Emitter:method:invocation:parameter:statement_setup:type:?array Distinguish inline emission from an available ordered statement buffer.
 	private function invocation(ast_invocation_expression $value, invocation_target $function,
 		string $name, type_definition $result, hash<ast_global_declaration,string> &$global_references,
-		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers, ?string $native_result = null, ?array &$statement_setup = null,
+		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers, ?string $native_result = null, ?cpp_statement_setup $statement_setup = null,
 		?string $selected_receiver = null): string
 	{
 		return "";
@@ -1355,10 +1368,10 @@ final class Cpp_Emitter
 		return "";
 	}
 
-	/** @param list<string> $steps @param ?list<string> $statement_setup */
+	/** @param list<string> $steps */
 	###:migration_stub:class:Cpp_Emitter:method:staged_call
 	###:migration_map:class:Cpp_Emitter:method:staged_call:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
-	private static function staged_call(string $call, vector<string> $steps, string $return_clause, ?vector<string> &$statement_setup): string
+	private static function staged_call(string $call, vector<string> $steps, string $return_clause, ?cpp_statement_setup $statement_setup): string
 	{
 		return "";
 	}
