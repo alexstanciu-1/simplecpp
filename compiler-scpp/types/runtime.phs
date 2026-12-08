@@ -3,13 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Runtime call entries declare the optional module that publishes them. */
+interface published_runtime_call
+{
+	public function module_name(): ?string;
+}
+
+
 /** One published runtime name, before selection of an operand-specific signature. */
 interface runtime_export
 {
 }
 
 /** Runtime call candidates after any inferred collection factory has been resolved. */
-interface runtime_call_candidate extends runtime_export
+interface runtime_call_candidate extends runtime_export, published_runtime_call
 {
 }
 
@@ -133,6 +140,16 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	{
 		throw new \Exception("Unported class:runtime_function:method:return_type_def");
 	}
+
+	public override function module_name(): ?string
+	{
+		return $this->required_module;
+	}
+
+	public function direct_signature(): callable_signature
+	{
+		return $this;
+	}
 }
 
 /** Published runtime signatures selected by arity and one exact operand type: number_format or boxed has/remove. */
@@ -156,6 +173,11 @@ readonly class runtime_overloads implements runtime_call_candidate
 	public function __construct(hash<hash<runtime_function,string>,uint32> $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */, uint32 $argument_index /** uint32 */ = 0, bool $receiver_method = false, set:$list_context = null, set:$required_module = null, set:$project_selector = false, set:$fixed = [])
 	{
 		throw new \Exception("Unported class:runtime_overloads:method:__construct");
+	}
+
+	public override function module_name(): ?string
+	{
+		return $this->required_module;
 	}
 }
 

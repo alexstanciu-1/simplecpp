@@ -142,7 +142,7 @@ types/generator	26	25	0	1	0
 types/hash	68	66	0	2	0
 types/position_index	20	19	0	1	0
 types/resolution	93	93	0	0	0
-types/runtime	191	171	7	13	9
+types/runtime	191	172	6	13	12
 types/segment	42	42	0	0	0
 types/struct	242	234	1	7	5
 types/vector	14	13	0	1	0
