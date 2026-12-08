@@ -51,7 +51,7 @@ final class Global_Syntax
 			}
 		} else {
 			$cursor->take(token_kind::assign, '=');
-			$initializer = $parser->literal_initializer('Expected scalar literal for global initializer');
+			$initializer = $parser->literal_initializer('Expected scalar literal for global initializer', allow_collection: $static);
 		}
 		if (!$static && $initializer instanceof ast_string_expression) {
 			throw new diagnostic($cursor->tokens->source, $cursor->offset(), 'Expected scalar literal for global initializer');

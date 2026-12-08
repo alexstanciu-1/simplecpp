@@ -12,7 +12,8 @@ final class Literal_Declaration_Preparation
 		$path = [];
 		foreach ($symbols->declarations as $declaration)
 		{
-			if (!($declaration instanceof ast_literal_declaration) || $declaration->initializer === null || $declaration->type_ready()) {
+			if (!($declaration instanceof ast_literal_declaration) || $declaration->initializer === null || $declaration->type_ready()
+				|| $declaration->initializer instanceof ast_collection_expression || $declaration->initializer instanceof ast_keyed_collection_expression) {
 				continue;
 			}
 			self::prepare($declaration, $symbols, $dependencies, $path);

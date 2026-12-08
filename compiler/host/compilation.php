@@ -61,7 +61,7 @@ final class Compilation_Inspection
 			$result['functions'][] = ['name' => $function->name(), 'called_type' => $function->instance?->called->declaration()->name(), 'return_type' => $function->return_type_def()->name,
 				'parameters' => array_map(static fn(ast_parameter_declaration $parameter): array => [
 					'name' => $parameter->short_name, 'type' => $parameter->type_def()->name, 'id' => $parameter->storage_id(),
-					'passing' => $parameter->mode->name, 'default_conversion' => $parameter->default_value === null ? null : value_conversion::name($parameter->default_conversion()),
+					'passing' => $parameter->mode->name, 'default_conversion' => $parameter->effective_default() === null ? null : value_conversion::name($parameter->default_conversion()),
 				], $function->parameters), 'body' => $function->optional_body() === null ? null : self::body($function->body())];
 		});
 		return $result;

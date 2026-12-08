@@ -163,6 +163,9 @@ final class Preparation
 			? new Constructor_Initialization($function->parent) : null;
 		$view = null;
 		foreach ($function->parameters as $parameter) {
+			if ($parameter instanceof ast_field_parameter && isset($this->constructor_initialization->states[$parameter->short_name])) {
+				$this->constructor_initialization->states[$parameter->short_name] = 1;
+			}
 			if ($parameter->type_def() instanceof record_type_definition && $parameter->mode === passing_mode::value) {
 				$this->dependencies?->watch($this->symbols->entry($parameter->type_def()->declaration->symbol_key()), $owner);
 				$this->reserve_array_bytes($parameter->type_def()->array_bytes(), $parameter);
@@ -1549,7 +1552,7 @@ final class Preparation
 	}
 
 	/** Prepare ordered elements once using the destination contract; nested literals inherit their element destination. */
-	private function collection(ast_collection_expression $syntax, type_definition&indexed_collection_type $type, ?string $initializing): void
+	private static function collection(ast_collection_expression $syntax, type_definition&indexed_collection_type $type, callable $prepare): void
 	{
 		if ($type instanceof fixed_array_type && count($syntax->elements) !== $type->extent) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Fixed-array initializer must match extent ' . $type->extent);
@@ -1564,10 +1567,54 @@ final class Preparation
 		$destination = $type->write_type();
 		$conversions = [];
 		foreach ($syntax->elements as $element) {
-			$this->collection_element($element, $destination, $initializing);
+			$prepare($element, $destination);
 			$conversions[] = $destination->prepare_conversion($element, conversion_context::typed_destination);
 		}
 		$syntax->settle_collection($type, $conversions);
+	}
+
+	/** Field defaults have no local scope. Resolve scalar leaves and watch constants on the declaring layout. */
+	public static function field_collection(ast_collection_expression|ast_keyed_collection_expression $syntax,
+		type_definition $type, dependency_watcher $watcher, scope $symbols, ?Dependency_Watches $dependencies): void
+	{
+		if (!($type instanceof indexed_collection_type && ($type instanceof sequence_initializer_type || $type instanceof keyed_initializer_type))
+			|| $type instanceof boxed_type_definition || $syntax instanceof ast_tuple_expression) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Collection field default requires a typed vector or hash');
+		}
+		$prepare = static function (ast_expression $element) use ($watcher, $symbols, $dependencies): void {
+			$element->reset_preparation();
+			if ($element instanceof ast_unary_expression && $element->operator !== unary_operator::bit_not
+				&& ($element->operand instanceof ast_integer_expression || $element->operand instanceof ast_float_expression)) {
+				$element->operand->reset_preparation();
+				type_registry::prepare_literal($element->operand);
+				$element->operand->type_def()->prepare_unary($element);
+				return;
+			}
+			if (($literal = type_registry::literal_type($element)) !== null) {
+				$literal->prepare_literal($element);
+				return;
+			}
+			if ($element::class === ast_name_expression::class && !str_contains($element->name, '::')
+				&& ($element->constant_only || $element->source()->flavor !== flavor::php)) {
+				$file = $element->lexical_root();
+				$entry = $symbols->entry($file->constant_key($element->name));
+				$dependencies?->watch($entry, $watcher);
+				if ($entry->declaration() instanceof ast_constant_declaration) {
+					$element->settle_constant($entry);
+					return;
+				}
+				$builtin = $file->type_availability->runtime_constant($file->runtime_constant_key($element->name), $element->source()->flavor);
+				if ($builtin !== null) {
+					$element->settle_runtime_constant($builtin);
+					return;
+				}
+				throw new diagnostic($element->source(), $element->byte_start(), 'Unknown field initializer constant: ' . $element->name);
+			}
+			throw new diagnostic($element->source(), $element->byte_start(), 'Collection field default requires scalar literals or constants');
+		};
+		if ($syntax instanceof ast_collection_expression) self::collection($syntax, $type, $prepare);
+		elseif ($type instanceof keyed_initializer_type) self::keyed_collection($syntax, $type, $prepare);
+		else throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Keyed initializer requires an explicitly typed published keyed destination');
 	}
 
 	/** A nested keyed literal with a family-specific spelling keeps that family. */
@@ -1607,16 +1654,24 @@ final class Preparation
 			if ($type instanceof fixed_array_type && !($syntax->parent instanceof ast_local_declaration || $syntax->parent instanceof ast_collection_expression)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Fixed-array literal requires a local initializer');
 			}
-			$this->collection($syntax, $type, $initializing);
+			self::collection($syntax, $type, fn(ast_expression $element, type_definition $destination) => $this->collection_element($element, $destination, $initializing));
 			return;
 		}
 		if (!($type instanceof keyed_initializer_type)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Keyed initializer requires an explicitly typed published keyed destination');
 		}
+		self::keyed_collection($syntax, $type, function (ast_expression $element, ?type_definition $destination) use ($initializing, $prepared_key) {
+			if ($destination !== null) $this->collection_element($element, $destination, $initializing);
+			elseif ($element !== $prepared_key) $this->value($element, $initializing);
+		});
+	}
+
+	private static function keyed_collection(ast_keyed_collection_expression $syntax, type_definition&keyed_initializer_type $type, callable $prepare): void
+	{
 		foreach ($syntax->entries as $entry) {
-			if ($entry->key !== $prepared_key) $this->value($entry->key, $initializing);
+			$prepare($entry->key, null);
 			$type->prepare_key($entry->key);
-			$this->collection_element($entry->value, $type->write_type(), $initializing);
+			$prepare($entry->value, $type->write_type());
 			$entry->conversion = $type->write_type()->prepare_conversion($entry->value, conversion_context::typed_destination);
 		}
 		$syntax->settle_collection($type);

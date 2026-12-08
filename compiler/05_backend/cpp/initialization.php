@@ -24,16 +24,17 @@ final class Cpp_List_Initialization
 	}
 
 	/** @param string[] $elements Converted element expressions in source order. */
-	public static function expression(initialization_transport $binding, array $elements /** list<string> */): string
+	public static function expression(initialization_transport $binding, array $elements /** list<string> */, bool $capture = true): string
 	{
 		$count = count($elements);
 		$type = $binding->element;
 		$values = implode(', ', $elements);
+		$lambda = $capture ? '[&]' : '[]';
 		if ($count <= $binding->inline_entries) {
-			return "([&]() {\n    $type input[]{{$values}};\n"
+			return "({$lambda}() {\n    $type input[]{{$values}};\n"
 				. "    return $binding->factory(input, $count);\n}())";
 		}
-		return "([&]() {\n    $binding->input input(new $type" . "[$count]{{$values}});\n"
+		return "({$lambda}() {\n    $binding->input input(new $type" . "[$count]{{$values}});\n"
 			. "    return $binding->factory(input.data(), $count);\n}())";
 	}
 }

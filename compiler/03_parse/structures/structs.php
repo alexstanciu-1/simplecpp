@@ -117,6 +117,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 	public readonly record_kind $kind;
 	public readonly bool $is_abstract;
 	public readonly bool $is_final;
+	public readonly bool $is_readonly;
 	public readonly bool $is_data;
 	private readonly int $name_at /** uint32 */;
 	/** Public typed inputs for synthesized keyed construction, in declaration order. */
@@ -135,7 +136,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 	 */
 	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
 		int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_record_member> */ = [],
-		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, array $interface_references /** list<ast_type_reference> */ = [], bool $final = false, array $hooks /** array<string,list<ast_function_declaration>> */ = [], bool $data = false, ?int $name_at = null)
+		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, array $interface_references /** list<ast_type_reference> */ = [], bool $final = false, array $hooks /** array<string,list<ast_function_declaration>> */ = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false)
 	{
 		parent::__construct($start, $end);
 		$this->short_name = $name;
@@ -165,6 +166,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 		$this->kind = $kind;
 		$this->is_abstract = $abstract;
 		$this->is_final = $final;
+		$this->is_readonly = $readonly_class;
 		$this->is_data = $data;
 		$this->name_at = $name_at ?? $start + 1;
 		$this->data_constructor = $data && !isset($methods['__construct']) ? new data_constructor_signature($this) : null;

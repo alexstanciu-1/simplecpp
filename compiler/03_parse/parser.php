@@ -167,13 +167,14 @@ final class Parser
 			if ($attributes && ($this->cursor->at_end() || $this->cursor->tokens->text_at($this->cursor->position()) !== 'data')) {
 				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Reflection attributes require a data class or data struct');
 			}
-			$data_record = $this->cursor->tokens->text_at($this->cursor->position()) === 'data'
+			$word = $this->cursor->tokens->text_at($this->cursor->position());
+			$record_modifier = ($word === 'data' || ($word === 'readonly' && $this->cursor->tokens->source->flavor === flavor::php))
 				&& isset($this->cursor->tokens->tokens[$this->cursor->position() + 1])
-				&& in_array($this->cursor->tokens->text_at($this->cursor->position() + 1), ['class', 'struct', 'abstract', 'final'], true);
-			if ($data_record || $this->cursor->keyword('trait') || $this->cursor->keyword('interface') || (!($grammar instanceof Python_Grammar) && $this->cursor->tokens->text_at($this->cursor->position()) === 'final') || $this->cursor->keyword('abstract') || $this->cursor->keyword('global') || $this->cursor->keyword('const') || $this->cursor->keyword('struct') || $this->cursor->keyword('class') || $this->cursor->keyword('enum')) {
+				&& in_array($this->cursor->tokens->text_at($this->cursor->position() + 1), ['class', 'struct', 'abstract', 'final', 'readonly', 'data', 'interface', 'trait'], true);
+			if ($record_modifier || $this->cursor->keyword('trait') || $this->cursor->keyword('interface') || (!($grammar instanceof Python_Grammar) && $this->cursor->tokens->text_at($this->cursor->position()) === 'final') || $this->cursor->keyword('abstract') || $this->cursor->keyword('global') || $this->cursor->keyword('const') || $this->cursor->keyword('struct') || $this->cursor->keyword('class') || $this->cursor->keyword('enum')) {
 				$members = [];
 				$node = match ($this->cursor->tokens->text_at($this->cursor->position())) {
-					'data', 'trait', 'abstract', 'final', 'struct', 'class', 'interface' => Record_Syntax::read($this, $grammar, $members),
+					'readonly', 'data', 'trait', 'abstract', 'final', 'struct', 'class', 'interface' => Record_Syntax::read($this, $grammar, $members),
 					'enum' => Enum_Syntax::read($this, $grammar, $members),
 					'const' => Constant_Syntax::read($this, namespace_constant: true),
 					'global' => Global_Syntax::read($this),
@@ -1030,7 +1031,15 @@ final class Parser
 					'Declare the field in the class body and assign it from a typed constructor parameter');
 			}
 			$start = $this->cursor->position();
-			if (in_array($this->cursor->tokens->source->flavor, [flavor::js, flavor::python], true)) {
+			$field_input = $constructor && $this->cursor->tokens->source->flavor === flavor::php
+				&& $this->cursor->tokens->text_at($start) === 'set' && $this->cursor->next_is(token_kind::colon);
+			if ($field_input) {
+				$this->cursor->take($this->cursor->tokens->tokens[$start]->kind, 'set');
+				$this->cursor->take(token_kind::colon, ':');
+				$name = $this->cursor->binding_name(token_kind::variable);
+				$type = null;
+				$mode = passing_mode::value;
+			} elseif (in_array($this->cursor->tokens->source->flavor, [flavor::js, flavor::python], true)) {
 				$mode = $this->cursor->tokens->source->flavor === flavor::python ? passing_mode::value : $this->parameter_mode();
 				$name = $this->cursor->name(token_kind::identifier);
 				$type = null;
@@ -1085,9 +1094,13 @@ final class Parser
 			$default = null;
 			if ($this->cursor->is(token_kind::assign)) {
 				$this->cursor->take(token_kind::assign, '=');
-				$default = $this->value();
+				$default = $field_input && ($this->cursor->is(token_kind::minus) || $this->cursor->is(token_kind::plus))
+					&& $this->cursor->next_is(token_kind::integer)
+					? $this->literal_initializer('Expected signed integer default') : $this->value();
 			}
-			$parameters[] = new ast_parameter_declaration($name, $type, count($parameters), $start, $this->cursor->position(), $default, $mode);
+			$parameters[] = $field_input
+				? new ast_field_parameter($name, null, count($parameters), $start, $this->cursor->position(), $default)
+				: new ast_parameter_declaration($name, $type, count($parameters), $start, $this->cursor->position(), $default, $mode);
 			if (!$this->cursor->is(token_kind::comma)) {
 				break;
 			}
@@ -1574,7 +1587,7 @@ final class Parser
 	}
 
 	/** Parse a declaration literal, optionally retaining a name for an enum field default. */
-	public function literal_initializer(string $diagnostic, bool $allow_case = false): ast_expression
+	public function literal_initializer(string $diagnostic, bool $allow_case = false, bool $allow_collection = false): ast_expression
 	{
 		$cursor = $this->cursor;
 		$literal_start = $cursor->position();
@@ -1586,6 +1599,7 @@ final class Parser
 		else {
 			$initializer = $this->assignment_value();
 		}
+		if ($allow_collection && ($initializer instanceof ast_collection_expression || $initializer instanceof ast_keyed_collection_expression)) return $initializer;
 		if (type_registry::literal_type($initializer) === null && !($allow_case && $initializer instanceof ast_name_expression
 			&& !($initializer instanceof ast_qualified_data) && !($initializer instanceof ast_called_type_name))) {
 			throw new diagnostic($cursor->tokens->source, $cursor->offset(), $diagnostic);

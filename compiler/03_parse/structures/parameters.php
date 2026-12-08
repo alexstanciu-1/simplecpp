@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** A function-owned typed parameter, indexed as body storage: function f(int &$value): void. */
-final class ast_parameter_declaration extends ast_node implements ast_local_binding
+class ast_parameter_declaration extends ast_node implements ast_local_binding
 {
 	use direct_name_target;
 	use indirect_call_target;
@@ -43,6 +43,11 @@ final class ast_parameter_declaration extends ast_node implements ast_local_bind
 	}
 
 	/** METHODS */
+	public function effective_default(): ?ast_expression
+	{
+		return $this->default_value;
+	}
+
 	public function is_readonly_pack(): bool
 	{
 		return $this->type_reference instanceof ast_variadic_type_reference && $this->type_reference->read_only;
@@ -83,7 +88,7 @@ final class ast_parameter_declaration extends ast_node implements ast_local_bind
 
 	public function settle_default(int $conversion /** uint16 */): void
 	{
-		if (($this->default_value === null) || ($this->default_conversion !== null)) {
+		if (($this->effective_default() === null) || ($this->default_conversion !== null)) {
 			throw new \LogicException('Invalid parameter default settlement');
 		}
 		$this->default_conversion = $conversion;
@@ -114,5 +119,24 @@ final class ast_parameter_declaration extends ast_node implements ast_local_bind
 	{
 		$position = $this->source()->flavor === flavor::js ? $this->start : ($this->type_reference?->end ?? $this->start);
 		return $position + ($this->mode !== passing_mode::value ? 1 : 0);
+	}
+}
+
+/** Constructor input set:$name. The declaring record owns the field and its default syntax. */
+final class ast_field_parameter extends ast_parameter_declaration
+{
+	public function field(): ?ast_instance_field
+	{
+		return $this->parent->parent->fields[$this->short_name] ?? null;
+	}
+
+	public function effective_default(): ?ast_expression
+	{
+		return $this->default_value ?? $this->field()?->initializer;
+	}
+
+	public function name_position(): int
+	{
+		return $this->start + 2;
 	}
 }

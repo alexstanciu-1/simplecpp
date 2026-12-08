@@ -167,7 +167,7 @@ trait ast_parameter_list
 		$count = count($this->parameters);
 		if ($supplied >= $count) return $supplied === $count || $this->variadic_slot() !== null;
 		$omitted = $this->parameters[$supplied];
-		return $omitted->default_value !== null || $omitted->type_reference instanceof ast_variadic_type_reference;
+		return $omitted->effective_default() !== null || $omitted->type_reference instanceof ast_variadic_type_reference;
 	}
 }
 
@@ -574,7 +574,7 @@ final class Named_Arguments
 			if ($slot === $variadic || isset($used[$slot])) continue;
 			if ($function instanceof runtime_function && $slot >= $function->required_parameters && $slot >= count($slots)) continue;
 			if ($function instanceof runtime_function || ($function instanceof data_constructor_signature
-				? $function->parameters[$slot]->required_data_input() : $function->parameters[$slot]->default_value === null)) {
+				? $function->parameters[$slot]->required_data_input() : $function->parameters[$slot]->effective_default() === null)) {
 				throw new diagnostic($site->source(), $site->byte_start(), 'Missing required argument: ' . $name);
 			}
 			$slots[] = $slot;

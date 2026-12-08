@@ -5,8 +5,12 @@ Doc Status: supporting
 Published vector/hash specializations may be instance fields in any flavor. Omitted
 initializers mean an empty collection, including nested inline records and shared record
 construction. The existing emitter uses native member `{}` initialization; runtime default
-constructors and RAII own storage. Explicit `= []`, populated field defaults, static
-collection properties and new element specializations remain deferred.
+constructors and RAII own storage. Instance and static fields can also declare a flat
+collection literal. Scalar literals and namespace constants supply elements, keys and
+values using the ordinary typed RHS conversions. For example, `private vector<int>
+$levels = [0, SomeConstant];` uses the constant visible in the declaring file.
+Each new instance gets its own default before the constructor body runs. Static
+properties initialize once. Field defaults have no receiver or constructor-local scope.
 
 ```php
 struct Record {

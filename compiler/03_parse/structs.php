@@ -30,15 +30,19 @@ final class Record_Syntax
 		$abstract = false;
 		$final = false;
 		$data = false;
-		while (!$c->at_end() && in_array($modifier = $c->tokens->text_at($c->position()), ['abstract', 'final', 'data'], true)) {
-			if (($modifier === 'abstract' && $abstract) || ($modifier === 'final' && $final) || ($modifier === 'data' && $data)) {
+		$readonly_class = false;
+		while (!$c->at_end() && in_array($modifier = $c->tokens->text_at($c->position()), ['abstract', 'final', 'data', 'readonly'], true)) {
+			if ($modifier === 'readonly' && $flavor !== flavor::php) break;
+			if (($modifier === 'readonly' && $readonly_class) || ($modifier === 'abstract' && $abstract) || ($modifier === 'final' && $final) || ($modifier === 'data' && $data)) {
 				throw new diagnostic($c->tokens->source, $c->offset(), 'Duplicate class modifier: ' . $modifier);
 			}
 			if ($modifier === 'abstract') $abstract = true;
 			elseif ($modifier === 'final') $final = true;
+			elseif ($modifier === 'readonly') $readonly_class = true;
 			else $data = true;
 			$c->take($c->tokens->tokens[$c->position()]->kind, $modifier);
 		}
+		if ($readonly_class && !$c->keyword('class')) throw new diagnostic($c->tokens->source, $c->offset(), 'Readonly requires a class');
 		if ($data && !($c->keyword('class') || $c->keyword('struct'))) throw new diagnostic($c->tokens->source, $c->offset(), 'Data requires a class or struct');
 		$trait = $c->keyword('trait');
 		$kind = $c->keyword('interface') ? record_kind::interface_type
@@ -94,7 +98,7 @@ final class Record_Syntax
 		$body_start = $c->position();
 		$uses = [];
 		$aliases = [];
-		$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $aliases);
+		$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $aliases, readonly_class: $readonly_class);
 		if ($trait) return new ast_trait_declaration($name, $parser->source_namespace(), $start, $c->position(), $body_start, $fields, $members, $uses);
 		$hooks = [];
 		$parser->contribute($name, $uses, $aliases, $fields, $members, $hooks);
@@ -102,7 +106,7 @@ final class Record_Syntax
 		if ($flavor === flavor::python) {
 			while ($c->tokens->tokens[$end - 1]->kind === token_kind::dedent) --$end;
 		}
-		$record = new ast_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at);
+		$record = new ast_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $members, $base, $kind, $abstract, $interfaces, $final, $hooks, $data, $name_at, $readonly_class);
 		foreach ($uses as $use) $use->attach($record);
 		return $record;
 	}
@@ -114,7 +118,7 @@ final class Record_Syntax
 	 * @return ast_instance_field[]
 	 */
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, array &$members /** list<ast_node> */, array &$uses /** array<string,ast_type_reference> */, array &$aliases /** array<string,list<trait_method_alias>> */ = [], ?string $origin_name = null): array /** array<string,ast_instance_field> */
+		bool $derived, bool $trait, array &$members /** list<ast_node> */, array &$uses /** array<string,ast_type_reference> */, array &$aliases /** array<string,list<trait_method_alias>> */ = [], ?string $origin_name = null, bool $readonly_class = false): array /** array<string,ast_instance_field> */
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;
@@ -309,10 +313,10 @@ final class Record_Syntax
 			$initializer = null;
 			if ($c->is(token_kind::assign)) {
 				$c->take(token_kind::assign, '=');
-				$initializer = $parser->literal_initializer('Field initializer requires a literal or enum case', allow_case: true);
+				$initializer = $parser->literal_initializer('Field initializer requires a literal or enum case', allow_case: true, allow_collection: true);
 			}
 			$end = $c->take($python ? token_kind::newline : token_kind::semicolon, $python ? 'NEWLINE' : ';') + 1;
-			$node = new ast_instance_field($field, $type, $field_start, $end, $private, $initializer, $protected, $readonly);
+			$node = new ast_instance_field($field, $type, $field_start, $end, $private, $initializer, $protected, $readonly || $readonly_class);
 			if ($attributes) $parser->attach_attributes($node, $attributes);
 			if (isset($fields[$field])) {
 				$tail = $fields[$field];

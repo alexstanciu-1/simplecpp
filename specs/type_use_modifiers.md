@@ -8,6 +8,8 @@ A required object or interface and its nullable form have distinct source identi
 
 Required class fields must be initialized on every normal constructor exit. A throwing path need not complete initialization. Assignment establishes initialization after successful conversion. A read on the current receiver requires the field to be initialized. An ordinary method call on that receiver requires all tracked fields to be initialized. Base construction initializes the base fields. Direct writes and structured branches can establish initialization. Loops alone cannot establish it. Mutable fields permit reassignment and readonly fields permit a single write.
 
+In PHP flavor, `readonly class` makes every declared instance field readonly under the same constructor rules. Base and derived classes must agree on the class modifier. Static methods and constants are allowed. Static properties and mutable fields contributed by traits are rejected.
+
 ### Temporary field storage exceptions
 
 A nominal shared-object instance field of a struct may start empty and later be reset to null, even when spelled without a question mark. Reading it through a required boundary checks presence. A required static field may have empty initial storage or a null initializer. Subsequent assignment to it follows the required-value rule.

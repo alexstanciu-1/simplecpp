@@ -23,8 +23,8 @@ final class Syntax_Inspection
 			$body = array_map(self::statement(...), $function->optional_body()?->statements ?? []);
 			$functions[] = ['name' => self::name($function, $function->short_name, $function->name_position()),
 				'parameters' => array_map(static fn(ast_parameter_declaration $parameter): array => [
-					'name' => $parameter->short_name, 'type' => $parameter->type_reference->spelling(),
-					'default' => $parameter->default_value?->source_text(), 'passing' => $parameter->mode->name,
+					'name' => $parameter->short_name, 'type' => ($parameter instanceof ast_field_parameter ? $parameter->field()?->type_reference : $parameter->type_reference)?->spelling(),
+					'default' => $parameter->effective_default()?->source_text(), 'passing' => $parameter->mode->name,
 				], $function->parameters),
 				'return_type' => self::name($function, $function->return_type_reference?->spelling(), $function->return_type_position()),
 				'qualified_name' => $function->name(), 'namespace' => $function->namespace,

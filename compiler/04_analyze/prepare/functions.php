@@ -274,7 +274,14 @@ final class Function_Preparation
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Yield producers require by-value parameters');
 			}
 			$parameter->reset_preparation();
-			if (in_array($parameter->type_reference->name, ['segment', 'read_segment', 'hash_segment', 'read_hash_segment'], true) && $parameter->type_reference->first_child !== null) {
+			if ($parameter instanceof ast_field_parameter) {
+				$field = $parameter->field() ?? throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a declared instance field: ' . $parameter->short_name);
+				$dependencies?->watch($symbols->entry($declaration->parent->symbol_key()), $watcher);
+				$parameter_type = $field->type_def();
+				if ($parameter_type instanceof fixed_array_type || $parameter_type->concrete_storage_support('copy_constructible') === false) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a copyable field: ' . $parameter->short_name);
+				}
+			} elseif (in_array($parameter->type_reference->name, ['segment', 'read_segment', 'hash_segment', 'read_hash_segment'], true) && $parameter->type_reference->first_child !== null) {
 				if (!type_registry::HAS_MT_SEGMENTS) throw new diagnostic($parameter->source(), $parameter->byte_start(), 'MT segments unavailable in this runtime');
 				$child = $parameter->type_reference->first_child;
 				$hash = in_array($parameter->type_reference->name, ['hash_segment', 'read_hash_segment'], true);
@@ -337,8 +344,13 @@ final class Function_Preparation
 				self::require_pack_type($parameter, $parameter_type);
 			}
 			$parameter->settle_type($parameter_type);
-			if (($optional || $parameter->default_value !== null) && !($parameter->type_reference instanceof ast_variadic_type_reference)) {
-				self::parameter_default($parameter, $symbols, $watcher, $dependencies);
+			if (($optional || $parameter->effective_default() !== null) && !($parameter->type_reference instanceof ast_variadic_type_reference)) {
+				if ($parameter instanceof ast_field_parameter && $parameter->default_value === null && $field->initializer !== null) {
+					$parameter->settle_default($field->conversion);
+				} elseif ($parameter instanceof ast_field_parameter && ($parameter->default_value instanceof ast_collection_expression || $parameter->default_value instanceof ast_keyed_collection_expression)) {
+					Preparation::field_collection($parameter->default_value, $parameter_type, $watcher, $symbols, $dependencies);
+					$parameter->settle_default(value_conversion::identity);
+				} else self::parameter_default($parameter, $symbols, $watcher, $dependencies);
 				$optional = true;
 			}
 		}

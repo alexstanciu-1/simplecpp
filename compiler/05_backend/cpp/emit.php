@@ -673,6 +673,11 @@ CPP;
 		foreach (array_merge($literal->type_def()->cpp_headers(), $type->conversion_headers($conversion)) as $header) {
 			$headers[$header] = true;
 		}
+		if ($literal instanceof ast_collection_expression || $literal instanceof ast_keyed_collection_expression) {
+			$globals = [];
+			$declarations = new cpp_declaration_requirements();
+			return $this->value($literal, $globals, $declarations, $headers);
+		}
 		if ($literal instanceof ast_name_expression && $type instanceof enum_type_definition) return $type->cpp_case($literal->declaration());
 		return self::plain_integer_literal($literal, $conversion)
 			?? $this->conversion($type, $conversion, $literal->type_def()->lower_cpp_literal($literal), $literal);
@@ -930,8 +935,9 @@ CPP;
 		foreach ($file->globals() as $global) {
 			$eligible = false;
 			$type = $global->type_def();
+			if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
 			$initializer = $global->initializer === null ? '{}' : $this->declaration_initialization($type, $global->initializer, $global->initialization(), $required_headers);
-			$qualifier = $global->initializer === null || $global->initializer instanceof ast_string_expression ? '' : 'constinit ';
+			$qualifier = $global->initializer === null || ($global->initializer instanceof ast_string_expression || $global->initializer instanceof ast_collection_expression || $global->initializer instanceof ast_keyed_collection_expression) ? '' : 'constinit ';
 			$definitions[] = $qualifier . $type->cpp_type() . ' ' . self::global_name($global)
 				. ' = ' . $initializer . ";\n";
 			foreach ($type->cpp_headers() as $header) {
@@ -986,7 +992,7 @@ CPP;
 					foreach ($function->parameters as $parameter) {
 						$defaults[] = $parameter->type_reference instanceof ast_variadic_type_reference
 							? $parameter->type_def()->lower_cpp_empty()
-							: $this->declaration_initialization($parameter->type_def(), $parameter->default_value,
+							: $this->declaration_initialization($parameter->type_def(), $parameter->effective_default(),
 								$parameter->default_conversion(), $required_headers);
 					}
 					$name = Cpp_Identifier::source($function->parent->short_name);
@@ -1038,6 +1044,17 @@ CPP;
 				$definitions[] = $signature . ' : ' . $name . '(scpp_escape_parameter_refs{}, ' . implode(', ', $names) . ") {}\n";
 				$refs = $this->parameters($function, $required_headers, false, borrowed_inputs: true);
 				$signature = $function->parent->definition->cpp_type() . '::' . $name . '(scpp_escape_parameter_refs, ' . implode(', ', $refs) . ')';
+			}
+			if ($function->is_constructor()) {
+				$inputs = [];
+				foreach ($function->parameters as $parameter) {
+					if ($parameter instanceof ast_field_parameter) $inputs[$parameter->short_name] = $this->name($parameter);
+				}
+				if ($inputs !== []) foreach ($function->parent->fields as $field) {
+					if (isset($inputs[$field->short_name])) {
+						$base_initializer .= ($base_initializer === '' ? ' : ' : ', ') . Cpp_Identifier::source($field->short_name) . '(' . $inputs[$field->short_name] . ')';
+					}
+				}
 			}
 			$scope = self::function_scope($function);
 			$body_text = $this->scoped_spelling($this->local_imports() . implode("\n", $lines), $scope, body: true);
@@ -3437,7 +3454,7 @@ CPP;
 				$elements[] = '{' . $type->lower_cpp_key($entry->key, $key) . ', '
 					. $type->write_type()->lower_cpp_exact_argument($entry->value, $conversion, $operand, $this->inline_adapters) . '}';
 			}
-			return Cpp_List_Initialization::expression($type->keyed_initialization(), $elements);
+			return Cpp_List_Initialization::expression($type->keyed_initialization(), $elements, !($value->parent instanceof ast_literal_declaration || $value->parent instanceof ast_instance_field));
 		}
 		if ($value instanceof ast_collection_expression) {
 			/** @var indexed_collection_type $type */
@@ -3458,7 +3475,9 @@ CPP;
 			if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
 			$binding = $value instanceof ast_tuple_expression ? $type->tuple_initialization() : $type->list_initialization();
 			$elements = [];
-			$code = $binding === null ? '[&]() { ' . $type->cpp_type() . ' sequence = ' . $type->lower_cpp_empty() . '; ' : '';
+			$capture_locals = !($value->parent instanceof ast_literal_declaration || $value->parent instanceof ast_instance_field);
+			$capture = $capture_locals ? '[&]' : '[]';
+			$code = $binding === null ? $capture . '() { ' . $type->cpp_type() . ' sequence = ' . $type->lower_cpp_empty() . '; ' : '';
 			foreach ($value->elements as $position => $element) {
 				$operand = $this->value($element, $global_references, $declarations, $required_headers);
 				$conversion = $value->element_conversion($position);
@@ -3467,7 +3486,7 @@ CPP;
 					$elements[] = $type->write_type()->lower_cpp_exact_argument($element, $conversion, $operand, $this->inline_adapters);
 				} else $code .= $type->lower_cpp_sequence_append($element, $conversion, 'sequence', $operand, $this->inline_adapters) . '; ';
 			}
-			return $binding !== null ? Cpp_List_Initialization::expression($binding, $elements) : $code . 'return sequence; }()';
+			return $binding !== null ? Cpp_List_Initialization::expression($binding, $elements, $capture_locals) : $code . 'return sequence; }()';
 		}
 		if ($value instanceof ast_index_expression) {
 			/** @var index_read_type $type */
@@ -3977,7 +3996,7 @@ CPP;
 				} else {
 					$position = $reversed ? 0 : 1;
 					$parameter = $function->parameters[1];
-					$key = $value->arguments[$position] ?? $parameter->default_value;
+					$key = $value->arguments[$position] ?? $parameter->effective_default();
 					$conversion = isset($value->arguments[$position]) ? $value->conversion($position) : $parameter->default_conversion();
 					if ($conversion === value_conversion::identity && $key->type_def() === $parameter->type_def()
 						&& ($key->is_effect_free_literal() || self::plain_local_read($key))) {
@@ -4329,7 +4348,7 @@ CPP;
 				$direct = false;
 				continue;
 			}
-			$argument = $operands[$index] ?? $parameter->default_value;
+			$argument = $operands[$index] ?? $parameter->effective_default();
 			$conversion = isset($operands[$index]) ? $value->conversion($index) : $parameter->default_conversion();
 			$type = $callback || $runtime ? $parameter : $parameter->type_def();
 			$by_value = $parameter instanceof ast_instance_field || ($runtime ? !$function->is_reference($value->named->slots[$index] ?? $index) : ($callback ? $function->input_mode($index) : $parameter->mode) === passing_mode::value);
@@ -4754,7 +4773,7 @@ CPP;
 					}
 					continue;
 				}
-				$argument = $site->arguments[$index] ?? $parameter->default_value;
+				$argument = $site->arguments[$index] ?? $parameter->effective_default();
 				$conversion = isset($site->arguments[$index]) ? $site->conversion($index) : $parameter->default_conversion();
 				$type = $parameter->type_def();
 				foreach ($type->conversion_headers($conversion) as $header) $headers[$header] = true;
@@ -4842,7 +4861,8 @@ CPP;
 		}
 		foreach ($record->static_properties as $property) {
 			$type = $property->type_def();
-			if ($type instanceof owned_callable_type) self::visit_signature_type_dependencies($type, $collect);
+			if ($type instanceof application_collection_type) $collect($type);
+			elseif ($type instanceof owned_callable_type) self::visit_signature_type_dependencies($type, $collect);
 		}
 		foreach ($record->definition->constructor()?->parameters ?? [] as $parameter) {
 			self::visit_signature_type_dependencies($parameter->type_def(), $collect);
