@@ -80,7 +80,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 05_backend/cpp/bundle	76	72	0	4	0
 05_backend/cpp/bundle_records	56	56	0	0	0
 05_backend/cpp/concrete	35	34	0	1	0
-05_backend/cpp/emit	644	630	1	13	11
+05_backend/cpp/emit	652	638	1	13	11
 05_backend/cpp/exceptions	3	3	0	0	0
 05_backend/cpp/finally	33	33	0	0	0
 05_backend/cpp/generator	48	48	0	0	4

@@ -12,8 +12,8 @@ Collection and record mappings	compiler-scpp/04_analyze/prepare/destination.phs	
 Collection and record mappings	compiler-scpp/04_analyze/prepare/mt_traversal.phs	12	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	568	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	633	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1485	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1485	Unknown or unsupported parameter type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1503	Unknown or unsupported parameter type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1503	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/headers.phs	33	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/program.phs	25	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/compiler/symbols.phs	92	Unknown or unsupported type: array
@@ -44,4 +44,3 @@ Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_safety.phs	30	Unknown o
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/object_access.phs	17	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/prepare.phs	719	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/readonly.phs	75	Unknown or unsupported return type: never
-Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1111	Reference parameter defaults are deferred

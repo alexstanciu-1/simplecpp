@@ -4258,9 +4258,27 @@ CPP;
 	 */
 	private function retained_place(ast_expression $receiver, array &$globals /** array<string,ast_global_declaration> */,
 		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */,
-		array &$steps /** list<string> */, ?bool &$inline_storage = null, string $owner_name = 'receiver_owner', bool $full_expression = false): string
+		array &$steps /** list<string> */, string $owner_name = 'receiver_owner', bool $full_expression = false): string
+	{
+		$inline_storage = false;
+		return $this->retained_place_with_storage($receiver, $globals, $declarations, $headers, $steps,
+			$inline_storage, $owner_name, $full_expression);
+	}
+
+	/**
+	 * Report whether the selected place can serve directly as a method receiver.
+	 * @param ast_global_declaration[] $globals
+	 * @param cpp_declaration_requirements $declarations
+	 * @param bool[] $headers
+	 * @param string[] $steps
+	 */
+	private function retained_place_with_storage(ast_expression $receiver, array &$globals /** array<string,ast_global_declaration> */,
+		cpp_declaration_requirements $declarations, array &$headers /** array<string,bool> */,
+		array &$steps /** list<string> */, bool &$inline_storage, string $owner_name = 'receiver_owner', bool $full_expression = false): string
 	{
 		if ($receiver instanceof ast_index_expression && $receiver->receiver->type_def() instanceof fixed_array_type) {
+			// The checked index must be evaluated before later method arguments.
+			$inline_storage = false;
 			$type = $receiver->receiver->type_def();
 			$place = $this->retained_place($receiver->receiver, $globals, $declarations, $headers, $steps, owner_name: $owner_name, full_expression: $full_expression);
 			$key = $this->value($receiver->index, $globals, $declarations, $headers);
@@ -4379,7 +4397,7 @@ CPP;
 		} elseif ($method) {
 			$inline_storage = $value->ancestor_dispatch;
 			$direct_borrow = $value->receiver?->member_borrow !== null && !$value->has_nonliteral_arguments();
-			$place = $selected_receiver ?? ($value->ancestor_dispatch ? 'scpp_self' : $this->retained_place($value->receiver,
+			$place = $selected_receiver ?? ($value->ancestor_dispatch ? 'scpp_self' : $this->retained_place_with_storage($value->receiver,
 				$global_references, $declarations, $required_headers, $steps, $inline_storage, 'receiver_owner' . $suffix, full_expression: $direct_borrow));
 			if ($selected_receiver === null && !$inline_storage && !$direct_borrow) {
 				$steps[] = 'auto&& receiver_payload' . $suffix . ' = ' . $place . ';';

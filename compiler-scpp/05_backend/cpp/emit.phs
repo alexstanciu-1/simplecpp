@@ -1108,7 +1108,25 @@ final class Cpp_Emitter
 	###:migration_map:class:Cpp_Emitter:method:retained_place:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
 	private function retained_place(ast_expression $receiver, hash<ast_global_declaration,string> &$globals,
 		cpp_declaration_requirements $declarations, hash<bool,string> &$headers,
-		vector<string> &$steps, ?bool &$inline_storage = null, string $owner_name = 'receiver_owner', bool $full_expression = false): string
+		vector<string> &$steps, string $owner_name = 'receiver_owner', bool $full_expression = false): string
+	{
+		return "";
+	}
+
+	/**
+	 * Report whether the selected place can serve directly as a method receiver.
+	 * @param ast_global_declaration[] $globals
+	 * @param cpp_declaration_requirements $declarations
+	 * @param bool[] $headers
+	 * @param string[] $steps
+	 */
+	###:migration_stub:class:Cpp_Emitter:method:retained_place_with_storage
+	###:migration_map:class:Cpp_Emitter:method:retained_place_with_storage:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Emitter:method:retained_place_with_storage:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Emitter:method:retained_place_with_storage:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
+	private function retained_place_with_storage(ast_expression $receiver, hash<ast_global_declaration,string> &$globals,
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers,
+		vector<string> &$steps, bool &$inline_storage, string $owner_name = 'receiver_owner', bool $full_expression = false): string
 	{
 		return "";
 	}

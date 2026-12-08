@@ -511,3 +511,17 @@ statement calls, a reference return, concatenated calls and a skipped RHS.
 Arithmetic argument order, comparisons, PHP interpolation order, namespaces
 and native file calls passed. All 151 staged files parsed. Two reference
 defaults and two optional-array diagnostics cleared, leaving 46 in 26 files.
+
+### G6 retained receiver storage
+
+Only method invocation consumes the inline-storage flag. It now requests a
+required boolean from `retained_place_with_storage()`; other consumers use
+`retained_place()` for the expression alone. Checked fixed-array indexing
+explicitly reports false so the selected element is bound before later arguments.
+Against e7ee6dd09, the inline-field and owner-replacement fixture and all 66
+namespace artifacts emitted identical C++. Both binaries printed
+`33RD55N0D0`: the original owner's destructor observed 5 and the replacement
+still held 0. Field borrowing, qualified receivers, last-owner writes and
+namespaces passed. All 151 files parsed; 45 diagnostics remain in 26 files.
+The grouped report has no visible reference-default diagnostic; the argument
+parser's optional label array still shares its signature with writable defaults.
