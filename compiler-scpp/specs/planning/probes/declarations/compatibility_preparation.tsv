@@ -3,9 +3,6 @@ Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	93	Unknown or unsupp
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	102	Unknown or unsupported parameter type: \Closure
 Collection and record mappings	compiler-scpp/01_prepare_inputs/manifest.phs	23	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/program.phs	75	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/project_records.phs	21	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/project_records.phs	63	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/project_records.phs	113	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/03_parse/collect/scope.phs	79	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/parser.phs	45	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/parser.phs	368	Unknown or unsupported type: array
@@ -30,19 +27,13 @@ Collection and record mappings	compiler-scpp/05_backend/cpp/bundle.phs	209	Unkno
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle.phs	215	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle.phs	233	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle.phs	233	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	11	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	25	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	63	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	121	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	138	Unsupported instance field type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	156	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	126	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1004	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1114	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1472	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1472	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/headers.phs	33	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/program.phs	27	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/program.phs	27	Unknown or unsupported type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/program.phs	25	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/compiler/diagnostics.phs	29	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/compiler/incremental_project.phs	45	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/compiler/incremental_project.phs	57	Unknown or unsupported return type: array

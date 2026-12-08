@@ -68,7 +68,7 @@ namespace
 			'Source metadata duplicated in other inputs');
 		verify(isset($state->other_inputs[$root . '/shared.hpp']), 'Shared header tracking lost');
 		verify($state->modules['app']->sources['main.cpp']->stat->size === 9, 'Source record incomplete');
-		verify(Project_Changes::valid(json_decode(json_encode($state->fields()), true)),
+		verify(Project_Changes::valid(json_decode(json_encode(\scpp\compiler\bundle_field_writer::record($state)), true)),
 			'Saved state does not round trip');
 		verify(!Project_Changes::valid(['version' => 2]), 'Old schema accepted');
 		$output = new cpp_program_output('app/main.cpp', ['app/main.cpp' => 'entry.cpp'], ['entry.cpp' => '// generated']);
@@ -76,7 +76,7 @@ namespace
 		$manifest = $root . '/out/manifest.json';
 		$previous = Cpp_Bundle::with_reader($root . '/out',
 			static fn(bool $present) => Cpp_Bundle::snapshot($root . '/out'));
-		verify(Cpp_Bundle::baseline($previous->manifest)->fields() === $state->fields(), 'Baseline changed');
+		verify(\scpp\compiler\bundle_field_writer::record(Cpp_Bundle::baseline($previous->manifest)) === \scpp\compiler\bundle_field_writer::record($state), 'Baseline changed');
 		verify(Cpp_Bundle::reuse($root . '/out', $state, $previous->manifest) !== null, 'Unchanged bundle not reusable');
 		Cpp_Bundle::write($root . '/out', $output, [], $state, $previous);
 		verify($GLOBALS['file_reads'][$manifest] === 1, 'Manifest reread during reuse or publication');
@@ -88,11 +88,11 @@ namespace
 			verify(str_contains($error->getMessage(), 'Program bundle changed'), $error->getMessage());
 		}
 		verify($GLOBALS['file_reads'][$manifest] === 1, 'Stale snapshot check reread the manifest');
-		verify(Project_Changes::capture($session, $root . '/facts.json', $root . '/out')->fields() === $state->fields(),
+		verify(\scpp\compiler\bundle_field_writer::record(Project_Changes::capture($session, $root . '/facts.json', $root . '/out')) === \scpp\compiler\bundle_field_writer::record($state),
 			'Output affected inputs');
 		verify($GLOBALS['directory_reads'][$root] === 2, 'Final capture reused stale scan state');
 		file_put_contents($root . '/shared.hpp', '// changed header');
-		verify(Project_Changes::capture($session, $root . '/facts.json', $root . '/out')->fields() !== $state->fields(),
+		verify(\scpp\compiler\bundle_field_writer::record(Project_Changes::capture($session, $root . '/facts.json', $root . '/out')) !== \scpp\compiler\bundle_field_writer::record($state),
 			'Shared header change missed');
 		// Legacy content comparison accepts the same bytes after replacement; the pinned handle above rejected it.
 		Cpp_Bundle::write($root . '/out', $output, [], $state, $previous->manifest);

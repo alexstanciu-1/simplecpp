@@ -4,11 +4,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Either partition state publishes its versioned manifest fields. */
-interface cpp_partition
+interface cpp_partition extends bundle_record
 {
-	/** @return array<string,mixed> */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array;
 }
 
 /** Digest retained until an eligible translation unit changes. */
@@ -20,11 +17,8 @@ final readonly class cpp_unsplit_partition implements cpp_partition
 	{
 	}
 
-	/** @return string[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,string> */
+	public function fields(bundle_field_writer $out): void
 	{
-		return [];
 	}
 }
 
@@ -58,16 +52,13 @@ final readonly class cpp_split_partition implements cpp_partition
 		throw new \Exception("Declaration stub");
 	}
 
-	/** @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		return [];
 	}
 }
 
 /** Published C++ artifact inventory shared by manifest publication and build reuse. */
-final readonly class cpp_published_inventory
+final readonly class cpp_published_inventory implements bundle_record
 {
 	/** PROPERTIES */
 	public string $format;
@@ -116,16 +107,13 @@ final readonly class cpp_published_inventory
 	}
 
 	/** METHODS */
-	/** @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		return [];
 	}
 }
 
 /** Successful build inputs, inventory and artifact stamps used to verify reuse. */
-final readonly class cpp_build_reuse_metadata
+final readonly class cpp_build_reuse_metadata implements bundle_record
 {
 	/** PROPERTIES */
 	public string $lowering;
@@ -151,10 +139,7 @@ final readonly class cpp_build_reuse_metadata
 	}
 
 	/** METHODS */
-	/** @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		return [];
 	}
 }

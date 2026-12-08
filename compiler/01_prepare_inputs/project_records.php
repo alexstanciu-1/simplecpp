@@ -3,8 +3,32 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Emit fields in their persisted order at the bundle boundary. */
+interface bundle_record
+{
+	public function fields(bundle_field_writer $out): void;
+}
+
+final class bundle_field_writer
+{
+	private array $values /** array<string,mixed> */ = [];
+
+	public function field(string $key, mixed $value): void
+	{
+		$this->values[$key] = $value;
+	}
+
+	/** Materialize one ordered record for comparison or publication. */
+	public static function record(bundle_record $row): array /** array<string,mixed> */
+	{
+		$out = new self();
+		$row->fields($out);
+		return $out->values;
+	}
+}
+
 /** One captured source and its optional timestamp-confirmation digest. */
-final readonly class project_source_stamp
+final readonly class project_source_stamp implements bundle_record
 {
 	public flavor $flavor;
 	public file_stat $stat;
@@ -19,17 +43,17 @@ final readonly class project_source_stamp
 		$this->sha256 = $sha256;
 	}
 
-	/** @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		$row = ['flavor' => $this->flavor->value, 'mtime' => $this->stat->mtime, 'size' => $this->stat->size];
-		if ($this->sha256 !== null) $row['sha256'] = $this->sha256;
-		return $row;
+		$out->field('flavor', $this->flavor->value);
+		$out->field('mtime', $this->stat->mtime);
+		$out->field('size', $this->stat->size);
+		if ($this->sha256 !== null) $out->field('sha256', $this->sha256);
 	}
 }
 
 /** Captured module inputs in the version-5 project snapshot. */
-final readonly class project_module_inputs
+final readonly class project_module_inputs implements bundle_record
 {
 	/** PROPERTIES */
 	public string $root;
@@ -70,15 +94,16 @@ final readonly class project_module_inputs
 	}
 
 	/** METHODS */
-	/** @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		$row = ['root' => $this->root, 'type' => $this->type, 'manifest' => $this->manifest,
-			'artifacts' => $this->artifacts, 'dependencies' => $this->dependencies,
-			'sources' => array_map(static fn(project_source_stamp $source): array => $source->fields(), $this->sources)];
-		if ($this->generated_target !== null) $row['generated_target'] = $this->generated_target;
-		if ($this->expression_version !== null) $row['expression_version'] = $this->expression_version;
-		return $row;
+		$out->field('root', $this->root);
+		$out->field('type', $this->type);
+		$out->field('manifest', $this->manifest);
+		$out->field('artifacts', $this->artifacts);
+		$out->field('dependencies', $this->dependencies);
+		$out->field('sources', array_map(bundle_field_writer::record(...), $this->sources));
+		if ($this->generated_target !== null) $out->field('generated_target', $this->generated_target);
+		if ($this->expression_version !== null) $out->field('expression_version', $this->expression_version);
 	}
 
 	/** @param (string|null)[] $digests */
@@ -95,7 +120,7 @@ final readonly class project_module_inputs
 }
 
 /** Project inputs captured for reuse and checked again before publication. */
-final readonly class project_input_snapshot
+final readonly class project_input_snapshot implements bundle_record
 {
 	/** PROPERTIES */
 	public string $php;
@@ -139,15 +164,18 @@ final readonly class project_input_snapshot
 	}
 
 	/** METHODS */
-	/** Preserve v5 field order for strict equality with independently decoded manifests. @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		return ($this->optimize_functions === [] ? [] : ['optimize_functions' => $this->optimize_functions])
-			+ ['version' => 5, 'php' => $this->php, 'entry' => $this->entry, 'reflection' => $this->reflection,
-				'general_api' => $this->general_api, 'group_async_methods' => $this->group_async_methods,
-				'cpp_namespace' => $this->cpp_namespace,
-				'modules' => array_map(static fn(project_module_inputs $module): array => $module->fields(), $this->modules),
-				'other_inputs' => array_map(static fn(file_stat $stat): array => $stat->fields(), $this->other_inputs)];
+		if ($this->optimize_functions !== []) $out->field('optimize_functions', $this->optimize_functions);
+		$out->field('version', 5);
+		$out->field('php', $this->php);
+		$out->field('entry', $this->entry);
+		$out->field('reflection', $this->reflection);
+		$out->field('general_api', $this->general_api);
+		$out->field('group_async_methods', $this->group_async_methods);
+		$out->field('cpp_namespace', $this->cpp_namespace);
+		$out->field('modules', array_map(bundle_field_writer::record(...), $this->modules));
+		$out->field('other_inputs', array_map(static fn(file_stat $stat): array => $stat->fields(), $this->other_inputs));
 	}
 
 	/** Replace only source stamps whose content digest has changed. @param array<string,array<string,string|null>> $digests */
@@ -215,7 +243,9 @@ final readonly class project_source_identity
 	public function same_as(self $other): bool
 	{
 		return $this->module === $other->module && $this->root === $other->root && $this->type === $other->type
-			&& $this->path === $other->path && $this->stamp->fields() === $other->stamp->fields();
+			&& $this->path === $other->path && $this->stamp->flavor === $other->stamp->flavor
+			&& $this->stamp->stat->mtime === $other->stamp->stat->mtime && $this->stamp->stat->size === $other->stamp->stat->size
+			&& $this->stamp->sha256 === $other->stamp->sha256;
 	}
 }
 

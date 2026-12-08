@@ -135,7 +135,7 @@ final class Project_Compiler
 		$read_started = time();
 		$program = (new Program_Frontend())->prepare($session, $target);
 		$output = Cpp_Program::emit($program, destination_plans: Destination_Plan::select($program, $optimize_functions),
-			prior_partitions: $previous?->manifest['partitions'] ?? []);
+			prior_partitions: Cpp_Partitions::restore_plans($previous?->manifest['partitions'] ?? null));
 		$inputs = [$facts];
 		foreach ($session->modules as $module) {
 			if ($module->manifest !== null) {
@@ -145,7 +145,7 @@ final class Project_Compiler
 		foreach ($program->files as $file) {
 			$inputs[] = $file->tokens->source->path;
 		}
-		if (($state !== null) && (Project_Changes::capture($session, $facts, $directory, $optimize_functions)->fields() !== $state->fields())) {
+		if (($state !== null) && (bundle_field_writer::record(Project_Changes::capture($session, $facts, $directory, $optimize_functions)) !== bundle_field_writer::record($state))) {
 			throw new \RuntimeException('Project inputs changed during compilation; retry the build');
 		}
 		if ($state !== null) {

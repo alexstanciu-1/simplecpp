@@ -61,8 +61,39 @@ def verify(work, baseline, facts):
         assert json.dumps(actual[1:3]) == json.dumps(expected[1:3])
         return actual
 
+    def disk_state(out):
+        raw = (out / 'manifest.json').read_bytes()
+        manifest = json.loads(raw)
+        paths = manifest['translation_units'] + manifest['headers'] + ['manifest.json']
+        return raw, {p: (out / p).stat().st_mtime_ns for p in paths}
+
+    script = Path(__file__).with_name('bundle_reuse_in_place.php')
+    def edge_shapes(root):
+        return subprocess.check_output(['php', script, root / 'compiler/boot.php', 'shapes', app, facts, old])
+
+    edge_bytes = edge_shapes(baseline)
+    assert edge_shapes(ROOT) == edge_bytes
+    inputs, inventory = json.loads(edge_bytes)
+    assert list(inputs) == ['optimize_functions', 'version', 'php', 'entry', 'reflection', 'general_api',
+                            'group_async_methods', 'cpp_namespace', 'modules', 'other_inputs']
+    assert inputs['version'] == 5 and inputs['modules']['app']['sources'] == []
+    assert inputs['modules']['app']['manifest'] is None and inventory['sources'] == {}
+
+    def reuse_baseline_in_place():
+        # The candidate opens the producer's actual manifest and stats its original artifacts.
+        before = disk_state(old)
+        def check(root, operation, data=None):
+            return subprocess.run(['php', '-d', f'auto_prepend_file={clock}', script, root / 'compiler/boot.php',
+                                   operation, app, facts, old], input=data, capture_output=True, check=True,
+                                  env=dict(os.environ, XDEBUG_MODE='off', PROOF_TIME=str(now))).stdout
+        result = check(ROOT, 'reuse', check(baseline, 'capture'))
+        metadata = json.loads(before[0])['build']['metadata']
+        assert json.dumps(json.loads(result)) == json.dumps(metadata)
+        assert disk_state(old) == before
+
     _, inventory, _, _ = run(baseline, old)
     assert list(inventory['partitions']['billing/prices.phs']) == ['digest']
+    reuse_baseline_in_place()
     shutil.copytree(old, new)
     # Force both through baseline input reconstruction and digest-only partition promotion.
     prices.write_text(original.replace('return 5;', 'return 6;', 1))
@@ -71,6 +102,7 @@ def verify(work, baseline, facts):
     assert report['changes'] == {str(prices): 'changed'}
     split = inventory['partitions']['billing/prices.phs']
     assert split['files'] and split['groups']
+    reuse_baseline_in_place()
     stamp = inputs['modules']['billing']['sources']['prices.phs']
     assert 'sha256' in stamp
     report, _, _, _ = compare()
@@ -93,6 +125,12 @@ def verify(work, baseline, facts):
     os.utime(helper, (now - 5, now - 5))
     report, _, _, restored = compare()
     assert report['changes'][str(helper)] == 'added' and restored == emitted
+    # The CLI tracks the compiler as an input. An installation change is acknowledged once.
+    assert run(ROOT, old)[0]['rebuilt']
+    before = disk_state(old)
+    assert not run(ROOT, old)[0]['rebuilt']
+    assert disk_state(old) == before
+    print('In-place reuse of both producer partition forms and byte/mtime-stable CLI no-op')
     print('Identical reuse, timestamp confirmation and retirement, split membership, failed publication and removal/recovery')
 
 

@@ -4,10 +4,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Either partition state publishes its versioned manifest fields. */
-interface cpp_partition
+interface cpp_partition extends bundle_record
 {
-	/** @return array<string,mixed> */
-	public function fields(): array;
 }
 
 /** Digest retained until an eligible translation unit changes. */
@@ -20,10 +18,9 @@ final readonly class cpp_unsplit_partition implements cpp_partition
 		$this->digest = $digest;
 	}
 
-	/** @return string[] */
-	public function fields(): array /** array<string,string> */
+	public function fields(bundle_field_writer $out): void
 	{
-		return ['digest' => $this->digest];
+		$out->field('digest', $this->digest);
 	}
 }
 
@@ -62,17 +59,17 @@ final readonly class cpp_split_partition implements cpp_partition
 			$this->groups, $this->locations === null ? null : $names[$this->locations]);
 	}
 
-	/** @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		$row = ['header' => $this->header, 'files' => $this->files, 'groups' => $this->groups];
-		if ($this->locations !== null) $row['locations'] = $this->locations;
-		return $row;
+		$out->field('header', $this->header);
+		$out->field('files', $this->files);
+		$out->field('groups', $this->groups);
+		if ($this->locations !== null) $out->field('locations', $this->locations);
 	}
 }
 
 /** Published C++ artifact inventory shared by manifest publication and build reuse. */
-final readonly class cpp_published_inventory
+final readonly class cpp_published_inventory implements bundle_record
 {
 	/** PROPERTIES */
 	public string $format;
@@ -132,23 +129,24 @@ final readonly class cpp_published_inventory
 	}
 
 	/** METHODS */
-	/** @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		$row = ['format' => $this->format, 'entry' => $this->entry, 'sources' => (object)$this->sources,
-			'translation_units' => $this->translation_units, 'headers' => $this->headers, 'artifact_names' => $this->artifact_names];
-		if ($this->shared_preambles !== []) $row['shared_preambles'] = $this->shared_preambles;
-		if ($this->partitions !== []) $row['partitions'] = array_map(
-			static fn(cpp_partition $part): array => $part->fields(), $this->partitions);
-		if ($this->source_root !== null) $row['source_root'] = $this->source_root;
-		if ($this->link_inputs !== []) $row['link_inputs'] = $this->link_inputs;
-		if ($this->native_sources !== []) $row['native_sources'] = $this->native_sources;
-		return $row;
+		$out->field('format', $this->format);
+		$out->field('entry', $this->entry);
+		$out->field('sources', (object)$this->sources);
+		$out->field('translation_units', $this->translation_units);
+		$out->field('headers', $this->headers);
+		$out->field('artifact_names', $this->artifact_names);
+		if ($this->shared_preambles !== []) $out->field('shared_preambles', $this->shared_preambles);
+		if ($this->partitions !== []) $out->field('partitions', array_map(bundle_field_writer::record(...), $this->partitions));
+		if ($this->source_root !== null) $out->field('source_root', $this->source_root);
+		if ($this->link_inputs !== []) $out->field('link_inputs', $this->link_inputs);
+		if ($this->native_sources !== []) $out->field('native_sources', $this->native_sources);
 	}
 }
 
 /** Successful build inputs, inventory and artifact stamps used to verify reuse. */
-final readonly class cpp_build_reuse_metadata
+final readonly class cpp_build_reuse_metadata implements bundle_record
 {
 	/** PROPERTIES */
 	public string $lowering;
@@ -178,12 +176,12 @@ final readonly class cpp_build_reuse_metadata
 	}
 
 	/** METHODS */
-	/** @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		$row = ['lowering' => $this->lowering, 'inputs' => $this->inputs->fields(), 'metadata' => $this->metadata->fields(),
-			'artifacts' => array_map(static fn(file_stat $stat): array => $stat->fields(), $this->artifacts)];
-		if ($this->provider_sites !== []) $row['provider_sites'] = $this->provider_sites;
-		return $row;
+		$out->field('lowering', $this->lowering);
+		$out->field('inputs', bundle_field_writer::record($this->inputs));
+		$out->field('metadata', bundle_field_writer::record($this->metadata));
+		$out->field('artifacts', array_map(static fn(file_stat $stat): array => $stat->fields(), $this->artifacts));
+		if ($this->provider_sites !== []) $out->field('provider_sites', $this->provider_sites);
 	}
 }

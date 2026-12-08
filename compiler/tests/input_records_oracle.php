@@ -19,7 +19,7 @@ if ($mode === 'capture') {
 	// Inspect the actual temporary projection without widening the scanner API.
 	$index = new ReflectionMethod(Project_Changes::class, 'sources');
 	echo json_encode(array_map(static fn($identity): array =>
-		['module' => $identity->module, 'root' => $identity->root, 'type' => $identity->type, 'path' => $identity->path] + $identity->stamp->fields(), $index->invoke(null, $state)), JSON_THROW_ON_ERROR);
+		['module' => $identity->module, 'root' => $identity->root, 'type' => $identity->type, 'path' => $identity->path] + \scpp\compiler\bundle_field_writer::record($identity->stamp), $index->invoke(null, $state)), JSON_THROW_ON_ERROR);
 } elseif ($mode === 'compare') {
 	$expected = file_get_contents($manifest);
 	$state = json_decode($expected, true, flags: JSON_THROW_ON_ERROR)['build']['inputs'];

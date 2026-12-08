@@ -11,11 +11,11 @@ final class Cpp_Program
 	/**
 	 * Reuse text outside the supplied changed-source set; null requests full emission.
 	 * @param array<string,array<string,Destination_Plan>> $destination_plans
-	 * @param array[] $prior_partitions
+	 * @param cpp_partition[] $prior_partitions
 	 * @param bool[]|null $changed
 	 */
 	public static function emit(prepared_program $program, ?cpp_program_output $previous = null,
-		?array $changed /** array<string,bool>|null */ = null, array $destination_plans /** array<string,array<string,Destination_Plan>> */ = [], array $prior_partitions /** array<string,array> */ = []): cpp_program_output
+		?array $changed /** array<string,bool>|null */ = null, array $destination_plans /** array<string,array<string,Destination_Plan>> */ = [], array $prior_partitions /** array<string,cpp_partition> */ = []): cpp_program_output
 	{
 		$program->require_prepared();
 		$bodies = [];
@@ -62,7 +62,7 @@ final class Cpp_Program
 			$unit_text = (string) $path === $program->entry_path
 				? $emitter->entry_body($program->entry) : $emitter->source_definitions($file);
 			if ($emitter->partition_keys !== [] && strlen($unit_text) >= 131072) {
-				$prior = $previous?->partitions[$path] ?? Cpp_Partitions::restore($prior_partitions[$path] ?? null);
+				$prior = $previous?->partitions[$path] ?? $prior_partitions[$path] ?? null;
 				$digest = hash('sha256', $unit_text);
 				if (strlen($unit_text) >= 262144 || $prior instanceof cpp_split_partition
 					|| ($prior instanceof cpp_unsplit_partition && $prior->digest !== $digest)) {

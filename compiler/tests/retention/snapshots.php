@@ -11,12 +11,12 @@ function verify_record_snapshots(compilation_session $session, string $app): voi
 	$state = Project_Changes::capture($session, $app . '/module.json', $app . '/out');
 	$name = $session->entry->name;
 	$old = $state->modules[$name];
-	$before = $state->fields();
+	$before = \scpp\compiler\bundle_field_writer::record($state);
 	$hash = str_repeat('a', 64);
 	$updated = $state->with_digests([$name => ['main.phs' => $hash]]);
 	$expected = $before;
 	$expected['modules'][$name]['sources']['main.phs']['sha256'] = $hash;
-	verify($updated->fields() === $expected && $state->fields() === $before && $state->with_digests([]) === $state, 'Digest edit changed an unrelated field or the old snapshot');
+	verify(\scpp\compiler\bundle_field_writer::record($updated) === $expected && \scpp\compiler\bundle_field_writer::record($state) === $before && $state->with_digests([]) === $state, 'Digest edit changed an unrelated field or the old snapshot');
 	$new = $updated->modules[$name];
 	verify($new !== $old && $new->sources['main.phs'] !== $old->sources['main.phs']
 		&& $new->sources['main.phs']->stat === $old->sources['main.phs']->stat

@@ -24,6 +24,19 @@ final class Cpp_Partitions
 		return new cpp_split_partition($row['header'], $row['files'], $row['groups'] ?? [], $row['locations'] ?? null);
 	}
 
+	/** Decode usable partition hints once at the manifest boundary. */
+	public static function restore_plans(mixed $rows): array /** array<string,cpp_partition> */
+	{
+		$plans = [];
+		if (is_array($rows)) {
+			foreach ($rows as $source => $row) {
+				$plan = self::restore($row);
+				if ($plan !== null) $plans[$source] = $plan;
+			}
+		}
+		return $plans;
+	}
+
 	/** Preserve existing groups and place new signatures in the lightest group.
 	 * @param int[] $previous
 	 * @param string[] $files

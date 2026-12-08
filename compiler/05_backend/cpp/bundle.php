@@ -239,7 +239,7 @@ final class Cpp_Bundle
 		}
 		$data = $previous;
 		if (($data === []) || (($data['format'] ?? null) !== self::FORMAT) || (($data['build']['lowering'] ?? null) !== self::LOWERING)
-			|| (($data['build']['inputs'] ?? null) !== $state->fields())
+			|| (($data['build']['inputs'] ?? null) !== bundle_field_writer::record($state))
 			|| (!is_array($data['build']['artifacts'] ?? null))
 			|| (!is_array($data['sources'] ?? null))) {
 			return null;
@@ -267,12 +267,9 @@ final class Cpp_Bundle
 		foreach (['artifact_names', 'shared_preambles', 'partitions', 'link_inputs', 'native_sources'] as $field) {
 			if (!is_array($data[$field] ?? [])) return null;
 		}
-		$partitions = [];
-		foreach ($data['partitions'] ?? [] as $source => $row) {
-			$part = Cpp_Partitions::restore($row);
-			if ($part === null) return null;
-			$partitions[$source] = $part;
-		}
+		$rows = $data['partitions'] ?? [];
+		$partitions = Cpp_Partitions::restore_plans($rows);
+		if (count($partitions) !== count($rows)) return null;
 		return new cpp_published_inventory($data['format'], $data['entry'], $data['sources'], $data['translation_units'],
 			$data['headers'] ?? [], $data['artifact_names'] ?? [], $data['shared_preambles'] ?? [], $partitions,
 			$data['source_root'] ?? null, $data['link_inputs'] ?? [], $data['native_sources'] ?? []);
@@ -285,7 +282,7 @@ final class Cpp_Bundle
 			$path = $directory . '/manifest.json';
 			if (!$previous->matches($path)) throw new \RuntimeException('Program bundle changed during confirmation: retry the build');
 			$data = $previous->manifest;
-			$data['build']['inputs'] = $state->fields();
+			$data['build']['inputs'] = bundle_field_writer::record($state);
 			Cpp_Publication::write($path, json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n", false);
 		});
 	}
@@ -383,7 +380,7 @@ final class Cpp_Bundle
 			array_map($published, $output->translation_units()), array_map($published, $output->headers()), $names,
 			count($consumers) >= 32 ? [$published($vector_support) => $consumers] : [], $partitions,
 			$output->source_root ?: null, $output->link_inputs, $output->native_sources);
-		$data = $inventory->fields();
+		$data = bundle_field_writer::record($inventory);
 		$staged = [];
 		$backups = [];
 		$undo = [];
@@ -407,7 +404,7 @@ final class Cpp_Bundle
 					$artifacts[$path] = new file_stat($stat['mtime'], $stat['size']);
 				}
 				$build = new cpp_build_reuse_metadata(self::LOWERING, $state, $inventory, $artifacts, $provider_sites);
-				$data['build'] = $build->fields();
+				$data['build'] = bundle_field_writer::record($build);
 			}
 			$text = json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n";
 			$manifest_stage = Cpp_Publication::stage($manifest, $text, false);

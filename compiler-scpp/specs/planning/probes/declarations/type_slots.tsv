@@ -312,82 +312,93 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/program	return	scpp\compiler\Program_Loader::require_relative	both	47	void			40	void		prepared	verified	void	prepared
 01_prepare_inputs/program	return	scpp\compiler\Program_Loader::visit_module	both	131	module			92	module		prepared	verified	module	prepared
 01_prepare_inputs/program	return	scpp\compiler\module_definition::__construct	both	25				25			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$cpp_namespace	both	106	string			84	string		prepared	verified	string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$entry	both	102	string			80	string		prepared	verified	string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$general_api	both	104	bool			82	bool		prepared	verified	bool	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$group_async_methods	both	105	bool			83	bool		prepared	verified	bool	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$modules	both	108	array		array<string,project_module_inputs>	86	hash<project_module_inputs,string>		prepared	verified	hash<project_module_inputs,string>	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$optimize_functions	both	112	array		list<string>	90	vector<string>		prepared	verified	vector<string>	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$other_inputs	both	110	array		array<string,file_stat>	88	hash<file_stat,string>		prepared	verified	hash<file_stat,string>	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$php	both	101	string			79	string		prepared	verified	string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$reflection	both	103	bool			81	bool		prepared	verified	bool	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$artifacts	both	39	array		list<string>	35	vector<string>		prepared	verified	vector<string>	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$dependencies	both	41	array		list<string>	37	vector<string>		prepared	verified	vector<string>	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$expression_version	both	45	?string			41	?string		prepared	verified	?string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$generated_target	both	44	?string			40	?string		prepared	verified	?string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$manifest	both	37	?string			33	?string		prepared	verified	?string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$root	both	35	string			31	string		prepared	verified	string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$sources	both	43	array		array<string,project_source_stamp>	39	hash<project_source_stamp,string>		prepared	verified	hash<project_source_stamp,string>	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$type	both	36	string			32	string		prepared	verified	string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$baseline	both	226	?project_input_snapshot			163	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$cached	both	227	?cpp_published_inventory			164	?cpp_published_inventory		prepared	verified	?cpp_published_inventory	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$previous	both	225	cpp_bundle_snapshot			162	cpp_bundle_snapshot		prepared	verified	cpp_bundle_snapshot	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$settled	both	230	array		array<string,list<string>>	167	hash<vector<string>,string>		prepared	verified	hash<vector<string>,string>	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$state	both	228	project_input_snapshot			165	project_input_snapshot		prepared	verified	project_input_snapshot	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$module	both	193	string			136	string		prepared	verified	string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$path	both	196	string			139	string		prepared	verified	string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$root	both	194	string			137	string		prepared	verified	string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$stamp	both	197	project_source_stamp			140	project_source_stamp		prepared	verified	project_source_stamp	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$type	both	195	string			138	string		prepared	verified	string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_source_stamp::$flavor	both	9	flavor			9	flavor		prepared	verified	flavor	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_source_stamp::$sha256	both	11	?string			11	?string		prepared	verified	?string	prepared
-01_prepare_inputs/project_records	field	scpp\compiler\project_source_stamp::$stat	both	10	file_stat			10	file_stat		prepared	verified	file_stat	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($cpp_namespace)	both	125	string			103	set:		prepared	verified	string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($entry)	both	121	string			99	set:		prepared	verified	string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($general_api)	both	123	bool			101	set:		prepared	verified	bool	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($group_async_methods)	both	124	bool			102	set:		prepared	verified	bool	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($modules)	both	126	array		array<string,project_module_inputs>	104	set:		prepared	verified	hash<project_module_inputs,string>	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($optimize_functions)	both	128	array		list<string>	106	set:		prepared	verified	vector<string>	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($other_inputs)	both	127	array		array<string,file_stat>	105	set:		prepared	verified	hash<file_stat,string>	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($php)	both	120	string			98	set:		prepared	verified	string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($reflection)	both	122	bool			100	set:		prepared	verified	bool	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::restore($row)	both	165	mixed			126	mixed		prepared	verified	mixed	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::with_digests($digests)	both	154	array		array<string,array<string,string|null>>	119	hash<hash<?string,string>,string>		prepared	verified	hash<hash<?string,string>,string>	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($artifacts)	both	56	array		list<string>	52	set:		prepared	verified	vector<string>	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($dependencies)	both	57	array		list<string>	53	set:		prepared	verified	vector<string>	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($expression_version)	both	60	?string			56	set:		prepared	verified	?string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($generated_target)	both	59	?string			55	set:		prepared	verified	?string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($manifest)	both	55	?string			51	set:		prepared	verified	?string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($root)	both	53	string			49	set:		prepared	verified	string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($sources)	both	58	array		array<string,project_source_stamp>	54	set:		prepared	verified	hash<project_source_stamp,string>	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($type)	both	54	string			50	set:		prepared	verified	string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::with_digests($digests)	both	85	array		array<string,string|null>	69	hash<?string,string>		prepared	verified	hash<?string,string>	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($baseline)	both	236	?project_input_snapshot			173	set:		prepared	verified	?project_input_snapshot	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($cached)	both	237	?cpp_published_inventory			174	set:		prepared	verified	?cpp_published_inventory	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($previous)	both	235	cpp_bundle_snapshot			172	set:		prepared	verified	cpp_bundle_snapshot	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($settled)	both	239	array		array<string,list<string>>	176	set:		prepared	verified	hash<vector<string>,string>	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($state)	both	238	project_input_snapshot			175	set:		prepared	verified	project_input_snapshot	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($module)	both	200	string			143	set:		prepared	verified	string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($path)	both	203	string			146	set:		prepared	verified	string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($root)	both	201	string			144	set:		prepared	verified	string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($stamp)	both	204	project_source_stamp			147	set:		prepared	verified	project_source_stamp	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($type)	both	202	string			145	set:		prepared	verified	string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::same_as($other)	both	215	self			153	project_source_identity		prepared	verified	project_source_identity	prepared; lexical self
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_stamp::__construct($flavor)	both	13	flavor			13	set:		prepared	verified	flavor	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_stamp::__construct($sha256)	both	15	?string			15	set:		prepared	verified	?string	prepared
-01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_stamp::__construct($stat)	both	14	file_stat			14	set:		prepared	verified	file_stat	prepared
-01_prepare_inputs/project_records	return	scpp\compiler\project_input_snapshot::__construct	both	120				98			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/project_records	return	scpp\compiler\project_input_snapshot::fields	both	143	array		array<string,mixed>	113	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/project_records	return	scpp\compiler\project_input_snapshot::restore	both	165	?self			126	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared; lexical self
-01_prepare_inputs/project_records	return	scpp\compiler\project_input_snapshot::with_digests	both	154	self			119	project_input_snapshot		prepared	verified	project_input_snapshot	prepared; lexical self
-01_prepare_inputs/project_records	return	scpp\compiler\project_module_inputs::__construct	both	53				49			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/project_records	return	scpp\compiler\project_module_inputs::fields	both	74	array		array<string,mixed>	63	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/project_records	return	scpp\compiler\project_module_inputs::with_digests	both	85	self			69	project_module_inputs		prepared	verified	project_module_inputs	prepared; lexical self
-01_prepare_inputs/project_records	return	scpp\compiler\project_reuse_decision::__construct	both	235				172			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/project_records	return	scpp\compiler\project_source_identity::__construct	both	200				143			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/project_records	return	scpp\compiler\project_source_identity::same_as	both	215	bool			153	bool		prepared	verified	bool	prepared
-01_prepare_inputs/project_records	return	scpp\compiler\project_source_stamp::__construct	both	13				13			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/project_records	return	scpp\compiler\project_source_stamp::fields	both	23	array		array<string,mixed>	21	array			needs a decision		Select a collection, record or boundary contract
+01_prepare_inputs/project_records	field	scpp\compiler\bundle_field_writer::$values	both	14	array		array<string,mixed>	14	mixed		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$cpp_namespace	both	131	string			99	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$entry	both	127	string			95	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$general_api	both	129	bool			97	bool		prepared	verified	bool	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$group_async_methods	both	130	bool			98	bool		prepared	verified	bool	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$modules	both	133	array		array<string,project_module_inputs>	101	hash<project_module_inputs,string>		prepared	verified	hash<project_module_inputs,string>	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$optimize_functions	both	137	array		list<string>	105	vector<string>		prepared	verified	vector<string>	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$other_inputs	both	135	array		array<string,file_stat>	103	hash<file_stat,string>		prepared	verified	hash<file_stat,string>	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$php	both	126	string			94	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_input_snapshot::$reflection	both	128	bool			96	bool		prepared	verified	bool	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$artifacts	both	63	array		list<string>	53	vector<string>		prepared	verified	vector<string>	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$dependencies	both	65	array		list<string>	55	vector<string>		prepared	verified	vector<string>	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$expression_version	both	69	?string			59	?string		prepared	verified	?string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$generated_target	both	68	?string			58	?string		prepared	verified	?string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$manifest	both	61	?string			51	?string		prepared	verified	?string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$root	both	59	string			49	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$sources	both	67	array		array<string,project_source_stamp>	57	hash<project_source_stamp,string>		prepared	verified	hash<project_source_stamp,string>	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_module_inputs::$type	both	60	string			50	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$baseline	both	256	?project_input_snapshot			175	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$cached	both	257	?cpp_published_inventory			176	?cpp_published_inventory		prepared	verified	?cpp_published_inventory	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$previous	both	255	cpp_bundle_snapshot			174	cpp_bundle_snapshot		prepared	verified	cpp_bundle_snapshot	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$settled	both	260	array		array<string,list<string>>	179	hash<vector<string>,string>		prepared	verified	hash<vector<string>,string>	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_reuse_decision::$state	both	258	project_input_snapshot			177	project_input_snapshot		prepared	verified	project_input_snapshot	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$module	both	221	string			148	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$path	both	224	string			151	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$root	both	222	string			149	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$stamp	both	225	project_source_stamp			152	project_source_stamp		prepared	verified	project_source_stamp	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_source_identity::$type	both	223	string			150	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_source_stamp::$flavor	both	33	flavor			30	flavor		prepared	verified	flavor	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_source_stamp::$sha256	both	35	?string			32	?string		prepared	verified	?string	prepared
+01_prepare_inputs/project_records	field	scpp\compiler\project_source_stamp::$stat	both	34	file_stat			31	file_stat		prepared	verified	file_stat	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\bundle_field_writer::field($key)	both	16	string			16	string		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\bundle_field_writer::field($value)	both	16	mixed			16	mixed		prepared	verified	mixed	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\bundle_field_writer::record($row)	both	22	bundle_record			21	bundle_record		prepared	verified	bundle_record	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\bundle_record::fields($out)	both	9	bundle_field_writer			9	bundle_field_writer		prepared	verified	bundle_field_writer	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($cpp_namespace)	both	150	string			118	set:		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($entry)	both	146	string			114	set:		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($general_api)	both	148	bool			116	set:		prepared	verified	bool	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($group_async_methods)	both	149	bool			117	set:		prepared	verified	bool	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($modules)	both	151	array		array<string,project_module_inputs>	119	set:		prepared	verified	hash<project_module_inputs,string>	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($optimize_functions)	both	153	array		list<string>	121	set:		prepared	verified	vector<string>	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($other_inputs)	both	152	array		array<string,file_stat>	120	set:		prepared	verified	hash<file_stat,string>	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($php)	both	145	string			113	set:		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::__construct($reflection)	both	147	bool			115	set:		prepared	verified	bool	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::fields($out)	both	167	bundle_field_writer			126	bundle_field_writer		prepared	verified	bundle_field_writer	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::restore($row)	both	193	mixed			138	mixed		prepared	verified	mixed	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_input_snapshot::with_digests($digests)	both	182	array		array<string,array<string,string|null>>	131	hash<hash<?string,string>,string>		prepared	verified	hash<hash<?string,string>,string>	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($artifacts)	both	80	array		list<string>	70	set:		prepared	verified	vector<string>	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($dependencies)	both	81	array		list<string>	71	set:		prepared	verified	vector<string>	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($expression_version)	both	84	?string			74	set:		prepared	verified	?string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($generated_target)	both	83	?string			73	set:		prepared	verified	?string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($manifest)	both	79	?string			69	set:		prepared	verified	?string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($root)	both	77	string			67	set:		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($sources)	both	82	array		array<string,project_source_stamp>	72	set:		prepared	verified	hash<project_source_stamp,string>	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::__construct($type)	both	78	string			68	set:		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::fields($out)	both	97	bundle_field_writer			79	bundle_field_writer		prepared	verified	bundle_field_writer	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_module_inputs::with_digests($digests)	both	110	array		array<string,string|null>	84	hash<?string,string>		prepared	verified	hash<?string,string>	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($baseline)	both	266	?project_input_snapshot			185	set:		prepared	verified	?project_input_snapshot	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($cached)	both	267	?cpp_published_inventory			186	set:		prepared	verified	?cpp_published_inventory	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($previous)	both	265	cpp_bundle_snapshot			184	set:		prepared	verified	cpp_bundle_snapshot	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($settled)	both	269	array		array<string,list<string>>	188	set:		prepared	verified	hash<vector<string>,string>	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_reuse_decision::__construct($state)	both	268	project_input_snapshot			187	set:		prepared	verified	project_input_snapshot	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($module)	both	228	string			155	set:		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($path)	both	231	string			158	set:		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($root)	both	229	string			156	set:		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($stamp)	both	232	project_source_stamp			159	set:		prepared	verified	project_source_stamp	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::__construct($type)	both	230	string			157	set:		prepared	verified	string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_identity::same_as($other)	both	243	self			165	project_source_identity		prepared	verified	project_source_identity	prepared; lexical self
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_stamp::__construct($flavor)	both	37	flavor			34	set:		prepared	verified	flavor	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_stamp::__construct($sha256)	both	39	?string			36	set:		prepared	verified	?string	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_stamp::__construct($stat)	both	38	file_stat			35	set:		prepared	verified	file_stat	prepared
+01_prepare_inputs/project_records	parameter	scpp\compiler\project_source_stamp::fields($out)	both	46	bundle_field_writer			40	bundle_field_writer		prepared	verified	bundle_field_writer	prepared
+01_prepare_inputs/project_records	return	scpp\compiler\bundle_field_writer::field	both	16	void			16	void		prepared	verified	void	prepared
+01_prepare_inputs/project_records	return	scpp\compiler\bundle_field_writer::record	both	22	array		array<string,mixed>	21	mixed		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+01_prepare_inputs/project_records	return	scpp\compiler\bundle_record::fields	both	9	void			9	void		prepared	verified	void	prepared
+01_prepare_inputs/project_records	return	scpp\compiler\project_input_snapshot::__construct	both	145				113			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/project_records	return	scpp\compiler\project_input_snapshot::fields	both	167	void			126	void		prepared	verified	void	prepared
+01_prepare_inputs/project_records	return	scpp\compiler\project_input_snapshot::restore	both	193	?self			138	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared; lexical self
+01_prepare_inputs/project_records	return	scpp\compiler\project_input_snapshot::with_digests	both	182	self			131	project_input_snapshot		prepared	verified	project_input_snapshot	prepared; lexical self
+01_prepare_inputs/project_records	return	scpp\compiler\project_module_inputs::__construct	both	77				67			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/project_records	return	scpp\compiler\project_module_inputs::fields	both	97	void			79	void		prepared	verified	void	prepared
+01_prepare_inputs/project_records	return	scpp\compiler\project_module_inputs::with_digests	both	110	self			84	project_module_inputs		prepared	verified	project_module_inputs	prepared; lexical self
+01_prepare_inputs/project_records	return	scpp\compiler\project_reuse_decision::__construct	both	265				184			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/project_records	return	scpp\compiler\project_source_identity::__construct	both	228				155			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/project_records	return	scpp\compiler\project_source_identity::same_as	both	243	bool			165	bool		prepared	verified	bool	prepared
+01_prepare_inputs/project_records	return	scpp\compiler\project_source_stamp::__construct	both	37				34			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/project_records	return	scpp\compiler\project_source_stamp::fields	both	46	void			40	void		prepared	verified	void	prepared
 01_prepare_inputs/provider_records	field	scpp\compiler\provider_block_cache::$blocks	both	407	array		array<string,provider_saved_block>	303	hash<provider_saved_block,string>		prepared	verified	hash<provider_saved_block,string>	prepared
 01_prepare_inputs/provider_records	field	scpp\compiler\provider_block_cache::$flavor	both	405	string			301	string		prepared	verified	string	prepared
 01_prepare_inputs/provider_records	field	scpp\compiler\provider_bundle_reader::$sources	both	425	array		array<string,mixed>	317	mixed		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
@@ -4073,59 +4084,62 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::matches	both	66	bool			59	bool		type resolved independently	verified	bool	type resolved independently
 05_backend/cpp/bundle	return	scpp\compiler\cpp_manifest_contents::__construct	PHP only	27								known mapping to apply	Implicit constructor result	Mirror declaration absent at this path
 05_backend/cpp/bundle	return	scpp\compiler\cpp_manifest_contents::checked_manifest	both	33	array		array<string,mixed>	27	array			needs a decision		Select a collection, record or boundary contract
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$artifacts	both	158	array		array<string,file_stat>	135	hash<file_stat,string>		prepared	verified	hash<file_stat,string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$inputs	both	155	project_input_snapshot			132	project_input_snapshot		prepared	verified	project_input_snapshot	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$lowering	both	154	string			131	string		prepared	verified	string	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$metadata	both	156	cpp_published_inventory			133	cpp_published_inventory		prepared	verified	cpp_published_inventory	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$provider_sites	both	160	array		array<string,array>	138	array			needs a decision		Select a collection, record or boundary contract
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$artifact_names	both	87	array		array<string,string>	82	hash<string,string>		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$entry	both	79	string			74	string		prepared	verified	string	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$format	both	78	string			73	string		prepared	verified	string	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$headers	both	85	array		list<string>	80	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$link_inputs	both	94	array		list<string>	89	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$native_sources	both	96	array		list<string>	91	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$partitions	both	91	array		array<string,cpp_partition>	86	hash<cpp_partition,string>		prepared	verified	hash<cpp_partition,string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$shared_preambles	both	89	array		array<string,list<string>>	84	hash<vector<string>,string>		prepared	verified	hash<vector<string>,string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$source_root	both	92	?string			87	?string		prepared	verified	?string	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$sources	both	81	array		array<string,string>	76	hash<string,string>		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$translation_units	both	83	array		list<string>	78	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_split_partition::$files	both	36	array		list<string>	37	vector<string>		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_split_partition::$groups	both	38	array		array<string,uint8>	39	hash<uint8,string>		prepared	verified	hash<uint8,string>	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_split_partition::$header	both	34	string			35	string		prepared	verified	string	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_split_partition::$locations	both	39	?string			40	?string		prepared	verified	?string	prepared
-05_backend/cpp/bundle_records	field	scpp\compiler\cpp_unsplit_partition::$digest	both	16	string			17	string		prepared	verified	string	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($artifacts)	both	170	array		array<string,file_stat>	148	set:		type resolved independently	verified	hash<file_stat,string>	type resolved independently
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($inputs)	both	168	project_input_snapshot			146	set:		type resolved independently	verified	project_input_snapshot	type resolved independently
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($lowering)	both	167	string			145	set:		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($metadata)	both	169	cpp_published_inventory			147	set:		type resolved independently	verified	cpp_published_inventory	type resolved independently
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($provider_sites)	both	171	array		array<string,array>	149	set:			needs a decision		Select a collection, record or boundary contract
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($artifact_names)	both	114	array		array<string,string>	109	set:		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($entry)	both	110	string			105	set:		prepared	verified	string	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($format)	both	109	string			104	set:		prepared	verified	string	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($headers)	both	113	array		list<string>	108	set:		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($link_inputs)	both	118	array		list<string>	113	set:		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($native_sources)	both	119	array		list<string>	114	set:		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($partitions)	both	116	array		array<string,cpp_partition>	111	set:		prepared	verified	hash<cpp_partition,string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($shared_preambles)	both	115	array		array<string,list<string>>	110	set:		prepared	verified	hash<vector<string>,string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($source_root)	both	117	?string			112	set:		prepared	verified	?string	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($sources)	both	111	array		array<string,string>	106	set:		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($translation_units)	both	112	array		list<string>	107	set:		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::__construct($files)	both	47	array		list<string>	48	set:		prepared	verified	vector<string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::__construct($groups)	both	48	array		array<string,uint8>	49	set:		prepared	verified	hash<uint8,string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::__construct($header)	both	46	string			47	set:		prepared	verified	string	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::__construct($locations)	both	49	?string			50	set:		prepared	verified	?string	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::published($names)	both	59	array		array<string,string>	56	hash<string,string>		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_unsplit_partition::__construct($digest)	both	18	string			19	set:		prepared	verified	string	prepared
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_build_reuse_metadata::__construct	both	167				145			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_build_reuse_metadata::fields	both	182	array		array<string,mixed>	156	array			needs a decision		Select a collection, record or boundary contract
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_partition::fields	both	10	array		array<string,mixed>	11	array			needs a decision		Select a collection, record or boundary contract
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_published_inventory::__construct	both	109				104			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_published_inventory::fields	both	136	array		array<string,mixed>	121	array			needs a decision		Select a collection, record or boundary contract
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_split_partition::__construct	both	46				47			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_split_partition::fields	both	66	array		array<string,mixed>	63	array			needs a decision		Select a collection, record or boundary contract
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_split_partition::published	both	59	self			56	cpp_split_partition		prepared	verified	cpp_split_partition	prepared; lexical self
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_unsplit_partition::__construct	both	18				19			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-05_backend/cpp/bundle_records	return	scpp\compiler\cpp_unsplit_partition::fields	both	24	array		array<string,string>	25	array			known mapping to apply	hash<string,string>	Explicit mirror mapping or homogeneous PHP hint
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$artifacts	both	156	array		array<string,file_stat>	123	hash<file_stat,string>		prepared	verified	hash<file_stat,string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$inputs	both	153	project_input_snapshot			120	project_input_snapshot		prepared	verified	project_input_snapshot	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$lowering	both	152	string			119	string		prepared	verified	string	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$metadata	both	154	cpp_published_inventory			121	cpp_published_inventory		prepared	verified	cpp_published_inventory	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$provider_sites	both	158	array		array<string,array>	126	array			needs a decision		Select a collection, record or boundary contract
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$artifact_names	both	84	array		array<string,string>	73	hash<string,string>		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$entry	both	76	string			65	string		prepared	verified	string	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$format	both	75	string			64	string		prepared	verified	string	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$headers	both	82	array		list<string>	71	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$link_inputs	both	91	array		list<string>	80	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$native_sources	both	93	array		list<string>	82	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$partitions	both	88	array		array<string,cpp_partition>	77	hash<cpp_partition,string>		prepared	verified	hash<cpp_partition,string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$shared_preambles	both	86	array		array<string,list<string>>	75	hash<vector<string>,string>		prepared	verified	hash<vector<string>,string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$source_root	both	89	?string			78	?string		prepared	verified	?string	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$sources	both	78	array		array<string,string>	67	hash<string,string>		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_published_inventory::$translation_units	both	80	array		list<string>	69	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_split_partition::$files	both	33	array		list<string>	31	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_split_partition::$groups	both	35	array		array<string,uint8>	33	hash<uint8,string>		prepared	verified	hash<uint8,string>	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_split_partition::$header	both	31	string			29	string		prepared	verified	string	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_split_partition::$locations	both	36	?string			34	?string		prepared	verified	?string	prepared
+05_backend/cpp/bundle_records	field	scpp\compiler\cpp_unsplit_partition::$digest	both	14	string			14	string		prepared	verified	string	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($artifacts)	both	168	array		array<string,file_stat>	136	set:		type resolved independently	verified	hash<file_stat,string>	type resolved independently
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($inputs)	both	166	project_input_snapshot			134	set:		type resolved independently	verified	project_input_snapshot	type resolved independently
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($lowering)	both	165	string			133	set:		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($metadata)	both	167	cpp_published_inventory			135	set:		type resolved independently	verified	cpp_published_inventory	type resolved independently
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::__construct($provider_sites)	both	169	array		array<string,array>	137	set:			needs a decision		Select a collection, record or boundary contract
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_build_reuse_metadata::fields($out)	both	179	bundle_field_writer			142	bundle_field_writer		type resolved independently	verified	bundle_field_writer	type resolved independently
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($artifact_names)	both	111	array		array<string,string>	100	set:		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($entry)	both	107	string			96	set:		prepared	verified	string	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($format)	both	106	string			95	set:		prepared	verified	string	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($headers)	both	110	array		list<string>	99	set:		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($link_inputs)	both	115	array		list<string>	104	set:		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($native_sources)	both	116	array		list<string>	105	set:		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($partitions)	both	113	array		array<string,cpp_partition>	102	set:		prepared	verified	hash<cpp_partition,string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($shared_preambles)	both	112	array		array<string,list<string>>	101	set:		prepared	verified	hash<vector<string>,string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($source_root)	both	114	?string			103	set:		prepared	verified	?string	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($sources)	both	108	array		array<string,string>	97	set:		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::__construct($translation_units)	both	109	array		list<string>	98	set:		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_published_inventory::fields($out)	both	132	bundle_field_writer			110	bundle_field_writer		prepared	verified	bundle_field_writer	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::__construct($files)	both	44	array		list<string>	42	set:		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::__construct($groups)	both	45	array		array<string,uint8>	43	set:		prepared	verified	hash<uint8,string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::__construct($header)	both	43	string			41	set:		prepared	verified	string	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::__construct($locations)	both	46	?string			44	set:		prepared	verified	?string	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::fields($out)	both	62	bundle_field_writer			55	bundle_field_writer		prepared	verified	bundle_field_writer	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_split_partition::published($names)	both	56	array		array<string,string>	50	hash<string,string>		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_unsplit_partition::__construct($digest)	both	16	string			16	set:		prepared	verified	string	prepared
+05_backend/cpp/bundle_records	parameter	scpp\compiler\cpp_unsplit_partition::fields($out)	both	21	bundle_field_writer			20	bundle_field_writer		prepared	verified	bundle_field_writer	prepared
+05_backend/cpp/bundle_records	return	scpp\compiler\cpp_build_reuse_metadata::__construct	both	165				133			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
+05_backend/cpp/bundle_records	return	scpp\compiler\cpp_build_reuse_metadata::fields	both	179	void			142	void		type resolved independently	verified	void	type resolved independently
+05_backend/cpp/bundle_records	return	scpp\compiler\cpp_published_inventory::__construct	both	106				95			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+05_backend/cpp/bundle_records	return	scpp\compiler\cpp_published_inventory::fields	both	132	void			110	void		prepared	verified	void	prepared
+05_backend/cpp/bundle_records	return	scpp\compiler\cpp_split_partition::__construct	both	43				41			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+05_backend/cpp/bundle_records	return	scpp\compiler\cpp_split_partition::fields	both	62	void			55	void		prepared	verified	void	prepared
+05_backend/cpp/bundle_records	return	scpp\compiler\cpp_split_partition::published	both	56	self			50	cpp_split_partition		prepared	verified	cpp_split_partition	prepared; lexical self
+05_backend/cpp/bundle_records	return	scpp\compiler\cpp_unsplit_partition::__construct	both	16				16			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+05_backend/cpp/bundle_records	return	scpp\compiler\cpp_unsplit_partition::fields	both	21	void			20	void		prepared	verified	void	prepared
 05_backend/cpp/concrete	field	scpp\compiler\Cpp_Concrete_Collections::$operation_headers	both	71	array		array<string,string>	78	hash<string,string>		prepared	verified	hash<string,string>	prepared
 05_backend/cpp/concrete	field	scpp\compiler\Cpp_Concrete_Collections::$project	both	75	bool			81	bool		prepared	verified	bool	prepared
 05_backend/cpp/concrete	field	scpp\compiler\Cpp_Concrete_Collections::$root	both	72	string			79	string		prepared	verified	string	prepared
@@ -5017,32 +5031,34 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/partitions	constant	scpp\compiler\Cpp_Partitions::LINE	both	10	string			10	string		prepared	verified	string	prepared
 05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::literal_lines($definition)	both	12	string			13	string		prepared	verified	string	prepared
 05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::restore($row)	both	18	mixed			19	mixed		prepared	verified	mixed	prepared
-05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($emitter)	both	31	Cpp_Emitter			33	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
-05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($files)	both	32	array	&	array<string,string>	34	hash<string,string>	&	prepared	verified	hash<string,string>	prepared
-05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($path)	both	31	string			33	string		prepared	verified	string	prepared
-05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($previous)	both	32	array		array<string,int>	34	hash<int,string>		prepared	verified	hash<int,string>	prepared
-05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($root)	both	31	string			33	string		prepared	verified	string	prepared
-05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($unit)	both	31	string	&		33	string	&	prepared	verified	string	prepared
+05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::restore_plans($rows)	both	28	mixed			25	mixed		prepared	verified	mixed	prepared
+05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($emitter)	both	44	Cpp_Emitter			39	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
+05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($files)	both	45	array	&	array<string,string>	40	hash<string,string>	&	prepared	verified	hash<string,string>	prepared
+05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($path)	both	44	string			39	string		prepared	verified	string	prepared
+05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($previous)	both	45	array		array<string,int>	40	hash<int,string>		prepared	verified	hash<int,string>	prepared
+05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($root)	both	44	string			39	string		prepared	verified	string	prepared
+05_backend/cpp/partitions	parameter	scpp\compiler\Cpp_Partitions::split($unit)	both	44	string	&		39	string	&	prepared	verified	string	prepared
 05_backend/cpp/partitions	return	scpp\compiler\Cpp_Partitions::literal_lines	both	12	string			13	string		prepared	verified	string	prepared
 05_backend/cpp/partitions	return	scpp\compiler\Cpp_Partitions::restore	both	18	?cpp_partition			19	?cpp_partition		prepared	verified	?cpp_partition	prepared
-05_backend/cpp/partitions	return	scpp\compiler\Cpp_Partitions::split	both	32	cpp_split_partition			34	cpp_split_partition		prepared	verified	cpp_split_partition	prepared
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::assemble($bodies)	both	116	array		array<string,string>	51	hash<string,string>		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::assemble($entry_path)	both	116	string			51	string		prepared	verified	string	prepared
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::assemble($root)	both	116	string			51	string		prepared	verified	string	prepared
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($changed)	both	18	?array		array<string,bool>|null	27	?array			needs a decision	?hash<bool,string>	Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($destination_plans)	both	18	array		array<string,array<string,Destination_Plan>>	27	hash<hash<Destination_Plan,string>,string>		type resolved independently	verified	hash<hash<Destination_Plan,string>,string>	type resolved independently
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($previous)	both	17	?cpp_program_output			26	?cpp_program_output		type resolved independently	verified	?cpp_program_output	type resolved independently
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($prior_partitions)	both	18	array		array<string,array>	27	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($program)	both	17	prepared_program			26	prepared_program		type resolved independently	verified	prepared_program	type resolved independently
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::main_adapter($root)	both	133	string			58	string		prepared	verified	string	prepared
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::merge_adapter($files)	both	100	array	&	array<string,string>	34	hash<string,string>	&	prepared	verified	hash<string,string>	prepared
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::merge_adapter($path)	both	100	string			34	string		prepared	verified	string	prepared
-05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::merge_adapter($text)	both	100	string			34	string		prepared	verified	string	prepared
-05_backend/cpp/program	return	scpp\compiler\Cpp_Program::assemble	both	116	cpp_program_output			51	cpp_program_output		prepared	verified	cpp_program_output	prepared
-05_backend/cpp/program	return	scpp\compiler\Cpp_Program::emit	both	18	cpp_program_output			27	cpp_program_output		type resolved independently	verified	cpp_program_output	type resolved independently
-05_backend/cpp/program	return	scpp\compiler\Cpp_Program::empty_unit	both	106	string			39	string		prepared	verified	string	prepared
-05_backend/cpp/program	return	scpp\compiler\Cpp_Program::main_adapter	both	133	string			58	string		prepared	verified	string	prepared
-05_backend/cpp/program	return	scpp\compiler\Cpp_Program::merge_adapter	both	100	void			34	void		prepared	verified	void	prepared
+05_backend/cpp/partitions	return	scpp\compiler\Cpp_Partitions::restore_plans	both	28	array		array<string,cpp_partition>	25	hash<cpp_partition,string>		prepared	verified	hash<cpp_partition,string>	prepared
+05_backend/cpp/partitions	return	scpp\compiler\Cpp_Partitions::split	both	45	cpp_split_partition			40	cpp_split_partition		prepared	verified	cpp_split_partition	prepared
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::assemble($bodies)	both	116	array		array<string,string>	49	hash<string,string>		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::assemble($entry_path)	both	116	string			49	string		prepared	verified	string	prepared
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::assemble($root)	both	116	string			49	string		prepared	verified	string	prepared
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($changed)	both	18	?array		array<string,bool>|null	25	?array			needs a decision	?hash<bool,string>	Boundary, identity or shape needs site-specific qualification
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($destination_plans)	both	18	array		array<string,array<string,Destination_Plan>>	25	hash<hash<Destination_Plan,string>,string>		type resolved independently	verified	hash<hash<Destination_Plan,string>,string>	type resolved independently
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($previous)	both	17	?cpp_program_output			24	?cpp_program_output		type resolved independently	verified	?cpp_program_output	type resolved independently
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($prior_partitions)	both	18	array		array<string,cpp_partition>	25	hash<cpp_partition,string>		type resolved independently	verified	hash<cpp_partition,string>	type resolved independently
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::emit($program)	both	17	prepared_program			24	prepared_program		type resolved independently	verified	prepared_program	type resolved independently
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::main_adapter($root)	both	133	string			56	string		prepared	verified	string	prepared
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::merge_adapter($files)	both	100	array	&	array<string,string>	32	hash<string,string>	&	prepared	verified	hash<string,string>	prepared
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::merge_adapter($path)	both	100	string			32	string		prepared	verified	string	prepared
+05_backend/cpp/program	parameter	scpp\compiler\Cpp_Program::merge_adapter($text)	both	100	string			32	string		prepared	verified	string	prepared
+05_backend/cpp/program	return	scpp\compiler\Cpp_Program::assemble	both	116	cpp_program_output			49	cpp_program_output		prepared	verified	cpp_program_output	prepared
+05_backend/cpp/program	return	scpp\compiler\Cpp_Program::emit	both	18	cpp_program_output			25	cpp_program_output		type resolved independently	verified	cpp_program_output	type resolved independently
+05_backend/cpp/program	return	scpp\compiler\Cpp_Program::empty_unit	both	106	string			37	string		prepared	verified	string	prepared
+05_backend/cpp/program	return	scpp\compiler\Cpp_Program::main_adapter	both	133	string			56	string		prepared	verified	string	prepared
+05_backend/cpp/program	return	scpp\compiler\Cpp_Program::merge_adapter	both	100	void			32	void		prepared	verified	void	prepared
 05_backend/cpp/publication	parameter	scpp\compiler\Cpp_Publication::replace($from)	both	63	string			30	string		prepared	verified	string	prepared
 05_backend/cpp/publication	parameter	scpp\compiler\Cpp_Publication::replace($to)	both	63	string			30	string		prepared	verified	string	prepared
 05_backend/cpp/publication	parameter	scpp\compiler\Cpp_Publication::reserve($path)	both	46	string			24	string		prepared	verified	string	prepared

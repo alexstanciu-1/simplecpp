@@ -21,6 +21,12 @@ final class Cpp_Partitions
 		return null;
 	}
 
+	/** Decode usable partition hints once at the manifest boundary. */
+	public static function restore_plans(mixed $rows): hash<cpp_partition,string>
+	{
+		return [];
+	}
+
 	/** Preserve existing groups and place new signatures in the lightest group.
 	 * @param int[] $previous
 	 * @param string[] $files

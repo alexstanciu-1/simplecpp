@@ -306,3 +306,21 @@ Enable the process module for the grouped mirror check. All 150 staged files
 parse. Preparation reports 115 diagnostics across 41 files and closes G2.
 Compared with `7f8ded106`, both cache modes preserved request bytes, pre-change
 bundle reuse and recovery after a rejected second reply.
+
+### G3-A persisted records and partition hints
+
+Eight declarations share the ordered bundle record writer. The emitter accepts
+restored partition plans keyed by source. Rebuilds can use individual valid
+hints; whole-bundle reuse requires every persisted partition to restore.
+
+Against `c915a6479`, the bundle comparison verified both partition forms,
+version-5 field order, and omitted, null and empty representations. The candidate
+reuse check opened the producer's output in place with independently recaptured
+producer inputs. Manifest bytes and nanosecond artifact timestamps stayed
+identical. The CLI tracks the compiler installation among its inputs, so its
+first run from a different checkout rebuilt once; its next run reused the
+same directory without rewriting the manifest or artifacts.
+
+All 150 staged files parse. Grouped preparation reports 106 diagnostics in
+40 files, down by nine. G3-B (four provider-site handoffs) and G3-C (ten
+manifest and snapshot sites) remain.

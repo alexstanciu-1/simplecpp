@@ -3,8 +3,29 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Emit fields in their persisted order at the bundle boundary. */
+interface bundle_record
+{
+	public function fields(bundle_field_writer $out): void;
+}
+
+final class bundle_field_writer
+{
+	private mixed $values;
+
+	public function field(string $key, mixed $value): void
+	{
+	}
+
+	/** Materialize one ordered record for comparison or publication. */
+	public static function record(bundle_record $row): mixed
+	{
+		return null;
+	}
+}
+
 /** One captured source and its optional timestamp-confirmation digest. */
-final readonly class project_source_stamp
+final readonly class project_source_stamp implements bundle_record
 {
 	public flavor $flavor;
 	public file_stat $stat;
@@ -16,16 +37,13 @@ final readonly class project_source_stamp
 	{
 	}
 
-	/** @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		return [];
 	}
 }
 
 /** Captured module inputs in the version-5 project snapshot. */
-final readonly class project_module_inputs
+final readonly class project_module_inputs implements bundle_record
 {
 	/** PROPERTIES */
 	public string $root;
@@ -58,11 +76,8 @@ final readonly class project_module_inputs
 	}
 
 	/** METHODS */
-	/** @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		return [];
 	}
 
 	/** @param (string|null)[] $digests */
@@ -73,7 +88,7 @@ final readonly class project_module_inputs
 }
 
 /** Project inputs captured for reuse and checked again before publication. */
-final readonly class project_input_snapshot
+final readonly class project_input_snapshot implements bundle_record
 {
 	/** PROPERTIES */
 	public string $php;
@@ -108,11 +123,8 @@ final readonly class project_input_snapshot
 	}
 
 	/** METHODS */
-	/** Preserve v5 field order for strict equality with independently decoded manifests. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	public function fields(bundle_field_writer $out): void
 	{
-		return [];
 	}
 
 	/** Replace only source stamps whose content digest has changed. @param array<string,array<string,string|null>> $digests */
