@@ -3,6 +3,31 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Ordered protocol-v1 object consumed by the JSON frame and the generation fingerprint. */
+final class provider_field_writer
+{
+	/** PROPERTIES */
+	public private(set) array $fields /** array<string,mixed> */ = [];
+
+	/** METHODS */
+	public function text(string $key, ?string $value): void
+	{
+		$this->fields[$key] = $value;
+	}
+
+	/** @param provider_capture_parameter[] $rows */
+	public function captures(string $key, array $rows /** list<provider_capture_parameter> */): void
+	{
+		$list = [];
+		foreach ($rows as $row) {
+			$item = new self();
+			$row->write_fields($item);
+			$list[] = $item->fields;
+		}
+		$this->fields[$key] = $list;
+	}
+}
+
 /** Stable identity and generated function assigned to one occurrence. */
 final class provider_site_destination
 {
@@ -24,10 +49,14 @@ final class provider_site_destination
 	}
 
 	/** METHODS */
-	/** Protocol v1 field names and order. @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	/** Emit fields in protocol and fingerprint order. */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return ['site' => $this->site, 'source' => $this->source, 'owner' => $this->owner, 'companion' => $this->companion, 'function' => $this->function];
+		$out->text('site', $this->site);
+		$out->text('source', $this->source);
+		$out->text('owner', $this->owner);
+		$out->text('companion', $this->companion);
+		$out->text('function', $this->function);
 	}
 }
 
@@ -45,10 +74,12 @@ final class provider_capture_parameter
 		$this->capture = $capture;
 	}
 
-	/** Protocol v1 field names and order. @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	/** Emit fields in protocol and fingerprint order. */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return ['name' => $this->name, 'type' => $this->type, 'capture' => $this->capture];
+		$out->text('name', $this->name);
+		$out->text('type', $this->type);
+		$out->text('capture', $this->capture);
 	}
 }
 
@@ -73,11 +104,14 @@ final class provider_generation_payload
 	}
 
 	/** METHODS */
-	/** Protocol v1 field order is also part of the serialized cache key. @return mixed[] */
-	public function fields(): array /** array<string,mixed> */
+	/** Emit fields in protocol and fingerprint order. */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return $this->destination->fields() + ['body_flavor' => 'php', 'result_property' => $this->result_property,
-			'parameters' => array_map(static fn(provider_capture_parameter $row): array => $row->fields(), $this->parameters), 'return_type' => $this->return_type];
+		$this->destination->write_fields($out);
+		$out->text('body_flavor', 'php');
+		$out->text('result_property', $this->result_property);
+		$out->captures('parameters', $this->parameters);
+		$out->text('return_type', $this->return_type);
 	}
 }
 

@@ -14,16 +14,13 @@ Collection and record mappings	compiler-scpp/01_prepare_inputs/program.phs	75	Un
 Collection and record mappings	compiler-scpp/01_prepare_inputs/project_records.phs	21	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/project_records.phs	63	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/project_records.phs	113	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	24	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	43	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	68	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	82	Unsupported instance field type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	122	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	148	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	166	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	180	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	196	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	215	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	93	Unsupported instance field type: array
+Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	133	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	159	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	177	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	191	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	207	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	226	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/03_parse/collect/scope.phs	79	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/parser.phs	45	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/parser.phs	368	Unknown or unsupported type: array

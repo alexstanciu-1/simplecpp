@@ -287,7 +287,8 @@ final class Pipe_Provider implements expression_provider
 		}
 		$syntax = $site->syntax;
 		$payload = new provider_generation_payload($slot, $syntax->property, $params, $syntax->root_type);
-		$request = $payload->fields();
+		$writer = new provider_field_writer();
+		$payload->write_fields($writer);
 		$signature = 'function ' . $name . '(' . implode(',',$written) . '): ' . $syntax->root_type;
 		$code = $signature . ' {}';
 		$file = (new Source_Frontend())->collect(new source_file($slot->companion,$code,flavor::php),availability:$site->root()->type_availability);
@@ -298,7 +299,7 @@ final class Pipe_Provider implements expression_provider
 		$file->scope->parent = $symbols;
 		$symbols->publish_entry($key,$decl,true);
 		Function_Preparation::signature($decl,$symbols,$decl,null);
-		$digest = self::generation_fingerprint($request, $signature);
+		$digest = self::generation_fingerprint($writer->fields, $signature);
 		$saved = $this->baseline[$slot->source]['sites'][$name] ?? null;
 		if (($saved['digest'] ?? null) === $digest && is_string($saved['code'] ?? null)) {
 			$this->files[$slot->source]->sites[$name] = new provider_generated_site($digest, $saved['code']);
@@ -314,9 +315,9 @@ final class Pipe_Provider implements expression_provider
 			}
 			$handle = $fresh->payload;
 		}
-		$request['handle'] = $handle;
+		$writer->text('handle', $handle);
 		$this->pending_sites[$name] = new provider_pending_generation(
-			new provider_exchange_request($site->source(), $site->byte_start(), 'generate', $request), $slot, $signature, $digest);
+			new provider_exchange_request($site->source(), $site->byte_start(), 'generate', $writer->fields), $slot, $signature, $digest);
 	}
 
 	/** @param array<string,array<string,string>> $companions */

@@ -244,3 +244,16 @@ Neither traversal retains the visitor. The [native contract probe](probes/declar
 exercises all four mirror signatures, shared visitor state, both binding kinds
 and recovery after an interface edit. Traversal bodies remain part of the
 later executable port.
+
+### Ordered provider generation fields
+
+The capture, generation payload and its flattened destination now write typed
+fields in protocol order. PHP materializes one generation object for the
+existing serialized fingerprint and appends the process handle after the cache
+check. The mirror carries the writer declarations. All 149 staged files parse,
+with 132 preparation diagnostics across 43 files.
+
+The [provider cache comparison](../../../compiler/tests/provider_cache_compatibility.py)
+compares raw request bytes and published site digests with an independent
+baseline. Against `e3d1252dd`, both file and block caches reused all three
+baseline sites on an unrelated edit and on the subsequent no-op.

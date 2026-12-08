@@ -3,6 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Ordered protocol-v1 object consumed by the JSON frame and the generation fingerprint. */
+final class provider_field_writer
+{
+	/** PROPERTIES */
+	public private(set) mixed $fields;
+
+	/** METHODS */
+	public function text(string $key, ?string $value): void
+	{
+	}
+
+	/** @param provider_capture_parameter[] $rows */
+	public function captures(string $key, const vector<provider_capture_parameter> &$rows): void
+	{
+	}
+}
+
 /** Stable identity and generated function assigned to one occurrence. */
 final class provider_site_destination
 {
@@ -19,11 +36,9 @@ final class provider_site_destination
 	}
 
 	/** METHODS */
-	/** Protocol v1 field names and order. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	/** Emit fields in protocol and fingerprint order. */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return [];
 	}
 }
 
@@ -38,11 +53,9 @@ final class provider_capture_parameter
 	{
 	}
 
-	/** Protocol v1 field names and order. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	/** Emit fields in protocol and fingerprint order. */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return [];
 	}
 }
 
@@ -63,11 +76,9 @@ final class provider_generation_payload
 	}
 
 	/** METHODS */
-	/** Protocol v1 field order is also part of the serialized cache key. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	/** Emit fields in protocol and fingerprint order. */
+	public function write_fields(provider_field_writer $out): void
 	{
-		return [];
 	}
 }
 
