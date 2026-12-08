@@ -78,7 +78,7 @@ final class Pipe_Provider implements expression_provider
 
 	/** Match exact source bytes and host flavor before reusing offsets. */
 	###:migration_stub:class:Pipe_Provider:method:parse
-	public function parse(source_file $source, int $opening_brace): provider_syntax
+	public override function parse(source_file $source, int $opening_brace): provider_syntax
 	{
 		throw new \Exception("Unported class:Pipe_Provider:method:parse");
 	}
@@ -106,7 +106,7 @@ final class Pipe_Provider implements expression_provider
 	}
 
 	###:migration_stub:class:Pipe_Provider:method:bind
-	public function bind(provider_syntax $syntax, scope $symbols, ast_call_expression $site): string
+	public override function bind(provider_syntax $syntax, scope $symbols, ast_call_expression $site): string
 	{
 		return "";
 	}

@@ -790,3 +790,10 @@ The C++, JS, PHP and Python grammar classes now mark all three
 `statement_grammar` methods as overrides. All 152 files parsed. Grouped
 preparation next reports `Pipe_Provider::bind`. Both `bind` and `parse`
 implement `expression_provider` and lack the modifier.
+
+### Expression provider overrides
+
+Both Pipe_Provider methods implementing `expression_provider` now declare
+`override`. All 152 files parsed. Grouped preparation next reports a missing
+`override` on `Symbol_Publication::discovered()`, the sole method in
+`declaration_sink`.
