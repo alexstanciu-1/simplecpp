@@ -168,7 +168,7 @@ final class Lowered_Declarations
 					$fields[$field->short_name] = $t === type_vector_int64::instance() ? 'vector' : 'vector_string';
 					continue;
 				}
-				if (!$t instanceof record_type_definition && !self::integer($t) && !self::narrow_integer($t) && !in_array($t, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)) Scalar_Lowering::unsupported($field);
+				if (!$t instanceof record_type_definition && !$t instanceof shared_record_type_definition && !self::integer($t) && !self::narrow_integer($t) && !in_array($t, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)) Scalar_Lowering::unsupported($field);
 			}
 			if ($t === type_vector_int64::instance() && $record->kind === record_kind::class_type && $type->constructor() === null && $field->initializer === null) {
 				$fields[$field->short_name] = 'vector';
@@ -206,7 +206,7 @@ final class Lowered_Declarations
 			}
 			if ($t instanceof record_type_definition) {
 				$nested = $this->collect_layout($t, $layouts);
-				if (($nested->managed_value && !$managed) || $t->constructor() !== null || $t->declaration->method('__destruct') !== null || in_array('shared', $nested->fields, true)) Scalar_Lowering::unsupported($field);
+				if (($nested->managed_value && !$managed) || $t->declaration->method('__destruct') !== null || in_array('shared', $nested->fields, true)) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $nested->name;
 				continue;
 			}
@@ -221,7 +221,7 @@ final class Lowered_Declarations
 		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure) return false;
 		foreach ($type->declaration->fields as $field) {
 			$field_type = $field->type_def();
-			if (Scalar_Function_Lowering::native_integer_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)
+			if (($field_type instanceof shared_record_type_definition && $type->declaration->method('__destruct') === null) || Scalar_Function_Lowering::native_integer_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)
 				|| ($field_type instanceof record_type_definition && self::managed_record($field_type))) return true;
 		}
 		return false;
@@ -267,7 +267,7 @@ final class Lowered_Declarations
 
 	public static function integer(type_definition $type): bool
 	{
-		return $type === type_int64::instance() || ($type instanceof enum_type_definition && self::integer_enum($type));
+		return $type === type_int64::instance() || ($type instanceof enum_type_definition && (self::integer_enum($type) || $type->backing() === type_string::instance()));
 	}
 
 	/** Emit a definition only for a storage shape we implement. */

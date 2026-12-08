@@ -519,8 +519,8 @@ final class Scalar_Function_Lowering
 			} elseif ($statement instanceof ast_append_statement && $statement->receiver->type_def() === type_vector_int64::instance()) {
 				$this->scoped(function () use ($statement) {
 					$slot = $this->pack($statement->receiver);
-					if (!$slot instanceof scalar_place || $statement->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($statement);
-					$this->function->define(scalar_opcode::vector_append, [$slot, $this->value($statement->value)]);
+					if (!$slot instanceof scalar_place) Scalar_Lowering::unsupported($statement);
+					$this->function->define(scalar_opcode::vector_append, [$slot, $this->word_operand(type_int64::instance(), $statement->value, $statement->conversion())]);
 				});
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof vector_type_definition) {
 				$this->sequence_local($statement);
@@ -638,10 +638,10 @@ final class Scalar_Function_Lowering
 				$index = $this->value($statement->index);
 				$value = $this->byte_operand($statement->value, $statement->conversion());
 				$this->function->define(scalar_opcode::string_set, [$place, $index, $value]);
-			} elseif ($statement::class === ast_index_assignment::class && $statement->conversion() === value_conversion::identity) {
+			} elseif ($statement::class === ast_index_assignment::class && $statement->receiver->type_def() === type_vector_int64::instance()) {
 				$this->scoped(function () use ($statement) {
 					$slot = $this->pack($statement->receiver);
-					$this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_set : scalar_opcode::pack_set, [$slot, $this->value($statement->index), $this->value($statement->value)]);
+					$this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_set : scalar_opcode::pack_set, [$slot, $this->value($statement->index), $this->word_operand(type_int64::instance(), $statement->value, $statement->conversion())]);
 				});
 			} elseif ($statement instanceof ast_return_statement && $statement->value === null && $this->function->signature->void) {
 				$this->function->return_kind = scalar_return::absent;

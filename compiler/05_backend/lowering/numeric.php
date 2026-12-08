@@ -14,6 +14,7 @@ trait Lowered_Numeric
 
 	private function word_operand(type_definition $target, ast_expression $source, int $conversion): int|string
 	{
+		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && self::carrier_name($source->type_def()) !== null && $source->type_def()->payload_type === $target) return $this->carrier_extract($source);
 		if ($target === type_int64::instance() && $conversion === value_conversion::unbox_typed && self::box_kind($source->type_def()) !== null) {
 			$out = $this->function->place();
 			$this->scoped(fn() => $this->write_boxed_integer($out, $source, $conversion));
@@ -50,9 +51,34 @@ trait Lowered_Numeric
 			adapter: new lowered_native_adapter($recipe), float_result_bits: $float_result_bits);
 	}
 
+	/** Compare the input bytes once against the published cases. A nullable lookup uses -1 for a miss internally. */
+	private function lookup_string_enum(enum_type_definition $type, ast_call_expression $site, bool $nullable): string
+	{
+		$clauses = [];
+		$headers = ['scpp/string.hpp' => true];
+		foreach ($type->declaration->cases as $case) {
+			$key = 'case:' . $type->name . '::' . $case->short_name;
+			$contract = $this->declarations->constants[$key];
+			$this->function->constants[$key] = $contract->value;
+			$test = Cpp_String_Literals::equal_bytes('input', $contract->backing_bytes, $headers);
+			$clauses[] = "if ($test) return $contract->value;";
+		}
+		if (!$nullable) $headers['stdexcept'] = true;
+		$clauses[] = $nullable ? 'return -1;' : 'throw std::runtime_error("Invalid value for enum helper");';
+		$recipe = new cpp_inline_adapter('string_enum_lookup', [new cpp_adapter_parameter(type_string::instance(), 'input', cpp_adapter_mode::const_reference)],
+			type_int64::instance(), implode(' ', $clauses), false, headers: array_keys($headers));
+		$out = $this->function->place();
+		$this->scoped(function () use ($recipe, $site, $out) {
+			$operand = $this->string_operand($site->runtime_operands()[0]);
+			$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $operand)], $out);
+		});
+		return $this->function->load($out);
+	}
+
 	/** An integer-backed enum accepts exactly the published case values, before any backing-width conversion. */
 	private function checked_enum_value(enum_type_definition $type, ast_call_expression $site): string
 	{
+		if ($type->backing() === type_string::instance()) return $this->lookup_string_enum($type, $site, false);
 		$input = $site->runtime_operands()[0];
 		if (!Lowered_Declarations::integer_enum($type) || !($input->type_def() === type_int64::instance()
 			|| $input->type_def() === type_uint8::instance() || self::narrow_integer($input->type_def()))) Scalar_Lowering::unsupported($site);

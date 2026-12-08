@@ -76,6 +76,12 @@ trait Lowered_Selection
 		}
 		$this->scoped(function () use ($e, $yes, $no) {
 			$type = $e->type_def();
+			if ($e instanceof ast_ownership_expression && $e->operation === 'lock') {
+				$locked = $this->owner_snapshot(builtin_drop::shared, $e);
+				$present = $this->function->define(scalar_opcode::owner_present, [$locked]);
+				$this->function->instructions[] = new lowered_branch('ne', $present, 0, $yes, $no);
+				return;
+			}
 			if ($type === type_string::instance() || $type === type_float64::instance()) {
 				if ($type === type_string::instance()) {
 					if ($e instanceof ast_condition_assignment) {

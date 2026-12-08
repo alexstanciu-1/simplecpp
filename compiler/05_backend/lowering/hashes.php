@@ -30,7 +30,7 @@ trait Lowered_Hashes
 			'vector' => 'vector_int64', 'hash_int64' => 'hash_int64_int64', 'hash_string' => 'hash_int64_string', 'hash_byte' => 'hash_uint8_int64',
 			default => $place->type,
 		};
-		$args = [new lowered_runtime_argument(in_array($method, ['remove', 'clear'], true) ? $kind . '_ref' : $kind, $place)];
+		$args = [new lowered_runtime_argument(in_array($method, ['remove', 'clear', 'reserve'], true) ? $kind . '_ref' : $kind, $place)];
 		if ($key !== null) {
 			$operand = $this->hash_key($key);
 			$args[] = new lowered_runtime_argument($operand instanceof scalar_place ? 'string' : 'exact_int', $operand);
@@ -67,7 +67,7 @@ trait Lowered_Hashes
 		$value = $type->value_type;
 		$key = $type->key_type;
 		$kind = match (true) {
-			$key === type_string::instance() && $value instanceof owned_callable_type => builtin_drop::hash_callable,
+			$key === type_string::instance() && ($value instanceof owned_callable_type || $value instanceof shared_record_type_definition) => builtin_drop::hash_callable,
 			$key instanceof shared_record_type_definition && $value === type_int64::instance() => builtin_drop::hash_owner,
 			self::record_hash($type) !== null => self::record_hash($type),
 			$key === type_int64::instance() && $value instanceof hash_type_definition
@@ -106,7 +106,7 @@ trait Lowered_Hashes
 		if ($src instanceof ast_keyed_collection_expression) $this->scoped(function () use ($src, $slot, $kind) {
 			$entries = [];
 			foreach ($src->entries as $entry) {
-				if ($kind !== builtin_drop::hash_byte && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
+				if (!in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
 				if ($kind === builtin_drop::hash_callable) {
@@ -125,7 +125,7 @@ trait Lowered_Hashes
 						++$this->next_guard;
 					}
 				} elseif ($kind === builtin_drop::hash_byte) $value = $this->word_operand(type_uint8::instance(), $expr, $entry->conversion);
-				else $value = $this->value($expr);
+				else $value = $this->word_operand(type_int64::instance(), $expr, $entry->conversion);
 				$entries[] = [$slot, $key, $value];
 			}
 			if (in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true) && isset($this->function->destructors[$entries[0][2]->type])) {
@@ -185,7 +185,7 @@ trait Lowered_Hashes
 
 	private function hash_store(ast_index_assignment $s): void
 	{
-		if ($s->receiver->type_def()->value_type !== type_uint8::instance() && $s->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if (!in_array($s->receiver->type_def()->value_type, [type_uint8::instance(), type_int64::instance()], true) && $s->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$this->scoped(function () use ($s) {
 			$table = $this->collection_place($s->receiver);
 			$key = $this->hash_key($s->index);
@@ -201,7 +201,7 @@ trait Lowered_Hashes
 			elseif (in_array($table->type, ['hash_record', 'hash_record_string'], true)) {
 				$value = $this->function->place($this->declarations->layout($s->value->type_def(), $this->function, true)->name);
 				$this->initialize_record($value, $s->value);
-			} else $value = $this->value($s->value);
+			} else $value = $this->word_operand(type_int64::instance(), $s->value, $s->conversion());
 			$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
 		});
 	}

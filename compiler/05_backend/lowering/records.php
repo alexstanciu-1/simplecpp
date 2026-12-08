@@ -20,13 +20,13 @@ trait Lowered_Records
 			if ($p->type_def() instanceof record_type_definition) {
 				$record = $p->type_def();
 				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
-				$layout = $this->declarations->layout($record, $this->function, $destructible);
+				$layout = $this->declarations->layout($record, $this->function, $destructible || Lowered_Declarations::managed_record($record));
 				if ($destructible && !$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($p);
 			}
 		}
 		if (($result = $fn->return_type_def()) instanceof record_type_definition) {
 			$destructible = isset($this->declarations->destructors[$result->declaration->name()]);
-			$layout = $this->declarations->layout($result, $this->function, $destructible);
+			$layout = $this->declarations->layout($result, $this->function, $destructible || Lowered_Declarations::managed_record($result));
 			if ($destructible && !$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($fn);
 		}
 	}
@@ -120,7 +120,14 @@ trait Lowered_Records
 			} elseif ($field->initializer !== null) {
 				if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);
 				$this->function->store($place, $place->type === 'f64' ? $this->float_operand($field->initializer) : $this->value($field->initializer));
-			} elseif ($field->type_def() instanceof record_type_definition) $this->initialize_fields($place, $field->type_def(), []);
+			} elseif ($field->type_def() instanceof record_type_definition) {
+				$nested = $field->type_def();
+				if (($constructor = $nested->constructor()) === null) $this->initialize_fields($place, $nested, []);
+				else $this->scoped(function () use ($nested, $place, $constructor) {
+					$signature = $this->signatures[spl_object_id($constructor)];
+					$this->invoke_constructor($nested, $place, $signature, $this->default_constructor_arguments($constructor, $signature));
+				});
+			}
 			else $this->function->store($place, 0);
 		}
 	}

@@ -136,15 +136,18 @@ trait Lowered_String_Output
 			if ($expr->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($expr);
 			$expr = $expr->operand;
 		}
-		if ($expr instanceof ast_call_expression && $expr->runtime_binding()?->name() === 'enum_name') {
+		if ($expr instanceof ast_call_expression && in_array($expr->runtime_binding()?->name(), ['enum_name', 'enum_value'], true)) {
 			$operand = $expr->runtime_operands()[0];
 			$type = $operand->type_def();
-			if (!$type instanceof enum_type_definition || !Lowered_Declarations::integer_enum($type)) Scalar_Lowering::unsupported($expr);
+			if (!$type instanceof enum_type_definition) Scalar_Lowering::unsupported($expr);
 			$cases = [];
 			foreach ($type->declaration->cases as $case) {
-				$this->function->constants['case:' . $type->name . '::' . $case->short_name] = $case->initializer->integer();
-				$cases[] = 'case ' . type_int64::instance()->lower_cpp_literal($case->initializer) . ': return scpp::string{'
-					. Cpp_String_Literals::bytes($case->short_name) . ', ' . strlen($case->short_name) . '};';
+				$key = 'case:' . $type->name . '::' . $case->short_name;
+				$contract = $this->declarations->constants[$key];
+				$this->function->constants[$key] = $contract->value;
+				$text = $expr->runtime_binding()->name() === 'enum_name' ? $case->short_name : $contract->backing_bytes;
+				$tag = $contract->backing_bytes === null ? type_int64::instance()->lower_cpp_literal($case->initializer) : $contract->value;
+				$cases[] = 'case ' . $tag . ': return scpp::string{' . Cpp_String_Literals::bytes($text) . ', ' . strlen($text) . '};';
 			}
 			$recipe = new cpp_inline_adapter('integer_enum_name', [new cpp_adapter_parameter(type_int64::instance(), 'value', cpp_adapter_mode::value)],
 				type_string::instance(), 'switch (value) { ' . implode(' ', $cases) . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['scpp/string.hpp', 'stdexcept']);

@@ -79,6 +79,7 @@ trait Lowered_Carriers
 	{
 		if (!$type instanceof carrier_type_definition) return null;
 		return match (true) {
+			$type instanceof nullable_enum_type_definition,
 			$type->family === 'nullable' && $type->payload_type === type_int64::instance() => 'ir_nullable_int64',
 			$type->family === 'nullable' && $type->payload_type === type_float64::instance() => 'ir_nullable_float64',
 			$type->family === 'nullable' && $type->payload_type === type_bool::instance() => 'ir_nullable_bool_t',
@@ -116,6 +117,14 @@ trait Lowered_Carriers
 		$name = self::carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 		$this->carrier_layout($name);
 		$place = $this->function->place($name);
+		if ($source->type_def() instanceof nullable_enum_type_definition && $source->runtime_binding()?->name() === 'enum_try_from_value') {
+			$tag = $this->lookup_string_enum($source->type_def()->payload_type, $source, true);
+			$miss = $this->function->define(scalar_opcode::is_zero, [$this->function->define(scalar_opcode::add, [$tag, 1])]);
+			$present = $this->function->define(scalar_opcode::is_zero, [$miss]);
+			$this->function->store($this->function->field($place, 'present'), $present);
+			$this->function->store($this->function->field($place, 'payload'), $tag);
+			return $place;
+		}
 		if (in_array($name, ['ir_nullable_int64', 'ir_false_int64'], true) && ($fn = $this->runtime_binding($source, $source->type_def())) !== null) {
 			$this->scoped(fn() => $this->function->instructions[] = $this->runtime_call($fn, $source, $place));
 		} else $this->function->store($place, $this->call($source));
@@ -259,7 +268,7 @@ trait Lowered_Carriers
 
 	private function coalesce_scalar(ast_binary_expression $source): string
 	{
-		if ($source->right->type_def() !== type_int64::instance() || $source->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($source);
+		if (!Lowered_Declarations::integer($source->type_def()) || $source->right->type_def() !== $source->type_def()) Scalar_Lowering::unsupported($source);
 		$this->begin_flow();
 		$value = $this->carrier_operand($source->left);
 		$yes = $this->label('present');

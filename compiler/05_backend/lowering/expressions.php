@@ -192,6 +192,18 @@ trait Scalar_Expressions
 			$this->function->instructions[] = $this->native_field($value, $place);
 			return $this->function->load($place);
 		}
+		if ($value instanceof ast_field_expression && $value->receiver instanceof ast_call_expression
+			&& $value->receiver->reference_origin() === null && ($owner = $value->receiver->type_def()) instanceof shared_record_type_definition
+			&& in_array($value->type_def(), [type_int64::instance(), type_bool::instance()], true)) {
+			// Only the scalar escapes the read. Release the returned owner before the next argument or callee.
+			$result = $this->function->place();
+			$this->scoped(function () use ($value, $owner, $result) {
+				$selected = $this->owner_snapshot(builtin_drop::shared, $value->receiver);
+				$payload = $this->function->require_owner($selected, $this->declarations->layout($owner->payload, $this->function, true));
+				$this->function->store($result, $this->function->load($this->function->field($payload, $value->field)));
+			});
+			return $this->function->load($result);
+		}
 		if ($value->type_def() instanceof record_type_definition || $value instanceof ast_field_expression) {
 			return $this->function->load($this->reference($value));
 		}

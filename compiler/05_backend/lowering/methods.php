@@ -34,7 +34,15 @@ trait Lowered_Methods
 					return;
 				}
 				$payload = $this->function->require_owner($selected, $this->declarations->layout($type->payload, $this->function, true));
-			} elseif ($type instanceof record_type_definition) $payload = $this->reference($receiver);
+			} elseif ($type instanceof record_type_definition) {
+				if ($receiver instanceof ast_call_expression && $receiver->reference_origin() === null) {
+					if (Lowered_Declarations::managed_record($type)) $payload = $this->record_source($receiver);
+					else {
+						$payload = $this->function->place($this->declarations->layout($type, $this->function)->name);
+						$this->function->store($payload, $this->value($receiver));
+					}
+				} else $payload = $this->reference($receiver);
+			}
 			else Scalar_Lowering::unsupported($receiver);
 			$payload = $this->function->base_place($payload, $owner);
 			$method = $site->implementation();
@@ -90,6 +98,17 @@ trait Lowered_Methods
 		$this->function->define(scalar_opcode::call, $args, $signature);
 	}
 
+	/** An implicit base or member constructor consumes the same published defaults as an explicit empty call. */
+	private function default_constructor_arguments(ast_function_declaration $constructor, scalar_signature $signature): array
+	{
+		$args = [];
+		foreach ($constructor->parameters as $i => $parameter) {
+			if (!isset($signature->defaults[$i])) Scalar_Lowering::unsupported($parameter);
+			$args[] = $this->default_operand($signature, $i);
+		}
+		return $args;
+	}
+
 	/** Bind explicit base arguments in the child's parameter context before initializing its own fields. */
 	private function constructor_entry(record_type_definition $type, ?ast_base_initialization $site): void
 	{
@@ -99,7 +118,7 @@ trait Lowered_Methods
 			if ($constructor === null) $this->initialize_fields($base, $parent, []);
 			else $this->scoped(function () use ($parent, $base, $constructor, $site) {
 				$signature = $this->signatures[spl_object_id($constructor)];
-				$args = $site === null ? array_map(fn($i) => $this->default_operand($signature, $i), array_keys($signature->defaults)) : $this->arguments($site, $signature, true);
+				$args = $site === null ? $this->default_constructor_arguments($constructor, $signature) : $this->arguments($site, $signature, true);
 				if (count($args) !== count($constructor->parameters)) Scalar_Lowering::unsupported($constructor);
 				$this->invoke_constructor($parent, $base, $signature, $args);
 			});

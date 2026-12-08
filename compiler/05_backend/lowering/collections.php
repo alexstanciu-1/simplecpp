@@ -196,8 +196,8 @@ trait Lowered_Collections
 		if ($hash_read) $this->hash_read_into($source, $place);
 		if ($source instanceof ast_collection_expression) {
 			foreach ($source->elements as $i => $element) {
-				if ($source->element_conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($element);
-				$this->function->define(scalar_opcode::vector_append, [$place, $this->value($element)]);
+				$value = $this->word_operand(type_int64::instance(), $element, $source->element_conversion($i));
+				$this->function->define(scalar_opcode::vector_append, [$place, $value]);
 			}
 		}
 	}

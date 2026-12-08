@@ -6,13 +6,13 @@ namespace scpp\compiler;
 /** An embedded integer can be referenced by identity without emitting storage. */
 final readonly class lowered_constant
 {
-	public function __construct(public int $value)
+	public function __construct(public int $value, public ?string $backing_bytes = null)
 	{
 	}
 
 	public function dump(): string
 	{
-		return "constant.i64 $this->value\n";
+		return "constant.i64 $this->value" . ($this->backing_bytes === null ? '' : ' bytes=' . bin2hex($this->backing_bytes)) . "\n";
 	}
 }
 
@@ -75,7 +75,7 @@ final class Lowering_Publication
 						$this->generators[$key] = $decl;
 						continue;
 					}
-					if ($decl->has_receiver() && !($decl->parent instanceof ast_enum_declaration && Lowered_Declarations::integer_enum($decl->parent->definition)) && (!$decl->parent instanceof ast_record_declaration
+					if ($decl->has_receiver() && !$decl->parent instanceof ast_enum_declaration && (!$decl->parent instanceof ast_record_declaration
 						|| $decl->variadic_slot() !== null || $decl->returns_reference
 						|| (!in_array($decl->return_type_def(), [type_int64::instance(), type_void::instance()], true)
 							&& ($decl->has_virtual_dispatch() || (!Lowered_Declarations::integer($decl->return_type_def()) && !Scalar_Function_Lowering::word_scalar($decl->return_type_def())
@@ -115,10 +115,10 @@ final class Lowering_Publication
 					$unit->symbols[$key] = $this->layouts->constants[$key] = new lowered_constant($value);
 				}
 				elseif ($decl instanceof ast_enum_declaration) {
-					foreach ($decl->cases as $case) {
-						if (!$case->initializer instanceof ast_integer_expression) Scalar_Lowering::unsupported($case);
+					foreach (array_values($decl->cases) as $ordinal => $case) {
 						$key = 'case:' . $decl->name() . '::' . $case->short_name;
-						$unit->symbols[$key] = $this->layouts->constants[$key] = new lowered_constant($case->initializer->integer());
+						$unit->symbols[$key] = $this->layouts->constants[$key] = $case->initializer instanceof ast_string_expression
+							? new lowered_constant($ordinal, $case->initializer->bytes()) : new lowered_constant($case->initializer->integer());
 					}
 				} else Scalar_Lowering::unsupported($decl);
 			}

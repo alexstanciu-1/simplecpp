@@ -36,9 +36,9 @@ trait Lowered_Record_Values
 				$this->begin_record_members($this->function->field($slot, $field), $nested);
 				continue;
 			}
-			if (!in_array($kind, ['string', 'vector', 'vector_string', ...lowered_layout::HASH_MEMBERS], true)) continue;
+			if (!in_array($kind, ['shared', 'string', 'vector', 'vector_string', ...lowered_layout::HASH_MEMBERS], true)) continue;
 			$member = $this->function->field($slot, $field);
-			$this->function->instructions[] = new lowered_member_init($member);
+			$this->function->instructions[] = $kind === 'shared' ? new lowered_empty_field($member) : new lowered_member_init($member);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($kind), $member);
 			++$this->next_guard;
 		}
@@ -49,7 +49,8 @@ trait Lowered_Record_Values
 		foreach ($this->function->layouts[$target->type]->fields as $field => $kind) {
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($source, $field);
-			if ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $to, $from);
+			if ($kind === 'shared') $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
+			elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $to, $from);
 			elseif (in_array($kind, ['vector', 'vector_string', ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
 			elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from);
 			else $this->function->store($to, $this->function->load($from));

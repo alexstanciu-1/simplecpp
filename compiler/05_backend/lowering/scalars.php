@@ -54,8 +54,9 @@ final class Scalar_Lowering
 				if (!$value instanceof constant_evaluation) $defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (int)$value;
 			}
 			if ($p->default_value instanceof ast_name_expression && ($case = $p->default_value->declaration()) instanceof ast_enum_case
-				&& $case->initializer instanceof ast_integer_expression && $p->default_conversion() === value_conversion::identity) {
-				$defaults[$i] = $case->initializer->integer();
+				&& $p->default_conversion() === value_conversion::identity) {
+				$defaults[$i] = $case->initializer instanceof ast_integer_expression ? $case->initializer->integer()
+					: array_search($case->short_name, array_keys($case->parent->cases), true);
 				$default_symbols[$i] = 'case:' . $case->parent->name() . '::' . $case->short_name;
 			}
 			if ($p->type_reference instanceof ast_variadic_type_reference && $p->type_def() === type_vector_int64::instance()) {
