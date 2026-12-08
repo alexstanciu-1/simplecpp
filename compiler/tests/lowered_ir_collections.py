@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
+parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -39,7 +39,7 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
-        if args.case == 'hash_nested_fields':
+        if args.case in ('hash_nested_fields', 'hash_authored_cleanup'):
             helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
         if args.case == 'await_vector':
             helpers.append(native / 'tasks.cpp')
@@ -70,6 +70,17 @@ def verify(work, mode):
         for count, result in enumerate(cases):
             p = subprocess.run([exe, *(['arg'] * count)], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case == 'hash_authored_cleanup':
+        phases = b'KD2D1|12D2|D9D912D2|92D2|'
+        for count, expected in enumerate([
+            (0, phases + b'D9|D9D2D1D2D2D1', b''),
+            (1, b'KD1D2D1', b'key failed\n'),
+            (1, b'KD1D2D1D2D1', b'duplicate_initializer_key\n'),
+            (1, phases + b'D9D9D2D1D2D2D1', b'after write\n'),
+        ]):
+            result = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
         return
     if args.case == 'hash_nested_fields':
         # Read copy, source, written field, throwing key, surviving field, nested write, replacement.
