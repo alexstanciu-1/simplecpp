@@ -851,7 +851,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
  * ```
  * short_name is ping, return_type_reference names void, and return_type_def() is unavailable until declaration preparation.
  */
-final class ast_function_declaration extends ast_node implements ast_record_member, dependency_watcher, callable_signature, statement_return_target
+class ast_function_declaration extends ast_node implements ast_record_member, dependency_watcher, callable_signature, statement_return_target
 {
 	use ast_declaration { name as private namespace_name; }
 	use ast_parameter_list;
@@ -1208,5 +1208,30 @@ final class ast_provider_call extends ast_call_expression
 	{
 		parent::__construct($start,$end,$name,null,$arguments);
 		$this->syntax = $syntax;
+	}
+}
+
+/** Callable file body, published only under its selected source path. */
+final class ast_file_body extends ast_function_declaration
+{
+	/** @param ast_parameter_declaration[] $parameters */
+	public function __construct(source_file $source, ast_type_reference $type, int $start /** uint32 */, int $end /** uint32 */, ?string $namespace, array $parameters /** list<ast_parameter_declaration> */)
+	{
+		parent::__construct(':file_' . hash('sha256', $source->logical_path ?? $source->path), $type, $start, $end,
+			namespace: $namespace, parameters: $parameters);
+	}
+
+	public function symbol_key(): string
+	{
+		return 'file:' . $this->source()->path;
+	}
+}
+
+final class ast_file_call extends ast_call_expression
+{
+	/** @param ast_expression[] $arguments */
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public readonly string $path, public readonly bool $once, array $arguments /** list<ast_expression> */)
+	{
+		parent::__construct($start, $end, $once ? 'require_once' : 'require', null, $arguments);
 	}
 }

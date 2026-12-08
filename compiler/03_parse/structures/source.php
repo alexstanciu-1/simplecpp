@@ -132,6 +132,9 @@ final class ast_file_node extends ast_node
 	/** @var int[] First plain or constant import position by local name. */
 	private readonly array $constant_imports /** array<string,uint32> */;
 
+	/** @var array<string,ast_file_call> One representative per resolved path. */
+	public array $file_calls = [];
+
 	/** Optional source trait declarations and direct use sites, owned by this parse. */
 	public ?trait_file_context $trait_context = null;
 

@@ -131,7 +131,7 @@ final class Parser
 	}
 
 	/** Own one source parse and its local collection; failure exposes neither partial result. */
-	public function parse(): ast_file_node
+	public function parse(bool $included = false): ast_file_node
 	{
 		if ($this->started) {
 			throw new \LogicException('A parser instance processes one source once');
@@ -150,6 +150,8 @@ final class Parser
 		}
 		$this->root = new ast_file_node($this->cursor->tokens, $namespace, $this->availability);
 		$body_start = $this->cursor->position();
+		$file_body = null;
+		$source = $this->cursor->tokens->source;
 		$collector = new Body_Collection($this->root->scope);
 		$this->lexical = $collector;
 		$declarations = new Scope_Collection($this->root->scope);
@@ -168,6 +170,21 @@ final class Parser
 				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Reflection attributes require a data class or data struct');
 			}
 			$word = $this->cursor->tokens->text_at($this->cursor->position());
+			if ($grammar instanceof Php_Grammar && $word === 'include' && $this->cursor->next_is(token_kind::keyword)
+				&& $this->cursor->tokens->text_at($this->cursor->position() + 1) === 'as') {
+				if ($statements !== []) throw new diagnostic($source, $this->cursor->offset(), 'include as must precede the first executable statement');
+				if ($file_body !== null) throw new diagnostic($source, $this->cursor->offset(), 'Duplicate include as signature');
+				$signature_start = $this->cursor->take(token_kind::identifier, 'include');
+				$this->cursor->take_keyword('as');
+				$parameters = $this->parameters();
+				$this->cursor->take(token_kind::colon, ': before file result');
+				$type = $this->return_type(allow_union: true);
+				$this->cursor->take(token_kind::semicolon, '; after file signature');
+				$file_body = new ast_file_body($source, $type, $signature_start, $this->cursor->position(), $namespace, $parameters);
+				$body_start = $this->cursor->position();
+				$this->lexical = $collector = new Body_Collection($this->root->scope, $parameters);
+				continue;
+			}
 			$record_modifier = ($word === 'data' || ($word === 'readonly' && $this->cursor->tokens->source->flavor === flavor::php))
 				&& isset($this->cursor->tokens->tokens[$this->cursor->position() + 1])
 				&& in_array($this->cursor->tokens->text_at($this->cursor->position() + 1), ['class', 'struct', 'abstract', 'final', 'readonly', 'data', 'interface', 'trait'], true);
@@ -221,8 +238,16 @@ final class Parser
 					'Only one namespace body per file is supported');
 			}
 		}
-		if ($statements !== [])
-		{
+		if ($included && $file_body === null) {
+			$file_body = new ast_file_body($source, new ast_type_reference($body_start, $body_start, 'void'), $body_start, $body_start, $namespace, []);
+		}
+		if ($file_body !== null) {
+			$file_body->attach($this->root);
+			$file_body->complete_body($collector->body($body_start, $body_end, $statements));
+			$this->sink?->discovered($file_body);
+			$declarations->import($file_body);
+			$nodes[] = $file_body;
+		} elseif ($statements !== []) {
 			$main = new ast_function_declaration('main',
 				new ast_type_reference($body_start, $body_start, 'int'), $body_start, $body_start, true, $namespace);
 			$main->attach($this->root);
@@ -428,7 +453,7 @@ final class Parser
 	/** Share body grammar while keeping function definitions out of executable statement inventories. */
 	private function statement(statement_grammar $grammar, Body_Collection $collector): ast_statement
 	{
-		$this->check_php_directive();
+		if ($this->file_call_start()) return $this->call_statement($this->file_call());
 		if ($this->take_start()) {
 			$value = $this->take_expression();
 			return new ast_take_statement($value, $this->statement_end(token_kind::semicolon));
@@ -852,7 +877,7 @@ final class Parser
 		do {
 			$start = $c->position();
 			if ($this->update_start()) $item = $this->update_statement(null, true);
-			elseif ($this->property_statement_start() || $this->expression_statement_start() || $c->next_is(token_kind::lbracket)) {
+			elseif ($this->file_call_start() || $this->property_statement_start() || $this->expression_statement_start() || $c->next_is(token_kind::lbracket)) {
 				$target = $this->primary();
 				$item = $target instanceof ast_call_expression ? new ast_call_statement($start, $c->position(), $target)
 					: $this->property_update($start, $target, $this->take_update_operator(), true, null);
@@ -2297,26 +2322,60 @@ final class Parser
 		return new ast_take_expression($start, $this->value(), array_values($outputs));
 	}
 
-	/** Explain copied PHP directives at statement and expression starts. */
-	private function check_php_directive(): void
+	private function file_call(): ast_file_call
 	{
 		$c = $this->cursor;
-		if ($c->tokens->source->flavor !== flavor::php || !$c->is(token_kind::identifier)) return;
-		$name = strtolower($c->tokens->text_at($c->position()));
-		if (in_array($name, ['require', 'require_once', 'include', 'include_once'], true)) {
+		$start = $c->position();
+		$once = $c->name(token_kind::identifier) === 'require_once';
+		$directory = $c->is(token_kind::identifier) && $c->tokens->text_at($c->position()) === '__DIR__';
+		if ($directory) {
+			$c->name(token_kind::identifier);
+			$c->take(token_kind::dot, '. after __DIR__');
+		}
+		$literal = $c->take($c->is(token_kind::single_string) ? token_kind::single_string : token_kind::double_string, 'literal file path');
+		$path = substr($c->tokens->text_at($literal), 1, -1);
+		if ($path === '' || ($directory !== str_starts_with($path, '/')) || strpbrk($path, "\\$\0") !== false) {
+			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$literal]->offset, 'Expected a relative literal file path');
+		}
+		$parts = [];
+		foreach (explode('/', dirname($c->tokens->source->path) . '/' . ltrim($path, '/')) as $part) {
+			if ($part === '..' && $parts !== [] && end($parts) !== '..') array_pop($parts);
+			elseif ($part !== '.' && $part !== '') $parts[] = $part;
+		}
+		$path = (str_starts_with($c->tokens->source->path, '/') ? '/' : '') . implode('/', $parts);
+		$args = [];
+		while ($c->is(token_kind::comma)) {
+			$c->take(token_kind::comma, ',');
+			$args[] = $this->value();
+		}
+		$call = new ast_file_call($start, $c->position(), $path, $once, $args);
+		if ($once || !isset($this->root->file_calls[$path])) $this->root->file_calls[$path] = $call;
+		return $call;
+	}
+
+	/** Recognize a file call and diagnose unsupported PHP directives in the same token lookup. */
+	private function file_call_start(): bool
+	{
+		$c = $this->cursor;
+		if ($c->tokens->source->flavor !== flavor::php || !$c->is(token_kind::identifier)) return false;
+		$word = $c->tokens->text_at($c->position());
+		if ($word === 'require' || $word === 'require_once') return true;
+		$name = strtolower($word);
+		if (in_array($name, ['include', 'include_once'], true)) {
 			throw new diagnostic($c->tokens->source, $c->offset(), "$name is unsupported; select project sources in module.json");
 		}
 		if ($name === 'declare' && $c->next_is(token_kind::lparen)
 			&& isset($c->tokens->tokens[$c->position() + 2]) && strtolower($c->tokens->text_at($c->position() + 2)) === 'strict_types') {
 			throw new diagnostic($c->tokens->source, $c->offset(), 'Remove declare(strict_types); Simple C++ type checking is always enabled');
 		}
+		return false;
 	}
 
 	/** Parse one primary or prefix expression before postfix indexing. */
 	private function atom(bool $argument_operand = false): ast_expression
 	{
 		$c = $this->cursor;
-		$this->check_php_directive();
+		if ($this->file_call_start()) return $this->file_call();
 		if ($this->take_start()) return $this->take_expression();
 		$position = $c->position();
 		if ($this->provider_probe === $position) throw new provider_position_found();
@@ -2823,7 +2882,7 @@ final class Parser
 	{
 		$parser = new self($authored->tokens, availability: $authored->type_availability);
 		$parser->trait_bindings = $bindings;
-		$file = $parser->parse();
+		$file = $parser->parse(isset($authored->declarations['file:' . $authored->source()->path]));
 		// Preserve authored identities on a dependency-only rebuild, including traits in this consumer's file.
 		$file->trait_context->origins = $authored->trait_context->origins;
 		$file->trait_context->bindings = $bindings;

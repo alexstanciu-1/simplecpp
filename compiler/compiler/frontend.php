@@ -38,6 +38,52 @@ final class Source_Frontend
 		return (new Parser($this->scan($source), $sink, $availability))->parse();
 	}
 
+	/** Reparse only a target entering or leaving implicit void file-body mode, reusing its tokens.
+	 * @param array<string,ast_file_node> $files @return array<string,ast_file_node>
+	 */
+	public static function file_body_replacements(array $files, compilation_session $session): array
+	{
+		$targets = [];
+		foreach ($files as $file) $targets += $file->file_calls;
+		$entry = $session->entry_key();
+		if ($targets !== [] && count($session->modules) > 1) {
+			$units = $session->units();
+			$owners = [];
+			foreach ($files as $key => $file) {
+				if (isset($units[$key])) $owners[$file->source()->path] = $units[$key]->module;
+			}
+			foreach ($files as $key => $file) {
+				if ($file->file_calls === []) continue;
+				$module = $units[$key]->module ?? null;
+				if ($module === null) continue;
+				foreach ($file->file_calls as $path => $call) {
+					$target = $owners[$path] ?? null;
+					if ($target === null || $target === $module) continue;
+					$reachable = [$module->name => $module];
+					$pending = [$module];
+					while ($pending !== [] && !isset($reachable[$target->name])) {
+						$next = array_pop($pending);
+						$new = array_diff_key($next->dependencies, $reachable);
+						$reachable += $new;
+						array_push($pending, ...array_values($new));
+					}
+					if (!isset($reachable[$target->name])) throw new diagnostic($file->source(), $call->byte_start(), 'Required source belongs to an undeclared dependency: ' . $target->name);
+				}
+			}
+		}
+		$changed = [];
+		foreach ($files as $key => $file) {
+			$source = $file->source();
+			if ($key === $entry || $source->flavor !== flavor::php) continue;
+			$body = $file->declarations['file:' . $source->path] ?? null;
+			if ($body !== null && $body->header_end !== $body->start) continue;
+			$included = isset($targets[$source->path]);
+			if ($included === ($body !== null)) continue;
+			$changed[$key] = (new Parser($file->tokens, availability: $file->type_availability))->parse($included);
+		}
+		return $changed;
+	}
+
 	public function collect_file(string $path, flavor $flavor, ?declaration_sink $sink = null): ast_file_node
 	{
 		return $this->collect(File_Loader::load($path, $flavor), $sink);

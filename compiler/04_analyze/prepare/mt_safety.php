@@ -37,6 +37,7 @@ final class Mt_Rules
 		if ($node instanceof ast_local_declaration && !self::scalar($node->type_def()))
 			self::reject($node, 'worker locals must be scalar; a segment cannot escape');
 		if ($node instanceof ast_call_expression) {
+			if ($node instanceof ast_file_call && $node->once) self::reject($node, 'worker cannot access invocation-local require_once state');
 			if ($node->cardinality !== null && $node->arguments[0]->type_def() instanceof segment_type) return null;
 			if (!$node->has_direct_signature() || $node->receiver !== null || $node->member_separator !== null || $node->runtime_binding() !== null)
 				self::reject($node, 'worker requires a direct checked helper');

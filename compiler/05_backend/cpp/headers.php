@@ -45,8 +45,12 @@ final class Cpp_Headers
 		if ($program === null) return;
 		$this->helper_uses = [];
 		$results = [];
+		$once = [];
 		$root = $program->session?->cpp_namespace ?? 'App';
 		foreach ($program->files as $file) {
+			foreach ($file->file_calls as $call) {
+				if ($call->once) $once[substr($call->function_def()->short_name, 1)] = true;
+			}
 			foreach ($file->declaration_nodes as $node) {
 				if ($node instanceof ast_type_declaration && $node->namespace !== null) $this->nominal_names[$node->definition->cpp_type()] = true;
 				if ($node instanceof ast_enum_declaration) $uses = dependency_use::enum_helper_uses;
@@ -70,6 +74,29 @@ final class Cpp_Headers
 					}
 				}
 			}
+		}
+		if ($once !== []) {
+			ksort($once, SORT_STRING);
+			$fields = implode("\n", array_map(static fn(string $name): string => "    unsigned char $name{};", array_keys($once)));
+			$guard = <<<CPP
+struct file_invocation {
+    static inline thread_local file_invocation* current{};
+    file_invocation* prior = current;
+$fields
+    file_invocation() { current = this; }
+    ~file_invocation() { current = prior; }
+};
+struct file_attempt {
+    unsigned char& state;
+    explicit file_attempt(unsigned char& slot) : state(slot) {
+        if (state == 1) throw std::runtime_error("Recursive require_once");
+        state = 1;
+    }
+    void complete() { state = 2; }
+    ~file_attempt() { if (state == 1) state = 0; }
+};
+CPP;
+			$this->files['units/file_once.hpp'] = "#pragma once\n#include <stdexcept>\n" . Cpp_Emitter::namespace_body($root, $guard . "\n");
 		}
 		$emitter = new Cpp_Emitter($this, $program->session?->cpp_namespace ?? 'App', $layouts, reflection: $program->session?->reflection ?? false);
 		foreach ($program->files as $file) $this->publish_layout_dependencies($file, $emitter, $program->session?->cpp_namespace ?? 'App');

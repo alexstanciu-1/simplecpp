@@ -42,6 +42,7 @@ final class Cpp_Program
 			$prior_path = $previous?->source_units[$path] ?? null;
 			$header_path = 'units/' . hash('sha256', (string) $path) . '.hpp';
 			$header_changed = ($header_files[$header_path] ?? null) !== ($previous?->files[$header_path] ?? null);
+			if ($path === $program->entry_path && isset($header_files['units/file_once.hpp']) !== isset($previous?->files['units/file_once.hpp'])) $header_changed = true;
 			if (!$header_changed && ($changed !== null) && !isset($changed[$path]) && ($prior_path !== null)
 				&& !$headers->type_visibility_changed($file, $previous)
 				&& (($path !== $program->entry_path) === ($path !== $previous->entry_path))) {

@@ -102,10 +102,24 @@ try
 	$bad['app']['entry'] = 'absent.cpp';
 	rejects(fn() => Program_Loader::modules($bad, 'app'), 'not in the source inventory');
 	rejects(fn() => Program_Loader::modules($definitions, 'library'), 'requires an entry source');
+	// Both libraries are selected. Only the application declares a dependency on each.
+	foreach (['app', 'library', 'runtime'] as $name) {
+		$definitions[$name]['sources'] = ['main.phs' => flavor::php];
+	}
+	$definitions['app']['entry'] = 'main.phs';
+	file_put_contents($root . '/app/main.phs', "require_once '../library/main.phs'; return 8;");
+	file_put_contents($root . '/library/main.phs', 'echo 1;');
+	file_put_contents($root . '/runtime/main.phs', 'include as ():void;');
+	$frontend->prepare(Program_Loader::modules($definitions, 'app'), new entry_target(31));
+	file_put_contents($root . '/library/main.phs', "require_once '../runtime/main.phs';");
+	rejects(fn() => $frontend->prepare(Program_Loader::modules($definitions, 'app'), new entry_target(31)), 'undeclared dependency');
+
 }
 finally
 {
 	foreach (['app', 'library', 'core', 'runtime'] as $name) {
+		$phs = $root . '/' . $name . '/main.phs';
+		if (is_file($phs)) unlink($phs);
 		$path = $root . '/' . $name . '/main.cpp';
 		if (is_file($path)) {
 			unlink($path);

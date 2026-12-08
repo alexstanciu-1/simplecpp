@@ -122,6 +122,9 @@ final class Program_Preparation
 			$conflict = $file->declarations[$key];
 			throw new diagnostic($file->source(), $conflict->byte_start(), 'Cannot redeclare core interface ' . Stringable_Contract::NAME);
 		}
+		if ($is_entry && ($body = $file->declarations['file:' . $file->source()->path] ?? null) !== null) {
+			throw new diagnostic($file->source(), $body->byte_start(), 'A file with include as cannot be the application entry');
+		}
 		$main = $file->main();
 		if ($is_entry && $main === null && $file->source()->flavor !== flavor::php) {
 			throw new diagnostic($file->source(), strlen($file->source()->content), 'Entry slice requires an explicit value return');

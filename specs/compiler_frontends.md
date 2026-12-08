@@ -13,7 +13,15 @@ Use `.phs` for Simple C++ PHP-flavor source files and `.php` for classic PHP scr
 
 A PHP-flavor file starts directly with source code. For migration, the compiler accepts `<?php` at byte zero followed by whitespace or end of file. It warns on stderr once per compiler execution across all source files. A selected PHP entry that reaches the end exits with status zero. Explicit integer returns still select the exit status.
 
-Simple C++ type checking is always enabled. The compiler diagnoses `declare(strict_types=1);` and directs authors to remove it. The `require`, `require_once`, `include` and `include_once` forms direct authors to the source inventory in `module.json`. In typed declarations the assignment can immediately follow the closing generic delimiter, as in `$v vector<int>=[];`.
+Simple C++ type checking is always enabled. The compiler diagnoses `declare(strict_types=1);` and directs authors to remove it. In typed declarations the assignment can immediately follow the closing generic delimiter, as in `$v vector<int>=[];`.
+
+### PHP file bodies
+
+A PHP-flavor source may declare its callable body with `include as (int $a, int $b): int;`. Write the signature once at file scope, before the first executable statement. Imports, functions, types and other symbol declarations can precede it. The parameters are local to the file body. Named declarations retain their ordinary scope. Selecting a file with this signature as the application entry is a preparation error, including for `include as (): void;`.
+
+`$value = require 'total.phs', left(), right();` resolves a source relative to the calling file within the selected project or its dependencies. The spelling `__DIR__ . '/total.phs'` is equivalent. Arguments use ordinary function binding and evaluation order. The body returns its declared type. Including a PHP-flavor source without a signature supplies the default `(): void` contract.
+
+`require_once 'setup.phs', argument();` accepts a void body. The first attempt evaluates arguments and runs the body. Successful completion skips both on subsequent calls to the same file within that application invocation. A thrown argument or body leaves it eligible for retry. Recursive initialization fails. Each new application invocation starts fresh.
 
 ## Language and policy boundary
 

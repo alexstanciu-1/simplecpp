@@ -106,6 +106,17 @@ final class Incremental_Frontend
 					throw new \RuntimeException('Source changed during frontend collection: ' . $unit->path);
 				}
 			}
+			if ($changed !== [] || $retired !== []) {
+				$by_key = $candidate->units();
+				foreach (Source_Frontend::file_body_replacements($candidate->files(), $candidate) as $key => $file) {
+					$unit = $by_key[$key];
+					if ($unit->status === change_status::none) {
+						$retired[] = $unit->ast;
+						$unit->status = change_status::changed;
+					}
+					$changed[$key] = $unit->ast = $file;
+				}
+			}
 			if ($has_traits && ($changed !== [] || $retired !== [])) {
 				$by_key = $candidate->units();
 				foreach (Trait_Composition::replacements($candidate->files()) as $key => $composed) {

@@ -3166,6 +3166,18 @@ final class Preparation
 	/** Resolve only the published signature, then validate and convert arguments in source order. */
 	private function call(ast_call_expression $call, ?string $initializing = null, ?dependency_use $async_use = null): void
 	{
+		if ($call instanceof ast_file_call) {
+			$symbol = $this->symbols->entry('file:' . $call->path);
+			$this->dependencies?->watch_call($symbol, $this->owner);
+			$function = $symbol->declaration();
+			if (!$function instanceof ast_file_body) throw new diagnostic($call->source(), $call->byte_start(), 'Missing selected file body: ' . $call->path);
+			if ($call->once && $function->return_type_def() !== type_void::instance()) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'require_once requires a void file body');
+			}
+			if ($this->enclosing_lambda !== null) $this->dependencies?->closure_call($this->enclosing_lambda, $symbol);
+			$this->source_call($call, $symbol, $function, $initializing);
+			return;
+		}
 		if ($call instanceof ast_provider_call) {
 			$provider = $call->source()->expressions->providers[$call->name];
 			if ($provider instanceof Pipe_Provider && $provider->collecting) {

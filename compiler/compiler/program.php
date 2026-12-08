@@ -47,7 +47,9 @@ final class Program_Frontend
 				$unit->ast = $frontend->collect($load($unit, $snapshots), $publication, $session->type_availability);
 			}
 			$files = $session->files();
-			$symbols = $publication->publish($files);
+			$replaced = Source_Frontend::file_body_replacements($files, $session);
+			foreach ($replaced as $key => $file) $units[$key]->ast = $files[$key] = $file;
+			$symbols = $replaced === [] ? $publication->publish($files) : Symbol_Publication::completed($files);
 			if ($session->entry->expressions !== null) {
 				$session->companions = Pipe_Provider::companions($session,$target);
 				if ($session->companions !== []) {

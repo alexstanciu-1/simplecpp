@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory() as directory:
     for command in [('parse', 'php', classic), ('program', project, 'main.php', facts, output, 'php', 'main.php')]:
         result = run(*command)
         assert result.returncode == 1 and b'use .phs' in result.stderr, result
-    for name in ('include', 'require', 'include_once', 'require_once'):
+    for name in ('include', 'include_once'):
         for prefix in ('', '$x = '):
             source.write_text(f'<?php\n{prefix}{name} "helper.phs";')
             result = run('parse', 'php', source)

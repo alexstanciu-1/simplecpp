@@ -1081,6 +1081,7 @@ CPP;
 			$this->adapter_flavor = null;
 			$body = $entry->body();
 			$lines = $body === null ? [] : $this->statements($body, $declarations, $global_references, $required_headers);
+			if (isset($this->headers?->files()['units/file_once.hpp'])) array_unshift($lines, "\tfile_invocation invocation;");
 			if ($body === null || $body->implicit_zero_exit) $lines[] = "\treturn 0;";
 			$unit_flavor ??= $this->adapter_flavor;
 			$definitions[] = 'int ' . $entry_name . "()\n{\n" . $this->local_imports() . implode("\n", $lines) . "\n}\n";
@@ -1219,6 +1220,8 @@ CPP;
 				$unit_headers[$include] = true;
 			}
 		}
+		if (($entry !== null && isset($this->headers?->files()['units/file_once.hpp']))
+			|| array_any($file->file_calls, static fn(ast_file_call $call): bool => $call->once)) $unit_headers['file_once.hpp'] = true;
 		$header = "// Generated from completed source-owned bodies.\n";
 		if ($entry !== null) {
 			$header .= '#include <' . Cpp_Entry_Binding::header() . ">\n";
@@ -3996,6 +3999,24 @@ CPP;
 			$name = self::function_name($function);
 			$declarations->syntax($name, $function);
 			$result = $function->return_type_def();
+			if ($value instanceof ast_file_call && $value->once) {
+				// Keep every operand, including a suspension, inside the once guard.
+				$before = count($this->async_steps);
+				$setup = [];
+				$call = $this->invocation($value, $function, $name, $result, $global_references, $declarations, $required_headers, statement_setup: $setup);
+				$steps = array_merge(array_splice($this->async_steps, $before), $setup);
+				$field = 'file_invocation::current->' . substr($function->short_name, 1);
+				$guard = "if ($field != 2) { file_attempt attempt($field); " . implode(' ', $steps) . " $call; attempt.complete(); }";
+				if ($value->suspending_operands) {
+					$this->async_steps[] = $guard;
+					return '(void)0';
+				}
+				if ($statement_setup !== null) {
+					$statement_setup[] = $guard;
+					return '(void)0';
+				}
+				return '([&]() { ' . $guard . ' }())';
+			}
 			// For a complete two-argument call the prepared slots form their own inverse.
 			$reversed = count($value->arguments) === 2 && count($function->parameters) === 2 && ($value->named->slots[0] ?? 0) === 1;
 			$argument = $value->arguments[$reversed ? 1 : 0] ?? null;

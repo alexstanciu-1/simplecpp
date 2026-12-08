@@ -203,3 +203,6 @@ endif()
 add_test(NAME compiler_enum_table_full COMMAND ${Python3_EXECUTABLE} -B
   ${PROJECT_SOURCE_DIR}/compiler/tests/enum_table_native.py --full)
 set_tests_properties(compiler_enum_table_full PROPERTIES LABELS on_demand)
+
+add_test(NAME compiler_file_calls_full COMMAND ${Python3_EXECUTABLE} -B ${PROJECT_SOURCE_DIR}/compiler/tests/file_calls_native.py)
+set_tests_properties(compiler_file_calls_full PROPERTIES LABELS on_demand)

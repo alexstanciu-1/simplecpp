@@ -74,3 +74,9 @@ Five of the 17 previously failing files now parse. The full staged run confirms 
 ## After batch A
 
 The take method spelling, static enum methods, qualified member constants/defaults and static interface contracts each passed their native regression. The full mirror parses 138 of 144 files. Each remaining file first rejects the typed file signature; the combined build stops in `05_backend/cpp/bundle.phs`.
+
+## After batch B
+
+All 144 staged declaration files parse. The combined build reaches declaration preparation and reports its first error on the 11-element string table `ENVIRONMENT` in `host/qualification.phs`. The current bootstrap accepts the fixed-array declaration syntax and prepares enum elements only. The diagnostic is `Enum table requires a nominal enum element`. Grouped preparation reporting has not been ported, so this is the first visible error and further errors remain unmeasured.
+
+The focused typed file call and module tests verified argument order, retry after a throwing argument or body, skipping arguments after successful initialization, fresh state on repeated application entry, dependency visibility, and void-only once calls. Separate resident/fresh revisions checked misplaced and entry-point file signatures and recovery. The four missing PHP record mirrors remain outside this 144-file count.
