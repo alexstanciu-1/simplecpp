@@ -19,7 +19,6 @@ final class Lowered_Cpp_Program
 	public static function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null, array $native_models = [], array $destination_plans = []): cpp_program_output
 	{
 		$program->require_prepared();
-		if ($program->session?->reflection) throw new \RuntimeException('IR C++ emission does not yet support generated reflection');
 		$root = $program->session?->cpp_namespace ?? 'App';
 		$exports = $native_models ? new Cpp_Native_Models($program, $native_models) : null;
 		$can_reuse = ($previous?->files['units/native_models.hpp'] ?? null) === $exports?->header && $changed !== null && $previous?->lowering === cpp_bundle_lowering::lowered_ir

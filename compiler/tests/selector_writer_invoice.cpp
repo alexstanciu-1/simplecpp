@@ -24,8 +24,6 @@ int main() {
     std::string_view recursive_text{recursive.data(),static_cast<size_t>(recursive.size())};
     assert(recursive_text.find(R"("DeliveryNote":{"Text":"Reception"})")!=recursive_text.npos);
     assert(recursive_text.find(R"("RecipientIds":[])")!=recursive_text.npos);
-    using Invoice=std::remove_cvref_t<decltype(value)>;
-    static_assert(reflect<Invoice>().property_Items.name=="Items");
     auto document=invoice::encode_selected<invoice::selection::use_recursive>(value).value();
     auto projected=invoice::decode_selected<invoice::selection::use_full>(document);
     assert(projected && projected->Number && projected->Items && projected->Items->size()==2);

@@ -1,4 +1,4 @@
-"""Equivalent JS and PHP declarations publish identical native reflection and selector catalogs."""
+"""All source flavors reject reflection and publish equivalent explicit selectors."""
 import json
 from pathlib import Path
 import subprocess
@@ -37,28 +37,21 @@ with tempfile.TemporaryDirectory() as tmp:
             (root/'module.json').write_text(json.dumps({'entry':path.name,'sources':[path.name,defs.name]}))
             reflection = cli+['reflection','project',root,facts,'billing','orm','--require-one=orm.entry']
             catalog = cli+['selector-writer','project',root,facts,'billing',selector]
-            outputs = tuple(subprocess.check_output(command) for command in (reflection, catalog))
+            rejected = subprocess.run(reflection, capture_output=True)
+            assert rejected.returncode and not rejected.stdout and b'Generated reflection is disabled' in rejected.stderr
+            output = subprocess.check_output(catalog)
+            assert b'property_Number' in output and b'reflection<' not in output and b'orm.column' not in output
             if baseline is None:
-                baseline = outputs
-            assert outputs == baseline, (registration, flavor)
-    for member,message in [
-            ('private Number:string;', 'public instance property'),
-            ('static Number:string;', 'public instance property'),
-            ('number():string {return "n";}', 'public instance property'),
-            ('Number:string;', 'Wrong attribute argument type')]:
-        width = '"18"' if member == 'Number:string;' else '18'
-        path.write_text('@orm.entry() data class Invoice { @orm.column({name:"n",width:'
-                        +width+',indexed:true}) '+member+' } return 0;')
-        result = subprocess.run(reflection,capture_output=True,text=True)
-        assert result.returncode and not result.stdout and message in result.stderr, result
-
-    # Ordinary compilation parses attribute syntax. A reflection request binds its names.
+                baseline = output
+            assert output == baseline, (registration, flavor)
+    # Ordinary compilation parses attribute syntax. A reflection request is rejected before binding.
     path.write_text('@unknown.column({}) data class Invoice { Number:string; } return 0;')
     manifest = root/'module.json'
     for options, succeeds in [({}, True), ({'reflection': True}, False), ({'reflection': 'yes'}, False)]:
         manifest.write_text(json.dumps({'entry':path.name, 'sources':[path.name], **options}))
-        result = subprocess.run(cli+['project', root, facts, root/'out'], capture_output=True, text=True)
-        assert (result.returncode == 0) == succeeds, result
-        if not succeeds:
-            diagnostic = 'reflection must be a boolean' if options['reflection'] == 'yes' else 'Unknown reflection attribute'
-            assert diagnostic in result.stderr, result
+        for flags in ([], ['--ir-cpp']):
+            result = subprocess.run(cli+['project', root, facts, root/'out', *flags], capture_output=True, text=True)
+            assert (result.returncode == 0) == succeeds, result
+            if not succeeds:
+                diagnostic = 'reflection must be a boolean' if options['reflection'] == 'yes' else 'Generated reflection is disabled'
+                assert diagnostic in result.stderr, result

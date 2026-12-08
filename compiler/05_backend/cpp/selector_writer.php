@@ -49,7 +49,6 @@ final class Selector_Writer
 			}
 		}
 		$initializers = [];
-		$reflection = '';
 		foreach ($entries as $id => [$model, $members]) {
 			$words = array_fill(0, intdiv(($slots[$model] ? max($slots[$model]) : 0), 32) + 1, 0);
 			$children = array_fill(0, count($relations[$model]), 'nullptr');
@@ -66,9 +65,7 @@ final class Selector_Writer
 		foreach ($models as $model => $data) {
 			$cpp = $prefix . $data['type']->cpp_type();
 			$label = Cpp_String_Literals::bytes($model);
-			$is_data = $data['type']->declaration->is_data;
-			if ($is_data) $reflection .= Model_Reflection::emit($data['type'], $prefix);
-			else foreach ($data['fields'] as $name => $entry) {
+			foreach ($data['fields'] as $name => $entry) {
 				$symbol = 'property_' . Cpp_Identifier::source($name);
 				$args = Model_Reflection::property_arguments($model,$name,$entry['field'],$slots[$model][$name]);
 				$body[] = "inline constexpr property {$writers[$model]}_$symbol{{$args}};";
@@ -77,7 +74,7 @@ final class Selector_Writer
 			$body[] = "    out.begin_object(at,$label,&value);";
 			foreach ($slots[$model] as $name => $slot) {
 				if (!isset($data['fields'][$name])) continue;
-				$descriptor = ($is_data ? "reflection<$cpp>::" : $writers[$model] . '_') . 'property_' . Cpp_Identifier::source($name);
+				$descriptor = $writers[$model] . '_' . 'property_' . Cpp_Identifier::source($name);
 				$body[] = self::field($name, $slot, $data['fields'][$name], $writers, $relations[$model][$name] ?? null, $descriptor);
 			}
 			$body[] = '    out.end_object();';
@@ -102,7 +99,6 @@ final class Selector_Writer
 #ifndef SCPP_SELECTOR_CATALOG_$id
 #define SCPP_SELECTOR_CATALOG_$id
 $support
-$reflection
 $forward
 namespace App::selected::s_$id {
 namespace internal {

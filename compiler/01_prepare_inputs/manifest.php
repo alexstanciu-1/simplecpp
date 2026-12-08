@@ -78,10 +78,8 @@ final class Module_Loader
 		if (!in_array($mode, ['inline', 'grouped'], true)) throw new \RuntimeException('async_task_methods must be inline or grouped');
 		$general_api = property_exists($app, 'general_api') ? $app->general_api : false;
 		if (!is_bool($general_api)) throw new \RuntimeException('general_api must be a boolean');
-		$reflection = property_exists($app, 'reflection') ? $app->reflection : false;
-		if (!is_bool($reflection)) throw new \RuntimeException('reflection must be a boolean');
 		$session = Program_Loader::modules($this->definitions, $entry, true, array_keys($this->definitions),
-			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection);
+			$this->cpp_namespace($root), $mode === 'grouped', $general_api);
 		if (isset($app->generator)) {
 			$session->generated_directory = $definition['root'] . '/' . $app->generator->output_dir;
 			$session->generated_target = $published_target;
@@ -178,6 +176,10 @@ final class Module_Loader
 		}
 		$document = $this->fields($document,
 			['name', 'type', 'entry', 'sources', 'dependencies', 'modules', 'defaults', 'artifacts', 'cpp_namespace', 'async_task_methods', 'general_api', 'reflection', 'expression_providers', 'generator'], $path);
+		if (property_exists($document, 'reflection')) {
+			if (!is_bool($document->reflection)) throw new \RuntimeException('reflection must be a boolean');
+			if ($document->reflection) throw new \RuntimeException(compilation_session::REFLECTION_DISABLED . ': ' . $path);
+		}
 		$root = dirname($path);
 		$name = property_exists($document, 'name') ? $document->name : basename($root);
 		$type = property_exists($document, 'type') ? $document->type : 'default';

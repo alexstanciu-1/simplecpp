@@ -11,7 +11,7 @@ version and export set so switching either revalidates the generated output.
 Both emitters accept `--optimize-function=NAME` for direct construction of eligible
 vector entries in the selected free function. They use the same prepared destination
 proof. A missing provider capability or an ineligible body uses ordinary append.
-Generated reflection currently requires the default emitter.
+Generated reflection is disabled for every emitter. Both drivers reject a module requesting it before publishing output.
 
 ## Ownership and use
 

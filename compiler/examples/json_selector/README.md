@@ -1,6 +1,6 @@
 # Native selector examples
 
-The [selector contract](../../../specs/selector_writers.md) describes the compiler commands and native API. The invoice [database consumer](invoice/db_save/save.cpp) uses compile-time ORM attributes and the public visitor. The [JSON example](probe.cpp) covers nominal and projected results.
+The [selector contract](../../../specs/selector_writers.md) describes the compiler commands and native API. The invoice [database consumer](invoice/db_save/save.cpp) is a historical example requiring the frozen generated-reflection API. Explicit selectors still support native visitors and row binding. The [JSON example](probe.cpp) covers nominal and projected results.
 
 Run the native acceptance checks on a JSON-enabled build with SQLite installed.
 

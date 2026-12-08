@@ -103,6 +103,7 @@ final class Cpp_Emitter
 	public function __construct(?Cpp_Headers $headers = null, string $root = 'App', array $generator_layouts /** array<string,cpp_generator_layout> */ = [],
 		private readonly array $destination_plans /** array<string,Destination_Plan> */ = [], private readonly bool $reflection = false)
 	{
+		if ($reflection) throw new \RuntimeException(compilation_session::REFLECTION_DISABLED);
 		$this->headers = $headers;
 		$this->root = $root;
 		$this->generator_layouts = $generator_layouts;

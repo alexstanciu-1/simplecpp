@@ -24,8 +24,6 @@ struct property {
     std::size_t slot;
     attribute_set attributes{};
 };
-template<class Model> struct reflection;
-template<class Model> constexpr reflection<Model> reflect() { return {}; }
 
 }
 #endif

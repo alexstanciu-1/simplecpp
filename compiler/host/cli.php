@@ -30,7 +30,8 @@ final class Compiler_Cli
 		if (in_array($command, ['program', 'project', 'build', 'selector-writer', 'reflection'], true))
 		{
 			try {
-				if ($command === 'selector-writer' || $command === 'reflection') {
+				if ($command === 'reflection') throw new \RuntimeException(compilation_session::REFLECTION_DISABLED);
+				if ($command === 'selector-writer') {
 					require_once __DIR__ . '/selector.php';
 					return Selector_Command::run($arguments);
 				}
@@ -127,7 +128,6 @@ final class Compiler_Cli
 	{
 		return "Append --diagnostics=json for structured compiler errors on stderr.\n"
 			. "Usage: php main.php <tokens|parse|collect> <cpp|php|js|py> <file>\n"
-			. "       php main.php reflection <flavor|project> <model|module> <facts.json> [module [group] [--require-one=attribute.name]]\n"
 			. "       php main.php selector-tree <selection.phs> [...]\n"
 			. "       php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n"
 			. "       php main.php frontend <app-dir> [status|stop]\n"
