@@ -502,7 +502,7 @@ abstract class ast_storage_write extends ast_binding_statement
 	}
 
 	###:migration_stub:class:ast_storage_write:method:reset_preparation
-	public function reset_preparation(): void
+	public virtual function reset_preparation(): void
 	{
 	}
 }

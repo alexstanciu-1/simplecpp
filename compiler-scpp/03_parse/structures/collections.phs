@@ -327,7 +327,12 @@ final class ast_index_compound extends ast_assignment_statement
 /** Discarded indexed update, e.g. factory()->items[key()]++; shares generated numeric update admission. */
 final class ast_index_update extends ast_update_statement
 {
-	use prepared_index_mutation;
+	use prepared_index_mutation { reset_preparation as private reset_index_preparation; }
+
+	public override function reset_preparation(): void
+	{
+		$this->reset_index_preparation();
+	}
 
 	/** Native owning indexed target; receiver and key are evaluated once. */
 	public readonly ast_index_expression $target;

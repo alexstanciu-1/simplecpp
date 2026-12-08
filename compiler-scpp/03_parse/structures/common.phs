@@ -335,7 +335,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	}
 
 	###:migration_stub:class:ast_local_declaration:method:reset_preparation
-	public function reset_preparation(): void
+	public virtual function reset_preparation(): void
 	{
 	}
 
@@ -415,7 +415,7 @@ final class ast_destructure_source extends ast_local_declaration
 	public bool $borrow = false;
 
 	###:migration_stub:class:ast_destructure_source:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }
@@ -582,7 +582,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	}
 
 	###:migration_stub:class:ast_assignment_statement:method:reset_preparation
-	public function reset_preparation(): void
+	public override function reset_preparation(): void
 	{
 	}
 }

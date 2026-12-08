@@ -51,7 +51,7 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 
 	/** METHODS */
 	###:migration_stub:class:ast_parameter_declaration:method:effective_default
-	public function effective_default(): ?ast_expression { return null; }
+	public virtual function effective_default(): ?ast_expression { return null; }
 
 	###:migration_stub:class:ast_parameter_declaration:method:is_readonly_pack
 	public function is_readonly_pack(): bool
@@ -130,6 +130,6 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 final class ast_field_parameter extends ast_parameter_declaration
 {
 	public function field(): ?ast_instance_field { return null; }
-	public function effective_default(): ?ast_expression { return null; }
+	public override function effective_default(): ?ast_expression { return null; }
 	public override function name_position(): uint32 { return 0; }
 }

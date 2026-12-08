@@ -25,7 +25,7 @@ class ast_type_reference extends ast_node
 
 	/** Derive the full written identity for diagnostics, inspection and incremental contracts; no retained copy. */
 	###:migration_stub:class:ast_type_reference:method:spelling
-	public function spelling(): string
+	public virtual function spelling(): string
 	{
 		return "";
 	}
@@ -68,7 +68,7 @@ final class ast_variadic_type_reference extends ast_type_reference
 	}
 
 	###:migration_stub:class:ast_variadic_type_reference:method:spelling
-	public function spelling(): string
+	public override function spelling(): string
 	{
 		return "";
 	}
@@ -87,7 +87,7 @@ final class ast_callable_reference_component extends ast_type_reference
 	}
 
 	###:migration_stub:class:ast_callable_reference_component:method:spelling
-	public function spelling(): string
+	public override function spelling(): string
 	{
 		return "";
 	}
@@ -115,7 +115,7 @@ final class ast_compound_type_reference extends ast_type_reference
 {
 	/** Render written operands with their infix separator for diagnostics and signature inspection. */
 	###:migration_stub:class:ast_compound_type_reference:method:spelling
-	public function spelling(): string
+	public override function spelling(): string
 	{
 		return "";
 	}

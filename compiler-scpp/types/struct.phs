@@ -537,7 +537,20 @@ final class shared_record_type_definition extends record_handle_definition imple
 	{
 		return $this->trait_collection_type($family, $key);
 	}
-	use hash_key_specializations;
+	use hash_key_specializations {
+		hash_key_supported as private trait_hash_key_supported;
+		keyed_collection_type as private trait_keyed_collection_type;
+	}
+
+	public override function hash_key_supported(): bool
+	{
+		return $this->trait_hash_key_supported();
+	}
+
+	public override function keyed_collection_type(string $family, type_definition $value): ?type_definition
+	{
+		return $this->trait_keyed_collection_type($family, $value);
+	}
 
 	/** PROPERTIES */
 	/** Semantic presence contract; both variants use the same native owner. */
@@ -596,13 +609,13 @@ final class shared_record_type_definition extends record_handle_definition imple
 
 	/** Allocation identity is unchanged by field mutations or adjusted base/interface views. */
 	###:migration_stub:class:shared_record_type_definition:method:lower_cpp_hash_key
-	public function lower_cpp_hash_key(string $key): ?string
+	public override function lower_cpp_hash_key(string $key): ?string
 	{
 		return null;
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:lower_cpp_key_equal
-	public function lower_cpp_key_equal(string $left, string $right): ?string
+	public override function lower_cpp_key_equal(string $left, string $right): ?string
 	{
 		return null;
 	}
@@ -656,7 +669,7 @@ final class shared_record_type_definition extends record_handle_definition imple
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:convert_scalar_constant
-	public function convert_scalar_constant(uint16 $conversion /** uint16 */, ast_expression $source): constant_fact
+	public override function convert_scalar_constant(uint16 $conversion /** uint16 */, ast_expression $source): constant_fact
 	{
 		$fact constant_fact;
 		return $fact;

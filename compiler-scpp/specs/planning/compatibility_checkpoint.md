@@ -907,3 +907,14 @@ PHP parity. The weak hash's iteration_output_type returns the base default
 output storage name. Hash-key admission is also called by generated family
 selection, and runtime-function reference modes are consumed during argument
 lowering. These dispatch changes remain pending.
+
+### Remaining virtual base methods
+
+The 11 reviewed base methods now declare virtual dispatch and all 14 previously
+reported hiding sites cleared. The weak hash already marked iteration_output_type
+as an override. The indexed update and the shared-owner hash-key methods forward
+to their existing trait implementations through private aliases.
+
+All 152 mirror files parsed. Grouped preparation reports nine diagnostics:
+seven incompatible signatures, one override without an inherited target and
+one newly reached missing override on ast_index_compound::reset_preparation.

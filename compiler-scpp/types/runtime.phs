@@ -102,7 +102,7 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 
 	/** METHODS */
 	###:migration_stub:class:runtime_function:method:is_reference
-	public function is_reference(uint32 $index /** uint32 */): bool
+	public virtual function is_reference(uint32 $index /** uint32 */): bool
 	{
 		return false;
 	}
@@ -444,7 +444,7 @@ final readonly class borrowed_slot_function extends runtime_function
 	}
 
 	###:migration_stub:class:borrowed_slot_function:method:is_reference
-	public function is_reference(uint32 $index /** uint32 */): bool
+	public override function is_reference(uint32 $index /** uint32 */): bool
 	{
 		return false;
 	}

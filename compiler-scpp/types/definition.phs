@@ -685,25 +685,25 @@ abstract class type_definition
 	}
 
 	###:migration_stub:class:type_definition:method:hash_key_supported
-	public function hash_key_supported(): bool
+	public virtual function hash_key_supported(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:type_definition:method:lower_cpp_hash_key
-	public function lower_cpp_hash_key(string $key): ?string
+	public virtual function lower_cpp_hash_key(string $key): ?string
 	{
 		return null;
 	}
 
 	###:migration_stub:class:type_definition:method:lower_cpp_key_equal
-	public function lower_cpp_key_equal(string $left, string $right): ?string
+	public virtual function lower_cpp_key_equal(string $left, string $right): ?string
 	{
 		return null;
 	}
 
 	###:migration_stub:class:type_definition:method:keyed_collection_type
-	public function keyed_collection_type(string $family, type_definition $value): ?type_definition
+	public virtual function keyed_collection_type(string $family, type_definition $value): ?type_definition
 	{
 		return null;
 	}
@@ -751,7 +751,7 @@ abstract class type_definition
 	}
 
 	###:migration_stub:class:type_definition:method:iteration_output_type
-	public function iteration_output_type(): ?string
+	public virtual function iteration_output_type(): ?string
 	{
 		return null;
 	}
@@ -1116,7 +1116,7 @@ abstract class type_definition
 
 	/** Convert only an already-checked constant; the tag distinguishes known null from unknown. */
 	###:migration_stub:class:type_definition:method:convert_scalar_constant
-	public function convert_scalar_constant(uint16 $conversion /** uint16 */, ast_expression $source): constant_fact
+	public virtual function convert_scalar_constant(uint16 $conversion /** uint16 */, ast_expression $source): constant_fact
 	{
 		$fact constant_fact;
 		return $fact;

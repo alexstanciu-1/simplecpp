@@ -1,18 +1,5 @@
 common_fix	file	staged_line	diagnostic
-Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/collections.phs	300	Nonvirtual method hiding is forbidden: scpp\compiler\ast_index_update::reset_preparation
-Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/common.phs	418	Nonvirtual method hiding is forbidden: scpp\compiler\ast_destructure_source::reset_preparation
-Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/common.phs	585	Nonvirtual method hiding is forbidden: scpp\compiler\ast_assignment_statement::reset_preparation
-Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/parameters.phs	133	Nonvirtual method hiding is forbidden: scpp\compiler\ast_field_parameter::effective_default
-Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	71	Nonvirtual method hiding is forbidden: scpp\compiler\ast_variadic_type_reference::spelling
-Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	90	Nonvirtual method hiding is forbidden: scpp\compiler\ast_callable_reference_component::spelling
-Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	118	Nonvirtual method hiding is forbidden: scpp\compiler\ast_compound_type_reference::spelling
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	116	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::hash_key_supported
-Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	123	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::keyed_collection_type
-Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	236	Nonvirtual method hiding is forbidden: scpp\compiler\weak_hash_type::iteration_output_type
-Nonvirtual method hiding is forbidden	compiler-scpp/types/runtime.phs	447	Nonvirtual method hiding is forbidden: scpp\compiler\borrowed_slot_function::is_reference
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	599	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::lower_cpp_hash_key
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	605	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::lower_cpp_key_equal
-Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	659	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::convert_scalar_constant
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/collections.phs	300	Inherited virtual method requires override: scpp\compiler\ast_index_compound::reset_preparation
 Override has no inherited virtual target	compiler-scpp/types/hash.phs	182	Override has no inherited virtual target: scpp\compiler\weak_hash_type::lower_cpp_write
 Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	197	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_lambda_expression::accepts_argument_count
 Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	826	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_function_declaration::accepts_argument_count
