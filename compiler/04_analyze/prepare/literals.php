@@ -13,6 +13,7 @@ final class Literal_Declaration_Preparation
 		foreach ($symbols->declarations as $declaration)
 		{
 			if (!($declaration instanceof ast_literal_declaration) || $declaration->initializer === null || $declaration->type_ready()
+				|| ($declaration instanceof ast_global_declaration && $declaration->parent instanceof ast_record_declaration)
 				|| ($declaration->initializer instanceof ast_collection_expression && !($declaration instanceof ast_member_table_constant)) || $declaration->initializer instanceof ast_keyed_collection_expression) {
 				continue;
 			}
@@ -55,8 +56,7 @@ final class Literal_Declaration_Preparation
 				'Unknown or unsupported ' . ($declaration instanceof ast_global_declaration ? 'global' : 'constant')
 				. ' type: ' . $declaration->type_reference?->spelling());
 		}
-		if (($declaration instanceof ast_global_declaration) && !$type->supports_global_storage()
-			&& !(($declaration->parent instanceof ast_record_declaration) && $type->supports_static_property())) {
+		if (($declaration instanceof ast_global_declaration) && !$type->supports_global_storage()) {
 			throw new diagnostic($declaration->source(), $declaration->byte_start(), 'String globals are deferred');
 		}
 		$conversion = $type->prepare_declaration_conversion($declaration->initializer, $declaration->type_reference !== null ? conversion_context::typed_destination : conversion_context::inference);

@@ -936,6 +936,7 @@ CPP;
 			$eligible = false;
 			$type = $global->type_def();
 			if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
+			if ($type instanceof record_handle_definition) $declarations->type($type->name, $type);
 			$initializer = $global->initializer === null ? '{}' : $this->declaration_initialization($type, $global->initializer, $global->initialization(), $required_headers);
 			$qualifier = $global->initializer === null || ($global->initializer instanceof ast_string_expression || $global->initializer instanceof ast_collection_expression || $global->initializer instanceof ast_keyed_collection_expression) ? '' : 'constinit ';
 			$definitions[] = $qualifier . $type->cpp_type() . ' ' . self::global_name($global)
@@ -1119,6 +1120,8 @@ CPP;
 		}
 		$unit_headers += $slot_headers;
 		foreach ($global_references as $property) {
+			$type = $property->type_def();
+			if ($type instanceof record_handle_definition) $declarations->type($type->name, $type);
 			if ($property->parent instanceof ast_record_declaration) $declarations->syntax($property->parent->symbol_key(), $property->parent);
 		}
 		foreach ($file->declaration_nodes as $node) {
@@ -4903,7 +4906,7 @@ CPP;
 		}
 		foreach ($record->static_properties as $property) {
 			$type = $property->type_def();
-			if ($type instanceof application_collection_type) $collect($type);
+			if ($type instanceof application_collection_type || $type instanceof record_handle_definition) $collect($type);
 			elseif ($type instanceof owned_callable_type) self::visit_signature_type_dependencies($type, $collect);
 		}
 		foreach ($record->definition->constructor()?->parameters ?? [] as $parameter) {

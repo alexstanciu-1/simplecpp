@@ -80,3 +80,25 @@ The take method spelling, static enum methods, qualified member constants/defaul
 All 144 staged declaration files parse. The combined build reaches declaration preparation and reports its first error on the 11-element string table `ENVIRONMENT` in `host/qualification.phs`. The current bootstrap accepts the fixed-array declaration syntax and prepares enum elements only. The diagnostic is `Enum table requires a nominal enum element`. Grouped preparation reporting has not been ported, so this is the first visible error and further errors remain unmeasured.
 
 The focused typed file call and module tests verified argument order, retry after a throwing argument or body, skipping arguments after successful initialization, fresh state on repeated application entry, dependency visibility, and void-only once calls. Separate resident/fresh revisions checked misplaced and entry-point file signatures and recovery. The four missing PHP record mirrors remain outside this 144-file count.
+
+## After fixed string tables and grouped declaration diagnostics
+
+The actual 11-element `Qualification_Cache::ENVIRONMENT` table compiled in the native regression, matched PHP in order and contents, and used constexpr string views without a startup initializer. Invalid elements, private access, and cross-file edit/recovery were checked.
+
+All 144 staged files parse. Fresh preparation reports **214 visible diagnostics across 78 files**, with 35 distinct messages. The [site inventory](probes/declarations/compatibility_preparation.tsv) assigns each diagnostic to one group and records its staged source line. Independent field and signature errors are collected before bodies; signatures depending on invalid layouts and the four absent record files are outside this count. The resident regression reports three distinct roots, removes exactly the corrected field's error on edit, and recovers byte-identical fresh output.
+
+| Common fix | Sites | Scope |
+| --- | ---: | --- |
+| Collection and record mappings | 147 | 73 field, 35 parameter, 31 return and 8 optional array sites. Align with the current PHP symbols and shape hints before translating dense lists, keyed maps and named records. Preserve absent versus empty. |
+| Identity and weak storage | 12 | Five SplObjectStorage, five WeakMap, one WeakReference and the static weak-valued shapes cache. Choose ownership for keys and values separately. |
+| Lexical self | 12 | Resolve the declaring class in fields, parameters and returns, preserving optionality. |
+| Member-constant field defaults | 9 | All nine initialize integer fields with value_conversion::identity. Reuse typed constant lookup, visibility and conversion checks. |
+| Runtime publication | 7 | Missing specializations of vector, hash and nullable for compact integer or enum payloads. |
+| Optional enum fields | 6 | Admit the optional representation for token_kind and four other enum types in field storage. |
+| Callable signatures | 5 | Replace PHP Closure/callable inputs with the appropriate typed invocation and lifetime contracts. |
+| Exception hierarchy | 3 | Resolve two diagnostic base declarations and a RuntimeException parameter to a compatible native exception contract. |
+| Generated enum declaration | 3 | Supply value_kind from the registry generator in the native declaration surface. |
+| Nonreturning helpers | 3 | Preserve the termination contract of throwing helpers currently declared never. |
+| Reference output defaults | 2 | Preserve omitted output arguments at the two namespace parser APIs. |
+| Deferred field initialization | 2 | Establish when Preparation receives its symbols and owner. |
+| Traversal, bridge and host input | 3 | One each: migrate the generator traversal, supply the external generator interface, and type the decoded qualification-cache object. |

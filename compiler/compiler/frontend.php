@@ -119,8 +119,7 @@ final class Source_Frontend
 		$files = ['<Stringable>' => $file];
 		$core = Symbol_Publication::completed($files);
 		$dependencies = new Dependency_Watches();
-		Program_Preparation::layouts($files, $core, $dependencies);
-		Function_Preparation::declarations($core, $dependencies);
+		Program_Preparation::declaration_contracts($files, $core, $dependencies);
 		return $core->resolve($key);
 	}
 }

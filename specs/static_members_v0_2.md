@@ -22,6 +22,13 @@ PHP accepts `public static int $count = 2;`, C++ accepts `static int count = 2;`
 and JS accepts `static count: int = 2;`. Read and assign through `Point::$count`,
 `Point::count` and `Point.count`, respectively. The bootstrap slice covers type-qualified
 reads and plain statement writes with the existing global-storage type and assignment rules.
+A PHP static property can hold an optional class owner initialized with `null`.
+For example, in class `Item`, `private static ?self $current = null;` and
+`private static ?Item $current = null;` declare the same storage type. An
+explicit class name follows ordinary namespace and import resolution. Assigning
+an owner to the slot retains it until replacement or clearing. A required class
+owner cannot start empty.
+
 Numeric static properties also accept statement `+=`, `-=`, `*=`, `/=` and `%=` wherever the ordinary
 numeric compound contract admits the operands. Both explicit and declaring-type qualifiers are supported.
 Integer static properties accept the same bitwise and shift compounds as integer locals, including checked shift counts and checked narrowing on write-back.

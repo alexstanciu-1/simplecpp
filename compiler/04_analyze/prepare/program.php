@@ -62,8 +62,7 @@ final class Program_Preparation
 		}
 		Source_Frontend::prepare_core_interfaces($symbols, $files);
 		Literal_Declaration_Preparation::declarations($symbols, $dependencies);
-		self::layouts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
-		Function_Preparation::declarations($symbols, $dependencies);
+		self::declaration_contracts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
 		Import_Preparation::files($files, $symbols);
 		foreach ($files as $file) {
 			$main = $file->main();
@@ -89,8 +88,8 @@ final class Program_Preparation
 		return new prepared_program($entry_path, $files, $entry, $session, $dependencies);
 	}
 
-	/** Bind all owners before resolving field dependencies across source units. @param array<string,ast_file_node> $files */
-	public static function layouts(array $files /** array<string,ast_file_node> */, scope $symbols, Dependency_Watches $dependencies,
+	/** Bind owners and collect field and signature errors before preparing dependent bodies. @param array<string,ast_file_node> $files */
+	public static function declaration_contracts(array $files /** array<string,ast_file_node> */, scope $symbols, Dependency_Watches $dependencies,
 		?preparation_work $work = null, bool $reflection = false): void
 	{
 		$layouts = [];
@@ -104,15 +103,27 @@ final class Program_Preparation
 			}
 		}
 		$active = [];
-		$pending = [];
+		$pending = $failed = $errors = [];
 		foreach ($layouts as $layout) {
-			if ($layout->prepare_layout($symbols, $active, $work) === record_layout_state::awaiting_union_fields) $pending[] = $layout;
+			try {
+				if ($layout->prepare_layout($symbols, $active, $work, $failed) === record_layout_state::awaiting_union_fields) $pending[] = $layout;
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+			}
 		}
-		foreach ($pending as $layout) $layout->finish_union_fields($symbols);
-		if ($reflection) {
+		// Union fields require complete ancestry. Signatures can still be checked after a layout failure.
+		foreach ($errors === [] ? $pending : [] as $layout) {
+			try {
+				$layout->finish_union_fields($symbols);
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+			}
+		}
+		if ($errors === [] && $reflection) {
 			require_once __DIR__ . '/reflection.php';
 			Reflection_Preparation::bind($files);
 		}
+		Function_Preparation::declarations($symbols, $dependencies, $errors);
 	}
 
 	/** Only the explicitly selected entry may contain executable statements. */

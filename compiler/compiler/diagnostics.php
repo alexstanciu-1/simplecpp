@@ -57,4 +57,21 @@ final class diagnostic_group extends \RuntimeException
 		parent::__construct(implode("\n", array_map(static fn(diagnostic $error): string => $error->getMessage(),
 					$diagnostics)));
 	}
+
+	/** The same field failure can reach several declarations through inline layout dependencies.
+	 * @param array<string,diagnostic> $errors */
+	public static function collect(array &$errors /** array<string,diagnostic> */, diagnostic|self $failure): void
+	{
+		foreach ($failure instanceof self ? $failure->diagnostics : [$failure] as $error) {
+			$errors[$error->getMessage()] = $error;
+		}
+	}
+
+	/** Preserve the ordinary exception for one diagnostic and order larger batches by source.
+	 * @param array<string,diagnostic> $errors */
+	public static function raise(array $errors /** array<string,diagnostic> */): void
+	{
+		if (count($errors) === 1) throw reset($errors);
+		throw new self(Declaration_Diagnostics::ordered(array_values($errors)));
+	}
 }

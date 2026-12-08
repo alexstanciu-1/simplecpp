@@ -88,3 +88,18 @@ The generated report includes native average/min/max and cumulative frontend/LLV
 details. It does not present a speedup claim: the program is small, linking and host noise
 matter, fresh compiler caches start cold, and native builds occur only at checkpoints.
 No cleanup or compiler implementation changes were necessary in this slice.
+
+## Declaration diagnostics
+
+Fresh and resident preparation collect independent instance and static field failures and
+signature failures before method contracts and executable bodies run. A failed inline
+layout or base class can have several consumers. Its diagnostics are reported once per
+source location and message, and its failure is cached only during that layout pass.
+A signature that needs an unfinished record layout is deferred. After layout errors,
+named defaults are also deferred because they can reference members of another record.
+Signature checking stops at its first error. Earlier failures in publication, literal
+preparation or enum preparation can still stop the pass before this boundary.
+
+The focused `compiler_declaration_error_recovery` check compares resident diagnostics
+against the fresh project CLI, keeps the successful native files through invalid edits,
+and compares the recovered C++ byte for byte.

@@ -260,7 +260,8 @@ final class Type_Resolution
 		if ($syntax->name === 'self' && $file->source()->flavor === flavor::php) {
 			$node = $syntax->parent;
 			while ($node instanceof ast_type_reference || $node instanceof ast_parameter_declaration) $node = $node->parent;
-			if ($node instanceof ast_function_declaration && $node->parent instanceof ast_enum_declaration) {
+			if (($node instanceof ast_function_declaration && $node->parent instanceof ast_enum_declaration)
+				|| ($node instanceof ast_global_declaration && $node->parent instanceof ast_record_declaration)) {
 				$key = $node->parent->symbol_key();
 			}
 		}

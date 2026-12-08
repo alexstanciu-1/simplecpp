@@ -1,0 +1,35 @@
+"""Nullable static owners use lexical type resolution and survive cross-file republication."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from collection_goal_native import revisions
+
+
+def prove(work):
+    item = 'namespace Model { class Item { public int $n=7; public static ?self $current=null; } }'
+    registry = 'namespace Storage { use Model\\Item; class Registry { public static ?Item $slot=null; } }'
+    main = """
+        use Model\\Item; use Storage\\Registry;
+        echo Item::$current === null, Registry::$slot === null;
+        Item::$current=new Item();
+        Registry::$slot=Item::$current;
+        Item::$current=null;
+        $saved=Registry::$slot;
+        echo $saved->n;
+        return 8;
+    """
+    revisions(work, 'php', dict(main=main, item=item, registry=registry), [
+        (None, None, b'117'),
+        ('item', item.replace('=7', '=9'), b'119'),
+        ('item', 'namespace Model { struct Item {public int $n=9;} }', 'Nullable record spelling requires a bare class type'),
+        ('item', None, 'Unknown or unsupported type: Item'),
+        ('item', item, b'117'),
+        ('registry', registry.replace('?Item', '?int'), 'Unsupported static property type'),
+        ('registry', registry.replace('?Item', 'Item'), 'Unsupported static property type'),
+        ('registry', registry, b'117'),
+    ])
+
+
+if __name__ == '__main__':
+    with TemporaryDirectory(prefix='scpp-static-nominal-properties-') as directory:
+        prove(Path(directory))

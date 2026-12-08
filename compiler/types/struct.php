@@ -172,10 +172,17 @@ final class record_type_definition extends inheritable_type_definition implement
 		foreach ($this->declaration->fields as $field) $field->settle_type(null);
 	}
 
-	/** Resolve children first; diagnose inline cycles and the deferred recursive concrete-field boundary. @param bool[] $active */
-	public function prepare_layout(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, bool $concrete_field = false): record_layout_state
+	public function layout_ready(): bool
+	{
+		return $this->layout_state === record_layout_state::ready;
+	}
+
+	/** Resolve children first; diagnose inline cycles and the deferred recursive concrete-field boundary.
+	 * @param bool[] $active @param array<string,\RuntimeException> $failed */
+	public function prepare_layout(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,\RuntimeException> */, bool $concrete_field = false): record_layout_state
 	{
 		if ($this->layout_state !== record_layout_state::pending) return $this->layout_state;
+		if (isset($failed[$this->name])) throw $failed[$this->name];
 		if (isset($active[$this->name])) {
 			$names = array_keys($active);
 			$cycle = array_slice($names, array_search($this->name, $names, true));
@@ -189,6 +196,20 @@ final class record_type_definition extends inheritable_type_definition implement
 			throw new diagnostic($node->source(), $node->byte_start(), $message . implode(' -> ', $cycle));
 		}
 		$active[$this->name] = $concrete_field;
+		try {
+			return $this->prepare_members($symbols, $active, $work, $failed);
+		} catch (diagnostic|diagnostic_group $error) {
+			$failed[$this->name] = $error;
+			throw $error;
+		} finally {
+			unset($active[$this->name]);
+		}
+	}
+
+	/** Complete the layout only after every independent field succeeds.
+	 * @param bool[] $active @param array<string,\RuntimeException> $failed */
+	private function prepare_members(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,\RuntimeException> */): record_layout_state
+	{
 		$this->dependencies->forget($this);
 		$this->base_type = null;
 		$this->iterator = null;
@@ -215,7 +236,7 @@ final class record_type_definition extends inheritable_type_definition implement
 						$this->declaration->kind === record_kind::structure ? 'Base must be a struct' : 'Base must be a class');
 				}
 				if ($base->declaration->is_final) throw new diagnostic($written->source(), $written->byte_start(), 'Cannot extend final class: ' . $base->name);
-				$base->prepare_layout($symbols, $active, $work);
+				$base->prepare_layout($symbols, $active, $work, $failed);
 				$this->base_type = $base;
 				$base->require_destruction($written);
 				$this->validate_inherited_members($base);
@@ -228,20 +249,32 @@ final class record_type_definition extends inheritable_type_definition implement
 			if (!($type instanceof shared_record_type_definition) || !$type->required || $type->payload->declaration->kind !== record_kind::interface_type) throw new diagnostic($written->source(), $written->byte_start(), 'Implemented type must be an interface');
 			$interface = $type->payload;
 			if (in_array($interface, $this->interfaces, true)) throw new diagnostic($written->source(), $written->byte_start(), 'Duplicate implemented interface');
-			$interface->prepare_layout($symbols, $active, $work);
+			$interface->prepare_layout($symbols, $active, $work, $failed);
 			$this->interfaces[] = $interface;
 		}
-		// Resolve default-initialized static storage in the declaring record's scope.
+		$errors = [];
+		// Resolve static storage in the declaring record's scope.
 		foreach ($this->declaration->static_properties as $property) {
-			if ($this->declaration->is_readonly) throw new diagnostic($property->source(), $property->byte_start(), 'Readonly classes cannot declare static properties');
-			$initializer = $property->initializer;
-			$collection = $initializer instanceof ast_collection_expression || $initializer instanceof ast_keyed_collection_expression;
-			if ($initializer !== null && !$collection) continue;
-			$property->reset_preparation();
-			$type = Type_Resolution::storage($property->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
-			if (!$type?->supports_default_static_property()) throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type');
-			if ($collection) Preparation::field_collection($initializer, $type, $this, $symbols, $this->dependencies);
-			$property->settle_type($type);
+			try {
+				if ($this->declaration->is_readonly) throw new diagnostic($property->source(), $property->byte_start(), 'Readonly classes cannot declare static properties');
+				$initializer = $property->initializer;
+				$collection = $initializer instanceof ast_collection_expression || $initializer instanceof ast_keyed_collection_expression;
+				$property->reset_preparation();
+				$type = Type_Resolution::storage($property->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
+				if ($initializer !== null && !$collection) {
+					if ($type === null || (!$type->supports_static_property() && !$type->supports_global_storage())) {
+						throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type: ' . $property->type_reference->spelling());
+					}
+					type_registry::prepare_literal($initializer);
+					$property->settle_type($type, $type->prepare_declaration_conversion($initializer, conversion_context::typed_destination));
+					continue;
+				}
+				if (!$type?->supports_default_static_property()) throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type');
+				if ($collection) Preparation::field_collection($initializer, $type, $this, $symbols, $this->dependencies);
+				$property->settle_type($type);
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+			}
 		}
 		$data = $this->constructor() === null ? $this->declaration->data_constructor : null;
 		if ($data !== null) {
@@ -260,74 +293,78 @@ final class record_type_definition extends inheritable_type_definition implement
 		}
 		$state = record_layout_state::ready;
 		foreach ($this->declaration->fields as $field) {
-			if ($this->declaration->is_readonly && !$field->is_readonly) {
-				throw new diagnostic($field->source(), $field->byte_start(), 'Readonly class requires readonly trait field: ' . $field->short_name);
-			}
-			if (isset($this->declaration->static_properties[$field->short_name])) {
-				throw new diagnostic($field->source(), $field->byte_start(), 'Duplicate struct property: ' . $this->name . '::' . $field->short_name);
-			}
-			if (($duplicate = $field->duplicate_element()) !== null) {
-				throw new diagnostic($field->source(), $duplicate->byte_start(), 'Duplicate struct field: ' . $field->short_name);
-			}
-			$data_input = $data !== null && !$field->is_private && !$field->is_protected;
-			if (!$data_input && $field->is_readonly && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
-				throw new diagnostic($field->source(), $field->byte_start(), 'Readonly property requires a default or constructor: ' . $field->short_name);
-			}
-			if ($field->type_reference instanceof ast_compound_type_reference) {
-				if ($field->initializer !== null) throw new diagnostic($field->source(), $field->initializer->byte_start(), 'Readonly union field requires constructor initialization');
-				$state = record_layout_state::awaiting_union_fields;
-				continue;
-			}
-			$type = Type_Resolution::storage($field->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
-			if ($type instanceof shared_record_type_definition && $type->required) {
-				if ($this->declaration->kind === record_kind::structure) {
-					// Struct storage retains the bootstrap exception.
-					$type = $type->payload->shared;
-				} elseif (!$data_input && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
-					throw new diagnostic($field->source(), $field->byte_start(), 'Required property needs a constructor: ' . $field->short_name);
+			try {
+				if ($this->declaration->is_readonly && !$field->is_readonly) {
+					throw new diagnostic($field->source(), $field->byte_start(), 'Readonly class requires readonly trait field: ' . $field->short_name);
 				}
-			}
-			if ($type instanceof self) {
-				$type->require_complete_value($field->type_reference);
-				$type->prepare_layout($symbols, $active, $work);
-				$constructor = $type->constructor();
-				if (!isset($field_inputs[$field->short_name])) $constructor?->require_access($this->declaration, $field->type_reference);
-				if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_constructor_inputs()) {
-					throw new diagnostic($field->source(), $field->type_reference->byte_start(),
-						'Inline field requires a zero-argument constructor: ' . $type->name);
+				if (isset($this->declaration->static_properties[$field->short_name])) {
+					throw new diagnostic($field->source(), $field->byte_start(), 'Duplicate struct property: ' . $this->name . '::' . $field->short_name);
 				}
-			} elseif (!($type instanceof record_handle_definition) && !$type?->supports_instance_field()) {
-				throw new diagnostic($field->source(), $field->type_reference->byte_start(),
-					'Unsupported instance field type: ' . $field->type_reference->spelling());
-			}
-			if ($type instanceof application_collection_type) {
-				self::prepare_collection_records($type, $symbols, $active, $work);
-			}
-			if ($data_input && $type instanceof fixed_array_type) {
-				throw new diagnostic($field->source(), $field->byte_start(), 'An inline fixed array cannot be passed as a data constructor input');
-			}
-			if ($type instanceof enum_type_definition && !($field->initializer instanceof ast_name_expression) && !$field->is_readonly && !(($data_input || isset($field_inputs[$field->short_name])) && $field->initializer === null)) {
-				throw new diagnostic($field->source(), $field->byte_start(), 'Enum field requires an explicit case default');
-			}
-			if ($field->initializer !== null) {
-				$field->initializer->reset_preparation();
-				if ($type instanceof enum_type_definition) {
-					if (!Enum_Preparation::reference($field->initializer, $symbols, $this, $this->dependencies)) {
-						throw new diagnostic($field->source(), $field->initializer->byte_start(), 'Enum field default requires an enum case');
+				if (($duplicate = $field->duplicate_element()) !== null) {
+					throw new diagnostic($field->source(), $duplicate->byte_start(), 'Duplicate struct field: ' . $field->short_name);
+				}
+				$data_input = $data !== null && !$field->is_private && !$field->is_protected;
+				if (!$data_input && $field->is_readonly && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
+					throw new diagnostic($field->source(), $field->byte_start(), 'Readonly property requires a default or constructor: ' . $field->short_name);
+				}
+				if ($field->type_reference instanceof ast_compound_type_reference) {
+					if ($field->initializer !== null) throw new diagnostic($field->source(), $field->initializer->byte_start(), 'Readonly union field requires constructor initialization');
+					$state = record_layout_state::awaiting_union_fields;
+					continue;
+				}
+				$type = Type_Resolution::storage($field->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
+				if ($type instanceof shared_record_type_definition && $type->required) {
+					if ($this->declaration->kind === record_kind::structure) {
+						// Struct storage retains the bootstrap exception.
+						$type = $type->payload->shared;
+					} elseif (!$data_input && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
+						throw new diagnostic($field->source(), $field->byte_start(), 'Required property needs a constructor: ' . $field->short_name);
 					}
-				} elseif ($field->initializer instanceof ast_collection_expression || $field->initializer instanceof ast_keyed_collection_expression) {
-					Preparation::field_collection($field->initializer, $type, $this, $symbols, $this->dependencies);
-				} else type_registry::prepare_literal($field->initializer);
-				$field->conversion = $type->prepare_declaration_conversion($field->initializer, conversion_context::typed_destination);
+				}
+				if ($type instanceof self) {
+					$type->require_complete_value($field->type_reference);
+					$type->prepare_layout($symbols, $active, $work, $failed);
+					$constructor = $type->constructor();
+					if (!isset($field_inputs[$field->short_name])) $constructor?->require_access($this->declaration, $field->type_reference);
+					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_constructor_inputs()) {
+						throw new diagnostic($field->source(), $field->type_reference->byte_start(),
+							'Inline field requires a zero-argument constructor: ' . $type->name);
+					}
+				} elseif (!($type instanceof record_handle_definition) && !$type?->supports_instance_field()) {
+					throw new diagnostic($field->source(), $field->type_reference->byte_start(),
+						'Unsupported instance field type: ' . $field->type_reference->spelling());
+				}
+				if ($type instanceof application_collection_type) {
+					self::prepare_collection_records($type, $symbols, $active, $work, $failed);
+				}
+				if ($data_input && $type instanceof fixed_array_type) {
+					throw new diagnostic($field->source(), $field->byte_start(), 'An inline fixed array cannot be passed as a data constructor input');
+				}
+				if ($type instanceof enum_type_definition && !($field->initializer instanceof ast_name_expression) && !$field->is_readonly && !(($data_input || isset($field_inputs[$field->short_name])) && $field->initializer === null)) {
+					throw new diagnostic($field->source(), $field->byte_start(), 'Enum field requires an explicit case default');
+				}
+				if ($field->initializer !== null) {
+					$field->initializer->reset_preparation();
+					if ($type instanceof enum_type_definition) {
+						if (!Enum_Preparation::reference($field->initializer, $symbols, $this, $this->dependencies)) {
+							throw new diagnostic($field->source(), $field->initializer->byte_start(), 'Enum field default requires an enum case');
+						}
+					} elseif ($field->initializer instanceof ast_collection_expression || $field->initializer instanceof ast_keyed_collection_expression) {
+						Preparation::field_collection($field->initializer, $type, $this, $symbols, $this->dependencies);
+					} else type_registry::prepare_literal($field->initializer);
+					$field->conversion = $type->prepare_declaration_conversion($field->initializer, conversion_context::typed_destination);
+				}
+				$field_bytes = $type instanceof self ? $type->array_bytes() : ($type instanceof fixed_array_type ? $type->bytes : 0);
+				if ($field_bytes > fixed_array_type::PAYLOAD_LIMIT - $bytes) {
+					throw new diagnostic($field->source(), $field->byte_start(), 'Record fixed-array storage exceeds uint32 inline payload capacity');
+				}
+				$bytes += $field_bytes;
+				$field->settle_type($type);
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
 			}
-			$field_bytes = $type instanceof self ? $type->array_bytes() : ($type instanceof fixed_array_type ? $type->bytes : 0);
-			if ($field_bytes > fixed_array_type::PAYLOAD_LIMIT - $bytes) {
-				throw new diagnostic($field->source(), $field->byte_start(), 'Record fixed-array storage exceeds uint32 inline payload capacity');
-			}
-			$bytes += $field_bytes;
-			$field->settle_type($type);
 		}
-		unset($active[$this->name]);
+		if ($errors !== []) diagnostic_group::raise($errors);
 		$this->array_bytes = $bytes;
 		$this->layout_state = $state;
 		// A declaration-only unit may emit dependent constructor or owner declarations.
@@ -338,11 +375,16 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Finish only dirty holders. A failed resolution remains pending for the next generation. */
 	public function finish_union_fields(scope $symbols): void
 	{
+		$errors = [];
 		foreach ($this->declaration->fields as $field) {
-			if ($field->type_reference instanceof ast_compound_type_reference) {
+			if (!($field->type_reference instanceof ast_compound_type_reference)) continue;
+			try {
 				$field->settle_type(Type_Resolution::class_union($field->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies));
+			} catch (diagnostic $error) {
+				diagnostic_group::collect($errors, $error);
 			}
 		}
+		if ($errors !== []) diagnostic_group::raise($errors);
 		$this->layout_state = record_layout_state::ready;
 	}
 
@@ -717,16 +759,17 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** STATIC METHODS */
-	/** Prepare each nested layout dependency in storage order, with the caller's active cycle path. @param bool[] $active */
+	/** Prepare each nested layout dependency in storage order, with the caller's active cycle path.
+	 * @param bool[] $active @param array<string,\RuntimeException> $failed */
 	private static function prepare_collection_records(application_collection_type $type, scope $symbols,
-		array &$active /** array<string,bool> */, ?preparation_work $work): void
+		array &$active /** array<string,bool> */, ?preparation_work $work, array &$failed /** array<string,\RuntimeException> */): void
 	{
 		foreach ($type->concrete_types() as $argument) {
 			if ($argument instanceof application_collection_type) {
-				self::prepare_collection_records($argument, $symbols, $active, $work);
+				self::prepare_collection_records($argument, $symbols, $active, $work, $failed);
 			}
 			// A concrete owner element stores a handle whose layout is independent of its payload.
-			if ($argument instanceof self) $argument->prepare_layout($symbols, $active, $work, true);
+			if ($argument instanceof self) $argument->prepare_layout($symbols, $active, $work, $failed, true);
 		}
 	}
 }
@@ -803,6 +846,11 @@ final class shared_record_type_definition extends record_handle_definition imple
 	public function target_type(): self
 	{
 		return $this;
+	}
+
+	public function supports_static_property(): bool
+	{
+		return !$this->required;
 	}
 
 	public function structural_encoding(): ?encoding_shape

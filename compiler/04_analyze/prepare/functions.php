@@ -223,8 +223,9 @@ final class Function_Preparation
 		}
 	}
 
-	/** Settle reset declarations before body work; callable recursion has no signature dependency cycle. */
-	public static function declarations(scope $symbols, ?Dependency_Watches $dependencies = null): scope
+	/** Settle reset declarations before body work; callable recursion has no signature dependency cycle.
+	 * @param array<string,diagnostic> $layout_errors */
+	public static function declarations(scope $symbols, ?Dependency_Watches $dependencies = null, array $layout_errors /** array<string,diagnostic> */ = []): scope
 	{
 		$errors = Declaration_Diagnostics::ordered(Declaration_Diagnostics::published($symbols));
 		if ($errors !== []) {
@@ -243,9 +244,15 @@ final class Function_Preparation
 			if ($declaration->return_type_ready()) {
 				continue;
 			}
+			if ($layout_errors !== [] && !self::independent_signature($declaration, $symbols)) continue;
 			$dependencies?->forget($declaration);
-			self::signature($declaration, $symbols, $declaration, $dependencies);
+			try {
+				self::signature($declaration, $symbols, $declaration, $dependencies);
+			} catch (diagnostic $error) {
+				diagnostic_group::collect($errors, $error);
+			}
 		}
+		if ($layout_errors !== [] || $errors !== []) diagnostic_group::raise($layout_errors + $errors);
 		foreach ($symbols->declarations as $declaration) {
 			if ($declaration instanceof ast_function_declaration) Method_Preparation::contract($declaration, $symbols, $dependencies);
 		}
@@ -254,6 +261,32 @@ final class Function_Preparation
 		}
 		foreach ($iterators as $iterator) $iterator->prepare_iterator($symbols);
 		return $symbols;
+	}
+
+	/** On an unsuccessful layout pass, check only signatures whose input facts are available. */
+	private static function independent_signature(ast_function_declaration $function, scope $symbols): bool
+	{
+		$owner = $function->parent;
+		if ($owner instanceof ast_record_declaration && !$owner->definition->layout_ready()) return false;
+		if (!self::signature_layouts_ready($function->return_type_reference, $symbols)) return false;
+		foreach ($function->parameters as $parameter) {
+			// A member-constant default may follow a base chain outside the written parameter type.
+			if ($parameter->default_value instanceof ast_name_expression) return false;
+			if (!self::signature_layouts_ready($parameter->type_reference, $symbols)) return false;
+		}
+		return true;
+	}
+
+	/** Inspect written type components only on the error path. Missing names still receive their own diagnostic. */
+	private static function signature_layouts_ready(?ast_type_reference $type, scope $symbols): bool
+	{
+		if ($type === null) return true;
+		$record = $symbols->resolve($type->lexical_root()->type_key($type->name));
+		if ($record instanceof ast_record_declaration && !$record->definition->layout_ready()) return false;
+		for ($part = $type->first_child; $part !== null; $part = $part->next_sibling) {
+			if (!self::signature_layouts_ready($part, $symbols)) return false;
+		}
+		return true;
 	}
 
 	/** Settle ordinary callable syntax. Trait hook type dependencies belong to the consuming record contract. */
