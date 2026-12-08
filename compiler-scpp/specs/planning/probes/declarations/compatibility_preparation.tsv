@@ -1,16 +1,4 @@
 common_fix	file	staged_line	diagnostic
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	197	Inherited virtual method requires override: scpp\compiler\application_optional_type::accepts_empty
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	203	Inherited virtual method requires override: scpp\compiler\application_optional_type::supports_coalescing
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	209	Inherited virtual method requires override: scpp\compiler\application_optional_type::implicit_extraction
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	215	Inherited virtual method requires override: scpp\compiler\application_optional_type::sentinel_factory
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	222	Inherited virtual method requires override: scpp\compiler\application_optional_type::lower_cpp_extract
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	234	Inherited virtual method requires override: scpp\compiler\application_optional_type::cpp_type
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	283	Inherited virtual method requires override: scpp\compiler\record_result_type_definition::accepts_empty
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	289	Inherited virtual method requires override: scpp\compiler\record_result_type_definition::supports_coalescing
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	295	Inherited virtual method requires override: scpp\compiler\record_result_type_definition::implicit_extraction
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	301	Inherited virtual method requires override: scpp\compiler\record_result_type_definition::sentinel_factory
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	307	Inherited virtual method requires override: scpp\compiler\record_result_type_definition::lower_cpp_extract
-Inherited virtual method requires override	compiler-scpp/types/carrier.phs	319	Inherited virtual method requires override: scpp\compiler\record_result_type_definition::cpp_type
 Inherited virtual method requires override	compiler-scpp/types/struct.phs	518	Inherited virtual method requires override: scpp\compiler\weak_record_type_definition::cpp_type
 Inherited virtual method requires override	compiler-scpp/types/struct.phs	666	Inherited virtual method requires override: scpp\compiler\shared_record_type_definition::cpp_type
 Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	49	Interface implementation requires override: scpp\compiler\ast_constant_declaration::name
@@ -22,8 +10,6 @@ Interface implementation requires override	compiler-scpp/03_parse/structures/glo
 Interface implementation requires override	compiler-scpp/03_parse/structures/globals.phs	26	Interface implementation requires override: scpp\compiler\ast_global_declaration::symbol_key
 Interface implementation requires override	compiler-scpp/03_parse/structures/globals.phs	33	Interface implementation requires override: scpp\compiler\ast_global_declaration::name_position
 Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	134	Interface implementation requires override: scpp\compiler\ast_field_parameter::name_position
-Interface implementation requires override	compiler-scpp/types/carrier.phs	228	Interface implementation requires override: scpp\compiler\application_optional_type::lower_cpp_presence
-Interface implementation requires override	compiler-scpp/types/carrier.phs	313	Interface implementation requires override: scpp\compiler\record_result_type_definition::lower_cpp_presence
 Interface implementation requires override	compiler-scpp/types/definition.phs	549	Interface implementation requires override: scpp\compiler\weak_hash_type::lower_cpp_replace
 Interface implementation requires override	compiler-scpp/types/definition.phs	556	Interface implementation requires override: scpp\compiler\weak_hash_type::lower_cpp_store
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/collections.phs	300	Nonvirtual method hiding is forbidden: scpp\compiler\ast_index_update::reset_preparation
@@ -33,7 +19,7 @@ Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/paramete
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	71	Nonvirtual method hiding is forbidden: scpp\compiler\ast_variadic_type_reference::spelling
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	90	Nonvirtual method hiding is forbidden: scpp\compiler\ast_callable_reference_component::spelling
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	118	Nonvirtual method hiding is forbidden: scpp\compiler\ast_compound_type_reference::spelling
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	191	Nonvirtual method hiding is forbidden: scpp\compiler\application_optional_type::lower_cpp_borrow
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	257	Nonvirtual method hiding is forbidden: scpp\compiler\nullable_enum_type_definition::dispatch_label_type
 Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	116	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::hash_key_supported
 Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	123	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::keyed_collection_type
 Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	222	Nonvirtual method hiding is forbidden: scpp\compiler\weak_hash_type::iteration_output_type

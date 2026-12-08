@@ -37,7 +37,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 
 	/** A checked member receiver denotes the stored payload for this use. */
 	###:migration_stub:class:carrier_type_definition:method:lower_cpp_borrow
-	public function lower_cpp_borrow(string $value): string
+	public virtual function lower_cpp_borrow(string $value): string
 	{
 		return "";
 	}
@@ -188,50 +188,50 @@ abstract class application_optional_type extends carrier_type_definition
 	}
 
 	###:migration_stub:class:application_optional_type:method:lower_cpp_borrow
-	public function lower_cpp_borrow(string $value): string
+	public override function lower_cpp_borrow(string $value): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:application_optional_type:method:accepts_empty
-	public function accepts_empty(): bool
+	public override function accepts_empty(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:application_optional_type:method:supports_coalescing
-	public function supports_coalescing(): bool
+	public override function supports_coalescing(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:application_optional_type:method:implicit_extraction
-	public function implicit_extraction(): bool
+	public override function implicit_extraction(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:application_optional_type:method:sentinel_factory
-	public function sentinel_factory(string $state): ?string
+	public override function sentinel_factory(string $state): ?string
 	{
 		return null;
 	}
 
 
 	###:migration_stub:class:application_optional_type:method:lower_cpp_extract
-	public function lower_cpp_extract(string $value): string
+	public override function lower_cpp_extract(string $value): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:application_optional_type:method:lower_cpp_presence
-	public function lower_cpp_presence(string $value): string
+	public override function lower_cpp_presence(string $value): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:application_optional_type:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}
@@ -280,43 +280,43 @@ final class record_result_type_definition extends carrier_type_definition
 	}
 
 	###:migration_stub:class:record_result_type_definition:method:accepts_empty
-	public function accepts_empty(): bool
+	public override function accepts_empty(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:record_result_type_definition:method:supports_coalescing
-	public function supports_coalescing(): bool
+	public override function supports_coalescing(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:record_result_type_definition:method:implicit_extraction
-	public function implicit_extraction(): bool
+	public override function implicit_extraction(): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:record_result_type_definition:method:sentinel_factory
-	public function sentinel_factory(string $state): ?string
+	public override function sentinel_factory(string $state): ?string
 	{
 		return null;
 	}
 
 	###:migration_stub:class:record_result_type_definition:method:lower_cpp_extract
-	public function lower_cpp_extract(string $value): string
+	public override function lower_cpp_extract(string $value): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:record_result_type_definition:method:lower_cpp_presence
-	public function lower_cpp_presence(string $value): string
+	public override function lower_cpp_presence(string $value): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:record_result_type_definition:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}

@@ -868,3 +868,15 @@ All 152 files parsed. The carrier update signature diagnostic cleared. Preparati
 reached two carrier descendants and exposed 15 more diagnostics there: seven
 missing overrides each and one hidden lower_cpp_borrow on application_optional_type.
 The ledger now contains 50 diagnostics.
+
+### Carrier descendant overrides
+
+Both application_optional_type and record_result_type_definition declare the
+seven required overrides. The encoder asks a carrier_type_definition for its
+payload borrow. A base-typed PHP probe confirmed that a nullable enum emits
+(slot).value() and a record result inherits (slot).checked_ref(). The mirror
+therefore declares lower_cpp_borrow virtual and overrides it on application_optional_type.
+
+All 152 mirror files parsed. All 15 targeted diagnostics cleared. Preparation
+now reports 36 diagnostics, including one newly visible hiding error on
+nullable_enum_type_definition::dispatch_label_type.
