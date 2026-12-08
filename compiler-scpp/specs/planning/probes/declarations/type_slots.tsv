@@ -33,97 +33,137 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/changes	return	scpp\compiler\Project_Changes::sources	both	109	array		array<string,project_source_identity>	40	hash<project_source_identity,string>		prepared	verified	hash<project_source_identity,string>	prepared
 01_prepare_inputs/changes	return	scpp\compiler\Project_Changes::valid	both	157	bool			53	bool		prepared	verified	bool	prepared
 01_prepare_inputs/changes	return	scpp\compiler\Project_Changes::valid_stat	both	187	bool			58	bool		prepared	verified	bool	prepared
-01_prepare_inputs/expression_provider	field	scpp\compiler\Expression_Providers::$fingerprint	both	39	string			34	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	field	scpp\compiler\Expression_Providers::$inputs	both	38	array		array<string,string>	33	hash<string,string>		prepared	verified	hash<string,string>	prepared
-01_prepare_inputs/expression_provider	field	scpp\compiler\Expression_Providers::$providers	both	36	array		array<string,expression_provider>	31	hash<expression_provider,string>		prepared	verified	hash<expression_provider,string>	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\Expression_Providers::$fingerprint	both	68	string			56	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\Expression_Providers::$inputs	both	67	array		array<string,string>	55	hash<string,string>		prepared	verified	hash<string,string>	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\Expression_Providers::$providers	both	65	array		array<string,expression_provider>	53	hash<expression_provider,string>		prepared	verified	hash<expression_provider,string>	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\provider_registration::$cache	both	39	string			35	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\provider_registration::$dependencies	both	40	array		array<string,string>	36	hash<string,string>		prepared	verified	hash<string,string>	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\provider_registration::$id	both	35	string			31	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\provider_registration::$pipe	both	37	bool			33	bool		prepared	verified	bool	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\provider_registration::$resolved	both	34	string			30	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\provider_registration::$script	both	36	string			32	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	field	scpp\compiler\provider_registration::$units	both	38	string			34	string		prepared	verified	string	prepared
 01_prepare_inputs/expression_provider	field	scpp\compiler\provider_syntax::$captures	both	19	array		list<int>	18	vector<uint32>		prepared	verified	vector<uint32>	prepared; validated byte-position narrowing
 01_prepare_inputs/expression_provider	field	scpp\compiler\provider_syntax::$end	both	17	int			17	int		prepared	verified	int	prepared
 01_prepare_inputs/expression_provider	field	scpp\compiler\provider_syntax::$payload	both	20	mixed			20	mixed		prepared	verified	mixed	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::__construct($entries)	both	43	\stdClass			39	\stdClass			needs a decision		Review type difference, external contract or unavailable preparation evidence
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::__construct($module)	both	43	module			39	module		type resolved independently	verified	module	type resolved independently
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($cache)	both	134	string			70	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($dependencies)	both	134	array		array<string,string>	70	hash<string,string>		prepared	verified	hash<string,string>	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($name)	both	134	string			70	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($provider)	both	134	string			70	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($root)	both	134	string			70	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::restore_published_sites($cache)	both	113	mixed			59	mixed		prepared	verified	mixed	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::restore_sites($cache)	both	94	array		array<string,array<string,provider_source_cache>>	48	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($entries)	PHP only	140	\stdClass							needs a decision	\stdClass	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($inputs)	PHP only	140	array		array<string,string>					known mapping to apply	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($providers)	PHP only	141	array		array<string,expression_provider>					known mapping to apply	hash<expression_provider,string>	Mirror declaration absent at this path; reconcile symbol first
-01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($selected)	PHP only	140	array		array<string,string>					known mapping to apply	hash<string,string>	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::__construct($entries)	both	71	mixed			62	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::__construct($module)	both	71	module			62	module		prepared	verified	module	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::load_registration($name)	both	124	string			74	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::load_registration($root)	both	124	string			74	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::load_registration($row)	both	124	provider_registration			74	provider_registration		prepared	verified	provider_registration	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($cache)	both	175	string			105	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($dependencies)	both	175	array		array<string,string>	105	hash<string,string>		prepared	verified	hash<string,string>	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($name)	both	175	string			105	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($provider)	both	175	string			105	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::provider_identity($root)	both	175	string			105	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::registration($entry)	both	95	mixed			69	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::registration($installed)	both	95	array		array<string,mixed>	69	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::registration($name)	both	95	string			69	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::registration($root)	both	95	string			69	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::restore_published_sites($cache)	both	154	mixed			94	mixed		prepared	verified	mixed	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::restore_sites($cache)	both	135	array		array<string,array<string,provider_source_cache>>	83	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($entries)	both	181	mixed			111	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($inputs)	both	181	array		array<string,string>	111	hash<string,string>		prepared	verified	hash<string,string>	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($providers)	both	182	array		array<string,expression_provider>	111	hash<expression_provider,string>		prepared	verified	hash<expression_provider,string>	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\Expression_Providers::selection_fingerprint($selected)	both	181	array		array<string,string>	111	hash<string,string>		prepared	verified	hash<string,string>	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\expression_provider::bind($site)	both	11	ast_call_expression			11	ast_call_expression		prepared	verified	ast_call_expression	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\expression_provider::bind($symbols)	both	11	scope			11	scope		prepared	verified	scope	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\expression_provider::bind($syntax)	both	11	provider_syntax			11	provider_syntax		prepared	verified	provider_syntax	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\expression_provider::parse($opening_brace)	both	9	int			9	int		prepared	verified	int	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\expression_provider::parse($source)	both	9	source_file			9	source_file		prepared	verified	source_file	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_registration::__construct($cache)	both	47	string			43	set:		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_registration::__construct($dependencies)	both	48	array		array<string,string>	44	set:		prepared	verified	hash<string,string>	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_registration::__construct($id)	both	43	string			39	set:		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_registration::__construct($pipe)	both	45	bool			41	set:		prepared	verified	bool	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_registration::__construct($resolved)	both	42	string			38	set:		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_registration::__construct($script)	both	44	string			40	set:		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_registration::__construct($units)	both	46	string			42	set:		prepared	verified	string	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_syntax::__construct($captures)	both	23	array		list<int>	22	set:		prepared	verified	vector<uint32>	prepared; validated byte-position narrowing
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_syntax::__construct($end)	both	23	int			22	set:		prepared	verified	int	prepared
 01_prepare_inputs/expression_provider	parameter	scpp\compiler\provider_syntax::__construct($payload)	both	23	mixed			22	set:		prepared	verified	mixed	prepared
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::__construct	both	43				39			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::provider_identity	both	134	string			70	string		prepared	verified	string	prepared
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::published_sites	both	123	array		array<string,array<string,provider_source_cache>>	65	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::restore_published_sites	both	113	void			59	void		prepared	verified	void	prepared
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::restore_sites	both	94	void			48	void		prepared	verified	void	prepared
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::saved_sites	both	102	array		array<string,array<string,provider_source_cache>>	53	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
-01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::selection_fingerprint	PHP only	141	string							known mapping to apply	string	Mirror declaration absent at this path; reconcile symbol first
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::__construct	both	71				62			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::load_registration	both	124	expression_provider			74	expression_provider		prepared	verified	expression_provider	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::provider_identity	both	175	string			105	string		prepared	verified	string	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::published_sites	both	164	array		array<string,array<string,provider_source_cache>>	100	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::registration	both	95	provider_registration			69	provider_registration		prepared	verified	provider_registration	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::restore_published_sites	both	154	void			94	void		prepared	verified	void	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::restore_sites	both	135	void			83	void		prepared	verified	void	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::saved_sites	both	143	array		array<string,array<string,provider_source_cache>>	88	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\Expression_Providers::selection_fingerprint	both	182	string			111	string		prepared	verified	string	prepared
 01_prepare_inputs/expression_provider	return	scpp\compiler\expression_provider::bind	both	11	string			11	string		prepared	verified	string	prepared
 01_prepare_inputs/expression_provider	return	scpp\compiler\expression_provider::parse	both	9	provider_syntax			9	provider_syntax		prepared	verified	provider_syntax	prepared
+01_prepare_inputs/expression_provider	return	scpp\compiler\provider_registration::__construct	both	42				38			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/expression_provider	return	scpp\compiler\provider_syntax::__construct	both	23				22			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/file	parameter	scpp\compiler\File_Loader::load($expressions)	both	10	?Expression_Providers			11	?Expression_Providers		prepared	verified	?Expression_Providers	prepared
 01_prepare_inputs/file	parameter	scpp\compiler\File_Loader::load($flavor)	both	10	flavor			11	flavor		prepared	verified	flavor	prepared
 01_prepare_inputs/file	parameter	scpp\compiler\File_Loader::load($logical_path)	both	10	?string			11	?string		prepared	verified	?string	prepared
 01_prepare_inputs/file	parameter	scpp\compiler\File_Loader::load($path)	both	10	string			11	string		prepared	verified	string	prepared
 01_prepare_inputs/file	return	scpp\compiler\File_Loader::load	both	10	source_file			11	source_file		prepared	verified	source_file	prepared
-01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$definitions	both	30	array		array<string,module_definition>	26	hash<module_definition,string>		prepared	verified	hash<module_definition,string>	prepared
-01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$dependency_roots	both	34	array		array<string,bool>	30	hash<bool,string>		prepared	verified	hash<bool,string>	prepared
-01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$documents	both	26	array		array<string,\stdClass>	23	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$entry_manifest	both	32	string			28	string		prepared	verified	string	prepared
-01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$output_directory	both	35	?string			32	?string		prepared	verified	?string	prepared
-01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$paths	both	28	array		array<string,string>	25	hash<string,string>		prepared	verified	hash<string,string>	prepared
-01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$runtime	both	31	string			27	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$definitions	both	51	array		array<string,module_definition>	41	hash<module_definition,string>		prepared	verified	hash<module_definition,string>	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$dependency_roots	both	55	array		array<string,bool>	45	hash<bool,string>		prepared	verified	hash<bool,string>	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$documents	both	47	array		array<string,module_manifest>	38	hash<module_manifest,string>		prepared	verified	hash<module_manifest,string>	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$entry_manifest	both	53	string			43	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$output_directory	both	56	?string			47	?string		prepared	verified	?string	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$paths	both	49	array		array<string,string>	40	hash<string,string>		prepared	verified	hash<string,string>	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\Module_Loader::$runtime	both	52	string			42	string		prepared	verified	string	prepared
 01_prepare_inputs/manifest	field	scpp\compiler\module_activation_request::$manifest_path	both	9	string			9	string		prepared	verified	string	prepared
 01_prepare_inputs/manifest	field	scpp\compiler\module_activation_request::$requested_modules	both	11	array		list<string>	10	vector<string>		prepared	verified	vector<string>	prepared
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::__construct($runtime)	both	38	?string			36	?string		type resolved independently	verified	?string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::activate($entry)	both	241	string			99	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::activate($runtime)	both	241	string			99	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::cpp_namespace($value)	both	114	mixed			52	mixed		type resolved independently	verified	mixed	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::discover($relative)	both	347	string			134	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::discover($root)	both	347	string			134	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::discover($type)	both	347	string			134	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::fields($allowed)	both	148	array		list<string>	72	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::fields($value)	both	148	mixed			72	mixed		type resolved independently	verified	mixed	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::fields($where)	both	148	string			72	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::load($output_directory)	both	45	?string			44	?string		type resolved independently	verified	?string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::load($path)	both	45	string			44	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::manifest_path($path)	both	131	string			59	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::read($path)	both	180	string			92	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::relative($path)	both	293	string			104	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::relative($root)	both	293	string			104	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::source_flavor($path)	both	333	string			122	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::source_flavor($type)	both	333	string			122	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::sources($document)	both	303	\stdClass			116	\stdClass			needs a decision		Review type difference, external contract or unavailable preparation evidence
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::sources($root)	both	303	string			116	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::sources($type)	both	303	string			116	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::strings($value)	both	166	mixed			85	mixed		type resolved independently	verified	mixed	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::strings($where)	both	166	string			85	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::write_inventory($session)	both	384	compilation_session			141	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
+01_prepare_inputs/manifest	field	scpp\compiler\module_manifest::$defaults	both	25	array		list<string>	21	vector<string>		prepared	verified	vector<string>	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\module_manifest::$modules	both	26	array		array<string,string>	22	hash<string,string>		prepared	verified	hash<string,string>	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\module_manifest::$name	both	24	string			20	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	field	scpp\compiler\module_manifest::$pending_dependencies	both	29	mixed			25	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::__construct($runtime)	both	59	?string			51	?string		prepared	verified	?string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::activate($entry)	both	268	string			127	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::activate($runtime)	both	268	string			127	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::configured_sources($selection)	both	330	mixed			138	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::configured_sources($type)	both	330	string			138	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::cpp_namespace($value)	both	135	mixed			67	mixed		prepared	verified	mixed	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::discover($relative)	both	372	string			168	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::discover($root)	both	372	string			168	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::discover($type)	both	372	string			168	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::document($path)	both	207	string			114	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::fields($allowed)	both	169	array		list<string>	88	vector<string>		prepared	verified	vector<string>	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::fields($value)	both	169	mixed			88	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::fields($where)	both	169	string			88	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::load($output_directory)	both	66	?string			59	?string		prepared	verified	?string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::load($path)	both	66	string			59	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::manifest_path($path)	both	152	string			74	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::read($path)	both	202	string			108	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::register($document)	both	223	array		array<string,mixed>	120	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::register($path)	both	223	string			120	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::relative($path)	both	320	string			132	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::relative($root)	both	320	string			132	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::source_flavor($path)	both	358	string			156	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::source_flavor($type)	both	358	string			156	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::sources($paths)	both	346	array		list<string>	150	vector<string>		prepared	verified	vector<string>	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::sources($type)	both	346	string			150	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::strings($value)	both	188	mixed			101	mixed		prepared	verified	mixed	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::strings($where)	both	188	string			101	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\Module_Loader::write_inventory($session)	both	409	compilation_session			175	compilation_session		prepared	verified	compilation_session	prepared
 01_prepare_inputs/manifest	parameter	scpp\compiler\module_activation_request::__construct($manifest_path)	both	14	string			12	set:		prepared	verified	string	prepared
 01_prepare_inputs/manifest	parameter	scpp\compiler\module_activation_request::__construct($requested_modules)	both	14	array		list<string>	12	set:		prepared	verified	vector<string>	prepared
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::__construct	both	38				36			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::activate	both	241	void			99	void		type resolved independently	verified	void	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::cpp_namespace	both	114	string			52	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::discover	both	347	array		list<string>	134	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::fields	both	148	\stdClass			72	\stdClass			needs a decision		Review type difference, external contract or unavailable preparation evidence
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::load	both	45	compilation_session			44	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::manifest_path	both	131	string			59	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::read	both	180	string			92	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::relative	both	293	string			104	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::source_flavor	both	333	?flavor			122	?flavor		type resolved independently	verified	?flavor	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::sources	both	303	array		array<string,flavor>	116	hash<flavor,string>		type resolved independently	verified	hash<flavor,string>	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::strings	both	166	array		list<string>	85	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::write_inventory	both	384	void			141	void		type resolved independently	verified	void	type resolved independently
+01_prepare_inputs/manifest	parameter	scpp\compiler\module_manifest::__construct($defaults)	both	32	array		list<string>	28	set:		prepared	verified	vector<string>	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\module_manifest::__construct($modules)	both	33	array		array<string,string>	29	set:		prepared	verified	hash<string,string>	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\module_manifest::__construct($name)	both	31	string			27	set:		prepared	verified	string	prepared
+01_prepare_inputs/manifest	parameter	scpp\compiler\module_manifest::__construct($pending_dependencies)	both	33	mixed			29	set:		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::__construct	both	59				51			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::activate	both	268	void			127	void		prepared	verified	void	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::configured_sources	both	330	array		array<string,flavor>	138	hash<flavor,string>		prepared	verified	hash<flavor,string>	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::cpp_namespace	both	135	string			67	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::discover	both	372	array		list<string>	168	vector<string>		prepared	verified	vector<string>	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::document	both	207	array		array<string,mixed>	114	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::fields	both	169	array		array<string,mixed>	88	dynamic		prepared	verified	dynamic	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::load	both	66	compilation_session			59	compilation_session		prepared	verified	compilation_session	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::manifest_path	both	152	string			74	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::read	both	202	string			108	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::register	both	223	string			120	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::relative	both	320	string			132	string		prepared	verified	string	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::source_flavor	both	358	?flavor			156	?flavor		prepared	verified	?flavor	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::sources	both	346	array		array<string,flavor>	150	hash<flavor,string>		prepared	verified	hash<flavor,string>	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::strings	both	188	array		list<string>	101	vector<string>		prepared	verified	vector<string>	prepared
+01_prepare_inputs/manifest	return	scpp\compiler\Module_Loader::write_inventory	both	409	void			175	void		prepared	verified	void	prepared
 01_prepare_inputs/manifest	return	scpp\compiler\module_activation_request::__construct	both	14				12			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+01_prepare_inputs/manifest	return	scpp\compiler\module_manifest::__construct	both	31				27			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 01_prepare_inputs/modules	enum case	scpp\compiler\change_status::added	both	9	scpp\compiler\change_status			9	scpp\compiler\change_status		prepared	verified	scpp\compiler\change_status	prepared
 01_prepare_inputs/modules	enum case	scpp\compiler\change_status::changed	both	11	scpp\compiler\change_status			11	scpp\compiler\change_status		prepared	verified	scpp\compiler\change_status	prepared
 01_prepare_inputs/modules	enum case	scpp\compiler\change_status::none	both	8	scpp\compiler\change_status			8	scpp\compiler\change_status		prepared	verified	scpp\compiler\change_status	prepared
@@ -281,14 +321,14 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::load($unit)	both	208	source_unit			109	source_unit		prepared	verified	source_unit	prepared
 01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::memory($entry)	both	76	string			60	string		prepared	verified	string	prepared
 01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::memory($sources)	both	76	array		array<string,source_file>	60	hash<source_file,string>		prepared	verified	hash<source_file,string>	prepared
-01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($cpp_namespace)	both	96	string			77	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($definitions)	both	94	array		array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}>	75	array			needs a decision		Select a collection, record or boundary contract
-01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($disk)	both	95	bool			76	bool		type resolved independently	verified	bool	type resolved independently
-01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($entry)	both	95	string			76	string		type resolved independently	verified	string	type resolved independently
-01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($general_api)	both	96	bool			77	bool		type resolved independently	verified	bool	type resolved independently
-01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($group_async_methods)	both	96	bool			77	bool		type resolved independently	verified	bool	type resolved independently
-01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($reflection)	both	96	bool			77	bool		type resolved independently	verified	bool	type resolved independently
-01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($selected)	both	96	array		list<string>	77	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
+01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($cpp_namespace)	both	96	string			77	string		prepared	verified	string	prepared
+01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($definitions)	both	94	array		array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}>	75	hash<module_definition,string>		prepared	verified	hash<module_definition,string>	prepared
+01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($disk)	both	95	bool			76	bool		prepared	verified	bool	prepared
+01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($entry)	both	95	string			76	string		prepared	verified	string	prepared
+01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($general_api)	both	96	bool			77	bool		prepared	verified	bool	prepared
+01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($group_async_methods)	both	96	bool			77	bool		prepared	verified	bool	prepared
+01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($reflection)	both	96	bool			77	bool		prepared	verified	bool	prepared
+01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::modules($selected)	both	96	array		list<string>	77	vector<string>		prepared	verified	vector<string>	prepared
 01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::require_relative($path)	both	47	string			40	string		prepared	verified	string	prepared
 01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::visit_module($active)	both	130	array	&	array<string,bool>	91	hash<bool,string>	&	prepared	verified	hash<bool,string>	prepared
 01_prepare_inputs/program	parameter	scpp\compiler\Program_Loader::visit_module($definition)	both	129	\Closure		\Closure(string):?module_definition	90	callback<?module_definition,string>		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
@@ -308,7 +348,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 01_prepare_inputs/program	return	scpp\compiler\Program_Loader::inventory	both	66	compilation_session			50	compilation_session		prepared	verified	compilation_session	prepared
 01_prepare_inputs/program	return	scpp\compiler\Program_Loader::load	both	208	source_file			109	source_file		prepared	verified	source_file	prepared
 01_prepare_inputs/program	return	scpp\compiler\Program_Loader::memory	both	76	compilation_session			60	compilation_session		prepared	verified	compilation_session	prepared
-01_prepare_inputs/program	return	scpp\compiler\Program_Loader::modules	both	96	compilation_session			77	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
+01_prepare_inputs/program	return	scpp\compiler\Program_Loader::modules	both	96	compilation_session			77	compilation_session		prepared	verified	compilation_session	prepared
 01_prepare_inputs/program	return	scpp\compiler\Program_Loader::require_relative	both	47	void			40	void		prepared	verified	void	prepared
 01_prepare_inputs/program	return	scpp\compiler\Program_Loader::visit_module	both	131	module			92	module		prepared	verified	module	prepared
 01_prepare_inputs/program	return	scpp\compiler\module_definition::__construct	both	25				25			prepared	verified	implicit void	Lifecycle signature on both source ASTs

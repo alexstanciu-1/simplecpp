@@ -24,6 +24,28 @@ readonly class provider_syntax
 	}
 }
 
+/** One provider declaration with effective transport options and ordered verified inputs. */
+final readonly class provider_registration
+{
+	public string $resolved;
+	public string $id;
+	public string $script;
+	public bool $pipe;
+	public string $units;
+	public string $cache;
+	public hash<string,string> $dependencies;
+
+	public function __construct(set:$resolved,
+		set:$id,
+		set:$script,
+		set:$pipe,
+		set:$units,
+		set:$cache,
+		set:$dependencies)
+	{
+	}
+}
+
 /** Module-local provider loading and build input identities. */
 final class Expression_Providers
 {
@@ -36,9 +58,22 @@ final class Expression_Providers
 	/** CONSTRUCTOR */
 	/** Load explicit trusted provider scripts and record all declared build inputs. */
 	###:migration_stub:class:Expression_Providers:method:__construct
-	public function __construct(\stdClass $entries, module $module)
+	###:migration_map:class:Expression_Providers:method:__construct:parameter:entries:from:mixed:to:dynamic Authored registration document before validation.
+	public function __construct(dynamic $entries, module $module)
 	{
-		throw new \Exception("Unported class:Expression_Providers:method:__construct");
+		throw new \Exception("Declaration stub");
+	}
+
+	###:migration_map:class:Expression_Providers:method:registration:parameter:entry:from:mixed:to:dynamic JSON wire shape before domain validation.
+	###:migration_map:class:Expression_Providers:method:registration:parameter:installed:from:array:to:dynamic JSON wire shape before domain validation.
+	private static function registration(string $name, dynamic $entry, dynamic $installed, string $root): provider_registration
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	private static function load_registration(provider_registration $row, string $name, string $root): expression_provider
+	{
+		throw new \Exception("Declaration stub");
 	}
 
 	/** METHODS */
@@ -68,6 +103,12 @@ final class Expression_Providers
 	}
 
 	private static function provider_identity(string $root, string $name, string $provider, hash<string,string> $dependencies, string $cache): string
+	{
+		return "";
+	}
+
+	###:migration_map:class:Expression_Providers:method:selection_fingerprint:parameter:entries:from:mixed:to:dynamic JSON wire shape before domain validation.
+	private static function selection_fingerprint(dynamic $entries, hash<string,string> $inputs, hash<string,string> $selected, hash<expression_provider,string> $providers): string
 	{
 		return "";
 	}

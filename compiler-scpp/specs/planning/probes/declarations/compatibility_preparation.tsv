@@ -1,8 +1,6 @@
 common_fix	file	staged_line	diagnostic
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	111	Unknown or unsupported parameter type: \Closure
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	120	Unknown or unsupported parameter type: \Closure
-Collection and record mappings	compiler-scpp/01_prepare_inputs/manifest.phs	23	Unsupported instance field type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/program.phs	75	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/03_parse/collect/scope.phs	79	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/parser.phs	45	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/parser.phs	368	Unknown or unsupported type: array
@@ -38,7 +36,6 @@ Identity and weak storage	compiler-scpp/compiler/dependencies.phs	134	Unknown or
 Identity and weak storage	compiler-scpp/compiler/dependencies.phs	291	Unknown or unsupported type: \WeakMap
 Identity and weak storage	compiler-scpp/types/callback.phs	158	Unknown or unsupported type: \WeakMap
 Identity and weak storage	compiler-scpp/types/definition.phs	102	Unknown or unsupported type: \WeakMap
-Native type qualification	compiler-scpp/01_prepare_inputs/manifest.phs	72	Unknown or unsupported return type: \stdClass
 Nominal type contracts	compiler-scpp/05_backend/cpp/headers.phs	114	Union requires two distinct required classes with a common class base
 Nonliteral parameter defaults	compiler-scpp/03_parse/structures/source.phs	136	Parameter defaults require literals
 Nonliteral parameter defaults	compiler-scpp/compiler/frontend.phs	42	Parameter defaults require literals
@@ -58,6 +55,4 @@ Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1004	Reference p
 Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1020	Reference parameter defaults are deferred
 Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1096	Reference parameter defaults are deferred
 Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1472	Reference parameter defaults are deferred
-Structured host input	compiler-scpp/01_prepare_inputs/expression_provider.phs	39	Unknown or unsupported parameter type: \stdClass
-Structured host input	compiler-scpp/01_prepare_inputs/manifest.phs	116	Unknown or unsupported parameter type: \stdClass
 Structured host input	compiler-scpp/host/qualification.phs	65	Unknown or unsupported type: \stdClass

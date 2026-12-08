@@ -1,11 +1,11 @@
 file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slots
 01_prepare_inputs/changes	34	34	0	0	0
-01_prepare_inputs/expression_provider	37	31	4	2	0
+01_prepare_inputs/expression_provider	61	61	0	0	0
 01_prepare_inputs/file	5	5	0	0	0
-01_prepare_inputs/manifest	49	46	0	3	0
+01_prepare_inputs/manifest	65	64	0	1	0
 01_prepare_inputs/modules	57	54	0	3	0
 01_prepare_inputs/pipe_provider	84	81	2	1	0
-01_prepare_inputs/program	47	45	0	2	0
+01_prepare_inputs/program	47	46	0	1	0
 01_prepare_inputs/project_records	87	85	0	2	0
 01_prepare_inputs/provider_records	178	169	0	9	0
 01_prepare_inputs/source_generator	26	22	3	1	0

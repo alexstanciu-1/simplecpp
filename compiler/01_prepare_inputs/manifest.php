@@ -18,12 +18,33 @@ final class module_activation_request
 	}
 }
 
+/** Validated graph fields shared by repeated activations of the same manifest. */
+final class module_manifest
+{
+	public readonly string $name;
+	public readonly array $defaults /** list<string> */;
+	public readonly array $modules /** array<string,string> */;
+
+	/** Decoded dependency options are consumed once, in graph order, to preserve diagnostic precedence. */
+	public mixed $pending_dependencies;
+
+	public function __construct(string $name,
+		array $defaults /** list<string> */,
+		array $modules /** array<string,string> */, mixed $pending_dependencies)
+	{
+		$this->name = $name;
+		$this->defaults = $defaults;
+		$this->modules = $modules;
+		$this->pending_dependencies = $pending_dependencies;
+	}
+}
+
 /** Loads module.json graphs, e.g. dependencies.runtime.modules=["json"], before any source frontend runs. */
 final class Module_Loader
 {
 	/** PROPERTIES */
-	/** @var \stdClass[] Canonical manifest path -> validated document; native owning parsed documents. */
-	private array $documents /** array<string,\stdClass> */ = [];
+	/** @var module_manifest[] Canonical manifest path -> validated activation data. */
+	private array $documents /** array<string,module_manifest> */ = [];
 	/** @var string[] Unique module name -> canonical manifest. */
 	private array $paths /** array<string,string> */ = [];
 	/** @var module_definition[] */
@@ -52,7 +73,8 @@ final class Module_Loader
 		$manifest = $this->manifest_path($path);
 		$this->entry_manifest = $manifest;
 		$this->dependency_roots = [];
-		$entry = $this->read($manifest);
+		$app = $this->document($manifest);
+		$entry = $this->register($manifest, $app);
 		$runtime = $this->manifest_path($this->runtime);
 		if ($this->read($runtime) !== 'runtime') {
 			throw new \RuntimeException('Built-in runtime manifest must be named runtime');
@@ -67,11 +89,13 @@ final class Module_Loader
 		$definition = $this->definitions[$entry];
 		$generated = [];
 		$published_target = null;
-		if (property_exists($this->documents[$manifest], 'generator')) {
+		if (array_key_exists('generator', $app)) {
 			require_once __DIR__ . '/source_generator.php';
-			$generated = Source_Generator::run($definition->root, $this->documents[$manifest]->generator, $published_target);
+			$generated = Source_Generator::run($definition->root, $app['generator'], $published_target);
 		}
-		$definition->sources = $this->sources($definition->root, $definition->type, $this->documents[$manifest]);
+		$definition->sources = array_key_exists('sources', $app)
+			? $this->configured_sources($app['sources'], $definition->type)
+			: $this->sources($this->discover($definition->root, $definition->type), $definition->type);
 		foreach ($generated as $file) {
 			$flavor = $this->source_flavor($file, $definition->type);
 			if ($flavor !== null) $definition->sources[$file] ??= $flavor;
@@ -87,24 +111,21 @@ final class Module_Loader
 			}
 			$definition->entry = array_values($matches)[0];
 		}
-		$root = property_exists($this->documents[$manifest], 'cpp_namespace')
-			? $this->documents[$manifest]->cpp_namespace : 'App';
-		$app = $this->documents[$manifest];
-		$mode = property_exists($app, 'async_task_methods') ? $app->async_task_methods : 'inline';
+		$root = array_key_exists('cpp_namespace', $app) ? $app['cpp_namespace'] : 'App';
+		$mode = array_key_exists('async_task_methods', $app) ? $app['async_task_methods'] : 'inline';
 		if (!in_array($mode, ['inline', 'grouped'], true)) throw new \RuntimeException('async_task_methods must be inline or grouped');
-		$general_api = property_exists($app, 'general_api') ? $app->general_api : false;
+		$general_api = array_key_exists('general_api', $app) ? $app['general_api'] : false;
 		if (!is_bool($general_api)) throw new \RuntimeException('general_api must be a boolean');
-		$reflection = property_exists($app, 'reflection') ? $app->reflection : false;
+		$reflection = array_key_exists('reflection', $app) ? $app['reflection'] : false;
 		if (!is_bool($reflection)) throw new \RuntimeException('reflection must be a boolean');
 		$session = Program_Loader::modules($this->definitions, $entry, true, array_keys($this->definitions),
 			$this->cpp_namespace($root), $mode === 'grouped', $general_api, $reflection);
-		if (isset($app->generator)) {
-			$session->generated_directory = $definition->root . '/' . $app->generator->output_dir;
+		if (isset($app['generator'])) {
+			$session->generated_directory = $definition->root . '/' . $app['generator']->output_dir;
 			$session->generated_target = $published_target;
 		}
-		if (property_exists($app, 'expression_providers')) {
-			if (!$app->expression_providers instanceof \stdClass) throw new \RuntimeException('expression_providers must be an object');
-			$session->entry->expressions = new Expression_Providers($app->expression_providers, $session->entry);
+		if (array_key_exists('expression_providers', $app)) {
+			$session->entry->expressions = new Expression_Providers($app['expression_providers'], $session->entry);
 		}
 		$this->write_inventory($session);
 		return $session;
@@ -145,17 +166,18 @@ final class Module_Loader
 	 *
 	 * @param string[] $allowed
 	 */
-	private function fields(mixed $value, array $allowed /** list<string> */, string $where): \stdClass
+	private function fields(mixed $value, array $allowed /** list<string> */, string $where): array /** array<string,mixed> */
 	{
 		if (!$value instanceof \stdClass) {
 			throw new \RuntimeException('Expected an object: ' . $where);
 		}
-		foreach (get_object_vars($value) as $key => $_) {
+		$fields = get_object_vars($value);
+		foreach ($fields as $key => $_) {
 			if (!in_array($key, $allowed, true)) {
 				throw new \RuntimeException('Unsupported field ' . $key . ' in ' . $where);
 			}
 		}
-		return $value;
+		return $fields;
 	}
 
 	/**
@@ -179,9 +201,11 @@ final class Module_Loader
 	/** Read a manifest once and register its name before descending into dependencies. */
 	private function read(string $path): string
 	{
-		if (isset($this->documents[$path])) {
-			return $this->documents[$path]->name;
-		}
+		return $this->documents[$path]->name ?? $this->register($path, $this->document($path));
+	}
+
+	private function document(string $path): array /** array<string,mixed> */
+	{
 		$text = file_get_contents($path);
 		if ($text === false) {
 			throw new \RuntimeException('Cannot read manifest: ' . $path);
@@ -192,11 +216,15 @@ final class Module_Loader
 		catch (\JsonException $error) {
 			throw new \RuntimeException('Invalid module JSON: ' . $path . ': ' . $error->getMessage());
 		}
-		$document = $this->fields($document,
+		return $this->fields($document,
 			['name', 'type', 'entry', 'sources', 'dependencies', 'modules', 'defaults', 'artifacts', 'cpp_namespace', 'async_task_methods', 'general_api', 'reflection', 'expression_providers', 'generator'], $path);
+	}
+
+	private function register(string $path, array $document /** array<string,mixed> */): string
+	{
 		$root = dirname($path);
-		$name = property_exists($document, 'name') ? $document->name : basename($root);
-		$type = property_exists($document, 'type') ? $document->type : 'default';
+		$name = array_key_exists('name', $document) ? $document['name'] : basename($root);
+		$type = array_key_exists('type', $document) ? $document['type'] : 'default';
 		if ((!is_string($name)) || (preg_match('/^[A-Za-z_][A-Za-z0-9_.-]*$/D', $name) !== 1)) {
 			throw new \RuntimeException('Invalid module name: ' . $path);
 		}
@@ -206,32 +234,31 @@ final class Module_Loader
 		if (!in_array($type, ['default', 'c++'], true)) {
 			throw new \RuntimeException('Invalid module type: ' . $path);
 		}
-		$document->name = $name;
 		foreach (['dependencies', 'modules', 'defaults'] as $field) {
-			if (!property_exists($document, $field)) {
-				$document->$field = $field === 'defaults' ? [] : new \stdClass();
+			if (!array_key_exists($field, $document)) {
+				$document[$field] = $field === 'defaults' ? [] : new \stdClass();
 			}
 		}
-		if ((!$document->dependencies instanceof \stdClass) || (!$document->modules instanceof \stdClass)) {
+		if ((!$document['dependencies'] instanceof \stdClass) || (!$document['modules'] instanceof \stdClass)) {
 			throw new \RuntimeException('dependencies and modules must be objects: ' . $path);
 		}
-		$this->strings($document->defaults, 'defaults');
-		foreach ($document->modules as $alias => $location) {
+		$this->strings($document['defaults'], 'defaults');
+		foreach ($document['modules'] as $alias => $location) {
 			if ((!is_string($location)) || ($location === '')) {
 				throw new \RuntimeException('Invalid submodule path: ' . $alias);
 			}
 		}
 		$artifacts = array_map(fn(string $artifact): string => $this->relative($root, $artifact),
-			$this->strings($document->artifacts ?? [], 'artifacts'));
+			$this->strings($document['artifacts'] ?? [], 'artifacts'));
 		$definition = new module_definition($root, [], type: $type, manifest: $path, artifacts: $artifacts);
-		if (($path === $this->entry_manifest) && property_exists($document, 'entry')) {
-			if (!is_string($document->entry)) {
+		if (($path === $this->entry_manifest) && array_key_exists('entry', $document)) {
+			if (!is_string($document['entry'])) {
 				throw new \RuntimeException('entry must be a relative source path');
 			}
-			flavor::require_source_path($document->entry);
-			$definition->entry = $document->entry;
+			flavor::require_source_path($document['entry']);
+			$definition->entry = $document['entry'];
 		}
-		$this->documents[$path] = $document;
+		$this->documents[$path] = new module_manifest($name, $document['defaults'], get_object_vars($document['modules']), $document['dependencies']);
 		$this->paths[$name] = $path;
 		$this->definitions[$name] = $definition;
 		return $name;
@@ -241,7 +268,6 @@ final class Module_Loader
 	private function activate(string $entry, string $runtime): void
 	{
 		$queue = [new module_activation_request($entry, []), new module_activation_request($runtime, [])];
-		$expanded = [];
 		$activated = [];
 		for ($index = 0; $index < count($queue); ++$index)
 		{
@@ -249,18 +275,19 @@ final class Module_Loader
 			$requested = $queue[$index]->requested_modules;
 			$name = $this->read($path);
 			$document = $this->documents[$path];
-			if (!isset($expanded[$path]))
+			if ($document->pending_dependencies !== null)
 			{
-				$expanded[$path] = true;
 				$requested = array_merge($requested, $document->defaults);
-				foreach ($document->dependencies as $dependency => $options)
+				$dependencies = $document->pending_dependencies;
+				$document->pending_dependencies = null;
+				foreach ($dependencies as $dependency => $options)
 				{
 					$options = $this->fields($options, ['path', 'modules'], 'dependency ' . $dependency);
-					if (property_exists($options, 'path')) {
-						if ((!is_string($options->path)) || ($options->path === '')) {
+					if (array_key_exists('path', $options)) {
+						if ((!is_string($options['path'])) || ($options['path'] === '')) {
 							throw new \RuntimeException('Invalid dependency path: ' . $dependency);
 						}
-						$location = $this->relative(dirname($path), $options->path);
+						$location = $this->relative(dirname($path), $options['path']);
 					}
 					else {
 						$location = $dependency === 'runtime' ? $this->runtime
@@ -272,19 +299,19 @@ final class Module_Loader
 							. $dependency);
 					}
 					$this->definitions[$name]->dependencies[] = $dependency;
-					$modules = property_exists($options, 'modules') ? $options->modules : [];
+					$modules = array_key_exists('modules', $options) ? $options['modules'] : [];
 					$queue[] = new module_activation_request($target, $this->strings($modules, 'modules'));
 				}
 			}
 			foreach (array_unique($requested) as $alias)
 			{
-				if (!isset($document->modules->$alias)) {
+				if (!isset($document->modules[$alias])) {
 					throw new \RuntimeException('Unknown submodule: ' . $name . '::' . $alias);
 				}
 				$key = $path . '::' . $alias;
 				if (!isset($activated[$key])) {
 					$activated[$key] = true;
-					$queue[] = new module_activation_request($this->manifest_path($this->relative(dirname($path), $document->modules->$alias)), []);
+					$queue[] = new module_activation_request($this->manifest_path($this->relative(dirname($path), $document->modules[$alias])), []);
 				}
 			}
 		}
@@ -300,33 +327,31 @@ final class Module_Loader
 	 *
 	 * @return flavor[]
 	 */
-	private function sources(string $root, string $type, \stdClass $document): array /** array<string,flavor> */
+	private function configured_sources(mixed $selection, string $type): array /** array<string,flavor> */
 	{
-		$selection = property_exists($document, 'sources') ? $document->sources : $this->discover($root, $type);
+		if (!$selection instanceof \stdClass) return $this->sources($this->strings($selection, 'sources'), $type);
 		$result = [];
-		if ($selection instanceof \stdClass)
-		{
-			foreach ($selection as $path => $label) {
-				flavor::require_source_path((string) $path);
-				if ((!is_string($label)) || (($flavor = flavor::tryFrom($label)) === null)
-					|| (($type === 'c++') && ($flavor !== flavor::cpp))) {
-					throw new \RuntimeException('Invalid source flavor: ' . $path);
-				}
-				$result[$path] = $flavor;
+		foreach ($selection as $path => $label) {
+			flavor::require_source_path((string) $path);
+			if (!is_string($label) || ($flavor = flavor::tryFrom($label)) === null
+				|| ($type === 'c++' && $flavor !== flavor::cpp)) {
+				throw new \RuntimeException('Invalid source flavor: ' . $path);
 			}
+			$result[$path] = $flavor;
 		}
-		else
-		{
-			foreach ($this->strings($selection, 'sources') as $path) {
-				flavor::require_source_path($path);
-				if (isset($result[$path])) {
-					throw new \RuntimeException('Duplicate source: ' . $path);
-				}
-				$result[$path] = $this->source_flavor($path, $type)
-					?? throw new \RuntimeException('Unsupported source extension: ' . $path);
-			}
+		return $result;
+	}
+
+	/** @param string[] $paths @return flavor[] */
+	private function sources(array $paths /** list<string> */, string $type): array /** array<string,flavor> */
+	{
+		$result = [];
+		foreach ($paths as $path) {
+			flavor::require_source_path($path);
+			if (isset($result[$path])) throw new \RuntimeException('Duplicate source: ' . $path);
+			$result[$path] = $this->source_flavor($path, $type)
+				?? throw new \RuntimeException('Unsupported source extension: ' . $path);
 		}
-		ksort($result, \SORT_STRING);
 		return $result;
 	}
 

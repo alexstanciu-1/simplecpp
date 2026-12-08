@@ -1,8 +1,4 @@
 id	symbol	disposition	evidence
-6	scpp\compiler\Expression_Providers::selection_fingerprint($inputs)	companion decision	selection_fingerprint also accepts $entries as stdClass. The manifest wire-object mapping is open. Keep the whole signature together.
-7	scpp\compiler\Expression_Providers::selection_fingerprint($providers)	companion decision	selection_fingerprint also accepts $entries as stdClass. The manifest wire-object mapping is open. Keep the whole signature together.
-8	scpp\compiler\Expression_Providers::selection_fingerprint($selected)	companion decision	selection_fingerprint also accepts $entries as stdClass. The manifest wire-object mapping is open. Keep the whole signature together.
-10	scpp\compiler\Expression_Providers::selection_fingerprint	companion decision	selection_fingerprint also accepts $entries as stdClass. The manifest wire-object mapping is open. Keep the whole signature together.
 23	scpp\compiler\Pipe_Provider::generation_fingerprint($signature)	companion decision	generation_fingerprint also accepts $request as array<string,mixed>. Its provider protocol record is unresolved.
 32	scpp\compiler\Pipe_Provider::generation_fingerprint	companion decision	generation_fingerprint also accepts $request as array<string,mixed>. Its provider protocol record is unresolved.
 36	scpp\compiler\Source_Generator::input_fingerprint($exe)	companion decision	input_fingerprint also takes the source-generator configuration as stdClass. Its schema is a separate decision.

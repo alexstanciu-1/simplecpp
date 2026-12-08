@@ -28,6 +28,35 @@ readonly class provider_syntax
 	}
 }
 
+/** One provider declaration with effective transport options and ordered verified inputs. */
+final readonly class provider_registration
+{
+	public string $resolved;
+	public string $id;
+	public string $script;
+	public bool $pipe;
+	public string $units;
+	public string $cache;
+	public array $dependencies /** array<string,string> */;
+
+	public function __construct(string $resolved,
+		string $id,
+		string $script,
+		bool $pipe,
+		string $units,
+		string $cache,
+		array $dependencies /** array<string,string> */)
+	{
+		$this->resolved = $resolved;
+		$this->id = $id;
+		$this->script = $script;
+		$this->pipe = $pipe;
+		$this->units = $units;
+		$this->cache = $cache;
+		$this->dependencies = $dependencies;
+	}
+}
+
 /** Module-local provider loading and build input identities. */
 final class Expression_Providers
 {
@@ -38,10 +67,10 @@ final class Expression_Providers
 	public readonly array $inputs /** array<string,string> */;
 	public readonly string $fingerprint;
 
-	/** CONSTRUCTOR */
-	/** Load explicit trusted provider scripts and record all declared build inputs. */
-	public function __construct(\stdClass $entries, module $module)
+	/** Read registrations in authored order. Only the fingerprint consumes the original JSON representation. */
+	public function __construct(mixed $entries, module $module)
 	{
+		if (!$entries instanceof \stdClass) throw new \RuntimeException('expression_providers must be an object');
 		$providers = $inputs = [];
 		$root = $module->root;
 		$installed = json_decode(getenv('SCPP_EXPRESSION_PROVIDERS') ?: '{}');
@@ -49,43 +78,55 @@ final class Expression_Providers
 		$installed = get_object_vars($installed);
 		$selected = [];
 		foreach ($entries as $name => $entry) {
-			if (!preg_match('/^[A-Za-z_][A-Za-z_0-9]*$/D', $name) || keyword_block::tryFrom($name) !== null
-				|| flavor::php->word_kind($name) !== token_kind::identifier || flavor::js->word_kind($name) !== token_kind::identifier) {
-				throw new \RuntimeException("Invalid expression introducer: $name");
-			}
-			if (!$entry instanceof \stdClass || array_diff(array_keys(get_object_vars($entry)), ['provider','inputs','native_units','site_cache'])
-				|| !is_string($entry->provider ?? null) || !is_array($entry->inputs ?? []) || !array_is_list($entry->inputs ?? [])) {
-				throw new \RuntimeException("Expected provider ID and optional input list for $name");
-			}
-			$installation = $installed[$entry->provider] ?? null;
-			$pipe = $installation instanceof \stdClass;
-			$units = $entry->native_units ?? 'file';
-			if (!in_array($units,['file','site'],true) || !$pipe && $units === 'site') throw new \RuntimeException("Invalid companion native_units for $name");
-			$cache = $entry->site_cache ?? ($pipe ? 'block' : 'file');
-			if (!in_array($cache,['file','block'],true) || !$pipe && $cache === 'block') throw new \RuntimeException("Invalid site_cache for $name");
-			$script = $pipe ? ($installation->executable ?? null) : $installation;
-			if (!is_string($script) || !str_starts_with($script,'/') || !is_file($script)) throw new \RuntimeException("Expression provider is not installed: $entry->provider");
-			$selected[$name] = realpath($script);
-			$dependencies = [$selected[$name] => Project_Changes::digest($script)];
-			foreach ($entry->inputs ?? [] as $input) {
-				if (!is_string($input) || $input === '' || !is_file($root . '/' . $input)) throw new \RuntimeException("Missing provider input for $name");
-				$path = realpath($root . '/' . $input);
-				if (!str_starts_with($path,realpath($root) . '/')) throw new \RuntimeException("Provider input outside module for $name");
-				$dependencies[$path] = Project_Changes::digest($path);
-			}
-			$inputs += $dependencies;
-			$identity = self::provider_identity($root, $name, $entry->provider, $dependencies, $cache);
-			$provider = $pipe ? new Pipe_Provider($script,$entry->provider,$root,$identity,$units === 'site', $cache === 'block') : require $script;
-			if (!$provider instanceof expression_provider) throw new \RuntimeException("Expected an expression_provider for $name");
-			$providers[$name] = $provider;
+			$row = self::registration($name, $entry, $installed, $root);
+			$selected[$name] = $row->resolved;
+			$inputs += $row->dependencies;
+			$providers[$name] = self::load_registration($row, $name, $root);
 		}
-		$this->providers = $providers;
 		foreach ($module->sources as $unit) {
 			$path = $root . '/' . $unit->path;
 			$inputs[$path] = Project_Changes::digest($path);
 		}
+		$this->providers = $providers;
 		$this->inputs = $inputs;
 		$this->fingerprint = self::selection_fingerprint($entries, $inputs, $selected, $providers);
+	}
+
+	private static function registration(string $name, mixed $entry, array $installed /** array<string,mixed> */, string $root): provider_registration
+	{
+		if (!preg_match('/^[A-Za-z_][A-Za-z_0-9]*$/D', $name) || keyword_block::tryFrom($name) !== null
+			|| flavor::php->word_kind($name) !== token_kind::identifier || flavor::js->word_kind($name) !== token_kind::identifier) {
+			throw new \RuntimeException("Invalid expression introducer: $name");
+		}
+		if (!$entry instanceof \stdClass || array_diff(array_keys(get_object_vars($entry)), ['provider','inputs','native_units','site_cache'])
+			|| !is_string($entry->provider ?? null) || !is_array($entry->inputs ?? []) || !array_is_list($entry->inputs ?? [])) {
+			throw new \RuntimeException("Expected provider ID and optional input list for $name");
+		}
+		$installation = $installed[$entry->provider] ?? null;
+		$pipe = $installation instanceof \stdClass;
+		$units = $entry->native_units ?? 'file';
+		if (!in_array($units,['file','site'],true) || !$pipe && $units === 'site') throw new \RuntimeException("Invalid companion native_units for $name");
+		$cache = $entry->site_cache ?? ($pipe ? 'block' : 'file');
+		if (!in_array($cache,['file','block'],true) || !$pipe && $cache === 'block') throw new \RuntimeException("Invalid site_cache for $name");
+		$script = $pipe ? ($installation->executable ?? null) : $installation;
+		if (!is_string($script) || !str_starts_with($script,'/') || !is_file($script)) throw new \RuntimeException("Expression provider is not installed: $entry->provider");
+		$resolved = realpath($script);
+		$dependencies = [$resolved => Project_Changes::digest($script)];
+		foreach ($entry->inputs ?? [] as $input) {
+			if (!is_string($input) || $input === '' || !is_file($root . '/' . $input)) throw new \RuntimeException("Missing provider input for $name");
+			$path = realpath($root . '/' . $input);
+			if (!str_starts_with($path,realpath($root) . '/')) throw new \RuntimeException("Provider input outside module for $name");
+			$dependencies[$path] = Project_Changes::digest($path);
+		}
+		return new provider_registration($resolved, $entry->provider, $script, $pipe, $units, $cache, $dependencies);
+	}
+
+	private static function load_registration(provider_registration $row, string $name, string $root): expression_provider
+	{
+		$identity = self::provider_identity($root, $name, $row->id, $row->dependencies, $row->cache);
+		$provider = $row->pipe ? new Pipe_Provider($row->script, $row->id, $root, $identity, $row->units === 'site', $row->cache === 'block') : require $row->script;
+		if (!$provider instanceof expression_provider) throw new \RuntimeException("Expected an expression_provider for $name");
+		return $provider;
 	}
 
 	/** METHODS */
@@ -137,7 +178,7 @@ final class Expression_Providers
 	}
 
 	/** @param array<string,string> $inputs @param array<string,string> $selected @param array<string,expression_provider> $providers */
-	private static function selection_fingerprint(\stdClass $entries, array $inputs /** array<string,string> */, array $selected /** array<string,string> */,
+	private static function selection_fingerprint(mixed $entries, array $inputs /** array<string,string> */, array $selected /** array<string,string> */,
 		array $providers /** array<string,expression_provider> */): string
 	{
 		$pipe = array_map(static fn(expression_provider $provider): bool => $provider instanceof Pipe_Provider, $providers);

@@ -71,8 +71,8 @@ final class Program_Loader
 	 *
 	 * @param string[] $selected
 	 */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public static function modules(array $definitions /** array<string,module_definition|array{root:string,sources:array<string,flavor>,dependencies:list<string>,entry?:string,type?:string,manifest?:string,artifacts?:list<string>}> */,
+	###:migration_map:class:Program_Loader:method:modules:parameter:definitions:from:array:to:hash<module_definition,string> PHP also adapts legacy arrays for reached modules.
+	public static function modules(hash<module_definition,string> $definitions,
 		string $entry, bool $disk = true,
 		vector<string> $selected = [], string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, bool $reflection = false): compilation_session
 	{

@@ -438,3 +438,28 @@ Reproduce with `python3 -B compiler/tests/toolchain_input_parity.py BASELINE_CHE
 
 All 151 mirror files parse. Grouped preparation now reports 62 diagnostics
 in 31 files. Five of the original 11 G5 diagnostics are resolved.
+
+### G5 manifest activation and provider registration
+
+The manifest cache retains a module name, ordered default activations and a
+submodule map. Each node releases its pending JSON dependency object on first
+expansion. This preserves edge validation order and avoids retaining whole
+documents for dependencies. Explicit source maps validate their flavor labels;
+explicit lists and discovered paths share the path-to-flavor conversion. The
+native definition map uses module_definition values. PHP still adapts legacy
+definitions when their module is reached.
+
+Each provider loads from a validated registration in authored order. Its
+effective transport options are available for installation. The existing
+selection fingerprint still sees the original JSON object, including omitted
+keys, explicit nulls and key order.
+
+Against `1bd69990a`, 26 manifest comparisons matched on inventory bytes,
+activation order, namespace, diagnostics and eight distinct provider
+fingerprints. File and block caches reused pre-change sites with zero requests,
+and capture-type edits and recovery matched the baseline. Reproduce with
+`python3 -B compiler/tests/manifest_input_parity.py BASELINE_CHECKOUT` and
+`python3 -B compiler/tests/provider_cache_compatibility.py BASELINE_CHECKOUT build/clang`.
+
+All 151 mirror files parse. Grouped preparation reports 57 diagnostics across
+28 files. The qualification-cache reader is the last of the 11 G5 sites.

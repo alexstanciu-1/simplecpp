@@ -14,13 +14,28 @@ final class module_activation_request
 	}
 }
 
+/** Validated graph fields shared by repeated activations of the same manifest. */
+final class module_manifest
+{
+	public readonly string $name;
+	public readonly vector<string> $defaults;
+	public readonly hash<string,string> $modules;
+
+	###:migration_map:class:module_manifest:property:pending_dependencies:from:mixed:to:dynamic Pending JSON object, cleared after its first expansion.
+	public dynamic $pending_dependencies;
+
+	public function __construct(set:$name,
+		set:$defaults,
+		set:$modules, set:$pending_dependencies)
+	{
+	}
+}
+
 /** Loads module.json graphs, e.g. dependencies.runtime.modules=["json"], before any source frontend runs. */
 final class Module_Loader
 {
 	/** PROPERTIES */
-	/** @var \stdClass[] Canonical manifest path -> validated document; native owning parsed documents. */
-	###:migration_issue:record_shape:class:Module_Loader:property:documents:type:array Manifest path indexes decoded JSON documents. Preserve object versus list validation.
-	private array $documents /** array<string,\stdClass> */ = [];
+	private hash<module_manifest,string> $documents = [];
 	/** @var string[] Unique module name -> canonical manifest. */
 	private hash<string,string> $paths /** array<string,string> */ = [];
 	private hash<module_definition,string> $definitions = [];
@@ -67,9 +82,10 @@ final class Module_Loader
 	 * @param string[] $allowed
 	 */
 	###:migration_stub:class:Module_Loader:method:fields
-	###:migration_issue:invalid_type:class:Module_Loader:method:fields:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
 	###:migration_map:class:Module_Loader:method:fields:parameter:allowed:from:array:to:vector<string> Preserve occurrence order.
-	private function fields(mixed $value, vector<string> $allowed, string $where): \stdClass
+	###:migration_map:class:Module_Loader:method:fields:parameter:value:from:mixed:to:dynamic JSON wire shape before domain validation.
+	###:migration_map:class:Module_Loader:method:fields:return:from:array:to:dynamic JSON wire shape before domain validation.
+	private function fields(dynamic $value, vector<string> $allowed, string $where): dynamic
 	{
 		throw new \Exception("Unported class:Module_Loader:method:fields");
 	}
@@ -94,6 +110,18 @@ final class Module_Loader
 		return "";
 	}
 
+	###:migration_map:class:Module_Loader:method:document:return:from:array:to:dynamic JSON wire shape before domain validation.
+	private function document(string $path): dynamic
+	{
+		return null;
+	}
+
+	###:migration_map:class:Module_Loader:method:register:parameter:document:from:array:to:dynamic JSON wire shape before domain validation.
+	private function register(string $path, dynamic $document): string
+	{
+		return "";
+	}
+
 	/** Expand activation independently of dependency edges; the common graph loader checks actual cycles. */
 	###:migration_stub:class:Module_Loader:method:activate
 	private function activate(string $entry, string $runtime): void
@@ -106,6 +134,12 @@ final class Module_Loader
 		return "";
 	}
 
+	###:migration_map:class:Module_Loader:method:configured_sources:parameter:selection:from:mixed:to:dynamic JSON wire shape before domain validation.
+	private function configured_sources(dynamic $selection, string $type): hash<flavor,string>
+	{
+		return [];
+	}
+
 	/**
 	 * Explicit lists replace discovery; explicit flavor maps remain available for nonstandard extensions.
 	 *
@@ -113,7 +147,7 @@ final class Module_Loader
 	 */
 	###:migration_stub:class:Module_Loader:method:sources
 	###:migration_map:class:Module_Loader:method:sources:return:from:array:to:hash<flavor,string> Preserve string keys and insertion order.
-	private function sources(string $root, string $type, \stdClass $document): hash<flavor,string>
+	private function sources(vector<string> $paths, string $type): hash<flavor,string>
 	{
 		return [];
 	}
