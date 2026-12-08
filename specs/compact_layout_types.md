@@ -12,6 +12,8 @@ Field storage alone does not supply a readable value. Construction must initiali
 
 Each declaration introduces a nominal type. Case names and backing values must be unique. Integer literals must fit the declared backing. An omitted backing or explicit `int` exposes int64 through `enum_value`. Compact storage then covers both extreme case values. A fixed-width backing selects that exact representation. A string backing compares decoded bytes exactly, including empty strings and embedded NUL. Its compact internal tag is private.
 
+In PHP flavor, `public`, `protected`, `private`, `move` and `empty` may name cases. A qualified reference such as `Visibility::public` selects the case, and `enum_name` preserves its spelling. `Type::class` remains a type marker.
+
 A case is immutable. By-value arguments, returns, fields, declared case defaults, equality and selection preserve enum identity. Equality requires the same enum type. A selection returning enum values preserves that type. Nullable and result payloads retain the carrier's presence or failure state. Operators on a plain enum do not implicitly unwrap a carrier. Public instance methods receive the nominal enum value.
 
 `enum_name` returns the case name. `enum_value` returns its backing value. `enum_from_value` checks membership in the requested enum and throws for an unknown backing value. No implicit assignment conversion exists between an enum and its backing. See [compiler coverage and frontend spellings](../compiler/docs/enums.md).

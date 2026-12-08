@@ -1959,7 +1959,8 @@ final class Parser
 		$separator = $c->tokens->tokens[$c->position()]->kind;
 		$c->take($separator, 'member separator');
 		$variable = $flavor === flavor::php && $c->is(token_kind::variable);
-		$name = $c->name($variable ? token_kind::variable : token_kind::identifier);
+		$name = $self && !$variable && !$c->next_is(token_kind::lparen) ? $c->enum_case_name()
+			: $c->name($variable ? token_kind::variable : token_kind::identifier);
 		if ($self) $name = $this->declaring_type . '::' . $name;
 		if (!$variable && $c->is(token_kind::lparen)) return $this->call_arguments($start, $name, $self ? token_kind::scope : $separator, null, $qualifier);
 		$constant = $flavor === flavor::php && !$variable;

@@ -64,3 +64,9 @@ The native regression covers owner writes and outside reads, subclass and extern
 Ported the bootstrap implementation from `2a03b96a4` using the compatibility branch's typed declaration requirements and layout records. Of 20 prior failures, three files now parse throughout: `02_tokenize/tokens.phs`, `compiler/dependencies.phs` and `host/qualification.phs`. The latter reaches parsing through the shared fixed-array constant syntax; its string table still needs separate preparation verification. The full staged run confirms **127 of 144 files parsed**. The first combined failure is the keyword-named enum case in the default `member_visibility::public` in `Constant_Syntax::read`.
 
 A focused native fixture using the mirror's two table declarations returned all 59 punctuation cases and all four dependency helper cases in PHP order, with identical names and backing values. Both tables lowered to inline constexpr arrays. With optimization disabled, both symbols were visible in read-only sections with no startup initializer. The native regression also checks write rejection and fresh/resident agreement on a cross-file case rename and recovery.
+
+## After keyword-named enum cases
+
+Ported PHP enum case spellings from `d6e98bc88`. The native regression verified all five names through `enum_name`, the omitted `Visibility::public` default, a table initialized with `self::empty`, and `Leaf::class` as a type marker. Renaming a case in another file produced the same diagnostic in resident and fresh builds. Restoring it recovered the original output.
+
+Five of the 17 previously failing files now parse. The full staged run confirms **132 of 144 files parsed**, with no previously passing file regressing. The combined build stops at the declaration of `Syntax_Cursor::take` in `03_parse/cursor.phs` before preparation.

@@ -101,6 +101,16 @@ final class Syntax_Cursor
 		return $name;
 	}
 
+	/** PHP admits these keywords in enum case name positions. */
+	public function enum_case_name(): string
+	{
+		if ($this->is(token_kind::keyword) && $this->tokens->source->flavor === flavor::php
+			&& in_array($this->tokens->text_at($this->index), ['public', 'protected', 'private', 'move', 'empty'], true)) {
+			return $this->name(token_kind::keyword);
+		}
+		return $this->name(token_kind::identifier);
+	}
+
 	public function name(token_kind $kind): string
 	{
 		$start = $this->take($kind, $kind === token_kind::variable ? 'variable name' : 'identifier');

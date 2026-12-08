@@ -113,7 +113,7 @@ final class Namespace_Syntax
 					return $name;
 				}
 				$constant_only = !$this->cursor->is(token_kind::variable);
-				return $name . '::' . $this->cursor->name($constant_only ? token_kind::identifier : token_kind::variable);
+				return $name . '::' . ($constant_only ? $this->cursor->enum_case_name() : $this->cursor->name(token_kind::variable));
 			}
 			if (!$this->cursor->is($this->separator)) {
 				$constant_only = true;

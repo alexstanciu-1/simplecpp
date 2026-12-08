@@ -52,7 +52,7 @@ final class Enum_Syntax
 				continue;
 			}
 			if ($flavor === flavor::php) $c->take_keyword('case');
-			$case_name = $c->name(token_kind::identifier);
+			$case_name = $c->enum_case_name();
 			$c->take(token_kind::assign, '= (explicit enum value)');
 			$value = $parser->literal_initializer('Enum case requires an integer literal or string literal');
 			if (!($value instanceof ast_integer_expression) && !($value instanceof ast_string_expression)) {
