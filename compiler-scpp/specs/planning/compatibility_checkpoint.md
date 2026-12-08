@@ -1145,4 +1145,14 @@ translation unit was `03_parse/structures/structs.cpp`, which now includes
 
 All 152 staged sources parsed and prepared without diagnostics. Clang 18.1.3
 on dev002 compiled all 153 manifest entries to fresh objects with C++23, libc++
-and `-O2`, without a forced include. Linking and execution remain unverified.
+and `-O2`, without a forced include.
+
+At `b344d05c8`, Clang and mold linked those same 153 objects on dev002 with
+the three manifest archives (filesystem, process and runtime) and the matching
+static libc++, libc++abi and libunwind libraries. With no arguments the
+executable exited 0 with empty stdout and stderr. The staged entry creates
+a file invocation and returns 0. This verifies linkage and startup; compiling
+a source file with the native executable remains a separate milestone.
+
+See the [declaration mirror ergonomics audit](mirror_ergonomics.md) for the
+source-level issues visible at this checkpoint.
