@@ -10,7 +10,8 @@ final readonly class lowered_record_table
 	public string $element;
 	public string $name;
 
-	public function __construct(builtin_drop $kind, string $element, public bool $authored_drop)
+	/** @param list<string> $shared_fields */
+	public function __construct(builtin_drop $kind, string $element, public bool $authored_drop, public array $shared_fields)
 	{
 		$this->kind = $kind;
 		$this->element = $element;
@@ -20,13 +21,18 @@ final readonly class lowered_record_table
 	public static function from(type_definition $type): ?self
 	{
 		if (!$type instanceof hash_type_definition || !Lowered_Declarations::managed_record($type->value_type)) return null;
+		$shared_fields = [];
 		foreach ($type->value_type->declaration->fields as $field) {
 			$member = $field->type_def();
+			if ($member instanceof shared_record_type_definition) {
+				$shared_fields[] = $field->short_name;
+				continue;
+			}
 			if ($member !== type_string::instance() && $member !== type_vector_int64::instance()
 				&& !Lowered_Declarations::integer($member) && !Scalar_Function_Lowering::word_scalar($member)) return null;
 		}
 		$kind = Scalar_Function_Lowering::record_hash($type);
-		return $kind === null ? null : new self($kind, 'r_' . Lowered_Declarations::symbol($type->value_type->name), $type->value_type->declaration->method('__destruct') !== null);
+		return $kind === null ? null : new self($kind, 'r_' . Lowered_Declarations::symbol($type->value_type->name), $type->value_type->declaration->method('__destruct') !== null, $shared_fields);
 	}
 }
 

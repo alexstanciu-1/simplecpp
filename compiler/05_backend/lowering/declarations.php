@@ -333,7 +333,7 @@ final class Lowered_Declarations
 		if (($base = $type->base()) !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base))) return true;
 		foreach ($type->declaration->fields as $field) {
 			$field_type = $field->type_def();
-			if (($field_type instanceof shared_record_type_definition && $type->declaration->method('__destruct') === null) || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::native_integer_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)
+			if ($field_type instanceof shared_record_type_definition || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::native_integer_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)
 				|| ($field_type instanceof record_type_definition && (self::managed_record($field_type) || $field_type->declaration->method('__destruct') !== null))) return true;
 		}
 		return false;

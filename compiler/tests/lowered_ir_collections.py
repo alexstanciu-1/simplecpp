@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
+parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -39,9 +39,9 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
-        if args.case in ('hash_record_string', 'hash_record_vector'):
+        if args.case in ('hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop'):
             helpers.append(out / 'runtime_bindings.cpp')
-        if args.case in ('hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector'):
+        if args.case in ('hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop'):
             helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
         if args.case == 'await_vector':
             helpers.append(native / 'tasks.cpp')
@@ -72,6 +72,20 @@ def verify(work, mode):
         for count, result in enumerate(cases):
             p = subprocess.run([exe, *(['arg'] * count)], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case in ('hash_record_shared', 'hash_record_shared_drop'):
+        # The final scenario removes the last two table references separately.
+        authored = args.case == 'hash_record_shared_drop'
+        cases = [
+            (0, b'D2D1|7D9D911/7/8|D9|D9D1D1D9P8D2D1D2D2P5D1P7' if authored else b'|711/7/8||P8P5P7', b''),
+            (1, b'D1D2P5D1P4' if authored else b'P5P4', b'key failed\n'),
+            (1, b'D1D2D1D2P5D1P4' if authored else b'P5P4', b'duplicate_initializer_key\n'),
+            (1, b'D2D1|7D9D911/7/8|D9D1D1D9D9P8D2D1D2D2P5D1P7' if authored else b'|711/7/8|P8P5P7', b'after write\n'),
+            (0, b'D3D3D3|D3|D3P6|' if authored else b'||P6|', b''),
+        ]
+        for count, expected in enumerate(cases):
+            result = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
         return
     if args.case in ('hash_record_string', 'hash_record_vector'):
         original = b'alpha-0123456789-0123456789-0123456789' if args.case == 'hash_record_string' else b'1'

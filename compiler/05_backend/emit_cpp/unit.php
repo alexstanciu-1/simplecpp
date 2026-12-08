@@ -250,7 +250,12 @@ final class Scalar_Cpp
 		foreach ($this->record_tables as $table) {
 			$key = $table->kind === builtin_drop::hash_record_string ? 'scpp::string' : 'int64_t';
 			$policy = $table->kind === builtin_drop::hash_record_string ? 'string_identity' : 'integer_identity';
-			$element = $table->authored_drop ? "scpp_ir::stored_record<$table->element, cleanup_$table->element::drop>" : $table->element;
+			$element = $table->element;
+			if ($table->authored_drop || $table->shared_fields) {
+				$parameters = [$element, $table->authored_drop ? "cleanup_$element::drop" : 'nullptr'];
+				foreach ($table->shared_fields as $field) $parameters[] = "&$element::" . self::field_name($field);
+				$element = 'scpp_ir::stored_record<' . implode(', ', $parameters) . '>';
+			}
 			$text .= "using $table->name = scpp_ir::application_hash<$key, $element, scpp_ir::$policy>;\n";
 		}
 		foreach ($this->owned_layouts as $layout) {

@@ -30,6 +30,7 @@ trait Cpp_Hashes
 			if ($step->op === scalar_opcode::hash_insert_record) return "    $args[0].insert_record($args[1], &$args[2], sizeof($args[2]), $drop);\n";
 			$args[2] = "scpp_ir::record_bytes(&$args[2], sizeof($args[2]), $drop)";
 		}
+		if ($table !== null && $step->op === scalar_opcode::hash_read) return "    $args[0].read_value($args[1], $args[2]);\n";
 		if ($table !== null && $table->authored_drop) {
 			if ($step->op === scalar_opcode::hash_insert_record) return "    $args[0].insert_value($args[1], $args[2]);\n";
 			if ($step->op === scalar_opcode::hash_set) return "    $args[0].set_value($args[1], $args[2]);\n";

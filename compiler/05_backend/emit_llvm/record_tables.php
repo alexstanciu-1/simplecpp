@@ -22,7 +22,7 @@ final readonly class Llvm_Record_Table
 			$type = match ($kind) {
 				'i8', 'bool' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
 				'i32' => 'int32_t', 'u32' => 'uint32_t', 'i64' => 'int64_t', 'u64' => 'uint64_t', 'f64' => 'double',
-				'string' => 'scpp::string', 'vector' => 'scpp::vector_int64',
+				'shared' => 'scpp::application_control*', 'string' => 'scpp::string', 'vector' => 'scpp::vector_int64',
 			};
 			$text .= "    $type f_$field;\n";
 			// LLVM reserves four aligned words for a vector field. Padding is never a copied member.
@@ -32,7 +32,11 @@ final readonly class Llvm_Record_Table
 		$value = 'row';
 		if ($table->authored_drop) {
 			$text .= "extern \"C\" void {$prefix}_destruct(const void*) noexcept;\n";
-			$value = "scpp_ir::stored_record<row, {$prefix}_destruct>";
+		}
+		if ($table->authored_drop || $table->shared_fields) {
+			$parameters = ['row', $table->authored_drop ? "{$prefix}_destruct" : 'nullptr'];
+			foreach ($table->shared_fields as $field) $parameters[] = "&row::f_$field";
+			$value = 'scpp_ir::stored_record<' . implode(', ', $parameters) . '>';
 		}
 		$text .= "using table_type = scpp_ir::application_hash<key_type, $value, scpp_ir::$policy>;\n"
 			. "static_assert(sizeof(table_type) == sizeof(void*) && alignof(table_type) == alignof(void*));\n";
@@ -46,7 +50,7 @@ extern "C" void {$prefix}_drop(table_type* p) { p->~table_type(); }
 extern "C" void {$prefix}_reserve(table_type* p, int64_t n) { p->reserve(n); }
 extern "C" void {$prefix}_require_absent(const table_type* p, $input) { scpp_ir::require_absent(*p, $k); }
 extern "C" void {$prefix}_set(table_type* p, $input, const row* v) { p->$set($k, *v); }
-extern "C" void {$prefix}_read(const table_type* p, $input, row* v) { *v = p->at($k); }
+extern "C" void {$prefix}_read(const table_type* p, $input, row* v) { p->read_value($k, *v); }
 extern "C" int64_t {$prefix}_remove(table_type* p, $input) { return p->remove($k); }
 extern "C" int64_t {$prefix}_has(const table_type* p, $input) { return p->has($k); }
 extern "C" int64_t {$prefix}_size(const table_type* p) { return p->size(); }

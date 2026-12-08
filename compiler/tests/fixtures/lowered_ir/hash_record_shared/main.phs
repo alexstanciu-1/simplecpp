@@ -1,0 +1,48 @@
+struct Item {
+    public int $id;
+
+    public function __destruct() { echo "P", $this->id; }
+}
+struct Line {
+    public shared<Item> $item;
+    public int $id = 1;
+}
+function key(int $mode):string {
+    if ($mode === 2) {throw new Exception("key failed");}
+    if ($mode === 3) {return "a";}
+    return "b";
+}
+function probe(int $mode):void {
+    $a Line; { $own4 shared<Item> = new Item(); $own4->id = 4; $a->item = $own4; }
+    $b Line; $b->id = 2; { $own5 shared<Item> = new Item(); $own5->id = 5; $b->item = $own5; }
+    $rows hash<Line,string> = ["a"=>$a,key($mode)=>$b];
+    echo "|";
+    $other = $rows;
+    $read = $other["a"]; $read->id = 9;
+    $read->item->id = 7;
+    { $own8 shared<Item> = new Item(); $own8->id = 8; $read->item = $own8; }
+    $before = $other["a"]; echo $before->item->id;
+    $other["a"] = $read;
+    $original = $rows["a"]; $updated = $other["a"];
+    echo $original->item === $a->item, $updated->item === $read->item;
+    echo "/", $original->item->id, "/", $updated->item->id, "|";
+    if ($mode === 4) {throw new Exception("after write");}
+    $other->remove("a"); echo "|";
+}
+function last_owner():void {
+    $rows hash<Line,string> = [];
+    {
+        $sole shared<Item> = new Item();
+        $sole->id = 6;
+        $line Line; $line->id = 3; $line->item = $sole;
+        $rows["only"] = $line;
+    }
+    echo "|";
+    $dup = $rows;
+    $rows->remove("only");
+    echo "|";
+    $dup->remove("only");
+    echo "|";
+}
+if (cli_argc() === 5) { last_owner(); return 0; }
+probe(cli_argc()); return 0;

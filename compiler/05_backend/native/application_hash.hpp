@@ -78,18 +78,43 @@ template<class V> void publish_hash_value(V* out, V& value) {
 
 // Stored values and ordinary moves preserve authored destruction. The
 // temporary used only to insert a staged initializer has no source lifetime.
-template<class Record, void (*Drop)(const void*) noexcept>
+template<class Record, void (*Drop)(const void*) noexcept, auto... Owners>
 struct stored_record : Record {
-    bool armed = true;
+    static constexpr bool has_shared_fields = sizeof...(Owners) != 0;
+    bool armed;
     using payload_type = Record;
-    stored_record(const Record& value, bool live = true) : Record(value), armed(live) {}
-    stored_record(const stored_record&) = default;
-    stored_record(stored_record&& other) noexcept : Record(static_cast<Record&&>(other)), armed(true) {}
+    stored_record(const Record& value, bool live = true) : Record(value), armed(live) {
+        (retain(this->*Owners), ...);
+    }
+    stored_record(const stored_record& other) : stored_record(static_cast<const Record&>(other)) {}
+    stored_record(stored_record&& other) noexcept : Record(static_cast<Record&&>(other)), armed(true) {
+        ((other.*Owners = nullptr), ...);
+    }
     stored_record& operator=(stored_record&& other) noexcept {
-        Record::operator=(static_cast<Record&&>(other));
+        if (this != &other) other.transfer_into(*this);
         return *this;
     }
-    ~stored_record() { if (armed) Drop(static_cast<const Record*>(this)); }
+    ~stored_record() {
+        if constexpr (Drop != nullptr) if (armed) Drop(static_cast<const Record*>(this));
+        release_fields(*this);
+    }
+    // The destination is an initialized lexical row with its own member guards.
+    void transfer_into(Record& dst) noexcept {
+        scpp::application_control* old[]{nullptr, dst.*Owners...};
+        dst = static_cast<Record&&>(*this);
+        ((this->*Owners = nullptr), ...);
+        for (auto held : old) if (held) held->release_strong();
+    }
+
+private:
+    static void retain(scpp::application_control* p) noexcept { if (p) p->retain_strong(); }
+    template<size_t N> static void release_reverse(scpp::application_control* (&held)[N]) noexcept {
+        for (size_t i = N; i > 1; --i) if (held[i - 1]) held[i - 1]->release_strong();
+    }
+    static void release_fields(Record& row) noexcept {
+        scpp::application_control* held[]{nullptr, row.*Owners...};
+        release_reverse(held);
+    }
 };
 
 template<class K, class V, class Policy>
@@ -145,6 +170,16 @@ public:
         if (table) if (const V* found = table->find(key)) return *found;
         scpp::detail::collection_bounds("hash_missing_key");
     }
+    template<class Row> void read_value(const K& key, Row& out) const {
+        if constexpr (requires { typename V::payload_type; }) {
+            if constexpr (V::has_shared_fields) {
+                V staged(at(key), false);
+                staged.transfer_into(out);
+                return;
+            }
+        }
+        out = at(key);
+    }
     V& checked_slot(const K& key) { return const_cast<V&>(at(key)); }
     const unsigned char* mt_live() const noexcept { return table ? table->live : nullptr; }
     const void* mt_field(int64_t position, bool key) const noexcept requires (__is_same(V, record_bytes)) {
@@ -162,9 +197,9 @@ public:
             publish_hash_value(out, entry->value);
             if (key) publish_hash_key(*key, entry->key);
         } else if constexpr (requires { typename V::payload_type; }) {
-            typename V::payload_type selected = entry->value;
+            V selected(entry->value, false);
             if (key) publish_hash_key(*key, entry->key);
-            publish_hash_value(out, selected);
+            selected.transfer_into(*out);
         } else {
             auto selected = entry->value;
             if (key) publish_hash_key(*key, entry->key);
