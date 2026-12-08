@@ -19,8 +19,8 @@ final readonly class generator_box_integer implements generator_word
 /** Addresses in the suspended producer. The scalar capture is part of the fixed frame. */
 final readonly class generator_word_slot implements generator_word
 {
-	public function __construct(public ?int $index) {}
-	public function name(): string { return $this->index === null ? 'capture.i64' : 'local.' . $this->index; }
+	public function __construct(public ?int $index, public bool $parameter = false) {}
+	public function name(): string { return $this->index === null ? 'capture.i64' : ($this->parameter ? 'parameter.' : 'local.') . $this->index; }
 }
 
 /** Apply the checked byte conversion when this suspended operand is evaluated. */
@@ -54,6 +54,9 @@ trait Generator_Words
 	/** @var array<int,generator_word_slot> */
 	private array $word_slots = [];
 
+	/** @var array<int,generator_word_slot> Word parameters held separately from resume locals. */
+	private array $parameter_words = [];
+
 	private int $temporary_words = 0;
 	public function word_count(): int { return count($this->word_slots) + $this->temporary_words; }
 
@@ -66,8 +69,8 @@ trait Generator_Words
 
 	private function word_binding(ast_local_binding $binding, ?ast_parameter_declaration $capture, ast_node $site): generator_word_slot
 	{
-		if ($binding === $capture && $this->contract->capture_type === 'i64') return new generator_word_slot(null);
-		return $this->word_slots[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($site);
+		if (count($this->contract->capture_types) === 1 && $binding === $capture && $this->contract->capture_type === 'i64') return new generator_word_slot(null);
+		return $this->parameter_words[spl_object_id($binding)] ?? $this->word_slots[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($site);
 	}
 
 	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): int|generator_word

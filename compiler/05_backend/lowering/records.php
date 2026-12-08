@@ -18,10 +18,9 @@ trait Lowered_Records
 		if (Lowered_Declarations::managed_record($type)) {
 			$place = $this->locals[spl_object_id($local)] = $this->record_slot($type);
 			if ($local->initializer instanceof ast_struct_default) $this->initialize_record($place, $local->initializer);
-			else {
-				$this->scoped(fn() => $this->initialize_record_value($place, $local->initializer));
-				$this->arm_copied_fields($place);
-			}
+			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer));
+			$this->complete_record($type, $place, $local->initializer instanceof ast_struct_default);
+			return;
 		} elseif ($record->fields || $drop === null) {
 			$layout = $this->declarations->layout($type, $this->function, $drop !== null);
 			if ($drop !== null && in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($local);
@@ -58,7 +57,7 @@ trait Lowered_Records
 			$this->declarations->layout($fn->return_type_def()->element_type, $this->function, true);
 		if ($fn->return_type_def() === type_segment_range::instance()) $this->range_layout();
 		if (($name = self::carrier_name($fn->return_type_def())) !== null) $this->carrier_layout($name);
-		foreach ($fn->parameters as $p) {
+		foreach ($fn->parameters as $index => $p) {
 			if (($table = lowered_record_table::from($p->type_def())) !== null) {
 				$this->register_record_table($table, $p->type_def());
 			}
@@ -68,8 +67,9 @@ trait Lowered_Records
 				$record = $p->type_def();
 				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
 				$layout = $this->declarations->layout($record, $this->function, $destructible || Lowered_Declarations::managed_record($record));
-				if ($layout->subobject_drops && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
-				if ($destructible && !$layout->scalar_fields_only($this->function->layouts) && ($fn->is_async || !Lowered_Declarations::word_and_string_fields($record))) Scalar_Lowering::unsupported($p);
+				$snapshot = !$fn->is_async && $layout->subobject_drops && $this->function->signature->inputs[$index] === 'snapshot';
+				if (!$snapshot && $layout->subobject_drops && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
+				if (!$snapshot && $destructible && !$layout->scalar_fields_only($this->function->layouts) && ($fn->is_async || !Lowered_Declarations::word_and_string_fields($record))) Scalar_Lowering::unsupported($p);
 			}
 		}
 		if (($result = $fn->return_type_def()) instanceof record_type_definition) {

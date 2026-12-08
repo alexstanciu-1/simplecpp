@@ -22,7 +22,8 @@ trait Llvm_Generators
 	{
 		if ($slot->index === null) return '%word.capture';
 		$ptr = '%word.ptr' . ++$serial;
-		$text .= "  $ptr = getelementptr i64, ptr %words, i64 $slot->index\n";
+		$base = $slot->parameter ? '%parameters' : '%words';
+		$text .= "  $ptr = getelementptr i64, ptr $base, i64 $slot->index\n";
 		return $ptr;
 	}
 
@@ -185,6 +186,10 @@ $ok:
 			$release = "  %buffer = load ptr, ptr %capture\n  call void @scpp_cursor_drop_string(ptr %buffer)\n";
 		}
 		if (!in_array($generator->contract->capture_type, ['shared', 'record', 'vector', 'hash', 'mixed', 'dynamic', 'string'], true)) $release = '';
+		if (count($generator->contract->capture_types) > 1) {
+			$this->scalar_helpers['cursor_words'] = "declare ptr @scpp_cursor_words(ptr, i64)\ndeclare void @scpp_cursor_drop_words(ptr) nounwind\n";
+			$release = "  call void @scpp_cursor_drop_words(ptr %capture)\n";
+		}
 		if ($generator->word_count()) {
 			$this->scalar_helpers['cursor_words'] = "declare ptr @scpp_cursor_words(ptr, i64)\ndeclare void @scpp_cursor_drop_words(ptr) nounwind\n";
 			$text .= "  %words.slot = getelementptr %cursor_frame, ptr %frame, i32 0, i32 8\n  call void @scpp_cursor_drop_words(ptr %words.slot)\n";
@@ -201,6 +206,7 @@ $ok:
 		foreach ($generator->states as $i => $state) {
 			foreach ($state as $step) if ($step instanceof generator_record_temporary) $vector .= "  %temp$i = alloca %{$step->factory->output}\n";
 		}
+		if (count($generator->contract->capture_types) > 1) $vector .= "  %parameters.slot = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n  %parameters = load ptr, ptr %parameters.slot\n";
 		$vector .= "  %word.capture = getelementptr %cursor_frame, ptr %frame, i32 0, i32 3\n";
 		if ($generator->word_count()) {
 			$vector .= "  %state = load i64, ptr %frame\n  %closed = icmp eq i64 %state, -1\n  br i1 %closed, label %done, label %ensure.words\nensure.words:\n"

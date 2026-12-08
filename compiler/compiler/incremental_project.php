@@ -25,12 +25,13 @@ final class Incremental_Project
 	private readonly entry_target $target;
 
 	/** CONSTRUCTOR */
-	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null)
+	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null,
+		cpp_bundle_lowering $lowering = cpp_bundle_lowering::current, array $native_models = [])
 	{
 		$this->application = $application;
 		$this->directory = $directory;
 		$this->target = $target;
-		$this->compiler = new Project_Compiler($runtime);
+		$this->compiler = new Project_Compiler($runtime, $lowering, $native_models);
 	}
 
 	/** METHODS */
@@ -73,7 +74,7 @@ final class Incremental_Project
 		}
 		$prior_partitions = $this->output === null ? Cpp_Bundle::with_reader($this->directory,
 			fn(bool $present): array => $present ? Cpp_Bundle::read($this->directory)['partitions'] ?? [] : []) : [];
-		$output = Cpp_Program::emit($program, $this->output, $changed, $plans, $prior_partitions);
+		$output = $this->compiler->emit($program, $this->output, $changed, $plans, $prior_partitions);
 		$inputs = array_map(static fn(ast_file_node $file): string => $file->source()->path, $files);
 		Cpp_Bundle::write($this->directory, $output, array_values($inputs));
 		if ($session->previous === null) $this->provider_sites = $session->entry->expressions?->saved_sites() ?? [];

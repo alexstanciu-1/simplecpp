@@ -14,14 +14,14 @@ final class Program_Command
 	{
 		$options = self::options(array_slice($arguments, 7));
 		if (count($arguments) < 7 || $options === null || $options['force']) {
-			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--optimize-function=NAME ...]\n");
+			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
 		require_once __DIR__ . '/native_build.php';
 		$config = Native_Build::configuration($arguments[6]);
 		$session = (new Module_Loader())->load($arguments[2], $arguments[4]);
 		Native_Build::check_dependencies($session);
-		$report = (new Project_Compiler())->run_loaded($session, $arguments[3], $arguments[4], false, $options['functions']);
+		$report = (new Project_Compiler(lowering: $options['lowering'], native_models: $options['models']))->run_loaded($session, $arguments[3], $arguments[4], false, $options['functions']);
 		$report['native'] = Native_Build::run($arguments[4], $arguments[5], $config);
 		self::report($report);
 		return $report['native']['exit_code'] === 0 ? 0 : 1;
@@ -39,26 +39,30 @@ final class Program_Command
 		$options = self::options(array_slice($arguments, 5));
 		if (count($arguments) < 5 || $options === null) {
 			fwrite(\STDERR,
-				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--optimize-function=NAME ...]\n");
+				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
-		return self::report((new Project_Compiler())->run($arguments[2], $arguments[3], $arguments[4], $options['force'], $options['functions']));
+		return self::report((new Project_Compiler(lowering: $options['lowering'], native_models: $options['models']))->run($arguments[2], $arguments[3], $arguments[4], $options['force'], $options['functions']));
 	}
 
 	/** Parse optional body selections shared by both project entry points.
 	 * @param string[] $flags
-	 * @return array{force:bool,functions:list<string>}|null
+	 * @return array{force:bool,functions:list<string>,lowering:cpp_bundle_lowering,models:list<string>}|null
 	 */
 	private static function options(array $flags): ?array
 	{
 		$force = false;
-		$functions = [];
+		$functions = $models = [];
+		$lowering = cpp_bundle_lowering::current;
 		foreach ($flags as $flag) {
 			if ($flag === '--force' && !$force) $force = true;
+			elseif ($flag === '--ir-cpp' && $lowering === cpp_bundle_lowering::current) $lowering = cpp_bundle_lowering::lowered_ir;
+			elseif (str_starts_with($flag, '--native-model=') && ($name = substr($flag, strlen('--native-model='))) !== '') $models[] = $name;
 			elseif (str_starts_with($flag, '--optimize-function=') && ($name = substr($flag, strlen('--optimize-function='))) !== '') $functions[] = $name;
 			else return null;
 		}
-		return ['force' => $force, 'functions' => $functions];
+		if (($models && $lowering === cpp_bundle_lowering::current) || ($functions && $lowering === cpp_bundle_lowering::lowered_ir)) return null;
+		return ['force' => $force, 'functions' => $functions, 'lowering' => $lowering, 'models' => $models];
 	}
 
 	/**

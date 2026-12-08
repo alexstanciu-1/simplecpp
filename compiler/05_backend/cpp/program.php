@@ -4,9 +4,10 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/partitions.php';
+require_once __DIR__ . '/../cpp_bundle_assembly.php';
 
 /** Renders source-owned units and assembles their deterministic paths plus the native entry adapter. */
-final class Cpp_Program
+final class Cpp_Program extends Cpp_Bundle_Assembly
 {
 	/**
 	 * Reuse text outside the supplied changed-source set; null requests full emission.
@@ -82,27 +83,6 @@ final class Cpp_Program
 			isset($adapter_files[Cpp_Emitter::source_path_header()]) ? $headers->source_root : null, $reflection, $partitions, $namespaces);
 	}
 
-	/** Collect external sources and dependency archives in native link order.
-	 * @return array{list<string>,list<string>}
-	 */
-	public static function native_inputs(prepared_program $program): array
-	{
-		$native = [];
-		foreach ($program->session?->units() ?? [] as $unit) {
-			if ($unit->module->type === 'c++') {
-				$native[] = $unit->module->root . '/' . $unit->path;
-			}
-		}
-		$links = [];
-		foreach (array_reverse($program->session?->modules ?? [], true) as $module) {
-			if ($module !== $program->session->entry) {
-				$links = array_merge($links, $module->artifacts);
-			}
-		}
-		sort($native, \SORT_STRING);
-		return [$native, array_values(array_unique($links))];
-	}
-
 	/** Merge source-private adapter text after lowering; differing expansions cannot silently share a symbol. @param string[] $files */
 	private static function merge_adapter(array &$files /** array<string,string> */, string $path, string $text): void
 	{
@@ -115,35 +95,4 @@ final class Cpp_Program
 		return "// Generated empty secondary source unit; no executable statements.\n";
 	}
 
-	/**
-	 * Assemble source-unit text into a deterministically ordered program bundle.
-	 *
-	 * @param string[] $bodies
-	 */
-	public static function assemble(string $entry_path, array $bodies /** array<string,string> */, string $root = 'App', ?string $entry_adapter = null): cpp_program_output
-	{
-		$units = [];
-		$files = [];
-		$paths = array_map('strval', array_keys($bodies));
-		sort($paths, \SORT_STRING);
-		foreach ($paths as $path) {
-			$unit = 'units/' . hash('sha256', $path) . '.cpp';
-			$units[$path] = $unit;
-			$files[$unit] = $bodies[$path];
-		}
-		$files['entry.cpp'] = $entry_adapter ?? "// Generated adapter for the explicitly selected entry.\n"
-			. Cpp_Emitter::namespace_body($root, "int scpp_entry_body();\n") . self::main_adapter($root);
-		return new cpp_program_output($entry_path, $units, $files, cpp_namespace: $root);
-	}
-
-	/** Wrap the selected entry so native unwinding completes before reporting an uncaught failure. */
-	public static function main_adapter(string $root, string $function = 'scpp_entry_body'): string
-	{
-		$entry = '::' . ($root === '' ? '' : $root . '::') . $function;
-		if (!Cpp_Entry_Binding::ARGUMENTS) {
-			return "\n#include <scpp/entry.hpp>\nint main() { return ::scpp::run_entry_with_exceptions($entry); }\n";
-		}
-		return "\n#include <scpp/entry.hpp>\n"
-			. "int main(int argc, char** argv) { return ::scpp::run_entry_with_exceptions($entry, argc, argv); }\n";
-	}
 }

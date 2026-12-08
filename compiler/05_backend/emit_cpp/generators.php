@@ -71,6 +71,7 @@ CPP;
 			$values = 'static_cast<scpp_ir::generator_vector*>(frame.capture)->values';
 			return $value->index === null ? "$values.size()" : "$values.at(" . $this->cursor_word($value->index, $text, $serial) . ')';
 		}
+		if ($value instanceof generator_word_slot && $value->parameter) return "static_cast<int64_t*>(frame.capture)[$value->index]";
 		if ($value instanceof generator_word_slot) return $value->index === null ? 'frame.scalar' : "frame.words[$value->index]";
 		if (is_int($value)) return $value === PHP_INT_MIN ? 'INT64_MIN' : "INT64_C($value)";
 		if ($value instanceof generator_box_integer) {
@@ -134,6 +135,7 @@ CPP;
 			$text .= "    delete[] static_cast<scpp::string*>(frame.strings); frame.strings = nullptr;\n";
 		}
 		if ($generator->owner_count()) $text .= "    delete[] frame.owners; frame.owners = nullptr;\n";
+		if (count($generator->contract->capture_types) > 1) $text .= "    delete[] static_cast<int64_t*>(frame.capture); frame.capture = nullptr;\n";
 		if ($generator->word_count()) $text .= "    delete[] frame.words; frame.words = nullptr;\n";
 		$text .= "}\n";
 		$collection = in_array($generator->contract->capture_type, ['hash', 'mixed', 'dynamic'], true) ? $generator->contract->capture_type : 'vector';

@@ -107,6 +107,16 @@ trait Scalar_Llvm_Function
 				$this->uses_cursors = $this->uses_owners = true;
 				$this->cursor_closes[$step->contract->name] ??= false;
 				$frame = $step->frame->name;
+				if ($step->words) {
+					$this->scalar_helpers['cursor_words'] = "declare ptr @scpp_cursor_words(ptr, i64)\ndeclare void @scpp_cursor_drop_words(ptr) nounwind\n";
+					$text .= "  store %cursor_frame zeroinitializer, ptr %$frame\n  %params_$frame = getelementptr %cursor_frame, ptr %$frame, i32 0, i32 2\n";
+					$text .= $flow->call("ptr @scpp_cursor_words(ptr %params_$frame, i64 " . count($step->words) . ")", "words_$frame", $actions);
+					foreach ($step->words as $i => $word) {
+						$value = self::operand($word);
+						$text .= "  %param_{$frame}_$i = getelementptr i64, ptr %words_$frame, i64 $i\n  store i64 $value, ptr %param_{$frame}_$i\n";
+					}
+					continue;
+				}
 				if ($step->contract->capture_type === 'i64') {
 					$value = self::operand($step->capture);
 					$text .= "  store %cursor_frame zeroinitializer, ptr %$frame\n  %scalar_$frame = getelementptr %cursor_frame, ptr %$frame, i32 0, i32 3\n  store i64 $value, ptr %scalar_$frame\n";

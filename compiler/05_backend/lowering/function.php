@@ -9,6 +9,7 @@ require_once __DIR__ . '/scalar_ir.php';
 require_once __DIR__ . '/expressions.php';
 require_once __DIR__ . '/declarations.php';
 require_once __DIR__ . '/records.php';
+require_once __DIR__ . '/returns.php';
 require_once __DIR__ . '/carriers.php';
 require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/handlers.php';
@@ -38,7 +39,7 @@ final class Scalar_Function_Lowering
 	use Lowered_Runtime_Calls, Scalar_Calls, Lowered_Methods, Lowered_Object_Views, Lowered_Closures;
 	use Structured_Lowering, Lowered_Parallel, Lowered_Foreach;
 	use Lowered_Control, Lowered_Cursors, Lowered_Collections, Lowered_Hashes, Lowered_Sequences, Lowered_Fixed_Arrays;
-	use Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
+	use Lowered_Returns, Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
 
 	/** PROPERTIES */
 	private scalar_function $function;
@@ -695,123 +696,7 @@ final class Scalar_Function_Lowering
 			} elseif ($statement instanceof ast_call_statement) {
 				$this->scoped_call_statement($statement->value);
 			} elseif ($statement instanceof ast_return_statement && $statement->value !== null) {
-				if ($this->function->signature->async && $this->function->signature->record_result) {
-					$this->function->return_value = $this->record_source($statement->value);
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if ($this->function->signature->record_result) {
-					$this->initialize_record_value(new scalar_place('result', $this->function->signature->output), $statement->value);
-					if ($statement === $this->transfer_return) {
-						$this->function->return_kind = scalar_return::record_transfer_out;
-						$this->function->return_value = $this->reference($statement->value);
-					} else $this->function->return_kind = scalar_return::absent;
-					continue;
-				}
-				if ($statement === $this->transfer_return) {
-					$this->function->return_kind = scalar_return::record_transfer;
-					$this->function->return_value = $this->reference($statement->value);
-					continue;
-				}
-				if ($this->word_result !== null && ($this->word_result !== type_int64::instance() || self::word_scalar($statement->value->type_def()) || ($statement->conversion() & value_conversion::EXTRACT) || $statement->conversion() === value_conversion::unbox_typed)) {
-					$this->function->return_value = $this->word_operand($this->word_result, $statement->value, $statement->conversion());
-					$this->function->return_kind = scalar_return::integer;
-					continue;
-				}
-				if ($this->function->signature->return_origin !== null) {
-					$this->function->return_value = $this->reference($statement->value);
-					$this->function->return_kind = scalar_return::reference;
-					continue;
-				}
-				if ($this->native_carrier_result !== null) {
-					$slot = $this->opaque_slot($this->native_carrier_result);
-					$this->write_native_value($slot, $this->native_carrier_result, $statement->value, $statement->conversion());
-					$this->function->return_value = $slot;
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if ($this->function->signature->output === 'nullable_string') {
-					$slot = $this->native_value_slot('nullable_string');
-					$this->write_nullable_string($slot, $statement->value, $statement->conversion());
-					$this->function->return_value = $slot;
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if (in_array($this->function->signature->output, ['result_int64', 'result_string', 'exception'], true)) {
-					$this->function->return_value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion());
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if (lowered_layout::carrier_layout_name($this->function->signature->output)) {
-					$this->function->return_value = $this->carrier_value($this->function->signature->output, $statement->value, $statement->conversion());
-					$this->function->return_kind = scalar_return::integer;
-					continue;
-				}
-				if ($this->function->signature->owner_result()) {
-					$this->function->return_value = $this->owner_snapshot(builtin_drop::from($this->function->signature->output), $statement->value);
-					if (in_array($statement->conversion(), [value_conversion::require_owner, value_conversion::require_owner_view], true))
-						$this->function->instructions[] = new lowered_owner_require($this->function->return_value);
-					$this->function->return_kind = scalar_return::owner;
-					continue;
-				}
-				if (self::string_hash($statement->value->type_def()) && in_array($this->function->signature->output, ['hash_string_int64', 'hash_string_string'], true)) {
-					$type = $statement->value->type_def();
-					$value = $this->opaque_slot($type);
-					$this->write_native_value($value, $type, $statement->value, $statement->conversion());
-					$this->function->return_value = $value;
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if ($this->function->signature->record_table !== null && !$this->function->signature->async
-					&& !$this->finalizers && $statement->value instanceof ast_name_expression
-					&& $statement->value->local_binding() !== null) {
-					$this->function->return_value = $this->reference($statement->value);
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if (($hash = self::native_integer_hash($statement->value->type_def()) ?? self::owner_hash_kind($statement->value->type_def()) ?? self::record_hash($statement->value->type_def())) !== null && ($hash->value === $this->function->signature->output || $this->function->signature->record_table !== null)) {
-					$value = $this->hash_slot($statement->value->type_def(), $hash);
-					$this->initialize_hash($value, $hash, $statement->value);
-					$this->function->return_value = $value;
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if ($this->function->signature->sequence_element !== null) {
-					$this->function->return_value = $statement->value instanceof ast_collection_expression
-						? $this->sequence_snapshot($statement->value->type_def(), $statement->value) : $this->sequence_source($statement->value);
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if (in_array($this->function->signature->output, ['vector', 'vector_string'], true)) {
-					if ($this->function->signature->output === 'vector_string') $source = $this->string_vector_operand($statement->value, false);
-					elseif ($statement->value instanceof ast_name_expression && ($slot = $this->pack($statement->value)) instanceof scalar_place) $source = $slot;
-					else {
-						$source = $this->function->place('vector');
-						$this->initialize_vector($source, $statement->value);
-					}
-					$this->function->return_value = $source;
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if ($this->function->signature->boxed_result()) {
-					$kind = builtin_drop::from($this->function->signature->output);
-					$this->function->return_value = self::box_kind($statement->value->type_def()) === $kind
-						? $this->box_operand($statement->value) : $this->boxed_input($kind, $statement->value, $statement->conversion());
-					$this->function->return_kind = scalar_return::result;
-					continue;
-				}
-				if ($this->function->signature->string_result()) {
-					$this->function->return_value = $this->string_operand($statement->value);
-					$this->function->return_kind = scalar_return::string;
-					continue;
-				}
-				$this->function->return_value = $this->value($statement->value);
-				$this->function->return_kind = match ($statement->conversion()) {
-					value_conversion::identity => scalar_return::integer,
-					value_conversion::integer_checked => scalar_return::checked,
-					value_conversion::integer_proven => scalar_return::proven,
-					default => Scalar_Lowering::unsupported($statement),
-				};
+				$this->return_value($statement);
 			} else Scalar_Lowering::unsupported($statement);
 		}
 	}

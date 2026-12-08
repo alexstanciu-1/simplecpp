@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/../lowering/scalars.php';
-require_once __DIR__ . '/../cpp/program.php';
+require_once __DIR__ . '/../cpp_bundle_assembly.php';
 require_once __DIR__ . '/unit.php';
 require_once __DIR__ . '/native_models.php';
 
@@ -18,6 +18,7 @@ final class Lowered_Cpp_Program
 	public static function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null, array $native_models = []): cpp_program_output
 	{
 		$program->require_prepared();
+		if ($program->session?->reflection) throw new \RuntimeException('IR C++ emission does not yet support generated reflection');
 		$root = $program->session?->cpp_namespace ?? 'App';
 		$exports = $native_models ? new Cpp_Native_Models($program, $native_models) : null;
 		$can_reuse = ($previous?->files['units/native_models.hpp'] ?? null) === $exports?->header && $changed !== null && $previous?->lowering === cpp_bundle_lowering::lowered_ir
@@ -47,9 +48,9 @@ final class Lowered_Cpp_Program
 			}
 			$bodies[$path] = $emitter->finish(with_main: false);
 		}
-		$entry = "namespace scpp_scalar { int entry(); }\n" . Cpp_Program::main_adapter('scpp_scalar', 'entry');
-		$output = Cpp_Program::assemble($program->entry_path, $bodies, $root, $entry);
-		[$native, $links] = Cpp_Program::native_inputs($program);
+		$entry = "namespace scpp_scalar { int entry(); }\n" . Cpp_Bundle_Assembly::main_adapter('scpp_scalar', 'entry');
+		$output = Cpp_Bundle_Assembly::assemble($program->entry_path, $bodies, $root, $entry);
+		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program);
 		$files = $output->files;
 		if ($exports !== null) {
 			$files['units/native_models.hpp'] = $exports->header;

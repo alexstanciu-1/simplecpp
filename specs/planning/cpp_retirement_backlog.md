@@ -453,3 +453,34 @@ A second cleanup control iterated a field on the sole owner returned by a factor
 The post-fix dev002 replay retained every ordinary status and reason (`retirement118-a62gei0h`). All 606 async programs executed; the same three revision-181 traces were the only differences. All 199 valid access-path cases ran and 115 invalid revisions had the expected diagnostics (`expr136-ewdd3zyo`). The erased-reference/adapter cohort passed 11 executions and 12 diagnoses (`expr136-1f_dfrtt`).
 
 Final CTest on the corrected backend passed **814/822 default** (61.10 s) and **37/39 Category 11** (23.50 s), with exactly the failure names recorded above. This closes the seven-batch backend investigation. Production migration, permanent test instrumentation and fixture maintenance remain separate work. The current C++ emitter remains the default.
+
+## Production driver opt-in and lowering audit checkpoint
+
+Both project drivers can now publish IR C++ through the ordinary bundle and Ninja
+path. The CLI accepts `--ir-cpp` on `project` and `build`. A resident host selects
+the same emitter when constructing `Incremental_Project`. Current C++ stays the
+default. The manifest distinguishes emitter versions and native model export sets.
+
+The [normal-driver regression](../../compiler/tests/lowered_ir_driver.py) switches
+emitters three times in one build directory. On WSL the resident provider edit and
+the provider edit after restart each compiled one of three objects and produced the
+new price. An invalid caller preserved the executable byte for byte. Repair,
+restart without a source change, and the final no-op reused every object and kept
+the executable timestamp. A separate export selection on the same input publishes
+and removes the native model header.
+
+The [two-unit regression](../../compiler/tests/fixtures/lowered_ir/lowering_audit/main.phs)
+compares current C++, IR C++ and verified LLVM. An absent nullable default stays
+distinct from a supplied zero or false. A generator evaluates two named integer
+arguments in source order and reads their captured values in parameter order.
+Passing a record by value across a later throwing operand runs the staged, parameter
+and local cleanups in the observed order, including when only the inner record has
+an authored destructor. All four traces matched on all three paths. Multi-parameter
+generator capture here covers by-value integers.
+
+Record completion is shared by calls, locals and hash entries. Return lowering has
+its own file. Native carrier adapter recipes and common C++ bundle assembly now
+have explicit homes. This focused production-driver run complements the earlier
+scratch-driver matrix. Repeating the full application and native-consumer matrix
+on this revision, resolving the previously recorded CTest gates, and providing
+generated reflection remain prerequisites for changing the default.

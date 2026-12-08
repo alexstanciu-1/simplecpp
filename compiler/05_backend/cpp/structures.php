@@ -7,7 +7,7 @@ namespace scpp\compiler;
 enum cpp_bundle_lowering: string
 {
 	case current = 'scoped-business-units-v1';
-	case lowered_ir = 'lowered-ir-cpp-v2';
+	case lowered_ir = 'lowered-ir-cpp-v3';
 }
 
 /** Complete candidate bundle; logical source membership is independent of physical output spelling. */

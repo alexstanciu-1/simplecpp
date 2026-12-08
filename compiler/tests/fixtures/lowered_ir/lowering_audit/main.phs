@@ -1,0 +1,34 @@
+struct Leaf {
+    public string $text;
+    public int $id;
+    public function __destruct() { echo "L", $this->id; }
+}
+struct Envelope {
+    public Leaf $leaf;
+    public int $id;
+    public function __destruct() { echo "E", $this->id; }
+}
+function later(int $mode):int { echo "A"; if ($mode === 2) {throw new Exception("later");} return 7; }
+function inspect(Envelope $value, int $arg):void { echo "I", $value->leaf->id; }
+function probe():void {
+    $value Envelope;
+    $value->leaf->id = 3; $value->id = 8; $value->leaf->text = "heap-0123456789-abcdefghijklmno";
+    inspect($value, later(cli_argc()));
+    echo "|";
+}
+struct PlainEnvelope {
+    public Leaf $leaf;
+}
+function inspect_plain(PlainEnvelope $value, int $arg): void {
+    echo "I", $value->leaf->id;
+}
+function plain_probe(): void {
+    $value PlainEnvelope;
+    $value->leaf->id = 4;
+    inspect_plain($value, later(cli_argc() - 2));
+    echo "|";
+}
+if (cli_argc() > 2) { plain_probe(); return 0; }
+echo pick(),"/",pick(0),"/",flag(),"/",flag(false),"|";
+foreach (rates(hi: mark(7), lo: mark(2)) as $rate) {echo $rate;}
+echo "|"; probe(); return 0;

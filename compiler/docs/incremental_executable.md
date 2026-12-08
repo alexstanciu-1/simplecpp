@@ -3,8 +3,12 @@
 Doc Status: supporting
 
 The boundary is body preparation, source-unit lowering/emission, and native object
-rebuilding. The existing emitter and Ninja build writer remain the implementations;
-there is no second lowering pipeline or function-level output cache.
+rebuilding. Both C++ emitters publish source units to the same bundle writer and native build.
+The normal `project` and `build` commands use current C++ by default. Add
+`--ir-cpp` to select Lowered IR → C++. Repeat `--native-model=NAME` to export
+concrete models for supported native consumers. The bundle records the emitter
+version and export set so switching either revalidates the generated output.
+Generated reflection and `--optimize-function` currently require the default emitter.
 
 ## Ownership and use
 
@@ -16,6 +20,9 @@ $report = $project->run();
 $report = $project->run();
 // Host updates the graph if membership changed and invokes Ninja again.
 ```
+
+For a resident IR session, pass `lowering: cpp_bundle_lowering::lowered_ir` to the
+constructor. Supply exported names through `native_models` when needed.
 
 `Incremental_Project` owns one current session and the last successfully published
 `cpp_program_output`. App path, output directory and native target are fixed for its

@@ -58,9 +58,14 @@ final class Lowering_Publication
 						};
 						if (!in_array($type->iteration_key_type(), [null, type_int64::instance(), type_string::instance()], true)
 							|| (in_array($value_type, ['u8', 'weak'], true) && $type->iteration_key_type() !== null)
-							|| $decl->parent instanceof ast_method_owner || count($decl->parameters) > 1) Scalar_Lowering::unsupported($decl);
+							|| $decl->parent instanceof ast_method_owner) Scalar_Lowering::unsupported($decl);
+						$captures = [];
+						foreach ($decl->parameters as $p) {
+							if ($p->mode !== passing_mode::value || (count($decl->parameters) > 1 && $p->type_def() !== type_int64::instance())) Scalar_Lowering::unsupported($p);
+							$captures[] = $p->type_def()->name;
+						}
 						$parameter = $decl->parameters[0] ?? null;
-						if ($parameter !== null && $parameter->mode !== passing_mode::value) Scalar_Lowering::unsupported($parameter);
+
 						$capture = $parameter?->type_def();
 						$kind = match (true) {
 							$capture === null => null,
@@ -79,7 +84,7 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, $value_type);
+						}, $value_type, $captures);
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;

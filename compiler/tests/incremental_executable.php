@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Incremental_Project, entry_target, prepared_program, prepared_entry};
+use scpp\compiler\{Incremental_Project, cpp_bundle_lowering, entry_target, prepared_program, prepared_entry};
 
 // Test-only line protocol keeps the real compiler objects resident while Python edits files and invokes Ninja.
-$project = new Incremental_Project($argv[1], $argv[2], new entry_target(31));
+$project = new Incremental_Project($argv[1], $argv[2], new entry_target(31),
+	lowering: ($argv[3] ?? null) === '--ir-cpp' ? cpp_bundle_lowering::lowered_ir : cpp_bundle_lowering::current);
 $handle = null;
 while (($line = fgets(STDIN)) !== false) {
 	try {

@@ -58,7 +58,7 @@ trait Lowered_Record_Values
 			elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
 			elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
 			elseif (in_array($kind, ['vector', 'vector_string', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
-			elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from);
+			elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings);
 			else $this->function->store($to, $this->function->load($from));
 		}
 	}
@@ -89,9 +89,15 @@ trait Lowered_Record_Values
 		elseif ($source instanceof ast_call_expression) $this->scoped(fn() => $this->call($source, $slot));
 		elseif ($source instanceof ast_struct_default) $this->initialize_record($slot, $source);
 		else Scalar_Lowering::unsupported($source);
-		if (!$source instanceof ast_struct_default) $this->arm_copied_fields($slot);
-		$this->arm_record_destructor($source->type_def(), $slot);
+		$this->complete_record($source->type_def(), $slot, $source instanceof ast_struct_default);
 		return $slot;
+	}
+
+	/** Default construction arms each subobject as it completes. Copies acquire their guards here. */
+	private function complete_record(record_type_definition $type, scalar_place $slot, bool $fields_armed = false): void
+	{
+		if (!$fields_armed) $this->arm_copied_fields($slot);
+		$this->arm_record_destructor($type, $slot);
 	}
 
 	/** Arm authored destruction only after construction or copying succeeds. */

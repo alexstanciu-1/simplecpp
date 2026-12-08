@@ -10,12 +10,24 @@ final class Project_Compiler
 	private readonly ?string $runtime;
 
 	/** CONSTRUCTOR */
-	public function __construct(?string $runtime = null)
+	public function __construct(?string $runtime = null, private readonly cpp_bundle_lowering $lowering = cpp_bundle_lowering::current,
+		private readonly array $native_models = [])
 	{
 		$this->runtime = $runtime;
+		if ($native_models && $lowering !== cpp_bundle_lowering::lowered_ir) throw new \InvalidArgumentException('Native model exports require IR C++ lowering');
 	}
 
-	/** METHODS */
+	/** The cache and both project drivers use the same emitter identity. */
+	public function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null,
+		array $destination_plans = [], array $prior_partitions = []): cpp_program_output
+	{
+		if ($this->lowering === cpp_bundle_lowering::lowered_ir) {
+			require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+			return Lowered_Cpp_Program::emit($program, $previous, $changed, $this->native_models);
+		}
+		return Cpp_Program::emit($program, $previous, $changed, $destination_plans, $prior_partitions);
+	}
+
 	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
 	 * @param array<string,array> $provider_sites */
 	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null,
@@ -65,13 +77,13 @@ final class Project_Compiler
 	{
 		$stamps = Project_Changes::capture($session, $facts, $directory, $optimize_functions);
 		[$previous, $cached, $state, $settled] = Cpp_Bundle::with_reader($directory,
-			static function (bool $present) use ($directory, $force, $stamps): array {
+			function (bool $present) use ($directory, $force, $stamps): array {
 				$snapshot = $present ? Cpp_Bundle::snapshot($directory) : new cpp_bundle_snapshot([], null);
 				$baseline = Cpp_Bundle::baseline($snapshot->manifest);
 				$state = $stamps;
 				$settled = [];
 				Project_Changes::confirm($state, $baseline, $settled);
-				$cached = $force || $baseline === null ? null : Cpp_Bundle::reuse($directory, $state, $snapshot->manifest);
+				$cached = $force || $baseline === null ? null : Cpp_Bundle::reuse($directory, $state, $snapshot->manifest, $this->lowering, $this->native_models);
 				return [$snapshot, $cached, $state, $settled];
 			});
 		$removed = Project_Changes::mark($session, $state, Cpp_Bundle::baseline($previous->manifest));
@@ -117,7 +129,7 @@ final class Project_Compiler
 		$target = Native_Target::load($facts);
 		$read_started = time();
 		$program = (new Program_Frontend())->prepare($session, $target);
-		$output = Cpp_Program::emit($program, destination_plans: Destination_Plan::select($program, $optimize_functions),
+		$output = $this->emit($program, destination_plans: Destination_Plan::select($program, $optimize_functions),
 			prior_partitions: ($previous instanceof cpp_bundle_snapshot ? $previous->manifest : $previous)['partitions'] ?? []);
 		$inputs = [$facts];
 		foreach ($session->modules as $module) {

@@ -154,7 +154,7 @@ trait Lowered_Methods
 	{
 		$args = [];
 		foreach ($constructor->parameters as $i => $parameter) {
-			if (!isset($signature->defaults[$i])) Scalar_Lowering::unsupported($parameter);
+			if (!array_key_exists($i, $signature->defaults)) Scalar_Lowering::unsupported($parameter);
 			$args[] = $this->default_operand($signature, $i);
 		}
 		return $args;

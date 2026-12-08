@@ -9,7 +9,7 @@ require_once __DIR__ . '/generator_control.php';
 /** The caller owns the resume position, initialized locals and the by-value capture. */
 final readonly class lowered_cursor_contract
 {
-	public function __construct(public string $name, public ?string $capture_type, public ?string $key_type, public string $value_type = 'i64')
+	public function __construct(public string $name, public ?string $capture_type, public ?string $key_type, public string $value_type = 'i64', public array $capture_types = [])
 	{
 	}
 }
@@ -165,6 +165,9 @@ final class lowered_generator
 	{
 		$fn->body()->require_prepared();
 		$state = [];
+		if (count($this->contract->capture_types) > 1) foreach ($fn->parameters as $i => $parameter) {
+			$this->parameter_words[spl_object_id($parameter)] = new generator_word_slot($i, true);
+		}
 		$this->factory = $factory;
 		try {
 			$this->steps($fn->body()->statements, $fn->parameters[0] ?? null, null, $declarations, $state, 0);
@@ -421,7 +424,7 @@ final class lowered_generator
 					$state[] = $this->temporary_hash_key !== null && $value instanceof ast_name_expression && $value->local_binding() === $this->temporary_hash_key
 						? generator_vector_step::temporary_hash_key : $this->text_value($value, $capture);
 				} elseif ($value instanceof ast_integer_expression) $state[] = $value->integer();
-				elseif ($this->contract->capture_type === 'i64' && $value instanceof ast_name_expression && $value->local_binding() === $capture) $state[] = generator_scalar_step::capture;
+				elseif (count($this->contract->capture_types) === 1 && $this->contract->capture_type === 'i64' && $value instanceof ast_name_expression && $value->local_binding() === $capture) $state[] = generator_scalar_step::capture;
 				elseif (in_array($this->contract->capture_type, ['shared', 'record'], true) && $value instanceof ast_field_expression
 					&& $value->type_def() === type_int64::instance() && $value->receiver instanceof ast_name_expression
 					&& $value->receiver->local_binding() === $capture) {
@@ -447,6 +450,7 @@ final class lowered_generator
 	public function dump(): string
 	{
 		$capture = $this->contract->capture_type === null ? '' : 'capture.' . $this->contract->capture_type;
+		if (count($this->contract->capture_types) > 1) $capture = 'capture.words[' . count($this->contract->capture_types) . ']';
 		$text = "generator {$this->contract->name} frame { resume, live, $capture }\n";
 		$live = $capture === '' ? [] : [$capture];
 		foreach ($this->states as $i => $state) {
@@ -501,13 +505,13 @@ final class lowered_generator
 /** Initialize at producer call, without entering its first resume state. */
 final readonly class lowered_cursor_open implements lowered_operation
 {
-	public function __construct(public scalar_place $frame, public scalar_place|string|int|null $capture, public lowered_cursor_contract $contract)
+	public function __construct(public scalar_place $frame, public scalar_place|string|int|null $capture, public lowered_cursor_contract $contract, public array $words = [])
 	{
 	}
 
 	public function may_throw(): bool
 	{
-		return in_array($this->contract->capture_type, ['vector', 'hash', 'mixed', 'dynamic', 'string'], true);
+		return $this->words !== [] || in_array($this->contract->capture_type, ['vector', 'hash', 'mixed', 'dynamic', 'string'], true);
 	}
 }
 
@@ -534,9 +538,16 @@ trait Lowered_Cursors
 	{
 		if (!$call instanceof ast_call_expression) Scalar_Lowering::unsupported($call);
 		$contract = $this->declarations->cursors[$call->implementation()->symbol_key()] ?? Scalar_Lowering::unsupported($call);
-		if (count($call->arguments) !== ($contract->capture_type === null ? 0 : 1)) Scalar_Lowering::unsupported($call);
+		if (count($call->arguments) !== count($contract->capture_types)) Scalar_Lowering::unsupported($call);
 		$frame = $this->function->place('cursor_frame');
-		if ($contract->capture_type === null) $this->function->instructions[] = new lowered_cursor_open($frame, null, $contract);
+		if (count($contract->capture_types) > 1) {
+			$words = [];
+			foreach ($call->arguments as $i => $operand) {
+				$words[$call->named->slots[$i] ?? $i] = $this->word_operand(type_int64::instance(), $operand, $call->conversion($i));
+			}
+			ksort($words);
+			$this->function->instructions[] = new lowered_cursor_open($frame, null, $contract, $words);
+		} elseif ($contract->capture_type === null) $this->function->instructions[] = new lowered_cursor_open($frame, null, $contract);
 		elseif ($contract->capture_type === 'i64') $this->function->instructions[] = new lowered_cursor_open($frame, $this->value($call->arguments[0]), $contract);
 		else $this->scoped(function () use ($call, $frame, $contract) {
 			$capture = match ($contract->capture_type) {

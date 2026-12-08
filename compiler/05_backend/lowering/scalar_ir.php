@@ -252,7 +252,7 @@ final readonly class scalar_signature
 	public ?int $variadic;
 
 	/** CONSTRUCTOR */
-	/** @param list<string> $inputs @param array<int,string> $parameter_types @param array<int,int|string> $defaults @param array<int,string> $owner_payloads @param array<int,scalar_signature> $callbacks @param string[] $native_headers */
+	/** @param list<string> $inputs @param array<int,string> $parameter_types @param array<int,int|string|null> $defaults @param array<int,string> $owner_payloads @param array<int,scalar_signature> $callbacks @param string[] $native_headers */
 	public function __construct(string $name, array $inputs, ?int $return_origin, bool $void, array $parameter_types = [], string $output = 'i64', array $defaults = [], ?int $variadic = null, array $owner_payloads = [], public ?string $owner_result_payload = null, public bool $async = false, public array $callbacks = [], public array $native_headers = [], public bool $record_result = false, public array $default_symbols = [], public ?string $sequence_element = null, public ?lowered_record_table $record_table = null, public bool $native_task_carrier = false)
 	{
 		$this->name = $name;
@@ -507,7 +507,7 @@ final class scalar_function
 				continue;
 			}
 			if ($step instanceof lowered_cursor_open) {
-				$text .= "  open.cursor {$step->contract->name} {$step->frame->name}" . ($step->capture === null ? "" : ($step->contract->capture_type === 'shared' ? ' take ' : ' copy ') . ($step->capture instanceof scalar_place ? $step->capture->name : $step->capture)) . "\n";
+				$text .= "  open.cursor {$step->contract->name} {$step->frame->name}" . ($step->words ? ' copy (' . implode(', ', $step->words) . ')' : '') . ($step->capture === null ? "" : ($step->contract->capture_type === 'shared' ? ' take ' : ' copy ') . ($step->capture instanceof scalar_place ? $step->capture->name : $step->capture)) . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {

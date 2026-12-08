@@ -127,6 +127,11 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_cursor_open) {
 				$this->cursor_contract($step->contract);
+				if ($step->words) {
+					$values = implode(', ', array_map($this->value(...), $step->words));
+					$text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, new int64_t[]{ $values });\n";
+					continue;
+				}
 				if ($step->contract->capture_type === 'i64') {
 					$text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, nullptr, " . $this->value($step->capture) . ");\n";
 					continue;

@@ -350,6 +350,13 @@ trait Scalar_Calls
 		return $signature->return_origin !== null ? new scalar_place($result, $signature->output) : $result;
 	}
 
+	/** A staging copy is observable when this managed value or a subobject has an authored destructor. */
+	private function observable_staging_copy(type_definition $type): bool
+	{
+		return $type instanceof record_type_definition && Lowered_Declarations::managed_record($type)
+			&& (isset($this->declarations->destructors[$type->declaration->name()]) || Lowered_Declarations::nested_drop_value($type));
+	}
+
 	/** Find the final ordered operand when a staged record must move into its parameter. */
 	private function staged_record_boundary(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, ?ast_function_declaration $target): ?int
 	{
@@ -362,7 +369,7 @@ trait Scalar_Calls
 			$parameter = $target->parameters[$slot] ?? null;
 			if ($parameter === null || $parameter->mode !== passing_mode::value) continue;
 			$type = $parameter->type_def();
-			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type) && isset($this->declarations->destructors[$type->declaration->name()])) $has_record = true;
+			if ($this->observable_staging_copy($type)) $has_record = true;
 			if (inert_literal_argument($operand, $type, $site->conversion($i))) continue;
 			++$count;
 			$last = $i;
@@ -377,7 +384,7 @@ trait Scalar_Calls
 		foreach ($staged_records as $slot => [$type, $staged]) {
 			$args[$slot] = $this->record_slot($type);
 			$this->copy_record($args[$slot], $staged, true);
-			$this->arm_record_destructor($type, $args[$slot]);
+			$this->complete_record($type, $args[$slot]);
 		}
 		$staged_records = [];
 	}
@@ -441,18 +448,18 @@ trait Scalar_Calls
 				continue;
 			}
 			if (str_starts_with($type, 'r_') && ($signature->inputs[$slot] ?? null) === 'snapshot') {
-				if ($last_effect !== null && Lowered_Declarations::managed_record($operand->type_def()) && isset($this->declarations->destructors[$operand->type_def()->declaration->name()])) {
+				if ($last_effect !== null && $this->observable_staging_copy($operand->type_def())) {
 					$staged = $this->record_slot($operand->type_def());
-					$this->scoped(fn() => $this->initialize_record_value($staged, $operand));
-					$this->arm_record_destructor($operand->type_def(), $staged);
+					if ($operand instanceof ast_struct_default) $this->initialize_record($staged, $operand);
+					else $this->scoped(fn() => $this->initialize_record_value($staged, $operand));
+					$this->complete_record($operand->type_def(), $staged, $operand instanceof ast_struct_default);
 					$staged_records[$slot] = [$operand->type_def(), $staged];
 					continue;
 				}
 				$args[$slot] = $this->record_slot($operand->type_def());
-				if (isset($this->declarations->destructors[$operand->type_def()->declaration->name()]) && Lowered_Declarations::managed_record($operand->type_def())) {
-					$this->scoped(fn() => $this->initialize_record_value($args[$slot], $operand));
-					$this->arm_record_destructor($operand->type_def(), $args[$slot]);
-				} else $this->copy_record($args[$slot], $this->record_source($operand));
+				if ($operand instanceof ast_struct_default) $this->initialize_record($args[$slot], $operand);
+				else $this->scoped(fn() => $this->initialize_record_value($args[$slot], $operand));
+				$this->complete_record($operand->type_def(), $args[$slot], $operand instanceof ast_struct_default);
 				continue;
 			}
 			if ($type === 'vector' && ($signature->inputs[$slot] ?? null) === 'snapshot') {
@@ -572,7 +579,7 @@ trait Scalar_Calls
 		$count = count($signature->inputs) - (int)$has_receiver;
 		for ($i = 0; $i < $count; ++$i) {
 			if (isset($args[$i])) $ordered[] = $args[$i];
-			elseif (isset($signature->defaults[$i])) $ordered[] = $this->default_operand($signature, $i);
+			elseif (array_key_exists($i, $signature->defaults)) $ordered[] = $this->default_operand($signature, $i);
 			else Scalar_Lowering::unsupported($site);
 		}
 		return $ordered;
@@ -585,8 +592,8 @@ trait Scalar_Calls
 		if (lowered_layout::carrier_layout_name($type = $signature->parameter_types[$slot] ?? '')) {
 			$this->carrier_layout($type);
 			$place = $this->function->place($type);
-			$this->function->store($this->function->field($place, 'present'), 1);
-			$this->function->store($this->function->field($place, 'payload'), $value);
+			$this->function->store($this->function->field($place, 'present'), (int)($value !== null));
+			$this->function->store($this->function->field($place, 'payload'), $value ?? 0);
 			return $this->function->load($place);
 		}
 		if (is_string($value)) return $this->string_literal_slot($value);

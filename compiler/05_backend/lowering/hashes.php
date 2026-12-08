@@ -270,8 +270,7 @@ trait Lowered_Hashes
 				} elseif (isset($this->function->record_tables[$slot->type])) {
 					$value = $this->record_slot($expr->type_def());
 					$this->initialize_record_value($value, $expr);
-					if (!$expr instanceof ast_struct_default) $this->arm_copied_fields($value);
-					$this->arm_record_destructor($expr->type_def(), $value);
+					$this->complete_record($expr->type_def(), $value, $expr instanceof ast_struct_default);
 				} elseif (in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true)) {
 					$value = $this->function->place($this->declarations->layout($expr->type_def(), $this->function, true)->name);
 					$this->initialize_record($value, $expr);
@@ -377,8 +376,7 @@ trait Lowered_Hashes
 			elseif (($this->function->record_tables[$table->type] ?? null)?->authored_drop) {
 				$value = $this->record_slot($s->value->type_def());
 				$this->initialize_record_value($value, $s->value);
-				if (!$s->value instanceof ast_struct_default) $this->arm_copied_fields($value);
-				$this->arm_record_destructor($s->value->type_def(), $value);
+				$this->complete_record($s->value->type_def(), $value, $s->value instanceof ast_struct_default);
 			} elseif (isset($this->function->record_tables[$table->type])) $value = $this->record_source($s->value);
 			elseif (in_array($table->type, ['hash_record', 'hash_record_string'], true)) {
 				$value = $this->function->place($this->declarations->layout($s->value->type_def(), $this->function, true)->name);
