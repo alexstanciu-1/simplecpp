@@ -21,12 +21,18 @@ final class cpp_closure_emission_state
 	}
 }
 
+/** Synchronous signature traversal, including nominal leaves inside collection slots. */
+interface cpp_type_visitor
+{
+	public function visit(type_definition $type, bool $collection_slot = false): void;
+}
+
 /** Signature declarations in first-visit order. */
-final class Cpp_Signature_Forwards
+final class Cpp_Signature_Forwards implements cpp_type_visitor
 {
 	public private(set) hash<string,string> $declarations = [];
 
-	public function visit(type_definition $type): void
+	public override function visit(type_definition $type, bool $collection_slot = false): void
 	{
 	}
 }
@@ -1411,17 +1417,17 @@ final class Cpp_Emitter
 		return [];
 	}
 
-	/** Visit the receiver and outputs, then signature parameters in declaration order. @param \Closure(type_definition):void $visit */
+	/** Visit the receiver and outputs, then signature parameters in declaration order. */
 	###:migration_stub:class:Cpp_Emitter:method:visit_signature_application_types
-	###:migration_issue:invalid_type:class:Cpp_Emitter:method:visit_signature_application_types:parameter:visit:type:\Closure Review the native contract and ownership before translation.
-	public static function visit_signature_application_types(ast_function_declaration $function, \Closure $visit): void
+	###:migration_map:class:Cpp_Emitter:method:visit_signature_application_types:parameter:visit:from:Closure:to:cpp_type_visitor
+	public static function visit_signature_application_types(ast_function_declaration $function, cpp_type_visitor $visit): void
 	{
 	}
 
-	/** Visit concrete and nominal dependencies at their position in the signature. @param \Closure(type_definition):void $visit */
+	/** Visit concrete and nominal dependencies at their position in the signature. */
 	###:migration_stub:class:Cpp_Emitter:method:visit_signature_type_dependencies
-	###:migration_issue:invalid_type:class:Cpp_Emitter:method:visit_signature_type_dependencies:parameter:visit:type:\Closure Review the native contract and ownership before translation.
-	private static function visit_signature_type_dependencies(type_definition $type, \Closure $visit, bool $collection_slot = false): void
+	###:migration_map:class:Cpp_Emitter:method:visit_signature_type_dependencies:parameter:visit:from:Closure:to:cpp_type_visitor
+	private static function visit_signature_type_dependencies(type_definition $type, cpp_type_visitor $visit, bool $collection_slot = false): void
 	{
 	}
 

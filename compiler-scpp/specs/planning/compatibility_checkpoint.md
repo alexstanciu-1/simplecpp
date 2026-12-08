@@ -228,3 +228,19 @@ and publishes the nullable string-keyed integer hash. The mirror uses these
 for published parameter names and the incoming initialization join state.
 The other five payloads still need carrier support.
 Omitted writable outputs require a separate call contract.
+
+### Optional publication and synchronous backend visitors
+
+With the two production metadata changes, all 149 staged files parsed and
+preparation reported 139 diagnostics across 44 files. Mapping the four
+synchronous visitors reduced this to 135 across 43 files. The two remaining
+Closure diagnostics belong to the bundle's lock operations.
+
+The three signature and layout traversals share one stateful type visitor.
+Its second argument defaults to false. The PHP emitter supplies true for
+nominal collection-slot dependencies so the header collector can recognize
+them. The binding traversal dispatches locals and foreach bindings separately.
+Neither traversal retains the visitor. The [native contract probe](probes/declarations/synchronous_visitors.py)
+exercises all four mirror signatures, shared visitor state, both binding kinds
+and recovery after an interface edit. Traversal bodies remain part of the
+later executable port.

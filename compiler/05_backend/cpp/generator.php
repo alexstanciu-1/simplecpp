@@ -18,7 +18,7 @@ trait Cpp_Generator
 		return $plans;
 	}
 
-	/** Visit the signature and then its source-owned cursor layout. @param \Closure(type_definition):void $visit */
+	/** Visit the signature and then its source-owned cursor layout. @param \Closure(type_definition,bool=):void $visit */
 	public function visit_application_types(ast_function_declaration $function, \Closure $visit): void
 	{
 		self::visit_signature_application_types($function, $visit);

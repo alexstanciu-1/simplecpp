@@ -3,6 +3,13 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Generator bindings are visited in lexical order, with a foreach binding before its body. */
+interface cpp_generator_binding_visitor
+{
+	public function visit_local(ast_local_declaration $local): void;
+	public function visit_foreach(ast_foreach_statement $loop): void;
+}
+
 /** Concrete producer layouts and resume bodies; transient state numbering never enters prepared AST facts. */
 trait Cpp_Generator
 {
@@ -14,10 +21,10 @@ trait Cpp_Generator
 		return [];
 	}
 
-	/** Visit the signature and then its source-owned cursor layout. @param \Closure(type_definition):void $visit */
+	/** Visit the signature and then its source-owned cursor layout. */
 	###:migration_stub:class:Cpp_Generator:method:visit_application_types
-	###:migration_issue:invalid_type:class:Cpp_Generator:method:visit_application_types:parameter:visit:type:\Closure Review the native contract and ownership before translation.
-	public function visit_application_types(ast_function_declaration $function, \Closure $visit): void
+	###:migration_map:class:Cpp_Generator:method:visit_application_types:parameter:visit:from:Closure:to:cpp_type_visitor
+	public function visit_application_types(ast_function_declaration $function, cpp_type_visitor $visit): void
 	{
 	}
 
@@ -62,10 +69,10 @@ trait Cpp_Generator
 		return "";
 	}
 
-	/** Visit declarations in lexical order without retaining another local inventory. @param \Closure(ast_local_declaration|ast_foreach_statement):void $visit */
+	/** Visit declarations in lexical order without retaining another local inventory. */
 	###:migration_stub:class:Cpp_Generator:method:visit_generator_bindings
-	###:migration_issue:invalid_type:class:Cpp_Generator:method:visit_generator_bindings:parameter:visit:type:\Closure Review the native contract and ownership before translation.
-	private static function visit_generator_bindings(ast_statement_block $block, \Closure $visit): void
+	###:migration_map:class:Cpp_Generator:method:visit_generator_bindings:parameter:visit:from:Closure:to:cpp_generator_binding_visitor
+	private static function visit_generator_bindings(ast_statement_block $block, cpp_generator_binding_visitor $visit): void
 	{
 	}
 

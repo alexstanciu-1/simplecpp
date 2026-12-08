@@ -5175,7 +5175,7 @@ CPP;
 		return $collector->declarations;
 	}
 
-	/** Visit the receiver and outputs, then signature parameters in declaration order. @param \Closure(type_definition):void $visit */
+	/** Visit the receiver and outputs, then signature parameters in declaration order. @param \Closure(type_definition,bool=):void $visit */
 	public static function visit_signature_application_types(ast_function_declaration $function, \Closure $visit): void
 	{
 		if ($function->has_receiver() && $function->parent instanceof ast_enum_declaration) $visit($function->parent->type_definition());
@@ -5191,7 +5191,7 @@ CPP;
 		}
 	}
 
-	/** Visit concrete and nominal dependencies at their position in the signature. @param \Closure(type_definition):void $visit */
+	/** Visit concrete and nominal dependencies at their position in the signature. @param \Closure(type_definition,bool=):void $visit */
 	private static function visit_signature_type_dependencies(type_definition $type, \Closure $visit, bool $collection_slot = false): void
 	{
 		if ($type instanceof class_union_type_definition) {
