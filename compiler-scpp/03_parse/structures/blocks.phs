@@ -42,8 +42,13 @@ abstract class ast_statement_block extends ast_node implements ast_resume_scope
 }
 
 /** A nested braced lexical body: if (flag) { int value = 8; }. */
-final class ast_block extends ast_statement_block
+final class ast_block extends ast_statement_block implements ast_closure_body
 {
+
+	public override function end_position(): uint32
+	{
+		return $this->end;
+	}
 }
 
 /** A standalone lexical scope in statement position, e.g. { int temporary = compute(); }. */

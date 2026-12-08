@@ -30,14 +30,14 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 03_parse/namespaces	20	19	0	1	0
 03_parse/parser	316	303	5	8	0
 03_parse/structs	27	26	0	1	0
-03_parse/structures/abstract	118	95	21	2	20
-03_parse/structures/blocks	91	91	0	0	2
+03_parse/structures/abstract	118	97	19	2	22
+03_parse/structures/blocks	91	91	0	0	3
 03_parse/structures/collections	101	97	2	2	2
 03_parse/structures/common	170	166	2	2	3
 03_parse/structures/constants	24	24	0	0	6
 03_parse/structures/enums	35	35	0	0	0
 03_parse/structures/expressions	141	140	0	1	0
-03_parse/structures/functions	336	316	9	11	37
+03_parse/structures/functions	336	318	7	11	37
 03_parse/structures/globals	4	4	0	0	0
 03_parse/structures/imports	9	9	0	0	0
 03_parse/structures/literals	21	20	0	1	0
@@ -47,7 +47,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 03_parse/structures/output	6	5	0	1	0
 03_parse/structures/parameters	32	31	0	1	1
 03_parse/structures/selector	22	22	0	0	0
-03_parse/structures/source	93	87	4	2	0
+03_parse/structures/source	93	88	3	2	0
 03_parse/structures/strings	34	33	1	0	4
 03_parse/structures/structs	154	153	0	1	11
 03_parse/structures/traits	15	15	0	0	0
@@ -67,7 +67,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 04_analyze/prepare/mt_safety	14	13	0	1	0
 04_analyze/prepare/mt_traversal	2	1	0	1	0
 04_analyze/prepare/object_access	8	7	0	1	0
-04_analyze/prepare/prepare	446	420	10	16	5
+04_analyze/prepare/prepare	446	425	5	16	5
 04_analyze/prepare/program	15	15	0	0	0
 04_analyze/prepare/readonly	26	24	0	2	0
 04_analyze/prepare/reflection	31	30	0	1	0

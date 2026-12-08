@@ -196,7 +196,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 
 	public readonly vector<ast_parameter_declaration> $parameters;
 	public readonly ?ast_type_reference $result;
-	public readonly ast_expression|ast_block $body;
+	public readonly ast_closure_body $body;
 	public readonly vector<ast_closure_capture> $captures /** list<ast_closure_capture> */;
 	public readonly bool $explicit_receiver;
 	public readonly bool $returns_reference;
@@ -204,8 +204,6 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** CONSTRUCTOR */
 	/** @param ast_parameter_declaration[] $parameters @param ast_closure_capture[] $captures */
 	###:migration_stub:class:ast_lambda_expression:method:__construct
-	###:migration_issue:union:class:ast_lambda_expression:method:__construct:parameter:body:type:ast_expression|ast_block Preserve these alternatives and their narrowing rules.
-	###:migration_issue:union:class:ast_lambda_expression:property:body:type:ast_expression|ast_block Preserve these alternatives and their narrowing rules.
 	###:migration_issue:default:class:ast_lambda_expression:method:__construct:parameter:captures:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_lambda_expression:method:__construct:parameter:captures:from:array:to:vector<ast_closure_capture> Preserve occurrence order.
 	public function __construct(uint32 $start /** uint32 */, set:$parameters,

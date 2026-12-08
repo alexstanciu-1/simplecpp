@@ -872,4 +872,8 @@ final class Preparation
 		return [];
 	}
 
+
+	public static function field_collection(ast_collection_literal $syntax, type_definition $type, dependency_watcher $watcher, scope $symbols, ?Dependency_Watches $dependencies): void
+	{
+	}
 }

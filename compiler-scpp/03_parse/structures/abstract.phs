@@ -3,6 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One expression or block owned by a closure. Positions are token indices. */
+interface ast_closure_body
+{
+	public function end_position(): uint32;
+	public function attach(ast_node $parent): void;
+}
+
+
 /** Dispatch labels in source order. Default clauses have none. */
 interface ast_dispatch_clause
 {
@@ -268,7 +276,7 @@ trait ast_declaration
  * ```
  * Only 8 is the expression; the enclosing return is a statement.
  */
-abstract class ast_expression extends ast_node
+abstract class ast_expression extends ast_node implements ast_closure_body
 {
 	/** Prepared fact: checked projection selected for this occurrence as an arrow receiver. */
 	public ?carrier_type_definition $member_borrow = null;
@@ -333,6 +341,11 @@ abstract class ast_expression extends ast_node
 	###:migration_stub:class:ast_expression:method:reset_preparation
 	public virtual function reset_preparation(): void
 	{
+	}
+
+	public override function end_position(): uint32
+	{
+		return $this->end;
 	}
 }
 

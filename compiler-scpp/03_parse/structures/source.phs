@@ -305,7 +305,7 @@ final class ast_file_node extends ast_node
 	 * Return: byte offset.
 	 */
 	###:migration_stub:class:ast_file_node:method:byte_at
-	public function byte_at(int $position /** uint32 */): int /** uint32 */
+	public function byte_at(int $position /** uint32 */): uint32 /** uint32 */
 	{
 		return 0;
 	}
