@@ -1,0 +1,19 @@
+struct Line {
+    public vector<int> $data;
+    public int $id = 1;
+    public function __destruct() { echo "D", $this->id; }
+}
+function key(int $mode):string { if ($mode === 2) {throw new Exception("key failed");} if ($mode === 3) {return "a";} return "b"; }
+function probe(int $mode):void {
+    $a Line; $a->data = [1,2];
+    $b Line; $b->id=2; $b->data = [3,4];
+    $h hash<Line,string> = ["a"=>$a,key($mode)=>$b]; echo "|";
+    $dup=$h;
+    $read=$dup["a"]; $read->id=9; $read->data[0] = 9;
+    $before=$dup["a"]; echo $before->data[0],"/";
+    $dup["a"]=$read;
+    $original=$h["a"]; $updated=$dup["a"]; echo $original->data[0],"/",$updated->data[0],"|";
+    if ($mode===4) {throw new Exception("after write");}
+    $dup->remove("a"); echo "|";
+}
+probe(cli_argc()); return 0;

@@ -19,8 +19,12 @@ final readonly class lowered_record_table
 
 	public static function from(type_definition $type): ?self
 	{
-		if (!$type instanceof hash_type_definition || !Lowered_Declarations::managed_record($type->value_type)
-			|| !Lowered_Declarations::word_and_string_fields($type->value_type)) return null;
+		if (!$type instanceof hash_type_definition || !Lowered_Declarations::managed_record($type->value_type)) return null;
+		foreach ($type->value_type->declaration->fields as $field) {
+			$member = $field->type_def();
+			if ($member !== type_string::instance() && $member !== type_vector_int64::instance()
+				&& !Lowered_Declarations::integer($member) && !Scalar_Function_Lowering::word_scalar($member)) return null;
+		}
 		$kind = Scalar_Function_Lowering::record_hash($type);
 		return $kind === null ? null : new self($kind, 'r_' . Lowered_Declarations::symbol($type->value_type->name), $type->value_type->declaration->method('__destruct') !== null);
 	}

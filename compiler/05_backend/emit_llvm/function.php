@@ -290,7 +290,7 @@ trait Scalar_Llvm_Function
 				}
 				if ($step->kind === scalar_return::result) {
 					$symbol = 'scpp_' . ($fn->signature->output === 'sequence' ? 'seq' : $fn->signature->output) . ($fn->signature->boxed_result() ? '_box_assign' : '_assign');
-					if (in_array($fn->signature->output, ['hash_record', 'hash_record_string'], true)) $symbol = 'scpp_' . $fn->signature->output . '_take';
+					if ($fn->signature->record_table !== null || in_array($fn->signature->output, ['hash_record', 'hash_record_string'], true)) $symbol = 'scpp_' . $fn->signature->output . '_take';
 					$this->scalar_helpers[$symbol] = "declare void @$symbol(ptr, ptr)\n";
 					$text .= $flow->call("void @$symbol(ptr %result, ptr " . self::operand($step->value) . ')', '', $on_failure)
 						. $flow->drops($actions) . "  ret void\n";

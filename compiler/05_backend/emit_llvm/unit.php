@@ -10,6 +10,7 @@ require_once __DIR__ . '/control.php';
 require_once __DIR__ . '/packs.php';
 require_once __DIR__ . '/sequences.php';
 require_once __DIR__ . '/hashes.php';
+require_once __DIR__ . '/record_tables.php';
 require_once __DIR__ . '/owners.php';
 require_once __DIR__ . '/generators.php';
 require_once __DIR__ . '/tasks.php';
@@ -25,7 +26,7 @@ final class Scalar_Llvm
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,lowered_runtime_call> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,lowered_runtime_call|Llvm_Record_Table> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -64,6 +65,11 @@ final class Scalar_Llvm
 		$reader = false;
 		$native_values = [];
 		foreach ($calls as $symbol => $binding) {
+			if ($binding instanceof Llvm_Record_Table) {
+				$headers['record_table'] = file_get_contents(__DIR__ . '/../native/application_hash.hpp');
+				$bodies .= $binding->adapter();
+				continue;
+			}
 			if ($binding->access === native_access::construct) $native_values[$binding->result->type] = true;
 			$reader = $reader || $binding->result?->type === 'json_pull_reader';
 			$headers[$binding->header] = "#include <$binding->header>\n";
@@ -262,7 +268,13 @@ final class Scalar_Llvm
 	/** Render one definition and record its direct dependencies. */
 	public function function(scalar_function $fn): void
 	{
-		if ($fn->record_tables) throw new \LogicException("LLVM hash value lifetime for managed records is unavailable");
+		foreach ($fn->record_tables as $table) {
+			if (isset($this->runtime_calls[$table->name])) continue;
+			$this->runtime_calls[$table->name] = new Llvm_Record_Table($table, $fn->layouts[$table->element]);
+			if ($table->authored_drop) {
+				$this->definitions .= "define weak_odr void @scpp_{$table->name}_destruct(ptr %record) nounwind {\n  call void @drop_{$table->element}(ptr %record)\n  ret void\n}\n";
+			}
+		}
 		foreach ([$fn->signature, ...$fn->signatures] as $contract) {
 			if ($contract->sequence_element !== null && $contract->sequence_element !== 'shared') throw new \LogicException("LLVM record vector return transport is unavailable");
 			if ($contract->owned_task_result()) throw new \LogicException("LLVM task result transport does not support $contract->output");
