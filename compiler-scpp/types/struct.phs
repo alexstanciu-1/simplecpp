@@ -110,10 +110,12 @@ final class record_type_definition extends inheritable_type_definition implement
 	public vector<method_adaptation> $interface_adaptations = [];
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:record_type_definition:method:__construct
+	###:migration_issue:construction:class:record_type_definition:method:__construct Build shared, required and weak handles from the completed record type owner.
 	public function __construct(ast_record_declaration $declaration)
 	{
-		throw new \Exception("Unported class:record_type_definition:method:__construct");
+		parent::__construct($declaration->name());
+		$this->declaration = $declaration;
+		throw new \Exception("Record handles require the completed record type owner");
 	}
 
 	/** METHODS */
@@ -477,10 +479,10 @@ abstract class record_handle_definition extends type_definition
 	###:migration_issue:ownership:class:record_handle_definition:property:payload:type:record_type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	public readonly record_type_definition $payload;
 
-	###:migration_stub:class:record_handle_definition:method:__construct
 	protected function __construct(string $family, record_type_definition $payload, ?string $name = null)
 	{
-		throw new \Exception("Unported class:record_handle_definition:method:__construct");
+		parent::__construct($name ?? $family . '<' . $payload->name . '>');
+		$this->payload = $payload;
 	}
 
 	###:migration_stub:class:record_handle_definition:method:supports_async_parameter
@@ -691,10 +693,12 @@ final class class_union_type_definition extends type_definition
 	public readonly shared_record_type_definition $base;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:class_union_type_definition:method:__construct
 	public function __construct(record_type_definition $first, record_type_definition $second, shared_record_type_definition $base)
 	{
-		throw new \Exception("Unported class:class_union_type_definition:method:__construct");
+		parent::__construct($first->name . '|' . $second->name);
+		$this->first = $first;
+		$this->second = $second;
+		$this->base = $base;
 	}
 
 	/** METHODS */
@@ -752,10 +756,11 @@ final class intersection_type_definition extends type_definition
 	public readonly shared_record_type_definition $capability;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:intersection_type_definition:method:__construct
 	public function __construct(shared_record_type_definition $base, shared_record_type_definition $capability)
 	{
-		throw new \Exception("Unported class:intersection_type_definition:method:__construct");
+		parent::__construct($base->name . '&' . $capability->name);
+		$this->base = $base;
+		$this->capability = $capability;
 	}
 
 	/** METHODS */

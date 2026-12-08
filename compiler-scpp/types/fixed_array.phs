@@ -42,10 +42,13 @@ final class fixed_array_type extends type_definition implements container_type, 
 
 	/** CONSTRUCTOR */
 	/** Validate native storage before multiplying, including the physical slot of an empty dimension. */
-	###:migration_stub:class:fixed_array_type:method:__construct
+	###:migration_issue:construction:class:fixed_array_type:method:__construct Compute bytes only after checking nested width, the empty-dimension slot and the uint32 payload bound.
 	private function __construct(type_definition $element, ast_extent_reference $bound, int $extent /** int64 */)
 	{
-		throw new \Exception("Unported class:fixed_array_type:method:__construct");
+		parent::__construct('fixed_array<' . $element->name . ',' . (string)$extent . '>');
+		$this->element = $element;
+		$this->extent = $extent;
+		throw new \Exception("Fixed array physical width requires checked layout");
 	}
 
 	/** DESTRUCTOR */
@@ -182,9 +185,9 @@ final class constant_table_type extends type_definition implements indexed_colle
 	public readonly type_definition $element;
 	public readonly uint32 $extent;
 
-	###:migration_stub:class:constant_table_type:method:__construct
 	public function __construct(set:$element, set:$extent)
 	{
+		parent::__construct('fixed_array<' . $element->name . ',' . (string)$extent . '>');
 	}
 
 	###:migration_stub:class:constant_table_type:method:cpp_type

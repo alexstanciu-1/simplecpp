@@ -47,10 +47,12 @@ final class enum_type_definition extends type_definition
 	private ?runtime_function $name_function = null;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:enum_type_definition:method:__construct
+	###:migration_issue:construction:class:enum_type_definition:method:__construct Publish the canonical nullable type from the completed enum type owner.
 	public function __construct(ast_enum_declaration $declaration)
 	{
-		throw new \Exception("Unported class:enum_type_definition:method:__construct");
+		parent::__construct($declaration->name());
+		$this->declaration = $declaration;
+		throw new \Exception("Nullable enum type requires the completed enum type owner");
 	}
 
 	/** METHODS */

@@ -29,10 +29,10 @@ final class segment_type extends type_definition implements python_index_read_ty
 	public readonly bool $read_only;
 	public readonly ?type_definition $key;
 
-	###:migration_stub:class:segment_type:method:__construct
 	public function __construct(set:$element, set:$read_only, set:$key = null)
 	{
-		throw new \Exception("Unported class:segment_type:method:__construct");
+		parent::__construct(($read_only ? 'read_' : '') . ($key === null ? 'segment' : 'hash_segment') . '<' . $element->name
+			. ($key === null ? '' : ',' . $key->name) . '>');
 	}
 
 	###:migration_stub:class:segment_type:method:cpp_type
@@ -98,10 +98,9 @@ final class segment_type extends type_definition implements python_index_read_ty
 /** Two owned coordinates returned by balanced_range; no collection or grant is retained. */
 final class type_segment_range extends type_definition
 {
-	###:migration_stub:class:type_segment_range:method:__construct
 	private function __construct()
 	{
-		throw new \Exception("Unported class:type_segment_range:method:__construct");
+		parent::__construct('segment_range');
 	}
 
 	###:migration_stub:class:type_segment_range:method:supports_inferred_local

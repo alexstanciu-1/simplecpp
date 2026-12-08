@@ -19,10 +19,13 @@ final class type_exception extends inheritable_type_definition
 	private readonly string $handle;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:type_exception:method:__construct
+	###:migration_issue:construction:class:type_exception:method:__construct Bind factory and message descriptors to the completed exception type owner.
 	private function __construct(string $name, string $header, string $handle, string $factory, string $message)
 	{
-		throw new \Exception("Unported class:type_exception:method:__construct");
+		parent::__construct($name);
+		$this->header = $header;
+		$this->handle = $handle;
+		throw new \Exception("Exception runtime functions require the completed exception type owner");
 	}
 
 	/** METHODS */

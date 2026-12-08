@@ -41,10 +41,11 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	public readonly type_definition $key_type;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:hash_type_definition:method:__construct
 	protected function __construct(string $name, type_definition $value, type_definition $key)
 	{
-		throw new \Exception("Unported class:hash_type_definition:method:__construct");
+		parent::__construct($name);
+		$this->value_type = $value;
+		$this->key_type = $key;
 	}
 
 	/** METHODS */
@@ -277,7 +278,10 @@ final class weak_key_map_type extends type_definition implements application_col
 	private readonly shared_record_type_definition $key;
 	private readonly type_definition $value;
 
-	public function __construct(set:$key, set:$value) {}
+	public function __construct(set:$key, set:$value)
+	{
+		parent::__construct('weak_key_map<' . $value->name . ',' . $key->name . '>');
+	}
 
 	public override function cpp_type(): string
 	{

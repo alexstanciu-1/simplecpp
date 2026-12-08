@@ -34,7 +34,7 @@ final class callback_type_definition extends type_definition implements referenc
 	 * @param type_definition[] $inputs
 	 * @param passing_mode[] $modes Reference positions in ascending input order.
 	 */
-	###:migration_stub:class:callback_type_definition:method:__construct
+	###:migration_issue:construction:class:callback_type_definition:method:__construct Compute the canonical name from result, ordered inputs, reference modes and variadic position before base construction.
 	###:migration_map:class:callback_type_definition:method:__construct:parameter:inputs:from:array:to:vector<type_definition> Preserve occurrence order.
 	###:migration_map:class:callback_type_definition:method:__construct:parameter:modes:from:array:to:hash<passing_mode,uint32> Preserve the PHP key and element contract.
 	###:migration_map:class:callback_type_definition:property:modes:from:array:to:hash<passing_mode,uint32> Preserve the PHP key and element contract.
@@ -42,7 +42,13 @@ final class callback_type_definition extends type_definition implements referenc
 		set:$modes = [], set:$reference_origin = null,
 		set:$variadic_slot = null)
 	{
-		throw new \Exception("Unported class:callback_type_definition:method:__construct");
+		parent::__construct(self::signature_name($result, $inputs, $modes, $reference_origin, $variadic_slot));
+	}
+
+	private static function signature_name(type_definition $result, vector<type_definition> $inputs,
+		hash<passing_mode,uint32> $modes, ?uint32 $reference_origin, ?int $variadic_slot): string
+	{
+		throw new \Exception("Unported callable signature spelling");
 	}
 
 	###:migration_stub:class:callback_type_definition:method:input_spelling
@@ -117,10 +123,10 @@ final class callback_view_type extends type_definition
 	public readonly callback_type_definition $signature;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:callback_view_type:method:__construct
 	public function __construct()
 	{
-		throw new \Exception("Unported class:callback_view_type:method:__construct");
+		parent::__construct('callback_view<void>');
+		$this->signature = new callback_type_definition(type_void::instance(), []);
 	}
 
 	/** METHODS */
@@ -193,10 +199,15 @@ final class owned_callable_type extends type_definition implements presence_test
 
 	public readonly callback_type_definition $signature;
 
-	###:migration_stub:class:owned_callable_type:method:__construct
+	###:migration_issue:construction:class:owned_callable_type:method:__construct Format the result suffix and each input spelling before base construction.
 	public function __construct(set:$signature)
 	{
-		throw new \Exception("Unported class:owned_callable_type:method:__construct");
+		parent::__construct(self::signature_name($signature));
+	}
+
+	private static function signature_name(callback_type_definition $signature): string
+	{
+		throw new \Exception("Unported callable signature spelling");
 	}
 
 	###:migration_stub:class:owned_callable_type:method:matches
@@ -269,11 +280,11 @@ final class lambda_type_definition extends type_definition
 	public readonly bool $has_defaults;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:lambda_type_definition:method:__construct
 	public function __construct(set:$signature, bool $has_local_captures, set:$borrows_receiver = false,
 		set:$has_borrow = false, set:$has_defaults = false)
 	{
-		throw new \Exception("Unported class:lambda_type_definition:method:__construct");
+		parent::__construct('lambda ' . $signature->name);
+		$this->has_capture = $has_local_captures || $borrows_receiver;
 	}
 
 	/** METHODS */

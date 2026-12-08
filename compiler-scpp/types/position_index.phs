@@ -24,10 +24,9 @@ final class position_index_type extends type_definition
 	private readonly type_definition $key;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:position_index_type:method:__construct
 	public function __construct(set:$key)
 	{
-		throw new \Exception("Unported class:position_index_type:method:__construct");
+		parent::__construct('position_index<' . $key->name . '>');
 	}
 
 	/** METHODS */

@@ -1077,3 +1077,15 @@ attachment and enum publication are tagged for the executable-body port.
 All 152 files parsed. All four ast_node constructor arity errors cleared. The
 73 remaining diagnostics are 72 other parent-constructor arity errors and the
 uninitialized readonly contract field.
+
+### Constructors forwarding to type_definition
+
+All 22 mirror constructors now supply a string argument to the base constructor.
+Two callable constructors reserve signature spelling in typed throwing helpers.
+Four constructors explicitly throw pending checked fixed-array layout or
+publication of owner-dependent enum, record and exception descriptors. The
+declaration pass does not exercise those runtime behaviors.
+
+All 152 files parsed. The 22 targeted errors cleared, leaving 51 diagnostics
+across 13 files: 50 other parent-constructor arity errors and one uninitialized
+readonly contract field.

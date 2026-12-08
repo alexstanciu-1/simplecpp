@@ -41,10 +41,10 @@ abstract class vector_type_definition extends type_definition implements readonl
 	public readonly type_definition $element_type;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:vector_type_definition:method:__construct
 	protected function __construct(string $name, type_definition $element)
 	{
-		throw new \Exception("Unported class:vector_type_definition:method:__construct");
+		parent::__construct($name);
+		$this->element_type = $element;
 	}
 
 	/** METHODS */

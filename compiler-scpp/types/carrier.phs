@@ -13,10 +13,11 @@ abstract class carrier_type_definition extends type_definition implements presen
 	public readonly string $family;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:carrier_type_definition:method:__construct
 	protected function __construct(string $family, type_definition $payload)
 	{
-		throw new \Exception("Unported class:carrier_type_definition:method:__construct");
+		parent::__construct($family . '<' . $payload->name . '>');
+		$this->family = $family;
+		$this->payload_type = $payload;
 	}
 
 	/** METHODS */
@@ -334,10 +335,10 @@ abstract class carrier_sentinel_type_definition extends type_definition
 {
 	public readonly string $state;
 
-	###:migration_stub:class:carrier_sentinel_type_definition:method:__construct
 	protected function __construct(string $name, string $state)
 	{
-		throw new \Exception("Unported class:carrier_sentinel_type_definition:method:__construct");
+		parent::__construct($name);
+		$this->state = $state;
 	}
 
 	###:migration_stub:class:carrier_sentinel_type_definition:method:prepare_literal

@@ -16,10 +16,11 @@ final class generator_type_definition extends type_definition implements iterabl
 	private readonly ?type_definition $key;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:generator_type_definition:method:__construct
-	public function __construct(ast_function_declaration $function, type_definition $element, ?type_definition $key)
+	public function __construct(set:$function, type_definition $element, ?type_definition $key)
 	{
-		throw new \Exception("Unported class:generator_type_definition:method:__construct");
+		parent::__construct('cursor:' . $function->symbol_key());
+		$this->element = $element;
+		$this->key = $key;
 	}
 
 	/** METHODS */
