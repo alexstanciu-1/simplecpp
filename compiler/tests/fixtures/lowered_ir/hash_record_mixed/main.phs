@@ -1,0 +1,51 @@
+struct Item {
+    public int $id;
+    public function __destruct() { echo "P", $this->id; }
+}
+struct Row {
+    public vector<int> $units;
+    public shared<Item> $item;
+    public string $label;
+    public int $id;
+    public function __destruct() { echo "D", $this->id; }
+}
+function second_key(int $mode):string {
+    if ($mode === 3) { throw new Exception("key failed"); }
+    return "a";
+}
+function probe(int $mode):void {
+    $rows hash<Row,string> = [];
+    {
+        $p shared<Item> = new Item(); $p->id = 4;
+        $r Row; $r->units = [2,3]; $r->item = $p;
+        $r->label = "invoice-0123456789-abcdefghijklmno"; $r->id = 1;
+        $rows["a"] = $r;
+    }
+    echo "|";
+    $other = $rows;
+    {
+        $edit = $other["a"]; $edit->id = 2;
+        $edit->units[0] = 9; $edit->label .= "!"; $edit->item->id = 7;
+        {
+            $before = $other["a"]; $original = $rows["a"];
+            if ($before->item !== $edit->item || $original->item !== $edit->item) {throw new Exception("not shared");}
+            echo $before->units[0], $before->label, "/", $original->item->id, "|";
+        }
+        if ($mode >= 3) {
+            $bad hash<Row,string> = ["a"=>$edit,second_key($mode)=>$edit];
+        }
+        if ($mode !== 2) {
+            $replacement shared<Item> = new Item(); $replacement->id = 8;
+            $edit->item = $replacement;
+        }
+        $other["a"] = $edit;
+        $saved = $rows["a"]; $written = $other["a"];
+        if ($written->item !== $edit->item) { throw new Exception("lost replacement"); }
+        if (($saved->item === $written->item) !== ($mode === 2)) {throw new Exception("bad identity");}
+        echo $saved->units[0], $saved->label, "/", $saved->item->id, "|";
+        echo $written->units[0], $written->label, "/", $written->item->id, "|";
+        if ($mode === 2) {throw new Exception("after write");}
+    }
+    echo "R"; $rows->remove("a"); echo "|"; $other->remove("a"); echo "|";
+}
+probe(cli_argc()); return 0;
