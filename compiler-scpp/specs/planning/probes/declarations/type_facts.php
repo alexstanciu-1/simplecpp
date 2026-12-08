@@ -62,12 +62,19 @@ function inspect_function(array &$facts, ast_function_declaration $fn, string $i
         $fetch = $ref === null ? null : fn() => $ref->name === 'callback'
             ? Type_Resolution::callback($p, $scope, $fn, $fn, null)
             : Type_Resolution::signature($ref, $scope, $fn, null);
-        if ($p instanceof ast_field_parameter) $fetch = fn() => $p->field()?->type_def();
+        if ($p instanceof ast_field_parameter) {
+            $field = $p->field();
+            $owner = $fn->parent;
+            $fetch = $field && $owner instanceof ast_record_declaration
+                ? fn() => Type_Resolution::storage($field->type_reference, $scope, $owner->namespace, $owner->definition, null)
+                : null;
+        }
         record_fact($facts, "parameter $id(\$$p->short_name)", $p->type_def(...), $fetch);
     }
 }
 
 $out = [];
+$traitFields = [];
 foreach ($files as $path=>$file) {
     $facts = [];
     foreach ($file->declaration_nodes as $n) {
@@ -79,8 +86,15 @@ foreach ($files as $path=>$file) {
         $name = $n->name();
         foreach ($n->methods as $method) inspect_function($facts, $method, "$name::".$method->short_name, $scope);
         if ($n instanceof ast_record_declaration) {
-            foreach ($n->fields as $f) record_fact($facts, "field $name::\$$f->short_name", $f->type_def(...),
-                fn() => Type_Resolution::storage($f->type_reference, $scope, $n->namespace, $n->definition, null));
+            foreach ($n->fields as $f) {
+                $key = "field $name::\$$f->short_name";
+                record_fact($facts, $key, $f->type_def(...),
+                    fn() => Type_Resolution::storage($f->type_reference, $scope, $n->namespace, $n->definition, null));
+                if ($f->trait_origin) {
+                    $traitKey = 'field '.$f->trait_origin->name().'::$'.$f->short_name;
+                    $traitFields[$traitKey][] = $facts[$key] ?? null;
+                }
+            }
             foreach ($n->static_properties as $f) record_fact($facts, "field $name::\$$f->short_name", $f->type_def(...));
             foreach ($n->constants as $c) record_fact($facts, "constant $name::$c->short_name", $c->type_def(...));
         } elseif ($n instanceof ast_enum_declaration) {
@@ -94,5 +108,16 @@ foreach ($files as $path=>$file) {
         }
     }
     $out[substr($path, 0, -4)] = $facts;
+}
+foreach ($files as $path=>$file) {
+    foreach ($file->trait_context?->origins ?? [] as $trait) {
+        foreach ($trait->fields as $f) {
+            $key = 'field '.$trait->name().'::$'.$f->short_name;
+            $uses = $traitFields[$key] ?? [];
+            if ($uses && !in_array(null, $uses, true)) {
+                $out[substr($path, 0, -4)][$key] = 'type resolved independently';
+            }
+        }
+    }
 }
 echo json_encode($out, JSON_THROW_ON_ERROR);

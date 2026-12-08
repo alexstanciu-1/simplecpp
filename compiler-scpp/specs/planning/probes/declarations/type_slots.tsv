@@ -1306,8 +1306,8 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/abstract	field	scpp\compiler\ast_chain_site::$receiver	PHP only	480	?ast_expression							known mapping to apply	?ast_expression	Mirror declaration absent at this path; reconcile symbol first
 03_parse/structures/abstract	field	scpp\compiler\ast_closure_body::$end	PHP only	329	int		uint32					known mapping to apply	uint32	Mirror declaration absent at this path; reconcile symbol first
 03_parse/structures/abstract	field	scpp\compiler\ast_declaration::$duplicate_element	PHP only	288	?ast_declaration_interface							known mapping to apply	?ast_declaration_interface	Mirror declaration absent at this path; reconcile symbol first
-03_parse/structures/abstract	field	scpp\compiler\ast_declaration::$namespace	both	283	?string			246	?string			known mapping to apply	?string	Spelling matches; native type qualification outstanding
-03_parse/structures/abstract	field	scpp\compiler\ast_declaration::$short_name	both	281	string			244	string			known mapping to apply	string	Spelling matches; native type qualification outstanding
+03_parse/structures/abstract	field	scpp\compiler\ast_declaration::$namespace	both	283	?string			246	?string		type resolved independently	verified	?string	type resolved independently
+03_parse/structures/abstract	field	scpp\compiler\ast_declaration::$short_name	both	281	string			244	string		type resolved independently	verified	string	type resolved independently
 03_parse/structures/abstract	field	scpp\compiler\ast_expression::$constant	both	354	int|float|bool|null		int64|float64|bool|null	281	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
 03_parse/structures/abstract	field	scpp\compiler\ast_expression::$constant_known	PHP only	356	bool							known mapping to apply	bool	Mirror declaration absent at this path; reconcile symbol first
 03_parse/structures/abstract	field	scpp\compiler\ast_expression::$member_borrow	both	347	?carrier_type_definition			274	?carrier_type_definition		prepared	verified	?carrier_type_definition	prepared
@@ -1315,7 +1315,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/abstract	field	scpp\compiler\ast_expression::$type_def	both	352	?type_definition			279	?type_definition		prepared	verified	?type_definition	prepared
 03_parse/structures/abstract	field	scpp\compiler\ast_field_owner::$fields	both	443	array		array<string,ast_instance_field>	15	hash<ast_instance_field,string>		prepared	verified	hash<ast_instance_field,string>	prepared
 03_parse/structures/abstract	field	scpp\compiler\ast_invocation_expression::$arguments	both	466	array		list<ast_expression>	390	vector<ast_expression>		prepared	verified	vector<ast_expression>	prepared
-03_parse/structures/abstract	field	scpp\compiler\ast_methods::$methods	both	578	array		array<string,ast_function_declaration>	518	hash<weak<ast_function_declaration>,string>			known mapping to apply	hash<weak<ast_function_declaration>,string>	Explicit mirror mapping or homogeneous PHP hint
+03_parse/structures/abstract	field	scpp\compiler\ast_methods::$methods	both	578	array		array<string,ast_function_declaration>	518	hash<weak<ast_function_declaration>,string>		type resolved independently	verified	hash<weak<ast_function_declaration>,string>	type resolved independently; non-owning elements in typed inventory
 03_parse/structures/abstract	field	scpp\compiler\ast_node::$end	both	47	int		uint32	70	uint32		prepared	verified	uint32	prepared
 03_parse/structures/abstract	field	scpp\compiler\ast_node::$parent	both	49	?ast_node			72	?ast_node		prepared	needs a decision		Validate ownership and lifetime at this site
 03_parse/structures/abstract	field	scpp\compiler\ast_node::$start	both	45	int		uint32	68	uint32		prepared	verified	uint32	prepared
@@ -1539,7 +1539,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/collections	field	scpp\compiler\ast_keyed_entry::$conversion	both	71	?int		uint16	75	?uint16		prepared	verified	?uint16	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_keyed_entry::$key	both	68	ast_expression			72	ast_expression		prepared	verified	ast_expression	prepared
 03_parse/structures/collections	field	scpp\compiler\ast_keyed_entry::$value	both	69	ast_expression			73	ast_expression		prepared	verified	ast_expression	prepared
-03_parse/structures/collections	field	scpp\compiler\prepared_index_mutation::$prepared_root	both	327	?ast_storage_root			297	?ast_storage_root			known mapping to apply	?ast_storage_root	Spelling matches; native type qualification outstanding
+03_parse/structures/collections	field	scpp\compiler\prepared_index_mutation::$prepared_root	both	327	?ast_storage_root			297	?ast_storage_root		type resolved independently	verified	?ast_storage_root	type resolved independently
 03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::__construct($end)	both	237	int		uint32	218	uint32		prepared	verified	uint32	prepared
 03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::__construct($receiver)	both	237	ast_index_path			218	ast_index_store_receiver		prepared	verified	ast_index_store_receiver	Shared indexed-store receiver contract
 03_parse/structures/collections	parameter	scpp\compiler\ast_append_statement::__construct($value)	both	237	ast_expression			218	ast_expression		prepared	verified	ast_expression	prepared
@@ -2665,11 +2665,11 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/source	return	scpp\compiler\reflection_attribute_use::__construct	both	14				11			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/source	return	scpp\compiler\resolved_attribute_binding::__construct	both	82				61			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/strings	field	scpp\compiler\ast_interpolated_string::$parts	both	176	array		list<ast_interpolation_part>	186	vector<ast_interpolation_part>		prepared	verified	vector<ast_interpolation_part>	prepared
-03_parse/structures/strings	field	scpp\compiler\ast_interpolation_conversion::$conversion	both	94	?int		uint16|null	92	?uint16			known mapping to apply	?uint16	Matches PHP hint; native qualification outstanding
-03_parse/structures/strings	field	scpp\compiler\ast_interpolation_conversion::$text_formatter	both	92	?callable_signature			90	weak<callable_signature>			known mapping to apply	weak<callable_signature>	Observer link to the declaring owner
+03_parse/structures/strings	field	scpp\compiler\ast_interpolation_conversion::$conversion	both	94	?int		uint16|null	92	?uint16		type resolved independently	verified	?uint16	type resolved independently
+03_parse/structures/strings	field	scpp\compiler\ast_interpolation_conversion::$text_formatter	both	92	?callable_signature			90	weak<callable_signature>		type resolved independently	verified	weak<callable_signature>	Observer link to the declaring owner
 03_parse/structures/strings	field	scpp\compiler\ast_string_expression::$decoded_bytes	both	18	?string			18	?string		prepared	verified	?string	prepared
-03_parse/structures/strings	field	scpp\compiler\ast_string_part_range::$length	both	49	int		uint32	45	uint32			known mapping to apply	uint32	Matches PHP hint; native qualification outstanding
-03_parse/structures/strings	field	scpp\compiler\ast_string_part_range::$offset	both	48	int		uint32	44	uint32			known mapping to apply	uint32	Matches PHP hint; native qualification outstanding
+03_parse/structures/strings	field	scpp\compiler\ast_string_part_range::$length	both	49	int		uint32	45	uint32		type resolved independently	verified	uint32	type resolved independently
+03_parse/structures/strings	field	scpp\compiler\ast_string_part_range::$offset	both	48	int		uint32	44	uint32		type resolved independently	verified	uint32	type resolved independently
 03_parse/structures/strings	parameter	scpp\compiler\ast_interpolated_string::__construct($parts)	both	179	array		list<ast_interpolation_part>	191	vector<ast_interpolation_part>		prepared	verified	vector<ast_interpolation_part>	prepared
 03_parse/structures/strings	parameter	scpp\compiler\ast_interpolated_string::__construct($token)	both	179	int		uint32	191	uint32		prepared	verified	uint32	prepared
 03_parse/structures/strings	parameter	scpp\compiler\ast_interpolated_string::settle_string($string)	both	188	type_definition			197	type_definition		prepared	verified	type_definition	prepared
@@ -5260,8 +5260,8 @@ compiler/diagnostics	field	scpp\compiler\diagnostic_group::$diagnostics	both	44	
 compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($message)	both	17	string			21	string		type resolved independently	verified	string	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($offset)	both	16	int		uint32	20	uint32		type resolved independently	verified	uint32	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($source)	both	16	source_file			20	source_file		type resolved independently	verified	source_file	type resolved independently
-compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_end)	both	17	?int			21	set:			known mapping to apply	?int	Spelling matches; native type qualification outstanding
-compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_start)	both	17	?int			21	set:			known mapping to apply	?int	Spelling matches; native type qualification outstanding
+compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_end)	both	17	?int			21	set:		type resolved independently	verified	?int	type resolved independently
+compiler/diagnostics	parameter	scpp\compiler\diagnostic::__construct($span_start)	both	17	?int			21	set:		type resolved independently	verified	?int	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::__construct($diagnostics)	both	51	array		non-empty-list<diagnostic>	53	vector<diagnostic>		type resolved independently	verified	vector<diagnostic>	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($errors)	both	63	array	&	array<string,diagnostic>	59	hash<diagnostic,string>	&	type resolved independently	verified	hash<diagnostic,string>	type resolved independently
 compiler/diagnostics	parameter	scpp\compiler\diagnostic_group::collect($failure)	both	63	diagnostic|self			59	diagnostic|diagnostic_group			needs a decision		Review type difference, external contract or unavailable preparation evidence
@@ -5725,7 +5725,7 @@ host/syntax	return	scpp\compiler\Syntax_Inspection::name	both	89	array		array{te
 host/syntax	return	scpp\compiler\Syntax_Inspection::span	both	79	array		array{start:uint32,end:uint32}	24	array			needs a decision		Boundary, identity or shape needs site-specific qualification
 host/syntax	return	scpp\compiler\Syntax_Inspection::statement	both	288	array		array<string,mixed>	64	array			needs a decision		Boundary, identity or shape needs site-specific qualification
 types/async	field	scpp\compiler\async_task_binding::$identity	both	10	string			10	string		prepared	verified	string	prepared
-types/async	field	scpp\compiler\async_task_storage::$task_binding	mirror only					58	?async_task_binding			needs a decision		Mirror-only site; qualification outstanding
+types/async	field	scpp\compiler\async_task_storage::$task_binding	mirror only					58	?async_task_binding		type resolved independently	verified		Mirror-only site; type resolved independently
 types/async	field	scpp\compiler\concrete_async_task::$task_binding	PHP only	54	?async_task_binding							known mapping to apply	?async_task_binding	Mirror declaration absent at this path; reconcile symbol first
 types/async	parameter	scpp\compiler\async_task_binding::__construct($identity)	both	13	string			14	string		prepared	verified	string	prepared
 types/async	parameter	scpp\compiler\async_task_binding::cpp_name($root)	both	38	string			40	string		prepared	verified	string	prepared
@@ -6139,7 +6139,7 @@ types/definition	enum case	scpp\compiler\encoding_shape::record	both	460	scpp\co
 types/definition	enum case	scpp\compiler\encoding_shape::sequence	both	458	scpp\compiler\encoding_shape			453	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
 types/definition	enum case	scpp\compiler\encoding_shape::signed_integer	both	455	scpp\compiler\encoding_shape			450	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
 types/definition	enum case	scpp\compiler\encoding_shape::unsigned_integer	both	456	scpp\compiler\encoding_shape			451	scpp\compiler\encoding_shape		prepared	verified	scpp\compiler\encoding_shape	prepared
-types/definition	field	scpp\compiler\collection_specializations::$collections	both	87	array		array<string,type_definition>	87	hash<type_definition,string>			known mapping to apply	hash<type_definition,string>	Matches PHP hint; native qualification outstanding
+types/definition	field	scpp\compiler\collection_specializations::$collections	both	87	array		array<string,type_definition>	87	hash<type_definition,string>		type resolved independently	verified	hash<type_definition,string>	type resolved independently
 types/definition	field	scpp\compiler\hash_key_specializations::$hashes	both	105	?\WeakMap		\WeakMap<type_definition,array<string,\WeakReference<type_definition>>>|null	102	?\WeakMap			needs a decision		Review type difference, external contract or unavailable preparation evidence
 types/definition	field	scpp\compiler\initialization_transport::$element	both	9	string			9	string		prepared	verified	string	prepared
 types/definition	field	scpp\compiler\initialization_transport::$factory	both	11	string			11	string		prepared	verified	string	prepared
@@ -7032,7 +7032,7 @@ types/runtime	parameter	scpp\compiler\collection_fill_factory::__construct($fami
 types/runtime	parameter	scpp\compiler\collection_fill_factory::__construct($name)	both	236	string			303	set:		prepared	verified	string	prepared
 types/runtime	parameter	scpp\compiler\collection_fill_factory::bind($element)	both	240	type_definition			308	type_definition		type resolved independently	verified	type_definition	type resolved independently
 types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($callable)	both	196	?type_definition			255	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($filter)	both	197	bool			256	set:			known mapping to apply	bool	Spelling matches; native type qualification outstanding
+types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($filter)	both	197	bool			256	set:		type resolved independently	verified	bool	type resolved independently
 types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($input)	both	196	type_definition			255	type_definition		type resolved independently	verified	type_definition	type resolved independently
 types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($operation)	both	196	runtime_factory			255	runtime_factory		type resolved independently	verified	runtime_factory	type resolved independently
 types/runtime	parameter	scpp\compiler\collection_transform_function::__construct($output)	both	197	type_definition			256	type_definition		type resolved independently	verified	type_definition	type resolved independently
@@ -7042,19 +7042,19 @@ types/runtime	parameter	scpp\compiler\json_decoder_contract::__construct($sequen
 types/runtime	parameter	scpp\compiler\json_encoder_overloads::__construct($encoders)	both	155	array		array<class-string<type_definition>,runtime_function>	202	array			needs a decision		Boundary, identity or shape needs site-specific qualification
 types/runtime	parameter	scpp\compiler\json_encoder_overloads::__construct($record_header)	both	155	string			202	set:		type resolved independently	verified	string	type resolved independently
 types/runtime	parameter	scpp\compiler\php_kind_predicate::__construct($kind)	both	208	value_kind			268	set:		prepared	verified	value_kind	prepared
-types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($answer)	both	222	?bool			286	set:			known mapping to apply	?bool	Spelling matches; native type qualification outstanding
-types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($kind)	both	222	value_kind			286	set:			needs a decision		Review type difference, external contract or unavailable preparation evidence
+types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($answer)	both	222	?bool			286	set:		type resolved independently	verified	?bool	type resolved independently
+types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($kind)	both	222	value_kind			286	set:		type resolved independently	verified	value_kind	type resolved independently
 types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($name)	both	222	string			286	string		type resolved independently	verified	string	type resolved independently
 types/runtime	parameter	scpp\compiler\prepared_kind_predicate::__construct($type)	both	222	type_definition			286	type_definition		type resolved independently	verified	type_definition	type resolved independently
 types/runtime	parameter	scpp\compiler\record_decode_function::__construct($contract)	both	184	json_decoder_contract			243	json_decoder_contract		type resolved independently	verified	json_decoder_contract	type resolved independently
 types/runtime	parameter	scpp\compiler\record_decode_function::__construct($cursor)	both	184	bool			243	bool		type resolved independently	verified	bool	type resolved independently
-types/runtime	parameter	scpp\compiler\record_decode_function::__construct($target)	both	184	record_type_definition			243	set:			known mapping to apply	record_type_definition	Spelling matches; native type qualification outstanding
+types/runtime	parameter	scpp\compiler\record_decode_function::__construct($target)	both	184	record_type_definition			243	set:		type resolved independently	verified	record_type_definition	type resolved independently
 types/runtime	parameter	scpp\compiler\record_encode_function::__construct($encoders)	both	164	json_encoder_overloads			214	json_encoder_overloads		type resolved independently	verified	json_encoder_overloads	type resolved independently
 types/runtime	parameter	scpp\compiler\record_encode_function::__construct($input)	both	164	type_definition			214	type_definition		type resolved independently	verified	type_definition	type resolved independently
 types/runtime	parameter	scpp\compiler\record_encode_function::__construct($published)	both	164	runtime_function			214	runtime_function		type resolved independently	verified	runtime_function	type resolved independently
-types/runtime	parameter	scpp\compiler\record_encode_function::__construct($target)	both	164	record_type_definition			214	set:			known mapping to apply	record_type_definition	Spelling matches; native type qualification outstanding
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($allowed_flags)	both	308	int			383	set:			known mapping to apply	int	Spelling matches; native type qualification outstanding
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($capture_flags)	both	308	?int			383	set:			known mapping to apply	?int	Spelling matches; native type qualification outstanding
+types/runtime	parameter	scpp\compiler\record_encode_function::__construct($target)	both	164	record_type_definition			214	set:		type resolved independently	verified	record_type_definition	type resolved independently
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($allowed_flags)	both	308	int			383	set:		type resolved independently	verified	int	type resolved independently
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($capture_flags)	both	308	?int			383	set:		type resolved independently	verified	?int	type resolved independently
 types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($count_output)	both	308	bool			383	bool		type resolved independently	verified	bool	type resolved independently
 types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($header)	both	308	string			383	string		type resolved independently	verified	string	type resolved independently
 types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($input)	both	308	type_definition			383	type_definition		type resolved independently	verified	type_definition	type resolved independently
@@ -7062,7 +7062,7 @@ types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($name
 types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($pattern)	both	308	?type_definition			383	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($result)	both	308	?type_definition			383	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($subject)	both	308	?type_definition			383	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
-types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($table)	both	308	bool			383	set:			known mapping to apply	bool	Spelling matches; native type qualification outstanding
+types/runtime	parameter	scpp\compiler\regex_callback_function::__construct($table)	both	308	bool			383	set:		type resolved independently	verified	bool	type resolved independently
 types/runtime	parameter	scpp\compiler\regex_callback_function::adapter($arity)	both	326	int			390	int		type resolved independently	verified	int	type resolved independently
 types/runtime	parameter	scpp\compiler\regex_callback_overload_row::__construct($flags)	PHP only	270	int		int32					known mapping to apply	int32	Mirror declaration absent at this path; reconcile symbol first
 types/runtime	parameter	scpp\compiler\regex_callback_overload_row::__construct($headers)	PHP only	270	array		array<class-string,string>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
