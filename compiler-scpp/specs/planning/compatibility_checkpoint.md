@@ -880,3 +880,18 @@ therefore declares lower_cpp_borrow virtual and overrides it on application_opti
 All 152 mirror files parsed. All 15 targeted diagnostics cleared. Preparation
 now reports 36 diagnostics, including one newly visible hiding error on
 nullable_enum_type_definition::dispatch_label_type.
+
+### Declaration overrides and nullable enum label dispatch
+
+All 13 previously visible missing overrides cleared. The two weak_hash_type
+write methods forward to private aliases of the existing trait implementations.
+Switch and match request dispatch_label_type through the subject's type_definition:
+ordinary types select themselves, and a nullable enum selects the underlying enum.
+The mirror now marks the base method virtual and the nullable enum method override.
+A focused native switch/match fixture compiled with the PHP bootstrap distinguished
+a present zero-backed case, a different case and an absent subject. A match label
+from another enum with the same backing value was rejected.
+
+All 152 files parsed. The 14 targeted diagnostics cleared and two interface
+overrides became visible on ast_dependent_constant: dependency_source_key and
+invalidate_dependencies. Grouped preparation now reports 24 diagnostics.

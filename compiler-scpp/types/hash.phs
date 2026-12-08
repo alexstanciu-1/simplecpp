@@ -74,7 +74,21 @@ abstract class hash_type_definition extends type_definition implements readonly_
 final class weak_hash_type extends hash_type_definition implements application_collection_type,
 	key_presence_type, readonly_collection_slot, iterable_type, container_type, keyed_initializer_type, default_reset_type
 {
-	use collection_keyed_store;
+	use collection_keyed_store {
+		lower_cpp_replace as private trait_lower_cpp_replace;
+		lower_cpp_store as private trait_lower_cpp_store;
+	}
+
+	public override function lower_cpp_replace(ast_expression $key, string $receiver, string $index, string $value): string
+	{
+		return $this->trait_lower_cpp_replace($key, $receiver, $index, $value);
+	}
+
+	public override function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
+		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+	{
+		return $this->trait_lower_cpp_store($write, $receiver, $key, $value, $adapters, $rhs_steps);
+	}
 
 	/** PROPERTIES */
 	/** Retains the concrete hash descriptor used by this wrapper. */

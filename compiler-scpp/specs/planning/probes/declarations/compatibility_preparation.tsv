@@ -1,17 +1,6 @@
 common_fix	file	staged_line	diagnostic
-Inherited virtual method requires override	compiler-scpp/types/struct.phs	518	Inherited virtual method requires override: scpp\compiler\weak_record_type_definition::cpp_type
-Inherited virtual method requires override	compiler-scpp/types/struct.phs	666	Inherited virtual method requires override: scpp\compiler\shared_record_type_definition::cpp_type
-Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	49	Interface implementation requires override: scpp\compiler\ast_constant_declaration::name
-Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	55	Interface implementation requires override: scpp\compiler\ast_constant_declaration::duplicate_category
-Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	61	Interface implementation requires override: scpp\compiler\ast_constant_declaration::symbol_key
-Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	68	Interface implementation requires override: scpp\compiler\ast_constant_declaration::name_position
-Interface implementation requires override	compiler-scpp/03_parse/structures/globals.phs	14	Interface implementation requires override: scpp\compiler\ast_global_declaration::name
-Interface implementation requires override	compiler-scpp/03_parse/structures/globals.phs	20	Interface implementation requires override: scpp\compiler\ast_global_declaration::duplicate_category
-Interface implementation requires override	compiler-scpp/03_parse/structures/globals.phs	26	Interface implementation requires override: scpp\compiler\ast_global_declaration::symbol_key
-Interface implementation requires override	compiler-scpp/03_parse/structures/globals.phs	33	Interface implementation requires override: scpp\compiler\ast_global_declaration::name_position
-Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	134	Interface implementation requires override: scpp\compiler\ast_field_parameter::name_position
-Interface implementation requires override	compiler-scpp/types/definition.phs	549	Interface implementation requires override: scpp\compiler\weak_hash_type::lower_cpp_replace
-Interface implementation requires override	compiler-scpp/types/definition.phs	556	Interface implementation requires override: scpp\compiler\weak_hash_type::lower_cpp_store
+Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	95	Interface implementation requires override: scpp\compiler\ast_dependent_constant::dependency_source_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	108	Interface implementation requires override: scpp\compiler\ast_dependent_constant::invalidate_dependencies
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/collections.phs	300	Nonvirtual method hiding is forbidden: scpp\compiler\ast_index_update::reset_preparation
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/common.phs	418	Nonvirtual method hiding is forbidden: scpp\compiler\ast_destructure_source::reset_preparation
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/common.phs	585	Nonvirtual method hiding is forbidden: scpp\compiler\ast_assignment_statement::reset_preparation
@@ -19,19 +8,18 @@ Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/paramete
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	71	Nonvirtual method hiding is forbidden: scpp\compiler\ast_variadic_type_reference::spelling
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	90	Nonvirtual method hiding is forbidden: scpp\compiler\ast_callable_reference_component::spelling
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	118	Nonvirtual method hiding is forbidden: scpp\compiler\ast_compound_type_reference::spelling
-Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	257	Nonvirtual method hiding is forbidden: scpp\compiler\nullable_enum_type_definition::dispatch_label_type
 Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	116	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::hash_key_supported
 Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	123	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::keyed_collection_type
-Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	222	Nonvirtual method hiding is forbidden: scpp\compiler\weak_hash_type::iteration_output_type
+Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	236	Nonvirtual method hiding is forbidden: scpp\compiler\weak_hash_type::iteration_output_type
 Nonvirtual method hiding is forbidden	compiler-scpp/types/runtime.phs	447	Nonvirtual method hiding is forbidden: scpp\compiler\borrowed_slot_function::is_reference
 Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	599	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::lower_cpp_hash_key
 Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	605	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::lower_cpp_key_equal
 Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	659	Nonvirtual method hiding is forbidden: scpp\compiler\shared_record_type_definition::convert_scalar_constant
-Override has no inherited virtual target	compiler-scpp/types/hash.phs	168	Override has no inherited virtual target: scpp\compiler\weak_hash_type::lower_cpp_write
+Override has no inherited virtual target	compiler-scpp/types/hash.phs	182	Override has no inherited virtual target: scpp\compiler\weak_hash_type::lower_cpp_write
 Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	197	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_lambda_expression::accepts_argument_count
 Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	826	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_function_declaration::accepts_argument_count
 Override signature must match exactly except for compatible shared values	compiler-scpp/types/fixed_array.phs	128	Override signature must match exactly except for compatible shared values: scpp\compiler\fixed_array_type::cardinality_result
 Override signature must match exactly except for compatible shared values	compiler-scpp/types/fixed_array.phs	221	Override signature must match exactly except for compatible shared values: scpp\compiler\constant_table_type::iteration_key_type
 Override signature must match exactly except for compatible shared values	compiler-scpp/types/fixed_array.phs	245	Override signature must match exactly except for compatible shared values: scpp\compiler\constant_table_type::cardinality_result
-Override signature must match exactly except for compatible shared values	compiler-scpp/types/hash.phs	198	Override signature must match exactly except for compatible shared values: scpp\compiler\weak_hash_type::cardinality_result
+Override signature must match exactly except for compatible shared values	compiler-scpp/types/hash.phs	212	Override signature must match exactly except for compatible shared values: scpp\compiler\weak_hash_type::cardinality_result
 Override signature must match exactly except for compatible shared values	compiler-scpp/types/segment.phs	86	Override signature must match exactly except for compatible shared values: scpp\compiler\segment_type::cardinality_result

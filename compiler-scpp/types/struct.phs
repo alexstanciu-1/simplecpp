@@ -515,7 +515,7 @@ final class weak_record_type_definition extends record_handle_definition
 	}
 
 	###:migration_stub:class:weak_record_type_definition:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}
@@ -663,7 +663,7 @@ final class shared_record_type_definition extends record_handle_definition imple
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:cpp_type
-	public function cpp_type(): string
+	public override function cpp_type(): string
 	{
 		return "";
 	}

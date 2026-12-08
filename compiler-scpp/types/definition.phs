@@ -673,7 +673,7 @@ abstract class type_definition
 
 	/** Exact label domain for a single constant selection. */
 	###:migration_stub:class:type_definition:method:dispatch_label_type
-	public function dispatch_label_type(): type_definition
+	public virtual function dispatch_label_type(): type_definition
 	{
 		throw new \Exception("Unported class:type_definition:method:dispatch_label_type");
 	}

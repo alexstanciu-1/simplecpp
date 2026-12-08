@@ -11,26 +11,26 @@ namespace scpp\compiler;
 final class ast_global_declaration extends ast_literal_declaration
 {
 	###:migration_stub:class:ast_global_declaration:method:name
-	public function name(): string
+	public override function name(): string
 	{
 		return "";
 	}
 
 	###:migration_stub:class:ast_global_declaration:method:duplicate_category
-	public function duplicate_category(): declaration_duplicate_category
+	public override function duplicate_category(): declaration_duplicate_category
 	{
 		throw new \Exception("Unported class:ast_global_declaration:method:duplicate_category");
 	}
 
 	###:migration_stub:class:ast_global_declaration:method:symbol_key
-	public function symbol_key(): string
+	public override function symbol_key(): string
 	{
 		return "";
 	}
 
 	/** Return: token position of the declared name, independent of inferred/explicit type. */
 	###:migration_stub:class:ast_global_declaration:method:name_position
-	public function name_position(): uint32 /** uint32 */
+	public override function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}

@@ -254,7 +254,7 @@ final class nullable_enum_type_definition extends application_optional_type
 	}
 
 	###:migration_stub:class:nullable_enum_type_definition:method:dispatch_label_type
-	public function dispatch_label_type(): type_definition
+	public override function dispatch_label_type(): type_definition
 	{
 		throw new \Exception("Unported class:nullable_enum_type_definition:method:dispatch_label_type");
 	}
