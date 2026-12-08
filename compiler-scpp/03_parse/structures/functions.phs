@@ -622,37 +622,11 @@ final class Named_Arguments
 	{
 	}
 
-	/**
-	 * @template T of ast_parameter_declaration|type_definition
-	 * @param T[] $parameters
-	 * @return T[]
-	 */
-	###:migration_stub:class:Named_Arguments:method:evaluation_parameters
-	###:migration_issue:generic:class:Named_Arguments:method:evaluation_parameters:return:type:array The permutation preserves element type and identity. Check each caller before specializing the ordered vector.
-	###:migration_issue:generic:class:Named_Arguments:method:evaluation_parameters:parameter:parameters:type:array The permutation preserves element type and identity. Check each caller before specializing the ordered vector.
-	public function evaluation_parameters(array $parameters): array
-	{
-		return [];
-	}
-
 	/** True when native parameter order differs from the required evaluation order. */
 	###:migration_stub:class:Named_Arguments:method:reordered
 	public function reordered(): bool
 	{
 		return false;
-	}
-
-	/**
-	 * @template T
-	 * @param T[] $operands
-	 * @return T[]
-	 */
-	###:migration_stub:class:Named_Arguments:method:parameter_order
-	###:migration_issue:generic:class:Named_Arguments:method:parameter_order:return:type:array The permutation preserves element type and identity. Check each caller before specializing the ordered vector.
-	###:migration_issue:generic:class:Named_Arguments:method:parameter_order:parameter:operands:type:array The permutation preserves element type and identity. Check each caller before specializing the ordered vector.
-	public function parameter_order(array $operands): array
-	{
-		return [];
 	}
 
 	###:migration_stub:class:Named_Arguments:method:reset_preparation

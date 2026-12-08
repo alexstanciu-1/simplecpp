@@ -1,10 +1,6 @@
 common_fix	file	staged_line	diagnostic
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	111	Unknown or unsupported parameter type: \Closure
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	120	Unknown or unsupported parameter type: \Closure
-Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	633	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	633	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	653	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	653	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1503	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1503	Unknown or unsupported parameter type: array
 Exception hierarchy	compiler-scpp/compiler/diagnostics.phs	7	Base must be a class

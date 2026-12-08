@@ -629,3 +629,17 @@ Four invalid programs produced identical diagnostics and locations for a bad
 key, incompatible replacement collection, unsupported row and unsupported
 subject. All 151 mirror files parsed. Grouped preparation reports 30 diagnostics
 in 20 files. The four remaining G8 sites cleared.
+
+### G9-A named-argument positions
+
+The prepared slots map each written argument to its declaration position and
+include omitted source defaults. Call lowering and parent-constructor forwarding
+read the original parameter at that position. The bootstrap and declaration
+mirror no longer need either generic permutation method.
+
+The named-argument native check exercised the three-position cycle, side effects
+in written order, mutation of the three original reference arguments, and parent
+forwarding with an omitted middle default. The named variadic checks also passed
+for empty and unpacked tails, including parameter renames and recovery. All 151
+files parsed. The four G9-A diagnostics cleared, leaving 26 diagnostics across
+19 files. Both G9-B diagnostics remain on the inputs to `join_scoped()`.

@@ -582,16 +582,6 @@ final class Named_Arguments
 		$this->slots = $slots;
 	}
 
-	/**
-	 * @template T of ast_parameter_declaration|type_definition
-	 * @param T[] $parameters
-	 * @return T[]
-	 */
-	public function evaluation_parameters(array $parameters /** list<T> */): array /** list<T> */
-	{
-		return array_map(static fn(int $slot) => $parameters[$slot], $this->slots);
-	}
-
 	/** True when native parameter order differs from the required evaluation order. */
 	public function reordered(): bool
 	{
@@ -599,18 +589,6 @@ final class Named_Arguments
 			if ($index !== $slot) return true;
 		}
 		return false;
-	}
-
-	/**
-	 * @template T
-	 * @param T[] $operands
-	 * @return T[]
-	 */
-	public function parameter_order(array $operands /** list<T> */): array /** list<T> */
-	{
-		$ordered = $operands;
-		foreach ($this->slots as $index => $slot) $ordered[$slot] = $operands[$index];
-		return $ordered;
 	}
 
 	public function reset_preparation(): void

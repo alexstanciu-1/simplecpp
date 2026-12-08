@@ -4339,17 +4339,19 @@ CPP;
 		$callback = $function instanceof callback_type_definition;
 		$runtime = $function instanceof runtime_function;
 		$operands = $runtime && $value instanceof ast_call_expression ? $value->runtime_operands() : $value->arguments;
-		$parameters = $callback ? $function->inputs : ($runtime ? array_slice($function->parameters, 0, count($operands)) : $function->parameters);
+		$parameters = $callback ? $function->inputs : $function->parameters;
 		$variadic = $callback ? $function->variadic_slot : ($runtime || $function instanceof data_constructor_signature ? null : $function->variadic_slot());
 		// An unpacked operand already supplies the native by-value vector parameter.
 		if ($value->unpacked ?? false) $variadic = null;
+		$slots = $value->named->slots ?? null;
+		$end = count($slots ?? $parameters);
+		if ($runtime) $end = min($end, count($operands));
 		if ($variadic !== null) {
-			$last = array_pop($parameters);
+			if ($slots === null) $end = $variadic;
+			$last = $parameters[$variadic];
 			$pack = $callback ? $last : $last->type_def();
 		}
-		if (isset($value->named)) {
-			$parameters = $value->named->evaluation_parameters($parameters);
-		}
+		$first = 0;
 		$before = $this->suspensions;
 		$suspending = $value instanceof ast_data_construction ? $value->parent->suspends : ($value instanceof ast_call_expression && $value->suspending_operands);
 		// An immediately invoked result shares its factory's start token in the coroutine frame.
@@ -4367,7 +4369,9 @@ CPP;
 			$name = $selected;
 		} elseif ($callback && $value->callable_binding()->type_def() instanceof owned_callable_type) {
 			foreach ($operands as $index => $argument) {
-				if ($argument instanceof ast_name_expression || self::inert_literal_argument($argument, $parameters[$index] ?? $pack->write_type(), $value->conversion($index))) continue;
+				if ($argument instanceof ast_name_expression) continue;
+				$input = $index < $end ? $parameters[$index] : $pack->write_type();
+				if (self::inert_literal_argument($argument, $input, $value->conversion($index))) continue;
 				// An argument can replace the slot through a closure that borrows it.
 				$selected = 'selected_callable_' . $call_position;
 				$steps[] = 'const auto ' . $selected . ' = ' . $name . ';';
@@ -4379,13 +4383,13 @@ CPP;
 			$place = $this->retained_place($operands[0], $global_references, $declarations, $required_headers, $steps, owner_name: 'receiver_owner' . $suffix);
 			$steps[] = 'auto&& method_receiver' . $suffix . ' = ' . $place . ';';
 			$arguments[] = 'method_receiver' . $suffix;
-			unset($operands[0], $parameters[0]);
+			$first = 1;
 		} elseif ($runtime && $method) {
 			$receiver = $this->retained_place($operands[0], $global_references, $declarations, $required_headers, $steps, owner_name: 'receiver_owner' . $suffix);
 			$place = 'method_receiver' . $suffix;
 			$steps[] = 'auto&& ' . $place . ' = ' . $receiver . ';';
 			$name = $place . '.' . $name;
-			unset($operands[0], $parameters[0]);
+			$first = 1;
 		} elseif ($method && $function->parent instanceof ast_enum_declaration) {
 			// Enum receivers are values; capture only when argument evaluation cannot be emitted directly.
 			$receiver = $this->value_with_order($value->receiver, $global_references, $declarations, $required_headers, $receiver_reorderable, borrow_result: true);
@@ -4407,10 +4411,12 @@ CPP;
 			if ($function->has_virtual_dispatch() || $value->interface_dispatch) $name = '(' . $place . ').'
 				. ($value->ancestor_dispatch ? $function->parent->definition->cpp_type() . '::' : '') . self::virtual_name($function);
 			else $arguments[] = $place;
-		} elseif ($variadic === null && $parameters === [] && $steps === []) {
+		} elseif ($variadic === null && $end === 0 && $steps === []) {
 			return $name . '()';
 		}
-		$direct_arguments = [];
+		// PHP arrays retain insertion order. Reserve declaration slots before filling them in written order.
+		$direct_arguments = $slots === null ? [] : array_fill(0, $end, '');
+		$parameter_count = $end - $first;
 		$direct = $steps === [] && $receiver_reorderable;
 		$has_reference = false;
 		$order_sensitive = [];
@@ -4418,20 +4424,22 @@ CPP;
 		if ($suspending && $steps !== []) ++$this->async_owned_steps;
 		$argument_steps = [];
 		$constructed_arguments = [];
-		foreach ($parameters as $index => $parameter) {
+		for ($index = $first; $index < $end; ++$index) {
+			$slot = $slots[$index] ?? $index;
+			$parameter = $parameters[$slot];
 			if ($parameter instanceof ast_instance_field && !isset($operands[$index])) {
 				$type = $parameter->type_def();
 				// An absent runtime carrier has no payload to construct, retain or destroy.
 				if ($parameter->initializer === null && (($type instanceof default_reset_type && $type->cpp_trivial_value())
 					|| $type instanceof type_nullable_int64 || $type instanceof type_nullable_float64 || $type instanceof type_nullable_string)) {
-					$direct_arguments[$index] = $type->cpp_type() . '{}';
+					$direct_arguments[$slot] = $type->cpp_type() . '{}';
 					continue;
 				}
 				$default = $parameter->initializer === null ? '{}' : $this->declaration_initialization($type, $parameter->initializer, $parameter->conversion, $required_headers);
 				$temp = 'data_default_' . $this->call_token($value->start) . '_' . $index;
 				$argument_steps[$index][] = $type->cpp_type() . " $temp = $default;";
 				$constructed_arguments[$index] = true;
-				$direct_arguments[$index] = 'static_cast<' . $type->cpp_type() . "&&>($temp)";
+				$direct_arguments[$slot] = 'static_cast<' . $type->cpp_type() . "&&>($temp)";
 				$inline_index = null;
 				$direct = false;
 				continue;
@@ -4439,11 +4447,11 @@ CPP;
 			$argument = $operands[$index] ?? $parameter->effective_default();
 			$conversion = isset($operands[$index]) ? $value->conversion($index) : $parameter->default_conversion();
 			$type = $callback || $runtime ? $parameter : $parameter->type_def();
-			$by_value = $parameter instanceof ast_instance_field || ($runtime ? !$function->is_reference($value->named->slots[$index] ?? $index) : ($callback ? $function->input_mode($index) : $parameter->mode) === passing_mode::value);
+			$by_value = $parameter instanceof ast_instance_field || ($runtime ? !$function->is_reference($slot) : ($callback ? $function->input_mode($index) : $parameter->mode) === passing_mode::value);
 			$operand_safe = false;
 			$records_before = $this->record_expressions;
 			$step_start = count($this->async_steps);
-			$destination = $this->async_body && count($parameters) > 1 && $by_value
+			$destination = $this->async_body && $parameter_count > 1 && $by_value
 				&& !$type->cpp_trivial_value() && $conversion === value_conversion::identity && $argument->type_def() === $type
 				? new Cpp_Staged_Result($type, 'argument_' . $call_position . '_' . $index) : null;
 			if (!$by_value && $argument instanceof ast_field_expression) {
@@ -4471,7 +4479,7 @@ CPP;
 				}
 				fwrite(\STDERR, "$source->path:$line: " . $argument->source_text() . " — $reason\n");
 			}
-			if (($variadic !== null || count($parameters) > 1 || $method || $steps !== []) && count($this->async_steps) !== $step_start) {
+			if (($variadic !== null || $parameter_count > 1 || $method || $steps !== []) && count($this->async_steps) !== $step_start) {
 				$argument_steps[$index] = array_splice($this->async_steps, $step_start);
 				if ($operand === '' && $destination !== null) {
 					array_unshift($argument_steps[$index], $destination->declaration($required_headers));
@@ -4488,12 +4496,12 @@ CPP;
 					: $this->conversion($type, $conversion, $operand, $argument);
 			}
 			// Preparation already validated stable, exact storage for a reference parameter.
-			if ($variadic === null && !$method && $steps === [] && count($parameters) === 1 && $argument_steps === []) {
+			if ($variadic === null && !$method && $steps === [] && $parameter_count === 1 && $argument_steps === []) {
 				$tag = ($value instanceof ast_struct_default || ($value instanceof ast_data_construction && $result instanceof record_type_definition && $function instanceof ast_function_declaration)) && self::self_value_constructor($function) ? '0, ' : '';
 				return $name . '(' . $tag . $operand . ')';
 			}
-			$direct_arguments[$index] = $operand;
-			if ($runtime && $function->borrowed_local === $index && self::plain_local_read($argument, true) && $conversion === value_conversion::identity) continue;
+			$direct_arguments[$slot] = $operand;
+			if ($runtime && $function->borrowed_local === $slot && self::plain_local_read($argument, true) && $conversion === value_conversion::identity) continue;
 			$direct = $direct && $operand_safe && $type->cpp_trivial_value()
 				&& ($conversion === value_conversion::identity) && $by_value;
 			// A prepared reference binds a stable named slot without reading its value.
@@ -4511,14 +4519,15 @@ CPP;
 		}
 		if ($variadic === null && $argument_steps === [] && ($direct || ($steps === [] && !$method && $value instanceof ast_call_expression && (!($function instanceof ast_function_declaration) || !$function->is_constructor())
 			&& !$has_reference && count($order_sensitive) <= 1))) {
-			if (isset($value->named)) $direct_arguments = $value->named->parameter_order($direct_arguments);
 			return $name . '(' . implode(', ', $arguments ? [...$arguments, ...$direct_arguments] : $direct_arguments) . ')';
 		}
 		// Literal peers cannot observe effects. The last remaining scalar can run in the call
 		// after its predecessors, unless its expression needs a record destruction boundary.
-		foreach ($parameters as $index => $parameter) {
+		for ($index = $first; $index < $end; ++$index) {
+			$slot = $slots[$index] ?? $index;
+			$parameter = $parameters[$slot];
 			$type = $callback || $runtime ? $parameter : $parameter->type_def();
-			$operand = $direct_arguments[$index];
+			$operand = $direct_arguments[$slot];
 			if (isset($argument_steps[$index])) array_push($steps, ...$argument_steps[$index]);
 			if (isset($constructed_arguments[$index]) || !isset($order_sensitive[$index]) || ($index === $inline_index && $variadic === null)) {
 				continue;
@@ -4528,10 +4537,9 @@ CPP;
 			$declaration = $type instanceof callback_type_definition ? $type->cpp_declarator($temporary) : $type->cpp_type() . ' ' . $temporary;
 			$steps[] = $declaration . ' = ' . $operand . ';';
 			if ($before !== $this->suspensions && !$type->cpp_trivial_value()) ++$this->async_owned_steps;
-			$direct_arguments[$index] = $type->cpp_trivial_value() ? $temporary
+			$direct_arguments[$slot] = $type->cpp_trivial_value() ? $temporary
 				: 'static_cast<' . $type->cpp_type() . '&&>(' . $temporary . ')';
 		}
-		if (isset($value->named)) $direct_arguments = $value->named->parameter_order($direct_arguments);
 		array_push($arguments, ...$direct_arguments);
 		if ($variadic !== null) {
 			$name_pack = $this->variadic_pack($value, $variadic, $pack, $global_references, $declarations, $required_headers, $steps);
@@ -4847,10 +4855,13 @@ CPP;
 		if ($constructor !== null) {
 			$this->collect_signature_types($constructor, $declarations);
 			if (self::self_value_constructor($constructor)) $arguments[] = '0';
-			$parameters = $site->named?->evaluation_parameters($constructor->parameters) ?? $constructor->parameters;
+			$slots = $site->named->slots ?? null;
+			$count = count($slots ?? $constructor->parameters);
 			$fields = [];
 			$reordered = $site->named?->reordered();
-			foreach ($parameters as $index => $parameter) {
+			for ($index = 0; $index < $count; ++$index) {
+				$slot = $slots[$index] ?? $index;
+				$parameter = $constructor->parameters[$slot];
 				if (!$site->unpacked && $parameter->type_reference instanceof ast_variadic_type_reference) {
 					$pack = $parameter->type_def();
 					if (!isset($site->arguments[$index])) $arguments[] = $pack->lower_cpp_empty();
@@ -4869,7 +4880,7 @@ CPP;
 					? $this->conversion($type, $conversion, $this->value($argument, $globals, $declarations, $headers), $argument)
 					: $this->name($argument->local_def());
 				if ($reordered) {
-					$field = 'slot_' . $site->named->slots[$index];
+					$field = 'slot_' . $slot;
 					$fields[] = ($type instanceof callback_type_definition ? $type->cpp_declarator($field) : $parameter->mode->qualify($this->member_type($type)) . ' ' . $field) . ';';
 				}
 				$arguments[] = $value;

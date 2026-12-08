@@ -1248,8 +1248,10 @@ abstract class type_definition
 		if (!($function instanceof ast_function_declaration) || $function->parent instanceof ast_record_declaration) {
 			return false;
 		}
-		$parameters = $operand instanceof ast_named_call ? $operand->named->evaluation_parameters($function->parameters) : $function->parameters;
-		foreach ($parameters as $index => $parameter) {
+		$slots = $operand->named->slots ?? null;
+		$count = count($slots ?? $function->parameters);
+		for ($index = 0; $index < $count; ++$index) {
+			$parameter = $function->parameters[$slots[$index] ?? $index];
 			$argument = $operand->arguments[$index] ?? $parameter->default_value;
 			if ($parameter->mode !== passing_mode::value || !$parameter->type_def()->cpp_trivial_value()
 				|| !self::stable_cpp_operand($argument) || !$argument->type_def()->cpp_trivial_value()) {

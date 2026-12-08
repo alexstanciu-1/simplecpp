@@ -37,7 +37,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 03_parse/structures/constants	24	24	0	0	6
 03_parse/structures/enums	35	35	0	0	0
 03_parse/structures/expressions	141	140	0	1	0
-03_parse/structures/functions	336	318	7	11	37
+03_parse/structures/functions	332	318	7	7	37
 03_parse/structures/globals	4	4	0	0	0
 03_parse/structures/imports	9	9	0	0	0
 03_parse/structures/literals	21	20	0	1	0

@@ -8,6 +8,19 @@ from collection_goal_native import guard, revisions
 from protected_static_native import sources as static_sources
 
 
+def prove_slot_cycle(work):
+    functions = ('function mark(int $n):int {echo $n;return $n;} '
+                 'function digits(int $a,int $b=2,int $c=3):int {return 100*$a+10*$b+$c;} '
+                 'function bump(int &$a,int &$b,int &$c):void {$a+=1;$b+=10;$c+=100;}')
+    parent = 'class Base {public function __construct(int $a,int $b=2,int $c=3){echo "B",$a,$b,$c;}}'
+    child = 'class Child extends Base {public function __construct(){parent::__construct(c:mark(3),a:mark(1));}}'
+    main = ('echo digits(c:3,a:1,b:2),"/",digits(c:mark(3),a:mark(1),b:mark(2)),"/";'
+            '$x int=0;$y int=0;$z int=0;bump(c:$z,a:$x,b:$y);echo $x,",",$y,",",$z,"/";'
+            '$child=new Child();return 8;')
+    revisions(work, 'php', dict(main=main, functions=functions, base=parent, child=child),
+              [(None, None, b'123/312123/1,10,100/31B123')])
+
+
 def prove(work, flavor, quick=False):
     forms = fixture(flavor)
     fn, v = forms['function'], forms['v']
@@ -35,6 +48,11 @@ def prove(work, flavor, quick=False):
         ('target', difference.replace('right', 'offset'), 'Unknown named argument: right'),
         ('main', main.replace('right:', 'offset:'), answer),
     ], unaffected_source='plain.' + source_suffix(flavor), unaffected_revisions={9})
+
+    if flavor == 'php':
+        cycle = work / 'slot-cycle'
+        cycle.mkdir()
+        prove_slot_cycle(cycle)
 
     if quick:
         return
