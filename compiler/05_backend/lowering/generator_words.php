@@ -23,6 +23,14 @@ final readonly class generator_word_slot implements generator_word
 	public function name(): string { return $this->index === null ? 'capture.i64' : 'local.' . $this->index; }
 }
 
+/** Apply the checked byte conversion when this suspended operand is evaluated. */
+final readonly class generator_checked_byte implements generator_word
+{
+	public function __construct(public int|generator_word $operand)
+	{
+	}
+}
+
 final readonly class generator_word_binary implements generator_word
 {
 	public function __construct(public scalar_opcode $op, public int|generator_word $left, public int|generator_word $right) {}
@@ -103,8 +111,10 @@ trait Generator_Words
 
 	private function word_statement(ast_statement $s, ?ast_parameter_declaration $capture): ?generator_word_write
 	{
-		if ($s::class === ast_local_declaration::class && in_array($s->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->initialization() === value_conversion::identity) {
+		if ($s::class === ast_local_declaration::class && ((in_array($s->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->initialization() === value_conversion::identity)
+			|| ($s->type_def() === type_uint8::instance() && $s->initialization() === value_conversion::integer_checked))) {
 			$rhs = $this->word_expression($s->initializer, $capture);
+			if ($s->initialization() === value_conversion::integer_checked) $rhs = new generator_checked_byte($rhs);
 			$slot = $this->word_slots[spl_object_id($s)] = new generator_word_slot($this->word_count());
 			return new generator_word_write($slot, $rhs);
 		}
@@ -123,6 +133,7 @@ trait Generator_Words
 
 	private static function dump_word(int|generator_word $v): string
 	{
+		if ($v instanceof generator_checked_byte) return 'checked.u8(' . self::dump_word($v->operand) . ')';
 		if ($v instanceof generator_vector_read) return $v->index === null ? 'capture.vector.size' : 'capture.vector.at(' . $v->index->name() . ')';
 		if ($v instanceof generator_word_slot) return $v->name();
 		if (is_int($v)) return (string)$v;

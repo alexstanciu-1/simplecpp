@@ -11,6 +11,46 @@ trait Cpp_Generators
 	private bool $uses_box_cursor = false;
 	private bool $uses_hash_cursor = false;
 
+	/** The state transfers as one unit. The moved-from cursor has no continuation or owned captures. */
+	private static function cursor_frame(): string
+	{
+		return <<<'CPP'
+struct cursor_state {
+    int64_t resume = -1, live{};
+    void* capture{};
+    int64_t scalar{};
+    void* iteration_owner{};
+    void* vector{};
+    int64_t position{}, limit{};
+    int64_t* words{};
+    void* strings{};
+    scpp_ir::control** owners{};
+};
+struct cursor_frame : cursor_state {
+    using close_fn = void (*)(cursor_frame&) noexcept;
+    close_fn close{};
+    cursor_frame() = default;
+    cursor_frame(cursor_frame&& other) noexcept : cursor_state(other), close(other.close) {
+        static_cast<cursor_state&>(other) = {};
+        other.close = nullptr;
+    }
+    void open(close_fn cleanup, void* captured, int64_t word = 0) noexcept {
+        reset();
+        resume = 0;
+        scalar = word;
+        capture = captured;
+        close = cleanup;
+    }
+    void reset() noexcept {
+        if (close) { close(*this); close = nullptr; }
+        static_cast<cursor_state&>(*this) = {};
+    }
+    ~cursor_frame() { reset(); }
+};
+
+CPP;
+	}
+
 	private function cursor_contract(lowered_cursor_contract $contract): void
 	{
 		$this->uses_cursors = $this->uses_owners = true;
@@ -23,6 +63,10 @@ trait Cpp_Generators
 
 	private function cursor_word(int|generator_word $value, string &$text, int &$serial): string
 	{
+		if ($value instanceof generator_checked_byte) {
+			$this->uses_byte_conversion = true;
+			return 'scpp::checked_int64_to_uint8(' . $this->cursor_word($value->operand, $text, $serial) . ')';
+		}
 		if ($value instanceof generator_vector_read) {
 			$values = 'static_cast<scpp_ir::generator_vector*>(frame.capture)->values';
 			return $value->index === null ? "$values.size()" : "$values.at(" . $this->cursor_word($value->index, $text, $serial) . ')';
@@ -95,7 +139,7 @@ trait Cpp_Generators
 		$collection = in_array($generator->contract->capture_type, ['hash', 'mixed', 'dynamic'], true) ? $generator->contract->capture_type : 'vector';
 		$vector = "static_cast<scpp_ir::generator_$collection*>(frame.capture)";
 		$key = match ($generator->contract->key_type) { 'string' => ', scpp::string& key', 'i64' => ', int64_t& key', default => '' };
-		$output = match ($generator->contract->value_type) { 'string' => 'scpp::string', 'shared' => 'scpp_ir::control*', default => 'int64_t' };
+		$output = match ($generator->contract->value_type) { 'string' => 'scpp::string', 'shared', 'weak' => 'scpp_ir::control*', 'u8' => 'uint8_t', default => 'int64_t' };
 		$text .= "int64_t fn_Q_cursor_next_$name(cursor_frame& frame, $output& value$key) {\n    try {\n        for (;;) switch (frame.resume) {\n";
 		$active = $serial = 0;
 		$current = in_array($generator->contract->capture_type, ['shared', 'record'], true) ? 'frame.scalar' : "{$vector}->current";
@@ -130,6 +174,16 @@ trait Cpp_Generators
 				} elseif ($step instanceof generator_word_write) {
 					$value = $this->cursor_word($step->value, $text, $serial);
 					$text .= '            ' . $this->cursor_word($step->slot, $text, $serial) . ' = ' . $value . ";\n";
+				} elseif ($step instanceof generator_weak_value) {
+					$source = $step->source;
+					if ($source instanceof scalar_signature) {
+						$this->declarations[$source->name] = self::signature($source) . ";\n";
+						$text .= "            auto* temporary = fn_$source->name();\n";
+						$owner = 'temporary';
+					} else $owner = $source->slot === null ? 'static_cast<scpp_ir::control*>(frame.capture)' : "frame.owners[{$source->slot->index}]";
+					$text .= "            scpp_ir::replace(value, scpp_ir::retain_weak($owner), scpp_ir::drop_weak);\n";
+					if ($source instanceof scalar_signature) $text .= "            scpp_ir::drop_shared(temporary);\n";
+					$text .= "            frame.resume = " . ($i + 1) . "; return 1;\n";
 				} elseif ($step instanceof generator_owner_write && $step->source instanceof scalar_signature) {
 					$factory = $step->source;
 					$this->declarations[$factory->name] = self::signature($factory) . ";\n";
@@ -143,9 +197,6 @@ trait Cpp_Generators
 						++$active;
 						$text .= "            frame.owners[{$step->target->index}] = scpp_ir::retain_shared($owner);\n            frame.live = $step->live;\n";
 					} else $text .= "            scpp_ir::replace(value, scpp_ir::retain_shared($owner), scpp_ir::drop_shared);\n            frame.resume = " . ($i+1) . ";\n            return 1;\n";
-				} elseif ($step instanceof generator_word) {
-					$value = $this->cursor_word($step, $text, $serial);
-					$text .= '            value = ' . $value . '; frame.resume = ' . ($i+1) . "; return 1;\n";
 				} elseif ($step instanceof lowered_output) {
 					$this->uses_output = true;
 					$text .= '            scpp::echo_bytes(' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . ");\n";
@@ -183,7 +234,7 @@ trait Cpp_Generators
 				} elseif ($step instanceof generator_field_loop) {
 					++$active;
 					$this->uses_pack = true;
-					$field = self::field_name($step->field);
+					$field = $this->projected_field($step->layout->name, $step->field);
 					$text .= "            frame.vector = &static_cast<{$step->layout->name}*>(scpp_ir::require(static_cast<scpp_ir::control*>(frame.capture)))->$field;\n"
 						. "            frame.iteration_owner = scpp_ir::retain_shared(static_cast<scpp_ir::control*>(frame.capture)); frame.live = $step->live;\n"
 						. "            frame.position = 0; frame.limit = static_cast<scpp::vector_int64*>(frame.vector)->iteration_limit();\n";
@@ -225,7 +276,20 @@ trait Cpp_Generators
 				} elseif ($step instanceof generator_string_value) {
 					$value = self::cursor_text($step);
 					$text .= "            value = $value; frame.resume = " . ($i + 1) . "; return 1;\n";
-				} else $text .= "            value = " . (match ($step) { generator_vector_step::yield_current => $current, generator_scalar_step::capture => "frame.scalar", default => $step instanceof generator_capture_field ? "static_cast<{$step->layout->name}*>(scpp_ir::require(static_cast<scpp_ir::control*>(frame.capture)))->" . self::field_name($step->field) : $step }) . ";\n            frame.resume = " . ($i + 1) . ";\n            return 1;\n";
+				} else {
+					$value = match (true) {
+						$step instanceof generator_word => $this->cursor_word($step, $text, $serial),
+						$step === generator_vector_step::yield_current => $current,
+						$step === generator_scalar_step::capture => 'frame.scalar',
+						$step instanceof generator_capture_field => "static_cast<{$step->layout->name}*>(scpp_ir::require(static_cast<scpp_ir::control*>(frame.capture)))->" . $this->projected_field($step->layout->name, $step->field),
+						default => $step,
+					};
+					if ($generator->contract->value_type === 'u8') {
+						$this->uses_byte_conversion = true;
+						$value = "scpp::checked_int64_to_uint8($value)";
+					}
+					$text .= "            value = $value; frame.resume = " . ($i + 1) . "; return 1;\n";
+				}
 			}
 			$text .= "        }\n";
 		}

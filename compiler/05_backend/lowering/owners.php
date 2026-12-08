@@ -28,6 +28,19 @@ final readonly class lowered_owner_write implements lowered_operation
 	}
 }
 
+/** Arm the authored drop only after the constructor returned normally. */
+final readonly class lowered_owner_constructed implements lowered_operation
+{
+	public function __construct(public scalar_place $owner, public lowered_destructor $drop)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** Select the payload place, raising the standard empty-owner error on an empty handle. */
 final readonly class lowered_owner_require implements lowered_operation
 {
@@ -66,13 +79,40 @@ trait Lowered_Owners
 	private function assign_field(ast_field_assignment $statement): void
 	{
 		$target = $statement->target;
+		if ($target instanceof ast_field_expression && $target->key_write_root !== null) {
+			$this->scoped(fn() => $this->box_path_write($statement, $target->key_write_root, $target->receiver, $target->field));
+			return;
+		}
+		$base = $target;
+		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
+		$retain = $statement->retain_selected_owner || ($this->function->signature->async && $base instanceof ast_field_expression
+			&& $base->receiver->type_def() instanceof shared_record_type_definition && $this->suspending_operand($statement->value));
+		if (($kind = self::box_kind($target->type_def())) !== null && ($target instanceof ast_name_expression || $target->key_write_root === null)) {
+			$this->scoped(function () use ($statement, $target, $retain, $kind) {
+				$selected = $retain ? $this->collection_place($target) : null;
+				$value = $this->boxed_input($kind, $statement->value, $statement->conversion);
+				$this->function->define(scalar_opcode::box_assign, [$selected ?? $this->reference($target), $value]);
+			});
+			return;
+		}
 		$carrier = self::carrier_name($target->type_def());
-		if ($carrier === null && !$target->type_def() instanceof type_nullable_string && !self::narrow_integer($target->type_def()) && $target->type_def() !== type_uint8::instance() && $statement->conversion !== value_conversion::identity && !($statement->conversion === value_conversion::owner_view
+		if ($carrier === null && !$target->type_def() instanceof type_nullable_string && !self::narrow_integer($target->type_def()) && $target->type_def() !== type_uint8::instance() && $statement->conversion !== value_conversion::identity
+			&& !($statement->conversion === value_conversion::empty_owner && $target->type_def() instanceof shared_record_type_definition)
+			&& !($statement->conversion === value_conversion::owner_view
 			&& $target->type_def() instanceof shared_record_type_definition && $statement->value->type_def() instanceof shared_record_type_definition
 			&& in_array($target->type_def()->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true))) Scalar_Lowering::unsupported($statement);
+		$type = $target->type_def();
+		if ($type instanceof vector_type_definition && (self::nested_integer_vector($type) || Lowered_Declarations::shared_slot($type->element_type) || $type->element_type instanceof record_type_definition)) {
+			$this->scoped(function () use ($statement, $target, $type, $retain) {
+				$selected = $retain ? $this->collection_place($target) : null;
+				$value = $this->sequence_snapshot($type, $statement->value);
+				$this->sequence_op(sequence_action::replace, $type, $selected ?? $this->reference($target), $value);
+			});
+			return;
+		}
 		if (self::string_hash($target->type_def())) {
-			$this->scoped(function () use ($statement, $target) {
-				$selected = $statement->retain_selected_owner ? $this->collection_place($target) : null;
+			$this->scoped(function () use ($statement, $target, $retain) {
+				$selected = $retain ? $this->collection_place($target) : null;
 				$type = $target->type_def();
 				$value = $this->opaque_slot($type);
 				$this->write_native_value($value, $type, $statement->value, $statement->conversion);
@@ -80,18 +120,20 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if (($hash = self::native_integer_hash($target->type_def())) !== null) {
-			$this->scoped(function () use ($statement, $target, $hash) {
-				$selected = $statement->retain_selected_owner ? $this->collection_place($target) : null;
+		$application = self::application_hash_field($type);
+		$hash = in_array($application, ['hash_string_vector','hash_string_vector_table'], true) ? builtin_drop::from($application) : self::native_integer_hash($type);
+		if ($hash !== null) {
+			$this->scoped(function () use ($statement, $target, $retain, $hash, $application) {
+				$selected = $retain ? $this->collection_place($target) : null;
 				$value = $this->function->place($hash->value);
 				$this->initialize_hash($value, $hash, $statement->value);
-				$this->function->define(scalar_opcode::collection_assign, [$selected ?? $this->reference($target), $value]);
+				$this->function->define($application === null ? scalar_opcode::collection_assign : scalar_opcode::hash_take, [$selected ?? $this->reference($target), $value]);
 			});
 			return;
 		}
 		if ($target->type_def() === type_vector_int64::instance() || Lowered_Declarations::managed_record($target->type_def())) {
-			$this->scoped(function () use ($statement, $target) {
-				$selected = $statement->retain_selected_owner ? $this->collection_place($target) : null;
+			$this->scoped(function () use ($statement, $target, $retain) {
+				$selected = $retain ? $this->collection_place($target) : null;
 				if ($target->type_def() === type_vector_int64::instance()) {
 					$value = $this->function->place('vector');
 					$this->initialize_vector($value, $statement->value);
@@ -104,31 +146,28 @@ trait Lowered_Owners
 			return;
 		}
 		if ($target->type_def() instanceof type_nullable_string || in_array($target->type_def(), [type_string::instance(), type_vector_string::instance()], true)) {
-			$this->scoped(function () use ($statement, $target) {
-				$base = null;
-				if ($statement->retain_selected_owner) {
-					$owner = $this->owner_snapshot(builtin_drop::shared, $target->receiver);
-					$base = $this->function->require_owner($owner, $this->declarations->layout($target->receiver->type_def()->payload, $this->function, true));
-				}
+			$this->scoped(function () use ($statement, $target, $retain) {
+				$selected = $retain ? $this->collection_place($target) : null;
 				if ($target->type_def() instanceof type_nullable_string) {
 					$value = $this->native_value_slot('nullable_string');
 					$this->write_nullable_string($value, $statement->value, $statement->conversion);
-					$place = $base === null ? $this->reference($target) : $this->function->field($base, $target->field);
+					$place = $selected ?? $this->reference($target);
 					$this->function->instructions[] = new lowered_nullable_string_write($place, $value);
 					return;
 				}
 				$string = $target->type_def() === type_string::instance();
 				$value = $string ? $this->string_operand($statement->value) : $this->string_vector_operand($statement->value, false);
-				$place = $base === null ? $this->reference($target) : $this->function->field($base, $target->field);
+				$place = $selected ?? $this->reference($target);
 				if ($string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $value);
 				else $this->function->define(scalar_opcode::collection_assign, [$place, $value]);
 			});
 			return;
 		}
-		if ($target->type_def() instanceof shared_record_type_definition && $target instanceof ast_field_expression) {
-			$this->scoped(function () use ($statement, $target) {
+		if (($target->type_def() instanceof shared_record_type_definition || $target->type_def() instanceof owned_callable_type) && $target instanceof ast_field_expression) {
+			$this->scoped(function () use ($statement, $target, $retain) {
+				$selected = $retain ? $this->collection_place($target) : null;
 				$acquired = $this->owner_snapshot(builtin_drop::shared, $statement->value);
-				$this->function->instructions[] = new lowered_owner_write($this->reference($target), owner_opcode::take, $acquired, null, false);
+				$this->function->instructions[] = new lowered_owner_write($selected ?? $this->reference($target), owner_opcode::take, $acquired, null, false);
 			});
 			return;
 		}
@@ -139,20 +178,15 @@ trait Lowered_Owners
 			$target->type_def() === type_float64::instance() => $this->float_operand($statement->value),
 			default => $this->value($statement->value),
 		};
-		if (!$statement->retain_selected_owner) {
-			$base = $target;
-			while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
+		if (!$retain) {
 			if ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_handle_definition) {
 				$value = $rhs();
 				$this->function->store($this->reference($target), $value);
 			} else $this->function->store($this->reference($target), $rhs());
 			return;
 		}
-		if (!$target instanceof ast_field_expression || !$target->receiver->type_def() instanceof shared_record_type_definition) Scalar_Lowering::unsupported($target);
 		$this->scoped(function () use ($rhs, $target) {
-			$slot = $this->owner_snapshot(builtin_drop::shared, $target->receiver);
-			$base = $this->function->require_owner($slot, $this->declarations->layout($target->receiver->type_def()->payload, $this->function, true));
-			$field = $this->function->field($base, $target->field);
+			$field = $this->collection_place($target);
 			$this->function->store($field, $rhs());
 		});
 	}
@@ -178,15 +212,79 @@ trait Lowered_Owners
 		return $slot;
 	}
 
+	/** Hold the converted handle through subsequent operands and fail before publication if required. */
+	private function shared_argument(ast_expression $source, int $conversion): scalar_place
+	{
+		$slot = $this->owner_snapshot(builtin_drop::shared, $source);
+		if ($conversion === value_conversion::require_owner) $this->function->instructions[] = new lowered_owner_require($slot);
+		return $slot;
+	}
+
+	/** Publish the new owner only after its complete payload has been initialized. */
+	private function initialize_owned_fields(scalar_place $slot, record_type_definition $type, lowered_layout $layout, bool $initialize, ast_keyed_collection_expression|ast_collection_expression|null $source = null): void
+	{
+		$this->register_owned_layout($layout);
+		if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+		$this->scoped(function () use ($slot, $layout, $type, $source) {
+			$values = $source === null ? [] : $this->record_arguments($type, $source, $source->record_call);
+			$tmp = $this->function->place($slot->type);
+			$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, allocated_type: $this->allocated_type($type), default_layout: $layout);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
+			++$this->next_guard;
+			$this->initialize_fields($this->function->require_owner($tmp, $layout), $type, $values);
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
+		});
+	}
+
 	/** Determine the source, retain policy and the concrete payload's destructor. */
 	private function write_owner(scalar_place $slot, ast_expression $e, bool $initialize): void
 	{
+		if ($this->guarded_receivers && ($selected = $this->guarded_receivers[spl_object_id($e)] ?? null) !== null) {
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $selected, null, $initialize);
+			return;
+		}
+		$e = $this->awaited_operand($e);
+		if ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce && $e->left->type_def() instanceof shared_record_type_definition) {
+			if ($e->left instanceof ast_index_expression && $e->left->coalescing_lookup !== null) Scalar_Lowering::unsupported($e);
+			$this->begin_flow();
+			$selected = $this->owner_snapshot(builtin_drop::shared, $e->left);
+			$absent = $this->label('absent');
+			$done = $this->label('coalesced');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $done, $absent);
+			$this->function->instructions[] = $absent;
+			$this->scoped(function () use ($e, $selected) {
+				if ($e->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($e->right->operand, 'exception')]);
+				else $this->write_owner($selected, $e->right, false);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, $initialize);
+			return;
+		}
+		if (($e instanceof ast_match_expression || $e instanceof ast_ternary_expression) && Lowered_Declarations::shared_slot($e->type_def())) {
+			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			$this->write_conditional($e, function (ast_expression $arm, int $conversion) use ($slot) {
+				if ($arm instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($arm->operand, 'exception')]);
+				elseif ($conversion === value_conversion::identity || $conversion === value_conversion::empty_owner) $this->write_owner($slot, $arm, false);
+				else Scalar_Lowering::unsupported($arm);
+			});
+			return;
+		}
+		if ($e instanceof ast_nullsafe_member && ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof owned_callable_type)) {
+			$selected = $this->function->place('shared');
+			$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::empty, null, null, true);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
+			++$this->next_guard;
+			$this->with_present_receiver($e, fn() => $this->write_owner($selected, $e->operand, false));
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, $initialize);
+			return;
+		}
 		$source = $drop = $initial = $allocated = null;
-		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof vector_type_definition && $e->type_def() instanceof shared_record_type_definition) {
+		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof vector_type_definition && Lowered_Declarations::shared_slot($e->type_def())) {
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $this->sequence_source($e), null, $initialize);
 			return;
 		}
-		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof hash_type_definition && $e->type_def() instanceof owned_callable_type) {
+		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof hash_type_definition && ($e->type_def() instanceof owned_callable_type || self::owner_hash_kind($e->receiver->type_def()) !== null)) {
 			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 			$this->hash_read_into($e, $slot);
 			return;
@@ -222,6 +320,10 @@ trait Lowered_Owners
 			&& ($owner = $e->type_def()) instanceof shared_record_type_definition && $owner->payload->constructor() === null) {
 			$record = $owner->payload;
 			$layout = $this->declarations->layout($record, $this->function, true);
+			if ($layout->has_native_fields() && $record->declaration->kind === record_kind::class_type && !$record->declaration->method('__destruct')) {
+				$this->initialize_owned_fields($slot, $record, $layout, $initialize, $e);
+				return;
+			}
 			if (!$layout->scalar_fields_only($this->function->layouts) || $record->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($e);
 			$initial = $this->function->place($layout->name);
 			$this->initialize_record($initial, $e);
@@ -230,6 +332,7 @@ trait Lowered_Owners
 		}
 		if ($e instanceof ast_new_expression && ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof unique_record_type_definition)) {
 			$record = $e->type_def()->payload->declaration;
+			if (Lowered_Declarations::nested_drop_value($record->definition)) Scalar_Lowering::unsupported($e);
 			if (($constructor = $record->definition->constructor()) !== null) {
 				$this->construct_owner($slot, $e, $constructor, $initialize);
 				return;
@@ -240,16 +343,7 @@ trait Lowered_Owners
 				$type = $e->type_def()->payload;
 				$layout = $this->declarations->layout($type, $this->function, true);
 				if ($layout->has_native_fields()) {
-					$this->register_owned_layout($layout);
-					if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-					$this->scoped(function () use ($slot, $layout, $type) {
-						$tmp = $this->function->place($slot->type);
-						$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, allocated_type: $this->allocated_type($type), default_layout: $layout);
-						$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
-						++$this->next_guard;
-						$this->initialize_fields($this->function->require_owner($tmp, $layout), $type, []);
-						$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
-					});
+					$this->initialize_owned_fields($slot, $type, $layout, $initialize);
 					return;
 				}
 				$initial = $this->function->place($layout->name);

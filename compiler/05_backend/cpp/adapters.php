@@ -104,7 +104,8 @@ final class Cpp_Shared_View
 		$body = "\t" . $target->cpp_type() . " result;\n\tresult.view = source.view;\n\tresult.ptr = source.ptr;\n"
 			. "\tsource.ptr = nullptr;\n\tsource.view = nullptr;\n\treturn result;\n";
 		return new cpp_inline_adapter('shared_view', [new cpp_adapter_parameter($source, 'source', cpp_adapter_mode::value)],
-			$target, $body, true, $required ? value_conversion::require_owner : value_conversion::identity, ['scpp/owner_access.hpp']);
+			$target, $body, true, $required ? value_conversion::require_owner : value_conversion::identity, ['scpp/owner_access.hpp'],
+			$source instanceof record_handle_definition ? [$source->payload] : []);
 	}
 }
 

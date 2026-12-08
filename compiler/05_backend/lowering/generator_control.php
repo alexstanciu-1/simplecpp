@@ -88,14 +88,13 @@ trait Generator_Control
 	private function loop_states(ast_loop_statement $s, ?ast_parameter_declaration $capture, ?ast_local_binding $element,
 		Lowered_Declarations $declarations, array &$state, int $live): void
 	{
+		$outer = $live;
+		if ($s instanceof ast_for_statement) $live = $this->steps($s->initializers, $capture, $element, $declarations, $state, $live);
 		$test = new generator_target($live);
 		$body = new generator_target($live);
 		$end = new generator_target($live);
 		$update = $s instanceof ast_for_statement ? new generator_target($live) : $test;
 		$this->loop_targets[spl_object_id($s)] = [$end, $update];
-		if ($s instanceof ast_for_statement) {
-			foreach ($s->initializers as $init) $state[] = $this->word_statement($init, $capture) ?? Scalar_Lowering::unsupported($init);
-		}
 		$this->goto_state($state, $s instanceof ast_do_while_statement ? $body : $test, $live);
 		$test->state = count($this->states);
 		$conditions = $s instanceof ast_for_statement ? $s->conditions : [$s->condition];
@@ -111,6 +110,11 @@ trait Generator_Control
 			$this->goto_state($state, $test, $live);
 		}
 		$end->state = count($this->states);
+		if ($outer !== $live) {
+			$after = new generator_target($outer);
+			$this->goto_state($state, $after, $live);
+			$after->state = count($this->states);
+		}
 		unset($this->loop_targets[spl_object_id($s)]);
 	}
 }

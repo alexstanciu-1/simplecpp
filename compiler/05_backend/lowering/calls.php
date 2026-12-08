@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../argument_evaluation.php';
+
 /** Evaluate written operands before binding their results to positional ABI slots. */
 trait Scalar_Calls
 {
@@ -17,11 +19,41 @@ trait Scalar_Calls
 		return $slot;
 	}
 
+	/** An await resumes in its current coroutine or drives the scheduler from a synchronous caller. */
+	private function awaited_operand(ast_expression $expression): ast_expression
+	{
+		if (!$expression instanceof ast_await_expression) return $expression;
+		if ($expression->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($expression);
+		return $expression->operand;
+	}
+
+	/** A suspending right operand requires its write destination to survive until resumption. */
+	private function suspending_operand(ast_expression $e): bool
+	{
+		return match (true) {
+			$e instanceof ast_await_expression, $e instanceof ast_comparison_chain, $e instanceof ast_match_expression,
+				$e instanceof ast_collection_expression, $e instanceof ast_keyed_collection_expression => $e->suspends,
+			$e instanceof ast_call_expression => $e->suspending_operands,
+			$e instanceof ast_binary_expression => $this->suspending_operand($e->left) || $this->suspending_operand($e->right),
+			$e instanceof ast_ternary_expression => $this->suspending_operand($e->condition)
+				|| ($e->when_true !== null && $this->suspending_operand($e->when_true)) || $this->suspending_operand($e->when_false),
+			$e instanceof ast_index_expression => $this->suspending_operand($e->receiver) || $this->suspending_operand($e->index),
+			$e instanceof ast_field_expression, $e instanceof ast_qualified_data => $this->suspending_operand($e->receiver),
+			$e instanceof ast_unary_expression, $e instanceof ast_not_expression, $e instanceof ast_cast_expression,
+				$e instanceof ast_isset_expression, $e instanceof ast_nullsafe_member, $e instanceof ast_object_access_expression,
+				$e instanceof ast_throw_expression, $e instanceof ast_ownership_expression => $this->suspending_operand($e->operand),
+			$e instanceof ast_construction_expression => array_any($e->arguments, $this->suspending_operand(...)),
+			$e instanceof ast_take_expression => $this->suspending_operand($e->input),
+			$e instanceof ast_condition_assignment => $this->suspending_operand($e->value),
+			default => false,
+		};
+	}
+
 	/** Construct a pack from a typed literal or snapshot existing vector storage. */
 	private function pack_snapshot(ast_expression $source): string
 	{
 		if ($source::class !== ast_collection_expression::class) {
-			$slot = $this->pack($source);
+			$slot = $source instanceof ast_name_expression ? $this->pack($source) : $this->scalar_collection_operand($source);
 			return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_pack : scalar_opcode::pack_copy, [$slot]);
 		}
 		$elements = [];
@@ -61,6 +93,21 @@ trait Scalar_Calls
 	private function call(ast_call_expression $site, ?scalar_place $destination = null): int|string|scalar_place
 	{
 		$built = $site->type_def();
+		if ($site->qualifier === call_qualifier::stored_value && $site->receiver->type_def() instanceof owned_callable_type) {
+			return $this->invoke_owned($site, $site->receiver, $destination);
+		}
+		$method = $site->runtime_binding();
+		if ($method?->receiver_method && ($method->parameters[0] ?? null) instanceof weak_record_type_definition
+			&& $method === $method->parameters[0]->runtime_method('is_empty')) {
+			$receiver = $site->receiver;
+			$out = $this->function->place();
+			$this->scoped(function () use ($receiver, $out) {
+				$weak = $receiver instanceof ast_name_expression ? $this->reference($receiver) : $this->owner_snapshot(builtin_drop::weak, $receiver);
+				$present = $this->function->define(scalar_opcode::owner_present, [$weak]);
+				$this->function->store($out, $this->function->define(scalar_opcode::is_zero, [$present]));
+			});
+			return $this->function->load($out);
+		}
 		if ($built instanceof enum_type_definition && $site->runtime_binding() === $built->helper_function(dependency_use::enum_from_value)) {
 			return $this->checked_enum_value($built, $site);
 		}
@@ -89,9 +136,15 @@ trait Scalar_Calls
 		if ($site->receiver !== null && !$site->runtime_binding()?->type_qualified && $site->member_separator !== token_kind::scope
 			&& in_array($site->name, ['has', 'remove', 'clear'], true) && count($site->arguments) === ($site->name === 'clear' ? 0 : 1)) {
 			$type = $site->receiver->type_def();
+			if ($site->name === 'clear' && $type instanceof vector_type_definition && ($type->element_type instanceof record_type_definition || $type->element_type instanceof shared_record_type_definition)) {
+				$this->sequence_op(sequence_action::clear, $type, $this->sequence_source($site->receiver));
+				return 0;
+			}
 			if (self::native_collection($type) || self::native_integer_hash($type) !== null || in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true)) {
 				$out = $site->name === 'clear' ? null : $this->function->place();
-				$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($site->receiver, $site->name, $site->arguments[0] ?? null, $out));
+				// Prepared runtime operands include the receiver at index zero.
+				$conversion = $site->arguments && $site->runtime_binding() !== null ? $site->conversion(1) : value_conversion::identity;
+				$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($site->receiver, $site->name, $site->arguments[0] ?? null, $out, $conversion));
 				return $out === null ? 0 : $this->function->load($out);
 			}
 		}
@@ -151,7 +204,7 @@ trait Scalar_Calls
 			return $this->function->load($result);
 		}
 		if ($callee instanceof prepared_kind_predicate) return $this->kind_test($callee, $site->arguments[0]);
-		if ($callee instanceof runtime_function && $callee->name() === 'get_line' && $site->receiver && self::error_type($site->receiver->type_def()) === 'exception') {
+		if ($callee instanceof runtime_function && $callee->name() === 'get_line' && $site->receiver && $this->exception_operand($site->receiver)) {
 			$out = $this->function->place();
 			$this->scoped(fn() => $this->function->store($out, $this->function->define(scalar_opcode::error_line, [$this->error_value($site->receiver, 'exception')])));
 			return $this->function->load($out);
@@ -176,27 +229,42 @@ trait Scalar_Calls
 			});
 			return $this->function->load($result);
 		}
+		if ($callee instanceof runtime_function && in_array($callee->name(), ['hash_contains', 'has'], true) && isset($site->arguments[0])
+			&& (self::native_integer_hash($site->arguments[0]->type_def()) !== null || self::owner_hash_kind($site->arguments[0]->type_def()) !== null || self::bool_hash_kind($site->arguments[0]->type_def()) !== null || self::string_hash($site->arguments[0]->type_def()))) {
+			$result = $this->function->place();
+			$this->scoped(function () use ($result, $site) {
+				$table = $this->collection_place($site->arguments[0]);
+				$this->function->store($result, $this->function->define(scalar_opcode::hash_has, [$table, $this->hash_key($site->arguments[1])]));
+			});
+			return $this->function->load($result);
+		}
 		if (!$callee instanceof ast_function_declaration || ($site->receiver !== null && !$callee->is_static && !$callee->has_receiver() && $site->member_separator !== token_kind::dot)) Scalar_Lowering::unsupported($site);
 		$signature = $this->signatures[spl_object_id($callee)] ?? Scalar_Lowering::unsupported($site);
+		foreach ($callee->parameters as $parameter) {
+			if (($table = lowered_record_table::from($parameter->type_def())) !== null) {
+				$this->register_record_table($table, $parameter->type_def());
+			}
+		}
 		foreach ([...$signature->parameter_types, $signature->output] as $type) {
 			if ($type === 'ir_segment_range') $this->range_layout();
-			if (self::carrier_layout_name($type)) $this->carrier_layout($type);
+			if (lowered_layout::carrier_layout_name($type)) $this->carrier_layout($type);
 		}
-		foreach ($signature->parameter_types as $i => $type) if ($signature->inputs[$i] !== 'snapshot' && $type !== 'callback_view' && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
-		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && !in_array($signature->output, ['i64', 'u64'], true) && !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
+		foreach ($signature->parameter_types as $i => $type) if ($signature->inputs[$i] !== 'snapshot' && $type !== 'sequence' && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && $type !== 'callback_view' && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && !in_array($signature->output, ['i64', 'u64', 'string'], true) && !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
 		if ($destination === null && self::string_hash($site->type_def()) && $signature->indirect_result()) {
 			$slot = $this->opaque_slot($site->type_def());
 			$this->call($site, $slot);
 			return $slot;
 		}
-		if ($destination === null && ($hash = self::native_integer_hash($site->type_def()) ?? self::record_hash($site->type_def())) !== null && $signature->indirect_result()) {
-			$slot = $this->function->place($hash->value);
+		if ($destination === null && ($hash = self::native_integer_hash($site->type_def()) ?? self::owner_hash_kind($site->type_def()) ?? self::record_hash($site->type_def())) !== null && $signature->indirect_result()) {
+			$slot = $this->hash_slot($site->type_def(), $hash);
 			$this->initialize_hash($slot, $hash, $site);
 			return $slot;
 		}
 		if ($destination === null && $signature->output === 'nullable_string') return $this->nullable_string_operand($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
 		if ($destination === null && $signature->record_result) return $this->record_source($site);
+		if ($destination === null && $signature->sequence_element !== null) return $this->sequence_source($site);
 		if ($destination === null && $signature->output === 'vector_string') return $this->string_vector_operand($site, false);
 		if ($destination === null && $signature->output === 'vector') {
 			$slot = $this->function->place('vector');
@@ -207,7 +275,7 @@ trait Scalar_Calls
 		if ($signature->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($signature->output), $site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
 		if ($callee->has_receiver()) return $this->method_call($site, $signature, $destination);
-		if (!$signature->void && $signature->output === 'i64' && $signature->return_origin === null && ($signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
+		if (!$signature->void && $signature->output === 'i64' && $signature->return_origin === null && ($this->staged_record_boundary($site, $signature, $callee) !== null || $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site, $signature) {
 				$this->function->store($result, $this->bound_call($site, $signature, null));
@@ -248,6 +316,9 @@ trait Scalar_Calls
 			});
 			return $this->function->load($result);
 		}
+		if ($source instanceof ast_index_expression && $source->type_def() === type_vector_int64::instance() && $source->receiver->type_def() instanceof hash_type_definition) {
+			return $this->function->define(scalar_opcode::vector_size, [$this->scalar_collection_operand($source)]);
+		}
 		if ($source->type_def() === type_vector_string::instance()) return $this->function->define(scalar_opcode::vector_size, [$this->reference($source)]);
 		if ($source->type_def() instanceof segment_type) return $this->function->define(scalar_opcode::segment_size, [$this->reference($source)]);
 		if (self::box_kind($source->type_def()) !== null) return $this->function->define(scalar_opcode::box_size, [$this->reference($source)]);
@@ -257,12 +328,12 @@ trait Scalar_Calls
 			return $this->function->load($out);
 		}
 		if ($source->type_def() instanceof hash_type_definition)
-			return $this->function->define(scalar_opcode::hash_size, [$this->reference($source)]);
+			return $this->function->define(scalar_opcode::hash_size, [$this->collection_place($source)]);
 		if (($type = $source->type_def()) instanceof fixed_array_type) {
 			$this->scoped(fn() => $this->fixed_source($source));
 			return $type->extent;
 		}
-		if ($type instanceof vector_type_definition && $type->element_type instanceof record_type_definition) {
+		if ($type instanceof vector_type_definition && ($type->element_type instanceof record_type_definition || $type->element_type instanceof shared_record_type_definition)) {
 			return $this->function->define(scalar_opcode::sequence_size, [$this->sequence_source($source)]);
 		}
 		$slot = $this->pack($source);
@@ -279,6 +350,38 @@ trait Scalar_Calls
 		return $signature->return_origin !== null ? new scalar_place($result, $signature->output) : $result;
 	}
 
+	/** Find the final ordered operand when a staged record must move into its parameter. */
+	private function staged_record_boundary(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, ?ast_function_declaration $target): ?int
+	{
+		if ($target === null || !in_array('snapshot', $signature->inputs, true)) return null;
+		$has_record = false;
+		$count = 0;
+		$last = null;
+		foreach ($site->arguments as $i => $operand) {
+			$slot = $site->named->slots[$i] ?? $i;
+			$parameter = $target->parameters[$slot] ?? null;
+			if ($parameter === null || $parameter->mode !== passing_mode::value) continue;
+			$type = $parameter->type_def();
+			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type) && isset($this->declarations->destructors[$type->declaration->name()])) $has_record = true;
+			if (inert_literal_argument($operand, $type, $site->conversion($i))) continue;
+			++$count;
+			$last = $i;
+		}
+		return $has_record && $count > 1 ? $last : null;
+	}
+
+	/** Move staged values into independent parameter slots, preserving each moved-from object's lifetime.
+	 * @param array<int,array{record_type_definition,scalar_place}> $staged_records @param array<int,scalar_place|string|int> $args */
+	private function move_staged_arguments(array &$staged_records, array &$args): void
+	{
+		foreach ($staged_records as $slot => [$type, $staged]) {
+			$args[$slot] = $this->record_slot($type);
+			$this->copy_record($args[$slot], $staged, true);
+			$this->arm_record_destructor($type, $args[$slot]);
+		}
+		$staged_records = [];
+	}
+
 	/** Evaluate written operands before ordering them for a call or constructor. @return list<scalar_place|string|int> */
 	private function arguments(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, bool $has_receiver, ?ast_function_declaration $constructor = null): array
 	{
@@ -286,7 +389,11 @@ trait Scalar_Calls
 		$target = $site instanceof ast_call_expression && $site->has_direct_signature() ? $site->implementation() : $constructor;
 		$args = [];
 		$elements = [];
+		$staged_records = [];
+		$last_effect = $this->staged_record_boundary($site, $signature, $target instanceof ast_function_declaration ? $target : null);
+
 		foreach ($site->arguments as $i => $operand) {
+			if ($staged_records && $i === $last_effect && $operand->type_def()->cpp_trivial_value()) $this->move_staged_arguments($staged_records, $args);
 			$slot = $site->named->slots[$i] ?? $i;
 			$conversion = $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
@@ -302,6 +409,26 @@ trait Scalar_Calls
 				else Scalar_Lowering::unsupported($operand);
 				continue;
 			}
+			if ($parameter !== null && in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true)) {
+				if ($parameter->mode === passing_mode::value) {
+					$args[$slot] = $this->function->place($type);
+					$this->initialize_hash($args[$slot], builtin_drop::from($type), $operand);
+				} else $args[$slot] = $this->collection_place($operand);
+				continue;
+			}
+			if ($parameter !== null && $type === 'sequence') {
+				$args[$slot] = $parameter->mode === passing_mode::value ? $this->sequence_snapshot($parameter->type_def(), $operand) : $this->reference($operand);
+				continue;
+			}
+			if ($parameter !== null && ($table = lowered_record_table::from($parameter->type_def())) !== null) {
+				if ($parameter->mode !== passing_mode::value) {
+					$args[$slot] = $this->reference($operand);
+					continue;
+				}
+				$args[$slot] = $this->hash_slot($parameter->type_def(), $table->kind);
+				$this->initialize_hash($args[$slot], $table->kind, $operand);
+				continue;
+			}
 			if ($parameter !== null && ($hash = self::native_integer_hash($parameter->type_def())) !== null) {
 				if ($parameter->mode === passing_mode::value) {
 					$args[$slot] = $this->function->place($hash->value);
@@ -310,12 +437,22 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($parameter !== null && ($kind = self::box_kind($parameter->type_def())) !== null) {
-				$args[$slot] = $parameter->mode === passing_mode::value ? $this->boxed_input($kind, $operand) : $this->reference($operand);
+				$args[$slot] = $parameter->mode === passing_mode::value ? $this->boxed_input($kind, $operand, $conversion) : $this->reference($operand);
 				continue;
 			}
 			if (str_starts_with($type, 'r_') && ($signature->inputs[$slot] ?? null) === 'snapshot') {
+				if ($last_effect !== null && Lowered_Declarations::managed_record($operand->type_def()) && isset($this->declarations->destructors[$operand->type_def()->declaration->name()])) {
+					$staged = $this->record_slot($operand->type_def());
+					$this->scoped(fn() => $this->initialize_record_value($staged, $operand));
+					$this->arm_record_destructor($operand->type_def(), $staged);
+					$staged_records[$slot] = [$operand->type_def(), $staged];
+					continue;
+				}
 				$args[$slot] = $this->record_slot($operand->type_def());
-				$this->copy_record($args[$slot], $this->record_source($operand));
+				if (isset($this->declarations->destructors[$operand->type_def()->declaration->name()]) && Lowered_Declarations::managed_record($operand->type_def())) {
+					$this->scoped(fn() => $this->initialize_record_value($args[$slot], $operand));
+					$this->arm_record_destructor($operand->type_def(), $args[$slot]);
+				} else $this->copy_record($args[$slot], $this->record_source($operand));
 				continue;
 			}
 			if ($type === 'vector' && ($signature->inputs[$slot] ?? null) === 'snapshot') {
@@ -326,6 +463,18 @@ trait Scalar_Calls
 			if ($type === 'vector_string' && $conversion === value_conversion::identity) {
 				$args[$slot] = $signature->inputs[$slot] === 'snapshot' || $signature->inputs[$slot] === 'value'
 					? $this->string_vector_operand($operand, true) : $this->reference($operand);
+				continue;
+			}
+			if ($conversion === value_conversion::boxed_nullable_argument && in_array($type, ['nullable_string', 'ir_nullable_int64'], true)) {
+				$recipe = $parameter?->type_def()->cpp_conversion_adapter($conversion, $operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+				$box = $this->box_operand($operand);
+				if ($type === 'nullable_string') $out = $this->native_value_slot($type);
+				else {
+					$this->carrier_layout($type);
+					$out = $this->function->place($type);
+				}
+				$this->numeric_recipe($recipe, [new lowered_runtime_argument($box->type, $box)], $out);
+				$args[$slot] = $type === 'nullable_string' ? $out : $this->function->load($out);
 				continue;
 			}
 			if ($type === 'nullable_string') {
@@ -375,8 +524,18 @@ trait Scalar_Calls
 				} else $args[$slot] = $src;
 				continue;
 			}
-			if (self::carrier_layout_name($signature->parameter_types[$slot] ?? '') && $signature->inputs[$slot] === 'value') {
+			if (lowered_layout::carrier_layout_name($signature->parameter_types[$slot] ?? '') && $signature->inputs[$slot] === 'value') {
 				$args[$slot] = $this->carrier_value($signature->parameter_types[$slot], $operand, $conversion);
+				continue;
+			}
+			if ($type === 'string' && $signature->inputs[$slot] === 'value' && $slot !== $tail
+				&& in_array($conversion, [value_conversion::identity, value_conversion::unbox_typed, value_conversion::EXTRACT | value_conversion::identity], true)) {
+				$args[$slot] = $this->function->place('string');
+				$this->initialize_string($args[$slot], $operand, $conversion);
+				continue;
+			}
+			if ($conversion === value_conversion::empty_owner && $type === 'shared' && $signature->inputs[$slot] === 'value') {
+				$args[$slot] = $this->owner_snapshot(builtin_drop::shared, $operand);
 				continue;
 			}
 			if ($conversion !== value_conversion::identity) {
@@ -402,15 +561,12 @@ trait Scalar_Calls
 			} elseif (($signature->parameter_types[$slot] ?? null) === 'segment') {
 				$args[$slot] = $this->reference($operand);
 			} elseif (($signature->parameter_types[$slot] ?? null) === 'string') {
-				if ($signature->inputs[$slot] === 'value') {
-					$place = $this->function->place('string');
-					$this->initialize_string($place, $operand);
-					$args[$slot] = $place;
-				} else $args[$slot] = $signature->inputs[$slot] === 'view' ? $this->string_operand($operand) : $this->reference($operand);
+				$args[$slot] = $signature->inputs[$slot] === 'view' ? $this->string_operand($operand) : $this->reference($operand);
 			} else {
 				$args[$slot] = $signature->inputs[$slot] === 'value' ? $this->value($operand) : $this->reference($operand);
 			}
 		}
+		if ($staged_records) $this->move_staged_arguments($staged_records, $args);
 		if ($tail !== null && !isset($args[$tail])) $args[$tail] = $this->function->define(scalar_opcode::pack, $elements);
 		$ordered = [];
 		$count = count($signature->inputs) - (int)$has_receiver;
@@ -426,7 +582,7 @@ trait Scalar_Calls
 	private function default_operand(scalar_signature $signature, int $slot): int|string|scalar_place
 	{
 		$value = $signature->defaults[$slot];
-		if (self::carrier_layout_name($type = $signature->parameter_types[$slot] ?? '')) {
+		if (lowered_layout::carrier_layout_name($type = $signature->parameter_types[$slot] ?? '')) {
 			$this->carrier_layout($type);
 			$place = $this->function->place($type);
 			$this->function->store($this->function->field($place, 'present'), 1);

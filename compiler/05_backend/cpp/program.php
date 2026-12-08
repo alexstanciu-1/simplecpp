@@ -22,7 +22,7 @@ final class Cpp_Program
 		$root = $program->session?->cpp_namespace ?? 'App';
 		$grouped = $program->session?->group_async_methods ?? false;
 		$reflection = $program->session?->reflection ?? false;
-		if ($previous === null || $previous->reflection !== $reflection || $previous->cpp_namespace !== $root || $previous->group_async_methods !== $grouped) {
+		if ($previous === null || $previous->lowering !== cpp_bundle_lowering::current || $previous->reflection !== $reflection || $previous->cpp_namespace !== $root || $previous->group_async_methods !== $grouped) {
 			$changed = null;
 		}
 		$layouts = [];
@@ -76,6 +76,17 @@ final class Cpp_Program
 			foreach ($requested as $adapter => $text) self::merge_adapter($adapter_files, $adapter, $text);
 		}
 		$output = self::assemble($program->entry_path, $bodies, $root);
+		[$native, $links] = self::native_inputs($program);
+		return new cpp_program_output($output->entry_path, $output->source_units, array_merge($output->files, $partition_files, $header_files, $adapter_files, $headers->grouped_methods_unit($adapter_files)), $native,
+			$links, $emitted, $root, $source_adapters, $grouped,
+			isset($adapter_files[Cpp_Emitter::source_path_header()]) ? $headers->source_root : null, $reflection, $partitions, $namespaces);
+	}
+
+	/** Collect external sources and dependency archives in native link order.
+	 * @return array{list<string>,list<string>}
+	 */
+	public static function native_inputs(prepared_program $program): array
+	{
 		$native = [];
 		foreach ($program->session?->units() ?? [] as $unit) {
 			if ($unit->module->type === 'c++') {
@@ -89,9 +100,7 @@ final class Cpp_Program
 			}
 		}
 		sort($native, \SORT_STRING);
-		return new cpp_program_output($output->entry_path, $output->source_units, array_merge($output->files, $partition_files, $header_files, $adapter_files, $headers->grouped_methods_unit($adapter_files)), $native,
-			array_values(array_unique($links)), $emitted, $root, $source_adapters, $grouped,
-			isset($adapter_files[Cpp_Emitter::source_path_header()]) ? $headers->source_root : null, $reflection, $partitions, $namespaces);
+		return [$native, array_values(array_unique($links))];
 	}
 
 	/** Merge source-private adapter text after lowering; differing expansions cannot silently share a symbol. @param string[] $files */
@@ -111,7 +120,7 @@ final class Cpp_Program
 	 *
 	 * @param string[] $bodies
 	 */
-	public static function assemble(string $entry_path, array $bodies /** array<string,string> */, string $root = 'App'): cpp_program_output
+	public static function assemble(string $entry_path, array $bodies /** array<string,string> */, string $root = 'App', ?string $entry_adapter = null): cpp_program_output
 	{
 		$units = [];
 		$files = [];
@@ -122,15 +131,15 @@ final class Cpp_Program
 			$units[$path] = $unit;
 			$files[$unit] = $bodies[$path];
 		}
-		$files['entry.cpp'] = "// Generated adapter for the explicitly selected entry.\n"
+		$files['entry.cpp'] = $entry_adapter ?? "// Generated adapter for the explicitly selected entry.\n"
 			. Cpp_Emitter::namespace_body($root, "int scpp_entry_body();\n") . self::main_adapter($root);
 		return new cpp_program_output($entry_path, $units, $files, cpp_namespace: $root);
 	}
 
 	/** Wrap the selected entry so native unwinding completes before reporting an uncaught failure. */
-	public static function main_adapter(string $root): string
+	public static function main_adapter(string $root, string $function = 'scpp_entry_body'): string
 	{
-		$entry = '::' . ($root === '' ? '' : $root . '::') . 'scpp_entry_body';
+		$entry = '::' . ($root === '' ? '' : $root . '::') . $function;
 		if (!Cpp_Entry_Binding::ARGUMENTS) {
 			return "\n#include <scpp/entry.hpp>\nint main() { return ::scpp::run_entry_with_exceptions($entry); }\n";
 		}

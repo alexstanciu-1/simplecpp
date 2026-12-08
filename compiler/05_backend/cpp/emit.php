@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/../named_record_return.php';
+require_once __DIR__ . '/../argument_evaluation.php';
 
 /** Spells the already-selected entry exit conversion through the public runtime boundary. */
 final class Cpp_Exit
@@ -3865,7 +3866,7 @@ CPP;
 					// A borrowed local names its wrapper. Native code reads its storage after all operands run.
 					if ($function->borrowed_local === $index && self::plain_local_read($argument, true) && $conversion === value_conversion::identity) continue;
 					// A prepared writable reference names stable storage; binding it does not read its value.
-					if (!$function->is_reference($index) && !self::inert_literal_argument(
+					if (!$function->is_reference($index) && !inert_literal_argument(
 						$argument, $function->parameters[$index], $conversion)) {
 						$capture_indices[] = $index;
 						// Only the last order-sensitive operand can execute after the earlier captures.
@@ -4192,7 +4193,7 @@ CPP;
 			$name = $selected;
 		} elseif ($callback && $value->callable_binding()->type_def() instanceof owned_callable_type) {
 			foreach ($operands as $index => $argument) {
-				if ($argument instanceof ast_name_expression || self::inert_literal_argument($argument, $parameters[$index] ?? $pack->write_type(), $value->conversion($index))) continue;
+				if ($argument instanceof ast_name_expression || inert_literal_argument($argument, $parameters[$index] ?? $pack->write_type(), $value->conversion($index))) continue;
 				// An argument can replace the slot through a closure that borrows it.
 				$selected = 'selected_callable_' . $call_position;
 				$steps[] = 'const auto ' . $selected . ' = ' . $name . ';';
@@ -4324,7 +4325,7 @@ CPP;
 			// A prepared reference binds a stable named slot without reading its value.
 			if (!$by_value) {
 				$has_reference = true;
-			} elseif (!self::inert_literal_argument($argument, $type, $conversion)) {
+			} elseif (!inert_literal_argument($argument, $type, $conversion)) {
 				$order_sensitive[$index] = true;
 				$inline_index = $type->cpp_trivial_value() && $this->record_expressions === $records_before ? $index : null;
 			}
@@ -5107,24 +5108,15 @@ CPP;
 	private static function constant_compound_operand(ast_expression $value): bool
 	{
 		while ($value instanceof ast_cast_expression) {
-			if (!self::inert_scalar_conversion($value->type_def(), $value->conversion())) return false;
+			if (!inert_scalar_conversion($value->type_def(), $value->conversion())) return false;
 			$value = $value->operand;
 		}
 		if ($value instanceof ast_name_expression && !($value instanceof ast_qualified_data)) {
 			$constant = $value->declaration();
 			return $constant instanceof runtime_integer_constant || ($constant instanceof ast_constant_declaration
-				&& self::inert_literal_argument($constant->initializer, $constant->type_def(), $constant->initialization()));
+				&& inert_literal_argument($constant->initializer, $constant->type_def(), $constant->initialization()));
 		}
 		return $value instanceof ast_integer_expression || $value instanceof ast_float_expression || $value instanceof ast_keyword_expression;
-	}
-
-	/** Literal initialization cannot observe a sibling when the prepared scalar conversion cannot fail. */
-	private static function inert_literal_argument(ast_expression $argument, type_definition $type, int $conversion): bool
-	{
-		// An owning conversion can allocate, and a lambda can snapshot a sibling's mutable storage.
-		if ($type instanceof owned_callable_type) return false;
-		return $argument instanceof ast_callable_reference || $argument instanceof ast_lambda_expression || (($argument instanceof ast_integer_expression || $argument instanceof ast_float_expression
-			|| $argument instanceof ast_keyword_expression) && self::inert_scalar_conversion($type, $conversion));
 	}
 
 	/** A synchronous reader can borrow a reference parameter as its collection operand. */
@@ -5139,17 +5131,6 @@ CPP;
 		return $binding !== null && $binding::class === ast_local_declaration::class;
 	}
 
-	/** Only plain, nonthrowing scalar conversions can move across an old-value read. */
-	private static function inert_scalar_conversion(type_definition $type, int $conversion): bool
-	{
-		if (!$type->cpp_trivial_value()) return false;
-		return match ($conversion) {
-			value_conversion::identity, value_conversion::boolean_integer, value_conversion::integer_boolean,
-			value_conversion::integer_widen, value_conversion::integer_proven, value_conversion::numeric_floating,
-			value_conversion::floating_boolean, value_conversion::floating_integer_proven => true,
-			default => false,
-		};
-	}
 
 	private static function imports(string $flavor): string
 	{

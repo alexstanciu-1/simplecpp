@@ -54,7 +54,8 @@ final readonly class lowered_native_adapter
 			array_push($headers, ...$p->type->cpp_headers());
 		}
 		$this->headers = array_unique($headers);
-		$this->lambda = '[](' . implode(', ', $parameters) . ") {\n" . $alias . $adapter->body . '}';
+		$result = !$adapter->pointer_result && $adapter->result instanceof carrier_type_definition ? ' -> ' . $adapter->result->cpp_type() : '';
+		$this->lambda = '[](' . implode(', ', $parameters) . ")$result {\n" . $alias . $adapter->body . '}';
 	}
 }
 
@@ -91,8 +92,10 @@ trait Lowered_Runtime_Calls
 		}
 		if (!$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
 		if ($fn->type_qualified) $receiver = null;
-		if ($receiver !== null && ((!in_array($receiver->type_def(), [type_string::instance(), type_vector_string::instance()], true) && !$receiver->type_def() instanceof type_json_pull_reader && !($fn instanceof runtime_function && $fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
-		if (($fn->receiver_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
+		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition
+			&& ($fn->parameters[0] ?? null) === $receiver->type_def() && in_array($fn->name(), ['has', 'remove', 'clear'], true);
+		if ($receiver !== null && ((!$boxed_method && !in_array($receiver->type_def(), [type_string::instance(), type_vector_string::instance()], true) && !$receiver->type_def() instanceof type_json_pull_reader && !($fn instanceof runtime_function && $fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
+		if (($fn->receiver_method && !$boxed_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
 			|| $fn->symbol === '' || $fn->header === '' || ($fn->overloaded_first && !in_array($fn->parameters[0], [type_int64::instance(), type_float64::instance()], true))) return null;
 		if ($fn instanceof collection_transform_function) {
 			$source = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
@@ -119,6 +122,11 @@ trait Lowered_Runtime_Calls
 			if (in_array(self::carrier_name($type), ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true) && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot) && !$fn->is_reference($slot) && self::native_extract($type, $argument, $site->conversion($i))) continue;
 			if ($type === type_string::instance() && !$fn->is_reference($slot) && self::box_kind($argument->type_def()) !== null && $site->conversion($i) === value_conversion::unbox_typed) continue;
+			if ($type === type_string::instance() && !$fn->is_reference($slot) && $argument->type_def() instanceof carrier_type_definition
+				&& $argument->type_def()->payload_type === $type && $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
+			if ($type === type_int64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+				&& $argument->type_def() instanceof carrier_type_definition && $argument->type_def()->payload_type === $type
+				&& $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
 			if ($type === type_float64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
 				&& $site->conversion($i) === value_conversion::numeric_floating) continue;
 			if ($site->conversion($i) !== value_conversion::identity) return null;
@@ -277,7 +285,7 @@ trait Lowered_Runtime_Calls
 				continue;
 			}
 			if (($box = self::box_kind($type)) !== null && !$fn->is_reference($slot)) {
-				$source = $this->reference($argument);
+				$source = $this->box_operand($argument);
 				if ($i !== array_key_last($operands) && $fn->borrowed_local !== $slot) {
 					$copy = $this->function->place($box->value);
 					$this->function->define(scalar_opcode::box_copy, [$copy, $source]);
@@ -329,26 +337,15 @@ trait Lowered_Runtime_Calls
 						($fn->overloaded_first && $slot === 0) || $fn->exact_arguments => 'exact_int',
 						default => 'int',
 					};
-					$args[$slot] = new lowered_runtime_argument($kind, $this->value($argument));
+					$args[$slot] = new lowered_runtime_argument($kind, $type === type_int64::instance() ? $this->word_operand($type, $argument, $site->conversion($i)) : $this->value($argument));
 				}
 				continue;
 			}
-			if ($site->conversion($i) === value_conversion::unbox_typed && self::box_kind($argument->type_def()) !== null) {
-				$source = $argument->type_def();
-				$convert = $type->lower_cpp_conversion(value_conversion::unbox_typed, 'input', source_type: $source);
-				$recipe = new cpp_inline_adapter('unbox_string', [new cpp_adapter_parameter($source, 'input', cpp_adapter_mode::const_reference)],
-					$type, "return $convert;", false);
+			// Complete the checked conversion, or snapshot an earlier borrow, before later operands run.
+			if ($site->conversion($i) !== value_conversion::identity
+				|| ($i !== array_key_last($operands) && $slot !== $fn->borrowed_local && $this->borrowed_string($argument))) {
 				$place = $this->function->place('string');
-				$this->numeric_recipe($recipe, [new lowered_runtime_argument($source->name, $this->box_operand($argument))], $place);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
-				++$this->next_guard;
-				$args[$slot] = new lowered_runtime_argument('string', $place);
-				continue;
-			}
-			// Snapshot an earlier value before a later operand can replace its source.
-			if ($i !== array_key_last($operands) && $slot !== $fn->borrowed_local && $this->borrowed_string($argument)) {
-				$place = $this->function->place('string');
-				$this->initialize_string($place, $argument);
+				$this->initialize_string($place, $argument, $site->conversion($i));
 			} else $place = $this->string_operand($argument);
 			$args[$slot] = new lowered_runtime_argument('string', $place);
 		}

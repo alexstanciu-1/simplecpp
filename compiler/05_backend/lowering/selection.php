@@ -120,7 +120,18 @@ trait Lowered_Selection
 				if (self::error_type($e->left->type_def()) === 'exception' && self::error_type($e->right->type_def()) === 'exception' && in_array($predicate, ['eq', 'ne'], true)) {
 					$left = $this->native_value_slot('exception');
 					$this->function->define(scalar_opcode::error_assign, [$left, $this->error_value($e->left, 'exception')]);
-					$same = $this->function->define(scalar_opcode::error_same, [$left, $this->error_value($e->right, 'exception')]);
+					$comparison = $e->execution_type() instanceof shared_record_type_definition ? scalar_opcode::error_owner_same : scalar_opcode::error_same;
+					$same = $this->function->define($comparison, [$left, $this->error_value($e->right, 'exception')]);
+					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
+					return;
+				}
+				if ($e->execution_type() instanceof shared_record_type_definition
+					&& $e->left->type_def() instanceof shared_record_type_definition && $e->right->type_def() instanceof shared_record_type_definition
+					&& self::error_type($e->left->type_def()) === null && self::error_type($e->right->type_def()) === null
+					&& in_array($predicate, ['eq', 'ne'], true)) {
+					$left = $this->owner_snapshot(builtin_drop::shared, $e->left);
+					$right = $this->owner_snapshot(builtin_drop::shared, $e->right);
+					$same = $this->function->define(scalar_opcode::owner_same, [$left, $right]);
 					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
 					return;
 				}
@@ -133,10 +144,6 @@ trait Lowered_Selection
 				$left_type = $e->left->type_def();
 				$right_type = $e->right->type_def();
 				if (in_array($predicate, ['eq', 'ne'], true) && $this->carrier_comparison($e, $predicate, $yes, $no)) return;
-				if ($e->peer_equality !== null && ($left_type instanceof carrier_type_definition || $right_type instanceof carrier_type_definition)) {
-					$this->prepared_carrier_comparison($e, $yes, $no);
-					return;
-				}
 				if ((($e->left_conversion | $e->right_conversion) & value_conversion::EXTRACT) && $e->peer_equality === null
 					&& ($e->execution_type() === type_int64::instance() || self::word_scalar($e->execution_type()))) {
 					$this->function->instructions[] = new lowered_branch('ne', $this->numeric_binary($e), 0, $yes, $no);
@@ -154,8 +161,8 @@ trait Lowered_Selection
 					$this->jump((($left_type === $right_type) === ($predicate === 'eq')) ? $yes : $no);
 					return;
 				}
-				if (self::box_kind($e->execution_type()) !== null && $e->left_conversion === value_conversion::identity
-					&& $e->right_conversion === value_conversion::identity && $e->peer_equality === null) {
+				if (self::box_kind($e->execution_type()) !== null && (($e->left_conversion === value_conversion::identity && $e->right_conversion === value_conversion::identity)
+						|| ($e->source()->flavor === flavor::python && in_array($e->operator, [binary_operator::equal, binary_operator::not_equal], true))) && $e->peer_equality === null) {
 					$out = $this->function->place();
 					$this->boxed_operation($e, $out);
 					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
@@ -188,6 +195,10 @@ trait Lowered_Selection
 					$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
 					return;
 				}
+				if ($e->peer_equality !== null && ($left_type instanceof carrier_type_definition || $right_type instanceof carrier_type_definition)) {
+					$this->prepared_carrier_comparison($e, $yes, $no);
+					return;
+				}
 				if ((self::narrow_integer($left_type) || self::narrow_integer($right_type) || $left_type === type_uint8::instance() || $right_type === type_uint8::instance())
 					&& (self::narrow_integer($left_type) || in_array($left_type, [type_uint8::instance(), type_int64::instance()], true))
 					&& (self::narrow_integer($right_type) || in_array($right_type, [type_uint8::instance(), type_int64::instance()], true))) {
@@ -208,6 +219,66 @@ trait Lowered_Selection
 		});
 	}
 
+	/** Compare the subject once and evaluate only the matching result. */
+	private function write_match(ast_match_expression $e, lowered_label $end, \Closure $write): void
+	{
+		$conditional = ast_match_expression::is_condition_subject($e->subject);
+		$subject = $conditional ? 1 : $this->value($e->subject);
+		foreach ($e->arms as $arm) {
+			if (!$arm->labels) {
+				$default = $arm;
+				continue;
+			}
+			$yes = $this->label('match');
+			foreach ($arm->labels as $label) {
+				$no = $this->label('check');
+				if ($conditional) $this->condition($label, $yes, $no);
+				else $this->function->instructions[] = new lowered_branch('eq', $subject, $this->value($label), $yes, $no);
+				$this->function->instructions[] = $no;
+			}
+			$next = $this->label('next');
+			$this->jump($next);
+			$this->function->instructions[] = $yes;
+			$this->scoped(fn() => $write($arm->result, value_conversion::identity));
+			$this->jump($end);
+			$this->function->instructions[] = $next;
+		}
+		$this->scoped(fn() => $write($default->result, value_conversion::identity));
+	}
+
+	/** Each selected arm writes the destination before releasing its temporaries. */
+	private function write_conditional(ast_ternary_expression|ast_match_expression $site, \Closure $write): void
+	{
+		$this->begin_flow();
+		if ($site instanceof ast_match_expression) {
+			$end = $this->label('selected');
+			$this->write_match($site, $end, $write);
+			$this->function->instructions[] = $end;
+			return;
+		}
+		if ($site->when_true === null) Scalar_Lowering::unsupported($site);
+		$yes = $this->label('yes');
+		$no = $this->label('no');
+		$done = $this->label('selected');
+		$this->condition($site->condition, $yes, $no);
+		$this->function->instructions[] = $yes;
+		$this->scoped(fn() => $write($site->when_true, $site->true_conversion));
+		$this->jump($done);
+		$this->function->instructions[] = $no;
+		$this->scoped(fn() => $write($site->when_false, $site->false_conversion));
+		$this->function->instructions[] = $done;
+	}
+
+	/** A throwing arm has no value type and never writes the destination. */
+	private function write_selected_value(scalar_place $place, ast_expression $value): void
+	{
+		if ($value instanceof ast_throw_expression) {
+			$this->function->define(scalar_opcode::error_throw, [$this->error_value($value->operand, 'exception')]);
+			return;
+		}
+		$this->function->store($place, $this->value($value));
+	}
+
 	/** Commit only the selected value to shared result storage. */
 	private function selection(ast_expression $e): string
 	{
@@ -216,28 +287,7 @@ trait Lowered_Selection
 		$place = $this->function->place($type instanceof record_type_definition ? $this->declarations->layout($type, $this->function)->name : 'i64');
 		$end = $this->label('selected');
 		if ($e instanceof ast_match_expression) {
-			$conditional = ast_match_expression::is_condition_subject($e->subject);
-			$subject = $conditional ? 1 : $this->value($e->subject);
-			foreach ($e->arms as $arm) {
-				if (!$arm->labels) {
-					$default = $arm;
-					continue;
-				}
-				$yes = $this->label('match');
-				foreach ($arm->labels as $label) {
-					$no = $this->label('check');
-					if ($conditional) $this->condition($label, $yes, $no);
-					else $this->function->instructions[] = new lowered_branch('eq', $subject, $this->value($label), $yes, $no);
-					$this->function->instructions[] = $no;
-				}
-				$next = $this->label('next');
-				$this->jump($next);
-				$this->function->instructions[] = $yes;
-				$this->scoped(fn() => $this->function->store($place, $this->value($arm->result)));
-				$this->jump($end);
-				$this->function->instructions[] = $next;
-			}
-			$this->scoped(fn() => $this->function->store($place, $this->value($default->result)));
+			$this->write_match($e, $end, fn(ast_expression $arm) => $this->write_selected_value($place, $arm));
 		} else {
 			$yes = $this->label('yes');
 			$no = $this->label('no');

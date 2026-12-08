@@ -115,7 +115,7 @@ final readonly class Lowered_Selector
 			$leaf = $fact['type'];
 			$integer_width = Lowered_Declarations::narrow_integer($leaf) || $leaf instanceof type_uint64 || $leaf === type_uint8::instance() ? $leaf->name : null;
 			if ($type === 'i64' && $integer_width === null && !in_array($leaf, [type_int64::instance(), type_bool::instance()], true)) throw new \RuntimeException("Unsupported selector scalar $name");
-			if (!$nested && !in_array($type, ['i64', 'u64', 'f64', 'string', 'nullable_string', 'vector_string'], true) && !str_starts_with($type, 'ir_nullable_')) throw new \RuntimeException("Unsupported lowered selector field $parent->name::$name");
+			if (!$nested && !in_array($type, ['i64', 'u64', 'f64', 'string', 'nullable_string', 'vector', 'vector_string'], true) && !str_starts_with($type, 'ir_nullable_')) throw new \RuntimeException("Unsupported lowered selector field $parent->name::$name");
 			$fields[] = new lowered_selector_field($parent, $path, $name, $type,
 				$nested ? $this->children($nodes, $id, $nested) : [], 'scpp_select_' . $this->catalog, $type === 'nullable_string' || str_starts_with($type, 'ir_nullable_') || ($fact['handle'] !== null && !$fact['handle']->required),
 				$model->name, $fact['storage']->name, $fact['type']->name, $slots[$name], $fact['type'] === type_bool::instance(), $integer_width, $layout->sequence_elements[$name] ?? null);

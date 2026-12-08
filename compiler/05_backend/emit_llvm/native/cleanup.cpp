@@ -4,6 +4,11 @@
 #include <scpp/output.hpp>
 #include <scpp/string.hpp>
 
+// An escaping source exception terminates at the destructor boundary.
+extern "C" void scpp_destructor_call(void (*body)(void*), void* receiver) noexcept {
+    body(receiver);
+}
+
 extern "C" void scpp_cleanup_echo(const char* bytes, size_t size) noexcept {
     scpp::echo_bytes(bytes, size);
 }

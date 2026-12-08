@@ -142,12 +142,46 @@ trait Lowered_String_Output
 		return new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [$arg], $place, adapter: new lowered_native_adapter($recipe));
 	}
 
+	/** Render the name or string backing of an already selected enum tag. */
+	private function enum_text(scalar_place $place, enum_type_definition $type, int|string $tag_value, bool $name): lowered_runtime_call
+	{
+		$cases = [];
+		foreach ($type->declaration->cases as $case) {
+			$key = 'case:' . $type->name . '::' . $case->short_name;
+			$contract = $this->declarations->constants[$key];
+			$this->function->constants[$key] = $contract->value;
+			$text = $name ? $case->short_name : $contract->backing_bytes;
+			$tag = $contract->backing_bytes === null ? type_int64::instance()->lower_cpp_literal($case->initializer) : $contract->value;
+			$cases[] = 'case ' . $tag . ': return scpp::string{' . Cpp_String_Literals::bytes($text) . ', ' . strlen($text) . '};';
+		}
+		$recipe = new cpp_inline_adapter('integer_enum_name', [new cpp_adapter_parameter(type_int64::instance(), 'value', cpp_adapter_mode::value)],
+			type_string::instance(), 'switch (value) { ' . implode(' ', $cases) . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['scpp/string.hpp', 'stdexcept']);
+		return new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place, adapter: new lowered_native_adapter($recipe));
+	}
+
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
-		if ($expr instanceof ast_await_expression) {
-			if ($expr->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($expr);
-			$expr = $expr->operand;
+		$expr = $this->awaited_operand($expr);
+		if (self::extracted_cast($expr) && $expr->type_def() === type_string::instance()) {
+			$this->write_carrier_conversion($place, $expr->type_def(), $expr->operand, $expr->conversion());
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+			++$this->next_guard;
+			return;
+		}
+		if (($expr instanceof ast_ternary_expression || $expr instanceof ast_match_expression) && $conversion === value_conversion::identity && $expr->type_def() === type_string::instance()) {
+			$this->function->instructions[] = new lowered_string_init($place, '', null);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
+			++$this->next_guard;
+			$this->write_conditional($expr, function (ast_expression $arm, int $convert) use ($place) {
+				if ($convert === value_conversion::identity) $source = $this->string_operand($arm);
+				else {
+					$source = $this->function->place('string');
+					$this->initialize_string($source, $arm, $convert);
+				}
+				$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $source);
+			});
+			return;
 		}
 		if ($expr instanceof ast_binary_expression && $expr->operator === binary_operator::coalesce && $expr->left->type_def() instanceof type_nullable_string) {
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
@@ -190,18 +224,7 @@ trait Lowered_String_Output
 			$operand = $expr->runtime_operands()[0];
 			$type = $operand->type_def();
 			if (!$type instanceof enum_type_definition) Scalar_Lowering::unsupported($expr);
-			$cases = [];
-			foreach ($type->declaration->cases as $case) {
-				$key = 'case:' . $type->name . '::' . $case->short_name;
-				$contract = $this->declarations->constants[$key];
-				$this->function->constants[$key] = $contract->value;
-				$text = $expr->runtime_binding()->name() === 'enum_name' ? $case->short_name : $contract->backing_bytes;
-				$tag = $contract->backing_bytes === null ? type_int64::instance()->lower_cpp_literal($case->initializer) : $contract->value;
-				$cases[] = 'case ' . $tag . ': return scpp::string{' . Cpp_String_Literals::bytes($text) . ', ' . strlen($text) . '};';
-			}
-			$recipe = new cpp_inline_adapter('integer_enum_name', [new cpp_adapter_parameter(type_int64::instance(), 'value', cpp_adapter_mode::value)],
-				type_string::instance(), 'switch (value) { ' . implode(' ', $cases) . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['scpp/string.hpp', 'stdexcept']);
-			$init = new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $this->value($operand))], $place, adapter: new lowered_native_adapter($recipe));
+			$init = $this->enum_text($place, $type, $this->value($operand), $expr->runtime_binding()->name() === 'enum_name');
 		} elseif ($expr instanceof ast_field_expression && self::published_field($expr)) {
 			$init = $this->native_field($expr, $place);
 		} elseif ($expr instanceof ast_index_expression && self::string_hash($expr->receiver->type_def())) {
@@ -209,7 +232,7 @@ trait Lowered_String_Output
 		} elseif ($expr instanceof ast_index_expression && $expr->receiver->type_def() === type_vector_string::instance()) {
 			$this->function->define(scalar_opcode::vector_read_string, [$this->reference($expr->receiver), $this->value($expr->index), $place]);
 			$init = null;
-		} elseif ($expr instanceof ast_call_expression && $expr->receiver !== null && self::error_type($expr->receiver->type_def()) === 'exception' && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
+		} elseif ($expr instanceof ast_call_expression && $expr->receiver !== null && $this->exception_operand($expr->receiver) && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
 			$this->function->define($expr->name === 'get_file' ? scalar_opcode::error_file : scalar_opcode::error_message, [$this->error_value($expr->receiver, 'exception'), $place]);
 			$init = null;
 		} elseif ($expr instanceof ast_cast_expression && $expr->conversion() === value_conversion::identity && $expr->operand->type_def() === type_string::instance()) {
@@ -290,6 +313,16 @@ trait Lowered_String_Output
 			$right = $this->function->place('string');
 			$this->initialize_string($right, $expr->right, $expr->right_conversion);
 		}
+		if ($expr->operator === binary_operator::compare) {
+			$type = type_string::instance();
+			$recipe = new cpp_inline_adapter('string_three_way', [
+				new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::const_reference),
+				new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::const_reference),
+			], type_int64::instance(), 'return ' . $type->lower_prepared_binary($expr, 'left', 'right') . ';', false, headers: $type->binary_headers($expr->operator));
+			$out = $this->function->place();
+			$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $left), new lowered_runtime_argument('string', $right)], $out);
+			return $this->function->load($out);
+		}
 		return $this->function->define(scalar_opcode::string_compare, [$left, $right]);
 	}
 
@@ -329,6 +362,26 @@ trait Lowered_String_Output
 			value_conversion::boolean_integer, value_conversion::identity, value_conversion::integer_proven, value_conversion::integer_widen => $value,
 			default => Scalar_Lowering::unsupported($expr),
 		};
+	}
+
+	/** Select the destination once. An effectful RHS can replace its owner or change its contents. */
+	private function append_string_field(ast_property_compound $site): void
+	{
+		if (!in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true)
+			|| $site->conversion() !== value_conversion::identity || $site->left_conversion() !== value_conversion::identity
+			|| $site->write_back() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
+		if ($site->simple_compound_rhs()) {
+			$target = $this->reference($site->target);
+			$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $target, $this->string_operand($site->value));
+			return;
+		}
+		$target = $this->collection_place($site->target);
+		$snapshot = $this->function->place('string');
+		$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $snapshot, $target);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $snapshot);
+		++$this->next_guard;
+		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $snapshot, $this->string_operand($site->value));
+		$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $target, $snapshot);
 	}
 
 	/** Keep RHS temporaries live through mutation and release them at the statement boundary. */
@@ -378,7 +431,7 @@ trait Lowered_String_Output
 					[new lowered_runtime_argument($floating ? 'float64_bits' : 'uint64', $floating ? $this->float_operand($v) : $this->value($v))], null, adapter: new lowered_native_adapter($recipe));
 			} elseif (in_array($v->type_def(), [type_int64::instance(), type_bool::instance(), type_uint8::instance()], true)) {
 				$op = $v->type_def() === type_bool::instance() ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int;
-				$this->function->define($op, [$this->value($v)]);
+				$this->scoped(fn() => $this->function->define($op, [$this->value($v)]));
 			} else Scalar_Lowering::unsupported($v);
 		}
 	}

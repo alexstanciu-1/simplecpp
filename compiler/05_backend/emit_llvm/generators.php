@@ -30,6 +30,13 @@ trait Llvm_Generators
 	{
 		if (is_int($value)) return (string)$value;
 		$result = '%word' . ++$serial;
+		if ($value instanceof generator_checked_byte) {
+			$operand = $this->cursor_word($value->operand, $text, $serial);
+			$this->scalar_helpers['i64 @scpp_checked_byte'] = "declare i64 @scpp_checked_byte(i64)\n";
+			$ok = 'byte' . ++$serial;
+			$text .= "  $result = invoke i64 @scpp_checked_byte(i64 $operand) to label %$ok unwind label %failure\n$ok:\n";
+			return $result;
+		}
 		if ($value instanceof generator_vector_read) {
 			if ($value->index === null) {
 				$this->scalar_helpers['cursor_vec_size'] = "declare i64 @scpp_cursor_vec_size(ptr) nounwind
@@ -243,6 +250,24 @@ $ok:
 					$value = $this->cursor_word($step->value, $text, $serial);
 					$ptr = $this->cursor_word_slot($step->slot, $text, $serial);
 					$text .= "  store i64 $value, ptr $ptr\n";
+				} elseif ($step instanceof generator_weak_value) {
+					$source = $step->source;
+					$n = ++$serial;
+					if ($source instanceof scalar_signature) {
+						$this->called[$source->name] = $source;
+						$text .= "  %owner$n = invoke ptr @fn_$source->name() to label %made$n unwind label %failure\nmade$n:\n"
+							. "  %temp$n = alloca ptr\n  store ptr %owner$n, ptr %temp$n\n";
+					} else {
+						$slot = '%capture.slot';
+						if ($source->slot !== null) {
+							$slot = "%owner.src$n";
+							$text .= "  $slot = call ptr @scpp_cursor_owner_at(ptr %owners.slot, i64 {$source->slot->index})\n";
+						}
+						$text .= "  %owner$n = load ptr, ptr $slot\n";
+					}
+					$text .= "  %weak$n = call ptr @scpp_owner_retain_weak(ptr %owner$n)\n  call void @scpp_owner_replace_weak(ptr %out, ptr %weak$n)\n";
+					if ($source instanceof scalar_signature) $text .= "  call void @scpp_owner_drop_shared(ptr %temp$n)\n";
+					$text .= "  store i64 " . ($i + 1) . ", ptr %frame\n  ret i64 1\n";
 				} elseif ($step instanceof generator_owner_write && $step->source instanceof scalar_signature) {
 					$factory = $step->source;
 					$this->called[$factory->name] = $factory;
@@ -265,9 +290,6 @@ $ok:
 						++$live;
 						$text .= "  %owner.dest$n = call ptr @scpp_cursor_owner_at(ptr %owners.slot, i64 {$step->target->index})\n  store ptr %acquired$n, ptr %owner.dest$n\n  store i64 $step->live, ptr %live\n";
 					} else $text .= "  call void @scpp_owner_replace_shared(ptr %out, ptr %acquired$n)\n  store i64 " . ($i+1) . ", ptr %frame\n  ret i64 1\n";
-				} elseif ($step instanceof generator_word) {
-					$value = $this->cursor_word($step, $text, $serial);
-					$text .= "  store i64 $value, ptr %out\n  store i64 " . ($i+1) . ", ptr %frame\n  ret i64 1\n";
 				} elseif ($step instanceof lowered_output) {
 					$this->uses_output = true;
 					++$echo;
@@ -385,7 +407,8 @@ $ok:
 					$text .= "  store i64 " . ($i + 1) . ", ptr %frame\n  ret i64 1\n";
 				} else {
 					$value = $step;
-					if ($step instanceof generator_capture_field) {
+					if ($step instanceof generator_word) $value = $this->cursor_word($step, $text, $serial);
+					elseif ($step instanceof generator_capture_field) {
 						$value = "%value$i";
 						$index = $step->layout->indices[$step->field];
 						$text .= "  %slot$i = getelementptr %cursor_frame, ptr %frame, i32 0, i32 2\n"
@@ -398,7 +421,12 @@ $ok:
 						$value = "%value$i";
 						$text .= in_array($generator->contract->capture_type, ['shared', 'record'], true) ? "  $value = load i64, ptr %current.slot\n" : "  $value = call i64 @scpp_cursor_current_{$collection}(ptr %buffer)\n";
 					}
-					$text .= "  store i64 $value, ptr %out\n  store i64 " . ($i + 1) . ", ptr %frame\n  ret i64 1\n";
+					if ($generator->contract->value_type === 'u8') {
+						$this->scalar_helpers['i64 @scpp_checked_byte'] = "declare i64 @scpp_checked_byte(i64)\n";
+						$text .= "  %checked$i = invoke i64 @scpp_checked_byte(i64 $value) to label %publish$i unwind label %failure\npublish$i:\n"
+							. "  %byte$i = trunc i64 %checked$i to i8\n  store i8 %byte$i, ptr %out\n";
+					} else $text .= "  store i64 $value, ptr %out\n";
+					$text .= "  store i64 " . ($i + 1) . ", ptr %frame\n  ret i64 1\n";
 				}
 			}
 		}

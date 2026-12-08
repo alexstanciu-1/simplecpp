@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/../lowering/scalars.php';
+require_once __DIR__ . '/../cpp/program.php';
+require_once __DIR__ . '/unit.php';
+require_once __DIR__ . '/native_models.php';
+
+/** Emit a prepared application through Lowered IR for the C++ bundle writer and native build. */
+final class Lowered_Cpp_Program
+{
+	/** Publish one translation unit per source and a separate process entry.
+	 * @param list<string> $native_models Public payloads requested by native C++ consumers.
+	 * @param array<string,bool>|null $changed Preparation-selected sources; null requests full emission.
+	 */
+	public static function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null, array $native_models = []): cpp_program_output
+	{
+		$program->require_prepared();
+		$root = $program->session?->cpp_namespace ?? 'App';
+		$exports = $native_models ? new Cpp_Native_Models($program, $native_models) : null;
+		$can_reuse = ($previous?->files['units/native_models.hpp'] ?? null) === $exports?->header && $changed !== null && $previous?->lowering === cpp_bundle_lowering::lowered_ir
+			&& $previous->entry_path === $program->entry_path && $previous->cpp_namespace === $root;
+		$selected = [];
+		$bodies = [];
+		$namespaces = [];
+		foreach ($program->files as $path => $file) {
+			$scope = $file->scope->namespace;
+			if ($scope !== null) $namespaces[$path] = $scope;
+			$prior = $can_reuse ? ($previous->source_units[$path] ?? null) : null;
+			if ($prior !== null && !isset($changed[$path])) $bodies[$path] = $previous->files[$prior];
+			else $selected[$path] = true;
+		}
+		$units = $selected ? (new Lowering_Publication($program))->finish($selected) : [];
+		foreach ($units as $path => $unit) {
+			$emitter = new Scalar_Cpp(cross_unit: true, native_models: $exports);
+			foreach ($unit->symbols as $symbol) {
+				if ($symbol instanceof structured_function_symbol) {
+					if (!$symbol->abstract) $emitter->function($symbol->body);
+				} elseif ($symbol instanceof lowered_generator) $emitter->generator($symbol);
+				elseif ($symbol instanceof lowered_destructor) $emitter->destructor($symbol);
+				elseif ($symbol instanceof lowered_global) $emitter->storage($symbol);
+				elseif (!$symbol instanceof structured_record_symbol && !$symbol instanceof lowered_constant) {
+					throw new \LogicException('Unknown lowered C++ unit symbol ' . $symbol::class);
+				}
+			}
+			$bodies[$path] = $emitter->finish(with_main: false);
+		}
+		$entry = "namespace scpp_scalar { int entry(); }\n" . Cpp_Program::main_adapter('scpp_scalar', 'entry');
+		$output = Cpp_Program::assemble($program->entry_path, $bodies, $root, $entry);
+		[$native, $links] = Cpp_Program::native_inputs($program);
+		$files = $output->files;
+		if ($exports !== null) {
+			$files['units/native_models.hpp'] = $exports->header;
+			if ($exports->constructors !== '') $files['units/native_model_constructors.cpp'] = $exports->constructors;
+		}
+		return new cpp_program_output($output->entry_path, $output->source_units, $files, $native, $links,
+			array_keys($selected), $root, source_namespaces: $namespaces, lowering: cpp_bundle_lowering::lowered_ir, native_models: $native_models);
+	}
+}

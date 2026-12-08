@@ -47,6 +47,47 @@ inline constexpr sequence_layout shared_elements{
         owners[suffix] = nullptr;
     }
 };
+// The vector owns each shared field. Local records use the IR's lexical guards.
+template<class Record, auto... Members>
+struct owned_record_element {
+    static_assert(__is_trivially_copyable(Record));
+    Record value;
+
+    explicit owned_record_element(const Record& source) noexcept : value(source) {
+        sequence_owner owners[]{owner(value.*Members)...};
+        for (auto held : owners) if (held) held->retain_strong();
+    }
+    owned_record_element(const owned_record_element& other) noexcept : owned_record_element(other.value) {}
+    owned_record_element(owned_record_element&& other) noexcept : value{} {
+        (transfer(value.*Members, other.value.*Members), ...);
+    }
+    owned_record_element& operator=(owned_record_element&& other) noexcept {
+        if (this != &other) (transfer(value.*Members, other.value.*Members), ...);
+        return *this;
+    }
+    ~owned_record_element() {
+        sequence_owner owners[]{owner(value.*Members)...};
+        for (size_t i = sizeof...(Members); i; --i)
+            if (auto held = owners[i - 1]) held->release_strong();
+    }
+
+private:
+    static sequence_owner owner(sequence_owner field) noexcept { return field; }
+    template<class T> static sequence_owner owner(T) noexcept { return nullptr; }
+    static void transfer(sequence_owner& dest, sequence_owner& src) noexcept {
+        auto old = dest;
+        dest = src;
+        src = nullptr;
+        if (old) old->release_strong();
+    }
+    template<class T> static void transfer(T& dest, T& src) noexcept { dest = src; }
+};
+template<class T> inline const T& sequence_slot(const sequence& values, scpp::int64 index) {
+    return *reinterpret_cast<const T*>(values.slot(index, sizeof(T)));
+}
+template<class T> inline T& sequence_slot(sequence& values, scpp::int64 index) {
+    return *reinterpret_cast<T*>(values.slot(index, sizeof(T)));
+}
 inline sequence_owner& owner_slot(sequence& values, scpp::int64 index) {
     return *reinterpret_cast<sequence_owner*>(values.slot(index, sizeof(sequence_owner)));
 }

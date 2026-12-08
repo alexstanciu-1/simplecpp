@@ -1,3 +1,5 @@
+#ifndef SCPP_IR_OWNER_SUPPORT_HPP
+#define SCPP_IR_OWNER_SUPPORT_HPP
 #include <scpp/owner_access.hpp>
 #include <new>
 
@@ -54,11 +56,20 @@ inline control* own_record(const Record& source) {
         });
 }
 
+// Exported payloads with authored constructors grant this helper access to field initialization.
+struct model_storage_tag {};
+struct model_storage {
+    template<class Record> static Record fields() {
+        if constexpr (requires { Record(model_storage_tag{}); }) return Record(model_storage_tag{});
+        else return Record{};
+    }
+};
+
 template<class Record, allocation::payload_destructor BeforeDrop>
 inline control* default_record() {
     static_assert(alignof(Record) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
     return new allocation(nullptr, sizeof(Record),
-        [](void* dst, const void*) { ::new (dst) Record{}; },
+        [](void* dst, const void*) { ::new (dst) Record(model_storage::fields<Record>()); },
         [](void* ptr) noexcept {
             BeforeDrop(ptr);
             static_cast<Record*>(ptr)->~Record();
@@ -128,9 +139,23 @@ inline void replace(control*& slot, control* acquired, void (*release)(control*)
     slot = acquired;
     release(previous);
 }
+// Hold the acquired reference until the awaiting caller accepts it or the frame is destroyed.
+template<void (*Drop)(control*) noexcept> class task_owner_value {
+    control* owned;
+public:
+    explicit task_owner_value(control* acquired) noexcept : owned(acquired) {}
+    task_owner_value(task_owner_value&& other) noexcept : owned(take(other.owned)) {}
+    ~task_owner_value() { Drop(owned); }
+    control* release() noexcept { return take(owned); }
+};
+
+using task_shared_value = task_owner_value<drop_shared>;
+using task_weak_value = task_owner_value<drop_weak>;
+
 struct scope_drop {
     control*& slot;
     void (*release)(control*) noexcept;
     ~scope_drop() { release(slot); }
 };
 }
+#endif

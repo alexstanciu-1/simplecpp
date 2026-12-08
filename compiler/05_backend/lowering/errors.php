@@ -3,14 +3,51 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Borrow the field storage of a source-defined exception through its owning runtime view. */
+final readonly class lowered_exception_fields implements lowered_operation
+{
+	public function __construct(public scalar_place $exception, public scalar_place $result)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Construct one exception allocation whose source record has scalar fields. */
+final readonly class lowered_field_exception implements lowered_operation
+{
+	public function __construct(public scalar_place $out, public lowered_layout $layout, public scalar_place $message,
+		public scalar_place $file, public int $line, public scalar_place $ancestry)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
 /** Value operations over the published result and exception contracts. */
 trait Lowered_Errors
 {
+	public static function string_result_carrier(type_definition $type): bool
+	{
+		return $type instanceof carrier_type_definition && $type->family === 'result' && $type->payload_type === type_string::instance();
+	}
+
 	public static function error_type(type_definition $type): ?string
 	{
 		if ($type instanceof carrier_type_definition && $type->family === 'result' && $type->payload_type === type_int64::instance()) return 'result_int64';
 		if ($type === type_registry::exception() || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant())) return 'exception';
 		return null;
+	}
+
+	private function exception_operand(ast_expression $operand): bool
+	{
+		return self::error_type($operand->type_def()) === 'exception' || ($operand instanceof ast_this_expression && $this->exception_receiver !== null);
 	}
 
 	private function native_value_slot(string $type): scalar_place
@@ -32,29 +69,49 @@ trait Lowered_Errors
 
 	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity): scalar_place
 	{
-		if ($e instanceof ast_name_expression && self::error_type($e->type_def()) === $type) return $this->reference($e);
+		$e = $this->awaited_operand($e);
+		$source = $e->type_def();
+		$same = self::error_type($source) === $type || ($type === 'result_string' && self::string_result_carrier($source));
+		if ($e instanceof ast_this_expression && $type === 'exception' && $this->exception_receiver !== null) return $this->exception_receiver;
+		if ($e instanceof ast_name_expression && $same) return $this->reference($e);
 		$slot = $this->native_value_slot($type);
-		if ($e instanceof ast_call_expression && $e->implementation() instanceof ast_function_declaration && self::error_type($e->type_def()) === $type) $this->call($e, $slot);
-		elseif ($type === 'result_int64') {
-			if ($e instanceof ast_call_expression && self::error_type($e->type_def()) === $type
-				&& ($binding = $this->runtime_binding($e, $e->type_def())) !== null) {
+		if ($e instanceof ast_ternary_expression && $same && $conversion === value_conversion::identity) {
+			$this->write_conditional($e, fn(ast_expression $arm, int $convert) => $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]));
+		} elseif ($e instanceof ast_call_expression && $e->implementation() instanceof ast_function_declaration && $same) $this->call($e, $slot);
+		elseif (in_array($type, ['result_int64', 'result_string'], true)) {
+			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {
 				$this->function->instructions[] = $this->runtime_call($binding, $e, $slot);
-			} elseif (self::error_type($e->type_def()) === 'exception') $this->function->define(scalar_opcode::result_failure, [$slot, $this->error_value($e, 'exception')]);
-			elseif ($conversion & value_conversion::WRAP) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand(type_int64::instance(), $e, $conversion & ~value_conversion::WRAP)]);
-			elseif ($e->type_def() === type_int64::instance()) $this->function->define(scalar_opcode::result_success, [$slot, $this->value($e)]);
+			} elseif (self::error_type($source) === 'exception') $this->function->define(scalar_opcode::result_failure, [$slot, $this->error_value($e, 'exception')]);
+			elseif ($type === 'result_string' && $source === type_string::instance() && $conversion === (value_conversion::WRAP | value_conversion::identity)) {
+				$this->function->define(scalar_opcode::result_success, [$slot, $this->string_operand($e)]);
+			} elseif ($type === 'result_int64' && ($conversion & value_conversion::WRAP)) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand(type_int64::instance(), $e, $conversion & ~value_conversion::WRAP)]);
+			elseif ($type === 'result_int64' && $source === type_int64::instance()) $this->function->define(scalar_opcode::result_success, [$slot, $this->value($e)]);
 			else Scalar_Lowering::unsupported($e);
 		} elseif ($e instanceof ast_new_expression || ($e instanceof ast_call_expression && $e->implementation() === type_registry::exception()->factory)) {
 			$record = $e->type_def() instanceof shared_record_type_definition ? $e->type_def()->payload : null;
 			$types = [];
 			for ($t = $record; $t !== null; $t = $t->base()) {
-				if ($t->declaration->fields || $t->declaration->methods) Scalar_Lowering::unsupported($e);
+				if ($t !== $record && ($t->declaration->fields || $t->declaration->methods)) Scalar_Lowering::unsupported($e);
 				$types[] = $t->declaration->name();
 			}
-			if ($e->arguments && (count($e->arguments) !== 1 || $record !== null || $e->arguments[0]->type_def() !== type_string::instance())) Scalar_Lowering::unsupported($e);
-			$msg = $e->arguments ? $this->string_operand($e->arguments[0]) : $this->string_literal_slot('Exception');
 			$file = $this->string_literal_slot($e->source()->logical_path ?? $e->source()->path);
 			$line = $e->source()->location($e->byte_start())['line'];
-			$this->function->define(scalar_opcode::error_make, [$slot, $msg, $file, $line, $this->string_literal_slot(implode('|', $types))]);
+			$ancestry = $this->string_literal_slot(implode('|', $types));
+			if ($record !== null && ($record->declaration->methods || $record->declaration->fields)) {
+				$layout = $this->declarations->layout($record, $this->function, true);
+				if ($record->base() !== null || !$layout->scalar_fields_only($this->function->layouts) || $record->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($e);
+				$constructor = $record->constructor();
+				if ($constructor === null && $e->arguments) Scalar_Lowering::unsupported($e);
+				$signature = $constructor === null ? null : ($this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($e));
+				$args = $signature === null ? [] : $this->arguments($e, $signature, true, $constructor);
+				$this->function->instructions[] = new lowered_field_exception($slot, $layout, $this->string_literal_slot('Exception'), $file, $line, $ancestry);
+				if ($signature !== null) $this->function->define(scalar_opcode::call, [...$args, $slot], $signature);
+				else $this->initialize_fields($this->function->require_owner($slot, $layout), $record, []);
+			} else {
+				if ($e->arguments && (count($e->arguments) !== 1 || $record !== null || $e->arguments[0]->type_def() !== type_string::instance())) Scalar_Lowering::unsupported($e);
+				$msg = $e->arguments ? $this->string_operand($e->arguments[0]) : $this->string_literal_slot('Exception');
+				$this->function->define(scalar_opcode::error_make, [$slot, $msg, $file, $line, $ancestry]);
+			}
 		} else Scalar_Lowering::unsupported($e);
 		return $slot;
 	}

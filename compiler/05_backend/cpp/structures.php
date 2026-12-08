@@ -3,6 +3,13 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Identifies the emitter and its output compatibility version in a restartable build. */
+enum cpp_bundle_lowering: string
+{
+	case current = 'scoped-business-units-v1';
+	case lowered_ir = 'lowered-ir-cpp-v2';
+}
+
 /** Complete candidate bundle; logical source membership is independent of physical output spelling. */
 final readonly class cpp_program_output
 {
@@ -30,6 +37,7 @@ final readonly class cpp_program_output
 
 	/** CONSTRUCTOR */
 	/**
+	 * @param string[] $native_models
 	 * @param string[] $source_namespaces
 	 * @param array[] $partitions
 	 * @param string[][] $source_adapters
@@ -40,7 +48,7 @@ final readonly class cpp_program_output
 	 * @param string[] $link_inputs
 	 */
 	public function __construct(string $entry_path, array $source_units /** array<string,string> */,
-		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public bool $reflection = false, array $partitions /** array<string,array> */ = [], public array $source_namespaces /** array<string,string> */ = [])
+		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public bool $reflection = false, array $partitions /** array<string,array> */ = [], public array $source_namespaces /** array<string,string> */ = [], public cpp_bundle_lowering $lowering = cpp_bundle_lowering::current, public array $native_models /** list<string> */ = [])
 	{
 		$this->source_root = $source_root;
 		$this->entry_path = $entry_path;

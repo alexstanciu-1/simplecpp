@@ -66,12 +66,31 @@ inline void publish_hash_key(scpp::application_control*& key, const strong_key& 
     if (key) key->retain_strong();
     if (previous) previous->release_strong();
 }
+inline void publish_hash_value(scpp::application_control** out, const strong_key& selected) noexcept {
+    publish_hash_key(*out, selected);
+}
 inline void publish_hash_value(void* out, const record_bytes& value) noexcept {
     __builtin_memcpy(out, value.data, value.width);
 }
 template<class V> void publish_hash_value(V* out, V& value) {
     *out = static_cast<V&&>(value);
 }
+
+// Stored values and ordinary moves preserve authored destruction. The
+// temporary used only to insert a staged initializer has no source lifetime.
+template<class Record, void (*Drop)(const void*) noexcept>
+struct stored_record : Record {
+    bool armed = true;
+    using payload_type = Record;
+    stored_record(const Record& value, bool live = true) : Record(value), armed(live) {}
+    stored_record(const stored_record&) = default;
+    stored_record(stored_record&& other) noexcept : Record(static_cast<Record&&>(other)), armed(true) {}
+    stored_record& operator=(stored_record&& other) noexcept {
+        Record::operator=(static_cast<Record&&>(other));
+        return *this;
+    }
+    ~stored_record() { if (armed) Drop(static_cast<const Record*>(this)); }
+};
 
 template<class K, class V, class Policy>
 class application_hash {
@@ -80,7 +99,13 @@ class application_hash {
 public:
     application_hash() noexcept = default;
     application_hash(const application_hash& other) : table(other.table ? new table_type(*other.table) : nullptr) {}
-    application_hash& operator=(const application_hash&) = delete;
+    application_hash& operator=(const application_hash& other) {
+        if (this != &other) {
+            application_hash copy(other);
+            take(copy);
+        }
+        return *this;
+    }
     application_hash(application_hash&& other) noexcept : table(other.table) { other.table = nullptr; }
     application_hash& operator=(application_hash&& other) noexcept {
         take(other);
@@ -104,6 +129,14 @@ public:
         table->insert_new(static_cast<K&&>(key), static_cast<V&&>(input));
         table->at_slot(table->used - 1).value.drop = drop;
     }
+    template<class Record> void insert_value(K key, const Record& value) {
+        V input(value, false);
+        table->insert_new(static_cast<K&&>(key), static_cast<V&&>(input));
+    }
+    template<class Record> void set_value(K key, const Record& value) {
+        if (!table) table = new table_type();
+        table->set(static_cast<K&&>(key), V(value));
+    }
     void set(K key, V value) {
         if (!table) table = new table_type();
         table->set(static_cast<K&&>(key), static_cast<V&&>(value));
@@ -112,6 +145,7 @@ public:
         if (table) if (const V* found = table->find(key)) return *found;
         scpp::detail::collection_bounds("hash_missing_key");
     }
+    V& checked_slot(const K& key) { return const_cast<V&>(at(key)); }
     const unsigned char* mt_live() const noexcept { return table ? table->live : nullptr; }
     const void* mt_field(int64_t position, bool key) const noexcept requires (__is_same(V, record_bytes)) {
         const auto& entry = table->at_slot(position);
@@ -127,6 +161,10 @@ public:
         if constexpr (__is_same(V, record_bytes)) {
             publish_hash_value(out, entry->value);
             if (key) publish_hash_key(*key, entry->key);
+        } else if constexpr (requires { typename V::payload_type; }) {
+            typename V::payload_type selected = entry->value;
+            if (key) publish_hash_key(*key, entry->key);
+            publish_hash_value(out, selected);
         } else {
             auto selected = entry->value;
             if (key) publish_hash_key(*key, entry->key);
@@ -157,8 +195,15 @@ struct string_identity {
     static uint64_t hash_key(const scpp::string& key) noexcept { return scpp::detail::hash_string_bytes(key.data(), key.size()); }
     static bool equal_key(const scpp::string& a, const scpp::string& b) noexcept { return scpp::detail::hash_string_equal(a, b); }
 };
+using integer_owner_hash = application_hash<int64_t, strong_key, integer_identity>;
 using callable_hash = application_hash<scpp::string, strong_key, string_identity>;
 using owner_hash = application_hash<strong_key, int64_t, owner_identity>;
+struct sequence;
+using string_sequence_hash = application_hash<scpp::string, sequence, string_identity>;
+using string_vector_hash = application_hash<scpp::string, scpp::vector_int64, string_identity>;
+using string_keyed_hash_table = application_hash<scpp::string, scpp::hash_int64_string, string_identity>;
+using integer_keyed_hash_table = application_hash<scpp::string, scpp::hash_int64_int64, string_identity>;
+using string_vector_table = application_hash<scpp::string, string_vector_hash, string_identity>;
 using vector_hash = application_hash<int64_t, scpp::vector_int64, integer_identity>;
 using nested_hash = application_hash<int64_t, scpp::hash_int64_int64, integer_identity>;
 using string_record_hash = application_hash<scpp::string, record_bytes, string_identity>;

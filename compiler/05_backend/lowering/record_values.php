@@ -22,7 +22,11 @@ trait Lowered_Record_Values
 {
 	private function record_slot(record_type_definition $type): scalar_place
 	{
-		$layout = $this->declarations->layout($type, $this->function, true);
+		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true));
+	}
+
+	private function record_layout_slot(lowered_layout $layout): scalar_place
+	{
 		$slot = $this->function->place($layout->name);
 		$this->function->instructions[] = new lowered_record_begin($slot);
 		$this->begin_record_members($slot, $layout);
@@ -36,7 +40,7 @@ trait Lowered_Record_Values
 				$this->begin_record_members($this->function->field($slot, $field), $nested);
 				continue;
 			}
-			if (!in_array($kind, ['shared', 'string', 'vector', 'vector_string', ...lowered_layout::HASH_MEMBERS], true)) continue;
+			if (!in_array($kind, ['shared', 'string', 'vector', 'vector_string', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
 			$member = $this->function->field($slot, $field);
 			$this->function->instructions[] = $kind === 'shared' ? new lowered_empty_field($member) : new lowered_member_init($member);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($kind), $member);
@@ -44,27 +48,59 @@ trait Lowered_Record_Values
 		}
 	}
 
-	private function copy_record(scalar_place $target, scalar_place $source): void
+	/** Copy fields into initialized storage, transferring string ownership when requested. */
+	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false): void
 	{
 		foreach ($this->function->layouts[$target->type]->fields as $field => $kind) {
 			$to = $this->function->field($target, $field);
 			$from = $this->function->field($source, $field);
 			if ($kind === 'shared') $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
-			elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $to, $from);
-			elseif (in_array($kind, ['vector', 'vector_string', ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
+			elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
+			elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
+			elseif (in_array($kind, ['vector', 'vector_string', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
 			elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from);
 			else $this->function->store($to, $this->function->load($from));
 		}
 	}
 
+	/** Materialize a prvalue in the destination and copy a selected lvalue. */
+	private function initialize_record_value(scalar_place $slot, ast_expression $source): void
+	{
+		$source = $this->awaited_operand($source);
+		if ($source instanceof ast_ternary_expression) {
+			$this->write_conditional($source, function ($arm, $conversion) use ($slot) {
+				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
+				$this->initialize_record_value($slot, $arm);
+			});
+		} elseif ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference) {
+			$this->call($source, $slot);
+		} elseif ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
+		elseif ($source instanceof ast_struct_default) $this->initialize_record($slot, $source);
+		else $this->copy_record($slot, $this->record_source($source));
+	}
+
 	/** The caller owns a direct call's result storage even if argument evaluation unwinds. */
 	private function record_source(ast_expression $source): scalar_place
 	{
-		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression) return $this->reference($source);
+		$source = $this->awaited_operand($source);
+		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression || $source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition) return $this->reference($source);
 		$slot = $this->record_slot($source->type_def());
-		if ($source instanceof ast_call_expression) $this->call($source, $slot);
+		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
+		elseif ($source instanceof ast_call_expression) $this->scoped(fn() => $this->call($source, $slot));
 		elseif ($source instanceof ast_struct_default) $this->initialize_record($slot, $source);
 		else Scalar_Lowering::unsupported($source);
+		if (!$source instanceof ast_struct_default) $this->arm_copied_fields($slot);
+		$this->arm_record_destructor($source->type_def(), $slot);
 		return $slot;
+	}
+
+	/** Arm authored destruction only after construction or copying succeeds. */
+	private function arm_record_destructor(record_type_definition $type, scalar_place $slot): void
+	{
+		$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
+		if ($drop === null) return;
+		$this->function->destructors[$drop->record] = $drop;
+		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot);
+		++$this->next_guard;
 	}
 }

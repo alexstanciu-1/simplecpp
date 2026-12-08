@@ -52,6 +52,30 @@ trait Lowered_Handlers
 	private function saved_result(): scalar_place
 	{
 		$type = $this->function->signature->output;
+		if (($table = $this->function->signature->record_table) !== null) {
+			$slot = $this->function->place($table->name);
+			$this->function->record_tables[$table->name] = $table;
+			$this->function->define(scalar_opcode::hash_init, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local($table->kind, $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if (in_array($type, ['hash_callable', 'hash_integer_owner'], true)) {
+			$slot = $this->function->place($type);
+			$this->function->define(scalar_opcode::hash_init, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if (($element = $this->function->signature->sequence_element) !== null) {
+			$slot = $this->function->place('sequence');
+			$this->function->instructions[] = new lowered_sequence_op(sequence_action::initialize, $element, null, $slot, managed_element: $element !== 'shared');
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if ($this->function->signature->async && $this->function->signature->record_result)
+			return $this->record_layout_slot($this->function->layouts[$type]);
 		if ($this->function->signature->boxed_result()) {
 			$slot = $this->function->place($type);
 			$this->function->define(scalar_opcode::box_null, [$slot]);
@@ -59,6 +83,7 @@ trait Lowered_Handlers
 			++$this->next_guard;
 			return $slot;
 		}
+		if ($this->native_carrier_result !== null) return $this->opaque_slot($this->native_carrier_result);
 		if ($type === 'string') return $this->string_literal_slot('');
 		if (in_array($type, ['result_int64', 'exception', 'nullable_string'], true)) return $this->native_value_slot($type);
 		$slot = $this->function->place($type);
@@ -79,6 +104,12 @@ trait Lowered_Handlers
 		}
 		if ($kind === scalar_return::string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $frame->saved, $value);
 		elseif ($kind === scalar_return::owner) $this->function->instructions[] = new lowered_owner_write($frame->saved, $value->type === 'unique' ? owner_opcode::take : owner_opcode::retain, $value, null, false);
+		elseif ($kind === scalar_return::result && ($element = $this->function->signature->sequence_element) !== null) {
+			$this->function->instructions[] = new lowered_sequence_op(sequence_action::assign, $element, null, $frame->saved, $value, managed_element: $element !== 'shared');
+		}
+		elseif ($kind === scalar_return::result && in_array($frame->saved->type, ['hash_callable', 'hash_integer_owner'], true)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
+		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);
+		elseif ($kind === scalar_return::result && $this->function->signature->record_result) $this->copy_record($frame->saved, $value);
 		elseif ($kind === scalar_return::result) $this->function->define($this->function->signature->boxed_result() ? scalar_opcode::box_assign : scalar_opcode::error_assign, [$frame->saved, $value]);
 		elseif ($kind !== scalar_return::absent) {
 			if ($kind === scalar_return::checked) $value = $this->function->define(scalar_opcode::exit_check, [$value]);

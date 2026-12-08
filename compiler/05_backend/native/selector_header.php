@@ -15,7 +15,7 @@ final class Selector_Handle_Header
 		$header = "#pragma once\n$support\n#include <cstdint>\n#include <stdexcept>\n#include <scpp/owner_access.hpp>\nnamespace scpp_ir::selectors::catalog_$selection->catalog {\nstruct model;\n";
 		$borrow = 'scpp_select_' . $selection->catalog . '_borrow';
 		$types = array_column($selection->projections(), 'type');
-		if (in_array('vector_string', $types, true)) $header = "#include <scpp/vectors.hpp>\n" . $header;
+		if (array_intersect(['vector', 'vector_string'], $types)) $header = "#include <scpp/vectors.hpp>\n" . $header;
 		if (in_array('nullable_string', $types, true)) $header = "#include <scpp/carriers.hpp>\n" . $header;
 		$header .= "extern \"C\" const void* $borrow(scpp::application_control*);\n"
 			. "inline const model* borrow(scpp::application_control* owner) { return static_cast<const model*>($borrow(owner)); }\n";
@@ -25,7 +25,7 @@ final class Selector_Handle_Header
 			if ($field->sequence_element !== null) $header .= "extern \"C\" std::int64_t {$field->symbol}_size(const void*);\nextern \"C\" const void* {$field->symbol}_at(const void*, std::int64_t);\n";
 		}
 		foreach ($selection->projections() as $field) {
-			$labels = array_map(Cpp_String_Literals::bytes(...), [$field->model, $field->name, $field->declared_type, in_array($field->type, ['sequence', 'vector_string'], true) ? $field->selected_type : '']);
+			$labels = array_map(Cpp_String_Literals::bytes(...), [$field->model, $field->name, $field->declared_type, in_array($field->type, ['sequence', 'vector', 'vector_string'], true) ? $field->selected_type : '']);
 			$args = implode(', ', $labels) . ', false, ' . ($field->optional ? 'true' : 'false') . ", $field->slot";
 			$header .= "inline constexpr ::App::selected::property property_$field->symbol{{$args}};\n";
 		}
@@ -64,7 +64,7 @@ final class Selector_Handle_Header
 				$reader = str_starts_with($field->integer_width, 'u') ? 'read_unsigned' : 'read_integer';
 				$leaves[$field->name] = [$type, "::App::selected::detail::projection_integer<$type>(d,d.$reader())", false, false];
 			}
-			elseif ($field->type === 'i64') $leaves[$field->name] = ['::scpp::int64', 'd.read_integer()', false, false];
+			elseif ($field->type === 'i64' || $field->type === 'vector') $leaves[$field->name] = ['::scpp::int64', 'd.read_integer()', false, $field->type === 'vector'];
 			else {
 				$id = self::projection($selection, $field->selected_type, $field->children, $shapes, $definitions);
 				$leaves[$field->name] = ["projection_$id", "read_$id(d)", $field->optional, $field->sequence_element !== null];
@@ -103,8 +103,9 @@ final class Selector_Handle_Header
 				if ($field->optional) $text .= "$indent        if (!child) { visitor.absent($index); continue; }\n";
 				$text .= "$indent        visitor.begin_object($index, $model, child);\n" . self::fields($field->children, 'child', $indent . '        ')
 					. "$indent        visitor.end_object();\n$indent    }\n$indent    visitor.end_sequence();\n$indent}\n";
-			} elseif ($field->type === 'vector_string') {
-				$text .= "$indent{\n$indent    const auto& values = *static_cast<const ::scpp::vector_string*>($read);\n"
+			} elseif ($field->type === 'vector' || $field->type === 'vector_string') {
+				$vector = $field->type === 'vector' ? 'vector_int64' : 'vector_string';
+				$text .= "$indent{\n$indent    const auto& values = *static_cast<const ::scpp::{$vector}*>($read);\n"
 					. "$indent    const auto size = values.size(); visitor.begin_sequence($at, size);\n"
 					. "$indent    for (::scpp::int64 i = 0; i < size; ++i) visitor.scalar({&property_$field->symbol, i}, values.at(i));\n"
 					. "$indent    visitor.end_sequence();\n$indent}\n";

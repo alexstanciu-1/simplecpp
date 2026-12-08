@@ -16,13 +16,15 @@ trait Lowered_Collections
 	/** A produced collection lives in this scope. A borrowed result still denotes its original slot. */
 	private function scalar_collection_operand(ast_expression $src): scalar_place
 	{
+		$src = $this->awaited_operand($src);
 		if (($src instanceof ast_call_expression && $src->reference_origin() === null)
+			|| ($src instanceof ast_index_expression && $src->type_def() === type_vector_int64::instance() && $src->receiver->type_def() instanceof hash_type_definition)
 			|| $src instanceof ast_collection_expression || $src instanceof ast_keyed_collection_expression) {
 			if ($src->type_def() === type_vector_int64::instance()) {
 				$slot = $this->function->place('vector');
 				$this->initialize_vector($slot, $src);
 			} else {
-				$kind = self::native_integer_hash($src->type_def()) ?? Scalar_Lowering::unsupported($src);
+				$kind = self::integer_vector_hash($src->type_def()) ? builtin_drop::hash_vector : (self::native_integer_hash($src->type_def()) ?? Scalar_Lowering::unsupported($src));
 				$slot = $this->function->place($kind->value);
 				$this->initialize_hash($slot, $kind, $src);
 			}
@@ -34,6 +36,12 @@ trait Lowered_Collections
 	/** Hold the shared root of a field chain while evaluating an index or a mutating RHS. */
 	private function collection_place(ast_expression $source): scalar_place
 	{
+		if ($source instanceof ast_index_expression && isset(lowered_layout::NESTED_HASH_VALUES[self::application_hash_field($source->receiver->type_def())])) {
+			$kind = self::native_integer_hash($source->type_def());
+			$slot = $this->function->place($kind->value);
+			$this->initialize_hash($slot, $kind, $source);
+			return $slot;
+		}
 		if (!$source instanceof ast_field_expression) return $this->reference($source);
 		$base_type = $source->receiver->type_def();
 		if ($base_type instanceof shared_record_type_definition) {
@@ -44,11 +52,80 @@ trait Lowered_Collections
 		return $this->function->field($base, $source->field);
 	}
 
+	/** Evaluate keys once, then resolve the destination anew at each read or write. */
+	private function nested_collection_mutation(ast_index_assignment|ast_append_statement|ast_index_update|ast_index_compound $site, ast_expression $row): void
+	{
+		$leaf = $row->type_def();
+		$hash_leaf = $leaf instanceof hash_type_definition;
+		$keys = [];
+		while ($row !== $site->prepared_root) {
+			if (!$row instanceof ast_index_expression) Scalar_Lowering::unsupported($row);
+			$keys[] = [$row->receiver->type_def(), $row->index];
+			$row = $row->receiver;
+		}
+		$root = $this->collection_place($row);
+		$keys = array_reverse($keys);
+		foreach ($keys as $i => [$type, $key]) $keys[$i][1] = $type instanceof vector_type_definition ? $this->value($key) : $this->hash_key($key);
+		$select = function () use ($root, $keys) {
+			$table = $root;
+			foreach ($keys as [$type, $key]) {
+				if ($type instanceof vector_type_definition) {
+					$slot = $this->function->temporary_place($this->sequence_type($type));
+					$this->sequence_op(sequence_action::select, $type, $table, $slot, $key);
+					$table = $slot;
+					continue;
+				}
+				$slot = $this->function->temporary_place(lowered_layout::NESTED_HASH_VALUES[$table->type] ?? match ($table->type) {
+					'hash_string_sequence' => 'sequence', 'hash_string_vector_table' => 'hash_string_vector', 'hash_string_vector', 'hash_vector' => 'vector',
+				});
+				$this->function->instructions[] = new lowered_hash_slot($table, $key, $slot);
+				$table = $slot;
+			}
+			return $table;
+		};
+		$compound = $site instanceof ast_index_update || $site instanceof ast_index_compound;
+		$index = null;
+		if (!$site instanceof ast_append_statement) {
+			$key = $compound ? $site->target->index : $site->index;
+			$index = $hash_leaf ? $this->hash_key($key) : $this->value($key);
+		}
+		if ($compound) {
+			$old = $this->function->define($hash_leaf ? scalar_opcode::hash_at : scalar_opcode::vector_at, [$select(), $index]);
+			// A checked integer vector slot always contains a value, including zero.
+			if (!$hash_leaf && $site instanceof ast_index_compound && $site->operator === binary_operator::coalesce) return;
+			if ($site instanceof ast_index_update) $value = $this->updated_word($site->operator, $old);
+			else {
+				$temp = $this->function->place();
+				$this->function->store($temp, $old);
+				$this->scalar_compound($site, $temp, type_int64::instance());
+				$value = $this->function->load($temp);
+			}
+		} elseif (self::integer_vector_hash($leaf)) {
+			$value = $this->function->place('vector');
+			$this->initialize_vector($value, $site->value);
+		} else $value = $this->word_operand(type_int64::instance(), $site->value, $site->conversion());
+		$table = $select();
+		if ($hash_leaf && $index === null) {
+			$this->function->instructions[] = new lowered_runtime_call('append', 'scpp/hashes.hpp', [
+				new lowered_runtime_argument('hash_int64_int64_ref', $table), new lowered_runtime_argument('exact_int', $value),
+			], null, native_access::method);
+		} elseif ($hash_leaf) {
+			// A compound targets an existing entry even when the RHS removed it.
+			if ($compound) $this->function->define(scalar_opcode::hash_at, [$table, $index]);
+			$this->function->define(scalar_opcode::hash_set, [$table, $index, $value]);
+		} elseif ($index === null) $this->function->define(scalar_opcode::vector_append, [$table, $value]);
+		else $this->function->define(scalar_opcode::vector_set, [$table, $index, $value]);
+	}
+
 	/** Read before the RHS, then recheck the original collection slot when writing back. */
 	private function indexed_mutation(ast_index_compound|ast_index_update $site): void
 	{
 		$target = $site->target;
 		$type = $target->receiver->type_def();
+		if ($type instanceof boxed_type_definition && ($site instanceof ast_index_update || !$site->operator->lazy())) {
+			$this->box_path_write($site, $site->prepared_root ?? $target->receiver, $target->receiver, $target->index);
+			return;
+		}
 		if (self::string_hash($type) && $site instanceof ast_index_compound) {
 			$this->text_hash_compound($site, $type);
 			return;
@@ -175,7 +252,8 @@ trait Lowered_Collections
 
 	private function initialize_vector(scalar_place $place, ast_expression $source): void
 	{
-		$direct = $source instanceof ast_call_expression && $source->implementation() instanceof ast_function_declaration;
+		$source = $this->awaited_operand($source);
+		$direct = $source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration;
 		$hash_read = $source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition;
 		$join = $source instanceof ast_call_expression && $source->mt_operation === 'mt_join';
 		$transform = $source instanceof ast_call_expression && $source->runtime_binding() instanceof collection_transform_function

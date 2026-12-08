@@ -18,7 +18,7 @@ final class Lowered_Callables
 	public static function signature(callback_type_definition $type, ast_node $site, bool $closure = false): scalar_signature
 	{
 		$void = $type->result === type_void::instance();
-		$string_output = $closure && $type->result === type_string::instance() && $type->reference_origin === null;
+		$string_output = $closure && $type->result === type_string::instance();
 		$boxed_output = $closure && $type->reference_origin === null && in_array($type->result, [type_mixed::instance(), type_dynamic::instance()], true);
 		$record_output = $closure && $type->reference_origin === null && $type->result instanceof record_type_definition
 			&& $type->result->declaration->method('__destruct') === null;
@@ -43,7 +43,7 @@ final class Lowered_Callables
 				continue;
 			}
 			$row = $closure ? ltrim($input->cpp_type(), ':') : '';
-			if ($closure && $type->input_mode($i) === passing_mode::value && $input === type_string::instance()) $types[$i] = 'string';
+			if ($closure && $input === type_string::instance()) $types[$i] = 'string';
 			elseif ($type->input_mode($i) === passing_mode::value && str_starts_with($row, 'scpp::') && self::capture_row(substr($row, 6))) $types[$i] = substr($row, 6);
 			elseif ($input !== type_int64::instance() && !($input === type_uint8::instance() && $type->input_mode($i) === passing_mode::value)) Scalar_Lowering::unsupported($site);
 			$inputs[] = match ($type->input_mode($i)) {
@@ -58,7 +58,15 @@ final class Lowered_Callables
 			$string_output => 'string',
 			default => 'i64',
 		};
-		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, variadic: $type->variadic_slot);
+		$defaults = [];
+		if ($site instanceof ast_lambda_expression) {
+			foreach ($site->parameters as $i => $parameter) {
+				if ($parameter->default_value === null) continue;
+				$value = $parameter->type_def()->evaluate_constant($parameter->default_conversion(), $parameter->default_value);
+				if (is_int($value) || is_string($value)) $defaults[$i] = $value;
+			}
+		}
+		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot);
 	}
 }
 
@@ -95,7 +103,7 @@ trait Lowered_Closures
 		$types = $contract->parameter_types;
 		$captures = [];
 		foreach ($e->captures as $capture) {
-			if ($capture->by_reference && $capture->type_def() instanceof shared_record_type_definition) {
+			if ($capture->by_reference && Lowered_Declarations::shared_slot($capture->type_def())) {
 				$types[count($inputs)] = 'shared';
 				$inputs[] = 'place';
 				$captures[] = $this->reference($capture->initializer);
@@ -128,7 +136,8 @@ trait Lowered_Closures
 	private function callable_header(scalar_signature $contract): lowered_layout
 	{
 		$id = 'Q_callable_' . ($contract->void ? 'void' : $contract->output) . '_' . implode('_', $contract->inputs) . ($contract->parameter_types ? '_' . implode('_', $contract->parameter_types) : '');
-		$call = new scalar_signature('invoke', [...$contract->inputs, 'place'], null, $contract->void, $contract->parameter_types + [count($contract->inputs) => $id], $contract->output);
+		if ($contract->return_origin !== null) $id .= '_ref_' . $contract->return_origin;
+		$call = new scalar_signature('invoke', [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $id], $contract->output);
 		return $this->function->layouts[$id] ??= new lowered_layout($id, ['@method_invoke' => 'method'], ['@method_invoke' => $call]);
 	}
 
@@ -136,11 +145,11 @@ trait Lowered_Closures
 	private function owned_function_reference(scalar_place $slot, ast_callable_reference $reference, bool $initialize): void
 	{
 		$target = $this->signatures[spl_object_id($reference->implementation())] ?? Scalar_Lowering::unsupported($reference);
-		if ($target->async || $target->variadic !== null || $target->return_origin !== null || $target->output !== 'i64'
+		if ($target->async || $target->variadic !== null || $target->output !== 'i64'
 			|| $target->callbacks || $target->owner_payloads) Scalar_Lowering::unsupported($reference);
 		$header = $this->callable_header($target);
 		$name = 'Q_named_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
-		$entry = new scalar_signature($name, [...$target->inputs, 'place'], null, $target->void,
+		$entry = new scalar_signature($name, [...$target->inputs, 'place'], $target->return_origin, $target->void,
 			$target->parameter_types + [count($target->inputs) => $header->name]);
 		$adapter = new scalar_function($entry);
 		$adapter->layouts[$header->name] = $header;
@@ -154,8 +163,9 @@ trait Lowered_Closures
 			}
 			$args[] = $mode === 'value' ? "p$i" : new scalar_place("p$i", $type);
 		}
-		$adapter->return_value = $adapter->define(scalar_opcode::call, $args, $target);
-		$adapter->return_kind = $target->void ? scalar_return::absent : scalar_return::integer;
+		$result = $adapter->define(scalar_opcode::call, $args, $target);
+		$adapter->return_value = $target->return_origin !== null ? new scalar_place($result) : $result;
+		$adapter->return_kind = $target->return_origin !== null ? scalar_return::reference : ($target->void ? scalar_return::absent : scalar_return::integer);
 		$this->function->closures[] = $adapter;
 		$this->function->signatures[$name] = $entry;
 		$payload = $this->function->place($header->name);
@@ -167,7 +177,7 @@ trait Lowered_Closures
 	private function owned_closure(scalar_place $slot, ast_lambda_expression $e, bool $initialize): void
 	{
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
-		if ($contract->return_origin !== null) Scalar_Lowering::unsupported($e);
+		if ($contract->return_origin !== null && !in_array($e->type_def()->signature->result, [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($e);
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$header = $this->callable_header($contract);
 		$fields = [lowered_layout::BASE => $header->name];
@@ -175,55 +185,53 @@ trait Lowered_Closures
 			if ($capture->by_reference) Scalar_Lowering::unsupported($capture);
 			$fields['capture_' . $i] = match (true) {
 				$capture->type_def() === type_int64::instance() => 'i64',
+				$capture->type_def() === type_string::instance() => 'string',
 				$capture->type_def() instanceof shared_record_type_definition => 'shared',
 				default => Scalar_Lowering::unsupported($capture),
 			};
 		}
 		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields);
-		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], null, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output);
+		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output);
 		$worker = new self($this->signatures, $this->declarations);
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
-		$payload = $this->function->place($env->name);
-		$held = [];
+		$managed = $env->has_native_fields() || in_array('shared', $fields, true);
+		if ($managed) {
+			$this->function->owned_layouts[$env->name] = $env;
+			$tmp = $this->function->place('shared');
+			$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, default_layout: $env);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $tmp);
+			++$this->next_guard;
+			$payload = $this->function->require_owner($tmp, $env);
+		} else $payload = $this->function->place($env->name);
 		foreach ($e->captures as $i => $capture) {
 			$field = $this->function->field($payload, 'capture_' . $i);
-			if ($field->type === 'shared') {
-				$this->function->instructions[] = new lowered_empty_field($field);
-				$held[$i] = $this->owner_snapshot(builtin_drop::shared, $capture->initializer);
-			} else $this->function->store($field, $this->value($capture->initializer));
+			if ($field->type === 'shared') $this->write_owner($field, $capture->initializer, false);
+			elseif ($field->type === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $field, $this->string_operand($capture->initializer));
+			else $this->function->store($field, $this->value($capture->initializer));
 		}
 		$this->function->instructions[] = new lowered_method_binding($this->function->field($payload, '@method_invoke'), $entry);
-		if (!$held) {
-			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::allocate, null, null, $initialize, $payload);
-			return;
-		}
-		$this->function->owned_layouts[$env->name] = $env;
-		$tmp = $this->function->place('shared');
-		$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, $payload);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $tmp);
-		++$this->next_guard;
-		$allocated = $this->function->require_owner($tmp, $env);
-		foreach ($held as $i => $owner) {
-			$field = $this->function->field($allocated, 'capture_' . $i);
-			$this->function->instructions[] = new lowered_owner_write($field, owner_opcode::take, $owner, null, false);
-		}
-		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, $initialize);
+		$this->function->instructions[] = $managed
+			? new lowered_owner_write($slot, owner_opcode::take, $tmp, null, $initialize)
+			: new lowered_owner_write($slot, owner_opcode::allocate, null, null, $initialize, $payload);
 	}
 
 	/** Keep the originally selected environment live while evaluating arguments and invoking user code. */
-	private function invoke_owned(ast_call_expression $site, ast_local_binding $binding, ?scalar_place $destination): string|scalar_place
+	private function invoke_owned(ast_call_expression $site, ast_local_binding|ast_expression $binding, ?scalar_place $destination): string|scalar_place
 	{
 		$contract = Lowered_Callables::signature($binding->type_def()->signature, $site, closure: true);
-		if ($contract->return_origin !== null) Scalar_Lowering::unsupported($site);
+		if ($contract->return_origin !== null && !in_array($site->type_def(), [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($site);
 		if ($contract->string_result() && $destination === null) return $this->string_operand($site);
-		$result = $contract->void ? null : ($destination ?? $this->function->place());
+		$result = $contract->void ? null : ($destination ?? $this->function->place($contract->return_origin !== null ? 'ref_' . $contract->output : 'i64'));
 		$this->scoped(function () use ($binding, $contract, $site, $result, $destination) {
-			$source = $this->aliases[$binding->declaration_key()] ?? $this->locals[spl_object_id($binding)];
-			$selected = $this->function->place('shared');
-			$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::retain, $source, null, true);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
-			++$this->next_guard;
+			if ($binding instanceof ast_expression) $selected = $this->owner_snapshot(builtin_drop::shared, $binding);
+			else {
+				$source = $this->aliases[$binding->declaration_key()] ?? $this->locals[spl_object_id($binding)];
+				$selected = $this->function->place('shared');
+				$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::retain, $source, null, true);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
+				++$this->next_guard;
+			}
 			$args = $this->arguments($site, $contract, false);
 			$header = $this->callable_header($contract);
 			$payload = $this->function->require_owner($selected, $header, true);
@@ -231,6 +239,7 @@ trait Lowered_Closures
 			$value = $this->function->define(scalar_opcode::call, [...$args, $payload], $header->slots['@method_invoke'], $destination, $method);
 			if ($result !== null && $destination === null) $this->function->store($result, $value);
 		});
+		if ($contract->return_origin !== null) return new scalar_place($this->function->load($result), $contract->output);
 		return $destination ?? ($result === null ? '' : $this->function->load($result));
 	}
 

@@ -8,6 +8,8 @@ enum sequence_action: string
 {
 	case initialize = 'init';
 	case copy = 'copy';
+	case assign = 'assign';
+	case clear = 'clear';
 	case replace = 'replace';
 	case select = 'slot';
 	case append = 'append';
@@ -18,28 +20,37 @@ enum sequence_action: string
 final readonly class lowered_sequence_op implements lowered_operation
 {
 	public function __construct(public sequence_action $action, public string $element, public ?lowered_destructor $drop,
-		public scalar_place $container, public ?scalar_place $item = null, public int|string $index = 0)
+		public scalar_place $container, public ?scalar_place $item = null, public int|string $index = 0, public bool $managed_element = false)
 	{
 	}
 
 	public function may_throw(): bool
 	{
-		return !in_array($this->action, [sequence_action::initialize, sequence_action::replace], true);
+		return !in_array($this->action, [sequence_action::initialize, sequence_action::replace, sequence_action::clear], true);
 	}
 }
 
 /** Lower checked selections and independent copies at application vector boundaries. */
 trait Lowered_Sequences
 {
+	public static function nested_integer_vector(type_definition $type): bool
+	{
+		if (!$type instanceof vector_type_definition || !$type->element_type instanceof vector_type_definition) return false;
+		while ($type->element_type instanceof vector_type_definition) $type = $type->element_type;
+		return $type === type_vector_int64::instance();
+	}
+
 	private function sequence_type(vector_type_definition $type): string
 	{
 		$element = $type->element_type;
-		if ($element instanceof shared_record_type_definition) return 'shared';
+		if (Lowered_Declarations::shared_slot($element)) return 'shared';
+		if (self::integer_vector_hash($element)) return 'hash_vector';
 		if ($element === type_vector_int64::instance()) return 'vector';
+		if (self::native_integer_hash($element) === builtin_drop::hash_string) return 'hash_string';
 		if ($element instanceof vector_type_definition) return 'sequence';
 		if (!$element instanceof record_type_definition) throw new \RuntimeException("Unsupported vector element: $element->name");
 		$layout = $this->declarations->layout($element, $this->function, true);
-		if (!$layout->scalar_fields_only($this->function->layouts)) Scalar_Lowering::unsupported($element->declaration);
+		if (!$layout->scalar_fields_only($this->function->layouts) && !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
 		return $layout->name;
 	}
 
@@ -54,26 +65,60 @@ trait Lowered_Sequences
 			$this->function->store($argument, $this->function->load($item));
 			$item = $argument;
 		}
-		$this->function->instructions[] = new lowered_sequence_op($action, $element, $drop, $container, $item, $index);
+		$this->function->instructions[] = new lowered_sequence_op($action, $element, $drop, $container, $item, $index, ($this->function->layouts[$element] ?? null)?->managed_value ?? false);
 	}
 
 	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
-		ast_expression $value, int|string $index = 0): void
+		ast_expression $value, int|string $index = 0, int $conversion = value_conversion::identity): void
 	{
-		if ($type->element_type instanceof shared_record_type_definition) {
+		if ($conversion !== value_conversion::identity && !($type->element_type instanceof shared_record_type_definition && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner], true))) Scalar_Lowering::unsupported($value);
+		if (Lowered_Declarations::shared_slot($type->element_type)) {
 			// A checked write or a reallocating append must keep its argument alive independently.
-			$this->scoped(function () use ($action, $type, $base, $value, $index) {
-				$item = $this->owner_snapshot(builtin_drop::shared, $value);
+			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion) {
+				$item = $this->shared_argument($value, $conversion);
 				$this->sequence_op($action, $type, $base, $item, $index);
 			});
 			return;
 		}
-		$this->sequence_op($action, $type, $base, $this->sequence_source($value), $index);
+		if (self::integer_vector_hash($type->element_type) || self::native_integer_hash($type->element_type) === builtin_drop::hash_string
+			|| ($type->element_type === type_vector_int64::instance() && ($value instanceof ast_collection_expression || $value instanceof ast_call_expression))) {
+			$item = $this->scalar_collection_operand($value);
+			$this->sequence_op($action, $type, $base, $item, $index);
+			return;
+		}
+		if ($type->element_type instanceof vector_type_definition && $value instanceof ast_collection_expression) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index) {
+				$item = $this->sequence_snapshot($type->element_type, $value);
+				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
+		$item = Lowered_Declarations::vector_value_record($type->element_type)
+			? $this->record_source($value) : $this->sequence_source($value);
+		$this->sequence_op($action, $type, $base, $item, $index);
 	}
 
 	private function sequence_source(ast_expression $e): scalar_place
 	{
-		if (!$e instanceof ast_index_expression) return $this->reference($e);
+		$e = $this->awaited_operand($e);
+		if ($e instanceof ast_call_expression && $e->reference_origin() === null
+			&& $e->type_def() instanceof vector_type_definition && (Lowered_Declarations::shared_slot($e->type_def()->element_type) || Lowered_Declarations::vector_value_record($e->type_def()->element_type))) {
+			$slot = $this->function->place('sequence');
+			$this->sequence_op(sequence_action::initialize, $e->type_def(), $slot);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			$this->call($e, $slot);
+			return $slot;
+		}
+		if (!$e instanceof ast_index_expression) return $this->collection_place($e);
+		if (self::application_hash_field($e->receiver->type_def()) === 'hash_string_sequence') {
+			$slot = $this->function->place('sequence');
+			$this->sequence_op(sequence_action::initialize, $e->type_def(), $slot);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			$this->hash_read_into($e, $slot);
+			return $slot;
+		}
 		$type = $e->receiver->type_def();
 		if (!$type instanceof vector_type_definition || $type === type_vector_int64::instance()) Scalar_Lowering::unsupported($e);
 		$base = $this->sequence_source($e->receiver);
@@ -87,9 +132,8 @@ trait Lowered_Sequences
 	{
 		$type = $s->source_value->type_def();
 		$record = $type->element_type;
-		if (!$record instanceof record_type_definition
+		if ((!$record instanceof record_type_definition && (!$record instanceof shared_record_type_definition || $s->value instanceof ast_writable_element))
 			|| $s->keys_only || $s->destination !== $s->value || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
-		$this->begin_flow();
 		$table = $this->sequence_source($s->source_value);
 		$limit = $this->function->define(scalar_opcode::sequence_size, [$table]);
 		$position = $this->function->place();
@@ -107,8 +151,9 @@ trait Lowered_Sequences
 			$next = $this->continues[$id] = $this->label('advance');
 			$done = $this->breaks[$id] = $this->label('done');
 			$body = $this->label('item');
-			$output = $this->function->place($this->sequence_type($type));
-			$drop = $this->declarations->destructors[$record->declaration->name()] ?? null;
+			$output = Lowered_Declarations::managed_record($record) ? $this->record_slot($record) : $this->function->place($this->sequence_type($type));
+			$drop = $record instanceof shared_record_type_definition ? builtin_drop::shared : ($this->declarations->destructors[$record->declaration->name()] ?? null);
+			if ($record instanceof shared_record_type_definition) $this->function->instructions[] = new lowered_owner_write($output, owner_opcode::empty, null, null, true);
 			// The first checked selection precedes activation of the output lifetime.
 			$this->publish_record_element($type, $table, 0, $output);
 			if ($drop !== null) {
@@ -175,6 +220,14 @@ trait Lowered_Sequences
 	{
 		$slot = $this->function->temporary_place($output->type);
 		$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
+		if (Lowered_Declarations::shared_slot($type->element_type)) {
+			$this->function->instructions[] = new lowered_owner_write($output, owner_opcode::retain, $slot, null, false);
+			return;
+		}
+		if (Lowered_Declarations::managed_record($type->element_type)) {
+			$this->copy_record($output, $slot);
+			return;
+		}
 		$value = $this->function->load($slot);
 		$this->function->store($output, $value);
 	}
@@ -248,6 +301,7 @@ trait Lowered_Sequences
 	/** Visit a live record vector, keeping one iteration output across predicate calls. */
 	private function record_transform(ast_call_expression $site, collection_transform_function $fn, vector_type_definition $type, scalar_place $result): void
 	{
+		if (Lowered_Declarations::managed_record($type->element_type)) Scalar_Lowering::unsupported($site);
 		if (!$fn->filter) {
 			$this->map_record_vector($site, $fn, $type, $result);
 			return;
@@ -298,10 +352,22 @@ trait Lowered_Sequences
 		$this->function->instructions[] = $end;
 	}
 
+	/** Bind a produced sequence directly or make an owned snapshot for the local. */
 	private function sequence_local(ast_local_declaration $local): void
 	{
 		$type = $local->type_def();
 		$src = $local->initializer;
+		if ((Lowered_Declarations::shared_slot($type->element_type) || Lowered_Declarations::vector_value_record($type->element_type))
+			&& ($src instanceof ast_await_expression || $src instanceof ast_call_expression && $src->has_direct_signature() && $src->reference_origin() === null)) {
+			$this->locals[spl_object_id($local)] = $this->sequence_source($src);
+			return;
+		}
+		$this->locals[spl_object_id($local)] = $this->sequence_snapshot($type, $src);
+	}
+
+	/** Initialize and guard the destination before populating elements that may throw. */
+	private function sequence_snapshot(vector_type_definition $type, ast_expression $src): scalar_place
+	{
 		$slot = $this->function->place('sequence');
 		$transform = $src instanceof ast_call_expression ? $src->runtime_binding() : null;
 		if ($src instanceof ast_collection_expression || $transform instanceof collection_transform_function) $this->sequence_op(sequence_action::initialize, $type, $slot);
@@ -316,6 +382,6 @@ trait Lowered_Sequences
 				$this->write_sequence_item(sequence_action::append, $type, $slot, $element);
 			}
 		}
-		$this->locals[spl_object_id($local)] = $slot;
+		return $slot;
 	}
 }

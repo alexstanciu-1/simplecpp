@@ -45,6 +45,21 @@ trait Lowered_Control
 		$this->function->instructions[] = new lowered_jump($target);
 	}
 
+	/** Keep scalar temporaries through their final use; elide the region for a guard-free expression. */
+	private function scalar_expression(\Closure $emit): void
+	{
+		$before = $this->function->instructions;
+		$this->function->instructions = [];
+		$guards = $this->next_guard;
+		$this->scoped($emit);
+		$expression = $this->function->instructions;
+		$this->function->instructions = $before;
+		unset($before);
+		$owns = $guards !== $this->next_guard || $expression[0]->allocates_pack;
+		$end = count($expression) - (int)!$owns;
+		for ($i = (int)!$owns; $i < $end; ++$i) $this->function->instructions[] = $expression[$i];
+	}
+
 	/** Returning from a nested region exits the function directly. */
 	private function scoped(\Closure $body): void
 	{
@@ -92,12 +107,19 @@ trait Lowered_Control
 				}, fn() => $this->loop($s));
 				else Scalar_Lowering::unsupported($s);
 			});
+		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_field_expression
+			&& $s->target->key_write_root === null && $s->target->type_def() === type_int64::instance()) {
+			$this->scoped(fn() => $this->scalar_compound($s, $this->collection_place($s->target), $s->target->type_def()));
 		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_field_expression
 			&& $s->target->key_write_root === null && $s->target->type_def() === type_int64::instance()) {
 			$place = $this->reference($s->target);
 			$this->function->store($place, $this->updated_word($s->operator, $this->function->load($place)));
 		} elseif ($s::class === ast_update_statement::class) {
-			$this->update_local($s);
+			if (self::error_type($s->local_def()->type_def()) === 'result_int64') {
+				$slot = $this->aliases[$s->name] ?? $this->locals[spl_object_id($s->local_def())];
+				$value = $this->function->define(scalar_opcode::result_payload, [$slot]);
+				$this->function->define(scalar_opcode::result_success, [$slot, $this->updated_word($s->operator, $value)]);
+			} else $this->update_local($s);
 		} else return false;
 		return true;
 	}
@@ -106,6 +128,15 @@ trait Lowered_Control
 	private function update_local(ast_update_statement $s): int|string
 	{
 		$id = spl_object_id($s->local_def());
+		$type = $s->local_def()->type_def();
+		if (self::carrier_name($type) !== null && in_array($type->payload_type, [type_int64::instance(), type_float64::instance()], true)) {
+			$slot = $this->aliases[$s->name] ?? $this->locals[$id];
+			$old = $this->checked_payload($slot);
+			$previous = $s->postfix ? $this->function->load($slot) : null;
+			$new = $type->payload_type === type_int64::instance() ? $this->updated_word($s->operator, $old) : $this->scalar_update($s, $old, $type->payload_type);
+			$this->function->store($this->function->field($slot, 'payload'), $new);
+			return $previous ?? $this->function->load($slot);
+		}
 		$narrow = self::narrow_integer($s->local_def()->type_def()) || in_array($s->local_def()->type_def(), [type_uint8::instance(), type_float64::instance()], true);
 		if (!$narrow && $s->local_def()->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($s);
 		$place = $this->aliases[$s->name] ?? $this->locals[$id];

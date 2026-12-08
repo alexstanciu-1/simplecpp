@@ -17,7 +17,7 @@ trait Scalar_Cpp_Function
 	use Cpp_Parallel, Cpp_Conditions, Cpp_Boxes, Cpp_Errors;
 
 	private Cpp_Scalar_Uses $uses;
-	private bool $in_task = false;
+	private ?string $task_output = null;
 	/** @var array<string,string> Single-use scalar expressions keyed by their local IR value. */
 	private array $expressions = [];
 
@@ -26,20 +26,31 @@ trait Scalar_Cpp_Function
 		return is_string($v) ? ($this->expressions[$v] ?? $v) : self::operand($v);
 	}
 
+	/** A lowered temporary needs field storage. Its authored constructor is a separate IR call. */
+	private function model_slot(scalar_place $place): string
+	{
+		$this->uses_owners = true;
+		return "    auto $place->name = scpp_ir::model_storage::fields<$place->type>();\n";
+	}
+
 	/** Emit the prepared operations and terminator for one function. */
 	private function definition(scalar_function $fn): string
 	{
 		$signature = self::signature($fn->signature);
-		$this->in_task = $fn->signature->async;
+		$this->task_output = $fn->signature->async ? $fn->signature->output : null;
 		$text = "$signature {\n";
 		foreach ($fn->places as $place) {
-			if (($fn->layouts[$place->type] ?? null)?->managed_value) continue;
+			if (isset($fn->record_tables[$place->type]) || ($fn->layouts[$place->type] ?? null)?->managed_value) continue;
 			if (str_starts_with($place->type, 'callback_frame_')) continue;
 			if (str_starts_with($place->type, 'bytes_')) {
 				$text .= "    unsigned char $place->name" . '[' . substr($place->type, 6) . "];\n";
 				continue;
 			}
-			if (!in_array($place->type, ['function_fragment', 'fragment_session', 'process_handle', 'process_output', 'result_process_handle', 'result_process_output', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_listener', 'fcgi_request', 'fcgi_exchange', 'nullable_fcgi_exchange', 'curl_handle', 'curl_response', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'file_lock_handle', 'result_file_lock_handle', 'json_parse_error', 'json_document', 'json_node', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'json_pull_reader', 'result_bool_t', 'nullable_string', 'exception', 'pending', 'vector_string', 'result_dynamic', 'result_mixed', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_string', 'nullable_vector_string', 'result_or_false_string', 'result_or_bool_vector_string', 'result_string', 'result_int64', 'mixed', 'dynamic', 'hash_nested', 'hash_owner', 'hash_callable', 'hash_record', 'hash_record_string', 'hash_vector', 'hash_string', 'hash_byte', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . self::result_type($place->type) . " $place->name;\n";
+			if (isset($this->native_models->authored[$place->type])) {
+				$text .= $this->model_slot($place);
+				continue;
+			}
+			if (!in_array($place->type, ['function_fragment', 'fragment_session', 'process_handle', 'process_output', 'result_process_handle', 'result_process_output', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_listener', 'fcgi_request', 'fcgi_exchange', 'nullable_fcgi_exchange', 'curl_handle', 'curl_response', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'file_lock_handle', 'result_file_lock_handle', 'json_parse_error', 'json_document', 'json_node', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'json_pull_reader', 'result_bool_t', 'nullable_string', 'exception', 'pending', 'vector_string', 'result_dynamic', 'result_mixed', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_string', 'nullable_vector_string', 'result_or_false_string', 'result_or_bool_vector_string', 'result_string', 'result_int64', 'mixed', 'dynamic', 'hash_string_sequence', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_table', 'hash_nested', 'hash_owner', 'hash_integer_owner', 'hash_callable', 'hash_record', 'hash_record_string', 'hash_vector', 'hash_string', 'hash_byte', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . self::result_type($place->type) . " $place->name;\n";
 		}
 		$this->uses = new Cpp_Scalar_Uses($fn);
 		$this->expressions = [];
@@ -55,7 +66,10 @@ trait Scalar_Cpp_Function
 		foreach ($steps as $position => $step) {
 			if ($enclosing_braces && ($position === 0 || $position === array_key_last($steps))) continue;
 			// Native lexical lifetimes implement the lowered exit actions.
-			if ($step instanceof lowered_cleanup_edge) $step = $step->step;
+			if ($step instanceof lowered_cleanup_edge) {
+				foreach ($step->transferred as $guard) $text .= "    guard_$guard->name.receiver = nullptr;\n";
+				$step = $step->step;
+			}
 			if ($step instanceof lowered_protection) {
 				$this->uses_errors = true;
 				$text .= $step->enter ? "    try {\n" : "    } catch (...) { {$step->pending->name} = std::current_exception(); goto {$step->handler->name}; }\n";
@@ -94,10 +108,15 @@ trait Scalar_Cpp_Function
 				$text .= "    auto& {$step->slot->name} = $source.iteration_reference($step->index);\n";
 				continue;
 			}
+			if ($step instanceof lowered_hash_slot) {
+				$text .= "    auto& {$step->slot->name} = {$step->table->name}.checked_slot({$this->value($step->key)});\n";
+				continue;
+			}
 			if ($step instanceof lowered_hash_binding) {
 				$current = $step->table->name . '.current(' . $step->position->name . ')';
 				if (in_array($step->table->type, ['hash_string', 'hash_byte', 'hash_int64'], true))
 					$current = $step->table->name . '.iteration_reference(' . $step->position->name . ')';
+				if (in_array($step->table->type, ['hash_callable', 'hash_integer_owner'], true)) $current .= '.control';
 				if (in_array($step->table->type, ['hash_record', 'hash_record_string'], true)) $current = "*reinterpret_cast<{$step->slot->type}*>($current.data)";
 				$text .= "    auto& {$step->slot->name} = $current;\n";
 				continue;
@@ -109,13 +128,13 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_cursor_open) {
 				$this->cursor_contract($step->contract);
 				if ($step->contract->capture_type === 'i64') {
-					$text .= "    {$step->frame->name} = {0, 0, nullptr, " . $this->value($step->capture) . "};\n";
+					$text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, nullptr, " . $this->value($step->capture) . ");\n";
 					continue;
 				}
 				$acquire = $step->capture === null ? 'nullptr' : ($step->contract->capture_type === 'vector' ? "new scpp_ir::generator_vector({$step->capture->name})" : "scpp_ir::take({$step->capture->name})");
 				if (in_array($step->contract->capture_type, ['hash', 'mixed', 'dynamic'], true)) $acquire = "new scpp_ir::generator_{$step->contract->capture_type}({$step->capture->name})";
 				if ($step->contract->capture_type === 'string') $acquire = "new scpp::string({$step->capture->name})";
-				$text .= "    {$step->frame->name} = {0, 0, $acquire};\n";
+				$text .= "    {$step->frame->name}.open(cursor_close_{$step->contract->name}, $acquire);\n";
 				continue;
 			}
 			if ($step instanceof lowered_callback_view) {
@@ -148,6 +167,23 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_empty_field) {
 				$text .= "    {$step->field->name} = nullptr;\n";
+				continue;
+			}
+			if ($step instanceof lowered_field_exception) {
+				$this->uses_errors = true;
+				$type = $step->layout->name;
+				$text .= "    {$step->out->name} = scpp_ir::make_field_error({$step->message->name}, {$step->file->name}, $step->line, {$step->ancestry->name}, \"$type\", sizeof($type));\n";
+				$text .= "    ::new (scpp_ir::exception_fields({$step->out->name}, \"$type\")) $type{};\n";
+				continue;
+			}
+			if ($step instanceof lowered_exception_fields) {
+				$this->uses_errors = true;
+				$text .= "    auto& {$step->result->name} = *static_cast<{$step->result->type}*>(scpp_ir::exception_fields({$step->exception->name}, \"{$step->result->type}\"));\n";
+				continue;
+			}
+			if ($step instanceof lowered_owner_constructed) {
+				$type = $step->drop->record;
+				$text .= "    static_cast<scpp_ir::allocation*>({$step->owner->name})->destroy_fields = destroy_completed_$type;\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_require) {
@@ -272,10 +308,10 @@ trait Scalar_Cpp_Function
 					continue;
 				}
 				if ($step->destructor instanceof lowered_cursor_contract) {
-					$text .= "    struct guard_$step->name { cursor_frame& frame; ~guard_$step->name() { cursor_close_{$step->destructor->name}(frame); } } close_$step->name{{$step->name}};\n";
+					$text .= "    struct guard_$step->name { cursor_frame& frame; ~guard_$step->name() { frame.reset(); } } close_$step->name{{$step->name}};\n";
 					continue;
 				}
-				if (in_array($step->destructor, [builtin_drop::fragment_session, builtin_drop::function_fragment, builtin_drop::process_handle, builtin_drop::process_output, builtin_drop::result_process_handle, builtin_drop::result_process_output, builtin_drop::mysqli_transaction_state, builtin_drop::mysqli_result, builtin_drop::result_or_bool_mysqli_result, builtin_drop::result_or_false_mysqli_result, builtin_drop::mysqli_stmt, builtin_drop::result_or_false_mysqli_stmt, builtin_drop::mysqli_cursor, builtin_drop::result_or_false_mysqli_cursor, builtin_drop::vector_bool_t, builtin_drop::vector_float64, builtin_drop::mysqli_batch, builtin_drop::mysqli_layout, builtin_drop::mysqli, builtin_drop::result_mysqli, builtin_drop::ui_app, builtin_drop::ui_window, builtin_drop::ui_event, builtin_drop::webview, builtin_drop::result_ui_app, builtin_drop::result_ui_window, builtin_drop::result_webview, builtin_drop::nullable_ui_window, builtin_drop::nullable_ui_event, builtin_drop::nullable_webview, builtin_drop::fcgi_listener, builtin_drop::fcgi_request, builtin_drop::fcgi_exchange, builtin_drop::nullable_fcgi_exchange, builtin_drop::curl_handle, builtin_drop::curl_response, builtin_drop::result_curl_handle, builtin_drop::result_or_false_curl_handle, builtin_drop::result_curl_response, builtin_drop::file_stream, builtin_drop::result_or_false_file_stream, builtin_drop::text_builder, builtin_drop::string_parts_builder, builtin_drop::file_lock_handle, builtin_drop::result_file_lock_handle, builtin_drop::json_parse_error, builtin_drop::json_document, builtin_drop::json_node, builtin_drop::result_json_document, builtin_drop::result_json_node, builtin_drop::nullable_json_parse_error, builtin_drop::json_pull_reader, builtin_drop::result_bool_t, builtin_drop::nullable_string, builtin_drop::exception, builtin_drop::result_int64, builtin_drop::result_dynamic, builtin_drop::result_mixed, builtin_drop::result_or_bool_vector_string, builtin_drop::result_string, builtin_drop::regex_nullable_offset_capture, builtin_drop::vector_vector_nullable_string, builtin_drop::vector_hash_nullable_string_string, builtin_drop::vector_vector_regex_offset_capture, builtin_drop::vector_hash_regex_offset_capture_string, builtin_drop::vector_vector_regex_nullable_offset_capture, builtin_drop::vector_hash_regex_nullable_offset_capture_string, builtin_drop::hash_vector_nullable_string_string, builtin_drop::hash_vector_regex_offset_capture_string, builtin_drop::hash_vector_regex_nullable_offset_capture_string, builtin_drop::vector_nullable_string, builtin_drop::vector_regex_nullable_offset_capture, builtin_drop::hash_nullable_string_string, builtin_drop::hash_regex_nullable_offset_capture_string, builtin_drop::hash_regex_offset_capture_string, builtin_drop::regex_offset_capture, builtin_drop::vector_regex_offset_capture, builtin_drop::result_or_false_vector_regex_offset_capture, builtin_drop::result_or_false_mixed, builtin_drop::result_or_false_vector_string, builtin_drop::hash_string_int64, builtin_drop::hash_string_string, builtin_drop::result_or_false_hash_string_int64, builtin_drop::result_or_false_hash_string_string, builtin_drop::vector_vector_string, builtin_drop::vector_hash_string_string, builtin_drop::hash_vector_string_string, builtin_drop::result_or_false_vector_vector_string, builtin_drop::result_or_false_vector_hash_string_string, builtin_drop::result_vector_string, builtin_drop::vector_string, builtin_drop::result_or_bool_string, builtin_drop::nullable_vector_string, builtin_drop::result_or_false_string, builtin_drop::pending, builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::string, builtin_drop::vector, builtin_drop::sequence, builtin_drop::hash_nested, builtin_drop::hash_callable, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_record_string, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_byte, builtin_drop::hash_int64], true)) continue;
+				if (in_array($step->destructor, [builtin_drop::fragment_session, builtin_drop::function_fragment, builtin_drop::process_handle, builtin_drop::process_output, builtin_drop::result_process_handle, builtin_drop::result_process_output, builtin_drop::mysqli_transaction_state, builtin_drop::mysqli_result, builtin_drop::result_or_bool_mysqli_result, builtin_drop::result_or_false_mysqli_result, builtin_drop::mysqli_stmt, builtin_drop::result_or_false_mysqli_stmt, builtin_drop::mysqli_cursor, builtin_drop::result_or_false_mysqli_cursor, builtin_drop::vector_bool_t, builtin_drop::vector_float64, builtin_drop::mysqli_batch, builtin_drop::mysqli_layout, builtin_drop::mysqli, builtin_drop::result_mysqli, builtin_drop::ui_app, builtin_drop::ui_window, builtin_drop::ui_event, builtin_drop::webview, builtin_drop::result_ui_app, builtin_drop::result_ui_window, builtin_drop::result_webview, builtin_drop::nullable_ui_window, builtin_drop::nullable_ui_event, builtin_drop::nullable_webview, builtin_drop::fcgi_listener, builtin_drop::fcgi_request, builtin_drop::fcgi_exchange, builtin_drop::nullable_fcgi_exchange, builtin_drop::curl_handle, builtin_drop::curl_response, builtin_drop::result_curl_handle, builtin_drop::result_or_false_curl_handle, builtin_drop::result_curl_response, builtin_drop::file_stream, builtin_drop::result_or_false_file_stream, builtin_drop::text_builder, builtin_drop::string_parts_builder, builtin_drop::file_lock_handle, builtin_drop::result_file_lock_handle, builtin_drop::json_parse_error, builtin_drop::json_document, builtin_drop::json_node, builtin_drop::result_json_document, builtin_drop::result_json_node, builtin_drop::nullable_json_parse_error, builtin_drop::json_pull_reader, builtin_drop::result_bool_t, builtin_drop::nullable_string, builtin_drop::exception, builtin_drop::result_int64, builtin_drop::result_dynamic, builtin_drop::result_mixed, builtin_drop::result_or_bool_vector_string, builtin_drop::result_string, builtin_drop::regex_nullable_offset_capture, builtin_drop::vector_vector_nullable_string, builtin_drop::vector_hash_nullable_string_string, builtin_drop::vector_vector_regex_offset_capture, builtin_drop::vector_hash_regex_offset_capture_string, builtin_drop::vector_vector_regex_nullable_offset_capture, builtin_drop::vector_hash_regex_nullable_offset_capture_string, builtin_drop::hash_vector_nullable_string_string, builtin_drop::hash_vector_regex_offset_capture_string, builtin_drop::hash_vector_regex_nullable_offset_capture_string, builtin_drop::vector_nullable_string, builtin_drop::vector_regex_nullable_offset_capture, builtin_drop::hash_nullable_string_string, builtin_drop::hash_regex_nullable_offset_capture_string, builtin_drop::hash_regex_offset_capture_string, builtin_drop::regex_offset_capture, builtin_drop::vector_regex_offset_capture, builtin_drop::result_or_false_vector_regex_offset_capture, builtin_drop::result_or_false_mixed, builtin_drop::result_or_false_vector_string, builtin_drop::hash_string_int64, builtin_drop::hash_string_string, builtin_drop::result_or_false_hash_string_int64, builtin_drop::result_or_false_hash_string_string, builtin_drop::vector_vector_string, builtin_drop::vector_hash_string_string, builtin_drop::hash_vector_string_string, builtin_drop::result_or_false_vector_vector_string, builtin_drop::result_or_false_vector_hash_string_string, builtin_drop::result_vector_string, builtin_drop::vector_string, builtin_drop::result_or_bool_string, builtin_drop::nullable_vector_string, builtin_drop::result_or_false_string, builtin_drop::pending, builtin_drop::mixed, builtin_drop::dynamic, builtin_drop::string, builtin_drop::vector, builtin_drop::sequence, builtin_drop::hash_string_vector, builtin_drop::hash_string_sequence, builtin_drop::hash_nested_string, builtin_drop::hash_nested_integer, builtin_drop::hash_string_vector_table, builtin_drop::hash_nested, builtin_drop::hash_integer_owner, builtin_drop::hash_callable, builtin_drop::hash_owner, builtin_drop::hash_record, builtin_drop::hash_record_string, builtin_drop::hash_vector, builtin_drop::hash_string, builtin_drop::hash_byte, builtin_drop::hash_int64], true)) continue;
 				if ($step->destructor instanceof builtin_drop) {
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
@@ -305,8 +341,17 @@ trait Scalar_Cpp_Function
 				$text .= $this->steps($step->steps);
 				continue;
 			}
+			if ($step instanceof structured_logical) {
+				$text .= $this->steps($step->left) . $this->steps([$step->rhs]) . $this->steps($step->right);
+				continue;
+			}
 			if ($step instanceof structured_if) {
 				$b = $step->test;
+				if ($this->task_output !== null && $b instanceof structured_logical) {
+					// Awaited operands must suspend the enclosing coroutine.
+					$text .= $this->steps([$b, $b->yes]) . $this->steps($step->body) . $this->steps([$b->no]);
+					continue;
+				}
 				$text .= '    if (' . ($b instanceof structured_logical ? $this->logical($b) : $this->comparison($b)) . ") {\n";
 				$text .= preg_replace('/^(.+)/m', '    $1', $this->steps($step->body, true)) . "    }\n";
 				continue;
@@ -347,21 +392,27 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_record_begin) {
-				$text .= "    {$step->slot->type} {$step->slot->name}{};\n";
+				$text .= isset($this->native_models->authored[$step->slot->type]) ? $this->model_slot($step->slot)
+					: "    {$step->slot->type} {$step->slot->name}{};\n";
 				continue;
 			}
 			if ($step instanceof lowered_member_init) continue;
 			if ($step instanceof lowered_projection) {
-				$text .= "    auto& {$step->result->name} = {$step->base->name}." . self::field_name($step->field) . ";\n";
+				$text .= "    auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
 				continue;
 			}
 			if ($step instanceof scalar_store) {
 				$value = $this->value($step->value);
+				if (in_array($step->place->type, ['ref_i64', 'ref_string'], true)) $value = '&' . $value;
 				if ($step->place->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
 				$text .= "    {$step->place->name} = $value;\n";
 				continue;
 			}
 			if ($step instanceof scalar_load) {
+				if (in_array($step->place->type, ['ref_i64', 'ref_string'], true)) {
+					$text .= "    auto& $step->result = *{$step->place->name};\n";
+					continue;
+				}
 				if ($step->place->type === 'f64') {
 					$text .= "    const int64_t $step->result = __builtin_bit_cast(int64_t, {$step->place->name});\n";
 					continue;
@@ -370,10 +421,15 @@ trait Scalar_Cpp_Function
 					$this->expressions[$step->result] = $step->place->name;
 					continue;
 				}
-				$text .= '    const ' . self::result_type($step->place->type) . " $step->result = {$step->place->name};\n";
+				$read_type = in_array($step->place->type, lowered_layout::NARROW_WORDS, true) ? 'int64_t' : self::result_type($step->place->type);
+				$text .= "    const $read_type $step->result = {$step->place->name};\n";
 				continue;
 			}
 			$args = array_map($this->value(...), $step->arguments);
+			foreach ($step->callee?->parameter_types ?? [] as $i => $type) {
+				if ($step->callee->inputs[$i] === 'snapshot' && self::collection_value_parameter($type))
+					$args[$i] = 'static_cast<' . self::result_type($type) . "&&>($args[$i])";
+			}
 			if ($step->callee?->async && $step->callee->string_result()) array_unshift($args, $step->result);
 			if (in_array($step->op, [scalar_opcode::segment_string_key, scalar_opcode::segment_next, scalar_opcode::segment_key, scalar_opcode::segment_value, scalar_opcode::worker_limit, scalar_opcode::segment_size, scalar_opcode::segment_read, scalar_opcode::segment_write], true)) $this->uses_parallel = true;
 			if ($step->op->is_error_operation()) {
@@ -382,6 +438,11 @@ trait Scalar_Cpp_Function
 			}
 			if ($step->op->is_boxed()) {
 				$text .= $this->box_instruction($step, $args);
+				continue;
+			}
+			if ($step->op === scalar_opcode::coalesce_checked) {
+				$this->module_headers['stdexcept'] = "#include <stdexcept>\n";
+				$text .= "    if (!$args[0]) throw std::domain_error(\"coalesce_selected_branch_has_no_usable_value_domain\");\n    const int64_t $step->result = $args[1];\n";
 				continue;
 			}
 			if ($step->op === scalar_opcode::carrier_checked) {
@@ -412,7 +473,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if (in_array($step->op, [scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true)) $this->uses_output = true;
-			if ($step->callee?->record_result) {
+			if ($step->callee?->record_result && !$step->callee->async) {
 				array_unshift($args, $step->result);
 				$text .= "    fn_{$step->callee->name}(" . implode(', ', $args) . ");\n";
 				continue;
@@ -438,6 +499,7 @@ trait Scalar_Cpp_Function
 				scalar_opcode::checked_byte => "scpp::checked_int64_to_uint8($args[0])",
 				scalar_opcode::echo_int => "scpp::echo_int($args[0])",
 				scalar_opcode::echo_php_bool => "scpp::echo_php_bool($args[0])",
+				scalar_opcode::owner_same => "($args[0] == $args[1])",
 				scalar_opcode::owner_present => "($args[0] != nullptr)",
 				scalar_opcode::string_size => "$args[0].size()",
 				scalar_opcode::string_compare => "scpp::str::compare_bytes($args[0], $args[1], false)",
@@ -450,7 +512,7 @@ trait Scalar_Cpp_Function
 				scalar_opcode::call => ($step->indirect?->name ?? 'fn_' . $step->callee->name) . '(' . implode(', ', $args) . ')',
 				scalar_opcode::timer => "co_await scpp::async::delay_ms($args[0])",
 				scalar_opcode::await_child => 'co_await fn_' . $step->callee->name . '(' . implode(', ', $args) . ')',
-				scalar_opcode::wait_child => 'scpp_ir::wait_task(fn_' . $step->callee->name . '(' . implode(', ', $args) . '))',
+				scalar_opcode::wait_child => ($step->callee->owned_task_result() ? 'scpp_ir::sync_wait(fn_' : 'scpp_ir::wait_task(fn_') . $step->callee->name . '(' . implode(', ', $args) . '))',
 				scalar_opcode::argument_count => 'scpp::cli::argument_count()',
 			};
 			if (in_array($step->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
@@ -461,8 +523,13 @@ trait Scalar_Cpp_Function
 			if ($step->op === scalar_opcode::wait_child) $this->uses_tasks = true;
 			if ($step->op === scalar_opcode::checked_byte) $this->uses_byte_conversion = true;
 			if ($step->op === scalar_opcode::argument_count) $this->uses_arguments = true;
+			if ($step->callee?->async && $step->callee->owner_result()) $rhs = "($rhs).release()";
 			if ($step->callee?->async && $step->callee->string_result()) {
 				$text .= "    $rhs;\n";
+				continue;
+			}
+			if ($step->callee?->async && isset($this->task_payloads[$step->callee->output])) {
+				$text .= "    ($rhs).deliver($step->result);\n";
 				continue;
 			}
 			if ($step->callee?->indirect_result() || $step->callee?->owner_result()) {
@@ -489,15 +556,17 @@ trait Scalar_Cpp_Function
 	/** Acquire an owned result before lexical cleanup runs on return. */
 	private function exit_code(scalar_return $kind, int|string|scalar_place $value): string
 	{
+		if ($kind === scalar_return::record_transfer_out) return "    return;\n";
 		if ($kind === scalar_return::record_transfer) return "    guard_$value->name.receiver = nullptr;\n    return $value->name;\n";
 		if ($kind === scalar_return::unreachable) return "    __builtin_unreachable();\n";
-		if ($kind === scalar_return::absent) return "    return;\n";
+		if ($kind === scalar_return::absent) return $this->task_output !== null ? "    co_return 0;\n" : "    return;\n";
 		$result = $this->value($value);
 		if ($kind === scalar_return::owner && $value->type === 'unique') $result = "scpp_ir::take($result)";
 		elseif ($kind === scalar_return::owner) $result = "scpp_ir::retain_{$value->type}($result)";
 		if ($kind === scalar_return::checked) $result = "scpp::entry_exit_checked($result)";
-		if ($this->in_task && $kind === scalar_return::string) return "    task_result = $result;\n    co_return 0;\n";
-		if ($this->in_task) return "    co_return $result;\n";
+		if ($this->task_output !== null && $kind === scalar_return::string) return "    task_result = $result;\n    co_return 0;\n";
+		if ($this->task_output !== null && $kind === scalar_return::owner) return "    co_return scpp_ir::task_{$this->task_output}_value($result);\n";
+		if ($this->task_output !== null) return "    co_return $result;\n";
 		return "    return $result;\n";
 	}
 
@@ -505,13 +574,15 @@ trait Scalar_Cpp_Function
 	private static function result_type(string $output): string
 	{
 		return match ($output) {
-			'hash_string_int64', 'hash_string_string', 'mixed', 'dynamic', 'nullable_string', 'vector_string', 'result_int64', 'exception' => 'scpp::' . $output,
-			'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash',
+			'hash_string_int64', 'hash_string_string', 'mixed', 'dynamic', 'nullable_string', 'vector_string', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_vector_string', 'result_or_bool_vector_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed', 'exception' => 'scpp::' . $output,
+			'hash_nested_string' => 'scpp_ir::string_keyed_hash_table', 'hash_nested_integer' => 'scpp_ir::integer_keyed_hash_table', 'hash_string_vector_table' => 'scpp_ir::string_vector_table', 'hash_string_sequence' => 'scpp_ir::string_sequence_hash', 'hash_string_vector' => 'scpp_ir::string_vector_hash', 'hash_integer_owner' => 'scpp_ir::integer_owner_hash', 'hash_callable' => 'scpp_ir::callable_hash', 'sequence' => 'scpp_ir::sequence', 'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash',
 			'hash_int64' => 'scpp::hash_int64_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_byte' => 'scpp::hash_uint8_int64',
 			'vector' => 'scpp::vector_int64',
+			'ref_i64' => 'int64_t*', 'ref_string' => 'scpp::string*',
 			'i64' => 'int64_t',
 			'u64' => 'uint64_t',
-			'u8' => 'uint8_t',
+			'i8' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
+			'i32' => 'int32_t', 'u32' => 'uint32_t',
 			'f64' => 'double',
 			'string' => 'scpp::string',
 			'shared', 'weak', 'unique' => 'scpp_ir::control*',
@@ -543,15 +614,15 @@ trait Scalar_Cpp_Function
 			$args[] = "p$i";
 		}
 		$args[] = "*static_cast<{$signature->parameter_types[$last]}*>(self)";
-		return "+[](" . self::method_parameters($signature, true) . "void* self) { return fn_$signature->name(" . implode(', ', $args) . "); }";
+		return "+[](" . self::method_parameters($signature, true) . "void* self)" . ($signature->return_origin !== null ? " -> decltype(auto)" : "") . " { return fn_$signature->name(" . implode(', ', $args) . "); }";
 	}
 
 	private static function signature(scalar_signature $signature): string
 	{
 		$name = $signature->name === '@entry' ? 'int entry'
-			: ($signature->async ? 'scpp_ir::task_i64' : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
+			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
 		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...), self::callback_parameter(...));
-		if ($signature->record_result) array_unshift($params, $signature->output . '& result');
+		if ($signature->record_result && !$signature->async) array_unshift($params, $signature->output . '& result');
 		if ($signature->async && $signature->string_result()) array_unshift($params, 'scpp::string& task_result');
 		return $name . '(' . implode(', ', $params) . ')';
 	}
@@ -563,9 +634,15 @@ trait Scalar_Cpp_Function
 		return "$output (*$name)(" . implode(', ', $contract->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ')) . ')';
 	}
 
+	private static function collection_value_parameter(string $type): bool
+	{
+		return $type === 'sequence' || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) || str_starts_with($type, 'hash_record_') && $type !== 'hash_record_string';
+	}
+
 	/** Choose the native spelling for a concrete parameter and its passing mode. */
 	private static function record_parameter(string $kind, string $type): string
 	{
+		if ($kind === 'snapshot' && self::collection_value_parameter($type)) return self::result_type($type) . ' ';
 		if ($type === 'callback_view') return 'const callback_view& ';
 		if (str_starts_with($type, 'bytes_')) return $kind === 'view' ? 'const unsigned char* ' : 'unsigned char* ';
 		if (in_array($type, ['hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'mixed', 'dynamic', 'vector', 'vector_string'], true)) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';

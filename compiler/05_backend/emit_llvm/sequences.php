@@ -17,11 +17,12 @@ trait Llvm_Sequences
 
 	private function sequence_instruction(lowered_sequence_op $s, Llvm_Control $flow, array $actions): string
 	{
+		if ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $s->element");
 		$type = $s->element;
 		$slot = '%' . $s->container->name;
 		$item = '%' . ($s->item?->name ?? '');
 		$index = self::operand($s->index);
-		$kind = match ($type) { 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record' };
+		$kind = match ($type) { 'hash_string', 'hash_vector' => $type, 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record' };
 		$width = "ptrtoint (ptr getelementptr (%$type, ptr null, i32 1) to i64)";
 		$drop = $s->drop === null ? 'null' : '@drop_' . $type;
 		$prefix = '';
@@ -42,6 +43,12 @@ trait Llvm_Sequences
 				}
 				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
 				$name = 'init'; $args = ["ptr $slot", "ptr $layout"]; break;
+			case sequence_action::assign:
+				$this->scalar_helpers['seq_assign'] = "declare void @scpp_seq_assign(ptr, ptr)\n";
+				return $flow->call("void @scpp_seq_assign(ptr $slot, ptr $item)", '', $actions);
+			case sequence_action::clear:
+				$this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
+				return "  call void @scpp_seq_clear(ptr $slot)\n";
 			case sequence_action::replace:
 				$this->scalar_helpers['seq_replace'] = "declare void @scpp_seq_replace(ptr, ptr) nounwind\n";
 				return "  call void @scpp_seq_replace(ptr $slot, ptr $item)\n";

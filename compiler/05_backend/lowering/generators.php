@@ -21,6 +21,14 @@ final readonly class generator_owner_value
 	public function name(): string { return $this->slot === null ? 'capture' : 'owner.' . $this->slot->index; }
 }
 
+/** A factory result is consumed after acquiring the weak reference. */
+final readonly class generator_weak_value
+{
+	public function __construct(public generator_owner_value|scalar_signature $source)
+	{
+	}
+}
+
 final readonly class generator_owner_slot
 {
 	public function __construct(public int $index) {}
@@ -240,6 +248,13 @@ final class lowered_generator
 		foreach ($statements as $s) {
 			if (($write = $this->word_statement($s, $capture)) !== null) {
 				$state[] = $write;
+			} elseif ($s instanceof ast_block_statement) {
+				$inner = $this->steps($s->body->statements, $capture, $element, $declarations, $state, $live);
+				if ($live !== $inner) {
+					$after = new generator_target($live);
+					$this->goto_state($state, $after, $inner);
+					$after->state = count($this->states);
+				}
 			} elseif ($s::class === ast_local_declaration::class && $s->type_def() instanceof shared_record_type_definition && ($s->initializer instanceof ast_name_expression || $s->initializer instanceof ast_new_expression)) {
 				$init = $s->initializer;
 				if ($init instanceof ast_new_expression && ($init->arguments || !$init->type_def() instanceof shared_record_type_definition
@@ -373,7 +388,9 @@ final class lowered_generator
 				&& $s->local_def() === $capture && $s->operator === null && $s->value instanceof ast_keyword_expression && $s->value->word === 'null') {
 				$state[] = generator_scalar_step::clear_owner;
 			} elseif ($s instanceof ast_yield_statement) {
-				if ($s->conversion !== value_conversion::identity && ($this->contract->value_type !== 'shared'
+				if ($s->conversion !== value_conversion::identity
+					&& !($this->contract->value_type === 'u8' && in_array($s->conversion, [value_conversion::integer_checked, value_conversion::integer_proven], true))
+					&& ($this->contract->value_type !== 'shared'
 					|| !in_array($s->conversion, [value_conversion::owner_view, value_conversion::require_owner_view, value_conversion::require_owner], true))) Scalar_Lowering::unsupported($s);
 				if ($s->key !== null && $s->key_conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 				$key_operand = $s->key;
@@ -395,6 +412,11 @@ final class lowered_generator
 					&& $value->type_def() === $value->operand->type_def()) $value = $value->operand;
 				if ($this->contract->value_type === 'shared') {
 					$state[] = $this->owner_value($value, $s->conversion, $capture);
+				} elseif ($this->contract->value_type === 'weak') {
+					if (!$value instanceof ast_ownership_expression || $value->operation !== 'weak') Scalar_Lowering::unsupported($value);
+					$operand = $value->operand;
+					if ($operand instanceof ast_new_expression && ($operand->arguments || !$operand->type_def() instanceof shared_record_type_definition)) Scalar_Lowering::unsupported($operand);
+					$state[] = new generator_weak_value($operand instanceof ast_new_expression ? ($this->factory)($operand) : $this->owner_value($operand, value_conversion::identity, $capture));
 				} elseif ($this->contract->value_type === 'string') {
 					$state[] = $this->temporary_hash_key !== null && $value instanceof ast_name_expression && $value->local_binding() === $this->temporary_hash_key
 						? generator_vector_step::temporary_hash_key : $this->text_value($value, $capture);
@@ -443,8 +465,9 @@ final class lowered_generator
 					array_unshift($live, 'owner.' . $step->target->index);
 					$text .= ($step->source instanceof scalar_signature ? '    construct ' . $step->source->name : '    retain.shared ' . $step->source->name()) . " into owner.{$step->target->index}\n";
 				}
+				elseif ($step instanceof generator_weak_value) $text .= '    yield.weak ' . ($step->source instanceof scalar_signature ? 'temporary ' . $step->source->name : $step->source->name()) . ' resume ' . ($i + 1) . "\n";
 				elseif ($step instanceof generator_owner_value) $text .= '    yield.shared ' . ($step->require ? 'require ' : '') . $step->name() . " resume " . ($i + 1) . "\n";
-				elseif ($step instanceof generator_word) $text .= '    yield.i64 ' . self::dump_word($step) . ' resume ' . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
+				elseif ($step instanceof generator_word) $text .= '    yield.' . $this->contract->value_type . ' ' . self::dump_word($step) . ' resume ' . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
 				elseif ($step instanceof lowered_output) $text .= '    echo.bytes ' . bin2hex($step->bytes) . "\n";
 				elseif ($step instanceof lowered_destructor) {
 					array_unshift($live, $step->record);
@@ -468,7 +491,7 @@ final class lowered_generator
 					$text .= "    drop [" . implode(', ', array_splice($live, 0, count($step->drops))) . "] resume $step->target\n";
 				} elseif ($step instanceof generator_iteration_write) $text .= '    store.current ' . $step->slot->name() . "\n";
 				elseif ($step instanceof generator_string_value) $text .= '    yield.string ' . ($step->slot !== null ? 'text.' . $step->slot->index : ($step->bytes === null ? 'capture' : bin2hex($step->bytes))) . ' resume ' . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
-				else $text .= "    yield.i64 " . (match ($step) { generator_vector_step::yield_current => "current", generator_scalar_step::capture => "capture.i64", default => $step instanceof generator_capture_field ? "require(capture).$step->field" : $step }) . " resume " . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
+				else $text .= "    yield.{$this->contract->value_type} " . (match ($step) { generator_vector_step::yield_current => "current", generator_scalar_step::capture => "capture.i64", default => $step instanceof generator_capture_field ? "require(capture).$step->field" : $step }) . " resume " . ($i + 1) . ' close [' . implode(', ', $live) . "]\n";
 			}
 		}
 		return $text . '    complete; close [' . implode(', ', $live) . "]\n";
@@ -542,6 +565,17 @@ trait Lowered_Cursors
 		if ($type instanceof shared_record_type_definition) {
 			$held = $this->owner_snapshot(builtin_drop::shared, $source);
 			$receiver = $this->function->require_owner($held, $this->declarations->layout($type->payload, $this->function, true));
+		} elseif ($type instanceof record_type_definition && $source instanceof ast_call_expression && $source->reference_origin() === null) {
+			if (Lowered_Declarations::managed_record($type)) $receiver = $this->record_source($source);
+			else {
+				$receiver = $this->function->place($this->declarations->layout($type, $this->function, true)->name);
+				$this->initialize_record($receiver, $source);
+			}
+			if (($drop = $this->declarations->destructors[$type->declaration->name()] ?? null) !== null) {
+				$this->function->destructors[$drop->record] = $drop;
+				$this->function->instructions[] = new lowered_cleanup_local($drop, $receiver);
+				++$this->next_guard;
+			}
 		} elseif ($type instanceof record_type_definition) $receiver = $this->reference($source);
 		else Scalar_Lowering::unsupported($s);
 		$slot = function (type_definition $type) use ($s): scalar_place {
@@ -588,11 +622,11 @@ trait Lowered_Cursors
 			|| !in_array($s->conversion, [value_conversion::owner_view, value_conversion::require_owner_view, value_conversion::require_owner], true)))) Scalar_Lowering::unsupported($s);
 		$frame = $s->source_value instanceof ast_name_expression ? $this->reference($s->source_value) : $this->open_cursor($s->source_value);
 		$out = $this->locals[spl_object_id($s->value)] = match ($contract->value_type) {
-			'string' => $this->string_literal_slot(''), 'shared' => $this->function->place('shared'), default => $this->function->place(),
+			'string' => $this->string_literal_slot(''), 'shared', 'weak', 'u8' => $this->function->place($contract->value_type), default => $this->function->place(),
 		};
-		if ($out->type === 'shared') {
+		if (in_array($out->type, ['shared', 'weak'], true)) {
 			$this->function->instructions[] = new lowered_owner_write($out, owner_opcode::empty, null, null, true);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $out);
+			$this->function->instructions[] = new lowered_cleanup_local($out->type === 'weak' ? builtin_drop::weak : builtin_drop::shared, $out);
 			++$this->next_guard;
 		}
 		$id = spl_object_id($s);

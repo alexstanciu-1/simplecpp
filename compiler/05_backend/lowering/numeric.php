@@ -12,8 +12,33 @@ trait Lowered_Numeric
 		return self::narrow_integer($type) || in_array($type, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true);
 	}
 
+	/** Fold validated decimal literals and evaluate dynamic text once before checked parsing. */
+	private function decimal_integer(ast_expression $source, int $conversion): int|string
+	{
+		$target = type_int64::instance();
+		if ($conversion === value_conversion::decimal_literal) return $target->evaluate_constant($conversion, $source);
+		$out = $this->function->place();
+		$this->scoped(function () use ($source, $conversion, $target, $out) {
+			$text = type_string::instance();
+			if ($conversion & value_conversion::EXTRACT) {
+				$slot = $this->function->place('string');
+				$this->initialize_string($slot, $source, value_conversion::EXTRACT | value_conversion::identity);
+			} else $slot = $this->string_operand($source);
+			$body = $target->lower_cpp_conversion(value_conversion::decimal_text, 'input', source_type: $text);
+			$recipe = new cpp_inline_adapter('decimal_integer', [new cpp_adapter_parameter($text, 'input', cpp_adapter_mode::const_reference)],
+				$target, "return $body;", false, headers: $target->conversion_headers($conversion));
+			$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $slot)], $out);
+		});
+		return $this->function->load($out);
+	}
+
 	private function word_operand(type_definition $target, ast_expression $source, int $conversion): int|string
 	{
+		if (($conversion & value_conversion::EXTRACT) && self::boxed_carrier($source->type_def())) {
+			$out = $this->function->place();
+			$this->write_carrier_conversion($out, $target, $source, $conversion);
+			return $this->function->load($out);
+		}
 		if ($target === type_uint8::instance() && ($conversion & value_conversion::EXTRACT) && $source->type_def() instanceof carrier_type_definition && $source->type_def()->payload_type === type_int64::instance()) {
 			$word = $this->word_operand(type_int64::instance(), $source, value_conversion::EXTRACT | value_conversion::identity);
 			return match ($conversion & value_conversion::OPERATION_MASK) {
@@ -28,6 +53,11 @@ trait Lowered_Numeric
 		if ($target === type_int64::instance() && $conversion === value_conversion::unbox_typed && self::box_kind($source->type_def()) !== null) {
 			$out = $this->function->place();
 			$this->scoped(fn() => $this->write_boxed_integer($out, $source, $conversion));
+			return $this->function->load($out);
+		}
+		if (($conversion & value_conversion::EXTRACT) && self::carrier_name($source->type_def()) !== null) {
+			$out = $this->function->place();
+			$this->write_carrier_conversion($out, $target, $source, $conversion);
 			return $this->function->load($out);
 		}
 		if (self::narrow_integer($target)) return $this->narrow_operand($target, $source, $conversion);
@@ -111,6 +141,17 @@ trait Lowered_Numeric
 	/** Transport binary64 by its exact bits until a native parameter consumes it. */
 	private function float_operand(ast_expression $source): int|string
 	{
+		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce && self::carrier_name($source->left->type_def()) !== null) return $this->coalesce_scalar($source);
+		if ($source instanceof ast_ternary_expression) {
+			$result = $this->function->place();
+			$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($result) {
+				if ($arm instanceof ast_throw_expression) $this->write_selected_value($result, $arm);
+				else $this->function->store($result, $this->word_operand(type_float64::instance(), $arm, $conversion));
+			});
+			return $this->function->load($result);
+		}
+		if (self::extracted_cast($source)) return $this->converted_carrier_word($source);
+		if ($source instanceof ast_await_expression && $source->type_def() === type_float64::instance()) return $this->value($source);
 		if ($source::class === ast_binary_expression::class && $source->execution_type() === type_float64::instance()
 			&& $source->type_def() === type_float64::instance()) return $this->numeric_binary($source);
 		if ($source instanceof ast_call_expression && ($fn = $this->runtime_binding($source, type_float64::instance())) !== null) {
@@ -220,9 +261,9 @@ trait Lowered_Numeric
 	}
 
 	/** Discarded prefix and postfix forms both leave the updated, width-limited value in the slot. */
-	private function scalar_update(ast_update_statement $site, int|string $old): string
+	private function scalar_update(ast_update_statement $site, int|string $old, ?type_definition $payload = null): string
 	{
-		$type = $site->local_def()->type_def();
+		$type = $payload ?? $site->local_def()->type_def();
 		$update = $type->lower_cpp_update($site->operator, 'value', $site->postfix);
 		$recipe = new cpp_inline_adapter('scalar_update', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::value)],
 			$type, "$update; return value;", false);

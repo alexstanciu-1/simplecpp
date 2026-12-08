@@ -31,6 +31,9 @@ extern "C" control* scpp_owner_construct_record(const void* value, __SIZE_TYPE__
         scpp_ir::allocation::payload_constructor construct, scpp_ir::allocation::payload_destructor drop) {
     return new scpp_ir::allocation(value, bytes, construct, drop);
 }
+extern "C" void scpp_owner_constructed(control** slot, scpp_ir::allocation::payload_destructor drop) noexcept {
+    static_cast<scpp_ir::allocation*>(*slot)->destroy_fields = drop;
+}
 extern "C" const void* scpp_owner_borrow_model(control* c, const char* id) { return scpp_ir::borrow_model(c, id); }
 extern "C" void* scpp_owner_require(control** slot) { return scpp_ir::require(*slot); }
 extern "C" void scpp_owner_identify(control* c, const char* const* ids, const scpp_ir::method_entry* methods) noexcept { scpp_ir::identify(c, ids, methods); }

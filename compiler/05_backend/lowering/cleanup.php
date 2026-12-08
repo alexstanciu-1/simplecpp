@@ -17,6 +17,8 @@ final readonly class lowered_destructor
 	/** PROPERTIES */
 	public string $record;
 	public bool $has_fields;
+	public bool $after_constructor;
+	public ?scalar_signature $callable;
 	/** @var list<string|lowered_drop_field> */
 	public array $outputs;
 	/** @var array<string,lowered_layout> Layouts needed by receiver projections. */
@@ -26,9 +28,10 @@ final readonly class lowered_destructor
 	/** Publish the identity before lowering the destructor body. */
 	public function __construct(ast_record_declaration $record)
 	{
-		if ($record->kind !== record_kind::structure || $record->base_reference !== null
-			|| $record->definition->constructor() !== null) Scalar_Lowering::unsupported($record);
+		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true) || $record->base_reference !== null
+			|| ($record->kind === record_kind::structure && $record->definition->constructor() !== null && !Lowered_Declarations::word_and_string_fields($record->definition))) Scalar_Lowering::unsupported($record);
 		$this->has_fields = (bool)$record->fields;
+		$this->after_constructor = $record->kind === record_kind::class_type && $record->definition->constructor() !== null;
 		$this->record = 'r_' . Lowered_Declarations::symbol($record->name());
 	}
 
@@ -42,23 +45,40 @@ final readonly class lowered_destructor
 		$body = $method->body();
 		$body->require_prepared();
 		foreach ($body->statements as $s) {
-			if (!$s instanceof ast_echo_statement) Scalar_Lowering::unsupported($s);
+			if (!$s instanceof ast_echo_statement) {
+				$this->use_method_body($method, $layouts);
+				return;
+			}
 			foreach ($s->values as $v) {
 				if ($v instanceof ast_string_expression) $outputs[] = $v->bytes();
 				elseif ($v instanceof ast_field_expression && $v->receiver instanceof ast_this_expression
 					&& ($layout->fields[$v->field] ?? null) === 'i64') {
 					$outputs[] = new lowered_drop_field($v->field, $layout->indices[$v->field]);
 					$reads_receiver = true;
+				} else {
+					$this->use_method_body($method, $layouts);
+					return;
 				}
-				else Scalar_Lowering::unsupported($v);
 			}
 		}
+		$this->callable = null;
 		$this->receiver_layouts = $reads_receiver ? $layouts : [];
 		$this->outputs = $outputs;
 	}
 
+	/** Delegate general bodies to ordinary function lowering with their concrete receiver.
+	 * @param array<string,lowered_layout> $layouts */
+	private function use_method_body(ast_function_declaration $method, array $layouts): void
+	{
+		if (!$this->has_fields) Scalar_Lowering::unsupported($method);
+		$this->callable = Scalar_Lowering::signature($method);
+		$this->receiver_layouts = $layouts;
+		$this->outputs = [];
+	}
+
 	public function dump(): string
 	{
+		if ($this->callable !== null) return "destructor $this->record(ref self) noexcept\n  call " . $this->callable->name . "(ref self)\n";
 		return "destructor $this->record(ref self) noexcept\n" . implode('', array_map(static fn($v) => $v instanceof lowered_drop_field ? "  echo.i64 self.$v->field\n" : '  echo.bytes ' . bin2hex($v) . "\n", $this->outputs));
 	}
 }
@@ -167,7 +187,13 @@ enum builtin_drop: string
 	case string = 'string';
 	case vector = 'vector';
 	case sequence = 'sequence';
+	case hash_string_vector = 'hash_string_vector';
+	case hash_string_sequence = 'hash_string_sequence';
+	case hash_nested_string = 'hash_nested_string';
+	case hash_nested_integer = 'hash_nested_integer';
+	case hash_string_vector_table = 'hash_string_vector_table';
 	case hash_nested = 'hash_nested';
+	case hash_integer_owner = 'hash_integer_owner';
 	case hash_callable = 'hash_callable';
 	case hash_owner = 'hash_owner';
 	case hash_record_string = 'hash_record_string';
@@ -225,8 +251,8 @@ final readonly class lowered_throw implements lowered_operation
 /** One instruction with its statically ordered cleanup obligations. A branch has one list per successor. */
 final readonly class lowered_cleanup_edge
 {
-	/** @param lowered_cleanup_local[] $actions @param lowered_cleanup_local[] $otherwise */
-	public function __construct(public object $step, public array $actions, public array $otherwise = [], public ?lowered_label $unwind = null)
+	/** @param lowered_cleanup_local[] $actions @param lowered_cleanup_local[] $otherwise @param lowered_cleanup_local[] $transferred */
+	public function __construct(public object $step, public array $actions, public array $otherwise = [], public ?lowered_label $unwind = null, public array $transferred = [])
 	{
 	}
 
@@ -259,7 +285,7 @@ final class Cleanup_Planner
 	public function body(array $steps): array
 	{
 		foreach ($steps as $i => $step) {
-			$actions = $otherwise = [];
+			$actions = $otherwise = $transferred = [];
 			$unwind = null;
 			if ($step instanceof structured_for) $step->body = $this->body($step->body);
 			elseif ($step instanceof structured_region) $steps[$i] = new structured_region($step->role, $this->body($step->steps));
@@ -284,14 +310,21 @@ final class Cleanup_Planner
 			} elseif ($step instanceof lowered_exit || ($step instanceof lowered_operation && $step->may_throw())) {
 				$unwind = $step->may_throw() ? (end($this->handlers) ?: null) : null;
 				$actions = $this->leaving($step instanceof lowered_exit ? 0 : ($unwind?->depth ?? 0));
-				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {
+				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer_out) {
+					$stays = [];
+					foreach ($actions as $action) {
+						if ($action->destructor instanceof lowered_destructor && ($action->receiver === $step->value || $action->receiver->aggregate === $step->value)) $transferred[] = $action;
+						else $stays[] = $action;
+					}
+					$actions = $stays;
+				} elseif ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {
 					$actions = array_values(array_filter($actions, static fn($action) => $action->receiver !== $step->value));
 				}
 				if ($step instanceof lowered_exit && $unwind !== null) $otherwise = $this->leaving($unwind->depth);
 			} elseif (!$step instanceof lowered_operation && !$step instanceof lowered_label) {
 				throw new \LogicException('Unclassified cleanup effect: ' . $step::class);
 			}
-			if ($actions || $otherwise || $unwind !== null) $steps[$i] = new lowered_cleanup_edge($step, $actions, $otherwise, $unwind);
+			if ($actions || $otherwise || $unwind !== null || $transferred) $steps[$i] = new lowered_cleanup_edge($step, $actions, $otherwise, $unwind, $transferred);
 		}
 		return $steps;
 	}

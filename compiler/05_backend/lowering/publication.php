@@ -26,7 +26,7 @@ final class Lowering_Publication
 	private array $pending = [];
 	/** @var array<int,scalar_signature> */
 	private array $signatures = [];
-	/** @var array<string,ast_function_declaration> */
+	/** @var array<string,array{string,ast_function_declaration}> */
 	private array $destructors = [];
 	private Lowered_Declarations $layouts;
 	/** @var array<string,ast_function_declaration> */
@@ -48,7 +48,16 @@ final class Lowering_Publication
 				if ($decl instanceof ast_function_declaration) {
 					if ($decl->is_destructor()) continue;
 					if (($type = $decl->return_type_def()) instanceof generator_type_definition) {
-						if (!in_array($type->iteration_key_type(), [null, type_int64::instance(), type_string::instance()], true) || (!in_array($type->iteration_value_type(), [type_int64::instance(), type_string::instance()], true) && !$type->iteration_value_type() instanceof shared_record_type_definition)
+						$value_type = match (true) {
+							$type->iteration_value_type() === type_int64::instance() => 'i64',
+							$type->iteration_value_type() === type_string::instance() => 'string',
+							$type->iteration_value_type() === type_uint8::instance() => 'u8',
+							$type->iteration_value_type() instanceof shared_record_type_definition => 'shared',
+							$type->iteration_value_type() instanceof weak_record_type_definition => 'weak',
+							default => Scalar_Lowering::unsupported($decl),
+						};
+						if (!in_array($type->iteration_key_type(), [null, type_int64::instance(), type_string::instance()], true)
+							|| (in_array($value_type, ['u8', 'weak'], true) && $type->iteration_key_type() !== null)
 							|| $decl->parent instanceof ast_method_owner || count($decl->parameters) > 1) Scalar_Lowering::unsupported($decl);
 						$parameter = $decl->parameters[0] ?? null;
 						if ($parameter !== null && $parameter->mode !== passing_mode::value) Scalar_Lowering::unsupported($parameter);
@@ -70,15 +79,16 @@ final class Lowering_Publication
 							type_int64::instance() => 'i64',
 							type_string::instance() => 'string',
 							default => null,
-						}, match ($type->iteration_value_type()) { type_string::instance() => 'string', type_int64::instance() => 'i64', default => 'shared' });
+						}, $value_type);
 						$unit->symbols[$key] = new lowered_generator($contract);
 						$this->generators[$key] = $decl;
 						continue;
 					}
 					if ($decl->has_receiver() && !$decl->parent instanceof ast_enum_declaration && (!$decl->parent instanceof ast_record_declaration
-						|| $decl->variadic_slot() !== null || $decl->returns_reference
+						|| $decl->returns_reference
 						|| (!in_array($decl->return_type_def(), [type_int64::instance(), type_void::instance()], true)
 							&& ($decl->has_virtual_dispatch() || (!Lowered_Declarations::integer($decl->return_type_def()) && !Scalar_Function_Lowering::word_scalar($decl->return_type_def())
+								&& !$decl->return_type_def() instanceof shared_record_type_definition && Scalar_Function_Lowering::carrier_name($decl->return_type_def()) === null
 								&& Scalar_Function_Lowering::native_integer_hash($decl->return_type_def()) === null && !Scalar_Function_Lowering::string_hash($decl->return_type_def())
 								&& !in_array($decl->return_type_def(), [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)))))) Scalar_Lowering::unsupported($decl);
 					foreach ($decl->is_static ? $file->static_implementations($decl) : [$decl] as $fn) {
@@ -98,7 +108,7 @@ final class Lowering_Publication
 					$method = $decl->method('__destruct');
 					if ($method !== null) {
 						$symbol = $this->layouts->destructors[$decl->name()] = new lowered_destructor($decl);
-						$this->destructors[$decl->name()] = $method;
+						$this->destructors[$decl->name()] = [$path, $method];
 						if ($decl->fields) {
 							$layout = $this->layouts->collect_layout($decl->definition, $required);
 							$this->layouts->required_layouts[$layout->name] = $required;
@@ -151,15 +161,26 @@ final class Lowering_Publication
 		return $symbol->body;
 	}
 
-	/** @return array<string,structured_unit> Complete a synchronous lowering batch against one verified generation. */
-	public function finish(): array
+	/** Materialize the selected units against one verified generation; destructors publish shared contracts first.
+	 * @param array<string,bool>|null $selected
+	 * @return array<string,structured_unit>
+	 */
+	public function finish(?array $selected = null): array
 	{
 		$this->prepared->require_prepared();
-		foreach ($this->destructors as $name => $method) {
+		foreach ($this->destructors as $name => [$path, $method]) {
 			$drop = $this->layouts->destructors[$name];
-			if (!isset($drop->outputs)) $drop->lower($method, $this->layouts->required_layouts[$drop->record] ?? []);
+			if (isset($drop->outputs)) continue;
+			$drop->lower($method, $this->layouts->required_layouts[$drop->record] ?? []);
+			if ($drop->callable !== null) {
+				$key = $method->symbol_key();
+				$this->signatures[spl_object_id($method)] = $drop->callable;
+				$this->units[$path]->symbols[$key] = new structured_function_symbol($drop->callable, false);
+				$this->pending[$path][$key] = $method;
+			}
 		}
-		foreach ($this->units as $unit) {
+		$units = $selected === null ? $this->units : array_intersect_key($this->units, $selected);
+		foreach ($units as $unit) {
 			$factories = [];
 			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
 				$symbol->lower($this->generators[$key], $this->layouts, function (ast_new_expression $init) use ($unit, &$factories, $symbol): scalar_signature {
@@ -174,9 +195,10 @@ final class Lowering_Publication
 				});
 			}
 		}
-		foreach ($this->pending as $path => $functions) {
+		foreach ($units as $path => $_unit) {
+			$functions = $this->pending[$path] ?? [];
 			foreach ($functions as $key => $_) $this->lower($path, $key);
 		}
-		return $this->units;
+		return $units;
 	}
 }
