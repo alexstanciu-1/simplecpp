@@ -1,0 +1,39 @@
+$input = io_stdin();
+$text string = "";
+$count int = 0;
+take($text, $ok) = io_read($input, 2);
+if (!$ok) { return 1; }
+take($count, $ok) = io_write(io_stdout(), $text);
+if (!$ok || $count !== 2) { return 2; }
+take($count, $ok) = io_write(io_stderr(), "err");
+if (!$ok || $count !== 3) { return 3; }
+$stream file_stream = io_open("receipt.bin", "w+b");
+$alias = $stream;
+take($stream, $ok) = io_open("missing.bin", "rb");
+if ($ok) { return 4; }
+take($count, $ok) = io_write($stream, "A\0B\n");
+if (!$ok || $count !== 4) { return 5; }
+take($count, $ok) = fputcsv($alias, ["a,b","c"]);
+if (!$ok || $count !== 8) { return 6; }
+take($count, $ok) = io_tell($stream);
+if (!$ok || $count !== 12 || !io_flush($alias)) { return 7; }
+$seek ?int = io_seek($stream, 0);
+if (!isset($seek) || ($seek ?? 9) !== 0) { return 8; }
+take($text, $ok) = io_read_line($alias, 1);
+if (!$ok || $text !== "") { return 9; }
+take($text, $ok) = io_read($stream, 3);
+if (!$ok) { return 10; } echo ":", $text;
+take($text, $ok) = io_read_line($stream);
+if (!$ok || $text !== "\n") { return 11; }
+$seek = io_seek($stream, 0, 99);
+if (isset($seek)) { return 17; }
+$seek = io_seek($alias, 0, 2);
+if (!isset($seek) || ($seek ?? 9) !== 0) { return 12; }
+take($text, $ok) = io_read_line($stream);
+if ($ok || $text !== "\n" || !io_eof($alias)) { return 13; }
+take($text, $ok) = io_read($alias, 1);
+if (!$ok || $text !== "") { return 14; }
+if (!io_rewind($stream) || io_eof($alias) || io_error($alias)) { return 15; }
+if (!io_close($alias)) { return 16; }
+if (cli_argc() > 1) { take($text, $ok) = io_read($stream, 1); }
+return 0;

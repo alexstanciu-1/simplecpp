@@ -1,0 +1,1 @@
+{"name":"paths","general_api":true,"sources":["main.phs","format.phs","padding.cpp","members.cpp","js_members.js","locks.phs","query.phs","predicates.phs","text.phs","collection_helpers.phs"],"dependencies":{"runtime":{"modules":["filesystem"]}}}

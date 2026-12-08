@@ -821,7 +821,7 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_errors.py --case ${error_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
-  foreach(collection_case IN ITEMS vector_prices fixed_bytes record_vectors record_vector_drop_order hash_prices owner_hash value_hash hash_literals hash_nested_fields hash_authored_cleanup hash_record_string hash_record_vector hash_record_shared hash_record_shared_drop hash_record_two_shared hash_record_mixed hash_record_embedded hash_record_siblings lowering_audit traverse_records hash_record_values hash_record_cleanup writable_records writable_vector await_vector yield_vector)
+  foreach(collection_case IN ITEMS vector_prices fixed_bytes record_filter record_map record_transforms record_vectors record_vector_drop_order hash_prices owner_hash value_hash hash_literals hash_nested_fields hash_authored_cleanup hash_record_string hash_record_vector hash_record_shared hash_record_shared_drop hash_record_two_shared hash_record_mixed hash_record_embedded hash_record_siblings lowering_audit traverse_records hash_named_record_values hash_record_values hash_record_cleanup writable_records writable_vector await_vector yield_vector yield_key_vector parallel_segments)
     add_test(NAME compiler_lowered_ir_${collection_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case ${collection_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -837,7 +837,19 @@ if(BUILD_TESTING)
   add_test(NAME compiler_lowered_ir_generator COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_suspension.py generator --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
-  foreach(suspension_case IN ITEMS receiver await)
+  set(selector_json_args)
+  if(TARGET scpp_json)
+    set(selector_json_args --json $<TARGET_FILE:scpp_json>)
+  endif()
+  add_test(NAME compiler_lowered_ir_selector_handle COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_selector_handle.py --quick --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime> ${selector_json_args})
+  if(TARGET scpp_filesystem)
+    add_test(NAME compiler_lowered_ir_runtime_module COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_modules.py --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime> --filesystem $<TARGET_FILE:scpp_filesystem>)
+  endif()
+  foreach(suspension_case IN ITEMS receiver await finally finally_transfer handler keyed keyed_text)
     add_test(NAME compiler_lowered_ir_${suspension_case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_suspension.py ${suspension_case} --php ${PHP_EXECUTABLE}
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -1592,6 +1604,7 @@ if(BUILD_TESTING)
       add_test(NAME compiler_lowered_ir_driver COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_driver.py --php ${PHP_EXECUTABLE}
         --clang ${CMAKE_CXX_COMPILER} --facts ${native_facts})
+      include(tests/on_demand/lowered_ir_category11.cmake)
     endif()
     add_subdirectory(tests/on_demand)
   endif()

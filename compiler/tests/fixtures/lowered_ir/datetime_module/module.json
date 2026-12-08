@@ -1,0 +1,1 @@
+{"name":"calendar","general_api":true,"sources":["main.phs","ticks.phs"],"dependencies":{"runtime":{"modules":["datetime"]}}}

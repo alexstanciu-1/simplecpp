@@ -1,0 +1,16 @@
+struct Line {
+    public int $quantity;
+    public function __destruct() { echo "D", $this->quantity; }
+}
+function make_line(int $quantity): Line {
+    echo "M", $quantity;
+    $line Line;
+    $line->quantity = $quantity;
+    if ($quantity === 3 && cli_argc() === 2) { throw Exception::make("map failed"); }
+    return $line;
+}
+function keep_line(Line $line): bool {
+    echo "F", $line->quantity;
+    if ($line->quantity === 3 && cli_argc() === 3) { throw Exception::make("filter failed"); }
+    return $line->quantity !== 2;
+}

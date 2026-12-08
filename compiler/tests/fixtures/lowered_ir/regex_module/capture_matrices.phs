@@ -1,0 +1,109 @@
+function check_offset_matrix(): int {
+    $pattern string = "/(?<prefix>x)?(?<word>é)/u";
+    $subject string = "éxé";
+    $n int = -1;
+    $flags int = PREG_OFFSET_CAPTURE;
+    $numbered vector<vector<regex_offset_capture>> = [];
+    take($n, $ok) = preg_match_all($pattern, $subject, $numbered, PREG_SET_ORDER | $flags);
+    if (!$ok || $n !== 2 || count($numbered) !== 2) { return 69; }
+    $saved vector<regex_offset_capture> = $numbered[1];
+    take($n, $ok) = preg_match_all_pattern_order($pattern, $subject, $numbered);
+    if (!$ok || $n !== 2 || count($numbered) !== 3) { return 70; }
+    $secondWord string = $numbered[2][1]->text;
+    $wordText string = $secondWord;
+    if ($wordText !== "é") { return 72; }
+    take($n, $ok) = preg_match_all_set_order($pattern, "", $numbered);
+    if (!$ok || $n !== 0 || count($numbered) !== 0) { return 71; }
+    $prefix string = $saved[1]->text;
+    $text string = $prefix;
+    if ($text !== "x") { return 74; }
+    $rows vector<hash<regex_offset_capture,string>> = [];
+    take($n, $ok) = preg_match_all($pattern, $subject, $rows, PREG_SET_ORDER | $flags);
+    if (!$ok || $n !== 2 || count($rows) !== 2) { return 75; }
+    $columns hash<vector<regex_offset_capture>,string> = [];
+    take($n, $ok) = preg_match_all($pattern, $subject, $columns, PREG_PATTERN_ORDER | $flags);
+    if (!$ok || $n !== 2 || !$columns->has("prefix")) { return 76; }
+    if ($rows[0]["prefix"]->byte_offset !== -1 || $columns["word"][1]->byte_offset !== 3) { return 79; }
+    take($n, $ok) = preg_match_all_pattern_order($pattern, "", $columns);
+    if (!$ok || $n !== 0 || count($columns["word"]) !== 0) { return 80; }
+    take($n, $ok) = preg_match_all_set_order("/[/", $subject, $rows);
+    if ($ok || count($rows) !== 0) { return 81; }
+    return 0;
+}
+
+function check_nullable_matrix(): int {
+    $pattern string = "/(?<prefix>x)?(?<word>é)/u";
+    $subject string = "éxé";
+    $n int = -1;
+    $flags int = PREG_UNMATCHED_AS_NULL;
+    $numbered vector<vector<?string>> = [];
+    take($n, $ok) = preg_match_all($pattern, $subject, $numbered, PREG_SET_ORDER | $flags);
+    if (!$ok || $n !== 2 || count($numbered) !== 2) { return 69; }
+    $saved vector<?string> = $numbered[1];
+    take($n, $ok) = preg_match_all_pattern_order($pattern, $subject, $numbered);
+    if (!$ok || $n !== 2 || count($numbered) !== 3) { return 70; }
+    $secondWord ?string = $numbered[2][1];
+    $wordText string = $secondWord;
+    if ($wordText !== "é") { return 72; }
+    take($n, $ok) = preg_match_all_set_order($pattern, "", $numbered);
+    if (!$ok || $n !== 0 || count($numbered) !== 0) { return 71; }
+    $prefix ?string = $saved[1];
+    if (!isset($prefix)) { return 73; }
+    $text string = $prefix;
+    if ($text !== "x") { return 74; }
+    $rows vector<hash<?string,string>> = [];
+    take($n, $ok) = preg_match_all($pattern, $subject, $rows, PREG_SET_ORDER | $flags);
+    if (!$ok || $n !== 2 || count($rows) !== 2) { return 75; }
+    $columns hash<vector<?string>,string> = [];
+    take($n, $ok) = preg_match_all($pattern, $subject, $columns, PREG_PATTERN_ORDER | $flags);
+    if (!$ok || $n !== 2 || !$columns->has("prefix")) { return 76; }
+    $missing ?string = $rows[0]["prefix"];
+    $present ?string = $columns["prefix"][1];
+    if (isset($missing) || !isset($present)) { return 77; }
+    $value string = $present;
+    if ($value !== "x") { return 78; }
+    take($n, $ok) = preg_match_all_pattern_order($pattern, "", $columns);
+    if (!$ok || $n !== 0 || count($columns["word"]) !== 0) { return 80; }
+    take($n, $ok) = preg_match_all_set_order("/[/", $subject, $rows);
+    if ($ok || count($rows) !== 0) { return 81; }
+    return 0;
+}
+
+function check_nullable_offset_matrix(): int {
+    $pattern string = "/(?<prefix>x)?(?<word>é)/u";
+    $subject string = "éxé";
+    $n int = -1;
+    $flags int = PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL;
+    $numbered vector<vector<regex_nullable_offset_capture>> = [];
+    take($n, $ok) = preg_match_all($pattern, $subject, $numbered, PREG_SET_ORDER | $flags);
+    if (!$ok || $n !== 2 || count($numbered) !== 2) { return 69; }
+    $saved vector<regex_nullable_offset_capture> = $numbered[1];
+    take($n, $ok) = preg_match_all_pattern_order($pattern, $subject, $numbered);
+    if (!$ok || $n !== 2 || count($numbered) !== 3) { return 70; }
+    $secondWord ?string = $numbered[2][1]->text;
+    $wordText string = $secondWord;
+    if ($wordText !== "é") { return 72; }
+    take($n, $ok) = preg_match_all_set_order($pattern, "", $numbered);
+    if (!$ok || $n !== 0 || count($numbered) !== 0) { return 71; }
+    $prefix ?string = $saved[1]->text;
+    if (!isset($prefix)) { return 73; }
+    $text string = $prefix;
+    if ($text !== "x") { return 74; }
+    $rows vector<hash<regex_nullable_offset_capture,string>> = [];
+    take($n, $ok) = preg_match_all($pattern, $subject, $rows, PREG_SET_ORDER | $flags);
+    if (!$ok || $n !== 2 || count($rows) !== 2) { return 75; }
+    $columns hash<vector<regex_nullable_offset_capture>,string> = [];
+    take($n, $ok) = preg_match_all($pattern, $subject, $columns, PREG_PATTERN_ORDER | $flags);
+    if (!$ok || $n !== 2 || !$columns->has("prefix")) { return 76; }
+    $missing ?string = $rows[0]["prefix"]->text;
+    $present ?string = $columns["prefix"][1]->text;
+    if (isset($missing) || !isset($present)) { return 77; }
+    $value string = $present;
+    if ($value !== "x") { return 78; }
+    if ($rows[0]["prefix"]->byte_offset !== -1 || $columns["word"][1]->byte_offset !== 3) { return 79; }
+    take($n, $ok) = preg_match_all_pattern_order($pattern, "", $columns);
+    if (!$ok || $n !== 0 || count($columns["word"]) !== 0) { return 80; }
+    take($n, $ok) = preg_match_all_set_order("/[/", $subject, $rows);
+    if ($ok || count($rows) !== 0) { return 81; }
+    return 0;
+}

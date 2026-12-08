@@ -1,0 +1,84 @@
+function check_text_helpers(): int {
+    $text string = "é\0x";
+    if (string_byte_len($text) !== 4 || string_byte_at($text,1) !== 169 || string_byte_at($text,-1) !== -1) { return 61; }
+    $offset int = string_byte_find($text,"é");
+    if ($offset !== 0) { return 62; }
+    take($offset,$found) = string_byte_find($text,"é",1);
+    if ($found || $offset !== 0) { return 63; }
+    if (!string_byte_slice_equals($text,1,2,string_byte_slice($text,1,2))) { return 64; }
+    if (bin2hex(string_byte_slice($text,1,2)) !== "a900") { return 65; }
+    if (!string_utf8_is_valid($text) || string_utf8_is_valid(string_byte_slice($text,1,2))) { return 66; }
+    if (string_utf8_codepoint_count($text) !== 3 || string_utf8_codepoint_at($text,1) !== 0) { return 67; }
+    if (string_utf8_slice_codepoints($text,0,2) !== "é\0") { return 68; }
+    if (hash_string("abc") !== "e71fa2190541574b" || content_sha256($text) !== "10dc347931bfaf65a43544f0748f2f77ad17b9c68583b68e936853cb6c0d4d85") { return 69; }
+    $nul int = string_byte_find_if($text, text_zero(...), 1);
+    $high int = string_byte_find_if($text, fn(int $byte): bool => $byte > 127);
+    if ($nul !== 2 || $high !== 0) { return 70; }
+    $nested int = text_scan("aZ", text_nested(...));
+    take($nul,$found) = string_byte_find_if("xy", text_zero(...));
+    if ($nested !== 1 || $found || $nul !== 2) { return 71; }
+    return check_text_builders();
+}
+
+function text_zero(int $byte): bool { return $byte === 0; }
+
+function text_fail(int $byte): bool { throw Exception::make("inner scan"); }
+
+function text_nested(int $byte): bool {
+    if ($byte === 97) {
+        try { string_byte_find_if("x", text_fail(...)); }
+        catch (Exception $error) { return $error->get_message() !== "inner scan"; }
+    }
+    return $byte === 90;
+}
+
+function text_scan(string $text, callback<bool,int> $predicate): int {
+    $hit int = string_byte_find_if($text, $predicate);
+    return $hit;
+}
+
+function check_text_builders(): int {
+    $parts = string_parts_builder_create();
+    string_parts_builder_reserve($parts, 8);
+    if (string_parts_builder_capacity($parts) < 8) { return 72; }
+    string_parts_builder_append_bool($parts, false);
+    string_parts_builder_append_string($parts, "A\0B");
+    string_parts_builder_append_int($parts, -42);
+    $copy = $parts;
+    string_parts_builder_clear($parts);
+    if (string_parts_builder_count($parts) !== 0) { return 72; }
+    if (string_parts_builder_count($copy) !== 3 || string_parts_builder_byte_len($copy) !== 6) { return 73; }
+    $builder = text_builder_create();
+    text_builder_reserve_bytes($builder, 64);
+    if (text_builder_capacity_bytes($builder) < 64) { return 74; }
+    text_builder_append_string($builder, string_parts_builder_to_string($copy));
+    append_builder_price($builder);
+    text_builder_append_bool($builder, true);
+    if (builder_copy_length($builder) !== 11 || builder_length($builder) !== 10) { return 77; }
+    $saved = $builder;
+    $taken = text_builder_take_string($builder);
+    if ($taken !== "A\0B-42-171" || text_builder_byte_len($builder) !== 0) { return 75; }
+    text_builder_append_string($builder, "again");
+    text_builder_clear($builder);
+    if (text_builder_to_string($saved) !== $taken || text_builder_to_string($builder) !== "") { return 76; }
+    return 0;
+}
+
+function append_builder_price(text_builder &$builder): void { text_builder_append_int($builder, -17); }
+function builder_length(const text_builder &$builder): int { return text_builder_byte_len($builder); }
+function builder_copy_length(text_builder $builder): int {
+    text_builder_append_bool($builder, true);
+    return builder_length($builder);
+}
+
+function reject_builder_reserve(bool $parts): int {
+    $text = text_builder_create();
+    text_builder_append_string($text, "A\0B");
+    $items = string_parts_builder_create();
+    string_parts_builder_append_int($items, 42);
+    try {
+        if ($parts) { string_parts_builder_reserve($items, -1); }
+        else { text_builder_reserve_bytes($text, -1); }
+    } finally { echo text_builder_to_string($text), string_parts_builder_to_string($items); }
+    return 78;
+}

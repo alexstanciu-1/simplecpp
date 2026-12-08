@@ -1,0 +1,35 @@
+$empty vector<int> = [];
+$none = array_map(make_line(...), $empty);
+if (count($none) !== 0) { return 1; }
+$units vector<int> = [0,2,3];
+$prior vector<int> = [4];
+$all = sequence_map($prior, make_line(...));
+try {
+    $all = collection_map($units, fn(int $quantity):Line => make_line($quantity));
+} catch (Exception $error) {
+    echo "|", $error->get_message(), ":", count($all), ":", $all[0]->total;
+    return 0;
+}
+$seen int = 0;
+$bill = sequence_filter($all, function(Line $line) use (&$seen): bool {
+    $seen += 1;
+    return billable($line);
+});
+if ($seen !== 3) { return 2; }
+$ledger = new Ledger();
+$one = $bill[0];
+$two = $bill[1];
+$ledger->lines[] = $one;
+$ledger->lines[] = $two;
+$visits int = 0;
+$held = collection_filter($ledger->lines, function(Line $line) use (&$ledger, &$visits): bool {
+    $visits += 1;
+    if ($visits === 1) { $ledger = new Ledger(); }
+    return $line->units > 0;
+});
+if ($visits !== 2 || count($held) !== 2 || count($ledger->lines) !== 0 || $held[1]->total !== 51) { return 3; }
+$copy = $bill[0];
+$copy->total = 100;
+$bill[0] = $copy;
+echo "|", count($bill), ":", $bill[0]->total, ":", $bill[1]->total, ":", $all[1]->total;
+return 0;

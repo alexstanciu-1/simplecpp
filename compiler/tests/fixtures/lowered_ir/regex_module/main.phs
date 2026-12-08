@@ -1,0 +1,335 @@
+$rewriteStatus int = check_rewrite_rules();
+if ($rewriteStatus !== 0) { return $rewriteStatus; }
+if (string_grapheme_count("A🇷🇴B") !== 3) { return 1; }
+echo string_grapheme_slice("A🇷🇴B", 1, 1), "|";
+$matched bool = true;
+take($matched, $error, $ok) = regex_test("/z/", "a");
+if (!$ok || $matched) { return 2; }
+take($matched, $error, $ok) = regex_test("/B$/", "A\0B");
+if (!$ok || !$matched) { return 3; }
+take($matched, $error, $ok) = regex_test("/[/", "a");
+if ($ok || !$matched || !$error) { return 4; }
+$start int = -1;
+$end int = -1;
+take($start, $error, $ok) = regex_find_span("/B/", "A\0B", 0, $end);
+if (!$ok || $start !== 2 || $end !== 3) { return 5; }
+echo regex_quote("a.b/", "/"), "|", $start, ":", $end, "|";
+$text string = "previous";
+take($text, $ok) = regex_replace("/(a)(b)/", "\\2\\1", "ab\0ab", 1);
+if (!$ok) { return 6; }
+take($text, $ok) = regex_replace("/[/", "", "a", 0);
+if ($ok) { return 7; }
+echo $text;
+if (regex_jit_available()) { if (!preg_jit_available()) { return 8; } }
+else { if (preg_jit_available()) { return 9; } }
+$row result_or_false<vector<string>> = regex_match("/(a)?(b)(z)?/", "xxb", -1);
+$v vector<string> = $row;
+if (count($v) !== 3 || $v[0] !== "b" || $v[1] !== "" || $v[2] !== "b") { return 10; }
+$row = regex_match("/[/", "B");
+if (isset($row)) { return 11; }
+take($v, $ok) = regex_match("/[/", "B");
+if ($ok || count($v) !== 3) { return 12; }
+$v = regex_match("/x/", "B");
+if (count($v) !== 0) { return 13; }
+$input vector<string> = ["aa", "!", "ba"];
+$v = regex_grep("/a/", $input);
+if (count($v) !== 2 || $v[1] !== "ba") { return 14; }
+$v = regex_filter("/a/", "*", $input, 1);
+if (count($v) !== 2 || $v[0] !== "*a" || $v[1] !== "b*") { return 15; }
+$v = regex_split("/(,)/", ",a,b,", -1, 3);
+if (count($v) !== 5 || $v[0] !== "," || $v[3] !== "b") { return 16; }
+$count int = 0;
+$v = preg_replace("/a/", "X", $input, 1, $count);
+if (count($v) !== 3 || $v[0] !== "Xa" || $v[1] !== "!" || $v[2] !== "bX" || $count !== 2) { return 17; }
+if ($input[0] !== "aa") { return 18; }
+echo "|", $v[2], ":", $count;
+$status int = 0;
+take($status, $ok) = preg_match("/a/", "a");
+if (!$ok || $status !== 1) { return 19; }
+take($status, $ok) = preg_match_all("/a/", "aba");
+if (!$ok || $status !== 2) { return 20; }
+take($status, $ok) = preg_match("/(A)(B)/", "xAB", $v, 0, 1);
+if (!$ok || $status !== 1 || count($v) !== 3 || $v[0] !== "AB" || $v[2] !== "B") { return 21; }
+take($status, $ok) = preg_match("/[/", "x", $v);
+if ($ok || $status !== 1 || count($v) !== 0) { return 22; }
+$filtered ?string = preg_filter("/x/", "", "x");
+if (!isset($filtered)) { return 23; }
+$empty string = $filtered;
+if ($empty !== "") { return 24; }
+$filtered = preg_filter("/x/", "", "other");
+if (isset($filtered)) { return 25; }
+$changed string = preg_filter("/a/", "Z", "aa", 1, $count);
+if ($changed !== "Za" || $count !== 1) { return 26; }
+$named hash<string,string> = regex_match_named("/(?<tag>A. B)/x", "A\0B");
+if (!$named->has("tag") || $named["tag"] !== "A\0B") { return 27; }
+$copy = $named;
+take($status, $ok) = preg_match("/(?<other>b)/", "ab", $named);
+if (!$ok || $status !== 1 || $named["other"] !== "b" || $named->has("tag") || $copy["tag"] !== "A\0B") { return 28; }
+$keys hash<string,int> = preg_grep("/^b/", $input);
+if (count($keys) !== 1 || !$keys->has(2) || $keys->has(0) || $keys[2] !== "ba") { return 29; }
+$keys = preg_filter("/a/", "Z", $input, 1, $count);
+if ($count !== 2 || count($keys) !== 2 || $keys->has(1) || $keys[0] !== "Za" || $keys[2] !== "bZ") { return 30; }
+$keys = preg_replace("/Z/", "!", $keys);
+if ($keys[2] !== "b!" || $keys[0] !== "!a") { return 31; }
+$keys = preg_filter("/b/", "B", $keys);
+if (count($keys) !== 1 || $keys[2] !== "B!") { return 32; }
+$copy = preg_replace("/B/", "b", $copy);
+if ($copy["tag"] !== "A\0b") { return 33; }
+$copy = preg_filter("/b/", "z", $copy);
+if ($copy["tag"] !== "A\0z") { return 34; }
+$rows vector<vector<string>> = regex_match_all("/(a)?b/", "bab");
+$captureRow vector<string> = $rows[1];
+if (count($rows) !== 2 || $captureRow[0] !== "ab" || $captureRow[1] !== "a") { return 35; }
+$rows = regex_match_all_pattern_order("/(a)?b/", "bab");
+$captureRow = $rows[1];
+if ($captureRow[0] !== "" || $captureRow[1] !== "a") { return 36; }
+$namedRows vector<hash<string,string>> = regex_match_all_named("/(?<tag>a)/", "aa");
+$named = $namedRows[0];
+if (count($namedRows) !== 2 || $named["tag"] !== "a") { return 37; }
+take($status, $ok) = preg_match_all("/(a)?b/", "b", $rows);
+if (!$ok || $status !== 1 || count($rows) !== 2 || $captureRow[1] !== "a") { return 38; }
+take($status, $ok) = preg_match_all_set_order("/(a)?b/", "bab", $rows);
+$captureRow = $rows[1];
+if (!$ok || $status !== 2 || $captureRow[0] !== "ab") { return 39; }
+take($status, $ok) = preg_match_all_pattern_order("/(a)?b/", "bab", $rows);
+$captureRow = $rows[1];
+if (!$ok || $status !== 2 || $captureRow[0] !== "" || $captureRow[1] !== "a") { return 40; }
+take($status, $ok) = preg_match_all("/(?<tag>b)/", "bb", $namedRows, PREG_SET_ORDER);
+if (!$ok || $status !== 2 || $named["tag"] !== "a") { return 41; }
+$named = $namedRows[1];
+if ($named["tag"] !== "b") { return 42; }
+take($status, $ok) = preg_match_all_set_order("/(?<tag>c)/", "c", $namedRows);
+if (!$ok || $status !== 1 || count($namedRows) !== 1) { return 43; }
+$columns hash<vector<string>,string> = [];
+take($status, $ok) = preg_match_all("/(?<tag>a)b/", "ab", $columns);
+$captureRow = $columns["tag"];
+if (!$ok || $status !== 1 || $captureRow[0] !== "a") { return 44; }
+take($status, $ok) = preg_match_all_pattern_order("/(?<tag>a)b/", "", $columns);
+$captureRow = $columns["tag"];
+if (!$ok || $status !== 0 || count($captureRow) !== 0) { return 45; }
+if (!$columns->has("tag") || !$columns->remove("tag") || $columns->has("tag")) { return 46; }
+if (!$namedRows->remove(0) || count($namedRows) !== 0 || $named["tag"] !== "b") { return 47; }
+$entries mixed = [];
+$entries["year"] = 2026;
+$entries[4] = 126;
+$entries[9] = 0;
+$selected result_or_false<mixed> = preg_grep("/26$/", $entries);
+$kept mixed = $selected;
+if (count($kept) !== 2 || (string)$kept["year"] !== "2026" || (string)$kept[4] !== "126") { return 48; }
+$kept["year"] = 7;
+$original mixed = $selected;
+if ((string)$original["year"] !== "2026" || (int)$kept["year"] !== 7) { return 49; }
+take($kept, $ok) = preg_filter("/26$/", "99", $entries, 1, $count);
+if (!$ok || $count !== 2 || count($kept) !== 2 || (string)$kept["year"] !== "2099" || (string)$kept[4] !== "199") { return 50; }
+take($kept, $ok) = preg_grep("/[/", $entries);
+if ($ok || (string)$kept[4] !== "199") { return 51; }
+$pieces vector<regex_offset_capture> = preg_split_offsets("/(,)/", "é,A\0B,", -1, PREG_SPLIT_DELIM_CAPTURE);
+if (count($pieces) !== 5 || $pieces[1]->text !== "," || $pieces[1]->byte_offset !== 2) { return 52; }
+$piece = $pieces[2];
+if ($piece->text !== "A\0B" || $piece->byte_offset !== 3 || $pieces[4]->text !== "" || $pieces[4]->byte_offset !== 7) { return 53; }
+take($pieces, $ok) = preg_split_offsets("/[/", "bad");
+if ($ok || count($pieces) !== 5) { return 54; }
+$pieces = preg_split_offsets("/,/", "");
+if (count($pieces) !== 1 || $piece->text !== "A\0B") { return 55; }
+if (!isset($selected)) { return 56; }
+take($kept, $ok) = $selected;
+if (!$ok || (string)$kept[4] !== "126") { return 57; }
+$selected = preg_grep("/[/", $entries);
+take($kept, $ok) = $selected;
+if ($ok || isset($selected) || (string)$kept[4] !== "126") { return 58; }
+$optionalPattern string = "/(?<pre>x)?(?<empty>)(é)(?<tail>z)?/u";
+$capturesNumberedOffset vector<regex_offset_capture> = [];
+take($status, $ok) = preg_match($optionalPattern, "αé", $capturesNumberedOffset, PREG_OFFSET_CAPTURE, 2);
+if (!$ok || $status !== 1) { return 59; }
+if ($capturesNumberedOffset[1]->byte_offset !== -1 || $capturesNumberedOffset[2]->byte_offset !== 2) { return 61; }
+if ($capturesNumberedOffset[1]->text !== "" || $capturesNumberedOffset[2]->text !== "") { return 62; }
+$capturesNamedOffset hash<regex_offset_capture,string> = [];
+take($status, $ok) = preg_match($optionalPattern, "αé", $capturesNamedOffset, PREG_OFFSET_CAPTURE, 2);
+if (!$ok || $status !== 1) { return 59; }
+if ($capturesNamedOffset->has("tail")) { return 60; }
+if ($capturesNamedOffset["pre"]->byte_offset !== -1 || $capturesNamedOffset["empty"]->byte_offset !== 2) { return 61; }
+if ($capturesNamedOffset["pre"]->text !== "" || $capturesNamedOffset["empty"]->text !== "") { return 62; }
+$capturesNumberedNullable vector<?string> = [];
+take($status, $ok) = preg_match($optionalPattern, "αé", $capturesNumberedNullable, PREG_UNMATCHED_AS_NULL, 2);
+if (!$ok || $status !== 1) { return 59; }
+$unmatchedNumberedNullable ?string = $capturesNumberedNullable[1];
+$foundNumberedNullable ?string = $capturesNumberedNullable[2];
+if (isset($unmatchedNumberedNullable) || !isset($foundNumberedNullable)) { return 63; }
+$emptyNumberedNullable string = $foundNumberedNullable;
+if ($emptyNumberedNullable !== "") { return 64; }
+$capturesNamedNullable hash<?string,string> = [];
+take($status, $ok) = preg_match($optionalPattern, "αé", $capturesNamedNullable, PREG_UNMATCHED_AS_NULL, 2);
+if (!$ok || $status !== 1) { return 59; }
+if (!$capturesNamedNullable->has("tail")) { return 60; }
+$unmatchedNamedNullable ?string = $capturesNamedNullable["pre"];
+$foundNamedNullable ?string = $capturesNamedNullable["empty"];
+if (isset($unmatchedNamedNullable) || !isset($foundNamedNullable)) { return 63; }
+$emptyNamedNullable string = $foundNamedNullable;
+if ($emptyNamedNullable !== "") { return 64; }
+$capturesNumberedNullableOffset vector<regex_nullable_offset_capture> = [];
+take($status, $ok) = preg_match($optionalPattern, "αé", $capturesNumberedNullableOffset, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL, 2);
+if (!$ok || $status !== 1) { return 59; }
+if ($capturesNumberedNullableOffset[1]->byte_offset !== -1 || $capturesNumberedNullableOffset[2]->byte_offset !== 2) { return 61; }
+$unmatchedNumberedNullableOffset ?string = $capturesNumberedNullableOffset[1]->text;
+$foundNumberedNullableOffset ?string = $capturesNumberedNullableOffset[2]->text;
+if (isset($unmatchedNumberedNullableOffset) || !isset($foundNumberedNullableOffset)) { return 63; }
+$emptyNumberedNullableOffset string = $foundNumberedNullableOffset;
+if ($emptyNumberedNullableOffset !== "") { return 64; }
+$capturesNamedNullableOffset hash<regex_nullable_offset_capture,string> = [];
+take($status, $ok) = preg_match($optionalPattern, "αé", $capturesNamedNullableOffset, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL, 2);
+if (!$ok || $status !== 1) { return 59; }
+if (!$capturesNamedNullableOffset->has("tail")) { return 60; }
+if ($capturesNamedNullableOffset["pre"]->byte_offset !== -1 || $capturesNamedNullableOffset["empty"]->byte_offset !== 2) { return 61; }
+$unmatchedNamedNullableOffset ?string = $capturesNamedNullableOffset["pre"]->text;
+$foundNamedNullableOffset ?string = $capturesNamedNullableOffset["empty"]->text;
+if (isset($unmatchedNamedNullableOffset) || !isset($foundNamedNullableOffset)) { return 63; }
+$emptyNamedNullableOffset string = $foundNamedNullableOffset;
+if ($emptyNamedNullableOffset !== "") { return 64; }
+$savedCapture = $capturesNamedNullableOffset["empty"];
+take($status, $ok) = preg_match("/[/", "bad", $capturesNamedNullableOffset, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+if ($ok || count($capturesNamedNullableOffset) !== 0 || $savedCapture->byte_offset !== 2) { return 65; }
+$flagged mixed = [];
+take($status, $ok) = preg_match($optionalPattern, "αé", $flagged, PREG_OFFSET_CAPTURE, 2);
+$matchedPair mixed = $flagged["empty"];
+if (!$ok || $status !== 1 || (string)$matchedPair[0] !== "" || (int)$matchedPair[1] !== 2) { return 66; }
+$flags int = PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL;
+take($status, $ok) = preg_match_all("/(?J)(?<x>a)|(?<x>b)/", "ab", $flagged, PREG_PATTERN_ORDER | $flags);
+$column mixed = $flagged["x"];
+$firstCell mixed = $column[0];
+$secondCell mixed = $column[1];
+if (!$ok || $status !== 2 || (int)$firstCell[1] !== -1 || (string)$secondCell[0] !== "b" || (int)$secondCell[1] !== 1) { return 67; }
+take($status, $ok) = preg_match_all("/(?J)(?<x>a)|(?<x>b)/", "ab", $flagged, PREG_SET_ORDER | $flags);
+$firstSet mixed = $flagged[0];
+$firstPair mixed = $firstSet["x"];
+if (!$ok || $status !== 2 || (string)$firstPair[0] !== "a" || (int)$firstPair[1] !== 0 || (int)$firstCell[1] !== -1) { return 68; }
+$matrixStatus int = check_offset_matrix();
+if ($matrixStatus !== 0) { return $matrixStatus; }
+$matrixStatus = check_nullable_matrix();
+if ($matrixStatus !== 0) { return $matrixStatus; }
+$matrixStatus = check_nullable_offset_matrix();
+if ($matrixStatus !== 0) { return $matrixStatus; }
+$render = function(vector<string> $row): string { return $row[0] . "!"; };
+$rendered string = $render($input);
+if ($rendered !== "aa!") { return 82; }
+$renderBox = fn(mixed $row): string => (string)$row["year"];
+$fromBox string = $renderBox($entries);
+if ($fromBox !== "2026") { return 83; }
+$mutateBox = function(mixed $row): string {
+    $row["year"] = 7;
+    return (string)$row["year"];
+};
+$privateText string = $mutateBox($entries);
+if ($privateText !== "7" || (int)$entries["year"] !== 2026) { return 84; }
+$failRender = function(vector<string> $row): string { throw new Exception("render failed"); };
+$caught bool = false;
+try { $failRender($input); } catch (Exception $failure) { $caught = $failure->get_message() === "render failed"; }
+if (!$caught || $input[0] !== "aa") { return 85; }
+take($rendered, $ok) = regex_replace_callback("/a/", $render, "aa", 1);
+if (!$ok || $rendered !== "a!a") { return 86; }
+take($rendered, $ok) = preg_replace_callback("/(a)b/", fn($row) => (string)$row[1], "abab", -1, $count);
+if (!$ok || $rendered !== "aa" || $count !== 2) { return 87; }
+take($rendered, $ok) = regex_replace_callback("/A.B/s", $render, "A\0B");
+if (!$ok || $rendered !== "A\0B!") { return 88; }
+$caught = false;
+try { take($rendered, $ok) = regex_replace_callback("/a/", $failRender, "aa"); }
+catch (Exception $failure) { $caught = $failure->get_message() === "render failed"; }
+if (!$caught || $rendered !== "A\0B!") { return 89; }
+take($rendered, $ok) = preg_replace_callback("/[/", fn($row) => "never", "bad", -1, $count);
+if ($ok || $count !== 0 || $rendered !== "A\0B!") { return 90; }
+$suffix string = str_repeat("!", 64) . "\0";
+$repeat int = 2;
+$withSuffix = function(vector<string> $row) use ($suffix, $repeat): string {
+    if ($repeat !== 2) { return "wrong repeat"; }
+    return $row[0] . $suffix;
+};
+$suffix = "changed";
+$repeat = 3;
+take($rendered, $ok) = regex_replace_callback("/a/", $withSuffix, "aa", 1);
+if (!$ok || $rendered !== "a" . str_repeat("!", 64) . "\0a") { return 91; }
+$visits int = 0;
+$countVisits = function(mixed $row) use (&$visits): string {
+    $visits = $visits + 1;
+    return (string)$row["year"];
+};
+$visited string = $countVisits($entries);
+if ($visits !== 1 || $visited !== "2026") { return 92; }
+$marker string = "original";
+$caught = false;
+try {
+    take($rendered, $ok) = preg_replace_callback("/[ab]/", function(mixed $row) use ($marker): string {
+        if ((string)$row[0] === "b") { throw new Exception($marker); }
+        return $marker;
+    }, "ab", -1, $count);
+}
+catch (Exception $failure) { $caught = $failure->get_message() === "original"; }
+if (!$caught || $count !== 2 || $rendered !== "a" . str_repeat("!", 64) . "\0a") { return 93; }
+$patterns vector<string> = ["/a/", "/!/"];
+$before vector<string> = ["aba", "x", "aa"];
+$after vector<string> = [];
+take($after, $ok) = preg_replace_callback($patterns, function(mixed $row): string {
+    if ((string)$row[0] === "!") { return "Z"; }
+    return "!";
+}, $before, 1, $count);
+if (!$ok || $count !== 4 || $after[0] !== "Zba" || $after[1] !== "x" || $after[2] !== "Za" || $before[2] !== "aa") { return 94; }
+$badPatterns vector<string> = ["/Z/", "/[/"];
+take($after, $ok) = preg_replace_callback($badPatterns, fn($row) => "x", $after, 1, $count);
+if ($ok || $count !== 1 || $after[2] !== "Za") { return 95; }
+take($keys, $ok) = preg_replace_callback("/B/", fn($row) => "", $keys, 1, $count);
+if (!$ok || $count !== 1 || $keys[2] !== "!" || count($keys) !== 1) { return 96; }
+take($copy, $ok) = preg_replace_callback("/z/", fn($row) => "q", $copy, 1, $count);
+if (!$ok || $count !== 3 || $copy["0"] !== "A\0q" || $copy["1"] !== "A\0q" || $copy["tag"] !== "A\0q") { return 97; }
+$stored = stored_renderer(7);
+$old = $stored;
+$stored = stored_renderer(4);
+$savedRenderText string = $old($input);
+$currentRenderText string = $stored($input);
+if ($savedRenderText !== "aa!" || $currentRenderText !== "aa" || $input[0] !== "aa") { return 98; }
+take($rendered, $ok) = regex_replace_callback("/a/", $old, "aa", 1);
+if (!$ok || $rendered !== "a!a") { return 99; }
+take($rendered, $ok) = regex_replace_callback("/a/", stored_renderer(7), "a");
+if (!$ok || $rendered !== "a!") { return 102; }
+$missingRenderer function<string(vector<string>)>;
+take($rendered, $ok) = regex_replace_callback("/z/", $missingRenderer, "aa");
+if (!$ok || $rendered !== "aa") { return 100; }
+$mixedRenderer = stored_mixed_renderer(7);
+take($rendered, $ok) = preg_replace_callback("/(?<token>a)/", $mixedRenderer, "αa", -1, $count, PREG_OFFSET_CAPTURE);
+if (!$ok || $count !== 1 || $rendered !== "α" . str_repeat("a", 70)) { return 101; }
+$typedRender function<string(hash<regex_nullable_offset_capture,string>)> = function(hash<regex_nullable_offset_capture,string> $row): string {
+    $absent ?string = $row["pre"]->text;
+    if (isset($absent) || $row["pre"]->byte_offset !== -1 || $row["word"]->byte_offset !== 2) { return "wrong"; }
+    $present ?string = $row["word"]->text;
+    $word string = $present;
+    return $word . "!";
+};
+take($rendered, $ok) = preg_replace_callback("/(?<pre>x)?(?<word>a)/", $typedRender, "αa", -1, $count, $flags);
+if (!$ok || $count !== 1 || $rendered !== "αa!") { return 103; }
+if (cli_argc() > 3) {
+    $count = 71;
+    try { take($rendered, $ok) = preg_replace_callback("/z/", $typedRender, "αa", -1, $count, 0); }
+    finally { echo "|flags:", $count, ":", $rendered; }
+}
+if (check_callback_rows() !== 0) { return 104; }
+if (cli_argc() > 2) {
+    try { take($rendered, $ok) = regex_replace_callback("/a/", $missingRenderer, "aa"); }
+    finally { echo "|empty-invoked"; }
+}
+if (cli_argc() > 1) {
+    try { $input = regex_match("/[/", "bad"); }
+    finally { echo "|retained:", $input[0]; }
+}
+return 0;
+
+function stored_renderer(int $tag): function<string(vector<string>)> {
+    return function(vector<string> $row) use ($tag): string {
+        if ($tag === 7) { return $row[0] . "!"; }
+        return $row[0];
+    };
+}
+
+function stored_mixed_renderer(int $tag): function<string(mixed)> {
+    return function(mixed $row) use ($tag): string {
+        $pair mixed = $row["token"];
+        if ((int)$pair[1] !== 2 || $tag !== 7) { return ""; }
+        return str_repeat((string)$pair[0], 70);
+    };
+}

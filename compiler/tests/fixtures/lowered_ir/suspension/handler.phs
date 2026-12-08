@@ -1,0 +1,33 @@
+class BookingFailure extends Exception {}
+struct Guard { public function __destruct() { echo "D"; } }
+
+async function checkpoint(int $mode): int {
+    await async_sleep_ms($mode - 1);
+    echo "R";
+    if ($mode === 3) { throw new Exception("instead"); }
+    return 17;
+}
+
+function apply(int &$destination, int $value): int {
+    $destination = $value;
+    return $value;
+}
+
+async function recover(int $mode): int {
+    $original = new BookingFailure();
+    try {
+        try { throw $original; }
+        catch (BookingFailure $caught) {
+            $inside Guard;
+            $caught = new BookingFailure();
+            $slot = 1;
+            apply($slot, await checkpoint($mode));
+            echo $slot;
+            throw;
+        }
+    } catch (BookingFailure $again) {
+        if ($again === $original) { echo "same"; }
+    } finally { echo "F"; }
+    return 0;
+}
+return await recover(cli_argc());

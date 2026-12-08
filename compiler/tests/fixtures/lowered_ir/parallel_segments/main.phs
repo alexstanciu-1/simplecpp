@@ -1,0 +1,253 @@
+function bound(int &$calls, int $i): int { $calls += 1; return $i; }
+function extend_input(vector<int> &$values, int &$calls): int {
+    $values[] = 93;
+    $calls += 1;
+    return count($values);
+}
+$values vector<int> = [4,7];
+$bonus vector<int> = [10];
+$calls = 0;
+$offset = cli_argc() - 1;
+$first = bound($calls,0);
+$second = bound($calls,1 - $offset);
+$length = 1;
+if ($offset === 3) { $second = 2; $length = 0; }
+$bonus_offset = 0;
+if ($offset === 4) { $second = 1; $bonus_offset = 1; }
+if ($offset === 5) { $second = 1; }
+try {
+    if ($offset === 6) {
+        $failures vector<int> = mt_join(fail_left(segment($values,0,1)), fail_right(segment($values,1,1)));
+        return 6;
+    }
+    if ($offset === 7) {
+        $reversed vector<int> = mt_join(fail_right(segment($values,1,1)), fail_left(segment($values,0,1)));
+        return 7;
+    }
+    if ($offset >= 44) {
+        $offer Offer;
+        $offer_rows hash<Offer,string> = ["old"=>$offer,"A\0B"=>$offer,"other"=>$offer,"bad"=>$offer];
+        $offer_rows->remove("old");
+        $saved = $offer_rows;
+        $reader = 1;
+        if ($offset === 45) { $reader = 0; }
+        if ($offset === 46) { $reader = 2; }
+        try {
+            $results vector<int> = mt_join(update_offer_rows(segment($offer_rows,balanced_range(3,3,bound($calls,0)))),
+                                           inspect_offer_rows(segment($offer_rows,$reader,1)));
+            echo $results[0], ":", $results[1];
+        } finally {
+            $current = $offer_rows["A\0B"];
+            $previous = $saved["A\0B"];
+            echo "/", $current->room->tax, ":", $previous->room->tax;
+        }
+        return 0;
+    }
+    if ($offset >= 41) {
+        $offer Offer;
+        $offers vector<Offer> = [$offer];
+        $offer->room->price = 20;
+        $offers[] = $offer;
+        $saved = $offers;
+        $reader = 1;
+        $length = 1;
+        if ($offset === 42) { $reader = 0; }
+        if ($offset === 43) { $reader = 2; $length = 0; }
+        try {
+            $results vector<int> = mt_join(update_offer(segment($offers,balanced_range(2,2,bound($calls,0)))),
+                                           inspect_offer(segment($offers,$reader,$length)));
+            echo $results[0], ":", $results[1];
+        } finally {
+            echo "/", $offers[0]->room->tax, ":", $saved[0]->room->tax, ":", $offers[1]->room->price;
+        }
+        return 0;
+    }
+    if ($offset >= 38) {
+        $room Room;
+        $rows hash<Room,string> = ["old"=>$room,"room\0suite"=>$room,"other"=>$room,"bad"=>$room];
+        $rows->remove("old");
+        $saved = $rows;
+        $read = 1;
+        if ($offset === 39) { $read = 0; }
+        if ($offset === 40) { $read = 2; }
+        try {
+            $results vector<int> = mt_join(change_named_rooms(segment($rows,balanced_range(3,3,bound($calls,0)))),
+                                           inspect_named_rooms(segment($rows,balanced_range(3,3,bound($calls,$read)))));
+            echo $results[0], ":", $results[1];
+        } finally {
+            $changed = $rows["room\0suite"];
+            $previous = $saved["room\0suite"];
+            echo "/", $changed->tax, ":", $previous->tax;
+        }
+        return 0;
+    }
+    if ($offset >= 33) {
+        $room Room;
+        $rows hash<Room,int> = [1=>$room, 7=>$room, 13=>$room, 19=>$room];
+        $rows->remove(1);
+        $read = 1;
+        if ($offset === 34) { $read = 0; }
+        if ($offset === 35) { $read = 2; }
+        try {
+            if ($offset === 36) {
+                $both vector<int> = mt_join(change_room_rows(segment($rows,2,1)), change_room_rows(segment($rows,0,1)));
+                return 36;
+            }
+            if ($offset === 37) {
+                $readers vector<int> = mt_join(inspect_room_rows(segment($rows,0,2)), inspect_room_rows(segment($rows,1,1)));
+                echo $readers[0], ":", $readers[1];
+                return 0;
+            }
+            $results vector<int> = mt_join(change_room_rows(segment($rows,balanced_range(3,3,bound($calls,0)))),
+                                           inspect_room_rows(segment($rows,balanced_range(3,3,bound($calls,$read)))));
+            echo $results[0], ":", $results[1];
+        } finally {
+            $changed = $rows[7];
+            $other = $rows[13];
+            echo "/", $changed->tax, ":", $other->tax, ":", $room->tax;
+            if ($offset === 36) { $failed = $rows[19]; echo ":", $failed->tax; }
+        }
+        return 0;
+    }
+    if ($offset >= 30) {
+        $named hash<int,string> = ["old"=>9,"room\0suite"=>4,"other"=>8,"bad"=>3];
+        $named->remove("old");
+        $read = 1;
+        if ($offset === 31) { $read = 0; }
+        if ($offset === 32) { $read = 2; }
+        try {
+            $results vector<int> = mt_join(change_named_rates(segment($named,balanced_range(3,3,bound($calls,0)))),
+                                           read_named_rates(segment($named,balanced_range(3,3,bound($calls,$read)))));
+            echo $results[0], ":", $results[1];
+        } finally { echo "/", $named["room\0suite"]; }
+        return 0;
+    }
+    if ($offset >= 28) {
+        $parts = 2;
+        if ($offset === 29) { $parts = 0; }
+        $reads vector<int> = parallel {
+            job (each: $i in 0 ..< $parts, read: $cell = segment($values,$i,1)) { return $cell[0]; }
+            job (each: $j in 0 ..< $parts, read: $cell = segment($values,$j,1)) { return $cell[0]; }
+        };
+        echo count($reads), "/";
+        foreach ($reads as $value) { echo $value; }
+        return 0;
+    }
+    if ($offset >= 23) {
+        $parts = 2;
+        $limit = 2;
+        if ($offset === 24) { $parts = 0; }
+        if ($offset === 25) { $parts = 3; }
+        if ($offset === 26) { $parts = 0 - 1; }
+        if ($offset === 27) { $limit = 0; }
+        $items vector<int> = parallel {
+            job (each: $i in 0 ..< bound($calls,$parts), workers: bound($calls,$limit),
+                 write: $cell = segment($values,$i,1), value: $price = bound($calls,8)) {
+                $cell[0] = $cell[0] + $price + $i;
+                return $cell[0];
+            }
+            observe(segment($bonus,0,1));
+        };
+        foreach ($items as $item) { echo $item, ":"; }
+        return 0;
+    }
+    if ($offset >= 21) {
+        $reader = 0;
+        if ($offset === 22) { $reader = 3; }
+        $inputs vector<int> = parallel {
+            job (value: $before = $calls, write: $cell = segment($values,1,1),
+                 value: $after = bound($calls,8), value: $enabled = true) {
+                if ($enabled) { $before += 1; }
+                $cell[0] = $before * 10 + $after;
+                return $cell[0];
+            }
+            job (read: $other = segment($values,$reader,1), value: $only = $calls) { return $only + $other[0]; }
+        };
+        echo $inputs[0], ":", $inputs[1];
+        return 0;
+    }
+    if ($offset >= 19) {
+        $reader = 1;
+        if ($offset === 20) { $reader = 0; }
+        $inline vector<int> = parallel {
+            job (write: $cell = segment($values,0,1), read: $extra = segment($bonus,0,1)) {
+                $cell[0] = $cell[0] + first_value($extra);
+                return $cell[0];
+            }
+            job (read: $other = segment($values,$reader,1)) {
+                return observe($other);
+            }
+        };
+        echo $inline[0], ":", $inline[1];
+        return 0;
+    }
+    if ($offset >= 14) {
+        $table hash<int,int> = [4=>1, 2=>2, 8=>3, 5=>4];
+        $removed = $table->remove(2);
+        $reader = 0;
+        $length = 1;
+        if ($offset === 15) { $reader = 1; }
+        if ($offset === 16) { $reader = 3; $length = 0; }
+        if ($offset === 17) {
+            $reads vector<int> = mt_join(inspect_rates(segment($table,0,3)), inspect_rates(segment($table,1,2)));
+            echo $reads[0], ":", $reads[1];
+            return 0;
+        }
+        if ($offset === 18) { $reader = 3; }
+        try {
+            $rates vector<int> = mt_join(inspect_rates(segment($table,$reader,$length)), change_rates(segment($table,1,2)));
+            echo $rates[0], ":", $rates[1];
+        } finally {
+            echo "/", $table[4], ":", $table[8], ":", $table[5];
+        }
+        return 0;
+    }
+    if ($offset >= 11) {
+        $room Room;
+        $rooms vector<Room> = [];
+        $rooms[] = $room;
+        $room->price = 20;
+        $rooms[] = $room;
+        $room->price = 30;
+        $rooms[] = $room;
+        $reader = 2;
+        $read_length = 1;
+        if ($offset === 13) { $reader = 3; $read_length = 0; }
+        if ($offset === 12) { $reader = 1; }
+        try {
+            $prices vector<int> = mt_join(adjust_room(segment($rooms,1,1)), read_room(segment($rooms,$reader,$read_length)));
+            echo $prices[0], ":", $prices[1];
+        } finally {
+            echo "/", $rooms[0]->tax, ":", $rooms[1]->tax, ":", $rooms[2]->tax;
+        }
+        return 0;
+    }
+    if ($offset === 10) {
+        $window = window_for(2, 2, 1);
+        $selected vector<int> = mt_join(observe(segment($values,$window)));
+        echo range_end($window), ":", $selected[0];
+        return 0;
+    }
+    if ($offset >= 8) {
+        $parts = 3;
+        if ($offset === 9) { $parts = 0; }
+        $grown vector<int> = mt_join(increase(segment($values,0,1),segment($bonus,0,1)),
+                                     observe(segment($values,balanced_range(extend_input($values,$calls),$parts,2))));
+        echo $calls, ":", $grown[0], ":", $grown[1], ":", $values[2];
+        return 0;
+    }
+    $out vector<int> = mt_join(increase(segment($values,$first,1),segment($bonus,$bonus_offset,1)),
+                               observe(segment($values,$second,$length)));
+    echo $calls, ":", $out[0], ":", $out[1], ":", $values[0], ":", $values[1];
+    $cap = 1;
+    if ($offset === 5) { $cap = 0; }
+    $again vector<int> = parallel (workers: bound($calls,$cap)) {
+        observe(segment($values,0,1));
+        observe(segment($values,1,1));
+    };
+    echo "/", $again[0], ":", $again[1], ":", $calls;
+} finally {
+    echo "|", $values[0], ":", $values[1];
+    if ($offset >= 8) { echo "/", count($values), ":", $calls; }
+}
+return 0;

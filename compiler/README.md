@@ -360,3 +360,16 @@ override checks and inherited implementation bridges with incremental verificati
 Integer, enum and byte-string subjects share [constant-label dispatch](docs/match.md)
 for lazy match expressions and switch statements with case-local fallthrough. Literal `match(true)` uses ordered boolean conditions
 and early returns. Neither form retains a label index or branch-fact tree.
+
+### Category 11 acceptance on Linux
+
+Run the following in a clean checkout dedicated to this profile. Each configure preset publishes its runtime headers under `runtime/generated`, so use a separate checkout for concurrent default-suite builds.
+
+```sh
+cmake --preset category11
+cmake --build --preset category11
+ctest --preset category11 -j24
+ctest --preset category11-benchmark
+```
+
+Use PHP 8.5, Clang/LLVM 18 (including `opt-18`), libc++, Ninja, mold and lld. Install the native development packages for the enabled modules, including PCRE2, curl, FastCGI, MariaDB, GTK 3, WebKitGTK 4.1 and JSON-GLib. The live fixtures also use MariaDB server tools and Xvfb. The default-endpoint test starts its own database in a private network namespace. On hosts that restrict user namespaces, set `SCPP_TEST_SOCKET_WRAPPER` to the absolute path of the installed `libsocket_wrapper.so`. Use a short absolute `TMPDIR` for Unix sockets. The benchmark uses the runtime archive built by the Category 11 preset.

@@ -1,0 +1,27 @@
+struct Guard {
+    public int $id;
+    public function __destruct() { echo "D", $this->id; }
+}
+async function sweep(int $mode): int {
+    $i = 0;
+    while ($i < 3) {
+        $i += 1;
+        try {
+            $inside Guard;
+            $inside->id = $i;
+            echo "B", $i;
+            if ($i === 1) { continue; }
+            break;
+        } finally {
+            $cleanup Guard;
+            $cleanup->id = 10 + $i;
+            echo "F", $i;
+            await async_sleep_ms($mode - 1);
+            echo "R", $i;
+            if (($mode === 3 && $i === 2) || ($mode === 4 && $i === 1)) { throw Exception::make("cleanup failed"); }
+        }
+    }
+    echo "E", $i;
+    return $i;
+}
+return async_wait(sweep(cli_argc()));

@@ -1,0 +1,4 @@
+function forward_ticks(uint64 $ticks): uint64 {
+    $copy uint64 = $ticks;
+    return $copy;
+}

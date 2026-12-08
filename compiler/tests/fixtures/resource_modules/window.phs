@@ -4,6 +4,8 @@ $shown bool=ui_window_show($window);
 $closed bool=ui_window_close($window);
 $event ui_event=ui_app_next_event($app);
 if(!$shown || !$closed || ui_event_type($event)!=="window_close" || !isset(ui_event_window($event))){return 1;}
+if(ui_event_text($event)!=="" || ui_event_message($event)!=="" || ui_event_url($event)!==""){return 3;}
+if(ui_app_poll($app)){return 4;}
 if(isset(ui_app_next_event($app))){return 2;}
 ui_app_exit($app);
 return 0;

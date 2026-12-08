@@ -1,0 +1,69 @@
+function rejected_label(): string { throw new Exception("replacement failed"); }
+$value dynamic = null;
+take($value, $error, $ok) = json_decode("{\"n\":0,\"s\":\"A\\u0000B\"}");
+if (!$ok) { return 1; }
+take($value, $error, $ok) = json_decode("[}");
+if ($ok || !$error) { return 2; }
+take($text, $error, $ok) = json_encode($value);
+if ($ok) { echo $text; } else { return 3; }
+take($list, $error, $ok) = json_decode_mixed("[false,7]");
+if ($ok) {
+    take($list, $error, $ok) = json_decode_mixed("{");
+    if ($ok || !$error) { return 9; }
+    take($text, $error, $ok) = json_encode($list);
+    if ($ok) { echo "|", $text; } else { return 4; }
+} else { return 5; }
+take($text, $error, $ok) = json_encode(false);
+if ($ok) { echo "|", $text; } else { return 6; }
+take($text, $error, $ok) = json_encode(17);
+if ($ok) { echo "|", $text; } else { return 7; }
+$missing ?int = null;
+take($text, $error, $ok) = json_encode($missing);
+if ($ok) { echo "|", $text; } else { return 8; }
+take($text, $error, $ok) = json_encode("A\0B");
+if ($ok) { echo "|", $text; } else { return 10; }
+take($text, $error, $ok) = json_encode(1.25);
+if ($ok) { echo "|", $text; } else { return 11; }
+$fraction float64 = -3.25;
+if (cli_argc() > 1) { $fraction = 7.5; }
+$snapshot ?float = $fraction;
+$boxed mixed = $fraction;
+$fraction = 0.125;
+take($text, $error, $ok) = json_encode($fraction);
+if (!$ok) { return 61; }
+echo "|local:", $text;
+take($text, $error, $ok) = json_encode($snapshot);
+if (!$ok) { return 62; }
+echo ":", $text;
+take($text, $error, $ok) = json_encode($boxed);
+if (!$ok) { return 63; }
+echo ":", $text;
+$flag ?bool = false;
+take($text, $error, $ok) = json_encode($flag);
+if ($ok) { echo "|", $text; } else { return 12; }
+$flag = null;
+take($text, $error, $ok) = json_encode($flag);
+if ($ok) { echo "|", $text; } else { return 13; }
+$amount ?float = 0.125;
+take($text, $error, $ok) = json_encode($amount);
+if ($ok) { echo "|", $text; } else { return 14; }
+$amount = null;
+take($text, $error, $ok) = json_encode($amount);
+if ($ok) { echo "|", $text; } else { return 15; }
+$label ?string = "long enough to allocate: A\0B";
+$saved ?string = $label;
+$label = "";
+take($text, $error, $ok) = json_encode($label);
+if ($ok) { echo "|", $text; } else { return 16; }
+$label = null;
+take($text, $error, $ok) = json_encode($label);
+if ($ok) { echo "|", $text; } else { return 17; }
+try {
+    $temporary ?string = $saved;
+    $saved = rejected_label();
+} catch (Exception $failure) { echo "|", $failure->get_message(); }
+take($text, $error, $ok) = json_encode($saved);
+if ($ok) { echo "|", $text; } else { return 18; }
+$reader_status int = check_pull_reader();
+if ($reader_status !== 0) { return $reader_status; }
+return check_document();

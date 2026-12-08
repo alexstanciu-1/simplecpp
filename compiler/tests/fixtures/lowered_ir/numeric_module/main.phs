@@ -1,0 +1,90 @@
+function runtime_value(int $n): int { return $n; }
+$a int8 = runtime_value(-128);
+$b int16 = runtime_value(-32768);
+$c int32 = runtime_value(-2147483648);
+$d uint16 = runtime_value(65535);
+$e uint32 = runtime_value(4294967295);
+echo (int)$a, ":", (int)$b, ":", (int)$c, ":", (int)$d, ":", (int)$e;
+$b = (int16)$a;
+$c = (int32)$d;
+$e = (uint32)$c;
+echo "|", (int)$b, ":", (int)$c, ":", (int)$e;
+$dividend int32 = runtime_value(-37);
+$divisor int32 = runtime_value(5);
+echo "|", (int)($dividend / $divisor), ":", (int)($dividend % $divisor);
+$distance int32 = runtime_value(2);
+$bits int32 = runtime_value(12);
+echo "|", (int)($bits << $distance), ":", (int)($bits >> $distance);
+$unsignedDivisor uint32 = runtime_value(2);
+$unsignedMax uint32 = runtime_value(4294967295);
+echo "|", (int)($unsignedMax / $unsignedDivisor), ":", (int)($unsignedMax >> $unsignedDivisor);
+$total int8 = runtime_value(8);
+$total += runtime_value(2);
+$total -= runtime_value(3);
+$total *= runtime_value(4);
+$total /= runtime_value(3);
+$total %= runtime_value(4);
+$total <<= 2;
+$total >>= 1;
+$total |= 8;
+$total &= 10;
+$total ^= 2;
+echo "|compound:", (int)$total;
+$counter uint32 = $unsignedMax;
+$counter++;
+echo "|wrap:", (int)$counter;
+--$counter;
+echo ":", (int)$counter;
+$small int16 = runtime_value(-2);
+echo "|promoted:", $small + $unsignedMax, ":", $unsignedMax + $small;
+$one uint32 = runtime_value(1);
+echo "|width:", (int)($unsignedMax + $one), ":", (int)($bits ^ $distance);
+if ($small >= $unsignedMax || $unsignedMax <= $small || $one === $unsignedMax) { return 11; }
+$two int16 = runtime_value(2);
+if ($two === observed_two() || $two != $distance || $two === $distance) { return 12; }
+echo "|unary:", (int)(+$small), ":", (int)(-$one), ":", (int)(~$one);
+$fraction float64 = -12.75;
+$converted int8 = (int8)$fraction;
+echo "|trunc:", (int)$converted;
+$fraction = 127.875;
+$converted = (int8)$fraction;
+echo ":", (int)$converted;
+$base int32 = runtime_value(-37);
+$rate float64 = -0.75;
+$forward float64 = $base + $rate;
+$reverse float64 = $rate + $base;
+$label string = (string)$base;
+echo "|mixed:", $forward, ":", $reverse, ":", $label;
+echo "|hash:", stable_hash_string_u64("A\0B"), ":", stable_hash_string_u64("");
+exercise_int32($bits, $distance, runtime_value(5));
+if (cli_argc() > 6) { $fraction = 128.0; }
+if (cli_argc() > 6) {
+    try { $converted = (int8)$fraction; }
+    finally { echo "|retained:", (int)$converted; }
+}
+if (cli_argc() > 5) {
+    try { $total <<= runtime_value(256); }
+    finally { echo "|retained:", (int)$total; }
+}
+if (cli_argc() > 4) {
+    try { $total += observed_delta(); }
+    finally { echo "|retained:", (int)$total; }
+}
+if (cli_argc() > 3) {
+    try { $unsignedMax = (uint32)$dividend; }
+    finally { echo "|retained:", (int)$unsignedMax; }
+}
+if (cli_argc() > 2) {
+    $zero int32 = runtime_value(0);
+    try { $bits = $bits / $zero; }
+    finally { echo "|retained:", (int)$bits; }
+}
+if (cli_argc() > 1) {
+    try { $a = (int8)runtime_value(128); }
+    finally { echo "|retained:", (int)$a; }
+}
+return 0;
+
+function observed_delta(): int { echo "|rhs"; return 120; }
+
+function observed_two(): int { echo "|cmp"; return 2; }

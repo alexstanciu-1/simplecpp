@@ -1,8 +1,10 @@
 """Build selected optional module callers and run their private database/display fixtures."""
 import argparse
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -81,12 +83,27 @@ def database(work, clang):
         (start+'if(true){$tmp=1;$s->bind_param("i",$tmp);} return 0;', 'may expire'),
         (start+'$s->bind_param("i",1); return 0;', 'stable typed slot'),
     ])
+    with private_database(work):
+        subprocess.run([work/'run'],cwd=work,check=True,timeout=20)
+        commands = (work/'commands.log').read_text().splitlines()
+        markers = [i for i, line in enumerate(commands) if "VARIABLE_NAME='BYTES_RECEIVED'" in line]
+        assert len(markers) == 3 and markers[-1] == markers[0]+2, 'Expected zero commands between status probes'
+
+
+@contextmanager
+def private_database(work, *, default_endpoint=False, server_env=None):
+    sock = work/'db.sock'
+    transport = ['--skip-networking']
+    if default_endpoint:
+        transport = ['--bind-address=127.0.0.1', '--port=3306']
+        if os.getuid() == 0:
+            transport.append('--user=root')
     subprocess.run(['mariadb-install-db','--no-defaults','--datadir='+str(work/'data'),
                     '--auth-root-authentication-method=normal'], stdout=subprocess.DEVNULL,check=True)
     with (work/'server.log').open('w') as log:
-        proc = subprocess.Popen(['mariadbd','--no-defaults','--datadir='+str(work/'data'),'--skip-networking',
+        proc = subprocess.Popen(['mariadbd','--no-defaults','--datadir='+str(work/'data'),*transport,
                                  '--general-log', '--general-log-file='+str(work/'commands.log'),
-                                 '--socket='+str(sock),'--pid-file='+str(work/'server.pid')],stdout=log,stderr=log)
+                                 '--socket='+str(sock),'--pid-file='+str(work/'server.pid')],stdout=log,stderr=log,env=server_env)
         try:
             for _ in range(200):
                 if proc.poll() is not None:
@@ -97,10 +114,7 @@ def database(work, clang):
                 time.sleep(.05)
             else:
                 raise RuntimeError('Private MariaDB did not become ready')
-            subprocess.run([work/'run'],cwd=work,check=True,timeout=20)
-            commands = (work/'commands.log').read_text().splitlines()
-            markers = [i for i, line in enumerate(commands) if "VARIABLE_NAME='BYTES_RECEIVED'" in line]
-            assert len(markers) == 3 and markers[-1] == markers[0]+2, 'Expected zero commands between status probes'
+            yield sock
         finally:
             if proc.poll() is None:
                 proc.terminate()
@@ -123,11 +137,14 @@ def desktop(work, module, clang):
 
 
 def verify_website(work, command):
+    requests = []
+
     class Website(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
         def do_GET(self):
+            requests.append(self.path)
             self.send_response(200)
             self.send_header('Content-Type','text/html; charset=utf-8')
             self.end_headers()
@@ -144,6 +161,7 @@ def verify_website(work, command):
         finally:
             server.shutdown()
             thread.join()
+    assert "/" in requests and "/passed" in requests and "/failed" not in requests, requests
 
 
 if __name__ == '__main__':

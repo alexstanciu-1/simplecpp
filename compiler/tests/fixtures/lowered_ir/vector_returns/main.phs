@@ -1,0 +1,19 @@
+class Ledger { public vector<int> $entries; }
+function prices(): vector<int> { return [7, 9]; }
+function labels(): vector<string> { return ["A\0B"]; }
+function amend(vector<int> $values): vector<int> { $values[0] = 2; return $values; }
+function replace_book(Ledger &$book): int { $book = new Ledger(); return 8; }
+$book = new Ledger();
+$rows = prices();
+$book->entries[] = $rows[1];
+$rows[1] = 4;
+$changed = amend($rows);
+echo $rows[0], $changed[0];
+$names = labels();
+$backup = $names;
+$names[0] = "changed";
+echo $book->entries[0], $rows[1], $backup[0];
+$previous = $book;
+$book->entries[] = replace_book($book);
+echo $previous->entries[1], count($book->entries);
+return 0;

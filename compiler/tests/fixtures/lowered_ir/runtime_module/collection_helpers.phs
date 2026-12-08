@@ -1,0 +1,260 @@
+function membership_flag(int &$calls): bool { $calls += 1; return false; }
+
+function check_collection_helpers(): int {
+    $truth vector<string> = ["", "0", "A\0B"];
+    $kept = array_filter($truth);
+    if (count($kept) !== 1 || $kept[2] !== "A\0B") { return 79; }
+    $values vector<int> = [0,-5,0,9];
+    $sparse = array_filter($values);
+    if (count($sparse) !== 2 || $sparse[1] !== -5 || $sparse[3] !== 9) { return 80; }
+    $mapped = sequence_map($values, add_seven(...));
+    $dense = sequence_filter($values, fn(int $value): bool => $value !== 0);
+    $general = collection_map($values, add_seven(...));
+    $filtered = collection_filter($values, fn(int $value): bool => $value < 0);
+    $php = array_map(add_seven(...), $values);
+    if ($mapped[1] !== 2 || $php[3] !== 16 || $general[0] !== 7 || $dense[1] !== 9 || $filtered[0] !== -5) { return 90; }
+    $keyed = keyed_map($sparse, add_seven(...));
+    $selected = keyed_filter($sparse, fn(int $value): bool => $value > 0);
+    if (count($selected) !== 1 || $selected[3] !== 9 || $keyed[1] !== 2) { return 91; }
+    try { $dense = collection_map($values, reject_negative(...)); return 92; }
+    catch (Exception $error) {
+        if (count($dense) !== 2 || $dense[0] !== -5 || $error->get_message() !== "negative item") { return 93; }
+    }
+    $dense = sequence_map($dense, add_seven(...));
+    if ($dense[0] !== 2 || $dense[1] !== 16) { return 94; }
+    $offset int = 30;
+    $visits int = 0;
+    $adjust = function(int $item) use ($offset, &$visits): int {
+        $visits += 1;
+        return $item + $offset;
+    };
+    $offset = 80;
+    $captured = sequence_map($values, $adjust);
+    if ($visits !== 4 || $captured[1] !== 25 || $captured[3] !== 39) { return 95; }
+    try {
+        $captured = array_map(function(int $item) use (&$visits): int {
+            $visits += 1;
+            return reject_negative($item);
+        }, $values);
+        return 96;
+    } catch (Exception $error) {
+        if ($visits !== 6 || $captured[0] !== 30 || $captured[3] !== 39) { return 97; }
+    }
+    $owned function<int(int)> = make_offset(42);
+    $usingOwned = sequence_map($values, $owned);
+    if ($usingOwned[0] !== 42 || $usingOwned[1] !== 37) { return 98; }
+    $absent function<bool(int)>;
+    $emptyValues vector<int> = [];
+    $withoutCalls = collection_filter($emptyValues, $absent);
+    if (count($withoutCalls) !== 0) { return 99; }
+    $labels = sequence_map($values, collection_label(...));
+    if (count($labels) !== 4 || $labels[1] !== "negative\0heap-backed-string-result" || $labels[3] !== "positive") { return 100; }
+    $named = keyed_map($sparse, collection_label(...));
+    if ($named[1] !== $labels[1] || $named[3] !== $labels[3]) { return 101; }
+    $labels = sequence_map($values, owned_label(0));
+    if ($labels[1] !== "before\0heap-backed-string-result" || $labels[3] !== "after") { return 102; }
+    try {
+        $labels = array_map(function(int $value) use (&$visits): string {
+            $visits += 1;
+            return collection_label(reject_negative($value));
+        }, $values);
+        return 103;
+    } catch (Exception $error) {
+        if ($visits !== 8 || $labels[1] !== "before\0heap-backed-string-result" || $labels[3] !== "after") { return 104; }
+    }
+    $retained = array_filter($labels, keep_label(...));
+    if (count($retained) !== 1 || $retained[1] !== $labels[1]) { return 105; }
+    $lengths = keyed_map($named, fn(string $s): int => strlen($s));
+    if ($lengths[3] !== 8 || $lengths[1] !== strlen($named[1])) { return 106; }
+    $rewritten = sequence_map($labels, fn(string $s): string => $s."!");
+    if ($rewritten[1] !== $labels[1]."!" || $rewritten[0] !== "after!") { return 107; }
+    $bag = new LabelBag();
+    $bag->labels = ["first", "second", "third"];
+    $seen int = 0;
+    $observed = sequence_map($bag->labels, function(string $value) use (&$bag, &$seen): string {
+        $seen += 1;
+        if ($seen === 1) { $bag->labels = ["changed", "still live", "last"]; }
+        if ($seen === 2) { $bag = new LabelBag(); }
+        return $value;
+    });
+    if ($seen !== 3 || $observed[0] !== "first" || $observed[1] !== "still live" || $observed[2] !== "last" || count($bag->labels) !== 0) { return 108; }
+    $calls int = 0;
+    $words vector<string> = ["", "A\0B"];
+    if (!in_array("A\0B", $words, membership_flag($calls)) || $calls !== 1 || in_array("A", $words)) { return 81; }
+    $numbers hash<int,string> = ["7"=>42,"zero"=>0];
+    $numberCopy = array_filter($numbers);
+    $numbers["7"] = 17;
+    if (count($numberCopy) !== 1 || $numberCopy["7"] !== 42) { return 89; }
+    $numbers["7"] = 42;
+    if (in_array(7, $numbers) || !in_array(42, $numbers, true)) { return 82; }
+    $names hash<string,int> = [2=>"entry"];
+    if (!in_array("entry", $names) || in_array("2", $names)) { return 83; }
+    $bits vector<bool> = [false,true];
+    $rates vector<float64> = [0.25,9.5];
+    if (!in_array(false,$bits) || !in_array(9.5,$rates) || in_array(0.5,$rates)) { return 84; }
+    $rows fixed_array<fixed_array<byte,2>,2> = [[0,0],[4,255]];
+    $readCount int = 0;
+    $labels = array_map(fn(byte $item): string => collection_label((int)$item - 5), $rows[select_row($readCount)]);
+    if ($readCount !== 1 || $labels[0] !== "negative\0heap-backed-string-result" || $labels[1] !== "positive") { return 110; }
+    $fixedSelected = array_filter($rows[select_row($readCount)], fn(byte $item): bool => (int)$item > 10);
+    if ($readCount !== 2 || count($fixedSelected) !== 1 || (int)$fixedSelected[1] !== 255) { return 111; }
+    $zeros = array_filter($rows[0]);
+    if (count($zeros) !== 0) { return 112; }
+    $grid = new ByteGrid();
+    $grid->rows[1][1] = 201;
+    $visits = 0;
+    $fromGrid = array_filter($grid->rows[select_row($readCount)], function(byte $item) use (&$grid, &$visits): bool {
+        $visits += 1;
+        if ($visits === 1) { $grid = new ByteGrid(); }
+        return (int)$item > 0;
+    });
+    if ($readCount !== 3 || $visits !== 2 || count($fromGrid) !== 1 || (int)$fromGrid[1] !== 201 || (int)$grid->rows[1][1] !== 0) { return 114; }
+    $grid->rows[0][1] = 149;
+    $observedByte int = (int)$grid->rows[0][replace_grid($grid)];
+    if ($observedByte !== 149 || (int)$grid->rows[0][1] !== 0) { return 115; }
+    try {
+        $fixedSelected = array_filter($rows[1], function(byte $item): bool {
+            if ((int)$item === 255) { throw Exception::make("last byte"); }
+            return true;
+        });
+        return 118;
+    } catch (Exception $error) {
+        if ($error->get_message() !== "last byte" || count($fixedSelected) !== 1 || (int)$fixedSelected[1] !== 255) { return 119; }
+    }
+    $table mixed = [];
+    $table["key\0name"] = 4;
+    $table[7] = 9;
+    $selectedBox = collection_filter($table, fn(mixed $value):bool => (int)$value === 4);
+    if (count($selectedBox) !== 1 || (int)$selectedBox["key\0name"] !== 4) { return 120; }
+    $dynamicTable dynamic = {};
+    $dynamicTable["key"] = 8;
+    $dynamicTable[2] = 3;
+    $dynamicSelected = array_filter($dynamicTable, fn(dynamic $value):bool => (int)$value > 5);
+    if (count($dynamicSelected) !== 1 || (int)$dynamicSelected["key"] !== 8) { return 121; }
+    $blank dynamic = {};
+    $absentBox function<bool(dynamic)>;
+    if (count(collection_filter($blank,$absentBox)) !== 0) { return 122; }
+    $visits = 0;
+    try {
+        $selectedBox = collection_filter($table, function(mixed $value) use (&$visits): bool {
+            $visits += 1;
+            if ((int)$value === 9) { throw Exception::make("second boxed item"); }
+            return true;
+        });
+        return 123;
+    } catch (Exception $error) {
+        if ($error->get_message() !== "second boxed item" || $visits !== 2 || count($selectedBox) !== 1 || (int)$selectedBox["key\0name"] !== 4) { return 124; }
+    }
+    $incremented = collection_map($table, fn(mixed $value):mixed => $value + 1);
+    if ((int)$incremented["key\0name"] !== 5 || (int)$incremented[7] !== 10 || (int)$table[7] !== 9) { return 132; }
+    $innerMixed mixed = [];
+    $innerMixed["n"] = 1;
+    $table[7] = $innerMixed;
+    $allMixed = collection_filter($table, fn(mixed $value):bool => true);
+    $mixedChild = $allMixed[7];
+    $mixedChild["n"] = 9;
+    $originalChild = $table[7];
+    if ((int)$originalChild["n"] !== 1 || (int)$mixedChild["n"] !== 9) { return 125; }
+    $innerDynamic dynamic = {};
+    $innerDynamic["n"] = 1;
+    $dynamicTable["child"] = $innerDynamic;
+    $allDynamic = collection_filter($dynamicTable, fn(dynamic $value):bool => true);
+    $dynamicChild = $allDynamic["child"];
+    $dynamicChild["n"] = 9;
+    if ((int)$innerDynamic["n"] !== 9 || count($allDynamic) !== 3) { return 126; }
+    $mappedMixed = collection_map($table, fn(mixed $value):mixed => $value);
+    $mappedChild = $mappedMixed[7];
+    $mappedChild["n"] = 17;
+    if ((int)$mappedMixed["key\0name"] !== 4 || (int)$originalChild["n"] !== 1) { return 127; }
+    $mappedDynamic = array_map(fn(dynamic $value):dynamic => $value, $dynamicTable);
+    $mappedAlias = $mappedDynamic["child"];
+    $mappedAlias["n"] = 17;
+    if ((int)$innerDynamic["n"] !== 17) { return 128; }
+    $visits = 0;
+    try {
+        $mappedMixed = collection_map($table, function(mixed $value) use (&$visits): mixed {
+            $visits += 1;
+            try {
+                if ($visits === 2) { throw Exception::make("second mapper"); }
+                return $value;
+            } finally { $value = 0; }
+        });
+        return 129;
+    } catch (Exception $error) {
+        if ($error->get_message() !== "second mapper" || $visits !== 2 || (int)$mappedMixed["key\0name"] !== 4) { return 130; }
+    }
+    $savedReturns = collection_map($table, function(mixed $value): mixed {
+        try { return $value; }
+        finally { $value = 0; }
+    });
+    if ((int)$savedReturns["key\0name"] !== 4) { return 133; }
+    $storedMapper function<dynamic(dynamic)> = fn(dynamic $value):dynamic => $value;
+    $storedResult = collection_map($dynamicTable,$storedMapper);
+    $storedChild = $storedResult["child"];
+    if ((int)$storedChild["n"] !== 17) { return 131; }
+    $maximum byte = 255;
+    $empty fixed_array<byte,0> = [];
+    $emptyMapped = array_map(fn(byte $item): int => (int)$item, $empty);
+    $noByteLabel function<string(byte)>;
+    if (count(array_map($noByteLabel,$empty)) !== 0 || count(array_filter($empty)) !== 0) { return 116; }
+    if (count(keyed_map($sparse, collection_label(...))) !== 2 || count(sequence_map($values, add_seven(...))) !== 4) { return 117; }
+    if (count($emptyMapped) !== 0) { return 113; }
+    if (!in_array($maximum,$rows[1]) || in_array($maximum,$rows[0]) || in_array($maximum,$empty,membership_flag($calls)) || $calls !== 2) { return 86; }
+    if (!in_array(17,[12,17]) || in_array(7,[])) { return 85; }
+    try { in_array(17, $numbers, reject_membership_flag($calls)); return 87; }
+    catch (Exception $error) {
+        if ($error->get_message() !== "strict flag" || $calls !== 3 || $numbers["7"] !== 42) { return 88; }
+    }
+    return 0;
+}
+
+function reject_membership_flag(int &$calls): bool {
+    $calls += 1;
+    throw Exception::make("strict flag");
+}
+
+function add_seven(int $value): int { return $value + 7; }
+
+function reject_negative(int $value): int {
+    if ($value < 0) { throw Exception::make("negative item"); }
+    return $value;
+}
+
+function make_offset(int $offset): function<int(int)> {
+    return fn(int $item): int => $offset + $item;
+}
+
+function collection_label(int $value): string {
+    if ($value < 0) { return "negative\0heap-backed-string-result"; }
+    return "positive";
+}
+
+function owned_label(int $cutoff): function<string(int)> {
+    return function(int $item) use ($cutoff): string {
+        if ($item < $cutoff) { return "before\0heap-backed-string-result"; }
+        return "after";
+    };
+}
+
+function keep_label(string $value): bool {
+    $keep bool = strlen($value) > 5;
+    $value = "private replacement";
+    return $keep;
+}
+
+function reject_absent_predicate(): int {
+    $absent function<bool(int)>;
+    $input vector<int> = [4,7];
+    $result vector<int> = [19];
+    try { $result = sequence_filter($input, $absent); }
+    finally { echo count($result), ":", $result[0]; }
+    return 109;
+}
+
+class LabelBag { public vector<string> $labels; }
+
+function select_row(int &$calls): int { $calls += 1; return 1; }
+
+class ByteGrid { public fixed_array<fixed_array<byte,2>,2> $rows; }
+
+function replace_grid(ByteGrid &$grid): int { $grid = new ByteGrid(); return 1; }

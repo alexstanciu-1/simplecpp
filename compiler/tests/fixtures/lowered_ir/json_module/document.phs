@@ -1,0 +1,78 @@
+function check_document(): int {
+    $diagnostic ?json_parse_error = null;
+    $text string = "";
+    $number int = 0;
+    $present bool = false;
+    take($doc, $error, $ok) = json_document_parse("{\"lines\":[1e0,false,\"A\\u0000B\"],\"total\":42}", $diagnostic);
+    if ($ok) {
+        take($root, $error, $ok) = json_document_root($doc);
+        if ($ok) {
+            take($doc, $error, $ok) = json_document_parse("[]", $diagnostic, 1);
+            if (!$ok || isset($diagnostic)) { return 53; }
+            take($items, $error, $ok) = json_node_member($root, "lines");
+            if ($ok) {
+                take($number, $error, $ok) = json_node_size($items);
+                if (!$ok || $number !== 3) { return 54; }
+                take($leaf, $error, $ok) = json_node_at($items, 0);
+                if ($ok) {
+                    take($text, $error, $ok) = json_node_number($leaf);
+                    if (!$ok || $text !== "1e0") { return 55; }
+                    take($number, $error, $ok) = json_node_int($leaf);
+                    if ($ok || !$error || $number !== 3) { return 56; }
+                    take($leaf, $error, $ok) = json_node_at($items, 1);
+                    if (!$ok) { return 57; }
+                    take($present, $error, $ok) = json_node_boolean($leaf);
+                    if (!$ok || $present) { return 58; }
+                    take($leaf, $error, $ok) = json_node_at($items, 2);
+                    if (!$ok) { return 59; }
+                    take($text, $error, $ok) = json_node_string($leaf);
+                    if (!$ok) { return 60; } echo "|", $text;
+                } else { return 61; }
+            } else { return 62; }
+            take($text, $error, $ok) = json_node_key($root, 0);
+            if (!$ok || $text !== "lines") { return 63; }
+            take($present, $error, $ok) = json_node_has($root, "total");
+            if (!$ok || !$present) { return 64; }
+            take($total, $error, $ok) = json_node_member($root, "total");
+            if ($ok) {
+                take($number, $error, $ok) = json_node_int($total);
+                if (!$ok || $number !== 42) { return 70; }
+            } else { return 71; }
+            take($text, $error, $ok) = json_node_kind($root);
+            if (!$ok || $text !== "object") { return 65; }
+            take($doc, $error, $ok) = json_document_parse("{\"é\":0,\"é\":1}", $diagnostic);
+            if ($ok || !$error || !isset($diagnostic)) { return 66; }
+            $savedError json_parse_error = $diagnostic;
+            if ($diagnostic->byte_offset !== 8 || $diagnostic->category !== "duplicate_key") { return 77; }
+            $message string = $diagnostic->message;
+            take($root, $error, $ok) = json_document_root($doc);
+            if (!$ok) { return 72; }
+            take($text, $error, $ok) = json_node_kind($root);
+            if (!$ok || $text !== "array") { return 73; }
+            take($doc, $error, $ok) = json_document_parse("{}", $diagnostic);
+            if (!$ok || isset($diagnostic)) { return 67; }
+            if ($savedError->message !== $message || $savedError->category !== "duplicate_key" || $savedError->byte_offset !== 8) { return 78; }
+            echo "|", $savedError->message;
+        } else { return 68; }
+    } else { return 69; }
+    $checked = json_document_parse("[7]", $diagnostic);
+    $active json_document = $checked;
+    $node json_node = json_document_root($checked);
+    $active = json_document_parse("{}", $diagnostic);
+    $saved json_node = $node;
+    $node = json_document_root($active);
+    take($number, $error, $ok) = json_node_size($saved);
+    if (!$ok || $number !== 1) { return 74; }
+    if (cli_argc() > 1) {
+        try {
+            $active = json_document_parse("[}", $diagnostic);
+        } finally {
+            take($text, $error, $ok) = json_node_kind(json_document_root($active));
+            if ($ok && isset($diagnostic)) { echo "|retained:", $text; }
+        }
+        return 75;
+    }
+    take($text, $error, $ok) = json_node_kind(json_document_root($active));
+    if (!$ok || $text !== "object") { return 76; }
+    return 0;
+}

@@ -1,0 +1,1 @@
+{"name":"database","general_api":true,"sources":["main.phs","endpoint.phs"],"dependencies":{"runtime":{"modules":["mysqli"]}}}

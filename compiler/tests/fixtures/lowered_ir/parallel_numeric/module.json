@@ -1,0 +1,1 @@
+{"name":"parallel_numeric","general_api":true,"sources":["main.phs","helpers.phs"],"dependencies":{"runtime":{"modules":["numeric"]}}}

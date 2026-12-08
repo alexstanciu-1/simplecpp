@@ -1,0 +1,232 @@
+$batch = db_batch();
+$alias = $batch;
+$ids vector<int> = [17,41];
+if (!db_batch_add_ints($batch,$ids)) { return 1; }
+if (!db_batch_add_strings($alias,["one","two"]) || !db_batch_add_blobs($batch,["A\0B",""])) { return 2; }
+if (db_batch_add_strings($batch,["wrong size"]) || db_batch_set_null($alias,3,0)) { return 3; }
+if (!db_batch_set_null($alias,2,1) || db_batch_set_null($batch,1,2)) { return 4; }
+db_batch_clear($alias);
+if (db_batch_set_null($batch,0,0) || !db_batch_add_ints($batch,[9])) { return 5; }
+echo "batch";
+take($db,$error,$ok) = db_connect("localhost","root","","",0,"./absent-mariadb.sock");
+if ($ok || !$error) { return 6; }
+$failed = new mysqli("invalid\0host","root","","");
+if (db_connect_errno($failed) === 0 || db_connect_error($failed) !== "invalid connection arguments") { return 39; }
+echo "|closed";
+$layout = db_cursor_layout("ids");
+if (cli_argc() === 9) {
+    take($db,$error,$ok) = db_connect();
+    if (!$ok) { return 61; }
+    $native = new mysqli();
+    if (db_connect_errno($native) !== 0) { return 62; }
+    echo "|default:", endpoint_port($db), ",", endpoint_port($native);
+    if (db_connect_errno($db) !== 0 || db_connect_errno($native) !== 0) { return 64; }
+    return 0;
+}
+if (cli_argc() >= 6) { return receiver_forms(); }
+if (cli_argc() > 2) { return live_database(); }
+if (cli_argc() > 1) {
+    try { $layout = db_cursor_layout("i?"); }
+    finally { echo "|final"; }
+}
+return 0;
+
+function live_database(): int {
+    $db = new mysqli("localhost","root","","test",0,"./live.sock");
+    if (db_connect_errno($db) !== 0 || db_connect_error($db) !== "" || db_errno_code($db) !== 0 || db_error($db) !== "") { return 21; }
+    if (!db_set_charset($db,"utf8mb4") || !db_begin_transaction($db)) { return 11; }
+    $state = db_transaction_status($db);
+    if (!$state->available || !$state->autocommit || !$state->in_transaction) { return 12; }
+    $layout = db_cursor_layout("isd");
+    $rows mysqli_cursor = db_open_typed_cursor($db,"SELECT 17, 'A', 1.25 UNION ALL SELECT 41, NULL, -7.5",$layout);
+    if (db_cursor_advance($rows) !== 1 || db_cursor_get_int($rows,0) !== 17 || db_cursor_get_string($rows,1) !== "A") { return 13; }
+    $saved float64 = db_cursor_get_float($rows,2);
+    if (db_cursor_advance($rows) !== 1 || db_cursor_get_int($rows,0) !== 41 || !db_cursor_is_null($rows,1)) { return 14; }
+    if (cli_argc() === 4) {
+        try { $saved = db_cursor_get_float($rows,1); }
+        finally { echo "|retained:", $saved; }
+    }
+    echo "|floats:", $saved, ",", db_cursor_get_float($rows,2);
+    if (db_cursor_advance($rows) !== 0 || !db_cursor_close($rows)) { return 15; }
+    $stmt mysqli_stmt = db_prepare($db,"SELECT 9");
+    if (!db_statement_execute($stmt)) { return 16; }
+    $result mysqli_cursor = db_statement_open_cursor($stmt);
+    $row dynamic = null;
+    if (db_cursor_next($result,$row) !== 1) { return 22; }
+    $first int = $row[0];
+    if ($first !== 9 || db_cursor_next($result,$row) !== 0 || db_cursor_errno($result) !== 0 || db_cursor_error($result) !== "") { return 23; }
+    if (!db_cursor_close($result) || !db_statement_execute($stmt)) { return 17; }
+    $result = db_statement_open_typed_cursor($stmt,db_cursor_layout("i"));
+    if (db_cursor_advance($result) !== 1 || db_cursor_get_int($result,0) !== 9 || !db_cursor_close($result)) { return 20; }
+    if (!db_statement_execute($stmt)) { return 24; }
+    $buffered mysqli_result = db_statement_get_result($stmt);
+    if (db_stmt_errno_code($stmt) !== 0 || db_stmt_error($stmt) !== "" || db_stmt_insert_id($stmt) !== 0) { return 25; }
+    db_statement_close($stmt);
+    $named_stmt mysqli_stmt = db_prepare($db,"SELECT 41 AS amount");
+    if (!db_statement_execute($named_stmt)) { return 26; }
+    $named mysqli_result = db_statement_get_result($named_stmt);
+    db_statement_close($named_stmt);
+    if (!db_rollback($db) || !db_begin_transaction($db) || !db_commit($db)) { return 18; }
+    $state = db_transaction_status($db);
+    if (!$state->available || $state->in_transaction) { return 19; }
+    if (db_insert_id($db) !== 0 || db_affected_rows($db) !== 0) { return 28; }
+    $create mysqli_stmt = db_prepare($db,"CREATE TEMPORARY TABLE charge(amount BIGINT)");
+    if (!db_statement_execute($create)) { return 29; }
+    db_statement_close($create);
+    $insert mysqli_stmt = db_prepare($db,"INSERT INTO charge VALUES (?)");
+    $prices = db_batch();
+    if (!db_batch_add_ints($prices,[17,41]) || !db_execute_batch($insert,$prices) || db_stmt_affected_rows($insert) !== 2) { return 30; }
+    if (db_execute_batch_row($insert,$prices,2) || !db_execute_batch_row($insert,$prices,1) || db_stmt_affected_rows($insert) !== 1) { return 31; }
+    $arguments dynamic = [];
+    $arguments[] = 11;
+    if (!db_execute($insert,"i",$arguments) || db_stmt_affected_rows($insert) !== 1) { return 33; }
+    db_statement_close($insert);
+    $totals mysqli_cursor = db_open_typed_cursor($db,"SELECT SUM(amount) FROM charge",db_cursor_layout("i"));
+    if (db_cursor_advance($totals) !== 1 || db_cursor_get_int($totals,0) !== 110 || !db_cursor_close($totals)) { return 32; }
+    $create = db_prepare($db,"CREATE TEMPORARY TABLE fractions(amount DOUBLE)");
+    if (!db_statement_execute($create)) { return 34; }
+    $insert = db_prepare($db,"INSERT INTO fractions VALUES (?)");
+    $fractions = db_batch();
+    $values vector<float64> = [$saved];
+    $values[] = -7.5;
+    if (!db_batch_add_floats($fractions,$values) || db_batch_add_floats($fractions,[0.5])) { return 35; }
+    $values = [99.5];
+    if (!db_execute_batch($insert,$fractions) || db_stmt_affected_rows($insert) !== 2) { return 36; }
+    $sums mysqli_cursor = db_open_typed_cursor($db,"SELECT SUM(amount) FROM fractions",db_cursor_layout("d"));
+    if (db_cursor_advance($sums) !== 1) { return 37; }
+    echo "|sum:", db_cursor_get_float($sums,0);
+    if (!db_cursor_close($sums)) { return 38; }
+    $ids vector<int> = [31,47];
+    $slice mysqli_stmt = db_prepare($db,"SELECT ?,?,?,?,?");
+    if ($slice->execute_id_slice($ids,2,1,"idsb",8,1.25,null,"X\0Y") || db_stmt_errno_code($slice) === 0) { return 43; }
+    if (!$slice->execute_id_slice($ids,1,1,"idsb",8,1.25,null,"X\0Y")) { return 44; }
+    $ids[1] = 99;
+    $sliced mysqli_cursor = db_statement_open_typed_cursor($slice,db_cursor_layout("iidss"));
+    if (db_cursor_advance($sliced) !== 1 || db_cursor_get_int($sliced,0) !== 47 || db_cursor_get_int($sliced,1) !== 8 ||
+        !db_cursor_is_null($sliced,3) || db_cursor_get_string($sliced,4) !== "X\0Y") { return 45; }
+    echo "|slice:", db_cursor_get_float($sliced,2);
+    if (!db_cursor_close($sliced)) { return 46; }
+    $held_id int = 1;
+    $held_price float64 = -2.5;
+    $held_text string = "a";
+    $held_box mixed = 3;
+    $replacement_id int = 71;
+    $bound mysqli_stmt = db_prepare($db,"SELECT ?,?,?,?");
+    if (!$bound->bind_param("idbi",$held_id,$held_price,$held_text,$held_box)) { return 47; }
+    if (!$bound->execute()) { return 48; }
+    $bound_layout = db_cursor_layout("idsi");
+    $bound_rows mysqli_cursor = $bound->open_typed_cursor($bound_layout);
+    if (db_cursor_advance($bound_rows) !== 1 || db_cursor_get_int($bound_rows,0) !== 1 ||
+        db_cursor_get_string($bound_rows,2) !== "a" || db_cursor_get_int($bound_rows,3) !== 3) { return 49; }
+    echo "|bound:", db_cursor_get_float($bound_rows,1);
+    if (!db_cursor_close($bound_rows)) { return 50; }
+    $held_id = 17;
+    $held_price = 6.25;
+    $held_text = "B\0C";
+    $held_box = 41;
+    if ($bound->bind_param("sdbi",$held_id,$held_price,$held_text,$held_box) || !$bound->execute()) { return 51; }
+    $bound_rows = $bound->open_typed_cursor($bound_layout);
+    if (db_cursor_advance($bound_rows) !== 1 || db_cursor_get_int($bound_rows,0) !== 17 ||
+        db_cursor_get_string($bound_rows,2) !== "B\0C" || db_cursor_get_int($bound_rows,3) !== 41) { return 52; }
+    echo ",", db_cursor_get_float($bound_rows,1);
+    if (!db_cursor_close($bound_rows)) { return 53; }
+    if (!$bound->bind_param("idbi",$replacement_id,$held_price,$held_text,$held_box)) { return 54; }
+    $held_id = 99;
+    $replacement_id = 73;
+    if (!$bound->execute()) { return 55; }
+    $bound_rows = $bound->open_typed_cursor($bound_layout);
+    if (db_cursor_advance($bound_rows) !== 1 || db_cursor_get_int($bound_rows,0) !== 73 || !db_cursor_close($bound_rows)) { return 56; }
+    $bound->close();
+    $outcome = $db->query("CREATE TEMPORARY TABLE flags(active INT)");
+    if ($outcome !== true || $outcome === false) { return 40; }
+    $outcome = db_query($db,"SELECT missing_column FROM flags");
+    if ($outcome !== false || $outcome === true || db_errno_code($db) === 0) { return 41; }
+    $outcome = db_query($db,"SELECT 123");
+    if ($outcome !== true || $outcome === false) { return 42; }
+    $selected mysqli_result = $outcome;
+    if (cli_argc() > 4) {
+        try { $selected = $db->query("DELETE FROM flags"); }
+        finally { echo "|retained rows:", db_result_num_rows($selected); }
+    }
+    db_close($db);
+    $answer = db_fetch_row($selected);
+    $verified int = $answer[0];
+    echo "|query:", $verified;
+    if (db_result_num_rows($buffered) !== 1 || db_result_num_rows($named) !== 1) { return 27; }
+    $packed = db_fetch_row($buffered);
+    $assoc = db_fetch_assoc($named);
+    $nine int = $packed[0];
+    $amount int = $assoc["amount"];
+    echo "|rows:17,41|commit|buffered:", $nine, ":", $amount;
+    return 0;
+}
+
+function receiver_forms(): int {
+    $bad_host = "invalid\0host";
+    take($ignored,$reason,$ok) = db_connect($bad_host);
+    if ($ok || !$reason) { return 78; }
+    take($ignored,$reason,$ok) = db_connect($bad_host,"root");
+    if ($ok || !$reason) { return 79; }
+    take($ignored,$reason,$ok) = db_connect($bad_host,"root","");
+    if ($ok || !$reason) { return 80; }
+    take($ignored,$reason,$ok) = db_connect($bad_host,"root","","test");
+    if ($ok || !$reason) { return 81; }
+    take($ignored,$reason,$ok) = db_connect($bad_host,"root","","test",0);
+    if ($ok || !$reason) { return 82; }
+    $a = new mysqli($bad_host);
+    $b = new mysqli($bad_host,"root");
+    $c = new mysqli($bad_host,"root","");
+    $d = new mysqli($bad_host,"root","","test");
+    $e = new mysqli($bad_host,"root","","test",0);
+    $f = new mysqli($bad_host,"root","","test",0,"./absent.sock");
+    if ($a->connect_errno === 0 || $b->connect_errno === 0 || $c->connect_errno === 0 ||
+        $d->connect_errno === 0 || $e->connect_errno === 0 || $f->connect_error !== "invalid connection arguments") { return 77; }
+    $db = new mysqli("localhost","root","","test",0,"./live.sock");
+    if ($db->connect_errno !== 0 || $db->connect_error !== "" || $db->errno_code !== 0 || $db->error !== "") { return 61; }
+    if (!$db->set_charset("utf8mb4") || !$db->begin_transaction() || !$db->rollback() || !$db->begin_transaction() || !$db->commit()) { return 62; }
+    $status = $db->transaction_status();
+    if (!$status->available || $status->in_transaction) { return 63; }
+    if ($db->query("CREATE TEMPORARY TABLE refs(id INT AUTO_INCREMENT PRIMARY KEY, score DOUBLE, name TEXT, bytes BLOB)") !== true) { return 76; }
+    $batch = new mysqli_batch();
+    if (!$batch->add_ints([11,13]) || !$batch->add_floats([2.5,-1.25]) ||
+        !$batch->add_strings(["one","two"]) || !$batch->add_blobs(["A\0B","C"]) || !$batch->set_null(3,1)) { return 64; }
+    $stmt mysqli_stmt = $db->prepare("INSERT INTO refs VALUES(?,?,?,?)");
+    if (!$stmt->execute_batch_row($batch,0) || $stmt->affected_rows !== 1) { return 65; }
+    if ($stmt->execute_batch($batch) || $stmt->errno === 0 || $stmt->errno !== $stmt->errno_code || $stmt->error === "") { return 66; }
+    if (!$stmt->execute_batch_row($batch,1) || $stmt->errno !== 0 || $stmt->error !== "") { return 67; }
+    $batch->clear();
+    $stmt->close();
+    if ($db->query("INSERT INTO refs(score) VALUES(3.0)") !== true || $db->affected_rows !== 1 || $db->insert_id !== 14) { return 68; }
+    $stmt = $db->prepare("INSERT INTO refs(score) VALUES(4.0)");
+    if (!$stmt->execute() || $stmt->insert_id !== 15) { return 69; }
+    $stmt->close();
+    $layout = new mysqli_layout("ids");
+    $rows mysqli_cursor = $db->open_typed_cursor("SELECT id,score,bytes FROM refs ORDER BY id",$layout);
+    if ($rows->advance() !== 1 || $rows->get_int(0) !== 11 || $rows->get_string(2) !== "A\0B") { return 70; }
+    echo "|score:", $rows->get_float(1);
+    if ($rows->advance() !== 1 || !$rows->is_null(2) || $rows->errno !== 0 || $rows->error !== "" || !$rows->close()) { return 71; }
+    $stmt = $db->prepare("SELECT COUNT(*) AS n FROM refs");
+    if (!$stmt->execute()) { return 72; }
+    $stream mysqli_cursor = $stmt->open_cursor();
+    $row dynamic = null;
+    if ($stream->next($row) !== 1 || !$stream->close() || !$stmt->execute()) { return 73; }
+    $n int = $row[0];
+    $buffered mysqli_result = $stmt->get_result();
+    $stmt->close();
+    $saved = $db->query("SELECT 17");
+    if ($saved->num_rows !== 1) { return 74; }
+
+    $missing = $db->query("SELECT bad FROM refs");
+    if ($missing !== false || $db->errno === 0 || $db->errno !== $db->errno_code || $db->error === "") { return 75; }
+    if (cli_argc() > 6) {
+        try { echo "|missing:", $missing->num_rows; }
+        finally { echo "|final"; }
+    }
+    $db->close();
+    $named = $buffered->fetch_assoc();
+    $packed = $saved->fetch_row();
+    $count int = $named["n"];
+    $value int = $packed[0];
+    echo "|rows:", $n, ",", $count, ",", $value;
+    return 0;
+}

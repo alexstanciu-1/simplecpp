@@ -1,0 +1,86 @@
+function filename(string $path): string {
+    return fs_basename($path);
+}
+function contents(string &$path): string {
+    $path = "other.bin";
+    return "A\0B";
+}
+function replace_line(string &$line): int {
+    $line = "A\nB";
+    return 1;
+}
+function reject_option(): int {
+    throw new Exception("option failed");
+}
+
+function check_string_bindings(): int {
+    echo "|", bin2hex(addslashes("A\0B")), ":", bin2hex(stripslashes("A\\0B"));
+    echo "|", lcfirst("ABC"), ucfirst("abc"), ucwords("two words"), strtolower("Y"), strtoupper("x");
+    echo "|", trim(" a "), chop("b "), ltrim(" c"), rtrim("d ");
+    echo "|", rawurlencode("a b+"), ":", rawurldecode("a%20b%2B"), ":", urlencode("a b+"), ":", urldecode("a+b%2B");
+    echo "|", str_increment("Z"), ":", str_decrement("AA"), ":", strrev("abc"), ":", str_rot13("abc");
+    echo "|", quoted_printable_decode("A=3DB"), ":", quoted_printable_encode("A=B");
+    echo "|", str_pad("a", 3, "."), ":", substr_replace("abcdef", "Z", 2, 3), ":", substr("abcdef", 2, 2);
+    echo "|", strtr("abcd", "ac", "XY"), ":", wordwrap("one two", 4, "/");
+    echo "|", number_format(1234, 2, ".", ","), ":", htmlspecialchars("a<b"), ":", str_ireplace("A", "Z", "aBa");
+    echo "|", str_contains("ab", "b"), str_starts_with("ab", "a"), str_ends_with("ab", "b");
+    echo "|", strcasecmp("a","A"), strcmp("a","a"), strnatcmp("a1","a1"), strnatcasecmp("A1","a1"), strncasecmp("Ab","ac",1), strncmp("ab","ac",1);
+    echo "|";
+    take($at, $found) = stripos("aBa","b");
+    if (!$found) { return 61; }
+    echo $at;
+    take($at, $found) = strpos("aBa","B");
+    if (!$found) { return 62; }
+    echo $at;
+    take($at, $found) = strripos("aBa","A");
+    if (!$found) { return 63; }
+    echo $at;
+    take($at, $found) = strrpos("aBa","a");
+    if (!$found) { return 64; }
+    echo $at, strlen("A\0B");
+    take($at, $found) = strpos("aBa","Q");
+    if ($found || $at !== 2) { return 65; }
+    take($at, $found) = strpos("aBa","a");
+    if (!$found || $at !== 0) { return 66; }
+    echo "|", strcspn("abc","c"), strspn("abc","ab"), substr_count("abab","ab"), substr_compare("bcd","bc",0,2);
+    echo "|", bin2hex(chr(0)), ":", str_repeat("xy",2), ":", str_replace_first("b","!","bb"), ":", bin2hex(string_byte_from_int(255));
+    if (check_string_defaults() !== 0) { return 67; }
+    return check_padding();
+}
+
+function check_string_defaults(): int {
+    echo "|trimset:", trim(".a.","."), ltrim(".b","."), rtrim("c.","."), chop("d.",".");
+    echo "|chunk:", bin2hex(chunk_split("AB")), ":", nl2br("a\nb");
+    echo "|html:", htmlspecialchars("<",3), ":", htmlspecialchars("&",3,"UTF-8"), ":", htmlspecialchars("&amp;",3,"UTF-8",true);
+    $two = str_getcsv("x;y",";");
+    $three = str_getcsv("x;'y;z'",";","'");
+    $four = str_getcsv("x;'y;z'",";","'","");
+    echo "|csv:", $two[1], ":", $three[1], ":", $four[1];
+    $count = 9;
+    echo "|replace:", str_ireplace("A","X","aBa",$count), ":", $count, ":", str_replace("a","x","aBa");
+    echo "|pad:", str_pad("a",3), ":", str_pad("a",4,".",STR_PAD_BOTH);
+    echo "|span:", strcspn("xabz","z",1), strcspn("xabz","z",1,1), strspn("xabz","ab",1), strspn("xabz","ab",1,1);
+    echo "|offset:";
+    take($at,$ok) = stripos("aBaB","b",2);
+    if (!$ok) { return 1; }
+    echo $at;
+    take($at,$ok) = strpos("aBaB","B",2);
+    if (!$ok) { return 2; }
+    echo $at;
+    take($at,$ok) = strripos("aBaB","b",-2);
+    if (!$ok) { return 3; }
+    echo $at;
+    take($at,$ok) = strrpos("aBaB","B",-2);
+    if (!$ok) { return 4; }
+    echo $at;
+    take($part,$found) = stristr("abcAB","B",true);
+    if (!$found) { return 5; }
+    echo ":", $part;
+    take($part,$found) = strrchr("abcAB","B",true);
+    if (!$found) { return 6; }
+    echo ":", $part;
+    echo "|sub:", substr("abc",1), ":", substr_replace("abc","X",1), ":", substr_compare("abc","bc",1), substr_compare("abc","BC",1,2,true);
+    echo "|count:", substr_count("abab","ab",1), substr_count("abab","ab",1,2);
+    echo "|words:", ucwords("one-two","-"), ":", wordwrap("one two"), ":", wordwrap("one two",4), ":", wordwrap("abcdef",3,"/",true);
+    return 0;
+}

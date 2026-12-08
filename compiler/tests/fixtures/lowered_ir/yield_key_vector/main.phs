@@ -1,0 +1,17 @@
+struct Visit { public function __destruct() { echo "D"; } }
+function invoice_lines(vector<int> $lines): Iterator<int,int> {
+    foreach ($lines as $line) {
+        $visit Visit;
+        yield $line => 10;
+    }
+}
+$lines vector<int> = [4,7];
+$cursor = invoice_lines($lines);
+$lines[1] = 9;
+if (cli_argc() === 4) { return 0; }
+foreach ($cursor as $key => $value) { echo $key, ":", $value; break; }
+echo "|";
+if (cli_argc() === 3) { throw new Exception("consumer failed"); }
+if (cli_argc() === 2) { return 0; }
+foreach ($cursor as $key => $value) { echo $key, ":", $value; }
+return 0;

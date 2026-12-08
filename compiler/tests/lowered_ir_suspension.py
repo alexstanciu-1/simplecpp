@@ -9,7 +9,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 fixtures = root / 'compiler/tests/fixtures/lowered_ir/suspension'
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('case', choices=['generator', 'receiver', 'await'])
+parser.add_argument('case', choices=['generator', 'receiver', 'await', 'finally', 'finally_transfer', 'handler', 'keyed', 'keyed_text'])
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
@@ -26,15 +26,17 @@ def check(mode, work):
     units = [code]
     if mode == 'llvm':
         subprocess.run(['opt-18', '-passes=verify', '-disable-output', code], check=True)
-        if args.case == 'await':
+        if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
             for pipeline in ['default<O0>,verify', 'default<O2>,verify']:
                 subprocess.run(['opt-18', '-passes=' + pipeline, '-disable-output', code], check=True)
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
-        if args.case == 'await':
+        if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
             units.append(native / 'tasks.cpp')
+        if args.case in ('finally', 'finally_transfer', 'handler'):
+            units.append(native / 'errors.cpp')
     flags = ['-fsanitize=leak'] if args.check_leaks else []
-    if args.case == 'await':
+    if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
         # Observe the real scheduler edge separately from the language-visible trace.
         symbols = subprocess.check_output(['nm', '-g', '--defined-only', args.archive], text=True)
         timer, = [line.split()[-1] for line in symbols.splitlines() if 'timer13await_suspend' in line]
@@ -50,9 +52,26 @@ def check(mode, work):
                     *units, args.archive, '-o', exe], check=True)
     cases = ([(0, b'AC', b''), (0, b'AS11BLC', b''), (0, b'AS11BR22ELCX', b'')]
              if args.case == 'generator' else [(10, b'SRMDD', b''), (1, b'SRDD', b'child failed\n')])
-    if args.case == 'await':
+    if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
         cases = [(10, b'SRMDD', b'timer suspended\n'), (1, b'SRDD', b'timer suspended\nchild failed\n'),
                  (10, b'SRMDD', b''), (1, b'', b'ownership_empty_access\n')]
+    if args.case == 'finally':
+        success = b'DIRO' + b'A\0B' * 24
+        cases = [(0, success, b''), (0, success, b'timer suspended\n'),
+                 (0, b'DIROinstead', b'timer suspended\n')]
+    if args.case == 'finally_transfer':
+        trace = b'B1D1F1R1D11B2D2F2R2D12'
+        timers = b'timer suspended\n' * 2
+        cases = [(2, trace + b'E2', b''), (2, trace + b'E2', timers),
+                 (1, trace, timers + b'cleanup failed\n'),
+                 (1, b'B1D1F1R1D11', b'timer suspended\ncleanup failed\n')]
+    if args.case == 'keyed':
+        cases = [(0, b'AC', b''), (0, b'AS7:11BLC', b''), (0, b'AS7:11BR4:22ELCX', b'')]
+    if args.case == 'keyed_text':
+        cases = [(0, b'AC', b''), (0, b'ASA\0B:11BLC', b''), (0, b'ASA\0B:11BRsecond:22ELCXS11LC|', b'')]
+    if args.case == 'handler':
+        cases = [(0, b'R17DsameF', b''), (0, b'R17DsameF', b'timer suspended\n'),
+                 (1, b'RDF', b'timer suspended\ninstead\n')]
     for n, expected in enumerate(cases):
         proc = subprocess.run([exe, *(['x'] * n)], capture_output=True, timeout=5)
         assert (proc.returncode, proc.stdout, proc.stderr) == expected, (mode, proc)

@@ -1,0 +1,106 @@
+function check_callback_rows(): int {
+    $count int = 0;
+    $rendered string = "prior";
+    $ok bool = false;
+    {
+        $render function<string(vector<string>)> = function(vector<string> $row): string {
+            if ($row[1] !== "") { return "missing"; }
+            $text string = $row[2];
+            return $text . "!";
+        };
+        take($rendered, $ok) = preg_replace_callback("/(?<pre>x)?(?<word>a)/", $render, "αa", -1, $count, 0);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 9; }
+        take($rendered, $ok) = preg_replace_callback_array(["/(?<pre>x)?(?<word>a)/" => $render], "αa", -1, $count, 0);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 1; }
+    }
+    {
+        $render function<string(hash<string,string>)> = function(hash<string,string> $row): string {
+            if ($row["pre"] !== "") { return "missing"; }
+            $text string = $row["word"];
+            return $text . "!";
+        };
+        take($rendered, $ok) = preg_replace_callback("/(?<pre>x)?(?<word>a)/", $render, "αa", -1, $count, 0);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 9; }
+        take($rendered, $ok) = preg_replace_callback_array(["/(?<pre>x)?(?<word>a)/" => $render], "αa", -1, $count, 0);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 2; }
+    }
+    {
+        $render function<string(vector<?string>)> = function(vector<?string> $row): string {
+            $missing ?string = $row[1];
+            $present ?string = $row[2];
+            if (isset($missing) || !isset($present)) { return "presence"; }
+            $text string = $present;
+            return $text . "!";
+        };
+        take($rendered, $ok) = preg_replace_callback("/(?<pre>x)?(?<word>a)/", $render, "αa", -1, $count, PREG_UNMATCHED_AS_NULL);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 9; }
+        take($rendered, $ok) = preg_replace_callback_array(["/(?<pre>x)?(?<word>a)/" => $render], "αa", -1, $count, PREG_UNMATCHED_AS_NULL);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 3; }
+    }
+    {
+        $render function<string(hash<?string,string>)> = function(hash<?string,string> $row): string {
+            $missing ?string = $row["pre"];
+            $present ?string = $row["word"];
+            if (isset($missing) || !isset($present)) { return "presence"; }
+            $text string = $present;
+            return $text . "!";
+        };
+        take($rendered, $ok) = preg_replace_callback("/(?<pre>x)?(?<word>a)/", $render, "αa", -1, $count, PREG_UNMATCHED_AS_NULL);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 9; }
+        take($rendered, $ok) = preg_replace_callback_array(["/(?<pre>x)?(?<word>a)/" => $render], "αa", -1, $count, PREG_UNMATCHED_AS_NULL);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 4; }
+    }
+    {
+        $render function<string(vector<regex_offset_capture>)> = function(vector<regex_offset_capture> $row): string {
+            if ($row[1]->byte_offset !== -1 || $row[2]->byte_offset !== 2) { return "offset"; }
+            if ($row[1]->text !== "") { return "missing"; }
+            $text string = $row[2]->text;
+            return $text . "!";
+        };
+        take($rendered, $ok) = preg_replace_callback("/(?<pre>x)?(?<word>a)/", $render, "αa", -1, $count, PREG_OFFSET_CAPTURE);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 9; }
+        take($rendered, $ok) = preg_replace_callback_array(["/(?<pre>x)?(?<word>a)/" => $render], "αa", -1, $count, PREG_OFFSET_CAPTURE);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 5; }
+    }
+    {
+        $render function<string(hash<regex_offset_capture,string>)> = function(hash<regex_offset_capture,string> $row): string {
+            if ($row["pre"]->byte_offset !== -1 || $row["word"]->byte_offset !== 2) { return "offset"; }
+            if ($row["pre"]->text !== "") { return "missing"; }
+            $text string = $row["word"]->text;
+            return $text . "!";
+        };
+        take($rendered, $ok) = preg_replace_callback("/(?<pre>x)?(?<word>a)/", $render, "αa", -1, $count, PREG_OFFSET_CAPTURE);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 9; }
+        take($rendered, $ok) = preg_replace_callback_array(["/(?<pre>x)?(?<word>a)/" => $render], "αa", -1, $count, PREG_OFFSET_CAPTURE);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 6; }
+    }
+    {
+        $render function<string(vector<regex_nullable_offset_capture>)> = function(vector<regex_nullable_offset_capture> $row): string {
+            if ($row[1]->byte_offset !== -1 || $row[2]->byte_offset !== 2) { return "offset"; }
+            $missing ?string = $row[1]->text;
+            $present ?string = $row[2]->text;
+            if (isset($missing) || !isset($present)) { return "presence"; }
+            $text string = $present;
+            return $text . "!";
+        };
+        take($rendered, $ok) = preg_replace_callback("/(?<pre>x)?(?<word>a)/", $render, "αa", -1, $count, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 9; }
+        take($rendered, $ok) = preg_replace_callback_array(["/(?<pre>x)?(?<word>a)/" => $render], "αa", -1, $count, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 7; }
+    }
+    {
+        $render function<string(hash<regex_nullable_offset_capture,string>)> = function(hash<regex_nullable_offset_capture,string> $row): string {
+            if ($row["pre"]->byte_offset !== -1 || $row["word"]->byte_offset !== 2) { return "offset"; }
+            $missing ?string = $row["pre"]->text;
+            $present ?string = $row["word"]->text;
+            if (isset($missing) || !isset($present)) { return "presence"; }
+            $text string = $present;
+            return $text . "!";
+        };
+        take($rendered, $ok) = preg_replace_callback("/(?<pre>x)?(?<word>a)/", $render, "αa", -1, $count, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 9; }
+        take($rendered, $ok) = preg_replace_callback_array(["/(?<pre>x)?(?<word>a)/" => $render], "αa", -1, $count, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+        if (!$ok || $count !== 1 || $rendered !== "αa!") { return 8; }
+    }
+    return 0;
+}

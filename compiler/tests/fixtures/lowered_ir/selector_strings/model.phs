@@ -1,0 +1,25 @@
+struct ReceiptTotal { public int $amount = 17; public float $tax = 0.125; }
+class Receipt {
+    public string $label;
+    public vector<string> $lines;
+    public ReceiptTotal $total;
+    public ?string $memo;
+}
+function make_receipt(): Receipt {
+    $receipt = new Receipt();
+    $receipt->label = "a heap-backed label containing A\0B";
+    $receipt->lines = ["first", "", "a separately allocated line with Z\0Y"];
+    $receipt->total->tax = -2.75;
+    $memo ?string = "copied heap-backed memo with M\0N";
+    $receipt->memo = $memo;
+    $memo = null;
+    return $receipt;
+}
+function empty_receipt(): Receipt { return new Receipt(); }
+function blank_receipt(): Receipt {
+    $receipt = new Receipt();
+    $receipt->memo = "temporary heap-backed value to release";
+    $receipt->memo = null;
+    $receipt->memo = "";
+    return $receipt;
+}

@@ -1,0 +1,1 @@
+{"name":"codec","general_api":true,"sources":["main.phs","reader.phs","document.phs"],"dependencies":{"runtime":{"modules":["json"]}}}

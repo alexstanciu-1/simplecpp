@@ -42,6 +42,7 @@ trait Llvm_Sequences
 			. "  br label %$slot.done\n$slot.done:\n";
 	}
 
+	/** Store the evaluated fields into either the growth snapshot or the reserved element slot. */
 	private function append_fields(lowered_destination_append $append, string $slot, Llvm_Control $flow): string
 	{
 		$text = '';

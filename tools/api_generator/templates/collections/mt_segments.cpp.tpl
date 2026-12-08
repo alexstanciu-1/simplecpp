@@ -16,8 +16,17 @@ struct job {
     job(const segment (&grants)[N], Snapshot& snapshot, int64_t (*worker)(const segment*, const void*))
         : inputs(grants), count(N), context(&snapshot), run_values(worker) {}
 
+    // Runtime-sized grants and their snapshot stay live through the synchronous join.
+    template<class Snapshot>
+    job(const segment* grants, size_t n, Snapshot& snapshot, int64_t (*worker)(const segment*, const void*))
+        : inputs(grants), count(n), context(&snapshot), run_values(worker) {}
+
     void execute() { result = context ? run_values(inputs, context) : run(inputs); }
     int64_t result{};
+
+    static segment borrow_storage(const unsigned char* data, size_t stride, int64_t size, int64_t offset, int64_t length, bool read_only) {
+        return {data, stride, size, offset, length, read_only};
+    }
 
     template<class Vector>
     static segment borrow(Vector& vector, int64_t offset, int64_t length) {

@@ -1,0 +1,18 @@
+class Amounts {
+    public int8 $small;
+    public int16 $medium;
+    public int32 $balance;
+    public uint16 $count;
+    public uint32 $total;
+    public uint64 $stamp;
+}
+function make_amounts(uint64 $stamp): Amounts {
+    $out = new Amounts();
+    $out->small = (int8)-128;
+    $out->medium = (int16)-32768;
+    $out->balance = (int32)-2147483648;
+    $out->count = (uint16)65535;
+    $out->total = (uint32)4294967295;
+    $out->stamp = $stamp;
+    return $out;
+}

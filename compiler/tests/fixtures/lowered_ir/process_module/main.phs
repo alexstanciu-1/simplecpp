@@ -1,0 +1,56 @@
+if (memory_get_usage() <= 0 || memory_get_peak_usage(true) <= 0) { return 1; }
+$word string = "";
+take($word, $ok) = shell_exec("printf x");
+if (!$ok || $word !== "x") { return 2; }
+$child process_handle = process_start("/bin/sh", ["-c", 'cat; printf "|%s" "$1"; printf problem >&2; exit 127', "child", "a b;*"], "A\0B", 0, "/tmp");
+$alias = $child;
+$done bool = false;
+while (!$done) {
+    take($done, $error, $ok) = process_poll($alias);
+    if (!$ok) { return 3; }
+}
+$out process_output = process_result($child);
+take($done, $error, $ok) = process_close($alias);
+if (!$ok || !$done) { return 4; }
+take($done, $error, $ok) = process_poll($child);
+if ($ok || !$error) { return 5; }
+take($done, $error, $ok) = process_close($child);
+if (!$ok || !$done || $out->signal !== 0 || $out->stopped || $out->timed_out) { return 6; }
+echo $out->stdout_text, "|", $out->stderr_text, "|", $out->exit_code;
+take($child, $error, $ok) = process_start("/missing/scpp-program", [], "", 0);
+if ($ok || !$error) { return 7; }
+$child = process_start("/bin/sleep", ["10"], "", 0);
+take($done, $error, $ok) = process_poll($child);
+if (!$ok || $done) { return 8; }
+take($out, $error, $ok) = process_result($child);
+if ($ok || !$error || $out->exit_code !== 127) { return 9; }
+take($done, $error, $ok) = process_stop($child);
+if (!$ok || !$done) { return 10; }
+$done = false;
+while (!$done) {
+    take($done, $error, $ok) = process_poll($child);
+    if (!$ok) { return 11; }
+}
+$out = process_result($child);
+if (!$out->stopped || $out->timed_out || $out->signal === 0) { return 12; }
+$child = process_start("/bin/sleep", ["10"], "", 1);
+$done = false;
+while (!$done) {
+    take($done, $error, $ok) = process_poll($child);
+    if (!$ok) { return 13; }
+}
+$out = process_result($child);
+if (!$out->timed_out || $out->stopped) { return 14; }
+$session = fragment_open("/proc/self/cwd/fixture-php", "worker.php");
+$second = $session;
+$id = fragment_register($session, "invoice.model", "fn(a,b) { return a; }");
+$good = fragment_parse($second, $id, 0);
+$id = fragment_register($second, "bad.model", "fn(x) { return x !== ; }");
+$bad = fragment_parse($session, $id, 0);
+fragment_close($second);
+fragment_close($session);
+if (!$good->ok || $good->body_start !== 8 || $good->body_end !== 21 || $good->resume_offset !== 21) { return 15; }
+$params = $good->parameters;
+if (count($params) !== 2 || $params[0] !== "a" || $params[1] !== "b") { return 16; }
+if ($bad->ok || $bad->error_path !== "bad.model" || $bad->error_message === "" || $bad->error_offset !== 21) { return 17; }
+return 0;

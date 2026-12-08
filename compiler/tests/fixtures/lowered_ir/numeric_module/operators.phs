@@ -1,0 +1,24 @@
+function exercise_int32(int32 $a, int32 $b, int $wide): void {
+    echo "|arith:", (int)($a + $b), ":", (int)($a - $b), ":", (int)($a * $b), ":", (int)($a / $b), ":", (int)($a % $b);
+    echo "|bits:", (int)($a & $b), ":", (int)($a | $b), ":", (int)($a ^ $b), ":", (int)($a << $b), ":", (int)($a >> $b);
+    echo "|compare:", (int)($a == $b), (int)($a != $b), (int)($a < $b), (int)($a <= $b), (int)($a > $b), (int)($a >= $b);
+    echo "|same:", (int)($b == $b), (int)($b != $b), (int)($b < $b), (int)($b <= $b), (int)($b > $b), (int)($b >= $b);
+    echo "|sign:", (int)(+$a), ":", (int)(-$a), ":", (int)(~$a);
+    echo "|wide:", $a + $wide, ":", $wide + $a;
+    $x int32 = $a;
+    $x += $b; echo "|assign:", (int)$x;
+    $x -= $b; echo ":", (int)$x;
+    $x *= $b; echo ":", (int)$x;
+    $x /= $b; echo ":", (int)$x;
+    $x %= $b; echo ":", (int)$x;
+    $x |= $a; echo ":", (int)$x;
+    $x &= $b; echo ":", (int)$x;
+    $x ^= $a; echo ":", (int)$x;
+    $x <<= $b; echo ":", (int)$x;
+    $x >>= $b; echo ":", (int)$x;
+    $x += $wide; echo ":", (int)$x;
+    ++$x; echo "|update:", (int)$x;
+    $x++; echo ":", (int)$x;
+    --$x; echo ":", (int)$x;
+    $x--; echo ":", (int)$x;
+}

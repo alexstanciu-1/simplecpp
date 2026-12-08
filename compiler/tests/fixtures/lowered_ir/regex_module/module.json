@@ -1,0 +1,1 @@
+{"name":"pattern_matching","general_api":true,"sources":["main.phs","capture_matrices.phs","callback_rows.phs","rewrite_rules.phs"],"dependencies":{"runtime":{"modules":["regex"]}}}

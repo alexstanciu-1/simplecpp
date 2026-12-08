@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use scpp\compiler\{Cpp_Emitter, Cpp_Program, Program_Frontend, Scalar_Cpp, Scalar_Llvm, Scalar_Lowering, Source_Frontend, entry_target, flavor, source_file};
+use scpp\compiler\{Cpp_Artifact_Names, Cpp_Emitter, Cpp_Program, Module_Loader, Program_Frontend, Scalar_Cpp, Scalar_Llvm, Scalar_Lowering, Source_Frontend, entry_target, flavor, source_file};
 
 require_once __DIR__ . '/../boot.php';
 
@@ -16,8 +16,8 @@ while (count($argv) > 4 && str_starts_with(end($argv), '--optimize-function=')) 
 	$selected_functions[] = $name;
 }
 $argc = count($argv);
-if ($argc !== 4 || !in_array($argv[1], ['current-cpp', 'cpp', 'llvm', 'dump', 'structured-cpp', 'structured-llvm', 'structured-dump'], true)) {
-	fwrite(STDERR, "Usage: php lowered_ir.php current-cpp|[structured-]cpp|[structured-]llvm|[structured-]dump source-file|project-dir output [--optimize-function=NAME ...]\n");
+if (!in_array($argc, [4, 5], true) || !in_array($argv[1], ['current-cpp', 'cpp', 'llvm', 'dump', 'structured-cpp', 'structured-llvm', 'structured-dump'], true)) {
+	fwrite(STDERR, "Usage: php lowered_ir.php current-cpp|[structured-]cpp|[structured-]llvm|[structured-]dump source-file|project-dir|module.json output [selector.phs] [--optimize-function=NAME ...]\n");
 	exit(2);
 }
 [, $mode, $file, $destination] = $argv;
@@ -28,10 +28,14 @@ try {
 	if ($mode === 'cpp') require_once __DIR__ . '/../05_backend/emit_cpp/unit.php';
 	if ($mode === 'llvm') require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
 
-	$project = is_dir($file);
+	$manifest = is_file($file) && basename($file) === 'module.json';
+	$project = $manifest || is_dir($file);
+	if ($argc === 5 && (!$project || !in_array($mode, ['cpp', 'llvm'], true))) throw new RuntimeException('Selector handles require a lowered C++ or LLVM project');
 	if ($selected_functions && !$project) throw new RuntimeException('Function selection requires a project');
 	$target = new entry_target(31);
-	if ($project) {
+	if ($manifest) {
+		$prepared = (new Program_Frontend())->prepare((new Module_Loader())->load($file), $target);
+	} elseif ($project) {
 		$sources = [];
 		foreach (glob("$file/*.phs") as $path) {
 			$name = basename($path);
@@ -50,7 +54,7 @@ try {
 	$lower_ns = 0;
 	$plans = $selected_functions ? \scpp\compiler\Destination_Plan::select($prepared, $selected_functions) : [];
 	if ($mode === 'current-cpp') {
-		$files = $project ? Cpp_Program::emit($prepared, destination_plans: $plans)->files : ['' => (new Cpp_Emitter())->emit($prepared)];
+		$files = $project ? ($bundle = Cpp_Program::emit($prepared, destination_plans: $plans))->files : ['' => (new Cpp_Emitter())->emit($prepared)];
 	} else {
 		$files = [];
 		$runtime_calls = [];
@@ -58,6 +62,15 @@ try {
 		$publish_ns = hrtime(true) - $start;
 		$units = $publication->finish();
 		$lower_ns = hrtime(true) - $start;
+		if ($argc === 5) {
+			require_once __DIR__ . '/../05_backend/lowering/selectors.php';
+			require_once __DIR__ . '/../05_backend/native/selector_header.php';
+			$selector = new \scpp\compiler\Lowered_Selector($argv[4], $prepared, $units);
+			$adapter = $mode === 'cpp' ? new Scalar_Cpp(true) : new Scalar_Llvm(true);
+			$adapter->selector($selector);
+			$files['selectors/' . $selector->catalog . ($mode === 'cpp' ? '.cpp' : '.ll')] = $adapter->finish();
+			$files['selectors/' . $selector->catalog . '.hpp'] = \scpp\compiler\Selector_Handle_Header::emit($selector);
+		}
 		unset($publication, $prepared);
 		foreach ($units as $path => $unit) {
 			$functions = $unit->symbols;
@@ -89,7 +102,7 @@ try {
 				'llvm' => '.ll',
 				default => '.ir',
 			};
-			$name = $project ? pathinfo($path, PATHINFO_FILENAME) . $extension : '';
+			$name = $project ? substr($path, 0, -strlen(pathinfo($path, PATHINFO_EXTENSION)) - 1) . $extension : '';
 			$files[$name] = $emitter?->finish() ?? $output;
 			if ($emitter instanceof Scalar_Llvm) $runtime_calls += $emitter->runtime_calls;
 			unset($emitter);
@@ -101,7 +114,12 @@ try {
 
 	$publish = hrtime(true);
 	$bytes = 0;
+	$paths = isset($bundle) ? Cpp_Artifact_Names::paths($bundle, []) : [];
 	foreach ($files as $name => $output) {
+		if ($paths) {
+			$name = $paths[$name];
+			$output = Cpp_Artifact_Names::includes($output, $name, $paths);
+		}
 		$path = $project ? "$destination/$name" : $destination . $name;
 		if ($project && !is_dir(dirname($path))) mkdir(dirname($path), 0777, true);
 		if (file_put_contents($path, $output) !== strlen($output)) throw new RuntimeException("Cannot write $path");

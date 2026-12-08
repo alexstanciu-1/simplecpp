@@ -1,0 +1,56 @@
+function check_query_bindings(): int {
+    $values hash<string,string> = ["k ~+" => "A B\0", "extra" => "x"];
+    if (http_build_query($values) !== "k+%7E%2B=A+B%00&extra=x") { return 87; }
+    if (http_build_query($values,"prefix") !== "k+%7E%2B=A+B%00&extra=x") { return 88; }
+    if (http_build_query($values,"",";") !== "k+%7E%2B=A+B%00;extra=x") { return 89; }
+    if (http_build_query($values,"",null,PHP_QUERY_RFC3986) !== "k%20~%2B=A%20B%00&extra=x") { return 90; }
+    $numbers vector<int> = [17,-8];
+    $flags vector<bool> = [true,false];
+    $floats vector<float> = [1.25,-0.5];
+    $labels vector<string> = ["two words", "a+b"];
+    $keys hash<string,int> = [7 => "a b", 1 => "A\0B"];
+    $box mixed = [];
+    $box[7] = "a b";
+    $box["label"] = 17;
+    $ints hash<int,int> = [5 => 31, 1 => -2];
+    $names hash<int,string> = ["01" => 31, "two words" => -2];
+    $bytes hash<uint8,int> = [5 => 255];
+    $bytes[1] = 0;
+    if (http_build_query($numbers) !== "0=17&1=-8") { return 91; }
+    if (http_build_query($numbers,"n") !== "n0=17&n1=-8") { return 92; }
+    if (http_build_query($numbers,"","!") !== "0=17!1=-8") { return 93; }
+    if (http_build_query($numbers,"n",null,PHP_QUERY_RFC3986) !== "n0=17&n1=-8") { return 94; }
+    if (http_build_query($flags) !== "0=1&1=0") { return 95; }
+    if (http_build_query($flags,"n") !== "n0=1&n1=0") { return 96; }
+    if (http_build_query($flags,"","!") !== "0=1!1=0") { return 97; }
+    if (http_build_query($flags,"n",null,PHP_QUERY_RFC3986) !== "n0=1&n1=0") { return 98; }
+    if (http_build_query($floats) !== "0=1.25&1=-0.5") { return 99; }
+    if (http_build_query($floats,"n") !== "n0=1.25&n1=-0.5") { return 100; }
+    if (http_build_query($floats,"","!") !== "0=1.25!1=-0.5") { return 101; }
+    if (http_build_query($floats,"n",null,PHP_QUERY_RFC3986) !== "n0=1.25&n1=-0.5") { return 102; }
+    if (http_build_query($labels) !== "0=two+words&1=a%2Bb") { return 103; }
+    if (http_build_query($labels,"n") !== "n0=two+words&n1=a%2Bb") { return 104; }
+    if (http_build_query($labels,"","!") !== "0=two+words!1=a%2Bb") { return 105; }
+    if (http_build_query($labels,"n",null,PHP_QUERY_RFC3986) !== "n0=two%20words&n1=a%2Bb") { return 106; }
+    if (http_build_query($keys) !== "7=a+b&1=A%00B") { return 107; }
+    if (http_build_query($keys,"n") !== "n7=a+b&n1=A%00B") { return 108; }
+    if (http_build_query($keys,"","!") !== "7=a+b!1=A%00B") { return 109; }
+    if (http_build_query($keys,"n",null,PHP_QUERY_RFC3986) !== "n7=a%20b&n1=A%00B") { return 110; }
+    if (http_build_query($box) !== "7=a+b&label=17") { return 111; }
+    if (http_build_query($box,"n") !== "n7=a+b&label=17") { return 112; }
+    if (http_build_query($box,"","!") !== "7=a+b!label=17") { return 113; }
+    if (http_build_query($box,"n",null,PHP_QUERY_RFC3986) !== "n7=a%20b&label=17") { return 114; }
+    if (http_build_query($ints) !== "5=31&1=-2") { return 115; }
+    if (http_build_query($ints,"n") !== "n5=31&n1=-2") { return 116; }
+    if (http_build_query($ints,"","!") !== "5=31!1=-2") { return 117; }
+    if (http_build_query($ints,"n",null,PHP_QUERY_RFC3986) !== "n5=31&n1=-2") { return 118; }
+    if (http_build_query($names) !== "01=31&two+words=-2") { return 119; }
+    if (http_build_query($names,"n") !== "01=31&two+words=-2") { return 120; }
+    if (http_build_query($names,"","!") !== "01=31!two+words=-2") { return 121; }
+    if (http_build_query($names,"n",null,PHP_QUERY_RFC3986) !== "01=31&two%20words=-2") { return 122; }
+    if (http_build_query($bytes) !== "5=255&1=0") { return 123; }
+    if (http_build_query($bytes,"n") !== "n5=255&n1=0") { return 124; }
+    if (http_build_query($bytes,"","!") !== "5=255!1=0") { return 125; }
+    if (http_build_query($bytes,"n",null,PHP_QUERY_RFC3986) !== "n5=255&n1=0") { return 126; }
+    return 0;
+}

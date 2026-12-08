@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
+parser.add_argument('--case', choices=['vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -32,14 +32,14 @@ def run(cmd):
 
 def verify(work, mode):
     out = work / mode
-    run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture, out])
+    run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture / 'module.json' if args.case in ('parallel_numeric', 'record_filter', 'record_map', 'record_transforms') else fixture, out])
     units = sorted(out.rglob('*.ll' if mode == 'llvm' else '*.cpp'))
     helpers = []
     if mode == 'llvm':
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
-        if args.case == 'lowering_audit':
+        if args.case in ('lowering_audit', 'vector_shared_slots', 'record_filter', 'record_map', 'record_transforms'):
             helpers.append(native / 'errors.cpp')
         if args.case in ('hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
             helpers.append(out / 'runtime_bindings.cpp')
@@ -47,10 +47,14 @@ def verify(work, mode):
             helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
         if args.case == 'await_vector':
             helpers.append(native / 'tasks.cpp')
-        if args.case in ('owner_hash', 'yield_vector'):
+        if args.case in ('vector_returns', 'owner_hash', 'vector_shared_slots', 'record_map', 'yield_vector', 'yield_key_vector'):
             helpers.append(native / 'owners.cpp')
-        if args.case in ('hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'writable_records', 'hash_record_values', 'hash_record_cleanup'):
+        if args.case in ('hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'writable_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup'):
             helpers.append(native / 'hashes.cpp')
+    if args.case in ('parallel_segments', 'parallel_numeric') and mode != 'current-cpp':
+        helpers.append(native / 'parallel.cpp')
+        if mode == 'llvm':
+            helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
     exe = out / 'app'
     run([*clang, *units, *helpers, archive, '-o', exe])
     expected = b'20:9:0:489:4:7' if args.case == 'vector_prices' else b'3:8:255:2:0:090:193:72:3:'
@@ -62,6 +66,113 @@ def verify(work, mode):
             (['plain'] * 3, (1, b'AL4L4L4', b'later\n')),
         ]:
             p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+            assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case == 'vector_returns':
+        result = subprocess.run([exe], capture_output=True, timeout=5)
+        assert (result.returncode, result.stdout, result.stderr) == (0, b'7294A\0B80', b''), (mode, result)
+        return
+    if args.case == 'record_transforms':
+        def traces(binary):
+            mapped = b'M1D1D1M2D2D2M3D3D3|'
+            for argv, result in [
+                ([], (0, mapped + b'F1D1D1F2D2F3D3D3D3|2:1D1:3D3|D3D1D3D2D1', b'')),
+                (['direct'] * 3, (0, b'M8|8|D8', b'')),
+                (['map'], (1, b'M1D1D1M2D2D2M3D3D2D1', b'map failed\n')),
+                (['filter', 'fail'], (1, mapped + b'F1D1D1F2D2F3D3D3D1D3D2D1', b'filter failed\n')),
+            ]:
+                p = subprocess.run([binary, *argv], capture_output=True, timeout=5)
+                assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        traces(exe)
+        if mode == 'current-cpp':
+            run([*clang, '-fno-elide-constructors', *units, archive, '-o', exe])
+            traces(exe)
+        return
+    if args.case == 'record_map':
+        for argv, stdout in [([], b'M4M0M2M3|2:100:51:34'), (['fail'], b'M4M0M2M3|map failed:1:68')]:
+            p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+            assert (p.returncode, p.stdout, p.stderr) == (0, stdout, b''), (mode, p)
+        return
+    if args.case == 'record_filter':
+        for argv, result in [
+            ([], (0, b'D1D2D3|F1D11D1F2D12F3D13D3D3|2:3|D3D3D1D3D2D1D3', b'')),
+            (['fail'], (1, b'D1D2D3|F1D11D1F2D12F3D13D3D1D3D2D1D3', b'filter failed\n')),
+        ]:
+            p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+            assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case == 'vector_shared_slots':
+        for argv, expected in [([], (0, b'23|D23', b'')),
+                               (['bounds'], (1, b'23|D17FD23', b'sequence_index_out_of_range\n'))]:
+            result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
+        return
+    if args.case == 'parallel_numeric':
+        for count, expected in enumerate([
+                (0, b'4294967167:263|3:4294967167:7', b''),
+                (1, b'|3:4:7', b'Overlapping read and write segments\n'),
+                (1, b'|3:4:7', b'integer_cast_out_of_range\n'),
+                (1, b'|3:4294967167:7', b'integer_cast_out_of_range\n'),
+                (0, b'19:-7|19.875:-7.5', b''),
+                (1, b'|2.75:-7.5', b'Overlapping read and write segments\n'),
+                (1, b'|19.875:-7.5', b'Segment index\n'),
+                (0, b'1:0|101', b''),
+                (1, b'|001', b'Overlapping read and write segments\n'),
+                (1, b'|101', b'Segment index\n'),
+                (0, b'71|01', b''),
+                (0, b'265:47|1:312:199|255:33:128', b''),
+                (1, b'|1:185:199|128:33:128', b'Overlapping read and write segments\n'),
+                (1, b'|1:533:199|255:254:128', b'integer_cast_out_of_range\n'),
+                (0, b'99:2147516798|99', b''),
+                (1, b'|99', b'integer_cast_out_of_range\n'),
+                (1, b'|99', b'integer_cast_out_of_range\n'),
+                (0, b'99:0|99', b'')]):
+            result = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, result)
+        return
+    if args.case == 'parallel_segments':
+        cases = [(0, b'2:14:7:14:7/14:7:3|14:7', b''), (1, b'|4:7', b'Overlapping read and write segments\n'),
+                 (1, b'|4:7', b'Segment bounds\n'), (1, b'|14:7', b'Segment index\n'),
+                 (1, b'|4:7', b'Segment bounds\n'), (1, b'2:14:7:14:7|14:7', b'Group workers must be positive\n'),
+                 (1, b'|51:72', b'Segment index\n'), (1, b'|51:72', b'integer_cast_out_of_range\n'),
+                 (0, b'3:14:93:93|14:7/3:3', b''),
+                 (1, b'|4:7/3:3', b'balanced_range requires length >= 0, parts > 0 and 0 <= part < parts\n'),
+                 (0, b'2:7|4:7/2:2', b''), (0, b'23:32/2:23:2|4:7/2:2', b''),
+                 (1, b'/2:2:2|4:7/2:2', b'Overlapping read and write segments\n'),
+                 (1, b'/2:23:2|4:7/2:2', b'Segment index\n'),
+                 (0, b'41:27/1:13:14|4:7/2:2', b''), (1, b'/1:3:4|4:7/2:2', b'Overlapping read and write segments\n'),
+                 (0, b'0:27/1:13:14|4:7/2:2', b''), (0, b'418354:8354|4:7/2:2', b''),
+                 (1, b'/1:3:4|4:7/2:2', b'Segment bounds\n'), (0, b'14:7|14:7/2:2', b''),
+                 (1, b'|4:7/2:2', b'Overlapping read and write segments\n'), (0, b'38:7|4:38/2:3', b''),
+                 (1, b'|4:7/2:3', b'Segment bounds\n'),
+                 (0, b'12:16:10:|12:16/2:6', b''), (0, b'10:|4:7/2:4', b''),
+                 (1, b'|4:7/2:7', b'Segment bounds\n'), (1, b'|4:7/2:3', b'each bound must be nonnegative\n'),
+                 (1, b'|4:7/2:4', b'Job workers must be positive\n'), (0, b'4/4747|4:7/2:2', b''),
+                 (0, b'0/|4:7/2:2', b''), (0, b'1:8/15|4:7/2:4', b''),
+                 (1, b'/4|4:7/2:4', b'Overlapping read and write segments\n'),
+                 (1, b'/15|4:7/2:4', b'integer_cast_out_of_range\n'), (0, b'1:10/15:2:2|4:7/2:4', b''),
+                 (1, b'/2:2:2|4:7/2:4', b'Overlapping read and write segments\n'),
+                 (1, b'/15:2:2|4:7/2:4', b'integer_cast_out_of_range\n'),
+                 (1, b'/15:2:2:27|4:7/2:2', b'integer_cast_out_of_range\n'), (0, b'20:10/2:2:2|4:7/2:2', b''),
+                 (0, b'1:2/13:2|4:7/2:4', b''), (1, b'/2:2|4:7/2:4', b'Overlapping read and write segments\n'),
+                 (1, b'/13:2|4:7/2:4', b'integer_cast_out_of_range\n'),
+                 (0, b'11:22/11:2:20|4:7/2:3', b''),
+                 (1, b'/2:2:20|4:7/2:3', b'Overlapping read and write segments\n'),
+                 (1, b'/11:2:20|4:7/2:3', b'Segment index\n'),
+                 (0, b'1:8/11:2|4:7/2:3', b''),
+                 (1, b'/2:2|4:7/2:3', b'Overlapping read and write segments\n'),
+                 (1, b'/11:2|4:7/2:3', b'integer_cast_out_of_range\n')]
+        for count, result in enumerate(cases):
+            p = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
+            assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case == 'hash_named_record_values':
+        for count, result in enumerate([
+            (0, b'D7D4|room\0suite=4suite=7D9|47D7|D4D7D7D4', b''),
+            (1, b'D4D7D4D7D4', b'duplicate_initializer_key\n'),
+            (0, b'D7D4|room\0suite=4D9|47D7|D4D7D7D4', b''),
+        ]):
+            p = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
             assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
         return
     if args.case == 'hash_record_values':
@@ -191,9 +302,10 @@ def verify(work, mode):
             p = subprocess.run([exe, *(['arg'] * count)], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
         return
-    if args.case == 'yield_vector':
-        for argc, (status, output, error) in enumerate([(0, b'4|D7D', b''), (0, b'4|D', b''),
-                                                       (1, b'4|D', b'consumer failed\n'), (0, b'', b'')]):
+    if args.case in ('yield_vector', 'yield_key_vector'):
+        first, second = (b'4:10', b'7:10') if args.case == 'yield_key_vector' else (b'4', b'7')
+        for argc, (status, output, error) in enumerate([(0, first + b'|D' + second + b'D', b''), (0, first + b'|D', b''),
+                                                       (1, first + b'|D', b'consumer failed\n'), (0, b'', b'')]):
             argv = ['arg'] * argc
             p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
             assert (p.returncode, p.stdout, p.stderr) == (status, output, error), (mode, p)

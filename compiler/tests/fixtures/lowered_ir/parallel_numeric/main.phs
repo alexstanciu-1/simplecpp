@@ -1,0 +1,168 @@
+function observed(int &$calls, int $n): int { $calls += 1; return $n; }
+$cells vector<int> = [4,7];
+$calls = 0;
+$mode = cli_argc() - 1;
+$offset = 1;
+if ($mode === 1) { $offset = 0; }
+$last = 255;
+if ($mode === 2) { $last = 256; }
+$fraction = 1.75;
+if ($mode === 3) { $fraction = 128.5; }
+if ($mode >= 14) {
+    $limit = 127;
+    if ($mode === 15 || $mode === 17) { $limit = 128; }
+    $enabled = $mode !== 17;
+    $arg = 127;
+    if ($mode === 16) { $arg = 128; }
+    try {
+        $parts vector<int> = parallel {
+            job (write: $cell = segment($cells,0,1)) { set_marker($cell,99); return $cell[0]; }
+            job (read: $neighbor = segment($cells,1,1), value: $a = (int8)-128, value: $b = (int16)-32768, value: $c = (int32)-2147483648,
+                 value: $d = (uint8)255, value: $e = (uint16)65535, value: $f = (uint32)4294967295,
+                 value: $rate = $fraction, value: $yes = $enabled, value: $input = $arg, value: $bound = $limit) {
+                if (pass_bool($yes) && truth_from_rate($rate)) {
+                    $rounded int8 = pass_float64($rate);
+                    $extra int8 = floating_from_int(integer_from_byte($d) - 260);
+                    $narrow int8 = pass_int8($input);
+                    return $neighbor[0] + pass_int8($a) + pass_int16($b) + pass_int32($c)
+                        + pass_uint8($d) + pass_uint16($e) + pass_uint32($f)
+                        + $rounded + $extra + $narrow + return_checked($bound);
+                }
+                return 0;
+            }
+        };
+        echo $parts[0], ":", $parts[1];
+    } finally { echo "|", $cells[0]; }
+    return 0;
+}
+if ($mode >= 11) {
+    $table hash<uint8,int> = [];
+    $table[10] = (uint8)128;
+    $table[12] = (uint8)7;
+    $table[14] = (uint8)33;
+    if ($mode === 13) { $table[14] = (uint8)254; }
+    $table->remove(12);
+    $snapshot hash<uint8,int> = $table;
+    $from = 1;
+    if ($mode === 12) { $from = 0; }
+    try {
+        $parts vector<int> = parallel {
+            job (write: $rows = segment($table,0,1), value: $max = (uint8)observed($calls,255)) {
+                foreach ($rows as $key => $value) {
+                    $value = $max;
+                    return $key + $value;
+                }
+                return 0;
+            }
+            job (read: $rows = segment($table,$from,1)) { return inspect_byte($rows); }
+        };
+        echo $parts[0], ":", $parts[1];
+    } finally {
+        $sum = 0;
+        foreach ($table as $key => $cell) { $sum += $cell + $key; }
+        foreach ($snapshot as $key => &$cell) {
+            if ($key === 14) { $cell = (uint8)199; }
+        }
+        echo "|", $calls, ":", $sum, ":", $snapshot[14] + 0, "|", $table[10] + 0, ":", $table[14] + 0, ":", $snapshot[10] + 0;
+    }
+    return 0;
+}
+if ($mode >= 7) {
+    $flags vector<bool> = [false,false];
+    $flags[] = true;
+    $from = 1;
+    $length = 1;
+    if ($mode === 10) {
+        $copy vector<bool> = $flags;
+        $results vector<int> = parallel {
+            job (write: $tail = segment($flags,2,1)) { $tail[0] = false; return 7; }
+            job (read: $original = segment($copy,2,1)) { if ($original[0]) { return 1; } return 0; }
+        };
+        $last_flags vector<int> = mt_join(get_flag(segment($flags,2,1)), get_flag(segment($copy,2,1)));
+        echo $results[0], $results[1], "|", $last_flags[0], $last_flags[1];
+        return 0;
+    }
+    if ($mode === 8) { $from = 0; }
+    if ($mode === 9) { $from = 3; $length = 0; }
+    try {
+        $parts vector<int> = mt_join(set_flag(segment($flags,0,1)), get_flag(segment($flags,$from,$length)));
+        echo $parts[0], ":", $parts[1];
+    } finally {
+        $after vector<int> = mt_join(get_flag(segment($flags,0,1)), get_flag(segment($flags,1,1)), get_flag(segment($flags,2,1)));
+        echo "|", $after[0], $after[1], $after[2];
+    }
+    return 0;
+}
+if ($mode >= 4) {
+    $rates vector<float64> = [2.75, -7.5];
+    $report RateReport;
+    $reports vector<RateReport> = [];
+    $reports[] = $report;
+    $reports[] = $report;
+    $from = 1;
+    $length = 1;
+    if ($mode === 5) { $from = 0; }
+    if ($mode === 6) { $from = 2; $length = 0; }
+    try {
+        $parts vector<int> = mt_join(write_rate(segment($rates,0,1)), read_rate(segment($rates,$from,$length)));
+        echo $parts[0], ":", $parts[1];
+    } finally {
+        $observed vector<int> = mt_join(save_rate(segment($rates,0,1),segment($reports,0,1)), save_rate(segment($rates,1,1),segment($reports,1,1)));
+        echo "|", $reports[0]->fraction, ":", $reports[1]->fraction;
+    }
+    return 0;
+}
+try {
+    $values vector<int> = parallel {
+        job (write: $cell = segment($cells,0,1),
+             value: $lo = (int8)observed($calls,-128), value: $hi = (uint32)observed($calls,4294967295)) {
+            $cell[0] = $hi + $lo;
+            return $cell[0];
+        }
+        job (read: $other = segment($cells,$offset,1),
+             value: $tag = (uint8)observed($calls,$last), value: $ratio = $fraction) {
+            $rounded int8 = $ratio;
+            return $other[0] + $tag + $rounded;
+        }
+    };
+    echo $values[0], ":", $values[1];
+} finally {
+    echo "|", $calls, ":", $cells[0], ":", $cells[1];
+}
+return 0;
+
+function write_rate(segment<float64> $rates): int {
+    $rates[0] = 19.875;
+    $part int8 = $rates[0];
+    return $part + 0;
+}
+function read_rate(read_segment<float64> $rates): int {
+    $part int8 = $rates[0];
+    return $part + 0;
+}
+
+struct RateReport {
+    public float64 $fraction = 0.0;
+}
+function save_rate(read_segment<float64> $rates, segment<RateReport> $reports): int {
+    $reports[0]->fraction = pass_float64($rates[0]);
+    return 0;
+}
+
+function set_flag(segment<bool> $flags): int {
+    $flags[0] = true;
+    if ($flags[0]) { return 1; }
+    return 0;
+}
+function get_flag(read_segment<bool> $flags): int {
+    if ($flags[0]) { return 1; }
+    return 0;
+}
+
+function inspect_byte(read_hash_segment<uint8,int> $bytes): int {
+    foreach ($bytes as $key => $value) {
+        $checked int8 = $value + 0;
+        return $key + $value;
+    }
+    return 0;
+}
