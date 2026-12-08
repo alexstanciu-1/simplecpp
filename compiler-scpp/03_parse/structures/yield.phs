@@ -18,7 +18,7 @@ final class ast_yield_statement extends ast_statement
 
 	/** $start/$end are the statement's token boundaries. */
 	###:migration_stub:class:ast_yield_statement:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $value, ?ast_expression $key)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $value, ?ast_expression $key)
 	{
 		throw new \Exception("Unported class:ast_yield_statement:method:__construct");
 	}

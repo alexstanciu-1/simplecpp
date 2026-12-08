@@ -9,7 +9,7 @@ final class ast_type_marker extends ast_expression
 	public readonly string $name;
 
 	###:migration_stub:class:ast_type_marker:method:__construct
-	public function __construct(string $name, int $start /** uint32 */, int $end /** uint32 */)
+	public function __construct(string $name, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_type_marker:method:__construct");
 	}
@@ -23,7 +23,7 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 	public readonly ast_expression $initializer;
 
 	###:migration_stub:class:ast_enum_case:method:__construct
-	public function __construct(string $name, ast_expression $initializer, int $start /** uint32 */, int $end /** uint32 */)
+	public function __construct(string $name, ast_expression $initializer, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_enum_case:method:__construct");
 	}
@@ -60,7 +60,7 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 	###:migration_issue:default:class:ast_enum_declaration:method:__construct:parameter:members:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_enum_declaration:method:__construct:parameter:members:from:array:to:vector<ast_declaration_interface> Keep methods and enum tables in source order.
 	public function __construct(string $name, ?string $namespace, ?ast_type_reference $backing,
-		hash<ast_enum_case,string> $cases, int $start /** uint32 */, int $end /** uint32 */, vector<ast_record_member> $members /** list<ast_record_member> */ = [])
+		hash<ast_enum_case,string> $cases, uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_record_member> $members /** list<ast_record_member> */ = [])
 	{
 		throw new \Exception("Unported class:ast_enum_declaration:method:__construct");
 	}
@@ -79,7 +79,7 @@ class ast_enum_declaration extends ast_node implements ast_method_owner
 	}
 
 	###:migration_stub:class:ast_enum_declaration:method:name_position
-	public function name_position(): int /** uint32 */
+	public function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}

@@ -9,10 +9,10 @@ final class initialization_transport
 	public readonly string $element;
 	public readonly string $input;
 	public readonly string $factory;
-	public readonly int $inline_entries /** uint32 */;
+	public readonly uint32 $inline_entries /** uint32 */;
 
 	###:migration_stub:class:initialization_transport:method:__construct
-	public function __construct(string $element, string $input, string $factory, int $inline_entries /** uint32 */)
+	public function __construct(string $element, string $input, string $factory, uint32 $inline_entries /** uint32 */)
 	{
 		throw new \Exception("Unported class:initialization_transport:method:__construct");
 	}

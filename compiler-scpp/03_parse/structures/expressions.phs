@@ -65,7 +65,7 @@ enum binary_operator: int
 
 	/** Higher levels bind more tightly; power and coalesce associate right. */
 	###:migration_stub:class:binary_operator:method:precedence
-	public function precedence(): int /** uint8 */
+	public function precedence(): uint8 /** uint8 */
 	{
 		return 0;
 	}
@@ -213,7 +213,7 @@ final class ast_unary_expression extends ast_expression
 
 	/** $start/$end: token positions spanning the sign and operand, including operand grouping. */
 	###:migration_stub:class:ast_unary_expression:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, unary_operator $operator,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, unary_operator $operator,
 		ast_expression $operand)
 	{
 		throw new \Exception("Unported class:ast_unary_expression:method:__construct");
@@ -234,7 +234,7 @@ final class ast_not_expression extends ast_expression
 
 	/** $start: position of !; $end: exclusive token position including operand grouping. */
 	###:migration_stub:class:ast_not_expression:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand)
 	{
 		throw new \Exception("Unported class:ast_not_expression:method:__construct");
 	}
@@ -263,7 +263,7 @@ final class ast_cast_expression extends ast_expression
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions spanning the written target and operand, including operand grouping. */
 	###:migration_stub:class:ast_cast_expression:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_type_reference $type_reference,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_type_reference $type_reference,
 		ast_expression $operand)
 	{
 		throw new \Exception("Unported class:ast_cast_expression:method:__construct");
@@ -302,7 +302,7 @@ final class ast_isset_expression extends ast_expression
 
 	/** $start/$end: token positions including the keyword and closing parenthesis. */
 	###:migration_stub:class:ast_isset_expression:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand)
 	{
 		throw new \Exception("Unported class:ast_isset_expression:method:__construct");
 	}
@@ -349,7 +349,7 @@ final class ast_condition_assignment extends ast_expression
 	public readonly ast_expression $value;
 
 	###:migration_stub:class:ast_condition_assignment:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, set:$target,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, set:$target,
 		set:$value)
 	{
 		throw new \Exception("Unported class:ast_condition_assignment:method:__construct");

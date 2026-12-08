@@ -34,7 +34,7 @@ class ast_collection_expression extends ast_collection_literal
 	###:migration_stub:class:ast_collection_expression:method:__construct
 	###:migration_issue:default:class:ast_collection_expression:method:__construct:parameter:elements:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_collection_expression:method:__construct:parameter:elements:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, vector<ast_expression> $elements = [])
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_expression> $elements = [])
 	{
 		throw new \Exception("Unported class:ast_collection_expression:method:__construct");
 	}
@@ -50,7 +50,7 @@ class ast_collection_expression extends ast_collection_literal
 	}
 
 	###:migration_stub:class:ast_collection_expression:method:element_conversion
-	public function element_conversion(int $position /** uint32 */): uint16 /** uint16 */
+	public function element_conversion(uint32 $position /** uint32 */): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -93,7 +93,7 @@ final class ast_keyed_collection_expression extends ast_collection_literal
 	/** @param ast_keyed_entry[] $entries */
 	###:migration_stub:class:ast_keyed_collection_expression:method:__construct
 	###:migration_map:class:ast_keyed_collection_expression:method:__construct:parameter:entries:from:array:to:vector<ast_keyed_entry> Preserve occurrence order.
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, vector<ast_keyed_entry> $entries)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_keyed_entry> $entries)
 	{
 		throw new \Exception("Unported class:ast_keyed_collection_expression:method:__construct");
 	}
@@ -129,7 +129,7 @@ class ast_index_expression extends ast_index_store_receiver implements ast_chain
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after ]. */
 	###:migration_stub:class:ast_index_expression:method:__construct
-	public function __construct(ast_expression $receiver, ast_expression $index, int $end /** uint32 */)
+	public function __construct(ast_expression $receiver, ast_expression $index, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_index_expression:method:__construct");
 	}
@@ -186,7 +186,7 @@ final class ast_destructure_read extends ast_index_expression
 	public readonly bool $last;
 
 	###:migration_stub:class:ast_destructure_read:method:__construct
-	public function __construct(ast_name_expression $receiver, ast_expression $index, int $end /** uint32 */, set:$last)
+	public function __construct(ast_name_expression $receiver, ast_expression $index, uint32 $end /** uint32 */, set:$last)
 	{
 		throw new \Exception("Unported class:ast_destructure_read:method:__construct");
 	}
@@ -215,7 +215,7 @@ final class ast_append_statement extends ast_statement
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
 	###:migration_stub:class:ast_append_statement:method:__construct
-	public function __construct(ast_index_store_receiver $receiver, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_index_store_receiver $receiver, ast_expression $value, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_append_statement:method:__construct");
 	}
@@ -263,7 +263,7 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
 	###:migration_stub:class:ast_index_assignment:method:__construct
-	public function __construct(ast_index_store_receiver $receiver, ast_expression $index, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_index_store_receiver $receiver, ast_expression $index, ast_expression $value, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_index_assignment:method:__construct");
 	}
@@ -312,7 +312,7 @@ final class ast_index_compound extends ast_assignment_statement
 
 	/** $end: exclusive token position after the semicolon. */
 	###:migration_stub:class:ast_index_compound:method:__construct
-	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
+	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_index_compound:method:__construct");
 	}
@@ -334,7 +334,7 @@ final class ast_index_update extends ast_update_statement
 
 	/** $start/$end: token positions including the update operator and statement delimiter. */
 	###:migration_stub:class:ast_index_update:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_index_expression $target,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_index_expression $target,
 		update_operator $operator, bool $postfix)
 	{
 		throw new \Exception("Unported class:ast_index_update:method:__construct");

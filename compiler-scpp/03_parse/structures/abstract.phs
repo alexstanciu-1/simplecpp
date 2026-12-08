@@ -42,9 +42,9 @@ abstract class ast_node
 {
 	/** PROPERTIES */
 	/** Inclusive token position. */
-	public readonly int $start /** uint32 */;
+	public readonly uint32 $start /** uint32 */;
 	/** Exclusive token position; functions settle at body completion. */
-	public private(set) int $end /** uint32 */;
+	public private(set) uint32 $end /** uint32 */;
 	/** Native non-owning; null only on file root. */
 	public private(set) ?ast_node $parent;
 
@@ -91,7 +91,7 @@ abstract class ast_node
 
 	/** Return: source byte offset. */
 	###:migration_stub:class:ast_node:method:byte_start
-	public function byte_start(): int /** uint32 */
+	public function byte_start(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -102,7 +102,7 @@ abstract class ast_node
 	 * Return: exclusive source byte offset.
 	 */
 	###:migration_stub:class:ast_node:method:byte_end
-	public function byte_end(): int /** uint32 */
+	public function byte_end(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -143,7 +143,7 @@ interface ast_declaration_interface {
 interface ast_declaration_site
 {
 	public function name(): string;
-	public function name_position(): int /** uint32 */;
+	public function name_position(): uint32 /** uint32 */;
 	public function lexical_root(): ast_file_node;
 }
 
@@ -202,7 +202,7 @@ interface local_scalar_fact
 
 /** Shared mutable body storage contract for local declarations and by-value parameters. */
 interface ast_local_binding extends local_scalar_fact, ast_declaration_interface, ast_declaration_site, name_binding, prepared_call_target {
-	public function storage_id(): int /** uint32 */;
+	public function storage_id(): uint32 /** uint32 */;
 	public function type_def(): type_definition;
 }
 
@@ -436,7 +436,7 @@ abstract class ast_storage_write extends ast_binding_statement
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions for the complete write statement or header clause. */
 	###:migration_stub:class:ast_storage_write:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name)
 	{
 		throw new \Exception("Unported class:ast_storage_write:method:__construct");
 	}

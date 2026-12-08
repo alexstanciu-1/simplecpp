@@ -101,9 +101,9 @@ enum token_kind: int /** uint8 */
  */
 final readonly class token
 {
-	public int $offset /** uint32 */;
+	public uint32 $offset /** uint32 */;
 	/** Range 1..0xFFFFFF. */
-	public int $length /** uint32 */;
+	public uint32 $length /** uint32 */;
 	public token_kind $kind;
 
 	/**
@@ -128,7 +128,7 @@ final readonly class token_list
 	/** @var token[] Native owning token values. */
 	public vector<token> $tokens /** list<token> */;
 	/** Exclusive byte end of the scanned input. */
-	public int $byte_end /** uint32 */;
+	public uint32 $byte_end /** uint32 */;
 	/** @var array<int,provider_syntax> Parsed blocks by introducer token. */
 	public hash<provider_syntax,int> $expression_blocks;
 

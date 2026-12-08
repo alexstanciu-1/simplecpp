@@ -11,8 +11,8 @@ final class fixed_array_type extends type_definition implements container_type, 
 	use positional_entry_key;
 
 	/** CONSTANTS */
-	public const int PAYLOAD_LIMIT /** uint32 */ = 4294967295;
-	public const int FRAME_LIMIT /** uint32 */ = 65536;
+	public const uint32 PAYLOAD_LIMIT /** uint32 */ = 4294967295;
+	public const uint32 FRAME_LIMIT /** uint32 */ = 65536;
 
 	/** STATIC PROPERTIES */
 	/** @var array<string,\WeakReference<self>> Shapes retire with their last prepared AST fact. */
@@ -21,7 +21,7 @@ final class fixed_array_type extends type_definition implements container_type, 
 	/** PROPERTIES */
 	public readonly type_definition $element;
 	public readonly int $extent /** int64 */;
-	public readonly int $bytes /** uint32 */;
+	public readonly uint32 $bytes /** uint32 */;
 
 	/** CONSTRUCTOR */
 	/** Validate native storage before multiplying, including the physical slot of an empty dimension. */

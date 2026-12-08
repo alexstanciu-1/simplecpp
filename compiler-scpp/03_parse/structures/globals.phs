@@ -30,7 +30,7 @@ final class ast_global_declaration extends ast_literal_declaration
 
 	/** Return: token position of the declared name, independent of inferred/explicit type. */
 	###:migration_stub:class:ast_global_declaration:method:name_position
-	public function name_position(): int /** uint32 */
+	public function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}

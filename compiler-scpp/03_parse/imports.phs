@@ -16,7 +16,7 @@ final class Import_Syntax
 
 	/** $start: token position of this occurrence. */
 	###:migration_stub:class:Import_Syntax:method:binding
-	private static function binding(Syntax_Cursor $cursor, int $start /** uint32 */,
+	private static function binding(Syntax_Cursor $cursor, uint32 $start /** uint32 */,
 		string $target, import_kind $kind): ast_import
 	{
 		throw new \Exception("Unported class:Import_Syntax:method:binding");

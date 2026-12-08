@@ -18,7 +18,7 @@ final class ast_call_statement extends ast_binding_action
 
 	/** $start/$end: statement token positions including its semicolon. */
 	###:migration_stub:class:ast_call_statement:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_call_expression $value)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_call_expression $value)
 	{
 		throw new \Exception("Unported class:ast_call_statement:method:__construct");
 	}
@@ -46,7 +46,7 @@ final class ast_await_expression extends ast_expression
 	public private(set) bool $suspends = false;
 
 	###:migration_stub:class:ast_await_expression:method:__construct
-	public function __construct(int $start /** uint32 */, ast_call_expression $operand)
+	public function __construct(uint32 $start /** uint32 */, ast_call_expression $operand)
 	{
 		throw new \Exception("Unported class:ast_await_expression:method:__construct");
 	}
@@ -65,7 +65,7 @@ final class ast_discard_statement extends ast_statement
 
 	###:migration_stub:class:ast_discard_statement:method:__construct
 	###:migration_issue:union:class:ast_discard_statement:method:__construct:parameter:value:type:ast_await_expression|ast_nullsafe_member Preserve these alternatives and their narrowing rules including absence.
-	public function __construct(ast_await_expression|ast_nullsafe_member $value, int $end /** uint32 */)
+	public function __construct(ast_await_expression|ast_nullsafe_member $value, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_discard_statement:method:__construct");
 	}
@@ -77,7 +77,7 @@ final class ast_delay_statement extends ast_statement
 	public readonly ast_expression $value;
 
 	###:migration_stub:class:ast_delay_statement:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $value)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $value)
 	{
 		throw new \Exception("Unported class:ast_delay_statement:method:__construct");
 	}
@@ -102,7 +102,7 @@ final class ast_callable_reference extends ast_expression implements reference_c
 
 	public readonly string $name;
 
-	public function __construct(set:$name, int $start /** uint32 */, int $end /** uint32 */)
+	public function __construct(set:$name, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 	}
@@ -153,7 +153,7 @@ trait ast_parameter_list
 
 	/** Defaults form a trailing suffix; only the first omitted parameter needs inspection. */
 	###:migration_stub:class:ast_parameter_list:method:accepts_argument_count
-	public function accepts_argument_count(int $supplied /** uint32 */): bool
+	public function accepts_argument_count(uint32 $supplied /** uint32 */): bool
 	{
 		return false;
 	}
@@ -165,7 +165,7 @@ final class ast_closure_capture extends ast_local_declaration
 	public readonly bool $by_reference;
 
 	###:migration_stub:class:ast_closure_capture:method:__construct
-	public function __construct(string $name, int $start /** uint32 */, ?int $string_offset /** uint32|null */ = null,
+	public function __construct(string $name, uint32 $start /** uint32 */, ?uint32 $string_offset /** uint32|null */ = null,
 		set:$by_reference = false)
 	{
 		throw new \Exception("Unported class:ast_closure_capture:method:__construct");
@@ -210,7 +210,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	###:migration_issue:union:class:ast_lambda_expression:property:body:type:ast_expression|ast_block Preserve these alternatives and their narrowing rules.
 	###:migration_issue:default:class:ast_lambda_expression:method:__construct:parameter:captures:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_lambda_expression:method:__construct:parameter:captures:from:array:to:vector<ast_closure_capture> Preserve occurrence order.
-	public function __construct(int $start /** uint32 */, set:$parameters,
+	public function __construct(uint32 $start /** uint32 */, set:$parameters,
 		set:$result, set:$body, set:$captures = [],
 		set:$explicit_receiver = false, set:$returns_reference = false)
 	{
@@ -331,7 +331,7 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	 */
 	###:migration_stub:class:ast_call_expression:method:__construct
 	###:migration_map:class:ast_call_expression:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?token_kind $member_separator, vector<ast_expression> $arguments, ?ast_expression $receiver = null, call_qualifier $qualifier = call_qualifier::ordinary)
 	{
 		parent::__construct($start, $end, $arguments);
@@ -530,7 +530,7 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 
 	/** $index: argument ordinal. */
 	###:migration_stub:class:ast_call_expression:method:conversion
-	public function conversion(int $index /** uint32 */): uint16 /** uint16 */
+	public function conversion(uint32 $index /** uint32 */): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -678,7 +678,7 @@ final class ast_named_call extends ast_call_expression
 	###:migration_stub:class:ast_named_call:method:__construct
 	###:migration_map:class:ast_named_call:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
 	###:migration_map:class:ast_named_call:method:__construct:parameter:labels:from:array:to:hash<string,uint32> Preserve the PHP key and element contract.
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name, ?token_kind $separator,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name, ?token_kind $separator,
 		vector<ast_expression> $arguments, ?ast_expression $receiver, hash<string,uint32> $labels /** array<uint32,string> */, call_qualifier $qualifier,
 		set:$unpacked = false)
 	{
@@ -727,7 +727,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	/** Prepared fact: the selected PHP entry reaches its implicit zero exit. */
 	public bool $implicit_zero_exit = false;
 	/** Prepared cache: entry-target context; null for ordinary function bodies. */
-	private ?int $exit_digits /** uint8 */ = null;
+	private ?uint8 $exit_digits /** uint8 */ = null;
 	/** Preparation statistics: statements visited by the last successful body preparation; zero before completion. */
 	public int $statement_visits /** uint32 */ = 0;
 	/** Preparation statistics: expressions visited by the last successful body preparation; zero before completion. */
@@ -781,7 +781,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 
 	/** Publish body completion and the target context only after all statement facts settle. */
 	###:migration_stub:class:ast_function_body:method:settle_preparation
-	public function settle_preparation(int $statements /** uint32 */, int $expressions /** uint32 */, int $lookups /** uint32 */,
+	public function settle_preparation(uint32 $statements /** uint32 */, uint32 $expressions /** uint32 */, uint32 $lookups /** uint32 */,
 		?entry_target $target = null): void
 	{
 	}
@@ -846,13 +846,13 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public bool $is_override = false;
 	public bool $is_final = false;
 	/** First callable modifier token, null for unmarked declarations. */
-	public ?int $modifier_start /** uint32|null */ = null;
+	public ?uint32 $modifier_start /** uint32|null */ = null;
 	/** Native owning return type syntax; absence is distinct from an unresolved return type. */
 	public readonly ?ast_type_reference $return_type_reference;
 	/** @var ast_parameter_declaration[] Native owning signature syntax in positional order. */
 	public readonly vector<ast_parameter_declaration> $parameters;
 	/** Exclusive header token boundary. */
-	public readonly int $header_end /** uint32 */;
+	public readonly uint32 $header_end /** uint32 */;
 	/** Native owning; function syntax child. */
 	private ?ast_function_body $body = null;
 	/** Native non-owning coordinator for signatures that depend on application payload identities. */
@@ -873,7 +873,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** Prepared fact: canonical return type; settled before any body consumes this declaration. */
 	protected ?type_definition $return_type_def = null;
 	/** Prepared fact: ordinal of the sole writable parameter supplying returned storage. */
-	public private(set) ?int $reference_return_origin /** uint32|null */ = null;
+	public private(set) ?uint32 $reference_return_origin /** uint32|null */ = null;
 
 	public readonly bool $returns_reference;
 
@@ -886,8 +886,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	 * @param ast_parameter_declaration[] $parameters
 	 */
 	###:migration_stub:class:ast_function_declaration:method:__construct
-	public function __construct(string $name, ?ast_type_reference $return_type_reference, int $start /** uint32 */,
-		int $header_end /** uint32 */,
+	public function __construct(string $name, ?ast_type_reference $return_type_reference, uint32 $start /** uint32 */,
+		uint32 $header_end /** uint32 */,
 		bool $is_implicit_entry = false, ?string $namespace = null, vector<ast_parameter_declaration> $parameters = [], bool $static = false, bool $private = false, bool $protected = false,
 		set:$returns_reference = false)
 	{
@@ -1016,7 +1016,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** Complete a bodyless declaration without inventing executable syntax. */
 	###:migration_stub:class:ast_function_declaration:method:complete_abstract
-	public function complete_abstract(int $end /** uint32 */): void
+	public function complete_abstract(uint32 $end /** uint32 */): void
 	{
 	}
 
@@ -1051,7 +1051,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	###:migration_stub:class:ast_function_declaration:method:settle_return_type
-	public function settle_return_type(type_definition $type, ?int $reference_origin /** uint32|null */ = null): void
+	public function settle_return_type(type_definition $type, ?uint32 $reference_origin /** uint32|null */ = null): void
 	{
 	}
 
@@ -1092,14 +1092,14 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** Return: token position. */
 	###:migration_stub:class:ast_function_declaration:method:name_position
-	public function name_position(): int /** uint32 */
+	public function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
 
 	/** Return: token position. */
 	###:migration_stub:class:ast_function_declaration:method:return_type_position
-	public function return_type_position(): int /** uint32 */
+	public function return_type_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -1131,7 +1131,7 @@ final class ast_return_statement extends ast_statement
 	 * $end: exclusive token position.
 	 */
 	###:migration_stub:class:ast_return_statement:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		?ast_expression $value)
 	{
 		throw new \Exception("Unported class:ast_return_statement:method:__construct");
@@ -1172,7 +1172,7 @@ final class ast_provider_call extends ast_call_expression
 final class ast_file_body extends ast_function_declaration
 {
 	###:migration_stub:class:ast_file_body:method:__construct
-	public function __construct(source_file $source, ast_type_reference $type, int $start, int $end,
+	public function __construct(source_file $source, ast_type_reference $type, uint32 $start, uint32 $end,
 		?string $namespace, vector<ast_parameter_declaration> $parameters)
 	{
 		throw new \Exception("Unported file signature");
@@ -1190,7 +1190,7 @@ final class ast_file_call extends ast_call_expression
 	public readonly bool $once;
 
 	###:migration_stub:class:ast_file_call:method:__construct
-	public function __construct(int $start, int $end, set:$path, set:$once, vector<ast_expression> $arguments)
+	public function __construct(uint32 $start, uint32 $end, set:$path, set:$once, vector<ast_expression> $arguments)
 	{
 		throw new \Exception("Unported file call");
 	}

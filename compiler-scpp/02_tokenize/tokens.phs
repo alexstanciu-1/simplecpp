@@ -120,7 +120,7 @@ final class Tokenizer
 	 */
 	###:migration_stub:class:Tokenizer:method:classified_tokens
 	###:migration_map:class:Tokenizer:method:classified_tokens:parameter:words:from:array:to:vector<string> Preserve the PHP key and element contract.
-	private function classified_tokens(vector<string> $words /** list<string> */, int $start_offset /** uint32 */, int $limit /** uint32 */): token_list
+	private function classified_tokens(vector<string> $words /** list<string> */, uint32 $start_offset /** uint32 */, uint32 $limit /** uint32 */): token_list
 	{
 		throw new \Exception("Unported class:Tokenizer:method:classified_tokens");
 	}
@@ -128,7 +128,7 @@ final class Tokenizer
 	/** STATIC METHODS */
 	/** A failed quote match consumes the remaining source once, avoiding repeated suffix scans. */
 	###:migration_stub:class:Tokenizer:method:closed_quote
-	private static function closed_quote(string $word, int $opening /** uint8 */ = 0): bool
+	private static function closed_quote(string $word, uint8 $opening /** uint8 */ = 0): bool
 	{
 		return false;
 	}
@@ -169,7 +169,7 @@ final class Tokenizer
 	 * Return: byte offset.
 	 */
 	###:migration_stub:class:Tokenizer:method:invalid_utf8_offset
-	private static function invalid_utf8_offset(string $text): int /** uint32 */
+	private static function invalid_utf8_offset(string $text): uint32 /** uint32 */
 	{
 		return 0;
 	}

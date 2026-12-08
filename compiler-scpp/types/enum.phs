@@ -158,7 +158,7 @@ final class enum_type_definition extends type_definition
 
 	/** Integer backing values use the binding's direct cast; other operations publish a helper. */
 	###:migration_stub:class:enum_type_definition:method:helper_usage
-	public function helper_usage(dependency_use $operation): int /** uint8 */
+	public function helper_usage(dependency_use $operation): uint8 /** uint8 */
 	{
 		return 0;
 	}

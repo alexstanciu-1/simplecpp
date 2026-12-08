@@ -27,14 +27,14 @@ final class ast_field_selector extends ast_expression
 	/** @param list<selector_occurrence> $fields */
 	###:migration_stub:class:ast_field_selector:method:__construct
 
-	private function __construct(string $name, vector<selector_occurrence> $fields, int $start /** uint32 */, int $end /** uint32 */)
+	private function __construct(string $name, vector<selector_occurrence> $fields, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_field_selector:method:__construct");
 	}
 
 	/** Preserve source order and anchors without creating an expression for each path component. */
 	###:migration_stub:class:ast_field_selector:method:parse
-	public static function parse(Syntax_Cursor $cursor, string $name, int $start /** uint32 */): ast_field_selector
+	public static function parse(Syntax_Cursor $cursor, string $name, uint32 $start /** uint32 */): ast_field_selector
 	{
 		throw new \Exception("Unported class:ast_field_selector:method:parse");
 	}

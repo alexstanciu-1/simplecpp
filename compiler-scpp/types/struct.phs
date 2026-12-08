@@ -70,7 +70,7 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	/** PREP FACTS */
 	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
-	private int $array_bytes /** uint32 */ = 0;
+	private uint32 $array_bytes /** uint32 */ = 0;
 	/** Prepared fact: the base relation and local field names/types have been validated. */
 	private record_layout_state $layout_state = record_layout_state::pending;
 	/** Prepared fact: callable entries for unresolved trait hooks owned by this abstract record. @var symbol_entry[] */
@@ -259,7 +259,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	###:migration_stub:class:record_type_definition:method:array_bytes
-	public function array_bytes(): int /** uint32 */
+	public function array_bytes(): uint32 /** uint32 */
 	{
 		return 0;
 	}

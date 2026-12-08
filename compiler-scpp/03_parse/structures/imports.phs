@@ -17,7 +17,7 @@ final class ast_import extends ast_node
 
 	/** $start and $end are token boundaries, with exclusive end. */
 	###:migration_stub:class:ast_import:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		string $target, string $local_name, import_kind $kind)
 	{
 		throw new \Exception("Unported class:ast_import:method:__construct");

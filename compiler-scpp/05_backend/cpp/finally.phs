@@ -63,7 +63,7 @@ final class Cpp_Finally_Exit
 	}
 
 	###:migration_stub:class:Cpp_Finally_Exit:method:save
-	public function save(int $exit /** uint8 */, ?string $value = null): string
+	public function save(uint8 $exit /** uint8 */, ?string $value = null): string
 	{
 		return "";
 	}
@@ -83,14 +83,14 @@ final class Cpp_Finally_Exit
 
 	/** Replay a loop transfer through another finalizer only if it protects the same target. */
 	###:migration_stub:class:Cpp_Finally_Exit:method:replay
-	public function replay(int $exit /** uint8 */, ?Cpp_Finally_Exit $outer): string
+	public function replay(uint8 $exit /** uint8 */, ?Cpp_Finally_Exit $outer): string
 	{
 		return "";
 	}
 
 	/** Spell either the direct statement or its namespaced pending-exit tag. */
 	###:migration_stub:class:Cpp_Finally_Exit:method:keyword
-	private function keyword(int $exit /** uint8 */): string
+	private function keyword(uint8 $exit /** uint8 */): string
 	{
 		return "";
 	}

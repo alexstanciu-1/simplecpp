@@ -10,14 +10,14 @@ final class Syntax_Cursor
 	/** Unconsumed suffix when a generic delimiter shares a punctuation token with assignment. */
 	public private(set) ?token_kind $angle_remainder = null;
 	/** Token position including EOF. */
-	private int $index /** uint32 */ = 0;
+	private uint32 $index /** uint32 */ = 0;
 	/** Native non-owning; parser input remains alive through parsing. */
 	###:migration_issue:ownership:class:Syntax_Cursor:property:tokens:type:token_list Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	public readonly token_list $tokens;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Syntax_Cursor:method:__construct
-	public function __construct(token_list $tokens, int $start /** uint32 */ = 0)
+	public function __construct(token_list $tokens, uint32 $start /** uint32 */ = 0)
 	{
 		throw new \Exception("Unported class:Syntax_Cursor:method:__construct");
 	}
@@ -31,14 +31,14 @@ final class Syntax_Cursor
 
 	/** Return: token position including EOF. */
 	###:migration_stub:class:Syntax_Cursor:method:position
-	public function position(): int /** uint32 */
+	public function position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
 
 	/** Return: byte position including EOF. */
 	###:migration_stub:class:Syntax_Cursor:method:offset
-	public function offset(): int /** uint32 */
+	public function offset(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -63,7 +63,7 @@ final class Syntax_Cursor
 
 	/** Return: consumed token position. */
 	###:migration_stub:class:Syntax_Cursor:method:take
-	public function take(token_kind $kind, string $expected): int /** uint32 */
+	public function take(token_kind $kind, string $expected): uint32 /** uint32 */
 	{
 		return 0;
 	}

@@ -30,7 +30,7 @@ final class Python_Grammar implements statement_grammar
 
 	/** Use Python binding powers for bitwise operations and comparisons. */
 	###:migration_stub:class:Python_Grammar:method:precedence
-	public static function precedence(binary_operator $operator): int /** uint8 */
+	public static function precedence(binary_operator $operator): uint8 /** uint8 */
 	{
 		return 0;
 	}

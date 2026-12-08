@@ -29,10 +29,10 @@ class ast_integer_expression extends ast_expression
 /** An implicit integer key in a positional PHP binding. */
 final class ast_destructure_position extends ast_integer_expression
 {
-	public readonly int $position /** uint32 */;
+	public readonly uint32 $position /** uint32 */;
 
 	###:migration_stub:class:ast_destructure_position:method:__construct
-	public function __construct(int $start /** uint32 */, set:$position)
+	public function __construct(uint32 $start /** uint32 */, set:$position)
 	{
 		throw new \Exception("Unported class:ast_destructure_position:method:__construct");
 	}
@@ -66,7 +66,7 @@ final class ast_keyword_expression extends ast_expression
 
 	/** $start and $end are token boundaries, with exclusive end. */
 	###:migration_stub:class:ast_keyword_expression:method:__construct
-	public function __construct(string $word, int $start /** uint32 */, int $end /** uint32 */)
+	public function __construct(string $word, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_keyword_expression:method:__construct");
 	}
@@ -113,7 +113,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	 * $start: token position.
 	 * $end: exclusive.
 	 */
-	public function __construct(string $name, int $start /** uint32 */, int $end /** uint32 */, bool $member_syntax = false, bool $constant_only = false)
+	public function __construct(string $name, uint32 $start /** uint32 */, uint32 $end /** uint32 */, bool $member_syntax = false, bool $constant_only = false)
 	{
 		parent::__construct($start, $end);
 		$this->name = $name;
@@ -235,7 +235,7 @@ final class ast_qualified_data extends ast_name_expression
 	public readonly ast_expression $receiver;
 
 	###:migration_stub:class:ast_qualified_data:method:__construct
-	public function __construct(ast_expression $receiver, string $name, int $end /** uint32 */, bool $constant_only)
+	public function __construct(ast_expression $receiver, string $name, uint32 $end /** uint32 */, bool $constant_only)
 	{
 		throw new \Exception("Unported class:ast_qualified_data:method:__construct");
 	}
@@ -273,7 +273,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	/** Native owning written type syntax; null when omitted, independently of later resolution. */
 	public readonly ?ast_type_reference $type_reference;
 	/** Body-local declaration ordinal, assigned by collection. */
-	public private(set) int $id /** uint32 */;
+	public private(set) uint32 $id /** uint32 */;
 	/** Native owning; initializer syntax child. */
 	public readonly ast_expression $initializer;
 
@@ -291,7 +291,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	 * $end: exclusive token position.
 	 */
 	###:migration_stub:class:ast_local_declaration:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		string $name,
 		?ast_type_reference $type_reference, ast_expression $initializer)
 	{
@@ -312,13 +312,13 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	}
 
 	###:migration_stub:class:ast_local_declaration:method:storage_id
-	public function storage_id(): int /** uint32 */
+	public function storage_id(): uint32 /** uint32 */
 	{
 		return 0;
 	}
 
 	###:migration_stub:class:ast_local_declaration:method:identify
-	public function identify(int $id /** uint32 */): void
+	public function identify(uint32 $id /** uint32 */): void
 	{
 	}
 
@@ -366,7 +366,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	 * Return: token position.
 	 */
 	###:migration_stub:class:ast_local_declaration:method:name_position
-	public function name_position(): int /** uint32 */
+	public function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -377,7 +377,7 @@ class ast_local_declaration extends ast_binding_statement implements ast_local_b
 	 * Return: token position; requires a written type.
 	 */
 	###:migration_stub:class:ast_local_declaration:method:type_position
-	public function type_position(): int /** uint32 */
+	public function type_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -390,7 +390,7 @@ final class ast_assignment_snapshot extends ast_local_declaration
 	public readonly string $context_target;
 
 	###:migration_stub:class:ast_assignment_snapshot:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, set:$context_target, ast_expression $value)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, set:$context_target, ast_expression $value)
 	{
 		throw new \Exception("Unported class:ast_assignment_snapshot:method:__construct");
 	}
@@ -479,7 +479,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	 * $end: exclusive token position.
 	 */
 	###:migration_stub:class:ast_assignment_statement:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		string $name,
 		ast_expression $value, assignment_intent $intent, ?binary_operator $operator = null)
 	{
@@ -581,7 +581,7 @@ final class ast_property_compound extends ast_assignment_statement
 	public readonly ast_storage_root $target;
 
 	###:migration_stub:class:ast_property_compound:method:__construct
-	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
+	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_property_compound:method:__construct");
 	}
@@ -596,7 +596,7 @@ class ast_update_statement extends ast_storage_write
 
 	/** $start/$end: token positions, including the statement delimiter where present. */
 	###:migration_stub:class:ast_update_statement:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		update_operator $operator, bool $postfix)
 	{
 		throw new \Exception("Unported class:ast_update_statement:method:__construct");
@@ -620,7 +620,7 @@ final class ast_property_update extends ast_update_statement
 	public readonly ast_storage_root $target;
 
 	###:migration_stub:class:ast_property_update:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_storage_root $target,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_storage_root $target,
 		update_operator $operator, bool $postfix)
 	{
 		throw new \Exception("Unported class:ast_property_update:method:__construct");

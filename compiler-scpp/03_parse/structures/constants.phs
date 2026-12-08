@@ -65,7 +65,7 @@ class ast_constant_declaration extends ast_literal_declaration
 
 	/** Return: declared-name token position for the flavor's required typed spelling. */
 	###:migration_stub:class:ast_constant_declaration:method:name_position
-	public function name_position(): int /** uint32 */
+	public function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}

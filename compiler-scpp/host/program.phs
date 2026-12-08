@@ -23,7 +23,7 @@ final class Program_Command
 	 * @param string[] $arguments
 	 */
 	###:migration_stub:class:Program_Command:method:build
-	public static function build(vector<string> $arguments /** list<string> */): int /** int32 */
+	public static function build(vector<string> $arguments /** list<string> */): int32 /** int32 */
 	{
 		return 0;
 	}
@@ -36,7 +36,7 @@ final class Program_Command
 	 * @param string[] $arguments
 	 */
 	###:migration_stub:class:Program_Command:method:project
-	public static function project(vector<string> $arguments /** list<string> */): int /** int32 */
+	public static function project(vector<string> $arguments /** list<string> */): int32 /** int32 */
 	{
 		return 0;
 	}
@@ -60,7 +60,7 @@ final class Program_Command
 	 * @param string[] $arguments
 	 */
 	###:migration_stub:class:Program_Command:method:run
-	public static function run(vector<string> $arguments /** list<string> */): int /** int32 */
+	public static function run(vector<string> $arguments /** list<string> */): int32 /** int32 */
 	{
 		return 0;
 	}
@@ -76,7 +76,7 @@ final class Program_Command
 	 */
 	###:migration_stub:class:Program_Command:method:report
 	###:migration_issue:record_shape:class:Program_Command:method:report:parameter:result:type:array Preserve the named build report and optional change metadata.
-	private static function report(array $result /** array<string,mixed> */): int /** int32 */
+	private static function report(array $result /** array<string,mixed> */): int32 /** int32 */
 	{
 		return 0;
 	}

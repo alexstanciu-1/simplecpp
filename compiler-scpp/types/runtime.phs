@@ -39,10 +39,10 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	public bool $type_qualified;
 	/** Unknown bindings may retain receiver storage beyond the call. */
 	public bool $retains_receiver;
-	public int $required_parameters /** uint32 */;
+	public uint32 $required_parameters /** uint32 */;
 	/** One bit per mutable reference argument in the generated signature. */
-	private int $reference_mask /** uint32 */;
-	protected int $const_reference_mask /** uint32 */;
+	private uint32 $reference_mask /** uint32 */;
+	protected uint32 $const_reference_mask /** uint32 */;
 
 	public ?string $required_module;
 	public ?string $full_arity_argument;
@@ -52,9 +52,9 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	public bool $fresh_owner;
 	public hash<bool,string> $retained_slot_types /** array<class-string,bool> */;
 	public vector<string> $php_argument_labels /** list<string> */;
-	public int $php_exact_inputs /** uint32 */;
+	public uint32 $php_exact_inputs /** uint32 */;
 	public hash<bool,string> $value_tail_types /** array<class-string,bool> */;
-	public ?int $borrowed_local /** uint32 */;
+	public ?uint32 $borrowed_local /** uint32 */;
 
 	/** CONSTRUCTOR */
 	/**
@@ -74,7 +74,7 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 	###:migration_map:class:runtime_function:method:__construct:parameter:php_argument_labels:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_map:class:runtime_function:method:__construct:parameter:value_tail_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
 	###:migration_map:class:runtime_function:property:value_tail_types:from:array:to:hash<bool,string> Preserve the PHP key and element contract.
-	public function __construct(string $name, vector<type_definition> $parameters, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, set:$required_module = null, set:$full_arity_argument = null, set:$parameter_names = null, set:$exact_arguments = false, set:$free_receiver = false, set:$fresh_owner = false, set:$retained_slot_types = [], set:$php_argument_labels = [], set:$php_exact_inputs = 0, set:$value_tail_types = [], set:$borrowed_local = null)
+	public function __construct(string $name, vector<type_definition> $parameters, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?uint32 $required_parameters /** uint32 */ = null, uint32 $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, uint32 $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, set:$required_module = null, set:$full_arity_argument = null, set:$parameter_names = null, set:$exact_arguments = false, set:$free_receiver = false, set:$fresh_owner = false, set:$retained_slot_types = [], set:$php_argument_labels = [], set:$php_exact_inputs = 0, set:$value_tail_types = [], set:$borrowed_local = null)
 	{
 		throw new \Exception("Unported class:runtime_function:method:__construct");
 	}
@@ -96,13 +96,13 @@ readonly class runtime_function implements callable_signature, named_argument_ta
 
 	/** METHODS */
 	###:migration_stub:class:runtime_function:method:is_reference
-	public function is_reference(int $index /** uint32 */): bool
+	public function is_reference(uint32 $index /** uint32 */): bool
 	{
 		return false;
 	}
 
 	###:migration_stub:class:runtime_function:method:is_const_reference
-	public function is_const_reference(int $index /** uint32 */): bool
+	public function is_const_reference(uint32 $index /** uint32 */): bool
 	{
 		return false;
 	}
@@ -144,7 +144,7 @@ readonly class runtime_overloads implements runtime_call_candidate
 	/** Arity-only targets bypass operand-type dispatch. */
 	public hash<runtime_function,uint32> $fixed;
 	/** Operand selecting the overload; receiver methods count the receiver as operand zero. */
-	public int $argument_index /** uint32 */;
+	public uint32 $argument_index /** uint32 */;
 	public bool $receiver_method;
 
 	public ?type_definition $list_context;
@@ -153,7 +153,7 @@ readonly class runtime_overloads implements runtime_call_candidate
 
 	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity */
 	###:migration_stub:class:runtime_overloads:method:__construct
-	public function __construct(hash<hash<runtime_function,string>,uint32> $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */, int $argument_index /** uint32 */ = 0, bool $receiver_method = false, set:$list_context = null, set:$required_module = null, set:$project_selector = false, set:$fixed = [])
+	public function __construct(hash<hash<runtime_function,string>,uint32> $by_arity /** array<uint32,array<class-string<type_definition>,runtime_function>> */, uint32 $argument_index /** uint32 */ = 0, bool $receiver_method = false, set:$list_context = null, set:$required_module = null, set:$project_selector = false, set:$fixed = [])
 	{
 		throw new \Exception("Unported class:runtime_overloads:method:__construct");
 	}
@@ -397,7 +397,7 @@ final readonly class regex_callback_function extends runtime_function
 /** The variadic tail consists of exact caller slots whose lifetime preparation has proven. */
 final readonly class borrowed_slot_function extends runtime_function
 {
-	private int $tail_start /** uint32 */;
+	private uint32 $tail_start /** uint32 */;
 
 	/** @param type_definition[] $parameters Fixed published operands followed by the prepared slots. */
 	###:migration_stub:class:borrowed_slot_function:method:__construct
@@ -408,7 +408,7 @@ final readonly class borrowed_slot_function extends runtime_function
 	}
 
 	###:migration_stub:class:borrowed_slot_function:method:is_reference
-	public function is_reference(int $index /** uint32 */): bool
+	public function is_reference(uint32 $index /** uint32 */): bool
 	{
 		return false;
 	}

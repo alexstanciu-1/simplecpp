@@ -17,7 +17,7 @@ class ast_type_reference extends ast_node
 
 	/** $start/$end: token boundaries; an empty range anchors an implicit type. Build sibling chains from the end. */
 	###:migration_stub:class:ast_type_reference:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?ast_type_reference $first_child = null, ?ast_type_reference $next_sibling = null)
 	{
 		throw new \Exception("Unported class:ast_type_reference:method:__construct");
@@ -35,7 +35,7 @@ class ast_type_reference extends ast_node
 /** The closing angle shares a token with assignment. Retain its exact source boundary. */
 final class ast_joined_type_reference extends ast_type_reference
 {
-	private readonly int $closing_end /** uint32 */;
+	private readonly uint32 $closing_end /** uint32 */;
 
 	###:migration_stub:class:ast_joined_type_reference:method:__construct
 	public function __construct(int $start, int $end, string $name, ?ast_type_reference $child,
@@ -45,7 +45,7 @@ final class ast_joined_type_reference extends ast_type_reference
 	}
 
 	###:migration_stub:class:ast_joined_type_reference:method:byte_end
-	public function byte_end(): int /** uint32 */
+	public function byte_end(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -81,7 +81,7 @@ final class ast_callable_reference_component extends ast_type_reference
 	public readonly passing_mode $mode;
 
 	###:migration_stub:class:ast_callable_reference_component:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?ast_type_reference $child, ?ast_type_reference $next, set:$mode)
 	{
 		throw new \Exception("Unported class:ast_callable_reference_component:method:__construct");
@@ -105,7 +105,7 @@ final class ast_extent_literal extends ast_extent_reference
 	public readonly int $extent /** int64 */;
 
 	###:migration_stub:class:ast_extent_literal:method:__construct
-	public function __construct(token_list $tokens, int $position /** uint32 */)
+	public function __construct(token_list $tokens, uint32 $position /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_extent_literal:method:__construct");
 	}

@@ -15,7 +15,7 @@ final class Compiler_Cli
 	 * @param string[] $arguments
 	 */
 	###:migration_stub:class:Compiler_Cli:method:run
-	public static function run(vector<string> $arguments /** list<string> */): int /** int32 */
+	public static function run(vector<string> $arguments /** list<string> */): int32 /** int32 */
 	{
 		return 0;
 	}
@@ -41,7 +41,7 @@ final class Compiler_Cli
 	 * @param string[] $arguments
 	 */
 	###:migration_stub:class:Compiler_Cli:method:compile
-	private static function compile(vector<string> $arguments /** list<string> */, flavor $flavor): int /** int32 */
+	private static function compile(vector<string> $arguments /** list<string> */, flavor $flavor): int32 /** int32 */
 	{
 		return 0;
 	}

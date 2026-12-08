@@ -64,7 +64,7 @@ final class Parser
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Parser:method:__construct
 	###:migration_issue:default:class:Parser:method:__construct:parameter:availability:type:type_availability Preserve fresh construction when omitted.
-	public function __construct(token_list $tokens, ?declaration_sink $sink = null, type_availability $availability = new type_availability(), int $start /** uint32 */ = 0)
+	public function __construct(token_list $tokens, ?declaration_sink $sink = null, type_availability $availability = new type_availability(), uint32 $start /** uint32 */ = 0)
 	{
 		throw new \Exception("Unported class:Parser:method:__construct");
 	}
@@ -211,7 +211,7 @@ final class Parser
 
 	/** Consume the opening layout of a callable body or nested suite. */
 	###:migration_stub:class:Parser:method:open_suite
-	public function open_suite(statement_grammar $grammar, string $expected): int /** uint32 */
+	public function open_suite(statement_grammar $grammar, string $expected): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -221,7 +221,7 @@ final class Parser
 	 */
 	###:migration_stub:class:Parser:method:close_suite
 	###:migration_map:class:Parser:method:close_suite:parameter:statements:from:array:to:vector<ast_statement> The final statement determines suite completion.
-	private function close_suite(token_kind $close, vector<ast_statement> $statements): int /** uint32 */
+	private function close_suite(token_kind $close, vector<ast_statement> $statements): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -345,7 +345,7 @@ final class Parser
 
 	/** Parse the common argument list after a function path or member name. */
 	###:migration_stub:class:Parser:method:call_arguments
-	private function call_arguments(int $start /** uint32 */, string $name, ?token_kind $separator, ?ast_expression $receiver, call_qualifier $qualifier = call_qualifier::ordinary): ast_expression
+	private function call_arguments(uint32 $start /** uint32 */, string $name, ?token_kind $separator, ?ast_expression $receiver, call_qualifier $qualifier = call_qualifier::ordinary): ast_expression
 	{
 		throw new \Exception("Unported class:Parser:method:call_arguments");
 	}
@@ -428,7 +428,7 @@ final class Parser
 
 	/** Parse logical, comparison and arithmetic precedence; grouping uses the same expression parser. */
 	###:migration_stub:class:Parser:method:value
-	public function value(int $minimum_precedence /** uint8 */ = 0, bool $argument_operand = false): ast_expression
+	public function value(uint8 $minimum_precedence /** uint8 */ = 0, bool $argument_operand = false): ast_expression
 	{
 		throw new \Exception("Unported class:Parser:method:value");
 	}
@@ -448,7 +448,7 @@ final class Parser
 
 	/** Python not binds below comparisons and above and. */
 	###:migration_stub:class:Parser:method:python_not
-	private function python_not(int $minimum_precedence /** uint8 */): ast_not_expression
+	private function python_not(uint8 $minimum_precedence /** uint8 */): ast_not_expression
 	{
 		throw new \Exception("Unported class:Parser:method:python_not");
 	}
@@ -531,7 +531,7 @@ final class Parser
 
 	/** Consume a compound or postfix update after a subscript, leaving other continuations to the caller. */
 	###:migration_stub:class:Parser:method:indexed_mutation
-	private function indexed_mutation(ast_expression $receiver, ?ast_expression $index, int $end /** uint32 */, bool $computed_member = false): ?ast_statement
+	private function indexed_mutation(ast_expression $receiver, ?ast_expression $index, uint32 $end /** uint32 */, bool $computed_member = false): ?ast_statement
 	{
 		return null;
 	}
@@ -671,7 +671,7 @@ final class Parser
 
 	/** Read group settings and the ordered entries submitted together. */
 	###:migration_stub:class:Parser:method:parallel_body
-	private function parallel_body(int $start /** uint32 */): ast_parallel_expression
+	private function parallel_body(uint32 $start /** uint32 */): ast_parallel_expression
 	{
 		throw new \Exception("Unported class:Parser:method:parallel_body");
 	}
@@ -719,7 +719,7 @@ final class Parser
 
 	/** $start: token position. */
 	###:migration_stub:class:Parser:method:declaration
-	public function declaration(int $start /** uint32 */, string $name, ?ast_type_reference $type_reference, ?token_kind $terminator = token_kind::semicolon): ast_local_declaration
+	public function declaration(uint32 $start /** uint32 */, string $name, ?ast_type_reference $type_reference, ?token_kind $terminator = token_kind::semicolon): ast_local_declaration
 	{
 		throw new \Exception("Unported class:Parser:method:declaration");
 	}
@@ -745,7 +745,7 @@ final class Parser
 	}
 
 	###:migration_stub:class:Parser:method:property_update
-	private function property_update(int $start /** uint32 */, ast_expression $target, update_operator $operator, bool $postfix,
+	private function property_update(uint32 $start /** uint32 */, ast_expression $target, update_operator $operator, bool $postfix,
 		?token_kind $terminator = token_kind::semicolon): ast_property_update
 	{
 		throw new \Exception("Unported class:Parser:method:property_update");
@@ -799,7 +799,7 @@ final class Parser
 
 	/** $start: token position. */
 	###:migration_stub:class:Parser:method:assignment
-	public function assignment(int $start /** uint32 */, string $name, assignment_intent $intent,
+	public function assignment(uint32 $start /** uint32 */, string $name, assignment_intent $intent,
 		?token_kind $terminator = token_kind::semicolon): ast_assignment_statement
 	{
 		throw new \Exception("Unported class:Parser:method:assignment");
@@ -807,7 +807,7 @@ final class Parser
 
 	/** Header item spans exclude the separator; ordinary statement spans include their terminator. */
 	###:migration_stub:class:Parser:method:statement_end
-	private function statement_end(?token_kind $terminator): int /** uint32 */
+	private function statement_end(?token_kind $terminator): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -839,7 +839,7 @@ final class Parser
 
 	/** Parse one embedded JS fn(...) { ... } starting at its token index in the host source. */
 	###:migration_stub:class:Parser:method:js_function_fragment
-	public static function js_function_fragment(token_list $tokens, int $start /** uint32 */): ast_lambda_expression
+	public static function js_function_fragment(token_list $tokens, uint32 $start /** uint32 */): ast_lambda_expression
 	{
 		throw new \Exception("Unported class:Parser:method:js_function_fragment");
 	}

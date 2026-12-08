@@ -66,7 +66,7 @@ final class Cpp_Emitter
 	private readonly ?Cpp_Headers $headers;
 	private readonly string $root;
 	/** Origin for call temporaries. Earlier edits in a file must not rename a sibling's call operands. */
-	private int $call_origin /** uint32 */ = 0;
+	private uint32 $call_origin /** uint32 */ = 0;
 	/** Set while lowering a function that calls a generated flavor adapter. */
 	private ?string $adapter_flavor = null;
 	/** Initializer expressions cannot use imports declared inside the constructor body. */
@@ -148,7 +148,7 @@ final class Cpp_Emitter
 	/** METHODS */
 	/** Imported default expressions may have token positions preceding the active body. */
 	###:migration_stub:class:Cpp_Emitter:method:call_token
-	private function call_token(int $token /** uint32 */): string
+	private function call_token(uint32 $token /** uint32 */): string
 	{
 		return "";
 	}
@@ -375,7 +375,7 @@ final class Cpp_Emitter
 	}
 
 	###:migration_stub:class:Cpp_Emitter:method:data_argument
-	private function data_argument(ast_instance_field $field, int $index /** uint32 */): string
+	private function data_argument(ast_instance_field $field, uint32 $index /** uint32 */): string
 	{
 		return "";
 	}

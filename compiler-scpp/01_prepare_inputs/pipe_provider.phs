@@ -8,7 +8,7 @@ final readonly class pipe_syntax extends provider_syntax
 {
 	public string $root_type;
 	public ?string $property;
-	public int $opening /** uint32 */;
+	public uint32 $opening /** uint32 */;
 	public ?string $block_id;
 
 	###:migration_stub:class:pipe_syntax:method:__construct

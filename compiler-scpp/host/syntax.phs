@@ -33,7 +33,7 @@ final class Syntax_Inspection
 	 */
 	###:migration_stub:class:Syntax_Inspection:method:name
 	###:migration_issue:record_shape:class:Syntax_Inspection:method:name:return:type:array Preserve exact uint32 byte boundaries and spelling where present.
-	private static function name(ast_node $owner, string $name, int $position /** uint32 */, ?int $end /** uint32 */ = null): array /** array{text:string,span:array{start:uint32,end:uint32}} */
+	private static function name(ast_node $owner, string $name, uint32 $position /** uint32 */, ?uint32 $end /** uint32 */ = null): array /** array{text:string,span:array{start:uint32,end:uint32}} */
 	{
 		return [];
 	}

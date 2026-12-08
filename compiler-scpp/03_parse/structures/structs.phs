@@ -38,7 +38,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	/** CONSTRUCTOR */
 	/** Retain the written visibility and attach the field type to its declaration. */
 	###:migration_stub:class:ast_instance_field:method:__construct
-	public function __construct(string $name, ast_type_reference $type, int $start /** uint32 */, int $end /** uint32 */, bool $private,
+	public function __construct(string $name, ast_type_reference $type, uint32 $start /** uint32 */, uint32 $end /** uint32 */, bool $private,
 		?ast_expression $initializer = null, bool $protected = false, bool $readonly = false, bool $private_set = false)
 	{
 		throw new \Exception("Unported class:ast_instance_field:method:__construct");
@@ -115,7 +115,7 @@ final class ast_record_declaration extends ast_node implements ast_method_owner
 	public readonly bool $is_final;
 	public readonly bool $is_readonly;
 	public readonly bool $is_data;
-	private readonly int $name_at /** uint32 */;
+	private readonly uint32 $name_at /** uint32 */;
 	/** Public typed inputs for synthesized keyed construction, in declaration order. */
 	public readonly ?data_constructor_signature $data_constructor;
 	/** Native owning optional written base, independent of resolution success. */
@@ -139,7 +139,7 @@ final class ast_record_declaration extends ast_node implements ast_method_owner
 	###:migration_issue:default:class:ast_record_declaration:method:__construct:parameter:hooks:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:hooks:from:array:to:hash<vector<ast_function_declaration>,string> Keep hook order within each name.
 	public function __construct(string $name, ?string $namespace, hash<ast_instance_field,string> $fields,
-		int $start /** uint32 */, int $end /** uint32 */, vector<ast_record_member> $members /** list<ast_record_member> */ = [],
+		uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_record_member> $members /** list<ast_record_member> */ = [],
 		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, vector<ast_type_reference> $interface_references = [], bool $final = false, hash<vector<ast_function_declaration>,string> $hooks = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false)
 	{
 		throw new \Exception("Unported class:ast_record_declaration:method:__construct");
@@ -165,7 +165,7 @@ final class ast_record_declaration extends ast_node implements ast_method_owner
 	}
 
 	###:migration_stub:class:ast_record_declaration:method:name_position
-	public function name_position(): int /** uint32 */
+	public function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -187,7 +187,7 @@ abstract class ast_construction_expression extends ast_invocation_expression
 	###:migration_stub:class:ast_construction_expression:method:__construct
 	###:migration_issue:default:class:ast_construction_expression:method:__construct:parameter:arguments:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_construction_expression:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, vector<ast_expression> $arguments,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_expression> $arguments,
 		set:$named = null, set:$unpacked = false)
 	{
 		parent::__construct($start, $end, $arguments);
@@ -208,7 +208,7 @@ abstract class ast_construction_expression extends ast_invocation_expression
 	}
 
 	###:migration_stub:class:ast_construction_expression:method:conversion
-	public function conversion(int $index /** uint32 */): uint16 /** uint16 */
+	public function conversion(uint32 $index /** uint32 */): uint16 /** uint16 */
 	{
 		return 0;
 	}
@@ -292,7 +292,7 @@ final class ast_new_expression extends ast_construction_expression
 	###:migration_stub:class:ast_new_expression:method:__construct
 	###:migration_issue:default:class:ast_new_expression:method:__construct:parameter:arguments:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_new_expression:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_type_reference $target, vector<ast_expression> $arguments = [], ?Named_Arguments $named = null, bool $unpacked = false)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_type_reference $target, vector<ast_expression> $arguments = [], ?Named_Arguments $named = null, bool $unpacked = false)
 	{
 		throw new \Exception("Unported class:ast_new_expression:method:__construct");
 	}
@@ -318,7 +318,7 @@ class ast_field_expression extends ast_storage_root implements ast_member_site, 
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:ast_field_expression:method:__construct
-	public function __construct(ast_expression $receiver, string $field, int $end /** uint32 */)
+	public function __construct(ast_expression $receiver, string $field, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_field_expression:method:__construct");
 	}
@@ -426,7 +426,7 @@ final class ast_field_assignment extends ast_statement
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:ast_field_assignment:method:__construct
-	public function __construct(ast_storage_root $target, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_storage_root $target, ast_expression $value, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_field_assignment:method:__construct");
 	}
@@ -447,7 +447,7 @@ final class ast_ownership_expression extends ast_expression
 	public readonly bool $lock;
 
 	###:migration_stub:class:ast_ownership_expression:method:__construct
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand, bool $lock)
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand, bool $lock)
 	{
 		throw new \Exception("Unported class:ast_ownership_expression:method:__construct");
 	}
@@ -479,7 +479,7 @@ final class ast_base_initialization extends ast_construction_expression
 	/** @param ast_expression[] $arguments */
 	###:migration_stub:class:ast_base_initialization:method:__construct
 	###:migration_map:class:ast_base_initialization:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, vector<ast_expression> $arguments,
+	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_expression> $arguments,
 		bool $explicit, ?ast_type_reference $target = null, ?Named_Arguments $named = null, bool $unpacked = false)
 	{
 		throw new \Exception("Unported class:ast_base_initialization:method:__construct");

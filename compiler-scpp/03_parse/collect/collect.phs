@@ -21,7 +21,7 @@ final class Body_Collection
 	/** Native non-owning ID allocator shared by one function's blocks. */
 	###:migration_issue:ownership:class:Body_Collection:property:storage_owner:type:Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	private readonly Body_Collection $storage_owner;
-	private int $next_id /** uint32 */;
+	private uint32 $next_id /** uint32 */;
 	/** Native owning scope until attached to the completed block. */
 	private readonly scope $scope;
 	/** @var ast_name_expression[] Native non-owning expression references. */
@@ -57,13 +57,13 @@ final class Body_Collection
 
 	/** Record one completed statement during parsing, without lookup, typing or publication outside its source. */
 	###:migration_stub:class:Body_Collection:method:statement
-	public function statement(ast_statement $statement, int $position /** uint32 */): void
+	public function statement(ast_statement $statement, uint32 $position /** uint32 */): void
 	{
 	}
 
 	/** Collect a produced header name without inventing an initializer or scanning its body. */
 	###:migration_stub:class:Body_Collection:method:produced_binding
-	public function produced_binding(string $name, int $start /** uint32 */, bool $declare, bool $writable = false): ast_produced_binding
+	public function produced_binding(string $name, uint32 $start /** uint32 */, bool $declare, bool $writable = false): ast_produced_binding
 	{
 		throw new \Exception("Unported class:Body_Collection:method:produced_binding");
 	}
@@ -84,7 +84,7 @@ final class Body_Collection
 	/** $start/$end: token positions. @param ast_statement[] $statements */
 	###:migration_stub:class:Body_Collection:method:block
 	###:migration_map:class:Body_Collection:method:block:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
-	public function block(int $start /** uint32 */, int $end /** uint32 */, vector<ast_statement> $statements): ast_block
+	public function block(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_statement> $statements): ast_block
 	{
 		throw new \Exception("Unported class:Body_Collection:method:block");
 	}
@@ -103,7 +103,7 @@ final class Body_Collection
 	 */
 	###:migration_stub:class:Body_Collection:method:body
 	###:migration_map:class:Body_Collection:method:body:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
-	public function body(int $start /** uint32 */, int $end /** uint32 */,
+	public function body(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		vector<ast_statement> $statements, bool $signature_shared = false): ast_function_body
 	{
 		throw new \Exception("Unported class:Body_Collection:method:body");
@@ -131,7 +131,7 @@ final class Arrow_Captures
 
 	/** Supply the binding through each enclosing arrow until a parameter or lexical local provides it. */
 	###:migration_stub:class:Arrow_Captures:method:read
-	public function read(string $name, int $start /** uint32 */, ?int $string_offset /** uint32|null */ = null): bool
+	public function read(string $name, uint32 $start /** uint32 */, ?uint32 $string_offset /** uint32|null */ = null): bool
 	{
 		return false;
 	}

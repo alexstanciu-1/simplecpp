@@ -10,14 +10,14 @@ final class diagnostic extends \RuntimeException
 	public readonly source_file $source;
 	public readonly string $message_text;
 	/** Byte position including EOF. */
-	public readonly int $offset /** uint32 */;
+	public readonly uint32 $offset /** uint32 */;
 
 	public readonly ?int $span_start;
 	public readonly ?int $span_end;
 
 	/** $offset: byte position including EOF. */
 	###:migration_stub:class:diagnostic:method:__construct
-	public function __construct(source_file $source, int $offset /** uint32 */,
+	public function __construct(source_file $source, uint32 $offset /** uint32 */,
 		string $message, set:$span_start = null, set:$span_end = null)
 	{
 		throw new \Exception("Unported class:diagnostic:method:__construct");

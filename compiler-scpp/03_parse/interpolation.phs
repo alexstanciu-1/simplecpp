@@ -8,7 +8,7 @@ final class Interpolation
 {
 	/** Split a whole quoted token only when it contains a named insertion. */
 	###:migration_stub:class:Interpolation:method:parse
-	public static function parse(token_list $tokens, int $token /** uint32 */, ?Arrow_Captures $arrow = null): ast_expression
+	public static function parse(token_list $tokens, uint32 $token /** uint32 */, ?Arrow_Captures $arrow = null): ast_expression
 	{
 		throw new \Exception("Unported class:Interpolation:method:parse");
 	}

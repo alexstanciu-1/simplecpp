@@ -17,7 +17,7 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 	/** Native owning written type syntax; absent for a context-typed lambda input. */
 	public readonly ?ast_type_reference $type_reference;
 	public readonly passing_mode $mode;
-	public readonly int $id /** uint32 */;
+	public readonly uint32 $id /** uint32 */;
 	/** Owned literal or enum-case syntax; null means a required parameter. */
 	public readonly ?ast_expression $default_value;
 
@@ -30,8 +30,8 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions; $id: body storage ordinal. */
 	###:migration_stub:class:ast_parameter_declaration:method:__construct
-	public function __construct(string $name, ?ast_type_reference $type_reference, int $id /** uint32 */,
-		int $start /** uint32 */, int $end /** uint32 */, ?ast_expression $default_value = null,
+	public function __construct(string $name, ?ast_type_reference $type_reference, uint32 $id /** uint32 */,
+		uint32 $start /** uint32 */, uint32 $end /** uint32 */, ?ast_expression $default_value = null,
 		passing_mode $mode = passing_mode::value)
 	{
 		throw new \Exception("Unported class:ast_parameter_declaration:method:__construct");
@@ -60,7 +60,7 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 	}
 
 	###:migration_stub:class:ast_parameter_declaration:method:storage_id
-	public function storage_id(): int /** uint32 */
+	public function storage_id(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -108,7 +108,7 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 
 	/** Return: token position of the parameter name. */
 	###:migration_stub:class:ast_parameter_declaration:method:name_position
-	public function name_position(): int /** uint32 */
+	public function name_position(): uint32 /** uint32 */
 	{
 		return 0;
 	}
@@ -119,5 +119,5 @@ final class ast_field_parameter extends ast_parameter_declaration
 {
 	public function field(): ?ast_instance_field { return null; }
 	public function effective_default(): ?ast_expression { return null; }
-	public function name_position(): int { return 0; }
+	public function name_position(): uint32 { return 0; }
 }

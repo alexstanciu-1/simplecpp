@@ -27,7 +27,7 @@ final class callback_type_definition extends type_definition implements referenc
 	public readonly type_definition $result;
 	public readonly vector<type_definition> $inputs /** list<type_definition> */;
 	private readonly hash<passing_mode,uint32> $modes /** array<uint32,passing_mode> */;
-	public readonly ?int $reference_origin /** uint32|null */;
+	public readonly ?uint32 $reference_origin /** uint32|null */;
 	public readonly ?int $variadic_slot;
 
 	/**
@@ -58,7 +58,7 @@ final class callback_type_definition extends type_definition implements referenc
 	}
 
 	###:migration_stub:class:callback_type_definition:method:input_mode
-	public function input_mode(int $index /** uint32 */): passing_mode
+	public function input_mode(uint32 $index /** uint32 */): passing_mode
 	{
 		throw new \Exception("Unported class:callback_type_definition:method:input_mode");
 	}

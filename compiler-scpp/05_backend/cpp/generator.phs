@@ -79,7 +79,7 @@ trait Cpp_Generator
 
 	/** Destroy scopes exited by a transfer; normal lexical exit uses this same path. */
 	###:migration_stub:class:Cpp_Generator:method:generator_cleanup
-	private function generator_cleanup(cpp_resume_context $resume, int $depth /** uint32 */): string
+	private function generator_cleanup(cpp_resume_context $resume, uint32 $depth /** uint32 */): string
 	{
 		return "";
 	}

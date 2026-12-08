@@ -14,7 +14,7 @@ final class ast_match_arm extends ast_node
 	###:migration_stub:class:ast_match_arm:method:__construct
 	###:migration_map:class:ast_match_arm:method:__construct:parameter:labels:from:array:to:vector<ast_expression> Preserve occurrence order.
 	public function __construct(vector<ast_expression> $labels, ast_expression $result,
-		int $start /** uint32 */, int $end /** uint32 */)
+		uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_match_arm:method:__construct");
 	}
@@ -45,7 +45,7 @@ final class ast_ternary_expression extends ast_selection_expression
 
 	###:migration_stub:class:ast_ternary_expression:method:__construct
 	public function __construct(set:$condition, set:$when_true,
-		set:$when_false, int $start /** uint32 */, int $end /** uint32 */)
+		set:$when_false, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_ternary_expression:method:__construct");
 	}
@@ -64,7 +64,7 @@ final class ast_match_expression extends ast_selection_expression
 	/** @param ast_match_arm[] $arms */
 	###:migration_stub:class:ast_match_expression:method:__construct
 	###:migration_map:class:ast_match_expression:method:__construct:parameter:arms:from:array:to:vector<ast_match_arm> Preserve occurrence order.
-	public function __construct(ast_expression $subject, vector<ast_match_arm> $arms, int $start /** uint32 */, int $end /** uint32 */)
+	public function __construct(ast_expression $subject, vector<ast_match_arm> $arms, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_match_expression:method:__construct");
 	}

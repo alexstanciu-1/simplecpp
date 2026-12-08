@@ -44,7 +44,7 @@ final class Preparation
 	private ?ast_lambda_expression $enclosing_lambda = null;
 	private bool $borrows_receiver = false;
 	/** Conservative sum across lexical scopes; reset at every body preparation. */
-	private int $array_bytes /** uint32 */ = 0;
+	private uint32 $array_bytes /** uint32 */ = 0;
 	private bool $has_lambda_local = false;
 	/**
 	 * Latest completed writes; null means unknown after a mutable borrow or update, absent means original initializer.
@@ -125,7 +125,7 @@ final class Preparation
 	###:migration_stub:class:Preparation:method:body
 	###:migration_map:class:Preparation:method:body:parameter:syntax:from:array:to:vector<ast_statement> Preserve occurrence order.
 	private function body(vector<ast_statement> $syntax,
-		source_file $source, int $end /** uint32 */, ?entry_target $target, ast_function_body $owner): void
+		source_file $source, uint32 $end /** uint32 */, ?entry_target $target, ast_function_body $owner): void
 	{
 	}
 
@@ -135,7 +135,7 @@ final class Preparation
 	###:migration_stub:class:Preparation:method:sequence
 	###:migration_map:class:Preparation:method:sequence:parameter:syntax:from:array:to:vector<ast_statement> Preserve occurrence order.
 	private function sequence(vector<ast_statement> $syntax, source_file $source,
-		?entry_target $target, statement_return_target $function, ?ast_parameter_declaration $view = null): int /** uint8 */
+		?entry_target $target, statement_return_target $function, ?ast_parameter_declaration $view = null): uint8 /** uint8 */
 	{
 		return 0;
 	}
@@ -143,7 +143,7 @@ final class Preparation
 	/** Compose protected exits with the independent finalizer, whose abrupt exits replace pending exits. */
 	###:migration_stub:class:Preparation:method:try_statement
 	private function try_statement(ast_try_statement $syntax, source_file $source, ?entry_target $target,
-		statement_return_target $function): int /** uint8 */
+		statement_return_target $function): uint8 /** uint8 */
 	{
 		return 0;
 	}
@@ -202,7 +202,7 @@ final class Preparation
 	/** Prepare a separate lexical frame; facts from its writes are forgotten on exit. */
 	###:migration_stub:class:Preparation:method:lexical_block
 	private function lexical_block(ast_block $body, ?entry_target $target, statement_return_target $function,
-		?ast_produced_binding $binding = null): int /** uint8 */
+		?ast_produced_binding $binding = null): uint8 /** uint8 */
 	{
 		return 0;
 	}
@@ -236,7 +236,7 @@ final class Preparation
 	/** Prepare all alternatives once, with lexical frames and conservative value barriers at alternatives and join. */
 	###:migration_stub:class:Preparation:method:conditional
 	private function conditional(ast_if_statement $statement, source_file $source, ?entry_target $target,
-		statement_return_target $function, ?ast_parameter_declaration $view): int /** uint8 */
+		statement_return_target $function, ?ast_parameter_declaration $view): uint8 /** uint8 */
 	{
 		return 0;
 	}
@@ -277,7 +277,7 @@ final class Preparation
 	/** Resolve produced types and ordinary assignments once; no iteration-dependent analysis or snapshots. */
 	###:migration_stub:class:Preparation:method:foreach_loop
 	private function foreach_loop(ast_foreach_statement $statement, source_file $source, ?entry_target $target,
-		statement_return_target $function): int /** uint8 */
+		statement_return_target $function): uint8 /** uint8 */
 	{
 		return 0;
 	}
@@ -285,7 +285,7 @@ final class Preparation
 	/** Prepare initialization once in its own lexical frame, then reuse the repeating-region worker. */
 	###:migration_stub:class:Preparation:method:for_loop
 	private function for_loop(ast_for_statement $statement, source_file $source, ?entry_target $target,
-		statement_return_target $function): int /** uint8 */
+		statement_return_target $function): uint8 /** uint8 */
 	{
 		return 0;
 	}
@@ -293,14 +293,14 @@ final class Preparation
 	/** Prepare each repeating region once with unknown incoming values; no iteration or fixed-point analysis. */
 	###:migration_stub:class:Preparation:method:loop
 	private function loop(ast_loop_statement $statement, source_file $source, ?entry_target $target,
-		statement_return_target $function): int /** uint8 */
+		statement_return_target $function): uint8 /** uint8 */
 	{
 		return 0;
 	}
 
 	/** Establish a binding only after its initializer succeeds; collection grants no forward visibility. */
 	###:migration_stub:class:Preparation:method:reserve_array_bytes
-	private function reserve_array_bytes(int $bytes /** uint32 */, ast_node $site): void
+	private function reserve_array_bytes(uint32 $bytes /** uint32 */, ast_node $site): void
 	{
 	}
 
