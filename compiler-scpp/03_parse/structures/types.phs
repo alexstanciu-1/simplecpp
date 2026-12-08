@@ -16,11 +16,14 @@ class ast_type_reference extends ast_node
 	public readonly ?ast_type_reference $next_sibling;
 
 	/** $start/$end: token boundaries; an empty range anchors an implicit type. Build sibling chains from the end. */
-	###:migration_stub:class:ast_type_reference:method:__construct
+	###:migration_issue:child_attachment:class:ast_type_reference:method:__construct Walk from $first_child through next_sibling and attach each child to the completed node.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?ast_type_reference $first_child = null, ?ast_type_reference $next_sibling = null)
 	{
-		throw new \Exception("Unported class:ast_type_reference:method:__construct");
+		parent::__construct($start, $end);
+		$this->name = $name;
+		$this->first_child = $first_child;
+		$this->next_sibling = $next_sibling;
 	}
 
 	/** Derive the full written identity for diagnostics, inspection and incremental contracts; no retained copy. */

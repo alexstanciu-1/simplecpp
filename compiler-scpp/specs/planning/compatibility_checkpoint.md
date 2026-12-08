@@ -1064,3 +1064,16 @@ child-to-parent links remain work for the executable-body port.
 All 152 files parsed. The 47 targeted diagnostics cleared without new ones,
 leaving 77 across 24 files: four specialized ast_node parent calls, 72 other
 parent-constructor argument mismatches and one uninitialized readonly contract.
+
+### Specialized ast_node constructors
+
+Binary expressions use the left start and right end. Type references keep
+their first-child and sibling links. Functions forward the header end with
+defer_end enabled. The enum constructor keeps the supplied name, namespace,
+backing and cases, initializes an empty method index and explicitly throws
+until its canonical definition can be built with the completed owner. Child
+attachment and enum publication are tagged for the executable-body port.
+
+All 152 files parsed. All four ast_node constructor arity errors cleared. The
+73 remaining diagnostics are 72 other parent-constructor arity errors and the
+uninitialized readonly contract field.

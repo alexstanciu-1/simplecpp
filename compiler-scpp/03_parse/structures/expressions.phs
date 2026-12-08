@@ -151,10 +151,13 @@ class ast_binary_expression extends ast_expression
 	/** CONSTRUCTOR */
 
 	/** Attach both source operands once; semantic links remain on their original occurrences. */
-	###:migration_stub:class:ast_binary_expression:method:__construct
+	###:migration_issue:child_attachment:class:ast_binary_expression:method:__construct Attach the left child unless this is a continued comparison; always attach the right child.
 	public function __construct(ast_expression $left, binary_operator $operator, ast_expression $right)
 	{
-		throw new \Exception("Unported class:ast_binary_expression:method:__construct");
+		parent::__construct($left->start, $right->end);
+		$this->left = $left;
+		$this->right = $right;
+		$this->operator = $operator;
 	}
 
 	/** METHODS */
