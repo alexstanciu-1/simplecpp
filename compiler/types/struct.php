@@ -805,6 +805,8 @@ abstract class record_handle_definition extends type_definition
 /** Observer of an exact struct allocation, e.g. weak<Point>. Only lock() exposes its payload. */
 final class weak_record_type_definition extends record_handle_definition
 {
+	use collection_specializations;
+
 	private ?runtime_function $emptiness = null;
 
 	public function __construct(record_type_definition $payload)

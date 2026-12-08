@@ -875,7 +875,7 @@ function prepareHashes(mixed $metadata, mixed $publication, array &$plan): void 
     literals($m, ['source_type' => 'hash', 'binding' => 'ordered_typed_swiss', 'construction' => 'empty', 'count_type' => 'int64', 'key_policy' => 'strict', 'read' => 'value_copy', 'optional_lookup' => 'nullable', 'append' => 'max_live_nonnegative_plus_one']);
     $keys = names(at($m, 'key_types'), 'Duplicate hash key type');
     $values = names(at($m, 'value_types'), 'Duplicate hash value type');
-    requireThat(array_values(array_diff($keys, ['uint32'])) === ['int64', 'string'] && !array_diff($values, ['uint8', 'int64', 'string', 'vector_string']), 'Unsupported hash type policy');
+    requireThat(array_values(array_diff($keys, ['uint32', 'uint64'])) === ['int64', 'string'] && !array_diff($values, ['uint8', 'int64', 'string', 'vector_string']), 'Unsupported hash type policy');
     $initialization = $m->initialization ?? null;
     $callables = [];
     if ($initialization !== null) {

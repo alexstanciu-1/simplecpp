@@ -829,6 +829,7 @@
     "construction": "empty",
     "key_types": [
       "uint32",
+      "uint64",
       "int64",
       "string"
     ],
@@ -840,6 +841,11 @@
     ],
     "count_type": "int64",
     "key_contracts": {
+      "uint64": {
+        "hash": "::scpp::detail::hash_integer(static_cast<::int64_t>(@key@))",
+        "equal": "@left@ == @right@",
+        "nonthrowing": true
+      },
       "uint32": {
         "hash": "::scpp::detail::hash_integer(static_cast<::uint32_t>(@key@))",
         "equal": "@left@ == @right@",

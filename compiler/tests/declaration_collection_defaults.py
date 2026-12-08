@@ -31,6 +31,13 @@ $p->labels["r"] = Flavor::red;
 $rows hash<Row,uint32> = [];
 $k = (uint32)4294967295;
 $rows[$k] = new Row();
+// "abc" has the high bit set in its uint64 fingerprint.
+$wide hash<Row,uint64> = [];
+$first = stable_hash_string_u64("abc");
+$second = stable_hash_string_u64("xyz");
+$wide[$first] = $rows[$k];
+$wide[$second] = new Row();
+if (count($wide) !== 2 || $wide[$first] !== $rows[$k] || $wide[$second] === $rows[$k]) { return 91; }
 $text hash<?string,string> = [];
 $text["x"] = null;
 if ($text["x"] !== null || $p->changes !== null || $p->i !== null) { return 90; }
@@ -50,7 +57,7 @@ return 8;
 def check(work):
     app = work / 'app'
     app.mkdir()
-    source_edit(app / 'module.json', json.dumps({'entry': 'main.phs', 'dependencies': {'runtime': {'modules': ['numeric']}}}))
+    source_edit(app / 'module.json', json.dumps({'entry': 'main.phs', 'general_api': True, 'dependencies': {'runtime': {'modules': ['numeric']}}}))
     source_edit(app / 'main.phs', MAIN)
     model = app / 'model.phs'
     source_edit(model, MODEL)
