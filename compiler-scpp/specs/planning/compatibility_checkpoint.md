@@ -797,3 +797,12 @@ Both Pipe_Provider methods implementing `expression_provider` now declare
 `override`. All 152 files parsed. Grouped preparation next reports a missing
 `override` on `Symbol_Publication::discovered()`, the sole method in
 `declaration_sink`.
+
+### Grouped method and record contracts
+
+All 152 mirror files parse. Preparation reports 291 distinct diagnostics across
+33 files in this pass. Of these, 147 interface implementations and 34 inherited
+virtual methods require an override. The other 110 declarations hide a
+nonvirtual method and need review of the base declaration and intended dispatch.
+A failed ancestor can still block dependent checks. Body preparation follows
+successful declaration contracts.

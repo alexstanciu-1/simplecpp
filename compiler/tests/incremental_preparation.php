@@ -16,6 +16,43 @@ $root = sys_get_temp_dir() . '/scpp-stable-symbols-' . bin2hex(random_bytes(8));
 mkdir($root);
 try
 {
+	$app = $root . '/method-contracts';
+	mkdir($app);
+	file_put_contents($app . '/module.json', '{}');
+	file_put_contents($app . '/main.phs', 'return 0;');
+	file_put_contents($app . '/contracts.phs', 'interface Pair {public function one():void; public function two():void;}
+		interface Single {public function three():void;} class Child extends ParentPair {}');
+	$compiler = new Project_Compiler();
+	$session = null;
+	$prefix = 'Interface implementation requires override: ';
+	$missing = 'Concrete class must implement interface method: three';
+	foreach ([0, 1, 2, 3] as $revision) {
+		$first = $revision >= 1 ? 'override ' : '';
+		$rest = $revision >= 2 ? 'override ' : '';
+		file_put_contents($app . '/pair.phs', "class ParentPair implements Pair {public {$first}function one():void {} public {$rest}function two():void {}}");
+		file_put_contents($app . '/single.phs', "class Solo implements Single {public {$rest}function three():void {}}");
+		file_put_contents($app . '/absent.phs', $revision >= 3 ? 'class Absent {}' : 'class Absent implements Single {}');
+		$expected = match ($revision) {
+			0 => [$prefix . 'ParentPair::one', $prefix . 'ParentPair::two', $prefix . 'Solo::three', $missing],
+			1 => [$prefix . 'ParentPair::two', $prefix . 'Solo::three', $missing],
+			2 => [$missing],
+			3 => [],
+		};
+		sort($expected);
+		$session = $compiler->frontend($app, $session);
+		$fresh = (new Project_Compiler())->frontend($app);
+		foreach ([$session, $fresh] as $current) {
+			$messages = [];
+			try {
+				if ($current === $session) Incremental_Preparation::prepare($current, new entry_target(31));
+				else \scpp\compiler\Program_Preparation::prepare($current->entry_key(), $current->files(), new entry_target(31), $current->scope);
+			} catch (\scpp\compiler\diagnostic|diagnostic_group $failure) {
+				foreach ($failure instanceof diagnostic_group ? $failure->diagnostics : [$failure] as $error) $messages[] = $error->message_text;
+			}
+			sort($messages);
+			verify($messages === $expected, 'Method contract diagnostics at revision ' . $revision . ': ' . implode(', ', $messages));
+		}
+	}
 	verify_session_snapshots($root . '/snapshots');
 	verify_identity_retirement($root . '/identity');
 	verify_identity_emission();

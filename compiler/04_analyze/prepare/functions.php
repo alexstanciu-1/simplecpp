@@ -254,11 +254,22 @@ final class Function_Preparation
 		}
 		if ($layout_errors !== [] || $errors !== []) diagnostic_group::raise($layout_errors + $errors);
 		foreach ($symbols->declarations as $declaration) {
-			if ($declaration instanceof ast_function_declaration) Method_Preparation::contract($declaration, $symbols, $dependencies);
+			if (!($declaration instanceof ast_function_declaration)) continue;
+			try {
+				Method_Preparation::contract($declaration, $symbols, $dependencies);
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+			}
 		}
 		foreach ($symbols->declarations as $declaration) {
-			if ($declaration instanceof ast_record_declaration) Method_Preparation::record_contract($declaration->definition, $symbols, $dependencies);
+			if (!($declaration instanceof ast_record_declaration)) continue;
+			try {
+				Method_Preparation::record_contract($declaration->definition, $symbols, $dependencies);
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+			}
 		}
+		if ($errors !== []) diagnostic_group::raise($errors);
 		foreach ($iterators as $iterator) $iterator->prepare_iterator($symbols);
 		return $symbols;
 	}

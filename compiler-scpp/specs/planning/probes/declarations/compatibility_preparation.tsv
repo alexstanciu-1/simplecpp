@@ -1,2 +1,292 @@
 common_fix	file	staged_line	diagnostic
-Interface implementation overrides	compiler-scpp/compiler/symbols.phs	24	Interface implementation requires override: scpp\compiler\Symbol_Publication::discovered
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/blocks.phs	221	Inherited virtual method requires override: scpp\compiler\ast_throw_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/collections.phs	59	Inherited virtual method requires override: scpp\compiler\ast_collection_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/collections.phs	144	Inherited virtual method requires override: scpp\compiler\ast_index_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/common.phs	429	Inherited virtual method requires override: scpp\compiler\ast_clean_statement::prepare_reset
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/common.phs	441	Inherited virtual method requires override: scpp\compiler\ast_unset_statement::prepare_reset
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/expressions.phs	174	Inherited virtual method requires override: scpp\compiler\ast_binary_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/expressions.phs	316	Inherited virtual method requires override: scpp\compiler\ast_isset_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/expressions.phs	338	Inherited virtual method requires override: scpp\compiler\ast_update_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/expressions.phs	371	Inherited virtual method requires override: scpp\compiler\ast_condition_assignment::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/functions.phs	279	Inherited virtual method requires override: scpp\compiler\ast_lambda_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/functions.phs	664	Inherited virtual method requires override: scpp\compiler\ast_named_call::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/object_access.phs	61	Inherited virtual method requires override: scpp\compiler\ast_object_access_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/strings.phs	32	Inherited virtual method requires override: scpp\compiler\ast_string_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/structs.phs	215	Inherited virtual method requires override: scpp\compiler\ast_construction_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/structs.phs	331	Inherited virtual method requires override: scpp\compiler\ast_field_expression::reset_preparation
+Inherited virtual method requires override	compiler-scpp/03_parse/structures/structs.phs	403	Inherited virtual method requires override: scpp\compiler\ast_nullsafe_member::reset_preparation
+Inherited virtual method requires override	compiler-scpp/types/boxed.phs	176	Inherited virtual method requires override: scpp\compiler\boxed_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/callback.phs	74	Inherited virtual method requires override: scpp\compiler\callback_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/callback.phs	128	Inherited virtual method requires override: scpp\compiler\callback_view_type::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/callback.phs	199	Inherited virtual method requires override: scpp\compiler\owned_callable_type::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/callback.phs	279	Inherited virtual method requires override: scpp\compiler\lambda_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/carrier.phs	343	Inherited virtual method requires override: scpp\compiler\carrier_sentinel_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/enum.phs	134	Inherited virtual method requires override: scpp\compiler\enum_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/exception.phs	30	Inherited virtual method requires override: scpp\compiler\type_exception::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/fixed_array.phs	49	Inherited virtual method requires override: scpp\compiler\fixed_array_type::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/fixed_array.phs	169	Inherited virtual method requires override: scpp\compiler\constant_table_type::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/generator.phs	27	Inherited virtual method requires override: scpp\compiler\generator_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/position_index.phs	35	Inherited virtual method requires override: scpp\compiler\position_index_type::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/segment.phs	39	Inherited virtual method requires override: scpp\compiler\segment_type::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/segment.phs	114	Inherited virtual method requires override: scpp\compiler\type_segment_range::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/struct.phs	424	Inherited virtual method requires override: scpp\compiler\record_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/struct.phs	654	Inherited virtual method requires override: scpp\compiler\class_union_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/struct.phs	715	Inherited virtual method requires override: scpp\compiler\intersection_type_definition::cpp_type
+Inherited virtual method requires override	compiler-scpp/types/void.phs	18	Inherited virtual method requires override: scpp\compiler\type_void::cpp_type
+Interface implementation requires override	compiler-scpp/01_prepare_inputs/project_records.phs	40	Interface implementation requires override: scpp\compiler\project_source_stamp::fields
+Interface implementation requires override	compiler-scpp/01_prepare_inputs/project_records.phs	79	Interface implementation requires override: scpp\compiler\project_module_inputs::fields
+Interface implementation requires override	compiler-scpp/01_prepare_inputs/project_records.phs	126	Interface implementation requires override: scpp\compiler\project_input_snapshot::fields
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	257	Interface implementation requires override: scpp\compiler\ast_enum_case::name
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	257	Interface implementation requires override: scpp\compiler\ast_enum_declaration::name
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	257	Interface implementation requires override: scpp\compiler\ast_instance_field::name
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	257	Interface implementation requires override: scpp\compiler\ast_literal_declaration::name
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	257	Interface implementation requires override: scpp\compiler\ast_local_declaration::name
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	257	Interface implementation requires override: scpp\compiler\ast_parameter_declaration::name
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	257	Interface implementation requires override: scpp\compiler\ast_produced_binding::name
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	257	Interface implementation requires override: scpp\compiler\ast_record_declaration::name
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	264	Interface implementation requires override: scpp\compiler\ast_enum_case::declaration_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	264	Interface implementation requires override: scpp\compiler\ast_enum_declaration::declaration_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	264	Interface implementation requires override: scpp\compiler\ast_function_declaration::declaration_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	264	Interface implementation requires override: scpp\compiler\ast_instance_field::declaration_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	264	Interface implementation requires override: scpp\compiler\ast_literal_declaration::declaration_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	264	Interface implementation requires override: scpp\compiler\ast_local_declaration::declaration_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	264	Interface implementation requires override: scpp\compiler\ast_parameter_declaration::declaration_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	264	Interface implementation requires override: scpp\compiler\ast_produced_binding::declaration_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	264	Interface implementation requires override: scpp\compiler\ast_record_declaration::declaration_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	534	Interface implementation requires override: scpp\compiler\ast_enum_declaration::method
+Interface implementation requires override	compiler-scpp/03_parse/structures/abstract.phs	534	Interface implementation requires override: scpp\compiler\ast_record_declaration::method
+Interface implementation requires override	compiler-scpp/03_parse/structures/blocks.phs	159	Interface implementation requires override: scpp\compiler\ast_produced_binding::name_position
+Interface implementation requires override	compiler-scpp/03_parse/structures/blocks.phs	165	Interface implementation requires override: scpp\compiler\ast_produced_binding::storage_id
+Interface implementation requires override	compiler-scpp/03_parse/structures/blocks.phs	171	Interface implementation requires override: scpp\compiler\ast_produced_binding::duplicate_category
+Interface implementation requires override	compiler-scpp/03_parse/structures/blocks.phs	177	Interface implementation requires override: scpp\compiler\ast_produced_binding::symbol_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/common.phs	303	Interface implementation requires override: scpp\compiler\ast_local_declaration::duplicate_category
+Interface implementation requires override	compiler-scpp/03_parse/structures/common.phs	309	Interface implementation requires override: scpp\compiler\ast_local_declaration::symbol_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/common.phs	315	Interface implementation requires override: scpp\compiler\ast_local_declaration::storage_id
+Interface implementation requires override	compiler-scpp/03_parse/structures/common.phs	338	Interface implementation requires override: scpp\compiler\ast_local_declaration::type_def
+Interface implementation requires override	compiler-scpp/03_parse/structures/common.phs	345	Interface implementation requires override: scpp\compiler\ast_local_declaration::constant
+Interface implementation requires override	compiler-scpp/03_parse/structures/common.phs	352	Interface implementation requires override: scpp\compiler\ast_local_declaration::constant_known
+Interface implementation requires override	compiler-scpp/03_parse/structures/common.phs	369	Interface implementation requires override: scpp\compiler\ast_local_declaration::name_position
+Interface implementation requires override	compiler-scpp/03_parse/structures/common.phs	560	Interface implementation requires override: scpp\compiler\ast_assignment_statement::constant
+Interface implementation requires override	compiler-scpp/03_parse/structures/common.phs	567	Interface implementation requires override: scpp\compiler\ast_assignment_statement::constant_known
+Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	39	Interface implementation requires override: scpp\compiler\runtime_integer_constant::symbol_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/enums.phs	32	Interface implementation requires override: scpp\compiler\ast_enum_case::duplicate_category
+Interface implementation requires override	compiler-scpp/03_parse/structures/enums.phs	38	Interface implementation requires override: scpp\compiler\ast_enum_case::symbol_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/enums.phs	70	Interface implementation requires override: scpp\compiler\ast_enum_declaration::duplicate_category
+Interface implementation requires override	compiler-scpp/03_parse/structures/enums.phs	76	Interface implementation requires override: scpp\compiler\ast_enum_declaration::symbol_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/enums.phs	82	Interface implementation requires override: scpp\compiler\ast_enum_declaration::name_position
+Interface implementation requires override	compiler-scpp/03_parse/structures/enums.phs	88	Interface implementation requires override: scpp\compiler\ast_enum_declaration::type_definition
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	147	Interface implementation requires override: scpp\compiler\ast_function_declaration::variadic_slot
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	147	Interface implementation requires override: scpp\compiler\ast_lambda_expression::variadic_slot
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	154	Interface implementation requires override: scpp\compiler\ast_function_declaration::accepts_argument_count
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	154	Interface implementation requires override: scpp\compiler\ast_lambda_expression::accepts_argument_count
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	723	Interface implementation requires override: scpp\compiler\ast_function_body::dependency_source_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	730	Interface implementation requires override: scpp\compiler\ast_function_body::invalidate_dependencies
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	910	Interface implementation requires override: scpp\compiler\ast_function_declaration::name
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	916	Interface implementation requires override: scpp\compiler\ast_function_declaration::duplicate_category
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	923	Interface implementation requires override: scpp\compiler\ast_function_declaration::symbol_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	1040	Interface implementation requires override: scpp\compiler\ast_function_declaration::dependency_source_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	1047	Interface implementation requires override: scpp\compiler\ast_function_declaration::invalidate_dependencies
+Interface implementation requires override	compiler-scpp/03_parse/structures/functions.phs	1065	Interface implementation requires override: scpp\compiler\ast_function_declaration::name_position
+Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	51	Interface implementation requires override: scpp\compiler\ast_parameter_declaration::duplicate_category
+Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	57	Interface implementation requires override: scpp\compiler\ast_parameter_declaration::symbol_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	63	Interface implementation requires override: scpp\compiler\ast_parameter_declaration::storage_id
+Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	69	Interface implementation requires override: scpp\compiler\ast_parameter_declaration::type_def
+Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	97	Interface implementation requires override: scpp\compiler\ast_parameter_declaration::constant
+Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	104	Interface implementation requires override: scpp\compiler\ast_parameter_declaration::constant_known
+Interface implementation requires override	compiler-scpp/03_parse/structures/parameters.phs	111	Interface implementation requires override: scpp\compiler\ast_parameter_declaration::name_position
+Interface implementation requires override	compiler-scpp/03_parse/structures/structs.phs	75	Interface implementation requires override: scpp\compiler\ast_instance_field::duplicate_category
+Interface implementation requires override	compiler-scpp/03_parse/structures/structs.phs	81	Interface implementation requires override: scpp\compiler\ast_instance_field::symbol_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/structs.phs	148	Interface implementation requires override: scpp\compiler\ast_record_declaration::type_definition
+Interface implementation requires override	compiler-scpp/03_parse/structures/structs.phs	154	Interface implementation requires override: scpp\compiler\ast_record_declaration::duplicate_category
+Interface implementation requires override	compiler-scpp/03_parse/structures/structs.phs	160	Interface implementation requires override: scpp\compiler\ast_record_declaration::symbol_key
+Interface implementation requires override	compiler-scpp/03_parse/structures/structs.phs	166	Interface implementation requires override: scpp\compiler\ast_record_declaration::name_position
+Interface implementation requires override	compiler-scpp/05_backend/cpp/bundle.phs	36	Interface implementation requires override: scpp\compiler\cpp_manifest_contents::contents
+Interface implementation requires override	compiler-scpp/05_backend/cpp/bundle.phs	41	Interface implementation requires override: scpp\compiler\cpp_manifest_contents::checked_manifest
+Interface implementation requires override	compiler-scpp/05_backend/cpp/bundle.phs	71	Interface implementation requires override: scpp\compiler\cpp_bundle_snapshot::contents
+Interface implementation requires override	compiler-scpp/05_backend/cpp/bundle.phs	84	Interface implementation requires override: scpp\compiler\cpp_bundle_snapshot::checked_manifest
+Interface implementation requires override	compiler-scpp/05_backend/cpp/bundle_records.phs	20	Interface implementation requires override: scpp\compiler\cpp_unsplit_partition::fields
+Interface implementation requires override	compiler-scpp/05_backend/cpp/bundle_records.phs	55	Interface implementation requires override: scpp\compiler\cpp_split_partition::fields
+Interface implementation requires override	compiler-scpp/05_backend/cpp/bundle_records.phs	110	Interface implementation requires override: scpp\compiler\cpp_published_inventory::fields
+Interface implementation requires override	compiler-scpp/05_backend/cpp/bundle_records.phs	141	Interface implementation requires override: scpp\compiler\cpp_build_reuse_metadata::fields
+Interface implementation requires override	compiler-scpp/compiler/symbols.phs	24	Interface implementation requires override: scpp\compiler\Symbol_Publication::discovered
+Interface implementation requires override	compiler-scpp/types/boxed.phs	46	Interface implementation requires override: scpp\compiler\boxed_type_definition::prepare_membership
+Interface implementation requires override	compiler-scpp/types/boxed.phs	52	Interface implementation requires override: scpp\compiler\boxed_type_definition::lower_cpp_membership
+Interface implementation requires override	compiler-scpp/types/boxed.phs	58	Interface implementation requires override: scpp\compiler\boxed_type_definition::prepare_key
+Interface implementation requires override	compiler-scpp/types/boxed.phs	64	Interface implementation requires override: scpp\compiler\boxed_type_definition::prepare_index
+Interface implementation requires override	compiler-scpp/types/boxed.phs	75	Interface implementation requires override: scpp\compiler\boxed_type_definition::write_type
+Interface implementation requires override	compiler-scpp/types/boxed.phs	81	Interface implementation requires override: scpp\compiler\boxed_type_definition::lower_cpp_empty
+Interface implementation requires override	compiler-scpp/types/boxed.phs	94	Interface implementation requires override: scpp\compiler\boxed_type_definition::lower_cpp_index
+Interface implementation requires override	compiler-scpp/types/boxed.phs	101	Interface implementation requires override: scpp\compiler\boxed_type_definition::lower_cpp_entry_presence
+Interface implementation requires override	compiler-scpp/types/boxed.phs	114	Interface implementation requires override: scpp\compiler\boxed_type_definition::lower_cpp_mutation_read
+Interface implementation requires override	compiler-scpp/types/boxed.phs	120	Interface implementation requires override: scpp\compiler\boxed_type_definition::lower_cpp_key
+Interface implementation requires override	compiler-scpp/types/boxed.phs	126	Interface implementation requires override: scpp\compiler\boxed_type_definition::lower_cpp_write
+Interface implementation requires override	compiler-scpp/types/callback.phs	237	Interface implementation requires override: scpp\compiler\owned_callable_type::lower_cpp_presence
+Interface implementation requires override	compiler-scpp/types/carrier.phs	36	Interface implementation requires override: scpp\compiler\carrier_type_definition::lower_cpp_presence
+Interface implementation requires override	compiler-scpp/types/definition.phs	242	Interface implementation requires override: scpp\compiler\fixed_array_type::subset_result_type
+Interface implementation requires override	compiler-scpp/types/definition.phs	252	Interface implementation requires override: scpp\compiler\fixed_array_type::cpp_entry_key_type
+Interface implementation requires override	compiler-scpp/types/definition.phs	404	Interface implementation requires override: scpp\compiler\constant_table_type::prepare_index
+Interface implementation requires override	compiler-scpp/types/definition.phs	404	Interface implementation requires override: scpp\compiler\fixed_array_type::prepare_index
+Interface implementation requires override	compiler-scpp/types/definition.phs	404	Interface implementation requires override: scpp\compiler\hash_type_definition::prepare_index
+Interface implementation requires override	compiler-scpp/types/definition.phs	404	Interface implementation requires override: scpp\compiler\vector_type_definition::prepare_index
+Interface implementation requires override	compiler-scpp/types/definition.phs	535	Interface implementation requires override: scpp\compiler\hash_type_definition::lower_cpp_mutation_read
+Interface implementation requires override	compiler-scpp/types/definition.phs	535	Interface implementation requires override: scpp\compiler\vector_type_definition::lower_cpp_mutation_read
+Interface implementation requires override	compiler-scpp/types/definition.phs	549	Interface implementation requires override: scpp\compiler\boxed_type_definition::lower_cpp_replace
+Interface implementation requires override	compiler-scpp/types/definition.phs	556	Interface implementation requires override: scpp\compiler\boxed_type_definition::lower_cpp_store
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	43	Interface implementation requires override: scpp\compiler\fixed_array_type::mapped_result_type
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	81	Interface implementation requires override: scpp\compiler\fixed_array_type::lower_cpp_empty
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	87	Interface implementation requires override: scpp\compiler\fixed_array_type::write_type
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	93	Interface implementation requires override: scpp\compiler\fixed_array_type::iteration_value_type
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	99	Interface implementation requires override: scpp\compiler\fixed_array_type::lower_cpp_value_cursor
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	105	Interface implementation requires override: scpp\compiler\fixed_array_type::lower_cpp_entry_cursor
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	111	Interface implementation requires override: scpp\compiler\fixed_array_type::cardinality_result
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	117	Interface implementation requires override: scpp\compiler\fixed_array_type::lower_cpp_cardinality
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	123	Interface implementation requires override: scpp\compiler\fixed_array_type::prepare_key
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	128	Interface implementation requires override: scpp\compiler\fixed_array_type::lower_cpp_index
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	134	Interface implementation requires override: scpp\compiler\fixed_array_type::lower_cpp_store
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	181	Interface implementation requires override: scpp\compiler\constant_table_type::lower_cpp_empty
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	187	Interface implementation requires override: scpp\compiler\constant_table_type::iteration_method
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	193	Interface implementation requires override: scpp\compiler\constant_table_type::iteration_value_type
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	199	Interface implementation requires override: scpp\compiler\constant_table_type::iteration_key_type
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	205	Interface implementation requires override: scpp\compiler\constant_table_type::lower_cpp_iteration_storage
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	211	Interface implementation requires override: scpp\compiler\constant_table_type::lower_cpp_iteration_initialize
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	217	Interface implementation requires override: scpp\compiler\constant_table_type::lower_cpp_iteration_next
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	223	Interface implementation requires override: scpp\compiler\constant_table_type::cardinality_result
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	229	Interface implementation requires override: scpp\compiler\constant_table_type::lower_cpp_cardinality
+Interface implementation requires override	compiler-scpp/types/fixed_array.phs	240	Interface implementation requires override: scpp\compiler\constant_table_type::lower_cpp_index
+Interface implementation requires override	compiler-scpp/types/generator.phs	46	Interface implementation requires override: scpp\compiler\generator_type_definition::iteration_method
+Interface implementation requires override	compiler-scpp/types/generator.phs	52	Interface implementation requires override: scpp\compiler\generator_type_definition::iteration_value_type
+Interface implementation requires override	compiler-scpp/types/generator.phs	58	Interface implementation requires override: scpp\compiler\generator_type_definition::iteration_key_type
+Interface implementation requires override	compiler-scpp/types/generator.phs	64	Interface implementation requires override: scpp\compiler\generator_type_definition::lower_cpp_iteration_storage
+Interface implementation requires override	compiler-scpp/types/generator.phs	70	Interface implementation requires override: scpp\compiler\generator_type_definition::lower_cpp_iteration_initialize
+Interface implementation requires override	compiler-scpp/types/generator.phs	76	Interface implementation requires override: scpp\compiler\generator_type_definition::lower_cpp_iteration_next
+Interface implementation requires override	compiler-scpp/types/hash.phs	39	Interface implementation requires override: scpp\compiler\hash_type_definition::prepare_membership
+Interface implementation requires override	compiler-scpp/types/hash.phs	46	Interface implementation requires override: scpp\compiler\hash_type_definition::lower_cpp_membership
+Interface implementation requires override	compiler-scpp/types/runtime.phs	124	Interface implementation requires override: scpp\compiler\runtime_function::name
+Interface implementation requires override	compiler-scpp/types/runtime.phs	138	Interface implementation requires override: scpp\compiler\runtime_function::return_type_def
+Interface implementation requires override	compiler-scpp/types/segment.phs	58	Interface implementation requires override: scpp\compiler\segment_type::prepare_key
+Interface implementation requires override	compiler-scpp/types/segment.phs	63	Interface implementation requires override: scpp\compiler\segment_type::prepare_index
+Interface implementation requires override	compiler-scpp/types/segment.phs	68	Interface implementation requires override: scpp\compiler\segment_type::lower_cpp_index
+Interface implementation requires override	compiler-scpp/types/segment.phs	74	Interface implementation requires override: scpp\compiler\segment_type::write_type
+Interface implementation requires override	compiler-scpp/types/segment.phs	80	Interface implementation requires override: scpp\compiler\segment_type::lower_cpp_store
+Interface implementation requires override	compiler-scpp/types/segment.phs	86	Interface implementation requires override: scpp\compiler\segment_type::cardinality_result
+Interface implementation requires override	compiler-scpp/types/segment.phs	92	Interface implementation requires override: scpp\compiler\segment_type::lower_cpp_cardinality
+Interface implementation requires override	compiler-scpp/types/struct.phs	139	Interface implementation requires override: scpp\compiler\record_type_definition::dependency_source_key
+Interface implementation requires override	compiler-scpp/types/struct.phs	146	Interface implementation requires override: scpp\compiler\record_type_definition::invalidate_dependencies
+Interface implementation requires override	compiler-scpp/types/struct.phs	189	Interface implementation requires override: scpp\compiler\record_type_definition::iteration_method
+Interface implementation requires override	compiler-scpp/types/struct.phs	195	Interface implementation requires override: scpp\compiler\record_type_definition::iteration_value_type
+Interface implementation requires override	compiler-scpp/types/struct.phs	201	Interface implementation requires override: scpp\compiler\record_type_definition::iteration_key_type
+Interface implementation requires override	compiler-scpp/types/struct.phs	207	Interface implementation requires override: scpp\compiler\record_type_definition::lower_cpp_iteration_storage
+Interface implementation requires override	compiler-scpp/types/struct.phs	213	Interface implementation requires override: scpp\compiler\record_type_definition::lower_cpp_iteration_initialize
+Interface implementation requires override	compiler-scpp/types/struct.phs	219	Interface implementation requires override: scpp\compiler\record_type_definition::lower_cpp_iteration_next
+Interface implementation requires override	compiler-scpp/types/vector.phs	44	Interface implementation requires override: scpp\compiler\vector_type_definition::prepare_membership
+Interface implementation requires override	compiler-scpp/types/vector.phs	54	Interface implementation requires override: scpp\compiler\vector_type_definition::lower_cpp_membership
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/collections.phs	300	Nonvirtual method hiding is forbidden: scpp\compiler\ast_index_update::reset_preparation
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/common.phs	573	Nonvirtual method hiding is forbidden: scpp\compiler\ast_assignment_statement::reset_preparation
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/strings.phs	48	Nonvirtual method hiding is forbidden: scpp\compiler\ast_interpolation_name::byte_start
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/strings.phs	54	Nonvirtual method hiding is forbidden: scpp\compiler\ast_interpolation_name::byte_end
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/strings.phs	60	Nonvirtual method hiding is forbidden: scpp\compiler\ast_interpolation_name::source_text
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	48	Nonvirtual method hiding is forbidden: scpp\compiler\ast_joined_type_reference::byte_end
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	54	Nonvirtual method hiding is forbidden: scpp\compiler\ast_joined_type_reference::source_text
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	72	Nonvirtual method hiding is forbidden: scpp\compiler\ast_variadic_type_reference::spelling
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\ast_callable_reference_component::spelling
+Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/types.phs	119	Nonvirtual method hiding is forbidden: scpp\compiler\ast_compound_type_reference::spelling
+Nonvirtual method hiding is forbidden	compiler-scpp/types/async.phs	67	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::async_task
+Nonvirtual method hiding is forbidden	compiler-scpp/types/async.phs	67	Nonvirtual method hiding is forbidden: scpp\compiler\record_handle_definition::async_task
+Nonvirtual method hiding is forbidden	compiler-scpp/types/async.phs	67	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::async_task
+Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	28	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::structural_encoding
+Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	170	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	207	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::cpp_conversion_adapter
+Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	214	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::prepare_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	221	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::prepare_binary
+Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	233	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::lower_prepared_binary
+Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	243	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::prepare_compound
+Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	248	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::lower_prepared_compound
+Nonvirtual method hiding is forbidden	compiler-scpp/types/boxed.phs	254	Nonvirtual method hiding is forbidden: scpp\compiler\boxed_type_definition::lower_cpp_update
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	80	Nonvirtual method hiding is forbidden: scpp\compiler\callback_type_definition::cpp_trivial_value
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	88	Nonvirtual method hiding is forbidden: scpp\compiler\callback_type_definition::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	94	Nonvirtual method hiding is forbidden: scpp\compiler\callback_type_definition::matches
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	101	Nonvirtual method hiding is forbidden: scpp\compiler\callback_type_definition::prepare_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	141	Nonvirtual method hiding is forbidden: scpp\compiler\callback_view_type::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	147	Nonvirtual method hiding is forbidden: scpp\compiler\callback_view_type::lower_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	193	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::matches
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	207	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	213	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::supports_instance_field
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	219	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	226	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::prepare_condition
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	231	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::lower_cpp_condition
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	244	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::prepare_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	285	Nonvirtual method hiding is forbidden: scpp\compiler\lambda_type_definition::cpp_trivial_value
+Nonvirtual method hiding is forbidden	compiler-scpp/types/callback.phs	291	Nonvirtual method hiding is forbidden: scpp\compiler\lambda_type_definition::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	24	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::structural_encoding
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	54	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::supports_static_property
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	103	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::lower_prepared_binary
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	111	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::cpp_direct_binary
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	118	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::lower_cpp_update
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	137	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::prepare_condition
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	143	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::condition_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	149	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	156	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_type_definition::cpp_conversion_adapter
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	338	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_sentinel_type_definition::prepare_literal
+Nonvirtual method hiding is forbidden	compiler-scpp/types/carrier.phs	349	Nonvirtual method hiding is forbidden: scpp\compiler\carrier_sentinel_type_definition::lower_cpp_literal
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::concrete_storage_support
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\hash_type_definition::concrete_storage_support
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::concrete_storage_support
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\record_handle_definition::concrete_storage_support
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::concrete_storage_support
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	76	Nonvirtual method hiding is forbidden: scpp\compiler\vector_type_definition::concrete_storage_support
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::collection_type
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\hash_type_definition::collection_type
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\owned_callable_type::collection_type
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::collection_type
+Nonvirtual method hiding is forbidden	compiler-scpp/types/definition.phs	91	Nonvirtual method hiding is forbidden: scpp\compiler\vector_type_definition::collection_type
+Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	61	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::constant_dispatch
+Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	78	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	84	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::supports_instance_field
+Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	97	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::supports_async_parameter
+Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	103	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::cpp_trivial_value
+Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	109	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::binary_result
+Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	116	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::lower_cpp_binary
+Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	122	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::cpp_binary_reorderable
+Nonvirtual method hiding is forbidden	compiler-scpp/types/enum.phs	141	Nonvirtual method hiding is forbidden: scpp\compiler\enum_type_definition::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	37	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	43	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::supports_instance_field
+Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	50	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::runtime_method
+Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	56	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	62	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::prepare_condition
+Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	67	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::lower_cpp_condition
+Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	74	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::prepare_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/exception.phs	80	Nonvirtual method hiding is forbidden: scpp\compiler\type_exception::cpp_conversion_adapter
+Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	63	Nonvirtual method hiding is forbidden: scpp\compiler\fixed_array_type::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	69	Nonvirtual method hiding is forbidden: scpp\compiler\fixed_array_type::supports_instance_field
+Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	75	Nonvirtual method hiding is forbidden: scpp\compiler\fixed_array_type::supports_static_property
+Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	141	Nonvirtual method hiding is forbidden: scpp\compiler\fixed_array_type::prepare_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/fixed_array.phs	175	Nonvirtual method hiding is forbidden: scpp\compiler\constant_table_type::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/generator.phs	33	Nonvirtual method hiding is forbidden: scpp\compiler\generator_type_definition::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/generator.phs	40	Nonvirtual method hiding is forbidden: scpp\compiler\generator_type_definition::prepare_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/generator.phs	83	Nonvirtual method hiding is forbidden: scpp\compiler\generator_type_definition::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	31	Nonvirtual method hiding is forbidden: scpp\compiler\hash_type_definition::structural_encoding
+Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	252	Nonvirtual method hiding is forbidden: scpp\compiler\weak_key_map_type::supports_instance_field
+Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	257	Nonvirtual method hiding is forbidden: scpp\compiler\weak_key_map_type::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	262	Nonvirtual method hiding is forbidden: scpp\compiler\weak_key_map_type::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/hash.phs	312	Nonvirtual method hiding is forbidden: scpp\compiler\weak_key_map_type::runtime_method
+Nonvirtual method hiding is forbidden	compiler-scpp/types/position_index.phs	42	Nonvirtual method hiding is forbidden: scpp\compiler\position_index_type::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/position_index.phs	48	Nonvirtual method hiding is forbidden: scpp\compiler\position_index_type::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/position_index.phs	54	Nonvirtual method hiding is forbidden: scpp\compiler\position_index_type::runtime_method
+Nonvirtual method hiding is forbidden	compiler-scpp/types/segment.phs	46	Nonvirtual method hiding is forbidden: scpp\compiler\segment_type::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/segment.phs	52	Nonvirtual method hiding is forbidden: scpp\compiler\segment_type::prepare_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/segment.phs	108	Nonvirtual method hiding is forbidden: scpp\compiler\type_segment_range::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/segment.phs	121	Nonvirtual method hiding is forbidden: scpp\compiler\type_segment_range::cpp_headers
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	106	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::structural_encoding
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	127	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::default_type
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	183	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::iteration
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	366	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::supports_async_parameter
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	391	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	398	Nonvirtual method hiding is forbidden: scpp\compiler\record_type_definition::lower_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	462	Nonvirtual method hiding is forbidden: scpp\compiler\record_handle_definition::supports_async_parameter
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	468	Nonvirtual method hiding is forbidden: scpp\compiler\record_handle_definition::supports_inferred_local
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	667	Nonvirtual method hiding is forbidden: scpp\compiler\class_union_type_definition::mutates_referenced_value
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	687	Nonvirtual method hiding is forbidden: scpp\compiler\class_union_type_definition::prepare_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	693	Nonvirtual method hiding is forbidden: scpp\compiler\class_union_type_definition::cpp_conversion_adapter
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	729	Nonvirtual method hiding is forbidden: scpp\compiler\intersection_type_definition::prepare_scalar_conversion
+Nonvirtual method hiding is forbidden	compiler-scpp/types/struct.phs	736	Nonvirtual method hiding is forbidden: scpp\compiler\intersection_type_definition::cpp_conversion_adapter
+Nonvirtual method hiding is forbidden	compiler-scpp/types/vector.phs	37	Nonvirtual method hiding is forbidden: scpp\compiler\vector_type_definition::structural_encoding
