@@ -103,7 +103,7 @@ CPP;
 		foreach ($program->files as $key => $file) {
 			$source_key = (string) $key;
 			$header = hash('sha256', (string) $key) . '.hpp';
-			$lines = $line_scopes = [];
+			$lines = [];
 			$owners = [];
 			$record_headers = [];
 			$includes = [];
@@ -169,15 +169,15 @@ CPP;
 					if ($node->is_static) {
 						foreach ($file->static_implementations($node) as $implementation) {
 							if (!$implementation->instance->external) continue;
-							$line_scopes[Cpp_Emitter::function_name($implementation)] = Cpp_Emitter::function_scope($implementation);
-							$lines[Cpp_Emitter::function_name($implementation)] = $emitter->function_declaration($implementation, $includes);
+							$lines[Cpp_Emitter::function_name($implementation)] = new cpp_scoped_declaration(Cpp_Emitter::function_scope($implementation),
+								$emitter->function_declaration($implementation, $includes));
 						}
 					} else {
-						$line_scopes[$node->symbol_key()] = Cpp_Emitter::function_scope($node);
-						$lines[$node->symbol_key()] = $emitter->function_declaration($node, $includes);
+						$lines[$node->symbol_key()] = new cpp_scoped_declaration(Cpp_Emitter::function_scope($node),
+							$emitter->function_declaration($node, $includes));
 					}
 				} elseif ($node instanceof ast_global_declaration) {
-					$lines[$node->symbol_key()] = $emitter->global_declaration($node, $includes);
+					$lines[$node->symbol_key()] = new cpp_scoped_declaration('', $emitter->global_declaration($node, $includes));
 				}
 				$this->declarations[$node->symbol_key()] = $header;
 			}
@@ -194,8 +194,13 @@ CPP;
 			if ($owners !== []) $text .= $this->owner_include();
 			ksort($record_headers, \SORT_STRING);
 			foreach ($record_headers as $record_header => $_) $text .= "#include \"$record_header\"\n";
+			$fragments = [];
+			foreach ($owners as $key => $declaration) $fragments[] = new cpp_scoped_declaration($lines[$key]->scope ?? '', $declaration);
+			foreach ($lines as $key => $line) {
+				if (!isset($owners[$key])) $fragments[] = $line;
+			}
 			$this->files['units/' . $header] = $text . Cpp_Emitter::namespace_body(
-				$program->session?->cpp_namespace ?? 'App', Cpp_Emitter::join_scoped($owners + $lines, $line_scopes)->declaration);
+				$program->session?->cpp_namespace ?? 'App', Cpp_Emitter::join_scoped($fragments)->declaration);
 		}
 		foreach ($results as $task => $type) $this->plan_grouped_task($task, $type, $emitter, $root);
 		ksort($this->files, \SORT_STRING);

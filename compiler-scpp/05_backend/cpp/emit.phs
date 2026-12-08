@@ -1496,11 +1496,9 @@ final class Cpp_Emitter
 		return "";
 	}
 
-	/** Join adjacent emitter-owned namespace blocks without touching their contents. @param string[] $fragments @param string[] $scopes */
+	/** Join adjacent emitter-owned namespace blocks in publication order. */
 	###:migration_stub:class:Cpp_Emitter:method:join_scoped
-	###:migration_map:class:Cpp_Emitter:method:join_scoped:parameter:fragments:from:array:to:vector<string> Preserve emission order.
-	###:migration_issue:identity_key:class:Cpp_Emitter:method:join_scoped:parameter:scopes:type:array Sparse definition ordinals. Omitted entries fall back to the enclosing scope or unpartitioned output.
-	public static function join_scoped(array $fragments, array $scopes): cpp_scoped_declaration
+	public static function join_scoped(vector<cpp_scoped_declaration> $fragments): cpp_scoped_declaration
 	{
 		throw new Exception("Declaration stub");
 	}

@@ -69,7 +69,7 @@ final class Cpp_Partitions
 			$groups[$key] = $group;
 			$weights[$group] += $size;
 		}
-		$bodies = $scopes = [[], [], [], []];
+		$bodies = [[], [], [], []];
 		$locations = '';
 		foreach ($definitions as $index => $definition) {
 			$group = isset($keys[$index]) ? $groups[$keys[$index]] : 3;
@@ -82,15 +82,14 @@ final class Cpp_Partitions
 					$lines[] = $match[1];
 					return $table . '[' . $slot . ']';
 				}, $definition);
-				$bodies[$group][] = 'extern const unsigned ' . $table . "[];\n";
+				$bodies[$group][] = new cpp_scoped_declaration('', 'extern const unsigned ' . $table . "[];\n");
 				$locations .= 'extern const unsigned ' . $table . '[] = {' . implode(', ', $lines) . "};\n";
 			}
-			$scopes[$group][count($bodies[$group])] = $emitter->partition_scopes[$index] ?? '';
-			$bodies[$group][] = $definition;
+			$bodies[$group][] = new cpp_scoped_declaration($emitter->partition_scopes[$index] ?? '', $definition);
 		}
 		$names = [$header];
 		foreach ($bodies as $group => $body) {
-			$text = '#include "' . basename($header) . "\"\n" . Cpp_Emitter::namespace_body($root, Cpp_Emitter::join_scoped($body, $scopes[$group])->declaration);
+			$text = '#include "' . basename($header) . "\"\n" . Cpp_Emitter::namespace_body($root, Cpp_Emitter::join_scoped($body)->declaration);
 			if ($group === 0) {
 				$unit = $text;
 			} else {

@@ -563,13 +563,14 @@ CPP;
 			$interface_bases = ['public ::' . ($this->root === '' ? '' : $this->root . '::') . $name];
 		}
 		array_push($bases, ...$interface_bases);
-		$pieces = [$owner_forward, ...array_values($this->record_signature_forwards($node)), $view];
+		$pieces = [new cpp_scoped_declaration('', $owner_forward)];
+		foreach ($this->record_signature_forwards($node) as $forward) $pieces[] = new cpp_scoped_declaration('', $forward);
+		$pieces[] = new cpp_scoped_declaration('', $view);
 		$scope = $node->definition->cpp_namespace();
-		$scopes = [count($pieces) => $scope];
-		$pieces[] = self::namespace_body($scope, 'struct ' . Cpp_Identifier::source($node->short_name)
-			. ($node->is_final ? ' final' : '') . ($bases === [] ? '' : ' : ' . implode(', ', $bases)) . " {\n" . implode("\n", $layout) . "\n};\n");
-		$pieces[] = $result_declaration;
-		return self::join_scoped($pieces, $scopes);
+		$pieces[] = new cpp_scoped_declaration($scope, self::namespace_body($scope, 'struct ' . Cpp_Identifier::source($node->short_name)
+			. ($node->is_final ? ' final' : '') . ($bases === [] ? '' : ' : ' . implode(', ', $bases)) . " {\n" . implode("\n", $layout) . "\n};\n"));
+		$pieces[] = new cpp_scoped_declaration('', $result_declaration);
+		return self::join_scoped($pieces);
 	}
 
 	/** Spell a free prototype, including a generator layout when needed. @param bool[] $includes */
@@ -716,14 +717,15 @@ CPP;
 			foreach ($payload->constructor()?->parameters ?? [] as $parameter) self::visit_signature_type_dependencies($parameter->type_def(), $collect);
 			$forwards = $collector->declarations;
 		} else $forwards = $this->record_signature_forwards($payload->declaration);
-		$forwards = array_values($forwards);
+		$pieces = [];
+		foreach ($forwards as $forward) $pieces[] = new cpp_scoped_declaration('', $forward);
 		$parts = Cpp_Identifier::split($type->cpp_type());
 		$scope = $parts->scope;
 		$owner = $parts->local_name;
 		$weak = Cpp_Identifier::split($type->payload->weak->cpp_type())->local_name;
 		$same_scope = $scope === $payload->cpp_namespace();
 		$record = $same_scope ? $name : $payload->cpp_type();
-		if (!$same_scope) $forwards[] = self::namespace_body($payload->cpp_namespace(), "struct $name;\n");
+		if (!$same_scope) $pieces[] = new cpp_scoped_declaration($payload->cpp_namespace(), self::namespace_body($payload->cpp_namespace(), "struct $name;\n"));
 		$guard = $this->owner_guard($type) . '_DECL';
 		$params = $this->constructor_parameters($payload->constructor(), $includes);
 		$default_unavailable = $payload->constructor() === null && $payload->requires_constructor_inputs();
@@ -760,9 +762,8 @@ struct $weak : ::scpp::application_weak<$owner, $record> {
 	using application_weak::application_weak;
 };
 CPP;
-		$scopes = [count($forwards) => $scope];
-		$forwards[] = self::namespace_body($scope, ($same_scope ? "struct $name;\n" : '') . $handles . "\n");
-		return "#ifndef $guard\n#define $guard\n" . self::join_scoped($forwards, $scopes)->declaration . $result . "\n#endif\n";
+		$pieces[] = new cpp_scoped_declaration($scope, self::namespace_body($scope, ($same_scope ? "struct $name;\n" : '') . $handles . "\n"));
+		return "#ifndef $guard\n#define $guard\n" . self::join_scoped($pieces)->declaration . $result . "\n#endif\n";
 	}
 
 	/** Class allocations in a project have one defining source. Standalone emission keeps header-only linkage. */
@@ -1099,7 +1100,7 @@ CPP;
 		foreach ($complete as $type) {
 			if ($type instanceof application_collection_type) $this->concrete_collections->request($type);
 		}
-		$private_prototypes = $prototype_scopes = [];
+		$private_prototypes = [];
 		$unit_headers = [];
 		foreach ($declarations->syntax as $node) {
 			if (!($node instanceof ast_function_declaration) || !($node->return_type_def() instanceof generator_type_definition)) continue;
@@ -1193,8 +1194,7 @@ CPP;
 			else {
 				$prototype = $this->function_declaration($function, $required_headers);
 				if ($prototype !== '') {
-					$prototype_scopes[count($private_prototypes)] = self::function_scope($function);
-					$private_prototypes[] = $prototype;
+					$private_prototypes[] = new cpp_scoped_declaration(self::function_scope($function), $prototype);
 				}
 			}
 		}
@@ -1226,7 +1226,7 @@ CPP;
 				$unit_headers[$include] = true;
 			}
 			else {
-				$private_prototypes[] = $this->global_declaration($global, $required_headers) . "\n";
+				$private_prototypes[] = new cpp_scoped_declaration('', $this->global_declaration($global, $required_headers) . "\n");
 			}
 		}
 		foreach ($file->globals() as $global) {
@@ -1258,29 +1258,26 @@ CPP;
 			$this->partition_keys = $keys;
 			$this->partition_scopes = $definition_scopes;
 		}
-		foreach ($definitions as &$definition) $definition = Cpp_Partitions::literal_lines($definition);
-		unset($definition);
 		$adapter_files = $this->adapter_files();
 		unset($adapter_files['units/application_handles.hpp']);
 		$adapter_files = array_diff_key($adapter_files, $this->owner_files);
-		$preamble = $adapter_files === [] ? [] : $this->concrete_collections->forwards();
-		$preamble[] = $imports . $owner_types;
-		$scopes = [];
-		foreach ($layouts as $layout) {
-			$scopes[count($preamble)] = $layout->scope;
-			$preamble[] = $layout->declaration;
+		$preamble = [];
+		if ($adapter_files !== []) {
+			foreach ($this->concrete_collections->forwards() as $forward) $preamble[] = new cpp_scoped_declaration('', $forward);
 		}
-		$preamble[] = $owner_methods . $intersections;
-		foreach ($private_prototypes as $index => $declaration) {
-			$scopes[count($preamble)] = $prototype_scopes[$index] ?? '';
-			$preamble[] = $declaration;
+		$preamble[] = new cpp_scoped_declaration('', $imports . $owner_types);
+		array_push($preamble, ...$layouts);
+		$preamble[] = new cpp_scoped_declaration('', $owner_methods . $intersections);
+		array_push($preamble, ...$private_prototypes);
+		$text = $header . self::namespace_body($this->root, self::join_scoped($preamble)->declaration);
+		$bodies = $adapter_files === [] ? $preamble : [];
+		unset($preamble);
+		foreach ($definitions as $index => $definition) {
+			$bodies[] = new cpp_scoped_declaration($definition_scopes[$index] ?? '', Cpp_Partitions::literal_lines($definition));
 		}
-		$text = $header . self::namespace_body($this->root, self::join_scoped($preamble, $scopes)->declaration);
 		if ($adapter_files === []) {
 			$this->partition_preamble = $text;
-			$offset = count($preamble);
-			foreach ($definition_scopes as $index => $scope) $scopes[$offset + $index] = $scope;
-			return $header . self::namespace_body($this->root, self::join_scoped(array_merge($preamble, $definitions), $scopes)->declaration);
+			return $header . self::namespace_body($this->root, self::join_scoped($bodies)->declaration);
 		}
 		$adapter_includes = '';
 		foreach ($adapter_files as $path => $_) {
@@ -1288,7 +1285,7 @@ CPP;
 		}
 		$text .= $this->headers === null ? self::inline_headers($adapter_includes, $adapter_files) : $adapter_includes;
 		$this->partition_preamble = $text;
-		return $text . self::namespace_body($this->root, self::join_scoped($definitions, $definition_scopes)->declaration);
+		return $text . self::namespace_body($this->root, self::join_scoped($bodies)->declaration);
 	}
 
 	/**
@@ -5327,18 +5324,16 @@ CPP;
 		return "using namespace ::scpp::types;\nusing namespace ::scpp::$flavor;\n";
 	}
 
-	/** Join adjacent emitter-owned namespace blocks without touching their contents.
-	 * @template K of array-key
-	 * @param array<K,string> $fragments @param array<K,string> $scopes Sparse scopes use the same positions or symbols as their fragments.
-	 */
-	public static function join_scoped(array $fragments /** array<K,string> */, array $scopes /** array<K,string> */): cpp_scoped_declaration
+	/** Join adjacent emitter-owned namespace blocks in publication order. @param list<cpp_scoped_declaration> $fragments */
+	public static function join_scoped(array $fragments /** list<cpp_scoped_declaration> */): cpp_scoped_declaration
 	{
 		$chunks = [];
 		$only_scope = '';
 		$previous = '';
-		foreach ($fragments as $key => $fragment) {
+		foreach ($fragments as $entry) {
+			$fragment = $entry->declaration;
 			if ($fragment === '') continue;
-			$scope = $scopes[$key] ?? '';
+			$scope = $entry->scope;
 			// A forward declaration is a single emitter-owned statement with no nested body.
 			if ($scope === '' && str_starts_with($fragment, 'namespace ')
 				&& preg_match('/^namespace ([\w:]+) \{\n(?:enum class|struct|class) [^{};\n]+;\n\}\s*$/D', $fragment, $match)) $scope = $match[1];

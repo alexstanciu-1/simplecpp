@@ -180,10 +180,10 @@ final class Cpp_Concrete_Collections
 					$header .= '#include "' . $dependency . '.hpp"' . "\n";
 				}
 			}
-			$pieces = array_values($forwards);
-			$scopes = [count($pieces) => $parts->scope];
-			$pieces[] = Cpp_Emitter::namespace_body($parts->scope, $body);
-			$files['units/' . $key . '.hpp'] = $header . Cpp_Emitter::namespace_body($this->root, Cpp_Emitter::join_scoped($pieces, $scopes)->declaration) . "\n#endif\n";
+			$pieces = [];
+			foreach ($forwards as $forward) $pieces[] = new cpp_scoped_declaration('', $forward);
+			$pieces[] = new cpp_scoped_declaration($parts->scope, Cpp_Emitter::namespace_body($parts->scope, $body));
+			$files['units/' . $key . '.hpp'] = $header . Cpp_Emitter::namespace_body($this->root, Cpp_Emitter::join_scoped($pieces)->declaration) . "\n#endif\n";
 		}
 		return $files + $this->operation_headers;
 	}

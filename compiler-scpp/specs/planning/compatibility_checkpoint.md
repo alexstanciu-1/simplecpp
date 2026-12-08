@@ -643,3 +643,16 @@ forwarding with an omitted middle default. The named variadic checks also passed
 for empty and unpacked tails, including parameter renames and recovery. All 151
 files parsed. The four G9-A diagnostics cleared, leaving 26 diagnostics across
 19 files. Both G9-B diagnostics remain on the inputs to `join_scoped()`.
+
+### G9-B scoped C++ fragments
+
+Every caller of `join_scoped()` supplies an ordered list of the existing
+`cpp_scoped_declaration` records. Header publication still sorts and deduplicates
+by symbol before building the list, and partition emission retains definition
+ordinals for its placement decisions.
+
+The namespace regression checked exact text and returned scope for empty input,
+adjacent declarations in one scope, a return to a previous namespace and an
+intervening global declaration. All 66 generated artifacts matched 833631b01
+byte for byte. The partition regression passed. All 151 mirror files parsed,
+with 24 grouped preparation diagnostics across 18 files. G9 is complete.

@@ -65,13 +65,16 @@ foreach ([
 // A single namespace can be merged into a later preamble. Empty or mixed output has no such scope.
 $one = "namespace A {\nstruct One;\n}\n";
 $two = "namespace B {\nstruct Two;\n}\n";
+$first = new \scpp\compiler\cpp_scoped_declaration('', $one);
+$second = new \scpp\compiler\cpp_scoped_declaration('B', $two);
 foreach ([
-	[[], [], '', ''],
-	[[4 => $one, 8 => '', 10 => $one], [10 => 'A'], 'A', "namespace A {\nstruct One;\nstruct One;\n}\n"],
-	[['first' => $one, 'next' => $two, 'last' => $one], ['next' => 'B'], '', $one . "\n" . $two . "\n" . $one],
-	[[$one, 'int global;', $one], [], '', $one . "\nint global;\n\n" . $one],
-] as [$fragments, $scopes, $scope, $text]) {
-	$result = \scpp\compiler\Cpp_Emitter::join_scoped($fragments, $scopes);
+	[[], '', ''],
+	[[$first, new \scpp\compiler\cpp_scoped_declaration('B', ''), new \scpp\compiler\cpp_scoped_declaration('A', $one)],
+		'A', "namespace A {\nstruct One;\nstruct One;\n}\n"],
+	[[$first, $second, $first], '', $one . "\n" . $two . "\n" . $one],
+	[[$first, new \scpp\compiler\cpp_scoped_declaration('', 'int global;'), $first], '', $one . "\nint global;\n\n" . $one],
+] as [$fragments, $scope, $text]) {
+	$result = \scpp\compiler\Cpp_Emitter::join_scoped($fragments);
 	verify([$result->scope, $result->declaration] === [$scope, $text], 'Scoped declaration changed');
 }
 
