@@ -473,3 +473,13 @@ helper disabled. A truncated index and an array in place of the record each
 ran the probe again, published a newer test timestamp and allowed a warm hit
 on the following build. All 11 G5 diagnostics are resolved. All 151 staged
 files parse, with 56 remaining preparation diagnostics across 27 files.
+
+### G6 namespace parser outputs
+
+Both compilers declare a parsed value path with its canonical name and one of
+four kinds. The expression parser opts into selector syntax; the object-cast
+target parser only accepts a type marker. String-only callers keep the path
+entry point. Against 3cd7f38c2, twelve probes across the four flavors matched
+on names, classification, next token positions, byte offsets and diagnostics.
+All 151 files parse. Exactly four namespace diagnostics cleared, leaving 52
+preparation diagnostics in 26 files.

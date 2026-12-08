@@ -3,6 +3,28 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Distinguishes the four interpretations of a parsed value path. */
+enum name_path_kind: int /** uint8 */
+{
+	case ordinary = 0;
+	case constant_name = 1;
+	case type_marker = 2;
+	case selector = 3;
+}
+
+/** Canonical spelling and interpretation, consumed together by the expression parser. */
+final class parsed_name_path
+{
+	public readonly string $name;
+	public readonly name_path_kind $kind;
+
+	public function __construct(string $name, name_path_kind $kind)
+	{
+		$this->name = $name;
+		$this->kind = $kind;
+	}
+}
+
 /** Flavor-specific path syntax; produces canonical backslashes and preserves a leading root marker. */
 final class Namespace_Syntax
 {
@@ -91,10 +113,12 @@ final class Namespace_Syntax
 	}
 
 	/** PHP qualifies the final variable token (test\$value); other flavors qualify ordinary identifiers. */
-	public function variable_path(bool &$constant_only = false, bool &$type_marker = false, ?bool &$selector = null): string
+	public function variable_path(bool $allow_selector = false): parsed_name_path
 	{
 		if ($this->cursor->tokens->source->flavor !== flavor::php) {
-			return $this->path(true, type_marker: $type_marker, allow_type_marker: true);
+			$type_marker = false;
+			$name = $this->scan_path(true, false, false, true, $type_marker);
+			return new parsed_name_path($name, $type_marker ? name_path_kind::type_marker : name_path_kind::ordinary);
 		}
 		$name = '';
 		if ($this->cursor->is($this->root_marker)) {
@@ -105,30 +129,36 @@ final class Namespace_Syntax
 			$name .= $this->cursor->name(token_kind::identifier);
 			if ($this->cursor->is(token_kind::scope)) {
 				$this->cursor->take(token_kind::scope, '::');
-				if ($selector !== null && $this->cursor->is(token_kind::lbrace)) {
-					$selector = true;
-					return $name;
+				if ($allow_selector && $this->cursor->is(token_kind::lbrace)) {
+					return new parsed_name_path($name, name_path_kind::selector);
 				}
 				if ($this->cursor->keyword('class')) {
 					$this->cursor->take_keyword('class');
-					$type_marker = true;
-					return $name;
+					return new parsed_name_path($name, name_path_kind::type_marker);
 				}
-				$constant_only = !$this->cursor->is(token_kind::variable);
-				return $name . '::' . ($constant_only ? $this->cursor->enum_case_name() : $this->cursor->name(token_kind::variable));
+				if ($this->cursor->is(token_kind::variable)) {
+					return new parsed_name_path($name . '::' . $this->cursor->name(token_kind::variable), name_path_kind::ordinary);
+				}
+				return new parsed_name_path($name . '::' . $this->cursor->enum_case_name(), name_path_kind::constant_name);
 			}
 			if (!$this->cursor->is($this->separator)) {
-				$constant_only = true;
-				return $name;
+				return new parsed_name_path($name, name_path_kind::constant_name);
 			}
 			$name .= '\\';
 			$this->cursor->take($this->separator, 'namespace separator');
 		}
-		return $name . $this->cursor->name(token_kind::variable);
+		return new parsed_name_path($name . $this->cursor->name(token_kind::variable), name_path_kind::ordinary);
 	}
 
 	/** Normalize only admitted name-path syntax; JS value/member ambiguity is checked by body preparation. */
-	public function path(bool $allow_root, bool $allow_group = false, bool $call = false, bool &$type_marker = false, bool $allow_type_marker = false): string
+	public function path(bool $allow_root, bool $allow_group = false, bool $call = false): string
+	{
+		$type_marker = false;
+		return $this->scan_path($allow_root, $allow_group, $call, false, $type_marker);
+	}
+
+	/** Consume a normalized path and report an admitted trailing class marker. */
+	private function scan_path(bool $allow_root, bool $allow_group, bool $call, bool $allow_type_marker, bool &$type_marker): string
 	{
 		$rooted = ($allow_root) && $this->cursor->is($this->root_marker);
 		if ($rooted) {

@@ -27,7 +27,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 03_parse/globals	4	4	0	0	0
 03_parse/imports	8	8	0	0	0
 03_parse/interpolation	4	4	0	0	0
-03_parse/namespaces	20	19	0	1	0
+03_parse/namespaces	31	30	0	1	0
 03_parse/parser	316	303	6	7	0
 03_parse/structs	27	27	0	0	0
 03_parse/structures/abstract	118	97	19	2	22

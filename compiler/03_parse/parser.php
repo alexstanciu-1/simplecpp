@@ -2452,11 +2452,9 @@ final class Parser
 			$operand = $this->value();
 			$this->cursor->take(token_kind::comma, ', before the target class marker');
 			$at = $this->cursor->position();
-			$constant = false;
-			$marker = false;
-			$name = $this->names->variable_path($constant, $marker);
-			if (!$marker) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'object_cast requires a class type marker');
-			$target = new ast_type_reference($at, $this->cursor->position(), $name);
+			$path = $this->names->variable_path();
+			if ($path->kind !== name_path_kind::type_marker) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'object_cast requires a class type marker');
+			$target = new ast_type_reference($at, $this->cursor->position(), $path->name);
 			$end = $this->cursor->take(token_kind::rparen, ')') + 1;
 			return new ast_object_access_expression($start, $end, $operand, $target, false);
 		}
@@ -2605,18 +2603,16 @@ final class Parser
 			$this->cursor->take($kind, 'scalar literal');
 			return new ast_keyword_expression($word, $start, $start + 1);
 		}
-		$constant_only = false;
-		$type_marker = false;
-		$selector = false;
-		$name = $this->names->variable_path($constant_only, $type_marker, $selector);
-		if ($selector) {
+		$path = $this->names->variable_path(allow_selector: true);
+		$name = $path->name;
+		if ($path->kind === name_path_kind::selector) {
 			return ast_field_selector::parse($c, $name, $start);
 		}
-		if ($type_marker) return new ast_type_marker($name, $start, $this->cursor->position());
+		if ($path->kind === name_path_kind::type_marker) return new ast_type_marker($name, $start, $this->cursor->position());
 		if ($this->arrow !== null && $c->tokens->tokens[$start]->kind === token_kind::variable) $this->arrow->read($name, $start);
 		$member_syntax = ($this->cursor->tokens->source->flavor === flavor::js)
 			&& (!str_starts_with($name, '\\')) && str_contains($name, '\\');
-		return new ast_name_expression($name, $start, $this->cursor->position(), $member_syntax, $constant_only);
+		return new ast_name_expression($name, $start, $this->cursor->position(), $member_syntax, $path->kind === name_path_kind::constant_name);
 	}
 
 	/** $start: token position. */

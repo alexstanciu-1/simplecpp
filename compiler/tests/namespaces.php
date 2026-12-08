@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../host/syntax.php';
 use scpp\compiler\{flavor, source_file, Source_Frontend, Program_Frontend, Project_Compiler,
-	Incremental_Preparation, entry_target, Cpp_Program, diagnostic_group, diagnostic, change_status};
+	Incremental_Preparation, entry_target, Cpp_Program, Syntax_Cursor, Tokenizer, Namespace_Syntax, diagnostic_group, diagnostic, change_status};
 
 function verify(bool $condition, string $message): void
 {
@@ -38,6 +38,28 @@ function rejects(Closure $action, string $message): void
 		return;
 	}
 	throw new RuntimeException('Expected diagnostic: ' . $message);
+}
+
+// The selector caller owns the opening brace. The class-marker caller rejects it at the same offset.
+foreach ([
+	['\Ns\$value;', false, '\Ns\value', 'ordinary', 4, 10],
+	['Type::$field;', false, 'Type::field', 'ordinary', 3, 12],
+	['Type::Item;', true, 'Type::Item', 'constant_name', 3, 10],
+	['Ns\Type::class;', false, 'Ns\Type', 'type_marker', 5, 14],
+	['Type::{x};', true, 'Type', 'selector', 2, 6],
+	['Type::{x};', false, null, null, 2, 6],
+] as [$text, $allow_selector, $name, $kind, $position, $offset]) {
+	$source = new source_file('path', $text, flavor::php);
+	$cursor = new Syntax_Cursor((new Tokenizer($source))->tokenize());
+	$names = new Namespace_Syntax($cursor);
+	if ($name === null) {
+		rejects(fn() => $names->variable_path($allow_selector), 'path:1:7: Expected identifier');
+	}
+	else {
+		$parsed = $names->variable_path($allow_selector);
+		verify([$parsed->name, $parsed->kind->name] === [$name, $kind], $text);
+	}
+	verify([$cursor->position(), $cursor->offset()] === [$position, $offset], 'Cursor after ' . $text);
 }
 
 $outputs = [];

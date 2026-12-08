@@ -3,6 +3,28 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Distinguishes the four interpretations of a parsed value path. */
+enum name_path_kind: uint8
+{
+	case ordinary = 0;
+	case constant_name = 1;
+	case type_marker = 2;
+	case selector = 3;
+}
+
+/** Canonical spelling and interpretation, consumed together by the expression parser. */
+struct parsed_name_path
+{
+	public readonly string $name;
+	public readonly name_path_kind $kind;
+
+	public function __construct(string $name, name_path_kind $kind)
+	{
+		$this->name = $name;
+		$this->kind = $kind;
+	}
+}
+
 /** Flavor-specific path syntax; produces canonical backslashes and preserves a leading root marker. */
 final class Namespace_Syntax
 {
@@ -45,14 +67,20 @@ final class Namespace_Syntax
 
 	/** PHP qualifies the final variable token (test\$value); other flavors qualify ordinary identifiers. */
 	###:migration_stub:class:Namespace_Syntax:method:variable_path
-	public function variable_path(bool &$constant_only = false, bool &$type_marker = false, ?bool &$selector = null): string
+	public function variable_path(bool $allow_selector = false): parsed_name_path
 	{
-		return "";
+		throw new Exception("Declaration stub");
 	}
 
 	/** Normalize only admitted name-path syntax; JS value/member ambiguity is checked by body preparation. */
 	###:migration_stub:class:Namespace_Syntax:method:path
-	public function path(bool $allow_root, bool $allow_group = false, bool $call = false, bool &$type_marker = false, bool $allow_type_marker = false): string
+	public function path(bool $allow_root, bool $allow_group = false, bool $call = false): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Namespace_Syntax:method:scan_path
+	private function scan_path(bool $allow_root, bool $allow_group, bool $call, bool $allow_type_marker, bool &$type_marker): string
 	{
 		return "";
 	}
