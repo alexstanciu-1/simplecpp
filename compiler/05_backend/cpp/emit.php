@@ -673,12 +673,12 @@ CPP;
 		foreach (array_merge($literal->type_def()->cpp_headers(), $type->conversion_headers($conversion)) as $header) {
 			$headers[$header] = true;
 		}
-		if ($literal instanceof ast_collection_expression || $literal instanceof ast_keyed_collection_expression) {
+		if ($literal instanceof ast_name_expression && $type instanceof enum_type_definition) return $type->cpp_case($literal->declaration());
+		if ($literal instanceof ast_collection_expression || $literal instanceof ast_keyed_collection_expression || $literal instanceof ast_name_expression) {
 			$globals = [];
 			$declarations = new cpp_declaration_requirements();
-			return $this->value($literal, $globals, $declarations, $headers);
+			return $this->conversion($type, $conversion, $this->value($literal, $globals, $declarations, $headers), $literal);
 		}
-		if ($literal instanceof ast_name_expression && $type instanceof enum_type_definition) return $type->cpp_case($literal->declaration());
 		return self::plain_integer_literal($literal, $conversion)
 			?? $this->conversion($type, $conversion, $literal->type_def()->lower_cpp_literal($literal), $literal);
 	}

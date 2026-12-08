@@ -50,6 +50,13 @@ final class Literal_Declaration_Preparation
 		return 0;
 	}
 
+	###:migration_stub:class:Literal_Declaration_Preparation:method:bind_member_default
+	public static function bind_member_default(ast_expression $value, ast_node $context, scope $symbols, dependency_watcher $owner,
+		?Dependency_Watches $dependencies): bool
+	{
+		return false;
+	}
+
 	###:migration_stub:class:Literal_Declaration_Preparation:method:member_constant
 	public static function member_constant(ast_name_expression $expr, ast_node $context, scope $symbols, dependency_watcher $owner,
 		?Dependency_Watches $dependencies): symbol_entry

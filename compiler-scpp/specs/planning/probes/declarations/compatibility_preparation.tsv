@@ -156,19 +156,11 @@ Identity and weak storage	compiler-scpp/compiler/dependencies.phs	250	Unknown or
 Identity and weak storage	compiler-scpp/types/callback.phs	159	Unknown or unsupported type: \WeakMap
 Identity and weak storage	compiler-scpp/types/definition.phs	102	Unknown or unsupported type: \WeakMap
 Identity and weak storage	compiler-scpp/types/struct.phs	55	Unknown or unsupported type: \WeakMap
-Member-constant field defaults	compiler-scpp/03_parse/structures/common.phs	472	Unsupported scalar literal
-Member-constant field defaults	compiler-scpp/03_parse/structures/common.phs	474	Unsupported scalar literal
-Member-constant field defaults	compiler-scpp/03_parse/structures/expressions.phs	147	Unsupported scalar literal
-Member-constant field defaults	compiler-scpp/03_parse/structures/expressions.phs	149	Unsupported scalar literal
-Member-constant field defaults	compiler-scpp/03_parse/structures/functions.phs	194	Unsupported scalar literal
-Member-constant field defaults	compiler-scpp/03_parse/structures/match.phs	39	Unsupported scalar literal
-Member-constant field defaults	compiler-scpp/03_parse/structures/match.phs	40	Unsupported scalar literal
-Member-constant field defaults	compiler-scpp/03_parse/structures/structs.phs	34	Unsupported scalar literal
-Member-constant field defaults	compiler-scpp/03_parse/structures/structs.phs	370	Unsupported scalar literal
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/methods.phs	53	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_provisioning.phs	27	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_safety.phs	30	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/object_access.phs	17	Unknown or unsupported return type: never
+Nonreturning helpers	compiler-scpp/04_analyze/prepare/readonly.phs	75	Unknown or unsupported return type: never
 Optional enum fields	compiler-scpp/03_parse/cursor.phs	11	Unsupported instance field type: nullable<token_kind>
 Optional enum fields	compiler-scpp/03_parse/structures/common.phs	463	Unsupported instance field type: nullable<binary_operator>
 Optional enum fields	compiler-scpp/03_parse/structures/expressions.phs	119	Unsupported instance field type: nullable<result_observation>

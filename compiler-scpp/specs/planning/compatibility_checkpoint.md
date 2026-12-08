@@ -116,3 +116,7 @@ The remaining array diagnostics include external provider, bundle and host repor
 All 148 files parse. Fresh preparation reports **179 diagnostics across 66 files**. All 19 specialization failures and all six empty-default failures from the previous checkpoint cleared. Five previously hidden array signatures became visible, four returns in the record files and one tokenizer parameter. The [site inventory](probes/declarations/compatibility_preparation.tsv) records those locations.
 
 The native regression covers compact vector storage, nominal enum vector and hash elements, record lookup with the maximum uint32 key, nullable string entries, optional signed and unsigned integers, and an independently copied optional string hash. Repeated omitted vector and hash arguments start empty on every call. An invalid default edit leaves the previous output intact, and restoring the declaration reproduces the fresh build byte for byte.
+
+## Scalar member constant field defaults
+
+All nine instance field initializers using `value_conversion::identity` now pass preparation. The 148-file rerun reports **171 diagnostics in 66 files**, down from 179. It exposed one additional `never` return in `04_analyze/prepare/readonly.phs`. The native cross-file regression checks integer and string constants, private access, removal, narrowing failure and recovery against fresh output.

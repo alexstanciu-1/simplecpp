@@ -170,6 +170,20 @@ final class Literal_Declaration_Preparation
 		throw new diagnostic($expr->source(), $expr->byte_start(), 'Unsupported integer constant expression');
 	}
 
+	/** Bind a PHP scalar member constant in a declaration initializer and watch its declaring symbol. */
+	public static function bind_member_default(ast_expression $value, ast_node $context, scope $symbols, dependency_watcher $owner,
+		?Dependency_Watches $dependencies): bool
+	{
+		if ($value::class !== ast_name_expression::class || $value->source()->flavor !== flavor::php
+			|| !$value->constant_only || !str_contains($value->name, '::')) return false;
+		$entry = self::member_constant($value, $context, $symbols, $owner, $dependencies);
+		if ($entry->declaration() instanceof ast_member_table_constant) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Declaration default requires a scalar member constant');
+		}
+		$value->settle_constant($entry);
+		return true;
+	}
+
 	/** Resolve a member constant for either an initializer or a parameter default. */
 	public static function member_constant(ast_name_expression $expr, ast_node $context, scope $symbols, dependency_watcher $owner,
 		?Dependency_Watches $dependencies): symbol_entry

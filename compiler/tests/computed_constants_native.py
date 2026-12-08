@@ -50,6 +50,23 @@ def prove_members(work):
     ])
 
 
+def prove_field_defaults(work):
+    flags = 'class Flags { public const int NUMBER = 4 + 3; public const string WORD = "ok"; }'
+    sources = {
+        'flags': flags,
+        'model': 'class Packet { public byte $code = Flags::NUMBER; public string $word = Flags::WORD; }',
+        'main': '$p = new Packet(); echo (int)$p->code, $p->word; return 8;',
+    }
+    revisions(work, 'php', sources, [
+        (None, None, b'7ok'),
+        ('flags', flags.replace('4 + 3', '4 + 5').replace('"ok"', '"edited"'), b'9edited'),
+        ('flags', flags.replace('public const int', 'private const int'), 'inaccessible'),
+        ('flags', flags.replace('NUMBER', 'RENAMED'), 'Unknown member constant'),
+        ('flags', flags.replace('4 + 3', '256'), 'range'),
+        ('flags', flags, b'7ok'),
+    ])
+
+
 def prove_enum_values(work):
     base = 'class Flags { public const int A = 1; }'
     sources = {
@@ -73,3 +90,5 @@ if __name__ == '__main__':
         prove_members(Path(directory))
     with TemporaryDirectory(prefix='scpp-enum-constants-') as directory:
         prove_enum_values(Path(directory))
+    with TemporaryDirectory(prefix='scpp-field-constants-') as directory:
+        prove_field_defaults(Path(directory))

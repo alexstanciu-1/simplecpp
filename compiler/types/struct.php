@@ -351,7 +351,9 @@ final class record_type_definition extends inheritable_type_definition implement
 						}
 					} elseif ($field->initializer instanceof ast_collection_expression || $field->initializer instanceof ast_keyed_collection_expression) {
 						Preparation::field_collection($field->initializer, $type, $this, $symbols, $this->dependencies);
-					} else type_registry::prepare_literal($field->initializer);
+					} elseif (!Literal_Declaration_Preparation::bind_member_default($field->initializer, $this->declaration, $symbols, $this, $this->dependencies)) {
+						type_registry::prepare_literal($field->initializer);
+					}
 					$field->conversion = $type->prepare_declaration_conversion($field->initializer, conversion_context::typed_destination);
 				}
 				$field_bytes = $type instanceof self ? $type->array_bytes() : ($type instanceof fixed_array_type ? $type->bytes : 0);
