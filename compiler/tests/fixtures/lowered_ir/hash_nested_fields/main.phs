@@ -1,0 +1,55 @@
+function one_key():int {return 1;}
+function same_key(string $v):string {return $v;}
+class Tables {
+    public hash<vector<int>,int> $numbers;
+    public hash<vector<int>,string> $names;
+    public hash<hash<int,int>,string> $groups;
+}
+function fail():int {echo "!";throw new Exception("stop");}
+function failname():string {echo "!";throw new Exception("stop");}
+function numbers():void {
+    $h = new Tables();
+    $original hash<vector<int>,int> = [1=>[2,3]];
+    $h->numbers = $original;
+    $edit = $h->numbers[1]; $edit[0] = 7;
+    $old = $h->numbers[1]; echo $old[0];
+    $h->numbers[1] = $edit;
+    $source = $original[1]; $changed = $h->numbers[1]; echo $source[0],$changed[0];
+    try { $h->numbers = [1=>[2,3],fail()=>[2,3]]; } catch(Exception $e) {
+        $saved = $h->numbers[1]; echo $saved[0];
+    }
+    if (cli_argc() === 2) { $h->numbers = [1=>[2,3],one_key()=>[2,3]]; }
+    $h->numbers[1][0] = 8; $direct = $h->numbers[1]; echo $direct[0];
+    $h->numbers = $original; $again = $h->numbers[1]; echo $again[0];
+}
+function names():void {
+    $h = new Tables();
+    $original hash<vector<int>,string> = ["one"=>[2,3]];
+    $h->names = $original;
+    $edit = $h->names["one"]; $edit[0] = 7;
+    $old = $h->names["one"]; echo $old[0];
+    $h->names["one"] = $edit;
+    $source = $original["one"]; $changed = $h->names["one"]; echo $source[0],$changed[0];
+    try { $h->names = ["one"=>[2,3],failname()=>[2,3]]; } catch(Exception $e) {
+        $saved = $h->names["one"]; echo $saved[0];
+    }
+    if (cli_argc() === 3) { $h->names = ["one"=>[2,3],same_key("one")=>[2,3]]; }
+    $h->names["one"][0] = 8; $direct = $h->names["one"]; echo $direct[0];
+    $h->names = $original; $again = $h->names["one"]; echo $again[0];
+}
+function groups():void {
+    $h = new Tables();
+    $original hash<hash<int,int>,string> = ["group"=>[0=>2,1=>3]];
+    $h->groups = $original;
+    $edit = $h->groups["group"]; $edit[0] = 7;
+    $old = $h->groups["group"]; echo $old[0];
+    $h->groups["group"] = $edit;
+    $source = $original["group"]; $changed = $h->groups["group"]; echo $source[0],$changed[0];
+    try { $h->groups = ["group"=>[0=>2,1=>3],failname()=>[0=>2,1=>3]]; } catch(Exception $e) {
+        $saved = $h->groups["group"]; echo $saved[0];
+    }
+    if (cli_argc() === 4) { $h->groups = ["group"=>[0=>2,1=>3],same_key("group")=>[0=>2,1=>3]]; }
+    $h->groups["group"][0] = 8; $direct = $h->groups["group"]; echo $direct[0];
+    $h->groups = $original; $again = $h->groups["group"]; echo $again[0];
+}
+numbers();echo "|";names();echo "|";groups();return 0;

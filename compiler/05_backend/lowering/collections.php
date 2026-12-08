@@ -36,11 +36,14 @@ trait Lowered_Collections
 	/** Hold the shared root of a field chain while evaluating an index or a mutating RHS. */
 	private function collection_place(ast_expression $source): scalar_place
 	{
-		if ($source instanceof ast_index_expression && isset(lowered_layout::NESTED_HASH_VALUES[self::application_hash_field($source->receiver->type_def())])) {
-			$kind = self::native_integer_hash($source->type_def());
-			$slot = $this->function->place($kind->value);
-			$this->initialize_hash($slot, $kind, $source);
-			return $slot;
+		if ($source instanceof ast_index_expression && $source->type_def() instanceof hash_type_definition) {
+			$table = self::application_hash_field($source->receiver->type_def());
+			$entry = lowered_hash_storage::tryFrom($table ?? '')?->entry_lifetime();
+			if ($entry !== null) {
+				$slot = $this->function->place($entry->value);
+				$this->initialize_hash($slot, $entry, $source);
+				return $slot;
+			}
 		}
 		if (!$source instanceof ast_field_expression) return $this->reference($source);
 		$base_type = $source->receiver->type_def();
@@ -75,9 +78,8 @@ trait Lowered_Collections
 					$table = $slot;
 					continue;
 				}
-				$slot = $this->function->temporary_place(lowered_layout::NESTED_HASH_VALUES[$table->type] ?? match ($table->type) {
-					'hash_string_sequence' => 'sequence', 'hash_string_vector_table' => 'hash_string_vector', 'hash_string_vector', 'hash_vector' => 'vector',
-				});
+				$element = $table->type === 'hash_string_sequence' ? 'sequence' : lowered_hash_storage::from($table->type)->entry_lifetime()->value;
+				$slot = $this->function->temporary_place($element);
 				$this->function->instructions[] = new lowered_hash_slot($table, $key, $slot);
 				$table = $slot;
 			}

@@ -140,6 +140,7 @@ extern "C" void scpp_hash_string_sequence_read(const string_sequence_hash* table
 
 static_assert(sizeof(string_keyed_hash_table) == sizeof(void*) && alignof(string_keyed_hash_table) == alignof(void*));
 extern "C" void scpp_hash_nested_string_init(void* dst) noexcept { new (dst) string_keyed_hash_table(); }
+extern "C" void scpp_hash_nested_string_take(string_keyed_hash_table* dst, string_keyed_hash_table* src) noexcept { dst->take(*src); }
 extern "C" void scpp_hash_nested_string_copy(void* dst, const string_keyed_hash_table* src) { new (dst) string_keyed_hash_table(*src); }
 extern "C" void scpp_hash_nested_string_assign(string_keyed_hash_table* dst, const string_keyed_hash_table* src) { *dst = *src; }
 extern "C" void scpp_hash_nested_string_drop(string_keyed_hash_table* table) noexcept { table->~string_keyed_hash_table(); }
@@ -152,6 +153,7 @@ extern "C" int64_t scpp_hash_nested_string_size(const string_keyed_hash_table* t
 
 static_assert(sizeof(integer_keyed_hash_table) == sizeof(void*) && alignof(integer_keyed_hash_table) == alignof(void*));
 extern "C" void scpp_hash_nested_integer_init(void* dst) noexcept { new (dst) integer_keyed_hash_table(); }
+extern "C" void scpp_hash_nested_integer_take(integer_keyed_hash_table* dst, integer_keyed_hash_table* src) noexcept { dst->take(*src); }
 extern "C" void scpp_hash_nested_integer_copy(void* dst, const integer_keyed_hash_table* src) { new (dst) integer_keyed_hash_table(*src); }
 extern "C" void scpp_hash_nested_integer_assign(integer_keyed_hash_table* dst, const integer_keyed_hash_table* src) { *dst = *src; }
 extern "C" void scpp_hash_nested_integer_drop(integer_keyed_hash_table* table) noexcept { table->~integer_keyed_hash_table(); }
@@ -190,6 +192,8 @@ extern "C" void scpp_hash_string_vector_table_require_absent(const string_vector
 
 static_assert(sizeof(vector_hash) == sizeof(void*) && alignof(vector_hash) == alignof(void*));
 extern "C" void scpp_hash_vector_init(void* dst) noexcept { new (dst) vector_hash(); }
+extern "C" void scpp_hash_vector_take(vector_hash* dst, vector_hash* src) noexcept { dst->take(*src); }
+extern "C" void scpp_hash_vector_assign(vector_hash* dst, const vector_hash* src) { *dst = *src; }
 extern "C" void scpp_hash_vector_copy(void* dst, const vector_hash* src) { new (dst) vector_hash(*src); }
 extern "C" void scpp_hash_vector_drop(vector_hash* table) noexcept { table->~vector_hash(); }
 extern "C" void scpp_hash_vector_set(vector_hash* table, int64_t key, const scpp::vector_int64* src) {

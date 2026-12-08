@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
+parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -39,6 +39,8 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
+        if args.case == 'hash_nested_fields':
+            helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
         if args.case == 'await_vector':
             helpers.append(native / 'tasks.cpp')
         if args.case in ('owner_hash', 'yield_vector'):
@@ -68,6 +70,16 @@ def verify(work, mode):
         for count, result in enumerate(cases):
             p = subprocess.run([exe, *(['arg'] * count)], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case == 'hash_nested_fields':
+        # Read copy, source, written field, throwing key, surviving field, nested write, replacement.
+        complete = b'227!782'
+        for count in range(4):
+            argv = ['duplicate'] * count
+            result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+            expected = (0, b'|'.join([complete] * 3), b'') if count == 0 else (
+                1, b'|'.join([complete] * (count - 1) + [b'227!7']), b'duplicate_initializer_key\n')
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, argv, result)
         return
     if args.case == 'hash_literals':
         cases = [(0, b'142536|5/7/5', b''), (1, b'141536', b'duplicate_initializer_key\n'),
