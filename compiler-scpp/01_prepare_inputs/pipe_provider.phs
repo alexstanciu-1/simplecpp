@@ -26,11 +26,7 @@ final class Pipe_Provider implements expression_provider
 	private const int PREFIX_BYTES = 12;
 
 	/** PROPERTIES */
-	###:migration_issue:invalid_type:class:Pipe_Provider:property:process:type:mixed Identify concrete alternatives before choosing storage.
-	private mixed $process = null;
-	/** @var resource[] */
-	###:migration_issue:ownership:class:Pipe_Provider:property:pipes:type:array Pipe slots have distinct stream directions. Preserve process cleanup on failure.
-	private array $pipes = [];
+	private ?process_channel $channel = null;
 	private int $sequence = 0;
 	/** @var array<string,string> Uploaded sources by logical path. */
 	private hash<string,string> $sources = [];
@@ -53,10 +49,11 @@ final class Pipe_Provider implements expression_provider
 	public readonly string $identity;
 	private readonly bool $site_units;
 	private readonly bool $block_cache;
+	private readonly int $reply_timeout_ms;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Pipe_Provider:method:__construct
-	public function __construct(set:$executable, set:$provider_id, set:$module_root, set:$identity, set:$site_units = false, set:$block_cache = true)
+	public function __construct(set:$executable, set:$provider_id, set:$module_root, set:$identity, set:$site_units = false, set:$block_cache = true, set:$reply_timeout_ms = 60000)
 	{
 		throw new \Exception("Unported class:Pipe_Provider:method:__construct");
 	}

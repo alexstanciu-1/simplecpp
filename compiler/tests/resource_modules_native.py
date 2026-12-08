@@ -277,3 +277,32 @@ if sys.argv[2] == 'headers':
             assert header.relative_to(public).as_posix() in includes
             for forbidden in ('/curl/curl.h','/sys/wait.h','/stdio.h','/private/', '/scpp/php/', '/scpp/js/', '/gtk/', '/webkit2/', '/webkit/', '/mysql.h'):
                 assert forbidden not in includes, (header, forbidden)
+
+if sys.argv[2] == 'channel':
+    def check_channel(work):
+        (work/'worker.php').write_text('<?php fwrite(STDERR,"channel stderr"); '
+                                       'echo str_repeat("r", 1048576); '
+                                       'if (stream_get_contents(STDIN,1048576) === str_repeat("q",1048576)) echo "!";')
+        run = subprocess.run([work/'run'], cwd=work, capture_output=True, timeout=10)
+        assert (run.returncode, run.stdout, run.stderr) == (0, b'', b'channel stderr'), run
+
+    prove('process', r'''
+class Holder { public ?process_channel $channel = null; }
+$holder = new Holder();
+$args vector<string> = ["worker.php"];
+$c = new process_channel(PHP_BIN,$args,"");
+$holder->channel = $c;
+$wire = str_repeat("q",1048576);
+$pending = "";
+$sent int = 0;
+$c->renew(5000);
+while (strlen($pending) < 1048577) {
+    $pending .= $c->step($wire,$sent);
+}
+if ($sent !== 1048576 || $pending !== str_repeat("r",1048576)."!") { return 1; }
+$c->close();
+$c->close();
+try { $c->renew(100); return 2; } catch (Exception $closed) {}
+return 0;
+'''.replace('PHP_BIN', json.dumps(shutil.which('php'))),
+          'process_channel_open("/bin/true",[],"")', runner=check_channel)

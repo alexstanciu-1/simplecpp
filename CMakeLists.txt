@@ -816,6 +816,10 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_csv_native.py ${CMAKE_CXX_COMPILER})
   endif()
   if(SCPP_ENABLE_PROCESS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_test(NAME compiler_provider_channel COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_channel.php)
+    add_test(NAME compiler_process_channel_native COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resource_modules_native.py ${CMAKE_CXX_COMPILER} channel)
     add_test(NAME compiler_fragment_phs_native COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/resource_modules_native.py ${CMAKE_CXX_COMPILER} fragment)
   endif()

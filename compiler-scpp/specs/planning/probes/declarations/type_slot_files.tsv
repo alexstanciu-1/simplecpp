@@ -4,7 +4,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 01_prepare_inputs/file	5	5	0	0	0
 01_prepare_inputs/manifest	49	46	0	3	0
 01_prepare_inputs/modules	57	54	0	3	0
-01_prepare_inputs/pipe_provider	83	79	2	2	0
+01_prepare_inputs/pipe_provider	84	81	2	1	0
 01_prepare_inputs/program	47	45	0	2	0
 01_prepare_inputs/project_records	76	73	0	3	0
 01_prepare_inputs/provider_records	178	169	0	9	0
@@ -122,6 +122,7 @@ host/fragment_worker	2	2	0	0	0
 host/frontend_daemon	0	0	0	0	0
 host/frontend_service	16	13	1	2	0
 host/native_build	45	39	0	6	0
+host/process_channel	16	0	11	5	0
 host/program	15	14	0	1	0
 host/qualification	24	23	0	1	0
 host/regex	5	5	0	0	0

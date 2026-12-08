@@ -2,11 +2,11 @@
 
 Doc Status: planning
 
-Tested locally on WSL2 Linux against `6c257aa4f`. The [on-demand probe](probes/process_channel/probe.cpp)
-uses the private interactive launcher from `runtime/src/process/process.cpp` in the
-same translation unit. It shares the real process handle's ownership and cleanup.
-The candidate I/O loop is experimental. The runtime publication, fragment client
-and PHP provider continue to use their existing implementations.
+The initial investigation used the private fragment launcher at `6c257aa4f`.
+The [probe](probes/process_channel/probe.cpp) now exchanges bytes through the
+published process channel. It uses private descriptors to force backpressure
+and inspect cleanup. The PHP bootstrap uses nonblocking pipes to implement
+the same step and deadline contract for Pipe_Provider.
 
 ## Reuse boundary
 

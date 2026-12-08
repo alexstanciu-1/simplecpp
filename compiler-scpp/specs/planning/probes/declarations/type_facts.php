@@ -7,8 +7,11 @@ require 'compiler/boot.php';
 $dir = $argv[1];
 $frontend = new Source_Frontend();
 $files = [];
-foreach (json_decode(file_get_contents("$dir/module/module.json"), true)['sources'] as $path) {
-    $files[$path] = $frontend->collect(File_Loader::load("$dir/module/$path", flavor::php), availability: new type_availability(["runtime-numeric"]));
+$manifest = json_decode(file_get_contents("$dir/module/module.json"), true);
+$availability = new type_availability(array_map(static fn(string $name): string => 'runtime-' . $name,
+    $manifest['dependencies']['runtime']['modules']));
+foreach ($manifest['sources'] as $path) {
+    $files[$path] = $frontend->collect(File_Loader::load("$dir/module/$path", flavor::php), availability: $availability);
 }
 $files = array_replace($files, Trait_Composition::replacements($files));
 $scope = Symbol_Publication::completed($files);

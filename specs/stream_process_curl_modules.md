@@ -53,6 +53,18 @@ fields containing backslashes and quotes, pass an empty escape to both helpers.
 Build tools can use the process module's [function-fragment client](compiler_frontends.md#calling-the-fragment-frontend-from-simple-c)
 to retain one compiler worker across requests for registered sources.
 
+On Linux, `new process_channel(executable, args, cwd)` opens a persistent duplex
+channel to one worker. It inherits the parent's stderr. Pass an absolute executable,
+a vector of literal arguments and an absolute working directory or the empty string.
+Aliases share the worker. Before an exchange call `$channel->renew($milliseconds)`
+with a positive timeout. Each `$channel->step($wire, $sent)` waits for readiness,
+advances the supplied byte offset as it writes, and returns available output bytes.
+Start the offset at zero and keep the wire stable across steps. A step may return
+an empty string after making write progress. Framing belongs to the caller.
+The provider renews its monotonic 60-second deadline after each validated reply.
+EOF, I/O failure and timeout raise an exception and close the channel. Explicit
+`close()` is idempotent. Closing or dropping the last owner releases the worker.
+
 The general surface publishes process_start(executable, args, input, timeout_ms[, cwd])
 returning result<process_handle>. Executable, input and cwd are strings, args is a
 vector<string> and timeout_ms is an integer. Linux launches the absolute executable

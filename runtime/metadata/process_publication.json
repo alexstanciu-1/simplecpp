@@ -1,6 +1,10 @@
 {
-  "types": {"fragment_session": {"carriers": []}, "function_fragment": {"fields": {"ok": "bool_t", "parameters": "vector_string", "body_start": "int64", "body_end": "int64", "resume_offset": "int64", "error_path": "string", "error_offset": "int64", "error_message": "string"}, "carriers": []}, "process_handle": {"carriers": ["result"]}, "process_output": {"fields": {"stdout_text": "string", "stderr_text": "string", "exit_code": "int64", "signal": "int64", "timed_out": "bool_t", "stopped": "bool_t"}, "carriers": ["result"]}},
+  "types": {"process_channel": {"carriers": ["nullable"]}, "fragment_session": {"carriers": []}, "function_fragment": {"fields": {"ok": "bool_t", "parameters": "vector_string", "body_start": "int64", "body_end": "int64", "resume_offset": "int64", "error_path": "string", "error_offset": "int64", "error_message": "string"}, "carriers": []}, "process_handle": {"carriers": ["result"]}, "process_output": {"fields": {"stdout_text": "string", "stderr_text": "string", "exit_code": "int64", "signal": "int64", "timed_out": "bool_t", "stopped": "bool_t"}, "carriers": ["result"]}},
   "operations": [
+    {"native": "channel_open", "constructor": "process_channel", "general": ["process_channel_open"], "parameters": ["string","vector_string","string"], "result": "process_channel"},
+    {"native": "channel_renew", "method": "renew", "general": ["process_channel_renew"], "parameters": ["process_channel","int64"], "result": "void"},
+    {"native": "channel_step", "method": "step", "general": ["process_channel_step"], "parameters": ["process_channel","string","int64"], "mutable_parameters": [2], "result": "string"},
+    {"native": "channel_close", "method": "close", "general": ["process_channel_close"], "parameters": ["process_channel"], "result": "void"},
     {"native": "fragment_open", "general": ["fragment_open"], "parameters": ["string","string"], "result": "fragment_session"},
     {"native": "fragment_register", "general": ["fragment_register"], "parameters": ["fragment_session","string","string"], "result": "int64"},
     {"native": "fragment_parse", "general": ["fragment_parse"], "parameters": ["fragment_session","int64","int64"], "result": "function_fragment"},

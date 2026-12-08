@@ -297,3 +297,12 @@ A missing body and an incorrect ID each reported the second site and preserved
 the published manifest. Recovery matched the baseline with distinct bodies
 in their original slots. All 149 staged files parse. Grouped preparation now
 reports 116 diagnostics across 42 files.
+
+### G2 provider process channel
+
+The provider holds a nullable process channel. The Linux process publication
+supplies the native handle and the bootstrap adapter owns PHP stream resources.
+Enable the process module for the grouped mirror check. All 150 staged files
+parse. Preparation reports 115 diagnostics across 41 files and closes G2.
+Compared with `7f8ded106`, both cache modes preserved request bytes, pre-change
+bundle reuse and recovery after a rejected second reply.

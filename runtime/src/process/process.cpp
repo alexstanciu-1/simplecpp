@@ -14,6 +14,7 @@
 
 #if defined(__linux__)
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <pthread.h>
 #include <sys/resource.h>
@@ -148,10 +149,14 @@ struct process_handle_state final {
 }
 namespace scpp::process {
 
+enum class launch_mode { captured, fragment, channel };
+
 static result_process_handle launch(const string &executable, const vector_string &args,
-	const string &input, int64 timeout_ms, const string &cwd, bool interactive) {
+	const string &input, int64 timeout_ms, const string &cwd, launch_mode mode) {
 #if defined(__linux__)
 	using namespace process_detail;
+	const bool interactive = mode != launch_mode::captured;
+	const bool inherit_stderr = mode == launch_mode::channel;
 	const std::string path(executable.data(), executable.size());
 	const std::string directory(cwd.data(), cwd.size());
 	if (path.empty() || path[0] != '/' || path.find('\0') != std::string::npos ||
@@ -177,7 +182,7 @@ static result_process_handle launch(const string &executable, const vector_strin
 	auto &s = *detail::process_handle_access::get(value);
 	int code;
 	descriptor peer;
-	if ((code = private_file(s.err))) return result_process_handle{os_failure("start/stderr", code)};
+	if (!inherit_stderr && (code = private_file(s.err))) return result_process_handle{os_failure("start/stderr", code)};
 	if (interactive) {
 		int pair[2];
 		if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair) != 0)
@@ -191,8 +196,8 @@ static result_process_handle launch(const string &executable, const vector_strin
 			peer.value = high;
 		}
 		timeval timeout{30, 0};
-		if (::setsockopt(s.input.value, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) ||
-		    ::setsockopt(s.input.value, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)))
+		if (mode == launch_mode::fragment && (::setsockopt(s.input.value, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) ||
+		    ::setsockopt(s.input.value, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout))))
 			return result_process_handle{os_failure("start/socket-timeout", errno)};
 	} else {
 		if ((code = private_file(s.input)) || (code = private_file(s.out))) return result_process_handle{os_failure("start/tempfile", code)};
@@ -235,7 +240,7 @@ static result_process_handle launch(const string &executable, const vector_strin
 		if (launch_error != 0) {
 			// Keep the first signal setup error for the launch report below.
 		} else if (::setpgid(0, 0) != 0 || (exec_cwd && ::chdir(exec_cwd) != 0) ||
-			::dup2(in_fd, 0) < 0 || ::dup2(out_fd, 1) < 0 || ::dup2(err_fd, 2) < 0 ||
+			::dup2(in_fd, 0) < 0 || ::dup2(out_fd, 1) < 0 || (!inherit_stderr && ::dup2(err_fd, 2) < 0) ||
 			::sigprocmask(SIG_SETMASK, &empty_mask, nullptr) != 0) {
 			launch_error = errno;
 		} else {
@@ -280,7 +285,7 @@ static result_process_handle launch(const string &executable, const vector_strin
 }
 
 result_process_handle start(const string &executable, const vector_string &args, const string &input, int64 timeout_ms, const string &cwd) {
-	return launch(executable, args, input, timeout_ms, cwd, false);
+	return launch(executable, args, input, timeout_ms, cwd, launch_mode::captured);
 }
 
 result_bool_t poll(const process_handle &value) {
@@ -397,4 +402,5 @@ result_process_handle start(const string& executable, const vector_string& args,
 }
 }
 #include "fragment_client.hpp"
+#include "channel.hpp"
 #include "process_values.hpp"

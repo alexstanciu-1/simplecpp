@@ -21,9 +21,7 @@ final class Pipe_Provider implements expression_provider
 	private const PREFIX_BYTES = 12;
 
 	/** PROPERTIES */
-	private mixed $process = null;
-	/** @var resource[] */
-	private array $pipes = [];
+	private ?process_channel $channel = null;
 	private int $sequence = 0;
 	/** @var array<string,string> Uploaded sources by logical path. */
 	private array $sources /** array<string,string> */ = [];
@@ -41,18 +39,14 @@ final class Pipe_Provider implements expression_provider
 	private array $block_ranks /** array<string,array<string,array<int,int>>> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(private readonly string $executable, private readonly string $provider_id, private readonly string $module_root, public readonly string $identity, private readonly bool $site_units = false, private readonly bool $block_cache = true)
+	public function __construct(private readonly string $executable, private readonly string $provider_id, private readonly string $module_root, public readonly string $identity, private readonly bool $site_units = false, private readonly bool $block_cache = true, private readonly int $reply_timeout_ms = 60000)
 	{
 	}
 
 	/** DESTRUCTOR */
 	public function __destruct()
 	{
-		foreach ($this->pipes as $pipe) fclose($pipe);
-		if (is_resource($this->process)) {
-			proc_terminate($this->process);
-			proc_close($this->process);
-		}
+		$this->channel?->close();
 	}
 
 	/** METHODS */
@@ -62,10 +56,10 @@ final class Pipe_Provider implements expression_provider
 	{
 		$source = $requests[0]->source;
 		$offset = $requests[0]->offset;
-		if ($this->process === null) {
-			$this->process = proc_open([$this->executable],[0 => ['pipe','r'],1 => ['pipe','w'],2 => STDERR],$this->pipes,$this->module_root);
-			if (!is_resource($this->process)) throw new diagnostic($source,$offset,'Cannot start provider ' . $this->provider_id);
-			foreach ($this->pipes as $pipe) stream_set_blocking($pipe,false);
+		try {
+			$channel = $this->channel ??= new process_channel($this->executable, [], $this->module_root);
+		} catch (\RuntimeException $error) {
+			throw new diagnostic($source, $offset, 'Cannot start provider ' . $this->provider_id . ': ' . $error->getMessage());
 		}
 		$wire = '';
 		$first_id = $this->sequence + 1;
@@ -77,54 +71,56 @@ final class Pipe_Provider implements expression_provider
 		$sent = 0;
 		$pending = '';
 		$received = 0;
-		$deadline = microtime(true) + 60;
-		while ($received < count($requests)) {
-			$request = $requests[$received];
-			$source = $request->source;
-			$offset = $request->offset;
-			$read = [$this->pipes[1]];
-			$write = $sent < strlen($wire) ? [$this->pipes[0]] : [];
-			$except = [];
-			$remaining = $deadline - microtime(true);
-			if ($remaining <= 0 || !stream_select($read,$write,$except,(int)$remaining,(int)(fmod($remaining,1.0)*1000000))) {
-				throw new diagnostic($source,$offset,'Provider request timed out: ' . $this->provider_id . ' ' . $request->operation->name());
-			}
-			if ($write !== []) {
-				$count = @fwrite($this->pipes[0],substr($wire,$sent,65536));
-				if ($count === false || $count === 0) throw new diagnostic($source,$offset,'Provider closed its input: ' . $this->provider_id);
-				$sent += $count;
-			}
-			if ($read === []) continue;
-			$chunk = fread($this->pipes[1],65536);
-			if ($chunk === false || $chunk === '') throw new diagnostic($source,$offset,'Provider closed its output: ' . $this->provider_id);
-			if (!str_contains($chunk,"\n")) {
-				$pending .= $chunk;
-				continue;
-			}
-			$lines = explode("\n",$chunk);
-			$lines[0] = $pending . $lines[0];
-			$pending = array_pop($lines);
-			foreach ($lines as $line) {
-				if (!isset($requests[$received])) throw new diagnostic($source,$offset,'Unexpected extra provider response');
+		try {
+			$channel->renew($this->reply_timeout_ms);
+			while ($received < count($requests)) {
 				$request = $requests[$received];
 				$source = $request->source;
 				$offset = $request->offset;
-				$reply = json_decode($line,true);
-				if (!is_array($reply) || ($reply['id'] ?? null) !== $first_id + $received || ($reply['version'] ?? null) !== 1) {
-					throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id);
+				$chunk = $channel->step($wire, $sent);
+				if ($chunk === '') continue;
+				if (!str_contains($chunk,"\n")) {
+					$pending .= $chunk;
+					continue;
 				}
-				if (isset($reply['error'])) {
-					$error = $reply['error'];
-					$position = $error['offset'] ?? $offset;
-					throw new diagnostic($source,is_int($position) && $position >= 0 && $position <= strlen($source->content) ? $position : $offset,
-						is_string($error['message'] ?? null) ? $error['message'] : 'Invalid provider error');
+				$lines = explode("\n",$chunk);
+				$lines[0] = $pending . $lines[0];
+				$pending = array_pop($lines);
+				foreach ($lines as $line) {
+					if (!isset($requests[$received])) throw new diagnostic($source,$offset,'Unexpected extra provider response');
+					$request = $requests[$received];
+					$source = $request->source;
+					$offset = $request->offset;
+					$reply = json_decode($line,true);
+					if (!is_array($reply) || ($reply['id'] ?? null) !== $first_id + $received || ($reply['version'] ?? null) !== 1) {
+						throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id);
+					}
+					if (isset($reply['error'])) {
+						$error = $reply['error'];
+						$position = $error['offset'] ?? $offset;
+						throw new diagnostic($source,is_int($position) && $position >= 0 && $position <= strlen($source->content) ? $position : $offset,
+							is_string($error['message'] ?? null) ? $error['message'] : 'Invalid provider error');
+					}
+					$request->operation->accept($reply, $request, $this->provider_id);
+					++$received;
+					$channel->renew($this->reply_timeout_ms);
 				}
-				$request->operation->accept($reply, $request, $this->provider_id);
-				++$received;
-				$deadline = microtime(true) + 60;
 			}
+			if ($pending !== '' || $sent !== strlen($wire)) throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id);
+		} catch (diagnostic $error) {
+			$channel->close();
+			throw $error;
+		} catch (\RuntimeException $error) {
+			$channel->close();
+			$reason = $error->getMessage();
+			if ($reason === 'timed out') {
+				throw new diagnostic($source, $offset, 'Provider request timed out: ' . $this->provider_id . ' ' . $request->operation->name());
+			}
+			throw new diagnostic($source, $offset, 'Provider ' . $this->provider_id . ': ' . $reason);
+		} catch (\Throwable $error) {
+			$channel->close();
+			throw $error;
 		}
-		if ($pending !== '' || $sent !== strlen($wire)) throw new diagnostic($source,$offset,'Invalid provider response: ' . $this->provider_id);
 	}
 
 	/** @param array<string,provider_source_cache> $files */

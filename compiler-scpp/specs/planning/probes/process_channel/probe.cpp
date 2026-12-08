@@ -1,4 +1,4 @@
-// Investigation only: compile in the same TU to exercise the real private launcher and reaper.
+// Access the private descriptor only to establish backpressure and observe cleanup.
 #include "process.cpp"
 #include <poll.h>
 #include <filesystem>
@@ -14,50 +14,21 @@ void check(bool ok, const char* message) {
 }
 
 struct channel {
-    scpp::process_handle worker;
+    scpp::process_channel handle;
 
     channel(const char* executable, const char* argument) {
         scpp::vector_string args;
         args.append(scpp::string{argument, static_cast<scpp::int64>(std::strlen(argument))});
-        auto result = scpp::process::launch(
-            scpp::string{executable, static_cast<scpp::int64>(std::strlen(executable))}, args, {}, 0, {}, true);
-        if (!result.has_value()) {
-            auto message = result.error().get_message();
-            throw std::runtime_error(std::string(message.data(), message.size()));
-        }
-        worker = result.value();
+        handle = scpp::process::channel_open(scpp::string{executable}, args, {});
     }
 
-    auto& state() { return *scpp::detail::process_handle_access::get(worker); }
+    auto& state() {
+        auto* channel = scpp::detail::process_channel_access::get(handle);
+        return *scpp::detail::process_handle_access::get(channel->worker);
+    }
     int fd() { return state().input.value; }
-    void close() { check(scpp::process::close(worker).has_value(), "close"); }
+    void close() { scpp::process::channel_close(handle); }
 
-    // One bounded read and write per wake. Framing and deadline renewal belong to the caller.
-    std::size_t step(std::string_view& pending, char* buffer, std::size_t capacity, Clock::time_point deadline) {
-        check(state().owner == ::getpid() && !state().closed, "closed or inherited channel");
-        for (;;) {
-            auto left = deadline - Clock::now();
-            if (left <= Clock::duration::zero()) throw std::system_error(ETIMEDOUT, std::generic_category());
-            pollfd p{fd(), static_cast<short>(POLLIN | (pending.empty() ? 0 : POLLOUT)), 0};
-            int ready = ::poll(&p, 1, static_cast<int>(std::min<int64_t>(
-                std::chrono::ceil<std::chrono::milliseconds>(left).count(), INT_MAX)));
-            if (!ready || (ready < 0 && errno == EINTR)) continue;
-            if (ready < 0) throw std::system_error(errno, std::generic_category());
-            check(!(p.revents & POLLNVAL), "invalid channel fd");
-            ssize_t n = 0;
-            if (p.revents & (POLLIN | POLLHUP | POLLERR)) {
-                n = ::recv(fd(), buffer, capacity, MSG_DONTWAIT);
-                if (n == 0) throw std::runtime_error("worker EOF");
-                if (n < 0 && errno != EINTR && errno != EAGAIN) throw std::system_error(errno, std::generic_category());
-            }
-            if (p.revents & POLLOUT && !pending.empty()) {
-                auto sent = ::send(fd(), pending.data(), std::min(pending.size(), std::size_t{65536}), MSG_DONTWAIT | MSG_NOSIGNAL);
-                if (sent > 0) pending.remove_prefix(sent);
-                else if (sent < 0 && errno != EINTR && errno != EAGAIN) throw std::system_error(errno, std::generic_category());
-            }
-            return n > 0 ? static_cast<std::size_t>(n) : 0;
-        }
-    }
 };
 
 constexpr int frames = 64, request_size = 4096, reply_size = 131072;
@@ -108,12 +79,13 @@ void batch_worker() {
 }
 
 void exchange(channel& c, std::string_view input, std::string_view expected) {
-    auto deadline = Clock::now() + 5s;
-    while (!input.empty() || !expected.empty()) {
-        char buf[16384];
-        auto n = c.step(input, buf, sizeof(buf), deadline);
-        check(expected.starts_with(std::string_view(buf, n)), "wrong response bytes or order");
-        expected.remove_prefix(n);
+    scpp::string wire{input.data(), static_cast<scpp::int64>(input.size())};
+    scpp::int64 sent = 0;
+    scpp::process::channel_renew(c.handle, 5000);
+    while (sent != wire.size() || !expected.empty()) {
+        auto bytes = scpp::process::channel_step(c.handle, wire, sent);
+        check(expected.starts_with(std::string_view(bytes.data(), bytes.size())), "wrong response bytes or order");
+        expected.remove_prefix(bytes.size());
     }
 }
 
@@ -154,24 +126,22 @@ void timeout_case(const char* mode) {
         pid = c.state().child;
         small_buffer(c.fd());
         std::string data(1024 * 1024, 'x');
-        std::string_view pending(data);
-        char buf[64];
+        scpp::string wire{data.data(), static_cast<scpp::int64>(data.size())};
+        scpp::int64 sent = 0;
+        auto alias = c.handle;
         auto start = Clock::now();
-        auto deadline = start + 150ms;
+        scpp::process::channel_renew(c.handle, 150);
         try {
-            for (;;) c.step(pending, buf, sizeof(buf), deadline);
-        } catch (const std::system_error& error) {
-            check(error.code().value() == ETIMEDOUT, "wrong timeout error");
+            for (;;) (void)scpp::process::channel_step(c.handle, wire, sent);
+        } catch (const scpp::exception& error) {
+            auto msg = error.get_message();
+            check(std::string_view(msg.data(), msg.size()).contains("timed out"), "wrong timeout error");
         }
         elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
-        check(elapsed >= 149 && elapsed < 1500 && !pending.empty(), "deadline or partial write");
-        if (std::string_view(mode) == "trickle") {
-            auto alias = c.worker;
-            c.close();
-            check(scpp::detail::process_handle_access::get(alias)->closed, "alias still open");
-            reaped(pid);
-        }
-        // The silent case exercises last-owner destruction without an explicit close.
+        check(elapsed >= 149 && elapsed < 1500 && sent < wire.size(), "deadline or partial write");
+        check(c.state().closed, "alias still open");
+        reaped(pid);
+        scpp::process::channel_close(alias);
     }
     reaped(pid);
     std::cout << mode << ": " << elapsed << " ms; child reaped\n";
@@ -205,8 +175,9 @@ int main(int argc, char** argv) try {
         pid = c.state().child;
         exchange(c, "", "ab");
         throw std::runtime_error("missing EOF");
-    } catch (const std::runtime_error& error) {
-        check(std::string_view(error.what()) == "worker EOF", "incomplete response");
+    } catch (const scpp::exception& error) {
+        auto message = error.get_message();
+        check(std::string_view(message.data(), message.size()).contains("closed its output"), "incomplete response");
     }
     reaped(pid);
     {

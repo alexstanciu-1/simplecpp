@@ -145,7 +145,7 @@ function renderResourceModules(array $plan, array &$files): void {
                 $carrier = $plan['resource_carriers'][$name];
                 [$decl, $impl] = renderCarrier($plan, $carrier);
                 $h .= includeHeader($plan['carriers_header']) . includeHeader($catalog['types'][$carrier['payload']]) . "namespace scpp {\n$decl}\n";
-                $defs .= "namespace scpp {\n$impl}\n";
+                $defs .= includeHeader($header) . "namespace scpp {\n$impl}\n";
             } elseif (isset($plan['resource_types'][$name]['fields'])) {
                 $decl = '';
                 $includes = [];

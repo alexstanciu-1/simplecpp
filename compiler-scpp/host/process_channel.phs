@@ -1,0 +1,2 @@
+// The native process module supplies the process_channel handle and operations.
+// PHP's host adapter owns interpreter stream resources only in the bootstrap compiler.

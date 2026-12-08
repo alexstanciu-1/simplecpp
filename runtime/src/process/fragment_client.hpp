@@ -76,7 +76,7 @@ static detail::fragment_session_state &open_session(const fragment_session &sess
 fragment_session fragment_open(const string &php, const string &script) {
     vector_string args;
     args.append(script);
-    auto launched = launch(php, args, {}, 0, {}, true);
+    auto launched = launch(php, args, {}, 0, {}, launch_mode::fragment);
     if (!launched.has_value()) throw_exception(launched.error());
     auto session = detail::fragment_session_access::adopt(new detail::fragment_session_state);
     auto &s = *detail::fragment_session_access::get(session);
