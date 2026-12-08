@@ -204,3 +204,27 @@ files to 141 in 44 files. All 149 staged files parsed. The PHP producer for
 `take_paths` uses object identities from `take_guard`; its signed integer key
 matches `take_ready`. The position-index allowlist uses uint32 token positions.
 The publication contract map distinguishes a missing key from a stored null.
+
+### Optional collection storage qualification
+
+The [optional storage probe](probes/declarations/optional_collection_storage.py)
+checks eight payloads at three independent PHP-flavor declaration positions.
+Run it on demand from the checkout with the Clang preset publication and runtime.
+The native executables distinguish absence, a present empty collection, and a
+populated collection after assignment. They also check snapshot independence,
+assignment back to null and passing an absent value to a by-value parameter.
+The resident probe restores the original generated artifacts after invalid edits.
+
+| Optional payload | Local | Instance field | By-value parameter |
+| --- | --- | --- | --- |
+| `hash<string,string>` | Pass | Pass | Pass |
+| `vector<string>` | Pass | Field admission disabled | Pass |
+| `hash<int,string>`, `hash<bool,string>`, `hash<uint16,string>` | Missing carrier | Missing carrier | Missing carrier |
+| `vector<ast_node>`, `vector<ast_field_assignment>`, `hash<ast_function_declaration,string>` | Missing carrier | Missing carrier | Missing carrier |
+
+A temporary publication enabled the existing `instance_field` flag on the
+nullable string vector and the existing `nullable` flag on the string-keyed
+integer hash. With bindings generated from those two changes, both payloads
+passed native tests across all three positions. The checked-in publication
+remains the baseline above. The other five payloads still need carrier support.
+Omitted writable outputs require a separate call contract.
