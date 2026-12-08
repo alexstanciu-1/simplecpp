@@ -22,8 +22,9 @@ trait Cpp_Hashes
 		if ($kind === 'hash_byte' && $step->op === scalar_opcode::hash_set) $args[2] = "static_cast<scpp::uint8>($args[2])";
 		if ($kind === 'hash_string_vector_table' && $step->op === scalar_opcode::hash_read) return "    $args[2] = scpp_ir::string_vector_hash($args[0].at($args[1]));\n";
 		if ($kind === 'hash_string_sequence' && $step->op === scalar_opcode::hash_read) return "    $args[2] = scpp_ir::sequence($args[0].at($args[1]));\n";
-		if (in_array($kind, ['hash_callable', 'hash_integer_owner'], true) && $step->op === scalar_opcode::hash_read) return "    scpp_ir::publish_hash_key($args[2], $args[0].at($args[1]));\n";
-		if (in_array($kind, ['hash_callable', 'hash_integer_owner'], true) && $step->op === scalar_opcode::hash_set) $args[2] = "scpp_ir::strong_key($args[2])";
+		$entry_lifetime = lowered_hash_storage::tryFrom($kind)?->entry_lifetime();
+		if ($entry_lifetime === builtin_drop::shared && $step->op === scalar_opcode::hash_read) return "    scpp_ir::publish_hash_key($args[2], $args[0].at($args[1]));\n";
+		if ($entry_lifetime === builtin_drop::shared && $step->op === scalar_opcode::hash_set) $args[2] = "scpp_ir::strong_key($args[2])";
 		if (in_array($kind, ['hash_record', 'hash_record_string'], true) && in_array($step->op, [scalar_opcode::hash_insert_record, scalar_opcode::hash_set], true)) {
 			$drop = $step->record_drop === null ? 'nullptr' : 'cleanup_' . $step->record_drop->record . '::drop';
 			if ($step->op === scalar_opcode::hash_insert_record) return "    $args[0].insert_record($args[1], &$args[2], sizeof($args[2]), $drop);\n";

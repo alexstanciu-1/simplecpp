@@ -2,6 +2,27 @@ struct Ticket {
     public int $id = 4;
     public function __destruct() { echo "D", $this->id; }
 }
+class Entry {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo "D", $this->id; }
+}
+class OwnerFields {
+    public hash<Entry,int> $numbers;
+    public hash<Entry,string> $names;
+}
+function duplicate_name(string $key): string { return $key; }
+if (cli_argc() >= 3) {
+    $fields = new OwnerFields();
+    if (cli_argc() === 3) {
+        $fields->numbers = [1 => new Entry(2)];
+        $fields->numbers = [3 => new Entry(3), cli_argc() => new Entry(4)];
+    } else {
+        $fields->names = ["old" => new Entry(2)];
+        $fields->names = ["key" => new Entry(3), duplicate_name("key") => new Entry(4)];
+    }
+    return 99;
+}
 $table hash<int,shared<Ticket>> = [];
 $watch weak<Ticket>;
 {

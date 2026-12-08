@@ -120,14 +120,14 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		$application = self::application_hash_field($type);
-		$hash = in_array($application, ['hash_string_vector','hash_string_vector_table'], true) ? builtin_drop::from($application) : self::native_integer_hash($type);
+		$storage = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '');
+		$hash = $storage !== null ? builtin_drop::from($storage->value) : self::native_integer_hash($type);
 		if ($hash !== null) {
-			$this->scoped(function () use ($statement, $target, $retain, $hash, $application) {
+			$this->scoped(function () use ($statement, $target, $retain, $hash, $storage) {
 				$selected = $retain ? $this->collection_place($target) : null;
 				$value = $this->function->place($hash->value);
 				$this->initialize_hash($value, $hash, $statement->value);
-				$this->function->define($application === null ? scalar_opcode::collection_assign : scalar_opcode::hash_take, [$selected ?? $this->reference($target), $value]);
+				$this->function->define($storage === null ? scalar_opcode::collection_assign : scalar_opcode::hash_take, [$selected ?? $this->reference($target), $value]);
 			});
 			return;
 		}

@@ -38,6 +38,8 @@ using namespace scpp_ir;
 static_assert(sizeof(callable_hash) == sizeof(void*) && alignof(callable_hash) == alignof(void*));
 extern "C" void scpp_hash_callable_init(void* dst) noexcept { new (dst) callable_hash(); }
 extern "C" void scpp_hash_callable_assign(callable_hash* dst, const callable_hash* src) { *dst = *src; }
+extern "C" void scpp_hash_callable_reserve(callable_hash* table, int64_t count) { table->reserve(count); }
+extern "C" void scpp_hash_callable_take(callable_hash* dst, callable_hash* src) noexcept { dst->take(*src); }
 extern "C" void scpp_hash_callable_copy(void* dst, const callable_hash* src) { new (dst) callable_hash(*src); }
 extern "C" void scpp_hash_callable_drop(callable_hash* table) noexcept { table->~callable_hash(); }
 extern "C" void scpp_hash_callable_set(callable_hash* table, const scpp::string* key, scpp::application_control* const* value) {
@@ -53,6 +55,8 @@ extern "C" void scpp_hash_callable_require_absent(const callable_hash* table, co
 static_assert(sizeof(integer_owner_hash) == sizeof(void*) && alignof(integer_owner_hash) == alignof(void*));
 extern "C" void scpp_hash_integer_owner_init(void* dst) noexcept { new (dst) integer_owner_hash(); }
 extern "C" void scpp_hash_integer_owner_assign(integer_owner_hash* dst, const integer_owner_hash* src) { *dst = *src; }
+extern "C" void scpp_hash_integer_owner_reserve(integer_owner_hash* table, int64_t count) { table->reserve(count); }
+extern "C" void scpp_hash_integer_owner_take(integer_owner_hash* dst, integer_owner_hash* src) noexcept { dst->take(*src); }
 extern "C" void scpp_hash_integer_owner_copy(void* dst, const integer_owner_hash* src) { new (dst) integer_owner_hash(*src); }
 extern "C" void scpp_hash_integer_owner_drop(integer_owner_hash* table) noexcept { table->~integer_owner_hash(); }
 extern "C" void scpp_hash_integer_owner_set(integer_owner_hash* table, int64_t key, scpp::application_control* const* value) {

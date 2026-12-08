@@ -27,6 +27,25 @@ final readonly class lowered_record_table
 }
 
 
+/** Owning application tables whose whole field can take a fully constructed replacement. */
+enum lowered_hash_storage: string
+{
+	case string_vectors = 'hash_string_vector';
+	case string_vector_tables = 'hash_string_vector_table';
+	case string_owners = 'hash_callable';
+	case integer_owners = 'hash_integer_owner';
+
+	/** Copying a table copies these values. A shared slot retains its original pointee. */
+	public function entry_lifetime(): builtin_drop
+	{
+		return match ($this) {
+			self::string_vectors => builtin_drop::vector,
+			self::string_vector_tables => builtin_drop::hash_string_vector,
+			self::string_owners, self::integer_owners => builtin_drop::shared,
+		};
+	}
+}
+
 /** Short-lived reference to an existing value, selected after operand effects. */
 final readonly class lowered_hash_slot implements lowered_operation
 {
@@ -200,14 +219,15 @@ trait Lowered_Hashes
 		if ($direct) $this->scoped(fn() => $this->call($src, $slot));
 		if ($read) $this->hash_read_into($src, $slot);
 		if ($src instanceof ast_keyed_collection_expression) $this->scoped(function () use ($src, $slot, $kind) {
+			$entry_lifetime = lowered_hash_storage::tryFrom($kind->value)?->entry_lifetime();
 			$entries = [];
 			foreach ($src->entries as $entry) {
 				if (!in_array($kind, [builtin_drop::hash_byte, builtin_drop::hash_int64, builtin_drop::hash_string], true) && $entry->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($entry);
 				$key = $this->hash_key($entry->key);
 				$expr = $entry->value;
-				if (in_array($kind, [builtin_drop::hash_callable, builtin_drop::hash_integer_owner], true)) {
+				if ($entry_lifetime === builtin_drop::shared) {
 					$value = $this->owner_snapshot(builtin_drop::shared, $expr);
-				} elseif ($kind === builtin_drop::hash_vector || $kind === builtin_drop::hash_string_vector) {
+				} elseif ($kind === builtin_drop::hash_vector || $entry_lifetime === builtin_drop::vector) {
 					$value = $this->function->place('vector');
 					$this->initialize_vector($value, $expr);
 				} elseif ($kind === builtin_drop::hash_string_sequence) {
@@ -216,7 +236,7 @@ trait Lowered_Hashes
 					$inner = builtin_drop::from(lowered_layout::NESTED_HASH_VALUES[$kind->value]);
 					$value = $this->function->place($inner->value);
 					$this->initialize_hash($value, $inner, $expr);
-				} elseif ($kind === builtin_drop::hash_string_vector_table) {
+				} elseif ($entry_lifetime === builtin_drop::hash_string_vector) {
 					$value = $this->function->place('hash_string_vector');
 					$this->initialize_hash($value, builtin_drop::hash_string_vector, $expr);
 				} elseif ($kind === builtin_drop::hash_nested) {
@@ -238,7 +258,8 @@ trait Lowered_Hashes
 				else $value = $this->word_operand(type_int64::instance(), $expr, $entry->conversion);
 				$entries[] = [$slot, $key, $value];
 			}
-			if (in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true) && isset($this->function->destructors[$entries[0][2]->type])) {
+			$owner_entries = $entry_lifetime === builtin_drop::shared;
+			if ($owner_entries || (in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true) && isset($this->function->destructors[$entries[0][2]->type]))) {
 				// Build after staging so partial destination entries unwind before the input.
 				$building = $this->function->place($slot->type);
 				$this->function->define(scalar_opcode::hash_init, [$building]);
@@ -247,7 +268,8 @@ trait Lowered_Hashes
 				$this->function->define(scalar_opcode::hash_reserve, [$building, count($entries)]);
 				foreach ($entries as [, $key, $value]) {
 					$this->function->define(scalar_opcode::hash_absent, [$building, $key]);
-					$this->function->define(scalar_opcode::hash_insert_record, [$building, $key, $value]);
+					$this->function->define($owner_entries ? scalar_opcode::hash_set : scalar_opcode::hash_insert_record, [$building, $key, $value]);
+					if ($owner_entries) $this->function->instructions[] = new lowered_owner_write($value, owner_opcode::empty, null, null, false);
 				}
 				$this->function->define(scalar_opcode::hash_take, [$slot, $building]);
 				return;
@@ -315,7 +337,7 @@ trait Lowered_Hashes
 			}
 			if (self::bool_hash_kind($s->receiver->type_def()) !== null) $value = $this->word_operand(type_bool::instance(), $s->value, $s->conversion());
 			elseif ($table->type === 'hash_byte') $value = $this->word_operand(type_uint8::instance(), $s->value, $s->conversion());
-			elseif (in_array($table->type, ['hash_callable', 'hash_integer_owner'], true)) {
+			elseif (lowered_hash_storage::tryFrom($table->type)?->entry_lifetime() === builtin_drop::shared) {
 				$value = $this->shared_argument($s->value, $s->conversion());
 			}
 			elseif ($table->type === 'hash_string_sequence') $value = $this->sequence_snapshot($s->value->type_def(), $s->value);

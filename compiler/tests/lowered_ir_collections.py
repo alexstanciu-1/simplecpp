@@ -96,6 +96,11 @@ def verify(work, mode):
         for argv, status, error in [([], 0, b''), (['fail'], 1, failure)]:
             p = subprocess.run([exe, *argv], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == (status, expected, error), (mode, p)
+        if args.case == 'owner_hash':
+            # Partial table, pending initializer, then the original field at scope exit.
+            for argv in (['duplicate', 'integer'], ['duplicate', 'string', 'key']):
+                p = subprocess.run([exe, *argv], capture_output=True, timeout=5)
+                assert (p.returncode, p.stdout, p.stderr) == (1, b'D3D4D2', b'duplicate_initializer_key\n'), (mode, p)
         return
     if args.case == 'hash_prices':
         for argv, status, error in [([], 0, b''), (['missing'], 1, b'hash_missing_key\n')]:
