@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
+parser.add_argument('--case', choices=['vector_prices', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'traverse_records', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -39,9 +39,9 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
-        if args.case in ('hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded'):
+        if args.case in ('hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
             helpers.append(out / 'runtime_bindings.cpp')
-        if args.case in ('hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded'):
+        if args.case in ('hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
             helpers.extend([native / 'errors.cpp', native / 'owners.cpp', native / 'hashes.cpp'])
         if args.case == 'await_vector':
             helpers.append(native / 'tasks.cpp')
@@ -72,6 +72,25 @@ def verify(work, mode):
         for count, result in enumerate(cases):
             p = subprocess.run([exe, *(['arg'] * count)], capture_output=True)
             assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
+        return
+    if args.case == 'hash_record_siblings':
+        label = b'invoice-0123456789-abcdefghijklmno'
+        original, edited = b'E1D3D1', b'E2D4D2'
+        before = original * 3 + b'|4right/6|2' + label + b'/7|' + original * 2
+        written = edited * 2 + b'4right/6right?|2' + label + b'/7|9' + label + b'!/'
+        last_original = b'E1D3P6D1P7'
+        local = b'E9D3P6D1P7'
+        cases = [
+            (0, before + written + b'8|' + edited + original + edited + b'RE1D3D1P7|E2D4P6D2P8|', b''),
+            (1, before + written + b'7|' + edited + original + edited * 2 + last_original, b'after write\n'),
+            (1, before + edited * 2 + original + last_original, b'key failed\n'),
+            (1, before + edited * 4 + original + last_original, b'duplicate_initializer_key\n'),
+            (0, local, b''),
+            (1, local, b'siblings live\n'),
+        ]
+        for count, expected in enumerate(cases):
+            result = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (mode, count, result)
         return
     if args.case in ('hash_record_mixed', 'hash_record_embedded'):
         label = b'invoice-0123456789-abcdefghijklmno'

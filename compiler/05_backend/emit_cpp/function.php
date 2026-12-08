@@ -316,7 +316,7 @@ trait Scalar_Cpp_Function
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
 				}
-				$guard = ($step->destructor->has_fields ? 'cleanup_' : '') . $step->destructor->record;
+				$guard = ($step->finish_members ? 'finish_' : ($step->destructor->has_fields ? 'cleanup_' : '')) . $step->destructor->record;
 				$text .= $step->destructor->has_fields ? "    $guard guard_$step->name{&$step->name};\n" : "    $guard $step->name{};\n";
 				continue;
 			}

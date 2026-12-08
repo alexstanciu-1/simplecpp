@@ -76,3 +76,5 @@ extern "C" void scpp_cursor_drop_owners(control*** slots) noexcept {
     delete[] *slots;
     *slots = nullptr;
 }
+
+extern "C" void scpp_member_reset_shared(control** slot) noexcept { scpp_ir::drop_shared(scpp_ir::take(*slot)); }

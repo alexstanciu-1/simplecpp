@@ -212,7 +212,7 @@ final readonly class lowered_cleanup_local
 {
 	public string $name;
 
-	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract $destructor, public scalar_place $receiver)
+	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract $destructor, public scalar_place $receiver, public bool $finish_members = false)
 	{
 		$this->name = $receiver->name;
 	}
@@ -220,7 +220,7 @@ final readonly class lowered_cleanup_local
 	public function type_name(): string
 	{
 		if ($this->destructor instanceof lowered_cursor_contract) return 'cursor.' . $this->destructor->name;
-		return $this->destructor instanceof builtin_drop ? $this->destructor->value : $this->destructor->record;
+		return $this->destructor instanceof builtin_drop ? $this->destructor->value : ($this->finish_members ? 'finish.' : '') . $this->destructor->record;
 	}
 }
 

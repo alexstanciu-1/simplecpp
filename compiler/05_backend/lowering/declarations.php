@@ -27,7 +27,7 @@ final readonly class lowered_layout
 
 	/** @param array<string,string> $fields @param array<string,scalar_signature> $slots
 	 * @param array<string,string> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops */
-	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [])
+	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [])
 	{
 		$this->indices = array_flip(array_keys($fields));
 	}
@@ -260,23 +260,39 @@ final class Lowered_Declarations
 			$fields[$field->short_name] = ($t instanceof shared_record_type_definition || ($t instanceof owned_callable_type && $record->kind === record_kind::class_type)) ? 'shared' : ((self::integer($t) || self::narrow_integer($t) || $t === type_uint8::instance() || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field));
 		}
 		if ($drops && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
-		if ($drops) self::check_subobject_cleanup($record, $fields, $layouts, $drops);
-		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops);
+		$completed = $drops ? self::subobject_cleanup($record, $fields, $layouts, $drops) : [];
+		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed);
 	}
 
-	/** Managed member guards are armed before authored subobject guards.
-	 * A single managed branch can therefore coexist with trivial siblings. */
-	private static function check_subobject_cleanup(ast_record_declaration $record, array $fields, array $layouts, array $drops): void
+	/** Publish reverse member cleanup for independently managed sibling subobjects.
+	 * Raw member guards remain responsible until the corresponding subobject completes.
+	 * @return array<string,array<string,string>> Layout => fields in destruction order. */
+	private static function subobject_cleanup(ast_record_declaration $record, array $fields, array $layouts, array $drops): array
 	{
-		$branch = null;
+		$branches = [];
 		foreach ($fields as $field => $kind) {
 			if (self::plain_subobject_storage($kind, $layouts)) continue;
-			if ($branch !== null || !($layouts[$kind]->managed_value ?? false)) Scalar_Lowering::unsupported($record);
-			$branch = $field;
+			if (!($layouts[$kind]->managed_value ?? false)) Scalar_Lowering::unsupported($record);
+			$branches[$field] = $layouts[$kind];
 		}
-		if ($branch !== null) foreach ($drops as $step) {
-			if ($step->path[0] !== $branch) Scalar_Lowering::unsupported($record);
+		if (!$branches) return [];
+		if (count($branches) === 1) {
+			foreach ($drops as $step) if (!isset($branches[$step->path[0]])) Scalar_Lowering::unsupported($record);
+			return reset($branches)->completed_members;
 		}
+		$completed = [];
+		$authored = [];
+		foreach ($drops as $step) if (count($step->path) === 1) $authored[$step->path[0]] = true;
+		foreach ($branches as $field => $layout) {
+			if (!isset($authored[$field]) || $layout->subobject_drops) Scalar_Lowering::unsupported($record);
+			$members = [];
+			foreach (array_reverse($layout->fields, true) as $member => $kind) {
+				if (in_array($kind, ['string', 'vector', 'shared'], true)) $members[$member] = $kind;
+				elseif (!self::plain_subobject_storage($kind, $layouts)) Scalar_Lowering::unsupported($record);
+			}
+			$completed[$layout->name] = $members;
+		}
+		return $completed;
 	}
 
 	/** Subobject transport currently supports words and fixed bytes throughout the payload.

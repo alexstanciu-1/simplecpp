@@ -248,6 +248,18 @@ final class Scalar_Cpp
 			$text .= "};\n";
 		}
 		$text .= $this->cleanup_types;
+		$finished = [];
+		foreach ($this->layouts as $layout) $finished += $layout->completed_members;
+		foreach ($finished as $name => $members) {
+			if (!isset($this->defined_drops[$name])) continue;
+			$text .= "struct finish_$name {\n    $name* receiver;\n    ~finish_$name() noexcept { if (receiver) drop(receiver); }\n"
+				. "    static void drop($name* row) noexcept {\n        cleanup_$name::drop(row);\n";
+			foreach ($members as $field => $kind) {
+				$slot = 'row->' . self::field_name($field);
+				$text .= $kind === 'shared' ? "        scpp_ir::drop_shared(scpp_ir::take($slot));\n" : "        $slot = {};\n";
+			}
+			$text .= "    }\n};\n";
+		}
 		foreach ($this->task_payloads as $layout) $text .= $this->task_payload($layout);
 		foreach ($this->record_tables as $table) {
 			$key = $table->kind === builtin_drop::hash_record_string ? 'scpp::string' : 'int64_t';
@@ -259,7 +271,9 @@ final class Scalar_Cpp
 				foreach ($table->drops as $step) {
 					$receiver = 'raw';
 					if ($step->path) $receiver = "&static_cast<const $table->element*>(raw)->" . implode('.', array_map(self::field_name(...), $step->path));
-					$text .= "    cleanup_{$step->layout}::drop($receiver);\n";
+					if (isset($this->layouts[$table->element]->completed_members[$step->layout])) {
+						$text .= "    finish_{$step->layout}::drop(const_cast<$step->layout*>($receiver));\n";
+					} else $text .= "    cleanup_{$step->layout}::drop($receiver);\n";
 				}
 				$text .= "}\n";
 			}

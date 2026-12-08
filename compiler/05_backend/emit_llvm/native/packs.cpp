@@ -110,3 +110,5 @@ extern "C" void scpp_cursor_release_vector_result(vector_i64** slot) noexcept {
     delete *slot;
     *slot = nullptr;
 }
+
+extern "C" void scpp_member_reset_vector(vector_i64* slot) noexcept { *slot = vector_i64{}; }

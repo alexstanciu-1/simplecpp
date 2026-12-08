@@ -44,8 +44,7 @@ trait Lowered_Records
 			$member = $slot;
 			foreach ($step->path as $field) $member = $this->function->field($member, $field);
 			$drop = $this->declarations->destructors[$step->record];
-			$this->function->instructions[] = new lowered_cleanup_local($drop, $member);
-			++$this->next_guard;
+			$this->arm_completed_record($drop, $member);
 		}
 	}
 

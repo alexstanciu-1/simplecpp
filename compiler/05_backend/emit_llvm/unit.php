@@ -280,6 +280,9 @@ final class Scalar_Llvm
 		}
 		foreach ($fn->closures as $closure) $this->function($closure);
 		foreach ($fn->destructors as $drop) $this->destructor($drop);
+		foreach ($fn->layouts as $layout) foreach ($layout->completed_members as $name => $members) {
+			if (isset($fn->destructors[$name])) $this->completed_record($fn->layouts[$name], $members);
+		}
 		$this->defined[$fn->signature->name] = true;
 		if (in_array('pack', $fn->signature->inputs, true)) $this->uses_pack = true;
 		$this->called += $fn->signatures;

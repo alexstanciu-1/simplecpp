@@ -100,7 +100,14 @@ trait Lowered_Record_Values
 		$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
 		if ($drop === null) return;
 		$this->function->destructors[$drop->record] = $drop;
-		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot);
+		$this->arm_completed_record($drop, $slot);
+	}
+
+	private function arm_completed_record(lowered_destructor $drop, scalar_place $slot): void
+	{
+		$aggregate = $slot->aggregate;
+		$finish = $aggregate !== null && isset($this->function->layouts[$aggregate->type]->completed_members[$slot->type]);
+		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, $finish);
 		++$this->next_guard;
 	}
 }

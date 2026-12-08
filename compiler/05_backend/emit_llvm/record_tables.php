@@ -88,7 +88,8 @@ CPP;
 				$receiver = "%member$i";
 				$text .= "  $receiver = getelementptr %$table->element, ptr %record, i32 0$indices\n";
 			}
-			$text .= "  call void @drop_{$step->layout}(ptr $receiver)\n";
+			$callback = isset($this->layouts[$table->element]->completed_members[$step->layout]) ? 'finish_' : 'drop_';
+			$text .= "  call void @$callback{$step->layout}(ptr $receiver)\n";
 		}
 		return $text . "  ret void\n}\n";
 	}
