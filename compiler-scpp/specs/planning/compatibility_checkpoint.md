@@ -196,3 +196,11 @@ The same mirror now reports 159 preparation diagnostics in 46 files, up from
 All 149 staged files parse. The 41 additional diagnostics are listed in the
 [preparation inventory](probes/declarations/compatibility_preparation.tsv).
 The frozen 669-slot mapping dispositions are unchanged.
+
+### Internal collection declarations and obsolete helpers
+
+The 18-site batch reduced the fresh grouped report from 159 diagnostics in 46
+files to 141 in 44 files. All 149 staged files parsed. The PHP producer for
+`take_paths` uses object identities from `take_guard`; its signed integer key
+matches `take_ready`. The position-index allowlist uses uint32 token positions.
+The publication contract map distinguishes a missing key from a stored null.

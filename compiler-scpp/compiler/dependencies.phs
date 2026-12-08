@@ -321,7 +321,7 @@ final class Reference_Call_Cycles
 	{
 	}
 
-	private function visit_edge(reference_call_node $callee, uint64 $id, size_t &$low, bool &$self_call): void
+	private function visit_edge(reference_call_node $callee, uint64 $id, int &$low, bool &$self_call): void
 	{
 	}
 

@@ -67,9 +67,8 @@ final class position_index_type extends type_definition
 
 	/** Collect stable occurrences for the scope sweep. @param bool[] $allowed */
 	###:migration_stub:class:position_index_type:method:observations
-	###:migration_issue:identity_key:class:position_index_type:method:observations:parameter:allowed:type:array Sparse token-start allowlist. Preserve holes.
 	private static function observations(ast_statement_block $block, ast_local_declaration $index, ?ast_local_binding $ids,
-		ast_call_expression $factory, array &$allowed): void
+		ast_call_expression $factory, hash<bool,uint32> &$allowed): void
 	{
 	}
 }

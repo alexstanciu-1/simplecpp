@@ -150,8 +150,7 @@ final class Preparation
 
 	/** A previous catch of this type, an ancestor or the runtime root covers the entire arm. @param bool[] $seen */
 	###:migration_stub:class:Preparation:method:check_catch_order
-	###:migration_issue:identity_key:class:Preparation:method:check_catch_order:parameter:seen:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
-	private function check_catch_order(ast_catch_clause $handler, type_definition $caught, array $seen /** array<int,bool> */): void
+	private function check_catch_order(ast_catch_clause $handler, type_definition $caught, hash<bool,type_definition> $seen /** array<int,bool> */): void
 	{
 	}
 
@@ -243,8 +242,7 @@ final class Preparation
 
 	/** Add the payload proof only on the edge where extraction succeeded. @param bool[] $otherwise */
 	###:migration_stub:class:Preparation:method:take_paths
-	###:migration_issue:identity_key:class:Preparation:method:take_paths:parameter:otherwise:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
-	private function take_paths(ast_expression $condition, array &$otherwise /** array<uint32,bool> */): void
+	private function take_paths(ast_expression $condition, hash<bool,int> &$otherwise /** array<int,bool> */): void
 	{
 	}
 
@@ -615,8 +613,7 @@ final class Preparation
 	/** Check the recursive capability once per type, including layout dependencies across record boundaries.
 	 * @param bool[] $seen */
 	###:migration_stub:class:Preparation:method:require_encoding
-	###:migration_issue:identity_key:class:Preparation:method:require_encoding:parameter:seen:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
-	private function require_encoding(type_definition $type, ast_expression $site, array &$seen, ?string $field = null): void
+	private function require_encoding(type_definition $type, ast_expression $site, hash<bool,type_definition> &$seen, ?string $field = null): void
 	{
 	}
 

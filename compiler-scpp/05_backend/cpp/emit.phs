@@ -267,14 +267,6 @@ final class Cpp_Emitter
 		return "";
 	}
 
-	/** Publish helper signatures once standalone lowering has collected their uses. @param bool[] $includes */
-	###:migration_stub:class:Cpp_Emitter:method:enum_helper_prototypes
-	###:migration_map:class:Cpp_Emitter:method:enum_helper_prototypes:parameter:includes:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function enum_helper_prototypes(ast_enum_declaration $node, array &$includes /** array<string,bool> */): string
-	{
-		return "";
-	}
-
 	/** Spell the payload layout shared by private units and published headers. @param bool[] $includes */
 	###:migration_stub:class:Cpp_Emitter:method:record_declaration
 	###:migration_map:class:Cpp_Emitter:method:record_declaration:parameter:includes:from:array:to:hash<bool,string> Preserve string keys and insertion order.
@@ -613,10 +605,8 @@ final class Cpp_Emitter
 	 * @param array<string,bool> $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:carrier_clause_index
-	###:migration_issue:union:class:Cpp_Emitter:method:carrier_clause_index:parameter:globals:type:array Keep switch and match arm order and narrow by clause kind.
-	###:migration_issue:union:class:Cpp_Emitter:method:carrier_clause_index:parameter:headers:type:array Keep switch and match arm order and narrow by clause kind.
 	private function carrier_clause_index(carrier_type_definition $carrier, constant_dispatch $dispatch, string $operand,
-		vector<ast_dispatch_clause> $arms, array &$globals, cpp_declaration_requirements $declarations, array &$headers): string
+		vector<ast_dispatch_clause> $arms, hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -1362,8 +1352,7 @@ final class Cpp_Emitter
 	/** @param list<string> $steps @param ?list<string> $statement_setup */
 	###:migration_stub:class:Cpp_Emitter:method:staged_call
 	###:migration_map:class:Cpp_Emitter:method:staged_call:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_issue:nullable:class:Cpp_Emitter:method:staged_call:parameter:statement_setup:type:?array Distinguish inline emission from an available ordered statement buffer.
-	private static function staged_call(string $call, vector<string> $steps, string $return_clause, ?array &$statement_setup): string
+	private static function staged_call(string $call, vector<string> $steps, string $return_clause, ?vector<string> &$statement_setup): string
 	{
 		return "";
 	}
@@ -1414,16 +1403,6 @@ final class Cpp_Emitter
 		return false;
 	}
 
-	/** Collect the native declarations needed to name a signature before its component definitions.
-	 * @param string[] $forwards */
-	###:migration_stub:class:Cpp_Emitter:method:signature_forward_collector
-	###:migration_issue:invalid_type:class:Cpp_Emitter:method:signature_forward_collector:return:type:\Closure Review the native contract and ownership before translation.
-	###:migration_map:class:Cpp_Emitter:method:signature_forward_collector:parameter:forwards:from:array:to:hash<string,string> Preserve name or path keys during merge and filtering.
-	private static function signature_forward_collector(array &$forwards): \Closure
-	{
-		throw new \Exception("Unported class:Cpp_Emitter:method:signature_forward_collector");
-	}
-
 	/** @return string[] Forwards for a callable whose arguments can include its enclosing collection. */
 	###:migration_stub:class:Cpp_Emitter:method:callable_forwards
 	###:migration_map:class:Cpp_Emitter:method:callable_forwards:return:from:array:to:hash<string,string> Preserve name or path keys during merge and filtering.
@@ -1456,14 +1435,6 @@ final class Cpp_Emitter
 	/** Literal initialization cannot observe a sibling when the prepared scalar conversion cannot fail. */
 	###:migration_stub:class:Cpp_Emitter:method:inert_literal_argument
 	private static function inert_literal_argument(ast_expression $argument, type_definition $type, int $conversion): bool
-	{
-		return false;
-	}
-
-	/** A declared field path can share a call expression with inert scalar reads. @param ast_expression[] $operands */
-	###:migration_stub:class:Cpp_Emitter:method:field_with_scalar_arguments
-	###:migration_map:class:Cpp_Emitter:method:field_with_scalar_arguments:parameter:operands:from:array:to:vector<ast_expression> Preserve occurrence order.
-	private static function field_with_scalar_arguments(ast_call_expression $call, runtime_function $function, array $operands /** list<ast_expression> */): bool
 	{
 		return false;
 	}

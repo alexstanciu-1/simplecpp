@@ -861,7 +861,7 @@ final class Preparation
 	}
 
 	/** Add the payload proof only on the edge where extraction succeeded. @param bool[] $otherwise */
-	private function take_paths(ast_expression $condition, array &$otherwise /** array<uint32,bool> */): void
+	private function take_paths(ast_expression $condition, array &$otherwise /** array<int,bool> */): void
 	{
 		$positive = true;
 		$proof = $this->take_guard($condition, $positive);
