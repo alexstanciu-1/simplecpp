@@ -31,13 +31,10 @@ foreach ($files as $path) {
     foreach (array_slice($tokens, 1) as $t) {
         if ($depth) {
             if ($t->is(['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) ++$depth;
-            if ($constructor && ($t->is(T_THROW) || ($t->is(T_STRING) && strtolower($t->text) === 'parent'))) {
-                $preserve_body = true;
-            }
             if ($t->is('}') && --$depth === 0) {
                 $body = substr($src, $body_start, $t->pos - $body_start);
-                // Keep the original control flow: a conditional throw may still fall through.
-                $result .= ($preserve_body ? $body : $literal.str_repeat("\n", substr_count($body, "\n"))).'}';
+                // Constructor bodies determine definite field initialization on every normal exit.
+                $result .= ($constructor ? $body : $literal.str_repeat("\n", substr_count($body, "\n"))).'}';
             }
             continue;
         }
@@ -56,7 +53,6 @@ foreach ($files as $path) {
                 default => 'throw new Exception("Declaration stub");',
             };
             $constructor = preg_match('/^function\s+__construct\s*\(/i', $signature) === 1;
-            $preserve_body = false;
             $body_start = $t->pos + 1;
             $result .= '{';
             $signature = null;

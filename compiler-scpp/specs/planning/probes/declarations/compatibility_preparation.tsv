@@ -1,2 +1,2 @@
 common_fix	file	staged_line	diagnostic
-Constructor stub fallthrough	compiler-scpp/03_parse/collect/scope.phs	16	Readonly property is not initialized: scope
+Deferred required field initialization	compiler-scpp/03_parse/parser.phs	82	Required property is not initialized: root

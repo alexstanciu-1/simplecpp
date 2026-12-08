@@ -14,6 +14,8 @@ with TemporaryDirectory() as directory:
     mirror.mkdir()
     for name, body, missing in [
         ('throws', 'throw new \\Exception("Declaration stub");', False),
+        ('initialized', '$this->value = 7;', False),
+        ('partial', 'if ($fail) { $this->value = 7; }', True),
         ('returns', 'return;', True),
         ('conditional', 'if ($fail) { throw new \\Exception("Declaration stub"); }', True),
     ]:
@@ -28,6 +30,5 @@ return 8;'''
         assert (run.returncode != 0) == missing, (name, result, run.stderr)
         assert list(result) == (['Readonly property is not initialized: value'] if missing else []), (name, result)
         staged = (work / name / 'module/main.phs').read_text()
-        if 'throw new' in body:
-            assert body in staged, name
-print('Throwing, returning and conditional constructor controls passed')
+        assert body in staged, name
+print('Constructor initialization, throw and fallthrough controls passed')

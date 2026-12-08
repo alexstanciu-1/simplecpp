@@ -970,3 +970,16 @@ null. Constructor staging preserves parent-qualified calls.
 All 152 files parsed. The parent arity diagnostic cleared. Grouped preparation
 next reports Scope_Collection::$scope. Its authored constructor initializes
 the readonly field; the staged constructor omits the assignment.
+
+### Constructor field initialization in declaration staging
+
+The probe keeps each authored constructor body so preparation can check its
+actual initialization paths. Both Scope_Collection::$scope and
+parsed_name_path::$name now pass. The focused probe accepts a direct readonly
+assignment and an unconditional throw, and rejects an uninitialized normal
+return, a conditional-only assignment and a conditional-only throw.
+
+All 152 files parsed. The first visible preparation diagnostic is now Parser::$root
+in 03_parse/parser.phs. The mirror declares a required ast_file_node and its
+constructor completes without assigning it. The PHP parser creates the root later,
+after determining the namespace.
