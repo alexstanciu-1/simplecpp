@@ -71,8 +71,7 @@ final class Constructor_Initialization
 	}
 
 	###:migration_stub:class:Constructor_Initialization:method:uninitialized
-	###:migration_issue:invalid_type:class:Constructor_Initialization:method:uninitialized:return:type:never Preserve non-returning control flow.
-	private function uninitialized(ast_node $site, ast_instance_field $field): never
+	private function uninitialized(ast_node $site, ast_instance_field $field): diagnostic
 	{
 		throw new \Exception("Unported class:Constructor_Initialization:method:uninitialized");
 	}

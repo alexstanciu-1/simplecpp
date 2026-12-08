@@ -49,8 +49,7 @@ final class Method_Preparation
 	}
 
 	###:migration_stub:class:Method_Preparation:method:fail
-	###:migration_issue:invalid_type:class:Method_Preparation:method:fail:return:type:never Preserve non-returning control flow.
-	private static function fail(ast_function_declaration $method, string $message): never
+	private static function fail(ast_function_declaration $method, string $message): diagnostic
 	{
 		throw new \Exception("Unported class:Method_Preparation:method:fail");
 	}

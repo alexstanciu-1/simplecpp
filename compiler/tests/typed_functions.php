@@ -155,6 +155,20 @@ foreach (['function f($x int): void {}', 'function f(const int &...$x): void {}'
 	rejects(fn() => $php($invalid . 'return 8;'), str_contains($invalid, 'int $x,') ? 'Duplicate local' : 'Expected');
 }
 
+// A present false signature match installs a bridge. Only an absent match rejects the override.
+$factory = 'class Product {} class Special extends Product {} '
+	. 'class Factory {public virtual function make():Product {return new Product();}} ';
+foreach (['Product', 'Special'] as $result) {
+	$entry = $php($factory . "class Child extends Factory {public override function make():$result {return new $result();}}return 8;");
+	$method = $entry->file->declarations['class:Child']->methods['make'];
+	$base = $entry->file->declarations['class:Factory']->methods['make'];
+	$adapted = $result === 'Special';
+	verify($method->introduces_slot === $adapted && $method->adapted_base === ($adapted ? $base : null),
+		'Override lost its exact or adapted slot for ' . $result);
+}
+rejects(fn() => $php($factory . 'class Child extends Factory {public override function make():int {return 1;}}return 8;'),
+	'Override signature must match exactly except for compatible shared values: Child::make');
+
 $readonly = 'function mutate(vector<int> &$v):void {} function check(int &...$xs):void {';
 foreach (['$xs[]=1;', '$xs[0]=1;', '$xs=$xs;', 'mutate($xs);', 'clean($xs);', 'unset($xs);',
 	'$alias =& $xs;$alias[]=1;', '$alias =& $xs;mutate($alias);'] as $write) {

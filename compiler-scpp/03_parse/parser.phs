@@ -128,8 +128,7 @@ final class Parser
 
 	/** Identify both declarations while their nodes are still pending attachment to the consumer. */
 	###:migration_stub:class:Parser:method:trait_conflict
-	###:migration_issue:invalid_type:class:Parser:method:trait_conflict:return:type:never Preserve non-returning control flow.
-	private function trait_conflict(string $kind, string $consumer, ast_node $first, ast_node $next, ast_trait_declaration $origin): never
+	private function trait_conflict(string $kind, string $consumer, ast_node $first, ast_node $next, ast_trait_declaration $origin): diagnostic
 	{
 		throw new \Exception("Unported class:Parser:method:trait_conflict");
 	}

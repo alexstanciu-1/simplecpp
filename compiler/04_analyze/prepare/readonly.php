@@ -125,20 +125,20 @@ final class Constructor_Initialization
 	{
 		if ($site->receiver instanceof ast_this_expression && $field->parent === $this->record
 			&& ($this->states[$field->short_name] ?? 1) !== 1) {
-			$this->uninitialized($site, $field);
+			throw $this->uninitialized($site, $field);
 		}
 	}
 
 	public function complete(ast_node $site): void
 	{
 		foreach ($this->states as $name => $state) {
-			if ($state !== 1) $this->uninitialized($site, $this->record->fields[$name]);
+			if ($state !== 1) throw $this->uninitialized($site, $this->record->fields[$name]);
 		}
 	}
 
-	private function uninitialized(ast_node $site, ast_instance_field $field): never
+	private function uninitialized(ast_node $site, ast_instance_field $field): diagnostic
 	{
 		$contract = $field->is_readonly ? 'Readonly' : 'Required';
-		throw new diagnostic($site->source(), $site->byte_start(), $contract . ' property is not initialized: ' . $field->short_name);
+		return new diagnostic($site->source(), $site->byte_start(), $contract . ' property is not initialized: ' . $field->short_name);
 	}
 }

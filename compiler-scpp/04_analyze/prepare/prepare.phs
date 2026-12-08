@@ -715,8 +715,7 @@ final class Preparation
 	}
 
 	###:migration_stub:class:Preparation:method:ambiguous_construction
-	###:migration_issue:invalid_type:class:Preparation:method:ambiguous_construction:return:type:never Preserve non-returning control flow.
-	private function ambiguous_construction(ast_call_expression $call): never
+	private function ambiguous_construction(ast_call_expression $call): diagnostic
 	{
 		throw new \Exception("Unported class:Preparation:method:ambiguous_construction");
 	}

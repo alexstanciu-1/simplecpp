@@ -38,8 +38,7 @@ final class Mt_Provisioning
 	}
 
 	###:migration_stub:class:Mt_Provisioning:method:reject
-	###:migration_issue:invalid_type:class:Mt_Provisioning:method:reject:return:type:never Preserve non-returning control flow.
-	private static function reject(ast_node $site, string $message): never
+	private static function reject(ast_node $site, string $message): diagnostic
 	{
 		throw new \Exception("Unported class:Mt_Provisioning:method:reject");
 	}

@@ -672,3 +672,16 @@ shared map entries, virtual message dispatch and typed rethrows. CLI stdout,
 stderr and status matched 312cf3d0f byte for byte in text and JSON for single,
 grouped and host failures. All 151 mirror files parsed. The six hierarchy
 diagnostics cleared, leaving 18 preparation diagnostics across 15 files.
+
+### G10 explicit throws at diagnostic call sites
+
+The seven helpers return a diagnostic. All 65 PHP callers throw it, including
+the null fallback in method compatibility. The typed-functions regression
+checks that an exact override shares its slot, an admitted covariant return
+keeps the original base method as its adaptation target, and an incompatible
+return raises the signature diagnostic. Focused failures also exercised trait
+conflicts, invalid object access, missing readonly initialization, worker
+provisioning and safety, and ambiguous Python construction.
+
+All 151 mirror files parsed. The seven nonreturning-helper diagnostics cleared,
+leaving 11 grouped preparation diagnostics across 9 files. G10 is complete.

@@ -23,41 +23,41 @@ final class Mt_Rules
 	/** Recognize local accesses and return the next direct callee for independent inspection. */
 	public static function inspect(ast_node $node, bool $known): ?ast_function_declaration
 	{
-		if (!$known) self::reject($node, 'unsupported operation ' . $node::class);
+		if (!$known) throw self::reject($node, 'unsupported operation ' . $node::class);
 		if ($node instanceof ast_name_expression && $node->local_binding() === null) {
 			$binding = $node->declaration();
 			if ($binding instanceof runtime_integer_constant) return null;
 			if ($binding instanceof ast_constant_declaration) {
 				$type = $binding->type_def();
 				if (self::scalar($type)) return null;
-				self::reject($node, 'worker requires a numeric or boolean constant');
+				throw self::reject($node, 'worker requires a numeric or boolean constant');
 			}
-			self::reject($node, 'worker cannot access global or static storage');
+			throw self::reject($node, 'worker cannot access global or static storage');
 		}
 		if ($node instanceof ast_local_declaration && !self::scalar($node->type_def()))
-			self::reject($node, 'worker locals must be scalar; a segment cannot escape');
+			throw self::reject($node, 'worker locals must be scalar; a segment cannot escape');
 		if ($node instanceof ast_call_expression) {
-			if ($node instanceof ast_file_call && $node->once) self::reject($node, 'worker cannot access invocation-local require_once state');
+			if ($node instanceof ast_file_call && $node->once) throw self::reject($node, 'worker cannot access invocation-local require_once state');
 			if ($node->cardinality !== null && $node->arguments[0]->type_def() instanceof segment_type) return null;
 			if (!$node->has_direct_signature() || $node->receiver !== null || $node->member_separator !== null || $node->runtime_binding() !== null)
-				self::reject($node, 'worker requires a direct checked helper');
+				throw self::reject($node, 'worker requires a direct checked helper');
 			$function = $node->implementation();
 			if (!($function instanceof ast_function_declaration) || $function->is_async || $function->returns_reference
 				|| $function->parent instanceof ast_method_owner || count($function->parameters) !== count($node->arguments)
 				|| !($function->return_type_def() === type_void::instance() || self::scalar($function->return_type_def())))
-				self::reject($node, 'unsupported worker helper contract');
+				throw self::reject($node, 'unsupported worker helper contract');
 			foreach ($function->parameters as $parameter) {
 				if ($parameter->mode !== passing_mode::value || !($parameter->type_def() instanceof segment_type || self::scalar($parameter->type_def())))
-					self::reject($node, 'worker helper requires scalar or segment parameters');
+					throw self::reject($node, 'worker helper requires scalar or segment parameters');
 			}
 			return $function;
 		}
 		return null;
 	}
 
-	public static function reject(ast_node $site, string $message): never
+	public static function reject(ast_node $site, string $message): diagnostic
 	{
-		throw new diagnostic($site->source(), $site->byte_start(), 'MT safety: ' . $message);
+		return new diagnostic($site->source(), $site->byte_start(), 'MT safety: ' . $message);
 	}
 }
 

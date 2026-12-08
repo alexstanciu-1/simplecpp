@@ -331,11 +331,11 @@ final class Parser
 			$fragment->enter_declaring_type($qualified_consumer);
 			$contributed = Record_Syntax::members($fragment, $fragment->grammar(), $qualified_consumer, record_kind::structure, true, true, $contributions, $nested, $fragment_aliases, origin_name: $origin->short_name);
 			foreach ($contributed as $key => $field) {
-				if (isset($data[ast_global_declaration::class][$key])) $this->trait_conflict('property', $consumer, $data[ast_global_declaration::class][$key], $field, $origin);
-				if (isset($fields[$key])) $this->trait_conflict('field', $consumer, $fields[$key], $field, $origin);
+				if (isset($data[ast_global_declaration::class][$key])) throw $this->trait_conflict('property', $consumer, $data[ast_global_declaration::class][$key], $field, $origin);
+				if (isset($fields[$key])) throw $this->trait_conflict('field', $consumer, $fields[$key], $field, $origin);
 				if ($field->duplicate_element() !== null) {
 					$field->trait_origin = $origin;
-					$this->trait_conflict('field', $consumer, $field, $field->duplicate_element(), $origin);
+					throw $this->trait_conflict('field', $consumer, $field, $field->duplicate_element(), $origin);
 				}
 				$field->trait_origin = $origin;
 				$fields[$key] = $field;
@@ -344,9 +344,9 @@ final class Parser
 			foreach ($contributions as $member) {
 				$key = $member->short_name;
 				if ($member instanceof ast_literal_declaration) {
-					if ($member instanceof ast_global_declaration && isset($fields[$key])) $this->trait_conflict('property', $consumer, $fields[$key], $member, $origin);
+					if ($member instanceof ast_global_declaration && isset($fields[$key])) throw $this->trait_conflict('property', $consumer, $fields[$key], $member, $origin);
 					$first = $data[$member::class][$key] ?? null;
-					if ($first !== null) $this->trait_conflict($member instanceof ast_constant_declaration ? 'constant' : 'static property', $consumer, $first, $member, $origin);
+					if ($first !== null) throw $this->trait_conflict($member instanceof ast_constant_declaration ? 'constant' : 'static property', $consumer, $first, $member, $origin);
 					$member->trait_origin = $origin;
 					$data[$member::class][$key] = $member;
 					$members[] = $member;
@@ -357,12 +357,12 @@ final class Parser
 					$hooks[$key][] = $member;
 					continue;
 				}
-				if (isset($offered[$key])) $this->trait_conflict('method', $consumer, $offered[$key], $member, $origin);
+				if (isset($offered[$key])) throw $this->trait_conflict('method', $consumer, $offered[$key], $member, $origin);
 				$member->trait_origin = $origin;
 				$offered[$key] = $member;
 				if (!$member->is_static && $key !== '__construct' && $key !== '__destruct') $originals[$key] = $member;
 				if (isset($local[$key])) {
-					if ($member->is_static || $local[$key]->is_static) $this->trait_conflict('method', $consumer, $local[$key], $member, $origin);
+					if ($member->is_static || $local[$key]->is_static) throw $this->trait_conflict('method', $consumer, $local[$key], $member, $origin);
 					continue;
 				}
 				$members[] = $member;
@@ -389,13 +389,13 @@ final class Parser
 	}
 
 	/** Identify both declarations while their nodes are still pending attachment to the consumer. */
-	private function trait_conflict(string $kind, string $consumer, ast_node $first, ast_node $next, ast_trait_declaration $origin): never
+	private function trait_conflict(string $kind, string $consumer, ast_node $first, ast_node $next, ast_trait_declaration $origin): diagnostic
 	{
 		$file = $first->trait_origin?->root() ?? $this->root;
 		$source = $file->source();
 		$at = $source->location($file->byte_at($first->start));
 		$owners = ($first->trait_origin?->name() ?? $consumer) . ' and ' . $origin->name();
-		throw new diagnostic($origin->source(), $origin->root()->byte_at($next->start), 'Conflicting trait ' . $kind . ' '
+		return new diagnostic($origin->source(), $origin->root()->byte_at($next->start), 'Conflicting trait ' . $kind . ' '
 			. $next->short_name . ': ' . $owners . ' (first at ' . $source->path . ':' . $at->line . ':' . $at->column . ')');
 	}
 
