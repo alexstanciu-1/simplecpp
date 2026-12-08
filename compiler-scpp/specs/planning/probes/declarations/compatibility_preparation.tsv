@@ -1,14 +1,14 @@
 common_fix	file	staged_line	diagnostic
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	93	Unknown or unsupported parameter type: \Closure
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	102	Unknown or unsupported parameter type: \Closure
-Callable signatures	compiler-scpp/05_backend/cpp/emit.phs	1372	Unknown or unsupported return type: \Closure
-Callable signatures	compiler-scpp/05_backend/cpp/emit.phs	1388	Unknown or unsupported parameter type: \Closure
-Callable signatures	compiler-scpp/05_backend/cpp/emit.phs	1395	Unknown or unsupported parameter type: \Closure
+Callable signatures	compiler-scpp/05_backend/cpp/emit.phs	1422	Unknown or unsupported return type: \Closure
+Callable signatures	compiler-scpp/05_backend/cpp/emit.phs	1438	Unknown or unsupported parameter type: \Closure
+Callable signatures	compiler-scpp/05_backend/cpp/emit.phs	1445	Unknown or unsupported parameter type: \Closure
 Callable signatures	compiler-scpp/05_backend/cpp/generator.phs	20	Unknown or unsupported parameter type: \Closure
 Callable signatures	compiler-scpp/05_backend/cpp/generator.phs	68	Unknown or unsupported parameter type: \Closure
 Collection and record mappings	compiler-scpp/01_prepare_inputs/expression_provider.phs	49	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/expression_provider.phs	56	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/01_prepare_inputs/manifest.phs	12	Unsupported instance field type: array
+Collection and record mappings	compiler-scpp/01_prepare_inputs/manifest.phs	23	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/pipe_provider.phs	33	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/pipe_provider.phs	41	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/program.phs	75	Unknown or unsupported parameter type: array
@@ -26,19 +26,17 @@ Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.
 Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	196	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/01_prepare_inputs/provider_records.phs	215	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/03_parse/collect/scope.phs	79	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/03_parse/parser.phs	34	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	637	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	657	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/03_parse/parser.phs	45	Unknown or unsupported type: array
+Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	633	Unknown or unsupported return type: array
+Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	653	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/destination.phs	28	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/mt_traversal.phs	12	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	154	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	192	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	247	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	570	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	619	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	636	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	870	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/04_analyze/prepare/reflection.phs	40	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle.phs	14	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle.phs	129	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle.phs	137	Unknown or unsupported return type: array
@@ -50,13 +48,11 @@ Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	2
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	63	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	121	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/bundle_records.phs	138	Unsupported instance field type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	222	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	459	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	569	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	764	Unknown or unsupported return type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1068	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1316	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1445	Unknown or unsupported parameter type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	273	Unknown or unsupported parameter type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	619	Unknown or unsupported parameter type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1118	Unknown or unsupported type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1366	Unknown or unsupported type: array
+Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1495	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/headers.phs	33	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/program.phs	27	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/compiler/incremental_project.phs	21	Unsupported instance field type: array
@@ -88,12 +84,12 @@ Collection and record mappings	compiler-scpp/host/syntax.phs	36	Unknown or unsup
 Collection and record mappings	compiler-scpp/host/syntax.phs	50	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/host/syntax.phs	64	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/types/position_index.phs	72	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/types/runtime.phs	49	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/types/runtime.phs	202	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/types/runtime.phs	224	Unsupported instance field type: array
-Collection and record mappings	compiler-scpp/types/runtime.phs	344	Unsupported instance field type: array
-Collection and record mappings	compiler-scpp/types/runtime.phs	345	Unsupported instance field type: array
-Collection and record mappings	compiler-scpp/types/runtime.phs	346	Unsupported instance field type: array
+Collection and record mappings	compiler-scpp/types/runtime.phs	56	Unknown or unsupported type: array
+Collection and record mappings	compiler-scpp/types/runtime.phs	224	Unknown or unsupported parameter type: array
+Collection and record mappings	compiler-scpp/types/runtime.phs	246	Unsupported instance field type: array
+Collection and record mappings	compiler-scpp/types/runtime.phs	366	Unsupported instance field type: array
+Collection and record mappings	compiler-scpp/types/runtime.phs	367	Unsupported instance field type: array
+Collection and record mappings	compiler-scpp/types/runtime.phs	368	Unsupported instance field type: array
 Exception hierarchy	compiler-scpp/compiler/diagnostics.phs	7	Base must be a class
 Exception hierarchy	compiler-scpp/compiler/diagnostics.phs	40	Base must be a class
 Exception hierarchy	compiler-scpp/host/cli.phs	25	Unknown or unsupported parameter type: \RuntimeException
@@ -115,9 +111,9 @@ Nonreturning helpers	compiler-scpp/04_analyze/prepare/prepare.phs	722	Unknown or
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/readonly.phs	75	Unknown or unsupported return type: never
 Reference output defaults	compiler-scpp/03_parse/namespaces.phs	48	Reference parameter defaults are deferred
 Reference output defaults	compiler-scpp/03_parse/namespaces.phs	55	Reference parameter defaults are deferred
-Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	230	Reference parameter defaults are deferred
-Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	958	Reference parameter defaults are deferred
-Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	974	Reference parameter defaults are deferred
-Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1050	Reference parameter defaults are deferred
+Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	281	Reference parameter defaults are deferred
+Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1008	Reference parameter defaults are deferred
+Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1024	Reference parameter defaults are deferred
+Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1100	Reference parameter defaults are deferred
 Structured host input	compiler-scpp/01_prepare_inputs/expression_provider.phs	39	Unknown or unsupported parameter type: \stdClass
 Structured host input	compiler-scpp/host/qualification.phs	65	Unknown or unsupported type: \stdClass

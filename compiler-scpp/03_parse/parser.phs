@@ -839,7 +839,7 @@ final class Parser
 
 	/** Parse one embedded JS fn(...) { ... } starting at its token index in the host source. */
 	###:migration_stub:class:Parser:method:js_function_fragment
-	public static function js_function_fragment(token_list $tokens, uint32 $start /** uint32 */): ast_lambda_expression
+	public static function js_function_fragment(token_list $tokens, int $start /** uint32 */): ast_lambda_expression
 	{
 		throw new \Exception("Unported class:Parser:method:js_function_fragment");
 	}

@@ -27,7 +27,7 @@ class lambda_type_definition extends type_definition {
 }
 """
 for original, name in [('ast_function_declaration', 'Named'), ('ast_lambda_expression', 'Lambda')]:
-    owner = re.search(r'^final class ' + original + r'\b.*?^}', mirror, re.M | re.S)[0]
+    owner = re.search(r'^(?:final )?class ' + original + r'\b.*?^}', mirror, re.M | re.S)[0]
     methods = owner[owner.index('public override function parameter_name'):owner.index('\n\t}', owner.index('public override function is_async')) + 3]
     fields = ('public bool $is_async = true; public bool $is_implicit_entry = false; public ?int $reference_return_origin = 0;'
               if name == 'Named' else 'public ?type_definition $type_def;')

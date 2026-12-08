@@ -55,4 +55,5 @@ function check():int {
 return check();
 '''
 with TemporaryDirectory() as work:
-    revisions(Path(work), 'php', dict(main=source), [(None, None, b'')])
+    revisions(Path(work), 'php', dict(main=source), [(None, None, b'')],
+              support_sources={'module.json': '{"entry":"main.phs","dependencies":{"runtime":{"modules":["numeric"]}}}'})

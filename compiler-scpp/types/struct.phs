@@ -621,7 +621,7 @@ final class shared_record_type_definition extends record_handle_definition imple
 	}
 
 	###:migration_stub:class:shared_record_type_definition:method:convert_scalar_constant
-	public function convert_scalar_constant(uint16 $conversion /** uint16 */, constant_fact $value): constant_fact
+	public function convert_scalar_constant(uint16 $conversion /** uint16 */, ast_expression $source): constant_fact
 	{
 		$fact constant_fact;
 		return $fact;

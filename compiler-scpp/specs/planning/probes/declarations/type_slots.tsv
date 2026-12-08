@@ -1039,7 +1039,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/parser	parameter	scpp\compiler\Parser::instance_body($method)	both	2906	ast_function_declaration			849	ast_function_declaration		type resolved independently	verified	ast_function_declaration	type resolved independently
 03_parse/parser	parameter	scpp\compiler\Parser::instance_member($receiver)	both	1865	ast_expression			583	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
 03_parse/parser	parameter	scpp\compiler\Parser::integer_initializer($owner)	both	1613	?string			485	?string		type resolved independently	verified	?string	type resolved independently
-03_parse/parser	parameter	scpp\compiler\Parser::js_function_fragment($start)	both	2893	int		uint32	842	uint32		type resolved independently	verified	uint32	type resolved independently
+03_parse/parser	parameter	scpp\compiler\Parser::js_function_fragment($start)	both	2893	int		uint32	842	int		type resolved independently	known mapping to apply	uint32	PHP inline width hint
 03_parse/parser	parameter	scpp\compiler\Parser::js_function_fragment($tokens)	both	2893	token_list			842	token_list		type resolved independently	verified	token_list	type resolved independently
 03_parse/parser	parameter	scpp\compiler\Parser::keyword_block($kind)	both	2177	keyword_block			667	keyword_block		type resolved independently	verified	keyword_block	type resolved independently
 03_parse/parser	parameter	scpp\compiler\Parser::lambda_expression($block)	both	2036	bool			632	bool		type resolved independently	verified	bool	type resolved independently
@@ -2536,7 +2536,7 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 03_parse/structures/parameters	parameter	scpp\compiler\ast_parameter_declaration::settle_type($type)	both	76	type_definition			75	type_definition		prepared	verified	type_definition	prepared
 03_parse/structures/parameters	return	scpp\compiler\ast_field_parameter::effective_default	both	133	?ast_expression			121	?ast_expression		prepared	verified	?ast_expression	prepared
 03_parse/structures/parameters	return	scpp\compiler\ast_field_parameter::field	both	128	?ast_instance_field			120	?ast_instance_field		prepared	verified	?ast_instance_field	prepared
-03_parse/structures/parameters	return	scpp\compiler\ast_field_parameter::name_position	both	138	int			122	uint32		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+03_parse/structures/parameters	return	scpp\compiler\ast_field_parameter::name_position	both	138	int		uint32	122	uint32		prepared	verified	uint32	prepared
 03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::__construct	both	30				33			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
 03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::constant	both	105	int|float|bool|null		int64|float64|bool|null	97	constant_fact		prepared	verified	constant_fact	Five-state numeric constant contract
 03_parse/structures/parameters	return	scpp\compiler\ast_parameter_declaration::constant_known	both	111	bool			104	bool		prepared	verified	bool	prepared
@@ -6310,8 +6310,7 @@ types/definition	parameter	scpp\compiler\type_definition::conversion_headers($co
 types/definition	parameter	scpp\compiler\type_definition::convert_constant($conversion)	mirror only					1072	int		prepared	verified		Mirror-only site; prepared
 types/definition	parameter	scpp\compiler\type_definition::convert_constant($value)	mirror only					1072	constant_fact		prepared	verified		Mirror-only site; prepared
 types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($conversion)	both	1206	int		uint16	1108	uint16		prepared	verified	uint16	prepared
-types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($source)	PHP only	1206	ast_expression							known mapping to apply	ast_expression	Mirror declaration absent at this path; reconcile symbol first
-types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($value)	mirror only					1108	constant_fact		prepared	verified		Mirror-only site; prepared
+types/definition	parameter	scpp\compiler\type_definition::convert_scalar_constant($source)	both	1206	ast_expression			1108	ast_expression		prepared	verified	ast_expression	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_binary_reorderable($operator)	both	933	binary_operator			948	binary_operator		prepared	verified	binary_operator	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_binary_reorderable($same_spelling)	both	933	bool			948	bool		prepared	verified	bool	prepared
 types/definition	parameter	scpp\compiler\type_definition::cpp_compound_operator($operator)	both	862	binary_operator			871	binary_operator		prepared	verified	binary_operator	prepared
@@ -7332,8 +7331,7 @@ types/struct	parameter	scpp\compiler\shared_record_type_definition::__construct(
 types/struct	parameter	scpp\compiler\shared_record_type_definition::__construct($required)	both	842	bool			513	bool		type resolved independently	verified	bool	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::admits_view($source)	both	932	self			597	shared_record_type_definition		type resolved independently	verified	shared_record_type_definition	type resolved independently; lexical self
 types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($conversion)	both	983	int		uint16	624	uint16		type resolved independently	verified	uint16	type resolved independently
-types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($source)	PHP only	983	ast_expression							known mapping to apply	ast_expression	Mirror declaration absent at this path; reconcile symbol first
-types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($value)	mirror only					624	constant_fact		type resolved independently	verified		Mirror-only site; type resolved independently
+types/struct	parameter	scpp\compiler\shared_record_type_definition::convert_scalar_constant($source)	both	983	ast_expression			624	ast_expression		type resolved independently	verified	ast_expression	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::cpp_conversion_adapter($conversion)	both	963	int		uint16	611	uint16		type resolved independently	verified	uint16	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::cpp_conversion_adapter($source)	both	963	?type_definition			611	?type_definition		type resolved independently	verified	?type_definition	type resolved independently
 types/struct	parameter	scpp\compiler\shared_record_type_definition::cpp_direct_binary($expr)	both	925	ast_binary_expression			590	ast_binary_expression		type resolved independently	verified	ast_binary_expression	type resolved independently

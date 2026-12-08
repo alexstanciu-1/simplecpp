@@ -135,7 +135,7 @@ final class ast_field_parameter extends ast_parameter_declaration
 		return $this->default_value ?? $this->field()?->initializer;
 	}
 
-	public function name_position(): int
+	public function name_position(): int /** uint32 */
 	{
 		return $this->start + 2;
 	}

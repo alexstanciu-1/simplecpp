@@ -1105,7 +1105,7 @@ abstract class type_definition
 
 	/** Convert only an already-checked constant; the tag distinguishes known null from unknown. */
 	###:migration_stub:class:type_definition:method:convert_scalar_constant
-	public function convert_scalar_constant(uint16 $conversion /** uint16 */, constant_fact $value): constant_fact
+	public function convert_scalar_constant(uint16 $conversion /** uint16 */, ast_expression $source): constant_fact
 	{
 		$fact constant_fact;
 		return $fact;
