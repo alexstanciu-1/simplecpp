@@ -355,27 +355,43 @@ enum runtime_factory: uint8
 	case keyed_filter = 8;
 }
 
+/** Published callback input, subject-specific adapters and their capture flags. */
+final class regex_callback_overload_row
+{
+	public readonly type_definition $input;
+	###:migration_map:class:regex_callback_overload_row:property:headers:from:array:to:hash<string,string> Published subject type-class key to adapter header.
+	public readonly hash<string,string> $headers;
+	public readonly int32 $flags;
+
+	###:migration_map:class:regex_callback_overload_row:method:__construct:parameter:headers:from:array:to:hash<string,string> Use the declared field mapping.
+	###:migration_stub:class:regex_callback_overload_row:method:__construct
+	public function __construct(set:$input, set:$headers, set:$flags)
+	{
+		throw new \Exception("Unported class:regex_callback_overload_row:method:__construct");
+	}
+}
+
 /** Published PHP callback row types, keyed by canonical source type name. */
 final readonly class regex_callback_overloads extends runtime_overloads
 {
 	private string $name;
 	public bool $table;
 	private int $allowed_flags;
-	private array $rows;
-	private array $subjects;
-	public array $pattern_inputs;
+	private hash<regex_callback_overload_row,string> $rows;
+	private hash<type_definition,string> $subjects;
+	public hash<type_definition,string> $pattern_inputs;
 
-	/** @param array<string,array{type_definition,array<class-string,string>,int}> $rows
+	/** @param array<string,regex_callback_overload_row> $rows
 	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
 	 * @param array<class-string,type_definition> $pattern_inputs
 	 */
 	###:migration_stub:class:regex_callback_overloads:method:__construct
-	###:migration_issue:record_shape:class:regex_callback_overloads:method:__construct:parameter:rows:type:array Regex row holds a type, a class-keyed binding table and integer metadata.
-	###:migration_issue:record_shape:class:regex_callback_overloads:property:rows:type:array Regex row holds a type, a class-keyed binding table and integer metadata.
-	###:migration_issue:identity_key:class:regex_callback_overloads:method:__construct:parameter:subjects:type:array Select stable native registry type identities for PHP class-string keys.
-	###:migration_issue:identity_key:class:regex_callback_overloads:property:subjects:type:array Select stable native registry type identities for PHP class-string keys.
-	###:migration_issue:identity_key:class:regex_callback_overloads:method:__construct:parameter:pattern_inputs:type:array Select stable native registry type identities for PHP class-string keys.
-	###:migration_issue:identity_key:class:regex_callback_overloads:property:pattern_inputs:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_map:class:regex_callback_overloads:method:__construct:parameter:rows:from:array:to:hash<regex_callback_overload_row,string> Canonical source row name to the published callback row.
+	###:migration_map:class:regex_callback_overloads:property:rows:from:array:to:hash<regex_callback_overload_row,string> Canonical source row name to the published callback row.
+	###:migration_map:class:regex_callback_overloads:method:__construct:parameter:subjects:from:array:to:hash<type_definition,string> Published subject type-class key to result type.
+	###:migration_map:class:regex_callback_overloads:property:subjects:from:array:to:hash<type_definition,string> Published subject type-class key to result type.
+	###:migration_map:class:regex_callback_overloads:method:__construct:parameter:pattern_inputs:from:array:to:hash<type_definition,string> Published pattern type-class key to input type.
+	###:migration_map:class:regex_callback_overloads:property:pattern_inputs:from:array:to:hash<type_definition,string> Published pattern type-class key to input type.
 	public function __construct(set:$name, set:$table, set:$allowed_flags, set:$rows, set:$subjects, set:$pattern_inputs)
 	{
 		throw new \Exception("Unported class:regex_callback_overloads:method:__construct");

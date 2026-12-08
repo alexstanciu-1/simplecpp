@@ -67,7 +67,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 04_analyze/prepare/mt_safety	14	13	0	1	0
 04_analyze/prepare/mt_traversal	2	2	0	0	0
 04_analyze/prepare/object_access	8	7	0	1	0
-04_analyze/prepare/prepare	446	428	5	13	5
+04_analyze/prepare/prepare	446	429	5	12	5
 04_analyze/prepare/program	15	15	0	0	0
 04_analyze/prepare/readonly	26	24	0	2	0
 04_analyze/prepare/reflection	31	30	0	1	0
@@ -144,7 +144,7 @@ types/generator	26	25	0	1	0
 types/hash	68	66	0	2	0
 types/position_index	20	19	0	1	0
 types/resolution	93	93	0	0	0
-types/runtime	191	177	6	8	12
+types/runtime	191	190	1	0	12
 types/segment	42	42	0	0	0
 types/struct	242	235	0	7	4
 types/vector	14	13	0	1	0

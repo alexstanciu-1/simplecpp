@@ -613,3 +613,19 @@ artifacts matched byte for byte. The unsupported hash field produced the same
 source diagnostic and location. The regular declaration profile parsed all
 151 files and reported 34 preparation diagnostics across 21 files. All three G8-A
 sites cleared.
+
+### G8-B and G8-C regex runtime metadata
+
+Rewrite preparation borrows the published operand type map. Callback rows use
+their canonical source names as keys. The subject result, pattern input, and
+row-specific header maps use the generated PHP type-class keys. The mirror now
+declares the same row record as the bootstrap, including its signed 32-bit flags.
+
+The [regex metadata probe](probes/declarations/regex_metadata.py) compared
+regex-enabled compiler publications against 57ceeb1df. Scalar, list, integer-
+keyed and string-keyed rewrite inputs and all nine callback rows across four
+subject types produced 45 byte-identical C++ headers and translation units.
+Four invalid programs produced identical diagnostics and locations for a bad
+key, incompatible replacement collection, unsupported row and unsupported
+subject. All 151 mirror files parsed. Grouped preparation reports 30 diagnostics
+in 20 files. The four remaining G8 sites cleared.

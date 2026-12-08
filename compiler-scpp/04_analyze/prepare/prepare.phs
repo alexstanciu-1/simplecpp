@@ -564,8 +564,8 @@ final class Preparation
 
 	/** Resolve a literal from its key or list shape before choosing an ordered rewrite overload. @param array<class-string,type_definition> $rule_types */
 	###:migration_stub:class:Preparation:method:rewrite_input
-	###:migration_issue:identity_key:class:Preparation:method:rewrite_input:parameter:rule_types:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
-	private function rewrite_input(array $rule_types, ast_expression $argument, bool $typed): type_definition
+	###:migration_map:class:Preparation:method:rewrite_input:parameter:rule_types:from:array:to:hash<type_definition,string> Borrow the published pattern or replacement type table.
+	private function rewrite_input(const hash<type_definition,string> &$rule_types, ast_expression $argument, bool $typed): type_definition
 	{
 		throw new \Exception("Unported class:Preparation:method:rewrite_input");
 	}
