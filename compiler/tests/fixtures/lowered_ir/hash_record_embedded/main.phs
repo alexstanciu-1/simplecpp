@@ -1,0 +1,56 @@
+struct Item {
+    public int $id;
+    public function __destruct() { echo "P", $this->id; }
+}
+struct Row {
+    public vector<int> $units;
+    public shared<Item> $item;
+    public string $label;
+    public int $id;
+    public function __destruct() { echo "D", $this->id; }
+}
+struct Envelope {
+    public int $tag;
+    public Row $row;
+    public function __destruct() { echo "E", $this->tag; }
+}
+function second_key(int $mode):string {
+    if ($mode === 3) { throw new Exception("key failed"); }
+    return "a";
+}
+function probe(int $mode):void {
+    $rows hash<Envelope,string> = [];
+    {
+        $p shared<Item> = new Item(); $p->id = 4;
+        $r Envelope; $r->tag = 1; $r->row->units = [2,3]; $r->row->item = $p;
+        $r->row->label = "invoice-0123456789-abcdefghijklmno"; $r->row->id = 1;
+        $rows["a"] = $r;
+    }
+    echo "|";
+    $other = $rows;
+    {
+        $edit = $other["a"]; $edit->tag = 2; $edit->row->id = 2;
+        $edit->row->units[0] = 9; $edit->row->label .= "!"; $edit->row->item->id = 7;
+        {
+            $before = $other["a"]; $original = $rows["a"];
+            if ($before->row->item !== $edit->row->item || $original->row->item !== $edit->row->item) {throw new Exception("not shared");}
+            echo $before->row->units[0], $before->row->label, "/", $original->row->item->id, "|";
+        }
+        if ($mode >= 3) {
+            $bad hash<Envelope,string> = ["a"=>$edit,second_key($mode)=>$edit];
+        }
+        if ($mode !== 2) {
+            $replacement shared<Item> = new Item(); $replacement->id = 8;
+            $edit->row->item = $replacement;
+        }
+        $other["a"] = $edit;
+        $saved = $rows["a"]; $written = $other["a"];
+        if ($written->row->item !== $edit->row->item) { throw new Exception("lost replacement"); }
+        if (($saved->row->item === $written->row->item) !== ($mode === 2)) {throw new Exception("bad identity");}
+        echo $saved->row->units[0], $saved->row->label, "/", $saved->row->item->id, "|";
+        echo $written->row->units[0], $written->row->label, "/", $written->row->item->id, "|";
+        if ($mode === 2) {throw new Exception("after write");}
+    }
+    echo "R"; $rows->remove("a"); echo "|"; $other->remove("a"); echo "|";
+}
+probe(cli_argc()); return 0;

@@ -270,10 +270,9 @@ final class Scalar_Llvm
 	{
 		foreach ($fn->record_tables as $table) {
 			if (isset($this->runtime_calls[$table->name])) continue;
-			$this->runtime_calls[$table->name] = new Llvm_Record_Table($table, $fn->layouts[$table->element]);
-			if ($table->authored_drop) {
-				$this->definitions .= "define weak_odr void @scpp_{$table->name}_destruct(ptr %record) nounwind {\n  call void @drop_{$table->element}(ptr %record)\n  ret void\n}\n";
-			}
+			$adapter = new Llvm_Record_Table($table, $fn->layouts);
+			$this->runtime_calls[$table->name] = $adapter;
+			if ($table->authored_drop) $this->definitions .= $adapter->destructor();
 		}
 		foreach ([$fn->signature, ...$fn->signatures] as $contract) {
 			if ($contract->sequence_element !== null && $contract->sequence_element !== 'shared') throw new \LogicException("LLVM record vector return transport is unavailable");

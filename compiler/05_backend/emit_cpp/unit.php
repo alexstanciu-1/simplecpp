@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../native/record_table.php';
+
 require_once __DIR__ . '/function.php';
 require_once __DIR__ . '/packs.php';
 require_once __DIR__ . '/task_record.php';
@@ -250,12 +252,18 @@ final class Scalar_Cpp
 		foreach ($this->record_tables as $table) {
 			$key = $table->kind === builtin_drop::hash_record_string ? 'scpp::string' : 'int64_t';
 			$policy = $table->kind === builtin_drop::hash_record_string ? 'string_identity' : 'integer_identity';
-			$element = $table->element;
-			if ($table->authored_drop || $table->shared_fields) {
-				$parameters = [$element, $table->authored_drop ? "cleanup_$element::drop" : 'nullptr'];
-				foreach ($table->shared_fields as $field) $parameters[] = "&$element::" . self::field_name($field);
-				$element = 'scpp_ir::stored_record<' . implode(', ', $parameters) . '>';
+			$drop = 'nullptr';
+			if ($table->authored_drop) {
+				$drop = "drop_$table->name";
+				$text .= "inline void $drop(const void* raw) noexcept {\n";
+				foreach ($table->drops as $step) {
+					$receiver = 'raw';
+					if ($step->path) $receiver = "&static_cast<const $table->element*>(raw)->" . implode('.', array_map(self::field_name(...), $step->path));
+					$text .= "    cleanup_{$step->layout}::drop($receiver);\n";
+				}
+				$text .= "}\n";
 			}
+			$element = Native_Record_Table::value($table, $this->layouts, $drop);
 			$text .= "using $table->name = scpp_ir::application_hash<$key, $element, scpp_ir::$policy>;\n";
 		}
 		foreach ($this->owned_layouts as $layout) {

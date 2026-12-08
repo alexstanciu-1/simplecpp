@@ -252,7 +252,7 @@ final class Lowered_Declarations
 			}
 			if ($t instanceof record_type_definition) {
 				$nested = $this->collect_layout($t, $layouts);
-				if (($nested->managed_value && !$managed) || in_array('shared', $nested->fields, true)) Scalar_Lowering::unsupported($field);
+				if ($nested->managed_value && !$managed) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $nested->name;
 				self::append_subobject_drops($drops, $field->short_name, $t, $nested);
 				continue;
@@ -260,10 +260,23 @@ final class Lowered_Declarations
 			$fields[$field->short_name] = ($t instanceof shared_record_type_definition || ($t instanceof owned_callable_type && $record->kind === record_kind::class_type)) ? 'shared' : ((self::integer($t) || self::narrow_integer($t) || $t === type_uint8::instance() || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field));
 		}
 		if ($drops && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
-		if ($drops) foreach ($fields as $kind) {
-			if (!self::plain_subobject_storage($kind, $layouts)) Scalar_Lowering::unsupported($record);
-		}
+		if ($drops) self::check_subobject_cleanup($record, $fields, $layouts, $drops);
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops);
+	}
+
+	/** Managed member guards are armed before authored subobject guards.
+	 * A single managed branch can therefore coexist with trivial siblings. */
+	private static function check_subobject_cleanup(ast_record_declaration $record, array $fields, array $layouts, array $drops): void
+	{
+		$branch = null;
+		foreach ($fields as $field => $kind) {
+			if (self::plain_subobject_storage($kind, $layouts)) continue;
+			if ($branch !== null || !($layouts[$kind]->managed_value ?? false)) Scalar_Lowering::unsupported($record);
+			$branch = $field;
+		}
+		if ($branch !== null) foreach ($drops as $step) {
+			if ($step->path[0] !== $branch) Scalar_Lowering::unsupported($record);
+		}
 	}
 
 	/** Subobject transport currently supports words and fixed bytes throughout the payload.

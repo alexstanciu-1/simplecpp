@@ -76,6 +76,14 @@ template<class V> void publish_hash_value(V* out, V& value) {
     *out = static_cast<V&&>(value);
 }
 
+template<auto First, auto... Rest>
+struct member_path {
+    template<class Row> decltype(auto) operator()(Row& row) const noexcept {
+        if constexpr (sizeof...(Rest) == 0) return (row.*First);
+        else return member_path<Rest...>{}(row.*First);
+    }
+};
+
 // Stored values and ordinary moves preserve authored destruction. The
 // temporary used only to insert a staged initializer has no source lifetime.
 template<class Record, void (*Drop)(const void*) noexcept, auto... Owners>
@@ -84,11 +92,11 @@ struct stored_record : Record {
     bool armed;
     using payload_type = Record;
     stored_record(const Record& value, bool live = true) : Record(value), armed(live) {
-        (retain(this->*Owners), ...);
+        (retain(Owners(*this)), ...);
     }
     stored_record(const stored_record& other) : stored_record(static_cast<const Record&>(other)) {}
     stored_record(stored_record&& other) noexcept : Record(static_cast<Record&&>(other)), armed(true) {
-        ((other.*Owners = nullptr), ...);
+        ((Owners(other) = nullptr), ...);
     }
     stored_record& operator=(stored_record&& other) noexcept {
         if (this != &other) other.transfer_into(*this);
@@ -100,9 +108,9 @@ struct stored_record : Record {
     }
     // The destination is an initialized lexical row with its own member guards.
     void transfer_into(Record& dst) noexcept {
-        scpp::application_control* old[]{nullptr, dst.*Owners...};
+        scpp::application_control* old[]{nullptr, Owners(dst)...};
         dst = static_cast<Record&&>(*this);
-        ((this->*Owners = nullptr), ...);
+        ((Owners(*this) = nullptr), ...);
         for (auto held : old) if (held) held->release_strong();
     }
 
@@ -112,7 +120,7 @@ private:
         for (size_t i = N; i > 1; --i) if (held[i - 1]) held[i - 1]->release_strong();
     }
     static void release_fields(Record& row) noexcept {
-        scpp::application_control* held[]{nullptr, row.*Owners...};
+        scpp::application_control* held[]{nullptr, Owners(row)...};
         release_reverse(held);
     }
 };

@@ -3,10 +3,12 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../native/record_table.php';
+
 /** Native operations for one LLVM record-table layout. Keys use the existing private hash ABI. */
 final readonly class Llvm_Record_Table
 {
-	public function __construct(public lowered_record_table $table, private lowered_layout $layout) {}
+	public function __construct(public lowered_record_table $table, private array $layouts) {}
 
 	public function adapter(): string
 	{
@@ -17,27 +19,11 @@ final readonly class Llvm_Record_Table
 		$input = $string_key ? 'const key_type* k' : 'key_type k';
 		$k = $string_key ? '*k' : 'k';
 		$policy = $string_key ? 'string_identity' : 'integer_identity';
-		$text = "namespace {$prefix}_abi {\nstruct row {\n";
-		foreach ($this->layout->fields as $field => $kind) {
-			$type = match ($kind) {
-				'i8', 'bool' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
-				'i32' => 'int32_t', 'u32' => 'uint32_t', 'i64' => 'int64_t', 'u64' => 'uint64_t', 'f64' => 'double',
-				'shared' => 'scpp::application_control*', 'string' => 'scpp::string', 'vector' => 'scpp::vector_int64',
-			};
-			$text .= "    $type f_$field;\n";
-			// LLVM reserves four aligned words for a vector field. Padding is never a copied member.
-			if ($kind === 'vector') $text .= "    static_assert(sizeof(scpp::vector_int64) == 24 && alignof(scpp::vector_int64) == 8);\n    uint64_t : 64;\n";
-		}
-		$text .= "};\nusing key_type = $key;\n";
-		$value = 'row';
-		if ($table->authored_drop) {
-			$text .= "extern \"C\" void {$prefix}_destruct(const void*) noexcept;\n";
-		}
-		if ($table->authored_drop || $table->shared_fields) {
-			$parameters = ['row', $table->authored_drop ? "{$prefix}_destruct" : 'nullptr'];
-			foreach ($table->shared_fields as $field) $parameters[] = "&row::f_$field";
-			$value = 'scpp_ir::stored_record<' . implode(', ', $parameters) . '>';
-		}
+		$rows = [];
+		$this->native_layout($table->element, $rows);
+		$text = "namespace {$prefix}_abi {\n" . implode('', $rows) . "using row = $table->element;\nusing key_type = $key;\n";
+		if ($table->authored_drop) $text .= "extern \"C\" void {$prefix}_destruct(const void*) noexcept;\n";
+		$value = Native_Record_Table::value($table, $this->layouts, $table->authored_drop ? "{$prefix}_destruct" : 'nullptr');
 		$text .= "using table_type = scpp_ir::application_hash<key_type, $value, scpp_ir::$policy>;\n"
 			. "static_assert(sizeof(table_type) == sizeof(void*) && alignof(table_type) == alignof(void*));\n";
 		$set = $table->authored_drop ? 'set_value' : 'set';
@@ -64,4 +50,47 @@ CPP;
 		if ($table->authored_drop) $text .= "extern \"C\" void {$prefix}_insert(table_type* p, $input, const row* v) { p->insert_value($k, *v); }\n";
 		return $text . "}\n";
 	}
+
+	private function native_layout(string $name, array &$rows): void
+	{
+		if (isset($rows[$name])) return;
+		$layout = $this->layouts[$name];
+		foreach ($layout->fields as $kind) if (isset($this->layouts[$kind])) $this->native_layout($kind, $rows);
+		$text = "struct $name {\n";
+		foreach ($layout->fields as $field => $kind) {
+			$type = match ($kind) {
+				'i8', 'bool' => 'int8_t', 'u8' => 'uint8_t', 'i16' => 'int16_t', 'u16' => 'uint16_t',
+				'i32' => 'int32_t', 'u32' => 'uint32_t', 'i64' => 'int64_t', 'u64' => 'uint64_t', 'f64' => 'double',
+				'shared' => 'scpp::application_control*', 'string' => 'scpp::string', 'vector' => 'scpp::vector_int64',
+				default => $this->layouts[$kind]->name,
+			};
+			$text .= "    $type f_$field;\n";
+			// LLVM reserves four aligned words for a vector field. Padding is never a copied member.
+			if ($kind === 'vector') $text .= "    static_assert(sizeof(scpp::vector_int64) == 24 && alignof(scpp::vector_int64) == 8);\n    uint64_t : 64;\n";
+		}
+		$rows[$name] = $text . "};\n";
+	}
+
+	public function destructor(): string
+	{
+		$table = $this->table;
+		$text = "define weak_odr void @scpp_{$table->name}_destruct(ptr %record) nounwind {\n";
+		foreach ($table->drops as $i => $step) {
+			$type = $table->element;
+			$receiver = '%record';
+			$indices = '';
+			foreach ($step->path as $field) {
+				$layout = $this->layouts[$type];
+				$indices .= ', i32 ' . array_search($field, array_keys($layout->fields), true);
+				$type = $layout->fields[$field];
+			}
+			if ($indices !== '') {
+				$receiver = "%member$i";
+				$text .= "  $receiver = getelementptr %$table->element, ptr %record, i32 0$indices\n";
+			}
+			$text .= "  call void @drop_{$step->layout}(ptr $receiver)\n";
+		}
+		return $text . "  ret void\n}\n";
+	}
+
 }
