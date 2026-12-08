@@ -53,6 +53,45 @@ try
 			verify($messages === $expected, 'Method contract diagnostics at revision ' . $revision . ': ' . implode(', ', $messages));
 		}
 	}
+	// The entry and two sibling methods must all be checked in a single failed build.
+	$app = $root . '/body-errors';
+	mkdir($app);
+	file_put_contents($app . '/module.json', '{}');
+	$compiler = new Project_Compiler();
+	$session = null;
+	$target = new entry_target(31);
+	foreach ([0, 1, 2] as $revision) {
+		$first = $revision < 2 ? 'lostOne();' : 'return;';
+		$second = $revision === 0 ? 'lostTwo();' : 'return;';
+		file_put_contents($app . '/methods.phs', "class Checks {
+ public function one():void { $first }
+ public function two():void { $second }
+}");
+		file_put_contents($app . '/main.phs', $revision < 2 ? 'lostEntry(); return 0;' : 'return 0;');
+		$session = $compiler->frontend($app, $session);
+		$fresh = (new Project_Compiler())->frontend($app);
+		$observed = [];
+		foreach ([$session, $fresh] as $current) {
+			$rows = [];
+			try {
+				if ($current === $session) Incremental_Preparation::prepare($session, $target);
+				else \scpp\compiler\Program_Preparation::prepare($fresh->entry_key(), $fresh->files(), $target, $fresh->scope);
+			} catch (diagnostic_group $failure) {
+				foreach ($failure->diagnostics as $error) $rows[] = $error->structured();
+			}
+			$observed[] = $rows;
+		}
+		verify($observed[0] === $observed[1], 'Resident and fresh body diagnostic spans differ: ' . json_encode($observed));
+		if ($revision === 0) {
+			$initial = $observed[0];
+			verify(array_column($initial, 'message') === ['Unknown function: lostEntry', 'Unknown function: lostOne', 'Unknown function: lostTwo'],
+				'Missing or unordered body diagnostics: ' . json_encode($initial));
+		} elseif ($revision === 1) {
+			verify($observed[0] === [$initial[0], $initial[1]], 'Fixing one method changed an independent diagnostic');
+		} else {
+			verify($observed[0] === [], 'Body diagnostics survived recovery');
+		}
+	}
 	verify_session_snapshots($root . '/snapshots');
 	verify_identity_retirement($root . '/identity');
 	verify_identity_emission();

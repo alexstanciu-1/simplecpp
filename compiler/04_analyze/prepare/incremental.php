@@ -74,14 +74,14 @@ final class Incremental_Preparation
 					(new Preparation())->function_body($body, $symbols, $exit, $session->dependency_watches);
 					$prepared++;
 				}
-				catch (diagnostic $error) {
-					$errors[] = $error;
+				catch (diagnostic|diagnostic_group $error) {
+					diagnostic_group::collect($errors, $error);
 				}
 			}
 		}
 		$reused = $work->body_count() - $prepared;
 		if ($errors !== []) {
-			throw new diagnostic_group(Declaration_Diagnostics::ordered($errors));
+			throw new diagnostic_group(Declaration_Diagnostics::ordered(array_values($errors)));
 		}
 		$instances = $session->dependency_watches->called_methods();
 		if ($instances !== null) {

@@ -496,11 +496,18 @@ final class Function_Preparation
 	/** Prepare only this source's bodies, reading foreign signatures but never foreign executable syntax. */
 	public static function bodies(ast_file_node $file, scope $symbols, ?Dependency_Watches $dependencies = null): void
 	{
+		$errors = [];
 		foreach ($file->functions() as $declaration) {
 			if ($declaration->is_static) continue;
 			$node = $declaration;
 			$node->return_type_def();
-			if ($node->optional_body() !== null) (new Preparation())->function_body($node->body(), $symbols, null, $dependencies);
+			if ($node->optional_body() === null) continue;
+			try {
+				(new Preparation())->function_body($node->body(), $symbols, null, $dependencies);
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+			}
 		}
+		if ($errors !== []) diagnostic_group::raise($errors);
 	}
 }

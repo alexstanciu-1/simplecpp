@@ -74,9 +74,18 @@ final class Program_Preparation
 			$session->dependency_watches = $dependencies;
 		}
 		foreach ($files as $file) {
-			Function_Preparation::bodies($file, $symbols, $dependencies);
+			try {
+				Function_Preparation::bodies($file, $symbols, $dependencies);
+			} catch (diagnostic|diagnostic_group $error) {
+				diagnostic_group::collect($errors, $error);
+			}
 		}
-		(new Preparation())->entry($files[$entry_path], $target, $symbols, $dependencies);
+		try {
+			(new Preparation())->entry($files[$entry_path], $target, $symbols, $dependencies);
+		} catch (diagnostic|diagnostic_group $error) {
+			diagnostic_group::collect($errors, $error);
+		}
+		if ($errors !== []) diagnostic_group::raise($errors);
 		$instances = $dependencies->called_methods();
 		if ($instances !== null) $instances->prepare($symbols, $dependencies);
 		$dependencies->validate_reference_calls();

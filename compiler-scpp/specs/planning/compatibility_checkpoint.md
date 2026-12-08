@@ -1011,3 +1011,29 @@ links, scope identity and span. All 152 files parsed. Preparation clears the
 parent arity diagnostic and stops at passing the block itself to attach during
 construction. Native execution of this constructor remains blocked. An existing
 type-reference probe attaches children through the completed owner after construction.
+
+### Independent body diagnostics
+
+Fresh and resident preparation collect source diagnostics across eligible
+ordinary bodies and the entry after declaration settlement. A failing body
+stops at its unsafe statement. Demanded static implementations and graph
+validation retain their downstream phase barriers. The two-file regression
+compares structured diagnostics on both paths through three failures, repair
+of one sibling, and full recovery.
+
+All 152 mirror files parsed. The current ledger records 132 diagnostics in 32
+files: 130 parent constructor argument-count errors, one constructor owner
+handoff, and one uninitialized readonly field. The 58 ast_node parent calls
+break down by the work in the corresponding PHP constructor:
+
+| Constructor work | Count |
+| --- | ---: |
+| Forward the span and initialize fields without child attachment | 8 |
+| Attach individually named children, including optional ones | 35 |
+| Attach ordered child collections, sometimes alongside individual children | 11 |
+| Special handling for continued comparisons, enum publication, deferred function ends or sibling-chain traversal | 4 |
+
+The ledger names each affected constructor. The first eight can proceed
+independently of the completed-owner design. Copy each PHP span expression:
+a single-token node can use start + 1 and other nodes derive boundaries from
+children. Preserve conditional attachment, ordering and non-owning indexes.
