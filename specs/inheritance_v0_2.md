@@ -282,16 +282,24 @@ See [implementation and proofs](../compiler/docs/iterator.md).
 ## Interface implementation
 
 Interfaces may extend multiple interfaces; classes and structs may implement multiple
-interfaces using one shared contract path. This slice admits public, bodyless instance
-method contracts only. Static methods, constants, properties, constructors, destructors,
+interfaces using one shared contract path. Interfaces admit public, bodyless instance methods. PHP also admits public, bodyless
+static method contracts. Constants, properties, constructors, destructors,
 trait use and method bodies in interfaces remain rejected. Interface declarations
 have no source instance layout and cannot be constructed. Interface-typed storage
 uses the shared-handle contract below.
 
+For a PHP static contract, the implementation has the exact signature and can
+use its own parameter names. A concrete call such as `Add::apply(n: 3)` uses
+the concrete declaration. A call such as `pick()::apply(x: arg())`, where
+`pick()` returns the interface, evaluates and retains the qualifier before the
+arguments and dispatches to its concrete implementation. Its named arguments
+use the interface declaration. The bare interface name supplies no receiver
+for dispatch and is rejected as a call or callable reference.
+
 Concrete implementers must provide all required methods; abstract implementers may
 leave obligations outstanding. The same directional signature checks and invariant
 reference/readonly/variadic/optional-position rules as abstract overrides apply. Implementations must be
-public instance methods. Matching local implementations become virtual; a checked
+public and match the static or instance role of the contract. Matching local instance implementations become virtual; a checked
 `#[\Override]` assertion may refer to an interface requirement. One implementation
 may satisfy multiple compatible same-named contracts. An interface diamond retains
 one occurrence of the original requirement. Same-named contracts must be directionally

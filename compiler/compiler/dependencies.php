@@ -108,7 +108,7 @@ final class Dependency_Watches
 
 	/** METHODS */
 	/** Register the caller's demand without inspecting or preparing foreign syntax. */
-	public function static_call(ast_function_body $caller, symbol_entry $method, symbol_entry $called): called_method_instance
+	public function static_call(dependency_watcher $caller, symbol_entry $method, symbol_entry $called): called_method_instance
 	{
 		$cache = $this->called_method_cache;
 		if ($cache === null) {
@@ -261,7 +261,7 @@ final class Dependency_Watches
 			$this->workers_checked = false;
 		}
 		$cache = $this->called_method_cache;
-		if ($watcher instanceof ast_function_body && $cache !== null) $cache->forget($watcher);
+		$cache?->forget($watcher);
 		$this->pending->offsetUnset($watcher);
 		if (!$this->targets->offsetExists($watcher)) {
 			return;

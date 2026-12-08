@@ -2924,12 +2924,12 @@ final class Preparation
 	}
 
 	/** Evaluate the qualifier in preparation order and select its declared record without a handle presence check. */
-	private function static_qualifier(ast_expression $receiver, ?string $initializing): record_type_definition
+	private function static_qualifier(ast_expression $receiver, ?string $initializing, bool $interface_method = false): record_type_definition
 	{
 		$this->value($receiver, $initializing);
 		$type = $receiver->type_def();
 		if ($type instanceof record_handle_definition) $type = $type->payload;
-		if (!($type instanceof record_type_definition) || $type->declaration->kind === record_kind::interface_type) {
+		if (!($type instanceof record_type_definition) || (!$interface_method && $type->declaration->kind === record_kind::interface_type)) {
 			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Static qualifier requires a concrete record type');
 		}
 		return $type;
@@ -3254,7 +3254,7 @@ final class Preparation
 			if ($member) {
 				$name = $separator === false ? $call->name : substr($call->name, $separator + 1);
 				$static = $call->expression_qualified();
-				if ($static) $record = $this->static_qualifier($receiver, $initializing);
+				if ($static) $record = $this->static_qualifier($receiver, $initializing, $call->source()->flavor === flavor::php);
 				else {
 					$this->value($receiver, $initializing);
 					if ($call->member_separator === token_kind::member) $receiver->prepare_member_borrow();
@@ -3280,7 +3280,11 @@ final class Preparation
 						}
 					}
 					if ($method === null || $method->is_constructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Unknown method ' . $record->name . '::' . $name);
-					$interface_dispatch = !$static && $record instanceof record_type_definition && $record->interface_dispatch($name);
+					$static_interface = $static && $record instanceof record_type_definition && $record->declaration->kind === record_kind::interface_type;
+					if ($static_interface && $receiver->type_def() instanceof weak_record_type_definition) {
+						throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Lock the weak interface qualifier before calling a static contract');
+					}
+					$interface_dispatch = $static_interface || (!$static && $record instanceof record_type_definition && $record->interface_dispatch($name));
 					if ($static !== $method->is_static) {
 						$message = $static ? 'Expression-qualified call requires a static method: ' : 'Static method requires a type-qualified call: ';
 						throw new diagnostic($call->source(), $call->byte_start(), $message . $method->name());
@@ -3290,7 +3294,7 @@ final class Preparation
 						Readonly_Access::write($receiver, true);
 						if ($receiver instanceof ast_this_expression) $this->constructor_initialization?->complete($call);
 					}
-					$this->source_call($call, $symbol, $method, $initializing, called: $static ? $record->declaration : null);
+					$this->source_call($call, $symbol, $method, $initializing, called: $static && !$static_interface ? $record->declaration : null);
 					$call->interface_dispatch = $interface_dispatch;
 					return;
 				}
@@ -3573,6 +3577,7 @@ final class Preparation
 			if ($required) throw new diagnostic($call->source(), $call->byte_start(), 'Unknown static method: ' . $qualified);
 			return false;
 		}
+		if ($method->is_static && $method->is_abstract) throw new diagnostic($call->source(), $call->byte_start(), 'Static interface call requires a concrete qualifier');
 		if (!$method->is_static && !$late && $record instanceof ast_record_declaration && $call->source()->flavor === flavor::cpp) {
 			$this->ancestor_call($call, $name, $record->definition, $initializing, $symbol);
 			return true;
@@ -3877,7 +3882,7 @@ final class Preparation
 			}
 		}
 		if (!($target instanceof ast_function_declaration) || $target->has_receiver()
-			|| $target->is_async || $target->is_implicit_entry || $target->is_constructor() || $target->is_destructor()) {
+			|| $target->is_abstract || $target->is_async || $target->is_implicit_entry || $target->is_constructor() || $target->is_destructor()) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Callback requires a source free function or static method: ' . $site->name);
 		}
 		$target->require_access($this->owner->parent->parent, $site, null, $this->access_watcher());

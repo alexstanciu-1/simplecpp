@@ -50,18 +50,18 @@ final class Called_Methods
 	private bool $dirty = false;
 
 	/** Intern the selection and record its caller before any body is materialized. */
-	public function request(ast_function_body $caller, symbol_entry $method, symbol_entry $called): called_method_instance
+	public function request(dependency_watcher $caller, symbol_entry $method, symbol_entry $called): called_method_instance
 	{
 		$this->dirty = true;
 		$key = spl_object_id($method) . ':' . spl_object_id($called);
 		$instance = $this->pairs[$key] ??= new called_method_instance($method, $called);
 		$id = spl_object_id($caller);
 		$this->edges[$id][$key] = $instance;
-		if ($caller->parent->instance === null) $this->roots[$id] = $caller->dependency_source_key();
+		if (!($caller instanceof ast_function_body) || $caller->parent->instance === null) $this->roots[$id] = $caller->dependency_source_key();
 		return $instance;
 	}
 
-	public function forget(ast_function_body $caller): void
+	public function forget(dependency_watcher $caller): void
 	{
 		$id = spl_object_id($caller);
 		if (isset($this->edges[$id])) $this->dirty = true;

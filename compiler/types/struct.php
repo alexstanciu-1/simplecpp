@@ -441,6 +441,12 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $requirements;
 	}
 
+	/** Select the prepared called-type specialization for a generated static interface forward. */
+	public function forward_implementation(ast_function_declaration $method): ast_function_declaration
+	{
+		return $method->is_static ? $method->root()->static_implementations($method)[spl_object_id($this->symbol)] : $method;
+	}
+
 	/** A prepared interface slot can add dispatch to an inherited ordinary implementation. */
 	public function interface_dispatch(string $name): bool
 	{

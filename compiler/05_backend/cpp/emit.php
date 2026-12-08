@@ -960,6 +960,7 @@ CPP;
 				$definitions[] = $this->variance_forward($node, $bridge->contract, $bridge->implementation, $required_headers);
 			}
 			foreach ($node->definition->interface_forwards as $method) {
+				$method = $node->definition->forward_implementation($method);
 				$declarations->syntax(self::function_name($method), $method);
 				$this->collect_signature_types($method, $declarations);
 				$definitions[] = $this->interface_forward($node, $method, $required_headers);
@@ -4284,8 +4285,8 @@ CPP;
 		if ($suspending) $call_position .= '_' . $this->call_token($value->end);
 		$suffix = $suspending ? '_' . $call_position : '';
 		$receiver_reorderable = true;
-		$method = $runtime ? $function->receiver_method : $function instanceof ast_function_declaration && $value instanceof ast_call_expression && $function->has_receiver() && !$function->is_constructor();
-		if (!$runtime && $value instanceof ast_call_expression && $value->expression_qualified()) {
+		$method = $runtime ? $function->receiver_method : $function instanceof ast_function_declaration && $value instanceof ast_call_expression && ($function->has_receiver() || $value->interface_dispatch) && !$function->is_constructor();
+		if (!$runtime && $value instanceof ast_call_expression && $value->expression_qualified() && !$value->interface_dispatch) {
 			$name = $this->qualified_operand($value->receiver, $name, $steps, $global_references, $declarations, $required_headers);
 		}
 		if ($callback && $value->qualifier === call_qualifier::stored_value) {
@@ -4858,7 +4859,7 @@ CPP;
 		if ($method->has_virtual_dispatch()) $target = $receiver . '->' . $method->parent->definition->cpp_type() . '::' . self::virtual_name($method);
 		else {
 			$target = self::function_name($method);
-			array_unshift($arguments, '*this');
+			if (!$method->is_static) array_unshift($arguments, '*this');
 		}
 		foreach ($method->return_type_def()->cpp_headers() as $header) $headers[$header] = true;
 		return $this->member_type($method->return_type_def()) . ' ' . $owner . '::' . self::virtual_name($method)

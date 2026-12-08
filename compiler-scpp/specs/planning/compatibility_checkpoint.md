@@ -70,3 +70,7 @@ A focused native fixture using the mirror's two table declarations returned all 
 Ported PHP enum case spellings from `d6e98bc88`. The native regression verified all five names through `enum_name`, the omitted `Visibility::public` default, a table initialized with `self::empty`, and `Leaf::class` as a type marker. Renaming a case in another file produced the same diagnostic in resident and fresh builds. Restoring it recovered the original output.
 
 Five of the 17 previously failing files now parse. The full staged run confirms **132 of 144 files parsed**, with no previously passing file regressing. The combined build stops at the declaration of `Syntax_Cursor::take` in `03_parse/cursor.phs` before preparation.
+
+## After batch A
+
+The take method spelling, static enum methods, qualified member constants/defaults and static interface contracts each passed their native regression. The full mirror parses 138 of 144 files. Each remaining file first rejects the typed file signature; the combined build stops in `05_backend/cpp/bundle.phs`.

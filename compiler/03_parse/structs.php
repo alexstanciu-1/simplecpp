@@ -215,7 +215,7 @@ final class Record_Syntax
 			if ($attributes && ($static || $private || $protected || $c->keyword('function') || $c->keyword('const'))) {
 				throw new diagnostic($c->tokens->source, $c->offset(), 'Reflection attributes require a public instance property');
 			}
-			if ($kind === record_kind::interface_type && ($static || $private || $protected || $c->keyword('const'))) throw new diagnostic($c->tokens->source, $c->offset(), 'Interfaces admit only public instance method contracts');
+			if ($kind === record_kind::interface_type && (($static && $flavor !== flavor::php) || $private || $protected || $c->keyword('const'))) throw new diagnostic($c->tokens->source, $c->offset(), 'Interfaces admit only public method contracts');
 			$visibility = $private ? member_visibility::private : ($protected ? member_visibility::protected : member_visibility::public);
 			if ($static && $flavor === flavor::cpp && $c->next_is(token_kind::identifier)
 				&& $c->tokens->text_at($c->position() + 1) === 'constexpr') {

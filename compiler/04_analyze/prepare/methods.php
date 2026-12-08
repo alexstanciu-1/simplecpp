@@ -16,7 +16,7 @@ final class Method_Preparation
 		if (!$method->is_static || $record->base() !== null) $method->watch_signature($dependencies);
 		$dependencies?->watch($symbols->entry($method->parent->symbol_key()), $method);
 		$marked = $method->has_virtual_dispatch() || ($method->is_final && !$method->is_static);
-		if ($marked && ($method->is_constructor() || $method->is_static || $method->is_private
+		if ($marked && ($method->is_constructor() || ($method->is_static && $method->parent->kind !== record_kind::interface_type) || $method->is_private
 			|| $method->short_name === '__destruct')) {
 			self::fail($method, 'Virtual modifiers require a public or protected instance method');
 		}
@@ -30,7 +30,7 @@ final class Method_Preparation
 			$dependencies?->watch($symbols->entry($requirement->symbol_key()), $method);
 		}
 		if ($requirements !== []) {
-			if (!$method->is_override && $record->declaration->kind !== record_kind::interface_type) self::fail($method, 'Interface implementation requires override');
+			if (!$method->is_static && !$method->is_override && $record->declaration->kind !== record_kind::interface_type) self::fail($method, 'Interface implementation requires override');
 			foreach ($requirements as $requirement) {
 				if (self::compatible($method, $requirement, $symbols, $dependencies, $method)) $exact_slot = true;
 			}
@@ -121,13 +121,16 @@ final class Method_Preparation
 				if (!$exact && ($implementation->parent === $record->declaration || !$record->base()?->derives_from($requirement->parent->definition))) {
 					$adaptations[] = new method_adaptation($requirement, $implementation);
 				}
-				if ($implementation->is_private || $implementation->is_protected || $implementation->is_static) self::fail($implementation, 'Interface implementation must be public and nonstatic');
+				if ($implementation->is_private || $implementation->is_protected) self::fail($implementation, 'Interface implementation must be public');
 			}
 			if ($implementation === null || $implementation->parent->kind === record_kind::interface_type || $implementation->is_abstract) {
 				if (!$record->declaration->is_abstract) throw new diagnostic($record->declaration->source(), $record->declaration->byte_start(), 'Concrete class must implement interface method: ' . $name);
 				continue;
 			}
-			if ($implementation->parent !== $record->declaration) {
+			if ($implementation->is_static) {
+				$dependencies?->static_call($record, $symbols->entry($implementation->symbol_key()), $symbols->entry($record->declaration->symbol_key()));
+				$forwards[$name] = $implementation;
+			} elseif ($implementation->parent !== $record->declaration) {
 				// Reuse an already inherited interface slot without a redundant bridge.
 				if ($record->base()?->derives_from($requirement->parent->definition)) continue;
 				if ($exact || (!$implementation->has_virtual_dispatch() && !$record->base()?->interface_dispatch($name))) {
@@ -166,7 +169,7 @@ final class Method_Preparation
 	private static function signature_match(ast_function_declaration $method, ast_function_declaration $base, scope $symbols,
 		?Dependency_Watches $dependencies, dependency_watcher $watcher): ?bool
 	{
-		if ($method->returns_reference !== $base->returns_reference || count($method->parameters) !== count($base->parameters)
+		if ($method->is_static !== $base->is_static || $method->returns_reference !== $base->returns_reference || count($method->parameters) !== count($base->parameters)
 			|| $method->variadic_slot() !== $base->variadic_slot()) return null;
 		$exact = $method->return_type_def()->matches($base->return_type_def());
 		if (!$exact && ($method->is_static || !self::widens($method->return_type_def(), $base->return_type_def(), $symbols, $dependencies, $watcher))) return null;
