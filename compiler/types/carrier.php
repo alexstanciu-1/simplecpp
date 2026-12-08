@@ -178,8 +178,14 @@ abstract class carrier_type_definition extends type_definition implements presen
 				&& self::stable_cpp_operand($expr->left) && self::stable_cpp_operand($expr->right));
 	}
 
-	/** Capture the writable slot once. Replace it only after successful extraction and arithmetic. */
-	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix, bool $snapshot = false): string
+	/** Ordinary updates discard the carrier result. */
+	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix): string
+	{
+		return $this->lower_cpp_carrier_update($operator, $target, $postfix, false);
+	}
+
+	/** Capture the writable slot once and optionally return the prefix or postfix value. */
+	public function lower_cpp_carrier_update(update_operator $operator, string $target, bool $postfix, bool $snapshot): string
 	{
 		$read = $this->lower_cpp_extract('slot');
 		$update = $this->payload_type->lower_cpp_update($operator, 'payload', false);

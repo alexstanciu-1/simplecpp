@@ -113,9 +113,15 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return false;
 	}
 
-	/** Capture the writable slot once. Replace it only after successful extraction and arithmetic. */
-	###:migration_stub:class:carrier_type_definition:method:lower_cpp_update
-	public override function lower_cpp_update(update_operator $operator, string $target, bool $postfix, bool $snapshot = false): string
+	/** Ordinary updates discard the carrier result. */
+	public override function lower_cpp_update(update_operator $operator, string $target, bool $postfix): string
+	{
+		return $this->lower_cpp_carrier_update($operator, $target, $postfix, false);
+	}
+
+	/** Capture the writable slot once and optionally return the prefix or postfix value. */
+	###:migration_stub:class:carrier_type_definition:method:lower_cpp_carrier_update
+	public function lower_cpp_carrier_update(update_operator $operator, string $target, bool $postfix, bool $snapshot): string
 	{
 		return "";
 	}

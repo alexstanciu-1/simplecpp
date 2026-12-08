@@ -855,3 +855,16 @@ an optional fourth snapshot argument to lower_cpp_update. PHP calls that form
 only after narrowing to a carrier. Review a separate carrier operation while
 retaining the common three-argument override. Six newly visible hiding diagnostics
 refer to other type_definition methods and are indexed in nonvirtual_method_groups.tsv.
+
+### Carrier update result
+
+The three-argument carrier override delegates with snapshot disabled. The two
+carrier-specific emitter calls use lower_cpp_carrier_update with an explicit
+snapshot flag. The existing write fixture produced byte-identical C++ across the
+change. Native checks cover discarded updates, returned old and new values,
+write-back, and extraction failure.
+
+All 152 files parsed. The carrier update signature diagnostic cleared. Preparation
+reached two carrier descendants and exposed 15 more diagnostics there: seven
+missing overrides each and one hidden lower_cpp_borrow on application_optional_type.
+The ledger now contains 50 diagnostics.

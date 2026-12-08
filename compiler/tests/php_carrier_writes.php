@@ -52,6 +52,11 @@ $n >>= 1; echo "|", $n + 0;
 $n |= 3; echo "|", $n + 0;
 $n ^= 5; echo "|", $n + 0;
 $n &= 7; echo "|", $n + 0;
+$value ?int = 4;
+++$value; echo "|", $value + 0;
+$value--; echo "|", $value + 0;
+$before = $value--; echo "|", $before + 0, ":", $value + 0;
+$after = ++$value; echo "|", $after + 0, ":", $value + 0;
 return 8;
 SCPP;
 $cpp = $compile($source);
@@ -79,7 +84,7 @@ int check_writes() {
     return App::scpp_entry_body();
 }
 CPP;
-$fixtures = ['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex("10|10|12|13|4|1|8|a\0!b!|9|8|56|28|1|1|8|4|7|2|2")]];
+$fixtures = ['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex("10|10|12|13|4|1|8|a\0!b!|9|8|56|28|1|1|8|4|7|2|2|5|4|4:3|4:4")]];
 foreach (['$s ?string = null;', '$s result_or_false<string> = false_sentinel;', '$s result_or_bool<string> = true_sentinel;'] as $i => $decl) {
 	$fixtures["missing-$i"] = ['cpp' => $compile('function rhs(): string { echo "unexpected"; return "!"; }' . $decl . '$s .= rhs(); return 8;'),
 		'stdout_hex' => '', 'catch_runtime_error' => 'carrier_no_value'];

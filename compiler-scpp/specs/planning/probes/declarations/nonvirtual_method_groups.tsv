@@ -3,6 +3,7 @@ ast_local_declaration::reset_preparation	1	ast_destructure_source	compiler/04_an
 ast_parameter_declaration::effective_default	1	ast_field_parameter	compiler/04_analyze/prepare/functions.php:411
 ast_storage_write::reset_preparation	2	ast_assignment_statement, ast_index_update	compiler/04_analyze/prepare/functions.php:115
 ast_type_reference::spelling	3	ast_callable_reference_component, ast_compound_type_reference, ast_variadic_type_reference	compiler/04_analyze/prepare/functions.php:316
+carrier_type_definition::lower_cpp_borrow	1	application_optional_type	compiler/05_backend/cpp/emit.php:4247
 runtime_function::is_reference	1	borrowed_slot_function	compiler/04_analyze/prepare/prepare.php:2716
 type_definition::convert_scalar_constant	1	shared_record_type_definition	compiler/types/definition.php:1185
 type_definition::hash_key_supported	1	shared_record_type_definition	compiler/tests/hash_key_contract.php:36

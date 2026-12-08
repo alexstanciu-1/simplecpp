@@ -3026,14 +3026,14 @@ CPP;
 		if ($local instanceof ast_writable_element) {
 			$type = $local->type_def();
 			$operation = $type instanceof carrier_type_definition
-				? $type->lower_cpp_update($update->operator, 'element', $update->postfix, true)
+				? $type->lower_cpp_carrier_update($update->operator, 'element', $update->postfix, true)
 				: $type->lower_cpp_update($update->operator, 'element', $update->postfix);
 			return '([&]() { auto element = ' . $this->name($local) . '; auto result = ' . $operation . '; '
 				. $this->iteration_store($local, 'element') . '; return result; }())';
 		}
 		$type = $local->type_def();
 		if ($type instanceof carrier_type_definition) {
-			return $type->lower_cpp_update($update->operator, $this->name($local), $update->postfix, $snapshot);
+			return $type->lower_cpp_carrier_update($update->operator, $this->name($local), $update->postfix, $snapshot);
 		}
 		return $type->lower_cpp_update($update->operator, $this->name($local), $update->postfix);
 	}
