@@ -31,10 +31,9 @@ final class ast_destructure_position extends ast_integer_expression
 {
 	public readonly uint32 $position /** uint32 */;
 
-	###:migration_stub:class:ast_destructure_position:method:__construct
 	public function __construct(uint32 $start /** uint32 */, set:$position)
 	{
-		throw new \Exception("Unported class:ast_destructure_position:method:__construct");
+		parent::__construct($start, $start + 1);
 	}
 }
 
@@ -65,10 +64,10 @@ final class ast_keyword_expression extends ast_expression
 	public readonly string $word;
 
 	/** $start and $end are token boundaries, with exclusive end. */
-	###:migration_stub:class:ast_keyword_expression:method:__construct
 	public function __construct(string $word, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_keyword_expression:method:__construct");
+		parent::__construct($start, $end);
+		$this->word = $word;
 	}
 
 	###:migration_stub:class:ast_keyword_expression:method:settle_boolean

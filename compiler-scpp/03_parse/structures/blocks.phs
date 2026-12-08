@@ -167,10 +167,12 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 
 	/** CONSTRUCTOR */
 	/** $start: name token position; $id: function-local storage ordinal. */
-	###:migration_stub:class:ast_produced_binding:method:__construct
 	public function __construct(string $name, uint32 $start /** uint32 */, uint32 $id /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_produced_binding:method:__construct");
+		parent::__construct($start, $start + 1);
+		$this->short_name = $name;
+		$this->namespace = null;
+		$this->id = $id;
 	}
 
 	/** METHODS */

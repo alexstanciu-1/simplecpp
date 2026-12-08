@@ -84,10 +84,11 @@ abstract class ast_string_token_slice extends ast_string_expression
 		return $this->range_source_text();
 	}
 
-	###:migration_stub:class:ast_string_token_slice:method:__construct
 	public function __construct(uint32 $token /** uint32 */, uint32 $offset /** uint32 */, uint32 $length /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_string_token_slice:method:__construct");
+		parent::__construct($token, $token + 1);
+		$this->offset = $offset;
+		$this->length = $length;
 	}
 }
 

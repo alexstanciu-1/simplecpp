@@ -1037,3 +1037,18 @@ The ledger names each affected constructor. The first eight can proceed
 independently of the completed-owner design. Copy each PHP span expression:
 a single-token node can use start + 1 and other nodes derive boundaries from
 children. Preserve conditional attachment, ordering and non-owning indexes.
+
+### Child-free AST constructors
+
+All eight Batch A constructors now forward their PHP token bounds and initialize
+their fields. The PHP-flavor member parser accepts the declared field name
+`namespace` after an ordinary instance access, allowing produced bindings to
+initialize their readonly namespace to null. The leaf_constructors.py native
+probe runs the mirror constructors against a span-recording base and compares
+the results with live PHP nodes, including selector occurrence identity and order.
+
+All 152 files parsed. Grouped preparation reports 124 diagnostics across 30
+files, down from 132 across 32. The 50 remaining ast_node arity sites consist
+of 35 individual-child, 11 ordered-collection and four specialized constructors.
+The other 74 comprise 72 parent arity errors, one constructor owner handoff and
+one uninitialized readonly contract field.

@@ -25,11 +25,12 @@ final class ast_field_selector extends ast_expression
 	public readonly vector<selector_occurrence> $fields;
 
 	/** @param list<selector_occurrence> $fields */
-	###:migration_stub:class:ast_field_selector:method:__construct
 
 	private function __construct(string $name, vector<selector_occurrence> $fields, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_field_selector:method:__construct");
+		parent::__construct($start, $end);
+		$this->fields = $fields;
+		$this->name = $name;
 	}
 
 	/** Preserve source order and anchors without creating an expression for each path component. */

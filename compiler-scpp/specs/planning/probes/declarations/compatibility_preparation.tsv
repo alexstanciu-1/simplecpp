@@ -2,23 +2,19 @@ common_fix	file	staged_line	diagnostic
 Individual children (ast_block_statement)	compiler-scpp/03_parse/structures/blocks.phs	69	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_branch_arm)	compiler-scpp/03_parse/structures/blocks.phs	83	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Ordered child collection (ast_branch_statement)	compiler-scpp/03_parse/structures/blocks.phs	98	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-No child attachment (ast_produced_binding)	compiler-scpp/03_parse/structures/blocks.phs	173	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-Individual children (ast_throw_expression)	compiler-scpp/03_parse/structures/blocks.phs	236	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-Individual children (ast_throw_statement)	compiler-scpp/03_parse/structures/blocks.phs	253	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-Individual children (ast_catch_clause)	compiler-scpp/03_parse/structures/blocks.phs	273	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-Ordered child collection (ast_try_statement)	compiler-scpp/03_parse/structures/blocks.phs	303	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-Ordered child collection (ast_take_expression)	compiler-scpp/03_parse/structures/blocks.phs	323	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-Individual children (ast_take_statement)	compiler-scpp/03_parse/structures/blocks.phs	340	Argument count mismatch for function: scpp\compiler\ast_node::__construct
+Individual children (ast_throw_expression)	compiler-scpp/03_parse/structures/blocks.phs	238	Argument count mismatch for function: scpp\compiler\ast_node::__construct
+Individual children (ast_throw_statement)	compiler-scpp/03_parse/structures/blocks.phs	255	Argument count mismatch for function: scpp\compiler\ast_node::__construct
+Individual children (ast_catch_clause)	compiler-scpp/03_parse/structures/blocks.phs	275	Argument count mismatch for function: scpp\compiler\ast_node::__construct
+Ordered child collection (ast_try_statement)	compiler-scpp/03_parse/structures/blocks.phs	305	Argument count mismatch for function: scpp\compiler\ast_node::__construct
+Ordered child collection (ast_take_expression)	compiler-scpp/03_parse/structures/blocks.phs	325	Argument count mismatch for function: scpp\compiler\ast_node::__construct
+Individual children (ast_take_statement)	compiler-scpp/03_parse/structures/blocks.phs	342	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Ordered child collection (ast_collection_expression)	compiler-scpp/03_parse/structures/collections.phs	39	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_keyed_entry)	compiler-scpp/03_parse/structures/collections.phs	80	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Ordered child collection (ast_keyed_collection_expression)	compiler-scpp/03_parse/structures/collections.phs	98	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_index_expression)	compiler-scpp/03_parse/structures/collections.phs	134	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_append_statement)	compiler-scpp/03_parse/structures/collections.phs	220	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_index_assignment)	compiler-scpp/03_parse/structures/collections.phs	268	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-No child attachment (ast_destructure_position)	compiler-scpp/03_parse/structures/common.phs	37	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-No child attachment (ast_keyword_expression)	compiler-scpp/03_parse/structures/common.phs	71	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-Individual children (ast_local_declaration)	compiler-scpp/03_parse/structures/common.phs	310	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-No child attachment (ast_type_marker)	compiler-scpp/03_parse/structures/enums.phs	14	Argument count mismatch for function: scpp\compiler\ast_node::__construct
+Individual children (ast_local_declaration)	compiler-scpp/03_parse/structures/common.phs	309	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_enum_case)	compiler-scpp/03_parse/structures/enums.phs	40	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Enum indexes, duplicate chains and definition owner (ast_enum_declaration)	compiler-scpp/03_parse/structures/enums.phs	95	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Ordered child collection (ast_comparison_chain)	compiler-scpp/03_parse/structures/expressions.phs	87	Argument count mismatch for function: scpp\compiler\ast_node::__construct
@@ -36,19 +32,15 @@ Individual children (ast_delay_statement)	compiler-scpp/03_parse/structures/func
 Ordered child collection (ast_lambda_expression)	compiler-scpp/03_parse/structures/functions.phs	225	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Deferred end and signature children (ast_function_declaration)	compiler-scpp/03_parse/structures/functions.phs	894	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_return_statement)	compiler-scpp/03_parse/structures/functions.phs	1137	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-No child attachment (ast_import)	compiler-scpp/03_parse/structures/imports.phs	23	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_literal_declaration)	compiler-scpp/03_parse/structures/literals.phs	44	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_repeating_statement)	compiler-scpp/03_parse/structures/loops.phs	19	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-No child attachment (ast_loop_transfer)	compiler-scpp/03_parse/structures/loops.phs	104	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Ordered child collection (ast_match_arm)	compiler-scpp/03_parse/structures/match.phs	19	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_ternary_expression)	compiler-scpp/03_parse/structures/match.phs	55	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Ordered child collection (ast_match_expression)	compiler-scpp/03_parse/structures/match.phs	74	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_object_access_expression)	compiler-scpp/03_parse/structures/object_access.phs	33	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Ordered child collection (ast_echo_statement)	compiler-scpp/03_parse/structures/output.phs	36	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_parameter_declaration)	compiler-scpp/03_parse/structures/parameters.phs	49	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-No child attachment (ast_field_selector)	compiler-scpp/03_parse/structures/selector.phs	32	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-No child attachment (ast_string_token_slice)	compiler-scpp/03_parse/structures/strings.phs	90	Argument count mismatch for function: scpp\compiler\ast_node::__construct
-Ordered child collection (ast_interpolated_string)	compiler-scpp/03_parse/structures/strings.phs	224	Argument count mismatch for function: scpp\compiler\ast_node::__construct
+Ordered child collection (ast_interpolated_string)	compiler-scpp/03_parse/structures/strings.phs	225	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_instance_field)	compiler-scpp/03_parse/structures/structs.phs	56	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_field_expression)	compiler-scpp/03_parse/structures/structs.phs	351	Argument count mismatch for function: scpp\compiler\ast_node::__construct
 Individual children (ast_nullsafe_member)	compiler-scpp/03_parse/structures/structs.phs	408	Argument count mismatch for function: scpp\compiler\ast_node::__construct
@@ -105,15 +97,15 @@ Missing parent constructor arguments	compiler-scpp/03_parse/structures/loops.phs
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/loops.phs	89	Argument count mismatch for function: scpp\compiler\ast_repeating_statement::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/loops.phs	155	Argument count mismatch for function: scpp\compiler\ast_repeating_statement::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/collections.phs	322	Argument count mismatch for function: scpp\compiler\ast_assignment_statement::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	598	Argument count mismatch for function: scpp\compiler\ast_assignment_statement::__construct
+Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	597	Argument count mismatch for function: scpp\compiler\ast_assignment_statement::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/collections.phs	350	Argument count mismatch for function: scpp\compiler\ast_update_statement::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	638	Argument count mismatch for function: scpp\compiler\ast_update_statement::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	240	Argument count mismatch for function: scpp\compiler\ast_name_expression::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/strings.phs	164	Argument count mismatch for function: scpp\compiler\ast_name_expression::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	407	Argument count mismatch for function: scpp\compiler\ast_local_declaration::__construct
+Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	637	Argument count mismatch for function: scpp\compiler\ast_update_statement::__construct
+Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	239	Argument count mismatch for function: scpp\compiler\ast_name_expression::__construct
+Missing parent constructor arguments	compiler-scpp/03_parse/structures/strings.phs	165	Argument count mismatch for function: scpp\compiler\ast_name_expression::__construct
+Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	406	Argument count mismatch for function: scpp\compiler\ast_local_declaration::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/functions.phs	169	Argument count mismatch for function: scpp\compiler\ast_local_declaration::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	498	Argument count mismatch for function: scpp\compiler\ast_storage_write::__construct
-Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	614	Argument count mismatch for function: scpp\compiler\ast_storage_write::__construct
+Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	497	Argument count mismatch for function: scpp\compiler\ast_storage_write::__construct
+Missing parent constructor arguments	compiler-scpp/03_parse/structures/common.phs	613	Argument count mismatch for function: scpp\compiler\ast_storage_write::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/structs.phs	173	Argument count mismatch for function: scpp\compiler\ast_field_owner::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/traits.phs	27	Argument count mismatch for function: scpp\compiler\ast_field_owner::__construct
 Missing parent constructor arguments	compiler-scpp/03_parse/structures/structs.phs	325	Argument count mismatch for function: scpp\compiler\ast_construction_expression::__construct

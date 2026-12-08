@@ -8,10 +8,10 @@ final class ast_type_marker extends ast_expression
 {
 	public readonly string $name;
 
-	###:migration_stub:class:ast_type_marker:method:__construct
 	public function __construct(string $name, uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_type_marker:method:__construct");
+		parent::__construct($start, $end);
+		$this->name = $name;
 	}
 }
 

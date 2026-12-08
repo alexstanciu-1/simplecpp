@@ -1889,8 +1889,13 @@ final class Parser
 	/** Read the field or method after a consumed instance access operator. */
 	private function instance_member(ast_expression $receiver): ast_member_site
 	{
-		$name = $this->cursor->keyword('data') || $this->cursor->keyword('lock') ? $this->cursor->name(token_kind::keyword)
-			: ($this->cursor->next_is(token_kind::lparen) ? $this->cursor->method_name() : $this->cursor->name(token_kind::identifier));
+		$c = $this->cursor;
+		$name = match (true) {
+			$c->keyword('data'), $c->keyword('lock') => $c->name(token_kind::keyword),
+			$c->next_is(token_kind::lparen) => $c->method_name(),
+			$c->tokens->source->flavor === flavor::php && $c->keyword('namespace') => $c->name(token_kind::keyword),
+			default => $c->name(token_kind::identifier),
+		};
 		return $this->cursor->is(token_kind::lparen) ? $this->call_arguments($receiver->start, $name, token_kind::member, $receiver)
 			: new ast_field_expression($receiver, $name, $this->cursor->position());
 	}

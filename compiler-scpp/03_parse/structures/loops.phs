@@ -98,10 +98,10 @@ abstract class ast_loop_transfer extends ast_statement
 	/** Prepared fact: native non-owning target; null until resolved or after invalidation. */
 	public weak<ast_transfer_destination> $target;
 
-	###:migration_stub:class:ast_loop_transfer:method:__construct
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, int $depth /** int64 */)
 	{
-		throw new \Exception("Unported class:ast_loop_transfer:method:__construct");
+		parent::__construct($start, $end);
+		$this->exit_depth = $depth;
 	}
 
 	###:migration_stub:class:ast_loop_transfer:method:numbered
