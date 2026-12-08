@@ -32,7 +32,7 @@ def proof(work, quick=False):
     compiler_root = ROOT / 'compiler'
     boot = (compiler_root / 'boot.php').read_text().split("require_once __DIR__ . '/generated/", 1)[0]
     runner.write_text(boot.replace('__DIR__', repr(str(compiler_root)))
-        + "foreach (['int64','null','bool','uint8','float64','string','registry'] as $name) require $argv[1].'/types/'.$name.'.php';\n"
+        + "foreach (['int64','null','bool','uint8','uint16','float64','string','registry'] as $name) require $argv[1].'/types/'.$name.'.php';\n"
         + "$t=\\scpp\\compiler\\type_registry::specialize('hash',\\scpp\\compiler\\type_registry::integer(),\\scpp\\compiler\\type_registry::string());\n"
         + "$queries = []; if ($t !== null) foreach (\\scpp\\compiler\\collection_cardinality::cases() as $op) {\n"
         + "    $queries[] = [$t->cardinality_result($op)->name, $t->lower_cpp_cardinality($op, 'receiver')]; }\n"
@@ -51,10 +51,10 @@ def proof(work, quick=False):
     observations = [['int64', '(receiver).size()'], ['bool_t', '(receiver).empty()']]
     default = emit(metadata, publication)
     assert {row['name'] for row in default['hashes']['specializations']} == {
-        'hash_uint8_int64', 'hash_int64_int64', 'hash_int64_string', 'hash_string_int64', 'hash_string_string'}
+        'hash_bool_t_string', 'hash_uint16_string', 'hash_uint8_int64', 'hash_int64_int64', 'hash_int64_string', 'hash_string_int64', 'hash_string_string'}
     for specialization in default['hashes']['specializations']:
         assert default['submodules']['type_exports'][specialization['name']]['provider'] == 'core.hashes'
-    assert default['submodules']['nodes']['core.hashes']['requires'] == ['core.carriers', 'core.scalars', 'core.string']
+    assert default['submodules']['nodes']['core.hashes']['requires'] == ['core.carriers', 'core.scalars', 'core.string', 'numeric.scalars']
     assert '#include <scpp/numeric.hpp>' not in (runtime / 'public/scpp/hashes.hpp').read_text()
     before = {p.name: p.read_bytes() for p in (compiler / 'types').glob('*.php')}
     for variant in (('shared_carriers',) if quick else ('relocated', 'shared_carriers')):
@@ -87,7 +87,7 @@ def proof(work, quick=False):
         m, p = copy.deepcopy(metadata), copy.deepcopy(publication)
         if quick and invalid not in ('key', 'cycle', 'nullable'):
             continue
-        if invalid in ('key', 'value'): p['hashes']['specializations'][0][invalid] = 'bool_t'
+        if invalid in ('key', 'value'): p['hashes']['specializations'][0][invalid] = 'float64'
         if invalid == 'duplicate': p['hashes']['specializations'].append(p['hashes']['specializations'][0])
         if invalid == 'provider': m['hash']['provider'] = 'missing'
         if invalid == 'legacy_header': p['hashes']['header'] = 'scpp/wrong.hpp'

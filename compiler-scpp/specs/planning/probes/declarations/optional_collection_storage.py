@@ -55,8 +55,15 @@ $local = $items;
 $items["x"] = FIRST_VALUE;
 if (hashCount($holder->saved) !== 0 || hashCount($local) !== 0) { return 2; }
 $holder->saved = $items;
+$local = $items;
+$items["x"] = SECOND_VALUE;
 $items["y"] = SECOND_VALUE;
-if (hashCount($holder->saved) !== 1) { return 9; }
+if (hashCount($holder->saved) !== 1 || hashCount($local) !== 1) { return 9; }
+$fieldSnapshot HASH_TYPE = $holder->saved;
+$localSnapshot HASH_TYPE = $local;
+if ($fieldSnapshot["x"] !== FIRST_VALUE || $localSnapshot["x"] !== FIRST_VALUE) { return 14; }
+$local = null;
+if (hashCount($local) !== -1) { return 15; }
 $holder->saved = null;
 if (hashCount($holder->saved) !== -1 || hashCount($items) !== 2) { return 3; }
 $words vector<string> = [];
@@ -96,13 +103,29 @@ def check(work):
         promoted = invoke(process)
         assert 'error' not in promoted, promoted
         measure(out, work / 'integer-native', b'')
+        for name, first, second in [('bool', 'false', 'true'), ('uint16', '(uint16)65535', '(uint16)0')]:
+            payload = f'hash<{name},string>'
+            text = program(payload, first, second)
+            source_edit(main, text)
+            built = invoke(process)
+            assert 'error' not in built, built
+            expected = artifacts(out)
+            measure(out, work / f'{name}-native', b'')
+            source_edit(main, text.replace(f'public ?{payload} $saved', 'public ?hash<int,int> $saved'))
+            failed = invoke(process)
+            assert 'Unavailable runtime specialization: nullable<hash<int,int>>' in failed.get('error', ''), failed
+            assert artifacts(out) == expected
+            source_edit(main, text)
+            restored = invoke(process)
+            assert 'error' not in restored and artifacts(out) == expected, restored
+            measure(out, work / f'{name}-recovered', b'')
         for payload in ('hash<bool,string>', 'hash<uint16,string>', 'hash<int,string>',
                         'vector<ast_node>', 'vector<ast_field_assignment>', 'hash<ast_function_declaration,string>',
                         'vector<string>', 'hash<string,string>'):
             for position in ('local', 'instance field', 'parameter'):
                 source_edit(main, declaration(payload, position))
                 result = invoke(process)
-                if payload in ('hash<string,string>', 'hash<int,string>', 'vector<string>'):
+                if payload in ('hash<string,string>', 'hash<int,string>', 'hash<bool,string>', 'hash<uint16,string>', 'vector<string>'):
                     assert 'error' not in result, (payload, position, result)
                     continue
                 message = f'Unavailable runtime specialization: nullable<{payload}>'

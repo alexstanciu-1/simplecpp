@@ -1,8 +1,6 @@
 common_fix	file	staged_line	diagnostic
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	111	Unknown or unsupported parameter type: \Closure
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	120	Unknown or unsupported parameter type: \Closure
-Collection and record mappings	compiler-scpp/03_parse/collect/scope.phs	79	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/03_parse/parser.phs	62	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	633	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	633	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	653	Unknown or unsupported parameter type: array
@@ -13,10 +11,7 @@ Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	568	
 Collection and record mappings	compiler-scpp/04_analyze/prepare/prepare.phs	633	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1503	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/05_backend/cpp/emit.phs	1503	Unknown or unsupported parameter type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/headers.phs	33	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/05_backend/cpp/program.phs	25	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/compiler/symbols.phs	92	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/compiler/symbols.phs	92	Unknown or unsupported type: array
+Collection and record mappings	compiler-scpp/compiler/symbols.phs	91	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/types/runtime.phs	223	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/types/runtime.phs	245	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/types/runtime.phs	365	Unsupported instance field type: array
@@ -33,13 +28,15 @@ Identity and weak storage	compiler-scpp/compiler/dependencies.phs	134	Unknown or
 Identity and weak storage	compiler-scpp/compiler/dependencies.phs	291	Unknown or unsupported type: \WeakMap
 Identity and weak storage	compiler-scpp/types/callback.phs	158	Unknown or unsupported type: \WeakMap
 Identity and weak storage	compiler-scpp/types/definition.phs	102	Unknown or unsupported type: \WeakMap
-Nominal type contracts	compiler-scpp/05_backend/cpp/headers.phs	114	Union requires two distinct required classes with a common class base
+Nominal type contracts	compiler-scpp/05_backend/cpp/headers.phs	113	Union requires two distinct required classes with a common class base
+Nonliteral parameter defaults	compiler-scpp/03_parse/parser.phs	83	Parameter defaults require literals
 Nonliteral parameter defaults	compiler-scpp/03_parse/structures/source.phs	136	Parameter defaults require literals
 Nonliteral parameter defaults	compiler-scpp/compiler/frontend.phs	42	Parameter defaults require literals
-Nonreturning helpers	compiler-scpp/03_parse/parser.phs	133	Unknown or unsupported return type: never
+Nonreturning helpers	compiler-scpp/03_parse/parser.phs	132	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/methods.phs	53	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_provisioning.phs	42	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_safety.phs	30	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/object_access.phs	17	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/prepare.phs	719	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/readonly.phs	75	Unknown or unsupported return type: never
+Reference output defaults	compiler-scpp/03_parse/structs.phs	41	Reference parameter defaults are deferred

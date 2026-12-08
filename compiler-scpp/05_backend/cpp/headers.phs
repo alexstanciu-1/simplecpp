@@ -29,8 +29,7 @@ final class Cpp_Headers
 	private hash<bool,string> $nominal_names = [];
 
 	/** @var int[] Ephemeral lowering requirements from completed watch relations. */
-	###:migration_issue:nullable:class:Cpp_Headers:property:helper_uses:type:?array Distinguish untracked or full emission from an empty selection.
-	private ?array $helper_uses /** array<string,uint16>|null */ = null;
+	private ?hash<uint16,string> $helper_uses /** array<string,uint16>|null */ = null;
 
 	/** @var array<string,array{declaration:string,definition:string}> Task fragments by private header path for this emission. */
 	###:migration_map:class:Cpp_Headers:property:grouped_tasks:from:array:to:hash<cpp_grouped_task,string>

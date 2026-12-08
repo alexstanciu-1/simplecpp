@@ -21,9 +21,13 @@ index, and `concrete_index_impl.hpp` supplies native key hashing functions.
 
 A publication requests `hashes: {specializations: [{value: "int64", key: "string"}]}`.
 The metadata provider owns the header; an optional legacy header must agree with it. The name is `hash_VALUE_KEY`, matching source
-`hash<V,K>`. This slice admits int64/string keys and values, all four combinations.
-The default publication and tests/hash/publication.json request all four. The regex-enabled profile additionally requests vector_string values with string keys for named capture columns. Mixed, dynamic, object keys, other nested containers, native conveniences, extra
-operators and hash payloads in carriers are not admitted.
+`hash<V,K>`. The default publication includes the four int64/string combinations,
+uint8 values with int64 keys, and bool and uint16 values with string keys.
+String-keyed hashes of int64, string, bool and uint16 also publish nullable
+whole-hash storage. An absent hash, a present empty hash and a populated hash
+are distinct states. Assigning a hash to the carrier preserves a snapshot.
+The regex-enabled profile additionally requests vector_string values with
+string keys for named capture columns.
 
 Publication requires int64 counts, bool_t, the requested key/value types and an
 existing nullable specialization for each value type. No hidden dependency or

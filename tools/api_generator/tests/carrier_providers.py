@@ -47,7 +47,10 @@ def proof(work):
     assert sorted(c['name'] for c in default['carriers']) == sorted(
         f"{c['family']}_{c['payload']}" for c in requested)
     assert [c['name'] for c in default['carriers'] if c['instance_field']] == [
-        'nullable_bool_t', 'nullable_float64', 'nullable_int32', 'nullable_int64', 'nullable_string', 'nullable_uint16', 'nullable_uint32', 'nullable_uint8']
+        'nullable_bool_t', 'nullable_float64', 'nullable_int32', 'nullable_int64', 'nullable_string', 'nullable_uint16', 'nullable_uint32', 'nullable_uint8', 'nullable_vector_string']
+    assert {c['name'] for c in default['hash_carriers'] if c['instance_field']} == {
+        'nullable_hash_string_string', 'nullable_hash_int64_string',
+        'nullable_hash_bool_t_string', 'nullable_hash_uint16_string'}
     assert default['carrier_families']['result']['default_state'] == 'value'
     assert default['carrier_families']['result_or_bool']['states'] == {'value': 'payload', 'false': None, 'true': None}
     for carrier in default['carriers']:

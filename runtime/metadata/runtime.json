@@ -834,6 +834,8 @@
       "string"
     ],
     "value_types": [
+      "bool_t",
+      "uint16",
       "uint8",
       "int64",
       "string",

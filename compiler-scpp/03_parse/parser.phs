@@ -58,8 +58,7 @@ final class Parser
 	###:migration_issue:ownership:class:Parser:property:lexical:type:?Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	private ?Body_Collection $lexical = null;
 	/** Temporary parameter names for JS dotted expressions within a lambda. @var bool[]|null */
-	###:migration_issue:nullable:class:Parser:property:lambda_names:type:?array Distinguish no lambda from an empty name set.
-	private ?array $lambda_names /** array<string,bool>|null */ = null;
+	private ?hash<bool,string> $lambda_names /** array<string,bool>|null */ = null;
 	/** Active only while parsing a PHP arrow expression. */
 	private ?Arrow_Captures $arrow = null;
 	/** Candidate introducer during an ambiguous provider-prefix parse. */

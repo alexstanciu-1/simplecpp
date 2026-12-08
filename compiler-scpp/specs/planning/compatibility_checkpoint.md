@@ -220,13 +220,13 @@ The resident probe restores the original generated artifacts after invalid edits
 | `hash<string,string>` | Pass | Pass | Pass |
 | `vector<string>` | Pass | Pass | Pass |
 | `hash<int,string>` | Pass | Pass | Pass |
-| `hash<bool,string>`, `hash<uint16,string>` | Missing carrier | Missing carrier | Missing carrier |
+| `hash<bool,string>`, `hash<uint16,string>` | Pass | Pass | Pass |
 | `vector<ast_node>`, `vector<ast_field_assignment>`, `hash<ast_function_declaration,string>` | Missing carrier | Missing carrier | Missing carrier |
 
 The production publication now admits the optional string-vector instance field
 and publishes the nullable string-keyed integer hash. The mirror uses these
 for published parameter names and the incoming initialization join state.
-The other five payloads still need carrier support.
+The two AST vector payloads and the AST function hash remain unpublished.
 Omitted writable outputs require a separate call contract.
 
 ### Optional publication and synchronous backend visitors
@@ -539,3 +539,18 @@ The retained-frontend named-arguments fixture still fails in Clang converting
 a Translation_Diagnostic pointer to exception_payload; the baseline reproduced
 the same generated adapter error. All 151 files parse, leaving 44 preparation
 diagnostics across 26 files. The optional label-array diagnostic cleared.
+
+### G7 string-keyed boolean and uint16 hashes
+
+The hash publication supplies both optional carriers through the existing
+nullable hash recipe. The mirror now uses them at all five Batch A sites.
+The resident native probe checked absent, present-empty and populated locals,
+fields and by-value parameters. Replacing an existing source value and adding
+a second key preserved the snapshots; reset to null preserved the source.
+An invalid field-type edit for each payload preserved published artifacts;
+restoring the type reproduced the original C++ and passed native execution.
+
+All 151 staged files parsed; grouped preparation reports 41 diagnostics in 25 files. All five target diagnostics cleared. Two diagnostics
+became visible: the fresh-object default for `Parser::__construct($availability)`
+and the writable empty-map default for `Record_Syntax::members($aliases)`.
+The existing writable old-function map in symbol publication is still open.

@@ -87,9 +87,8 @@ final class Symbol_Publication implements declaration_sink
 	 * @param ast_function_declaration[]|null $old_functions
 	 */
 	###:migration_stub:class:Symbol_Publication:method:declaration_contracts
-	###:migration_issue:nullable:class:Symbol_Publication:method:declaration_contracts:parameter:keys:type:?array Null selects all scope declarations. An empty key set selects none.
 	###:migration_issue:ownership:class:Symbol_Publication:method:declaration_contracts:parameter:old_functions:type:?array Keep retired functions addressable by symbol key until notifications finish.
-	private static function declaration_contracts(scope $scope, ?array $keys /** array<string,bool>|null */ = null, ?array &$old_functions = null): hash<?string,string> /** array<string,?string> */
+	private static function declaration_contracts(scope $scope, ?hash<bool,string> $keys /** array<string,bool>|null */ = null, ?array &$old_functions = null): hash<?string,string> /** array<string,?string> */
 	{
 		return [];
 	}

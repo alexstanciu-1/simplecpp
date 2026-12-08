@@ -15,7 +15,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 02_tokenize/tokens	34	32	1	1	0
 03_parse/collect/collect	50	48	0	2	0
 03_parse/collect/diagnostics	19	19	0	0	0
-03_parse/collect/scope	24	21	0	3	0
+03_parse/collect/scope	24	22	0	2	0
 03_parse/collect/structures	32	24	7	1	21
 03_parse/constants	5	5	0	0	0
 03_parse/cursor	27	26	0	1	0
@@ -28,7 +28,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 03_parse/imports	8	8	0	0	0
 03_parse/interpolation	4	4	0	0	0
 03_parse/namespaces	31	30	0	1	0
-03_parse/parser	321	309	6	6	0
+03_parse/parser	321	310	6	5	0
 03_parse/structs	27	27	0	0	0
 03_parse/structures/abstract	118	97	19	2	22
 03_parse/structures/blocks	91	91	0	0	3
@@ -84,13 +84,13 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 05_backend/cpp/exceptions	3	3	0	0	0
 05_backend/cpp/finally	33	33	0	0	0
 05_backend/cpp/generator	48	48	0	0	4
-05_backend/cpp/headers	78	75	0	3	0
+05_backend/cpp/headers	78	76	0	2	0
 05_backend/cpp/initialization	8	8	0	0	0
 05_backend/cpp/metadata_visit	20	20	0	0	0
 05_backend/cpp/object_access	9	9	0	0	0
 05_backend/cpp/output	5	5	0	0	0
 05_backend/cpp/partitions	14	14	0	0	0
-05_backend/cpp/program	17	16	0	1	0
+05_backend/cpp/program	17	17	0	0	0
 05_backend/cpp/publication	13	13	0	0	0
 05_backend/cpp/record_decoder	12	12	0	0	0
 05_backend/cpp/record_encoder	29	29	0	0	0
@@ -113,7 +113,7 @@ compiler/incremental_project	19	19	0	0	0
 compiler/names	31	31	0	0	0
 compiler/program	18	18	0	0	0
 compiler/project	48	47	0	1	0
-compiler/symbols	32	30	0	2	0
+compiler/symbols	32	31	0	1	0
 compiler/traits	8	8	0	0	0
 host/build_records	111	111	0	0	0
 host/cli	9	8	0	1	0

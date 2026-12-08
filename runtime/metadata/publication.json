@@ -861,6 +861,16 @@
   "hashes": {
     "specializations": [
       {
+        "value": "bool_t",
+        "key": "string",
+        "nullable": true
+      },
+      {
+        "value": "uint16",
+        "key": "string",
+        "nullable": true
+      },
+      {
         "value": "uint8",
         "key": "int64"
       },

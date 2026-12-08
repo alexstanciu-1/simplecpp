@@ -75,8 +75,7 @@ final class Scope_Collection
 	 * @param bool[]|null $keys
 	 */
 	###:migration_stub:class:Scope_Collection:method:publish_index
-	###:migration_issue:nullable:class:Scope_Collection:method:publish_index:parameter:keys:type:?array Null selects full publication. Preserve empty and partial key sets.
-	private function publish_index(?scope $previous, bool $owns_duplicates, ?array $keys /** array<string,bool>|null */ = null): scope
+	private function publish_index(?scope $previous, bool $owns_duplicates, ?hash<bool,string> $keys /** array<string,bool>|null */ = null): scope
 	{
 		throw new \Exception("Unported class:Scope_Collection:method:publish_index");
 	}
