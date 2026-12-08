@@ -90,8 +90,8 @@ final class Parser
 	/** @var array<string,array<string,ast_trait_declaration>> Consumer-specific binding plan supplied after the source join. */
 	private array $trait_bindings /** array<string,array<string,ast_trait_declaration>> */ = [];
 	private ?string $declaring_type = null;
-	/** Native owning until returned to the frontend. */
-	private ast_file_node $root;
+	/** Owning. Absent until the namespace is parsed or a fragment installs its lexical root. */
+	private ?ast_file_node $root = null;
 	/** Native non-owning; coordinator outlives parsing. */
 	private ?declaration_sink $sink;
 	/** Native shared-owning context passed unchanged to the file root. */
@@ -112,6 +112,11 @@ final class Parser
 	private function create_root(?string $namespace = null): ast_file_node
 	{
 		return new ast_file_node($this->cursor->tokens, $namespace, $this->availability);
+	}
+
+	private function required_root(): ast_file_node
+	{
+		return $this->root ?? throw new \LogicException('Parser root is not installed');
 	}
 
 	/** Read dotted attribute names and named literal arguments, preserving source anchors.
@@ -157,7 +162,7 @@ final class Parser
 	public function attach_attributes(ast_node $node, array $uses /** array<string,reflection_attribute_use> */): void
 	{
 		foreach ($uses as $use) foreach ($use->arguments as $argument) $argument->attach($node);
-		$this->root->reflection_attributes[spl_object_id($node)] = new declaration_attribute_entry($node, $uses);
+		$this->required_root()->reflection_attributes[spl_object_id($node)] = new declaration_attribute_entry($node, $uses);
 	}
 
 	/** Own one source parse and its local collection; failure exposes neither partial result. */
@@ -178,13 +183,14 @@ final class Parser
 			}
 			$this->cursor->take($delimiter, $braced ? '{' : ';');
 		}
-		$this->root = $this->create_root($namespace);
+		$root = $this->create_root($namespace);
+		$this->root = $root;
 		$body_start = $this->cursor->position();
 		$file_body = null;
 		$source = $this->cursor->tokens->source;
-		$collector = new Body_Collection($this->root->scope);
+		$collector = new Body_Collection($root->scope);
 		$this->lexical = $collector;
-		$declarations = new Scope_Collection($this->root->scope);
+		$declarations = new Scope_Collection($root->scope);
 		$grammar = $this->grammar();
 		$statements = [];
 		/** @var list<ast_file_declaration> $nodes */
@@ -212,7 +218,7 @@ final class Parser
 				$this->cursor->take(token_kind::semicolon, '; after file signature');
 				$file_body = new ast_file_body($source, $type, $signature_start, $this->cursor->position(), $namespace, $parameters);
 				$body_start = $this->cursor->position();
-				$this->lexical = $collector = new Body_Collection($this->root->scope, $parameters);
+				$this->lexical = $collector = new Body_Collection($root->scope, $parameters);
 				continue;
 			}
 			$record_modifier = ($word === 'data' || ($word === 'readonly' && $this->cursor->tokens->source->flavor === flavor::php))
@@ -226,10 +232,10 @@ final class Parser
 					'const' => Constant_Syntax::read($this, namespace_constant: true),
 					'global' => Global_Syntax::read($this),
 				};
-				$node->attach($this->root);
+				$node->attach($root);
 				if ($attributes) $this->attach_attributes($node, $attributes);
 				if ($node instanceof ast_trait_declaration) {
-					$context = $this->root->trait_context ??= new trait_file_context();
+					$context = $root->trait_context ??= new trait_file_context();
 					$key = 'class:' . $node->name();
 					if (isset($context->origins[$key])) throw new diagnostic($node->source(), $node->byte_start(), 'Duplicate trait: ' . $node->name());
 					$context->origins[$key] = $node;
@@ -247,7 +253,7 @@ final class Parser
 			}
 			if ($this->cursor->keyword('use')) {
 				foreach (Import_Syntax::read($this->cursor, $this->names) as $import) {
-					$import->attach($this->root);
+					$import->attach($root);
 					$imports[] = $import;
 				}
 				continue;
@@ -272,7 +278,7 @@ final class Parser
 			$file_body = new ast_file_body($source, new ast_type_reference($body_start, $body_start, 'void'), $body_start, $body_start, $namespace, []);
 		}
 		if ($file_body !== null) {
-			$file_body->attach($this->root);
+			$file_body->attach($root);
 			$file_body->complete_body($collector->body($body_start, $body_end, $statements));
 			$this->sink?->discovered($file_body);
 			$declarations->import($file_body);
@@ -280,7 +286,7 @@ final class Parser
 		} elseif ($statements !== []) {
 			$main = new ast_function_declaration('main',
 				new ast_type_reference($body_start, $body_start, 'int'), $body_start, $body_start, true, $namespace);
-			$main->attach($this->root);
+			$main->attach($root);
 			$main->complete_body($collector->body($body_start, $body_end, $statements));
 			$declarations->import($main);
 			array_unshift($nodes, $main);
@@ -290,8 +296,8 @@ final class Parser
 		if (isset($heads['func:main'])) {
 			$heads = ['func:main' => $heads['func:main']] + $heads;
 		}
-		$this->root->complete($heads, $nodes, Declaration_Diagnostics::file($nodes), $imports);
-		return $this->root;
+		$root->complete($heads, $nodes, Declaration_Diagnostics::file($nodes), $imports);
+		return $root;
 	}
 
 	/**
@@ -306,7 +312,8 @@ final class Parser
 		array $aliases /** array<string,list<trait_method_alias>> */, array &$fields /** array<string,ast_instance_field> */, array &$members /** list<ast_record_member> */, array &$hooks /** array<string,list<ast_function_declaration>> */): void
 	{
 		if ($uses === []) return;
-		$context = $this->root->trait_context ??= new trait_file_context();
+		$root = $this->required_root();
+		$context = $root->trait_context ??= new trait_file_context();
 		$direct = [];
 		$order = [];
 		$local = [];
@@ -322,7 +329,7 @@ final class Parser
 			$expansion = $this->trait_bindings[$name] ?? null;
 			if ($expansion === null) continue;
 			$key = array_key_first($expansion);
-			if (isset($direct[$key])) throw new diagnostic($this->root->tokens->source, $this->root->byte_at($use->start), 'Duplicate trait use: ' . $name);
+			if (isset($direct[$key])) throw new diagnostic($root->tokens->source, $root->byte_at($use->start), 'Duplicate trait use: ' . $name);
 			$direct[$key] = $name;
 			$order += $expansion;
 		}
@@ -378,8 +385,8 @@ final class Parser
 				$original = $adaptation->original_name;
 				$alias = $adaptation->alias_name;
 				$at = $adaptation->adaptation_token;
-				$method = $originals[$original] ?? throw new diagnostic($this->root->source(), $this->root->byte_at($at), 'Unknown trait method for alias: ' . $original);
-				if (isset($offered[$alias]) || isset($local[$alias])) throw new diagnostic($this->root->source(), $this->root->byte_at($at), 'Trait alias conflicts with method: ' . $alias);
+				$method = $originals[$original] ?? throw new diagnostic($root->source(), $root->byte_at($at), 'Unknown trait method for alias: ' . $original);
+				if (isset($offered[$alias]) || isset($local[$alias])) throw new diagnostic($root->source(), $root->byte_at($at), 'Trait alias conflicts with method: ' . $alias);
 
 				// Each effective name owns its signature, body and preparation facts.
 				$copy = self::for_file($file, $method->start);
@@ -398,7 +405,7 @@ final class Parser
 	/** Identify both declarations while their nodes are still pending attachment to the consumer. */
 	private function trait_conflict(string $kind, string $consumer, ast_node $first, ast_node $next, ast_trait_declaration $origin): diagnostic
 	{
-		$file = $first->trait_origin?->root() ?? $this->root;
+		$file = $first->trait_origin?->root() ?? $this->required_root();
 		$source = $file->source();
 		$at = $source->location($file->byte_at($first->start));
 		$owners = ($first->trait_origin?->name() ?? $consumer) . ' and ' . $origin->name();
@@ -961,10 +968,11 @@ final class Parser
 		$function = $grammar->function_header($this);
 		$function->is_async = $async;
 		if ($async) $function->modifier_start = $modifier;
-		$function->attach($this->root);
+		$root = $this->required_root();
+		$function->attach($root);
 		$source = $this->cursor->tokens->source;
 		if ($function->short_name === 'main') {
-			throw new diagnostic($source, $this->root->byte_at($function->name_position()),
+			throw new diagnostic($source, $root->byte_at($function->name_position()),
 				'Explicit main is not supported yet');
 		}
 		$this->sink?->discovered($function);
@@ -1004,7 +1012,7 @@ final class Parser
 		$body_start = $this->open_suite($grammar, '{');
 		$close = $grammar instanceof Python_Grammar ? token_kind::dedent : token_kind::rbrace;
 		$previous = $this->lexical;
-		$body_collector = new Body_Collection($this->root->scope, $function->parameters);
+		$body_collector = new Body_Collection($this->required_root()->scope, $function->parameters);
 		$this->lexical = $body_collector;
 		$statements = [];
 		if ($derived_constructor) {
@@ -1061,12 +1069,12 @@ final class Parser
 		$this->cursor->take($python ? token_kind::member : token_kind::colon, $python ? '-> (explicit return type)' : ': (explicit return type)');
 		$type = $this->return_type(allow_union: true);
 		return new ast_function_declaration($alias ?? $name, $type,
-			$start, $this->cursor->position(), false, $this->root->scope->namespace, $parameters, $static, $private, $protected, $returns_reference);
+			$start, $this->cursor->position(), false, $this->required_root()->scope->namespace, $parameters, $static, $private, $protected, $returns_reference);
 	}
 
 	public function source_namespace(): ?string
 	{
-		return $this->root->scope->namespace;
+		return $this->required_root()->scope->namespace;
 	}
 
 	/**
@@ -2087,7 +2095,7 @@ final class Parser
 		}
 		if ($block) {
 			$outer_scope = $this->lexical;
-			$collector = new Body_Collection($this->root->scope, $parameters);
+			$collector = new Body_Collection($this->required_root()->scope, $parameters);
 			$outer_arrow = $this->arrow;
 			foreach ($captures as $capture) {
 				$collector->declare_local($capture);
@@ -2289,7 +2297,7 @@ final class Parser
 		$names = $this->lambda_names;
 		$this->arrow = null;
 		$this->lambda_names = null;
-		$collector = new Body_Collection($this->root->scope, $parameters);
+		$collector = new Body_Collection($this->required_root()->scope, $parameters);
 		try {
 			$body = $this->lexical_block($this->grammar(), $collector, '{ before inline job body', $collector);
 		} finally {
@@ -2366,7 +2374,8 @@ final class Parser
 			$args[] = $this->value();
 		}
 		$call = new ast_file_call($start, $c->position(), $path, $once, $args);
-		if ($once || !isset($this->root->file_calls[$path])) $this->root->file_calls[$path] = $call;
+		$root = $this->required_root();
+		if ($once || !isset($root->file_calls[$path])) $root->file_calls[$path] = $call;
 		return $call;
 	}
 
@@ -2927,9 +2936,10 @@ final class Parser
 		$token = $tokens->tokens[$start] ?? throw new \OutOfRangeException('Fragment start outside token list');
 		if ($tokens->text_at($start) !== 'fn') throw new diagnostic($tokens->source, $token->offset, 'Expected fn');
 		$parser = self::standalone($tokens, $start);
-		$parser->root = $parser->create_root();
+		$root = $parser->create_root();
+		$parser->root = $root;
 		$function = $parser->lambda_expression(block: true);
-		$function->attach($parser->root);
+		$function->attach($root);
 		return $function;
 	}
 

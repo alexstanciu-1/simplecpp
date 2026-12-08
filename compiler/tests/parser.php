@@ -95,6 +95,8 @@ $text = $prefix . 'fn(invoice) ' . $body . $gap . 'fn(value: string, options = {
 $source = new source_file('model.js', $text, flavor::js);
 $first = $frontend->js_function_fragment($source, strlen($prefix));
 $second = $frontend->js_function_fragment($source, $first->byte_end() + strlen($gap));
+check($first->root() !== $second->root() && $first->body->root() === $first->root()
+	&& $second->body->root() === $second->root(), 'Standalone fragments own distinct roots for the same host source');
 check($first->parameters[0]->short_name === 'invoice' && $first->parameters[0]->source_text() === 'invoice'
 	&& $first->body->source_text() === $body && $first->body->byte_start() === strpos($text, $body)
 	&& substr($text, $first->byte_end(), strlen($gap)) === $gap, 'Embedded function preserves parameter, body and exact resume');

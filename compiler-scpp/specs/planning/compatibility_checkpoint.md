@@ -983,3 +983,14 @@ All 152 files parsed. The first visible preparation diagnostic is now Parser::$r
 in 03_parse/parser.phs. The mirror declares a required ast_file_node and its
 constructor completes without assigning it. The PHP parser creates the root later,
 after determining the namespace.
+
+### Parser root lifetime
+
+Both parsers declare a nullable owning root. Whole-file parsing creates a fresh
+root after reading the optional namespace. Method fragments retain their lexical
+file scope, and standalone JS fragments get individual roots. The PHP frontend
+and parser checks cover these identities. The mirror retains its declaration-only
+parse stub. Its required-root accessor also passed a focused PHP-flavor compilation.
+
+All 152 files parsed. Grouped preparation now reports one visible diagnostic in
+the ast_storage_write constructor stub, which omits the parent span arguments.

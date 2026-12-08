@@ -69,8 +69,8 @@ final class Parser
 	###:migration_map:class:Parser:property:trait_bindings:from:array:to:hash<hash<weak<ast_trait_declaration>,string>,string>
 	private hash<hash<weak<ast_trait_declaration>,string>,string> $trait_bindings /** array<string,array<string,ast_trait_declaration>> */ = [];
 	private ?string $declaring_type = null;
-	/** Native owning until returned to the frontend. */
-	private ast_file_node $root;
+	/** Owning. Absent until the namespace is parsed or a fragment installs its lexical root. */
+	private ?ast_file_node $root = null;
 	/** Native non-owning; coordinator outlives parsing. */
 	###:migration_issue:ownership:class:Parser:property:sink:type:?declaration_sink Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
 	private ?declaration_sink $sink;
@@ -92,6 +92,13 @@ final class Parser
 	private function create_root(?string $namespace = null): ast_file_node
 	{
 		return new ast_file_node($this->cursor->tokens, $this->availability, $namespace);
+	}
+
+	private function required_root(): ast_file_node
+	{
+		$root = $this->root;
+		if ($root === null) throw new \Exception("Parser root is not installed");
+		return $root;
 	}
 
 	/** Read dotted attribute names and named literal arguments, preserving source anchors.

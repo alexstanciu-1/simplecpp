@@ -58,6 +58,26 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	}
 }
 
+// Keep the first generation alive while reparsing its tokens and replaying its method body.
+$original = $frontend->parse(new source_file('roots.phs',
+	'namespace N; class Reader { public static function read(): int { return 7; } }', flavor::php));
+$reparser = Parser::for_file($original);
+try {
+	$reparser->source_namespace();
+	throw new RuntimeException('Whole-file reparser inherited an installed root');
+}
+catch (LogicException $expected) {
+	verify($expected->getMessage() === 'Parser root is not installed', 'Unexpected missing-root failure');
+}
+$fresh = $reparser->parse();
+verify($fresh !== $original && $fresh->tokens === $original->tokens && $fresh->scope !== $original->scope
+	&& $reparser->source_namespace() === 'N', 'Whole-file reparse lost its independent namespace scope');
+foreach ([$original, $fresh] as $generation) {
+	$method = $generation->declaration_nodes[0]->method('read');
+	verify($method->root() === $generation && Parser::instance_body($method)->scope->parent === $generation->scope,
+		'Method fragment did not reuse its own lexical file scope');
+}
+
 // Collection retains duplicate candidates; semantic analysis still owns rejection.
 $duplicates = $frontend->collect(new source_file('duplicates', 'int a=8; int a=9; return a;', flavor::cpp));
 verify(count($duplicates->main()->body()->locals) === 2, 'Collection silently merged duplicate locals');
