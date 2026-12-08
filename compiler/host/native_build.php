@@ -32,9 +32,8 @@ final class Native_Build
 
 	/**
 	 * Read an explicit host configuration; relative flag operands are interpreted in the native build directory.
-	 * @return mixed[]
 	 */
-	public static function configuration(string $path): array /** array<string,mixed> */
+	public static function configuration(string $path): native_toolchain_configuration
 	{
 		$text = @file_get_contents($path);
 		if ($text === false) {
@@ -46,25 +45,22 @@ final class Native_Build
 		catch (\JsonException $error) {
 			throw new \RuntimeException('Invalid native toolchain configuration: ' . $error->getMessage());
 		}
-		if (!is_array($config)) {
-			throw new \RuntimeException('Expected native toolchain configuration object');
-		}
-		return $config;
+		return native_toolchain_configuration::from_fields($config);
 	}
 
 	/**
 	 * Call only after successful C++ publication. A retained compiler calls this directly, with no helper process.
 	 * Return native status/output, or publish only the protected graph for a standalone driver.
-	 * @param mixed[] $config
+	 * @param mixed[]|native_toolchain_configuration $config
 	 * @return mixed[]
 	 */
-	public static function run(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): array /** array<string,mixed> */
+	public static function run(string $bundle, string $directory, array|native_toolchain_configuration $config, bool $publish_only = false): array /** array<string,mixed> */
 	{
 		return self::report($bundle, $directory, $config, $publish_only)->fields();
 	}
 
-	/** @param mixed[] $config Host configuration at the public API boundary. */
-	public static function report(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): native_build_report
+	/** @param mixed[]|native_toolchain_configuration $config Host configuration at the public API boundary. */
+	public static function report(string $bundle, string $directory, array|native_toolchain_configuration $config, bool $publish_only = false): native_build_report
 	{
 		$bundle = realpath($bundle);
 		if ($bundle === false) {
@@ -72,16 +68,16 @@ final class Native_Build
 		}
 		return Cpp_Bundle::with_reader($bundle, static function (bool $present) use ($bundle, $directory, $config, $publish_only): native_build_report {
 			if (!$present) throw new \RuntimeException('Missing generated bundle');
-			return self::run_with_bundle($bundle, $directory, $config, $publish_only);
+			$toolchain = is_array($config) ? native_toolchain_configuration::from_fields($config) : $config;
+			return self::run_with_bundle($bundle, $directory, $toolchain, $publish_only);
 		});
 	}
 
 	/**
 	 * The reader reservation spans manifest interpretation and all Ninja reads.
-	 * @param array<string,mixed> $config
 	 */
 	private static function run_with_bundle(string $bundle, string $directory,
-		array $config /** array<string,mixed> */, bool $publish_only): native_build_report
+		native_toolchain_configuration $toolchain, bool $publish_only): native_build_report
 	{
 		$contents = Cpp_Bundle::read($bundle);
 		$manifest = $contents->document;
@@ -89,14 +85,13 @@ final class Native_Build
 			throw new \RuntimeException('Native build requires a published executable bundle');
 		}
 		$units = array_map(static fn(string $path): string => $bundle . '/' . $path, $contents->translation_units);
-		$units = array_merge($units, self::strings($manifest['native_sources'] ?? [], 'native_sources'));
-		$libraries = self::strings($manifest['link_inputs'] ?? [], 'link_inputs');
+		$units = array_merge($units, native_toolchain_configuration::string_list($manifest['native_sources'] ?? [], 'native_sources'));
+		$libraries = native_toolchain_configuration::string_list($manifest['link_inputs'] ?? [], 'link_inputs');
 		foreach (array_merge($units, $libraries) as $path) {
 			if (!str_starts_with($path, '/') || !is_file($path)) {
 				throw new \RuntimeException('Missing absolute native input: ' . $path);
 			}
 		}
-		$toolchain = self::toolchain($config);
 		$flags = $toolchain->flags;
 		if (!is_dir($directory) && !@mkdir($directory, 0777, true)) {
 			throw new \RuntimeException('Cannot create native build directory');
@@ -135,28 +130,6 @@ final class Native_Build
 		finally {
 			chdir($previous);
 		}
-	}
-
-	/** @param mixed[] $config */
-	private static function toolchain(array $config /** array<string,mixed> */): native_toolchain_configuration
-	{
-		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs']) !== []) {
-			throw new \RuntimeException('Unknown native toolchain configuration field');
-		}
-		$flags = self::strings($config['flags'] ?? null, 'flags');
-		$link_flags = self::strings($config['link_flags'] ?? [], 'link_flags');
-		foreach ($flags as $flag) {
-			if (($flag === '-include-pch') || str_starts_with($flag, '-include-pch=') || ($flag === '-fpch-preprocess')) {
-				throw new \RuntimeException('Remove explicit PCH flags when using compiler-managed private headers');
-			}
-		}
-		$jobs = $config['jobs'] ?? 4;
-		if (!is_int($jobs) || ($jobs < 1) || ($jobs > 1024)) {
-			throw new \RuntimeException('Native jobs must be in 1..1024');
-		}
-		return new native_toolchain_configuration(self::string($config['cxx'] ?? null, 'cxx'), $flags, $link_flags,
-			isset($config['cache']) ? self::string($config['cache'], 'cache') : null, self::string($config['ninja'] ?? 'ninja', 'ninja'),
-			self::string($config['python'] ?? 'python3', 'python'), $jobs);
 	}
 
 	/** Build the graph using the same options for qualification and Ninja.
@@ -327,25 +300,5 @@ final class Native_Build
 		$path = str_replace('$', '$$', $path);
 		$path = str_replace(' ', '$ ', $path);
 		return str_replace(':', '$:', $path);
-	}
-
-	private static function string(mixed $value, string $name): string
-	{
-		if (!is_string($value) || ($value === '') || (strpbrk($value, "\0\r\n") !== false)) {
-			throw new \RuntimeException('Expected nonempty single-line string: ' . $name);
-		}
-		return $value;
-	}
-
-	/** Validate host configuration and manifest lists before constructing commands or graph syntax. @return string[] */
-	private static function strings(mixed $value, string $name): array /** list<string> */
-	{
-		if (!is_array($value) || !array_is_list($value)) {
-			throw new \RuntimeException('Expected string list: ' . $name);
-		}
-		foreach ($value as $item) {
-			self::string($item, $name);
-		}
-		return $value;
 	}
 }

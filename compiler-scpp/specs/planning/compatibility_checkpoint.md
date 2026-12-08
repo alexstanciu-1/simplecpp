@@ -418,3 +418,23 @@ Reproduce with `python3 -B compiler/tests/frontend_frame_parity.py BASELINE_CHEC
 
 All 151 mirror files parse. Grouped preparation reports 67 diagnostics in 32
 files. The three removed sites close the original 25-site G4 group.
+
+### G5 native toolchain configuration
+
+The file loader validates decoded fields once and returns a readonly
+`native_toolchain_configuration`. The bound PHP build APIs also accept an
+associative array at entry. The bundle reader and graph builder receive the
+typed record. An invalid toolchain file fails before project publication.
+Validation copies flag values out of PHP reference slots, so later mutations
+cannot invalidate a retained record.
+
+Against `665078d93`, 22 cases compared graph output or failure messages and
+exit status. The graph comparison substituted only the checkout-specific path
+to the qualification script. Defaults, explicit nulls, repeated flags, job
+bounds, reserved PCH flags, unknown keys, missing files and malformed JSON
+were covered. A reused configuration survived mutation of a referenced input
+flag. The native build smoke test and build-report parity test passed.
+Reproduce with `python3 -B compiler/tests/toolchain_input_parity.py BASELINE_CHECKOUT`.
+
+All 151 mirror files parse. Grouped preparation now reports 62 diagnostics
+in 31 files. Five of the original 11 G5 diagnostics are resolved.

@@ -20,7 +20,7 @@ final readonly class native_toolchain_configuration
 	 * @param string[] $flags
 	 * @param string[] $link_flags
 	 */
-	public function __construct(string $cxx,
+	private function __construct(string $cxx,
 		array $flags /** list<string> */,
 		array $link_flags /** list<string> */,
 		?string $cache,
@@ -35,6 +35,51 @@ final readonly class native_toolchain_configuration
 		$this->ninja = $ninja;
 		$this->python = $python;
 		$this->jobs = $jobs;
+	}
+
+	/** Validate the decoded host input before publishing a reusable configuration. */
+	public static function from_fields(mixed $config): native_toolchain_configuration
+	{
+		if (!is_array($config)) throw new \RuntimeException('Expected native toolchain configuration object');
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'link_flags', 'cache', 'ninja', 'python', 'jobs']) !== []) {
+			throw new \RuntimeException('Unknown native toolchain configuration field');
+		}
+		$flags = self::string_list($config['flags'] ?? null, 'flags');
+		$link_flags = self::string_list($config['link_flags'] ?? [], 'link_flags');
+		foreach ($flags as $flag) {
+			if (($flag === '-include-pch') || str_starts_with($flag, '-include-pch=') || ($flag === '-fpch-preprocess')) {
+				throw new \RuntimeException('Remove explicit PCH flags when using compiler-managed private headers');
+			}
+		}
+		$jobs = $config['jobs'] ?? 4;
+		if (!is_int($jobs) || ($jobs < 1) || ($jobs > 1024)) {
+			throw new \RuntimeException('Native jobs must be in 1..1024');
+		}
+		return new native_toolchain_configuration(self::string($config['cxx'] ?? null, 'cxx'), $flags, $link_flags,
+			isset($config['cache']) ? self::string($config['cache'], 'cache') : null, self::string($config['ninja'] ?? 'ninja', 'ninja'),
+			self::string($config['python'] ?? 'python3', 'python'), $jobs);
+	}
+
+	private static function string(mixed $value, string $name): string
+	{
+		if (!is_string($value) || ($value === '') || (strpbrk($value, "\0\r\n") !== false)) {
+			throw new \RuntimeException('Expected nonempty single-line string: ' . $name);
+		}
+		return $value;
+	}
+
+	/** Validate host configuration and manifest lists before constructing commands or graph syntax. @return string[] */
+	public static function string_list(mixed $value, string $name): array /** list<string> */
+	{
+		if (!is_array($value) || !array_is_list($value)) {
+			throw new \RuntimeException('Expected string list: ' . $name);
+		}
+		// Copy validated values so reference slots in PHP input cannot mutate a retained configuration.
+		$strings = [];
+		foreach ($value as $item) {
+			$strings[] = self::string($item, $name);
+		}
+		return $strings;
 	}
 }
 

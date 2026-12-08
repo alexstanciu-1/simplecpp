@@ -64,6 +64,12 @@ native facts and prebuilt runtime artifacts compatible with the chosen target,
 compiler and standard library. The default runtime manifest selects the existing
 Clang/libc++ archive; it does not automatically substitute a GCC archive.
 
+`Native_Build::configuration()` validates the JSON file when it is loaded and
+returns a readonly `native_toolchain_configuration`. A retained caller can pass
+this record to successive builds. PHP callers that supply an associative array
+to `run()` or `report()` get the same field validation on entry. Optional null
+fields use their defaults. Flag and link-flag lists preserve order and duplicates.
+
 A retained PHP caller uses the same host without starting another PHP process:
 
 ```php

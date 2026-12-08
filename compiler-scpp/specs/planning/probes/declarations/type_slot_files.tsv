@@ -115,14 +115,14 @@ compiler/program	18	18	0	0	0
 compiler/project	48	47	0	1	0
 compiler/symbols	32	30	0	2	0
 compiler/traits	8	8	0	0	0
-host/build_records	103	103	0	0	0
+host/build_records	111	111	0	0	0
 host/cli	9	8	0	1	0
 host/compilation	23	20	1	2	0
 host/fragment_worker	2	2	0	0	0
 host/frontend_daemon	0	0	0	0	0
 host/frontend_service	24	23	1	0	0
 host/inspection_writer	9	9	0	0	0
-host/native_build	45	40	0	5	0
+host/native_build	37	37	0	0	0
 host/process_channel	16	0	11	5	0
 host/program	15	15	0	0	0
 host/qualification	24	23	0	1	0

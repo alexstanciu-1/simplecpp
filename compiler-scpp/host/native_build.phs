@@ -21,51 +21,39 @@ final class Native_Build
 
 	/**
 	 * Read an explicit host configuration; relative flag operands are interpreted in the native build directory.
-	 * @return mixed[]
 	 */
 	###:migration_stub:class:Native_Build:method:configuration
-	###:migration_issue:record_shape:class:Native_Build:method:configuration:return:type:array Model tool paths, ordered flags and job limits separately.
-	public static function configuration(string $path): array /** array<string,mixed> */
+	public static function configuration(string $path): native_toolchain_configuration
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	/**
 	 * Call only after successful C++ publication. A retained compiler calls this directly, with no helper process.
 	 * Return native status/output, or publish only the protected graph for a standalone driver.
-	 * @param mixed[] $config
-	 * @return mixed[]
+		 * @return mixed[]
 	 */
 	###:migration_stub:class:Native_Build:method:run
 	###:migration_map:class:Native_Build:method:run:return:from:array:to:native_build_report Published report boundary.
-	###:migration_issue:record_shape:class:Native_Build:method:run:parameter:config:type:array Model tool paths, ordered flags and job limits separately.
-	public static function run(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): native_build_report
+	###:migration_map:class:Native_Build:method:run:parameter:config:from:array|native_toolchain_configuration:to:native_toolchain_configuration PHP accepts legacy host arrays at entry.
+	public static function run(string $bundle, string $directory, native_toolchain_configuration $config, bool $publish_only = false): native_build_report
 	{
 		throw new \Exception("Declaration stub");
 	}
 
 	###:migration_stub:method:report
-	public static function report(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): native_build_report
+	###:migration_map:class:Native_Build:method:report:parameter:config:from:array|native_toolchain_configuration:to:native_toolchain_configuration PHP accepts legacy host arrays at entry.
+	public static function report(string $bundle, string $directory, native_toolchain_configuration $config, bool $publish_only = false): native_build_report
 	{
 		throw new \Exception("Declaration stub");
 	}
 
 	/**
 	 * The reader reservation spans manifest interpretation and all Ninja reads.
-	 * @param array<string,mixed> $config
-	 * @return array<string,mixed>
 	 */
 	###:migration_stub:class:Native_Build:method:run_with_bundle
-	###:migration_issue:record_shape:class:Native_Build:method:run_with_bundle:return:type:array Preserve the named build report and optional change metadata.
-	###:migration_issue:record_shape:class:Native_Build:method:run_with_bundle:parameter:config:type:array Model tool paths, ordered flags and job limits separately.
 	private static function run_with_bundle(string $bundle, string $directory,
-		array $config /** array<string,mixed> */, bool $publish_only): native_build_report
-	{
-		throw new \Exception("Declaration stub");
-	}
-
-	###:migration_stub:method:toolchain
-	private static function toolchain(array $config /** array<string,mixed> */): native_toolchain_configuration
+		native_toolchain_configuration $toolchain, bool $publish_only): native_build_report
 	{
 		throw new \Exception("Declaration stub");
 	}
@@ -77,8 +65,7 @@ final class Native_Build
 	 * @param string[] $libraries
 	 * @param string[] $flags
 	 * @param string[] $link_flags
-	 * @param mixed[] $config
-	 * @return mixed[]
+		 * @return mixed[]
 	 */
 	###:migration_stub:method:build
 	private static function build(vector<string> $units, vector<string> $libraries,
@@ -116,20 +103,5 @@ final class Native_Build
 	private static function ninja_path(string $path): string
 	{
 		return "";
-	}
-
-	###:migration_stub:class:Native_Build:method:string
-	###:migration_issue:invalid_type:class:Native_Build:method:string:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
-	private static function string(mixed $value, string $name): string
-	{
-		return "";
-	}
-
-	/** Validate host configuration and manifest lists before constructing commands or graph syntax. @return string[] */
-	###:migration_stub:class:Native_Build:method:strings
-	###:migration_issue:invalid_type:class:Native_Build:method:strings:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
-	private static function strings(mixed $value, string $name): vector<string> /** list<string> */
-	{
-		return [];
 	}
 }

@@ -20,7 +20,7 @@ final readonly class native_toolchain_configuration
 	 * @param string[] $flags
 	 * @param string[] $link_flags
 	 */
-	public function __construct(set:$cxx,
+	private function __construct(set:$cxx,
 		set:$flags,
 		set:$link_flags,
 		set:$cache,
@@ -28,6 +28,22 @@ final readonly class native_toolchain_configuration
 		set:$python,
 		set:$jobs)
 	{
+	}
+
+	public static function from_fields(mixed $config): native_toolchain_configuration
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	private static function string(mixed $value, string $name): string
+	{
+		return "";
+	}
+
+	/** Validate host configuration and manifest lists before constructing commands or graph syntax. @return string[] */
+	public static function string_list(mixed $value, string $name): vector<string> /** list<string> */
+	{
+		return [];
 	}
 }
 
