@@ -3,6 +3,32 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Unit-local requirements borrow syntax and canonical types from the active compilation.
+ * Both indexes share a key namespace. Replacing a key removes the other family's entry.
+ */
+final class cpp_declaration_requirements
+{
+	public private(set) hash<weak<ast_declaration_interface>,string> $syntax = [];
+	public private(set) hash<weak<type_definition>,string> $types = [];
+
+	###:migration_stub:class:cpp_declaration_requirements:method:syntax
+	public function syntax(string $key, ast_declaration_interface $declaration): void
+	{
+	}
+
+	###:migration_stub:class:cpp_declaration_requirements:method:type
+	public function type(string $key, type_definition $type): void
+	{
+	}
+
+	/** Lexically ordered keys from both inventories. */
+	###:migration_stub:class:cpp_declaration_requirements:method:ordered_keys
+	public function ordered_keys(): vector<string>
+	{
+		return [];
+	}
+}
+
 final class cpp_resume_loop
 {
 	public readonly uint32 $scope_depth;

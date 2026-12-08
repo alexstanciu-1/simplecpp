@@ -49,15 +49,14 @@ trait Cpp_Generator
 	}
 
 	/** Emit one producer's factory and resume body. No synthetic syntax or copied prepared statements.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Generator:method:generator_definition
-	###:migration_map:class:Cpp_Generator:method:generator_definition:parameter:declarations:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Generator:method:generator_definition:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Generator:method:generator_definition:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function generator_definition(generator_type_definition $type, array &$declarations /** array<string,ast_function_declaration> */,
+	private function generator_definition(generator_type_definition $type, cpp_declaration_requirements $declarations,
 		hash<ast_global_declaration,string> &$globals, hash<bool,string> &$headers): string
 	{
 		return "";
@@ -110,16 +109,15 @@ trait Cpp_Generator
 	}
 
 	/** Rebuild receiver access from its current frame; never retain a pointer into a movable cursor.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Generator:method:generator_iteration_receiver
 	###:migration_map:class:Cpp_Generator:method:generator_iteration_receiver:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_map:class:Cpp_Generator:method:generator_iteration_receiver:parameter:declarations:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Generator:method:generator_iteration_receiver:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function generator_iteration_receiver(ast_foreach_statement $statement, string $prefix,
-		hash<ast_global_declaration,string> &$globals, array &$declarations /** array<string,ast_function_declaration> */,
+		hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations,
 		hash<bool,string> &$headers): string
 	{
 		return "";
@@ -127,16 +125,15 @@ trait Cpp_Generator
 
 	/**
 	 * Output temporaries end before the resume label; no automatic initialization is crossed.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Generator:method:generator_yield
-	###:migration_map:class:Cpp_Generator:method:generator_yield:parameter:declarations:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Generator:method:generator_yield:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Generator:method:generator_yield:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function generator_yield(ast_yield_statement $statement, generator_type_definition $type, cpp_resume_context $resume,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<ast_global_declaration,string> &$globals,
+		cpp_declaration_requirements $declarations, hash<ast_global_declaration,string> &$globals,
 		hash<bool,string> &$headers): string
 	{
 		return "";

@@ -174,3 +174,9 @@ The `preparation` column records a settled fact read from the actual declaration
 “Known mapping to apply” includes matching spellings still awaiting type qualification and clear types whose containing symbol needs mirroring. “Needs a decision” includes sites where the evidence does not establish a safe mapping. Review these by common contract, especially persisted and host formats, weak ownership, and disagreements over collection keys and ordering. The counts measure type slots, not the number of design questions. The 182 mirror-only slots are listed separately to support the reverse parity check.
 
 The first corrections use `vector<ast_file_declaration>` for file diagnostic inputs and `vector<ast_record_member>` throughout the parser's writable member-list path. The current PHP producers append methods, constants and static properties; those all implement the member interface. All five parameter types resolved independently. The 149-file grouped run still exposes the same 168 diagnostics. Two fresh inventory generations produced byte-identical TSVs.
+
+## C++ emitter declaration requirements
+
+All 55 emitter, generator and record codec parameters now take the same mutable `cpp_declaration_requirements` class handle. Its two string-keyed indexes hold weak links to syntax and canonical types owned by the active compilation. The nine new field, parameter and result slots mirror the PHP record. Method bodies remain declaration stubs.
+
+The fresh grouped run parsed all 149 files and reported 122 diagnostics in 46 files, down from 168. Of the 55 parameters, 40 settled during preparation and 15 resolved independently in the same scope. All nine slots of the record settled. The handwritten denominator remains 7,280, with 6,369 verified, 669 known mappings and 242 requiring review.

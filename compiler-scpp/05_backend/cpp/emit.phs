@@ -142,15 +142,14 @@ final class Cpp_Emitter
 	/**
 	 * Lower a literal or apply the same prepared formatting for echo and string construction.
 	 * @param array<string,ast_global_declaration> $global_references
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $required_headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:interpolation_part
 	###:migration_map:class:Cpp_Emitter:method:interpolation_part:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:interpolation_part:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:interpolation_part:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function interpolation_part(ast_expression $part, type_definition $type, hash<ast_global_declaration,string> &$global_references,
-		array &$declarations, hash<bool,string> &$required_headers): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers): string
 	{
 		return "";
 	}
@@ -189,15 +188,14 @@ final class Cpp_Emitter
 	/**
 	 * A chain can carry scalar literals verbatim. Capture other values before later operands can change them.
 	 * @param array<string,ast_global_declaration> $global_references
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $required_headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:chain_operand
 	###:migration_map:class:Cpp_Emitter:method:chain_operand:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:chain_operand:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:chain_operand:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function chain_operand(ast_expression $operand, int $index, string &$steps, hash<ast_global_declaration,string> &$global_references,
-		array &$declarations, hash<bool,string> &$required_headers): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers): string
 	{
 		return "";
 	}
@@ -424,15 +422,14 @@ final class Cpp_Emitter
 	/**
 	 * Render the admitted test through its generated type handler; no backend type admission.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:condition
 	###:migration_map:class:Cpp_Emitter:method:condition:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:condition:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:condition:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function condition(ast_expression $condition, hash<ast_global_declaration,string> &$global_references,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -450,16 +447,15 @@ final class Cpp_Emitter
 	/**
 	 * Keep an operand's prerequisite statements together until its evaluation point.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @return array{string,list<string>}
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:staged_operand
 	###:migration_issue:record_shape:class:Cpp_Emitter:method:staged_operand:return:type:array Return the operand text and ordered prerequisite statements together.
 	###:migration_map:class:Cpp_Emitter:method:staged_operand:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:staged_operand:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:staged_operand:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
-	private function staged_operand(ast_expression $operand, hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers,
+	private function staged_operand(ast_expression $operand, hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers,
 		bool $condition = false, ?Cpp_Staged_Result $destination = null): array
 	{
 		return [];
@@ -470,17 +466,16 @@ final class Cpp_Emitter
 	 * concatenation's operands before its sibling runs. Empty string construction
 	 * and moving a returned string into its destination are both nonthrowing.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param list<string> $steps
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:append_string_operand
 	###:migration_map:class:Cpp_Emitter:method:append_string_operand:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:append_string_operand:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:append_string_operand:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
 	###:migration_map:class:Cpp_Emitter:method:append_string_operand:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
 	private function append_string_operand(ast_expression $value, string $slot, int $depth, hash<ast_global_declaration,string> &$globals,
-		array &$declarations, hash<bool,string> &$headers, vector<string> &$steps): void
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers, vector<string> &$steps): void
 	{
 	}
 
@@ -494,7 +489,7 @@ final class Cpp_Emitter
 	/**
 	 * Lower already resolved statements and retain only contract-derived external declarations.
 	 *
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $global_references
 	 * @param bool[] $required_headers
 	 * @return string[]
@@ -502,10 +497,9 @@ final class Cpp_Emitter
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:statements
 	###:migration_map:class:Cpp_Emitter:method:statements:return:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_issue:union:class:Cpp_Emitter:method:statements:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:statements:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Emitter:method:statements:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function statements(ast_statement_block $body, array &$declarations /** array<string,ast_function_declaration> */,
+	private function statements(ast_statement_block $body, cpp_declaration_requirements $declarations,
 		hash<ast_global_declaration,string> &$global_references,
 		hash<bool,string> &$required_headers, ?statement_return_target $function = null,
 		?cpp_resume_context $resume = null, ?string $first_initializer = null): vector<string>
@@ -528,17 +522,16 @@ final class Cpp_Emitter
 	}
 
 	/** Keep a continue landing outside body locals, immediately before the native update or test.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 * @return string[]
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:loop_body_lines
 	###:migration_map:class:Cpp_Emitter:method:loop_body_lines:return:from:array:to:vector<string> Preserve emission order.
-	###:migration_issue:union:class:Cpp_Emitter:method:loop_body_lines:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:loop_body_lines:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
 	###:migration_map:class:Cpp_Emitter:method:loop_body_lines:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
-	private function loop_body_lines(ast_repeating_statement $loop, array &$declarations, hash<ast_global_declaration,string> &$globals, hash<bool,string> &$headers,
+	private function loop_body_lines(ast_repeating_statement $loop, cpp_declaration_requirements $declarations, hash<ast_global_declaration,string> &$globals, hash<bool,string> &$headers,
 		statement_return_target $function, ?cpp_resume_context $resume, ?string $first_initializer = null): vector<string>
 	{
 		return [];
@@ -546,18 +539,17 @@ final class Cpp_Emitter
 
 	/**
 	 * Lower entry selection independently of clause order, then let native switch handle transfers.
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,ast_global_declaration> $globals
 	 * @param array<string,bool> $headers
 	 * @return list<string>
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:switch_lines
 	###:migration_map:class:Cpp_Emitter:method:switch_lines:return:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_issue:union:class:Cpp_Emitter:method:switch_lines:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:switch_lines:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Emitter:method:switch_lines:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function switch_lines(ast_switch_statement $syntax, statement_return_target $function,
-		array &$declarations, hash<ast_global_declaration,string> &$globals, hash<bool,string> &$headers): vector<string>
+		cpp_declaration_requirements $declarations, hash<ast_global_declaration,string> &$globals, hash<bool,string> &$headers): vector<string>
 	{
 		return [];
 	}
@@ -566,48 +558,45 @@ final class Cpp_Emitter
 	 * Select a clause before executing its body. A miss index is outside the clause index domain.
 	 * @param list<ast_switch_arm|ast_match_arm> $arms
 	 * @param array<string,ast_global_declaration> $globals
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:carrier_clause_index
 	###:migration_issue:union:class:Cpp_Emitter:method:carrier_clause_index:parameter:arms:type:array Keep switch and match arm order and narrow by clause kind.
 	###:migration_issue:union:class:Cpp_Emitter:method:carrier_clause_index:parameter:globals:type:array Keep switch and match arm order and narrow by clause kind.
-	###:migration_issue:union:class:Cpp_Emitter:method:carrier_clause_index:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_issue:union:class:Cpp_Emitter:method:carrier_clause_index:parameter:headers:type:array Keep switch and match arm order and narrow by clause kind.
 	private function carrier_clause_index(carrier_type_definition $carrier, constant_dispatch $dispatch, string $operand,
-		array $arms, array &$globals, array &$declarations, array &$headers): string
+		array $arms, array &$globals, cpp_declaration_requirements $declarations, array &$headers): string
 	{
 		return "";
 	}
 
 	/**
 	 * @param array<string,ast_global_declaration> $globals
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:native_case
 	###:migration_map:class:Cpp_Emitter:method:native_case:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:native_case:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:native_case:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function native_case(ast_expression $label, constant_dispatch $dispatch, hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers): string
+	private function native_case(ast_expression $label, constant_dispatch $dispatch, hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
 
 	/**
 	 * Enclose the entire protected operation. A finalizer thrown from the outer handler replaces its pending exception.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 * @return string[]
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:exception_region
 	###:migration_map:class:Cpp_Emitter:method:exception_region:return:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_issue:union:class:Cpp_Emitter:method:exception_region:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:exception_region:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Emitter:method:exception_region:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function exception_region(ast_try_statement $syntax, statement_return_target $function,
-		array &$declarations /** array<string,ast_function_declaration> */,
+		cpp_declaration_requirements $declarations,
 		hash<ast_global_declaration,string> &$globals, hash<bool,string> &$headers): vector<string>
 	{
 		return [];
@@ -615,18 +604,17 @@ final class Cpp_Emitter
 
 	/**
 	 * Lower sibling native blocks; only the typed handler binds the language exception transport.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param ast_global_declaration[] $globals
 	 * @param bool[] $headers
 	 * @return string[]
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:protected_region
 	###:migration_map:class:Cpp_Emitter:method:protected_region:return:from:array:to:vector<string> Preserve occurrence order.
-	###:migration_issue:union:class:Cpp_Emitter:method:protected_region:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:protected_region:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Emitter:method:protected_region:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function protected_region(ast_try_statement $syntax, statement_return_target $function,
-		array &$declarations /** array<string,ast_function_declaration> */,
+		cpp_declaration_requirements $declarations,
 		hash<ast_global_declaration,string> &$globals, hash<bool,string> &$headers): vector<string>
 	{
 		return [];
@@ -649,14 +637,13 @@ final class Cpp_Emitter
 	/**
 	 * Keep the selected field alive through the presence test and stage fallback work inside its branch.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:conditional_assignment
 	###:migration_map:class:Cpp_Emitter:method:conditional_assignment:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:conditional_assignment:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:conditional_assignment:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
-	private function conditional_assignment(ast_assignment_statement $statement, hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers): string
+	private function conditional_assignment(ast_assignment_statement $statement, hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -664,16 +651,15 @@ final class Cpp_Emitter
 	/**
 	 * A statement owns its snapshot locally. A for update assigns to storage supplied by its loop.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:compound
 	###:migration_map:class:Cpp_Emitter:method:compound:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:compound:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:compound:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function compound(ast_assignment_statement $statement,
 		hash<ast_global_declaration,string> &$global_references,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers, ?string &$snapshot, string $snapshot_name = 'compound_previous'): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers, ?string &$snapshot, string $snapshot_name = 'compound_previous'): string
 	{
 		return "";
 	}
@@ -698,49 +684,46 @@ final class Cpp_Emitter
 	/**
 	 * Snapshot the selected collection/key/value, never an element address across a potentially mutating RHS.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:indexed_compound
 	###:migration_map:class:Cpp_Emitter:method:indexed_compound:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:indexed_compound:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:indexed_compound:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function indexed_compound(ast_assignment_statement $statement, ast_index_store_receiver $target, ?ast_storage_root $root, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
 
 	/** Select the field before key effects and keep its owner alive through write-back.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:collection_root_place
 	###:migration_map:class:Cpp_Emitter:method:collection_root_place:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:collection_root_place:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:collection_root_place:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
 	###:migration_map:class:Cpp_Emitter:method:collection_root_place:parameter:steps:from:array:to:vector<string> Preserve emission order.
 	private function collection_root_place(ast_storage_root $root, hash<ast_global_declaration,string> &$globals,
-		array &$declarations, hash<bool,string> &$headers, vector<string> &$steps): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers, vector<string> &$steps): string
 	{
 		return "";
 	}
 
 	/** Stage indices from the root outward. The returned slot expression rechecks the path at each access.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:nested_collection_place
 	###:migration_map:class:Cpp_Emitter:method:nested_collection_place:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:nested_collection_place:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:nested_collection_place:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
 	###:migration_map:class:Cpp_Emitter:method:nested_collection_place:parameter:steps:from:array:to:vector<string> Preserve emission order.
 	private function nested_collection_place(ast_storage_root $root, ast_index_expression $row, hash<ast_global_declaration,string> &$globals,
-		array &$declarations, hash<bool,string> &$headers, vector<string> &$steps): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers, vector<string> &$steps): string
 	{
 		return "";
 	}
@@ -748,18 +731,17 @@ final class Cpp_Emitter
 	/** Save each normalized boxed key before evaluating the next operand.
 	 * @return string[] Saved intermediate key names in root-to-leaf order.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:boxed_path_keys
 	###:migration_map:class:Cpp_Emitter:method:boxed_path_keys:return:from:array:to:vector<string> Preserve emission order.
 	###:migration_map:class:Cpp_Emitter:method:boxed_path_keys:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:boxed_path_keys:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:boxed_path_keys:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
 	###:migration_map:class:Cpp_Emitter:method:boxed_path_keys:parameter:steps:from:array:to:vector<string> Preserve emission order.
 	private function boxed_path_keys(ast_expression $row, ?boxed_key_site $leaf, hash<ast_global_declaration,string> &$globals,
-		array &$declarations, hash<bool,string> &$headers, vector<string> &$steps): vector<string>
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers, vector<string> &$steps): vector<string>
 	{
 		return [];
 	}
@@ -768,18 +750,17 @@ final class Cpp_Emitter
 	 * Share owner retention and single key evaluation for indexed compounds and updates.
 	 * @return array{string,string} Prepared read expression and write-back statement.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:indexed_mutation
 	###:migration_issue:record_shape:class:Cpp_Emitter:method:indexed_mutation:return:type:array Keep checked read separate from rechecked write-back.
 	###:migration_map:class:Cpp_Emitter:method:indexed_mutation:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:indexed_mutation:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:indexed_mutation:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Emitter:method:indexed_mutation:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
 	private function indexed_mutation(ast_index_store_receiver $target, ?ast_storage_root $root, string $result, bool $recheck, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers,
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers,
 		vector<string> &$steps): array
 	{
 		return [];
@@ -788,17 +769,16 @@ final class Cpp_Emitter
 	/**
 	 * Select each destination subscript before evaluating the next key.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:write_receiver
 	###:migration_map:class:Cpp_Emitter:method:write_receiver:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:write_receiver:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:write_receiver:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Emitter:method:write_receiver:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
 	private function write_receiver(ast_expression $receiver, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers,
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers,
 		vector<string> &$steps): string
 	{
 		return "";
@@ -807,15 +787,14 @@ final class Cpp_Emitter
 	/**
 	 * Apply generated updates to a copied element, then store it; no element address escapes.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:indexed_update
 	###:migration_map:class:Cpp_Emitter:method:indexed_update:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:indexed_update:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:indexed_update:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function indexed_update(ast_update_statement $statement, ast_index_store_receiver $target, ?ast_storage_root $root, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -823,15 +802,14 @@ final class Cpp_Emitter
 	/**
 	 * Emit one subject evaluation and lazy return arms; the surrounding context owns any result conversion.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:match_selection
 	###:migration_map:class:Cpp_Emitter:method:match_selection:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:match_selection:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:match_selection:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function match_selection(ast_match_expression $match, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers, ?Cpp_Staged_Result $result = null): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers, ?Cpp_Staged_Result $result = null): string
 	{
 		return "";
 	}
@@ -839,15 +817,14 @@ final class Cpp_Emitter
 	/**
 	 * Use the prepared root view and unified native transport for all throws.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:throw_call
 	###:migration_map:class:Cpp_Emitter:method:throw_call:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:throw_call:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:throw_call:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function throw_call(ast_throw_expression $throw, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -855,29 +832,27 @@ final class Cpp_Emitter
 	/**
 	 * Exit only the selected lazy branch, with its value or the language throw.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:selection_exit
 	###:migration_map:class:Cpp_Emitter:method:selection_exit:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:selection_exit:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:selection_exit:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function selection_exit(ast_expression $branch, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers, ?Cpp_Staged_Result $result = null): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers, ?Cpp_Staged_Result $result = null): string
 	{
 		return "";
 	}
 
 	/** Lower one discarded header action with the ordinary call or binding emitter.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:for_action
 	###:migration_map:class:Cpp_Emitter:method:for_action:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:for_action:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:for_action:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
-	private function for_action(ast_statement $item, hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers,
+	private function for_action(ast_statement $item, hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers,
 		?string &$snapshot, string $snapshot_name = 'compound_previous'): string
 	{
 		return "";
@@ -886,16 +861,15 @@ final class Cpp_Emitter
 	/**
 	 * Render a binding without its delimiter and report any required prior read to its enclosing statement or loop.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:binding
 	###:migration_map:class:Cpp_Emitter:method:binding:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:binding:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:binding:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function binding(ast_binding_statement $statement,
 		hash<ast_global_declaration,string> &$global_references,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers, ?string &$snapshot, string $snapshot_name = 'compound_previous',
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers, ?string &$snapshot, string $snapshot_name = 'compound_previous',
 		?string $operand_override = null, bool $borrow_snapshot = false): string
 	{
 		return "";
@@ -918,17 +892,16 @@ final class Cpp_Emitter
 	/**
 	 * Fill inline dimensions in their enclosing declaration, in source order. Only byte leaves hold values.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @return string[]
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:initialize_fixed_elements
 	###:migration_map:class:Cpp_Emitter:method:initialize_fixed_elements:return:from:array:to:vector<string> Preserve emission order.
 	###:migration_map:class:Cpp_Emitter:method:initialize_fixed_elements:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:initialize_fixed_elements:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:initialize_fixed_elements:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
 	private function initialize_fixed_elements(ast_collection_expression $literal, string $target,
-		hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers): vector<string>
+		hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers): vector<string>
 	{
 		return [];
 	}
@@ -936,15 +909,14 @@ final class Cpp_Emitter
 	/**
 	 * Populate private input in the coroutine so each conversion finishes before the next entry starts.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:suspending_collection
 	###:migration_map:class:Cpp_Emitter:method:suspending_collection:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:suspending_collection:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:suspending_collection:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
 	private function suspending_collection(ast_collection_literal $literal,
-		hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers): string
+		hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -952,14 +924,13 @@ final class Cpp_Emitter
 	/**
 	 * Release a nested operand's staged owners before evaluating the next sibling.
 	 * @param array<string,ast_global_declaration> $global_references
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $required_headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:scoped_async_operand
 	###:migration_map:class:Cpp_Emitter:method:scoped_async_operand:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:scoped_async_operand:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:scoped_async_operand:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function scoped_async_operand(ast_expression $value, hash<ast_global_declaration,string> &$global_references, array &$declarations, hash<bool,string> &$required_headers,
+	private function scoped_async_operand(ast_expression $value, hash<ast_global_declaration,string> &$global_references, cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers,
 		bool &$reorderable, bool $typed_initializer, bool $logical_root, bool $bare_comparison, ?Cpp_Staged_Result $destination): string
 	{
 		return "";
@@ -973,18 +944,17 @@ final class Cpp_Emitter
 	 * $bare_comparison: the condition accepts an unparenthesized comparison (not the operand of !).
 	 * $reorderable: output proof for this subtree, computed during lowering, never retained in preparation.
 	 * True permits unsequenced evaluation only alongside other proven subtrees; calls always remain false.
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 * @param ast_global_declaration[] $global_references
 	 * @param list<string>|null $statement_setup
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:value
 	###:migration_map:class:Cpp_Emitter:method:value:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:value:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:value:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	###:migration_issue:nullable:class:Cpp_Emitter:method:value:parameter:statement_setup:type:?array Distinguish inline emission from an available ordered statement buffer.
 	private function value(ast_expression $value, hash<ast_global_declaration,string> &$global_references,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$required_headers,
+		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers,
 		bool &$reorderable = false, bool $typed_initializer = false, bool $logical_root = false, bool $bare_comparison = false, bool $borrow_result = false, bool $inside_scope = false, ?Cpp_Staged_Result $destination = null, ?array &$statement_setup = null): string
 	{
 		return "";
@@ -993,24 +963,22 @@ final class Cpp_Emitter
 	/**
 	 * Emit the bound declaration independently of its written qualifier.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:name_value
 	###:migration_map:class:Cpp_Emitter:method:name_value:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:name_value:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:name_value:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function name_value(ast_name_expression $value, hash<ast_global_declaration,string> &$global_references,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$required_headers,
+		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers,
 		bool &$reorderable = false): string
 	{
 		return "";
 	}
 
-	/** Project a prepared union read through the successful guard or its proven complement. @param ast_declaration_interface[] $declarations */
+	/** Project a prepared union read through the successful guard or its proven complement. @param cpp_declaration_requirements $declarations */
 	###:migration_stub:class:Cpp_Emitter:method:union_pointer
-	###:migration_issue:union:class:Cpp_Emitter:method:union_pointer:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
-	private function union_pointer(ast_name_expression $value, ast_local_binding $local, array &$declarations /** array<string,ast_declaration_interface> */): ?string
+	private function union_pointer(ast_name_expression $value, ast_local_binding $local, cpp_declaration_requirements $declarations): ?string
 	{
 		return null;
 	}
@@ -1019,16 +987,15 @@ final class Cpp_Emitter
 	 * End an effectful qualifier's full expression before the selected read or call.
 	 * @param string[] $steps
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:qualified_operand
 	###:migration_map:class:Cpp_Emitter:method:qualified_operand:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_map:class:Cpp_Emitter:method:qualified_operand:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:qualified_operand:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:qualified_operand:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function qualified_operand(ast_expression $receiver, string $operand, vector<string> &$steps,
-		hash<ast_global_declaration,string> &$globals, array &$declarations /** array<string,ast_function_declaration> */,
+		hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations,
 		hash<bool,string> &$headers): string
 	{
 		return "";
@@ -1036,36 +1003,33 @@ final class Cpp_Emitter
 
 	/**
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:discard_qualifier
 	###:migration_map:class:Cpp_Emitter:method:discard_qualifier:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:discard_qualifier:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:discard_qualifier:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function discard_qualifier(ast_expression $receiver, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
 
 	/** Probe each index once, evaluating later keys only inside successful outer lookups.
-	 * @param ast_global_declaration[] $globals @param ast_function_declaration[] $declarations @param bool[] $headers */
+	 * @param ast_global_declaration[] $globals @param cpp_declaration_requirements $declarations @param bool[] $headers */
 	###:migration_stub:class:Cpp_Emitter:method:indexed_callable_presence
 	###:migration_map:class:Cpp_Emitter:method:indexed_callable_presence:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:indexed_callable_presence:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:indexed_callable_presence:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
-	private function indexed_callable_presence(ast_isset_expression $test, hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers): string
+	private function indexed_callable_presence(ast_isset_expression $test, hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
 
-	/** Emit a direct checked borrow at a source member access. @param bool[] $headers @param ast_global_declaration[] $globals @param ast_function_declaration[] $declarations */
+	/** Emit a direct checked borrow at a source member access. @param bool[] $headers @param ast_global_declaration[] $globals @param cpp_declaration_requirements $declarations */
 	###:migration_stub:class:Cpp_Emitter:method:member_operand
 	###:migration_map:class:Cpp_Emitter:method:member_operand:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:member_operand:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:member_operand:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
-	private function member_operand(ast_expression $receiver, hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers): string
+	private function member_operand(ast_expression $receiver, hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -1073,17 +1037,16 @@ final class Cpp_Emitter
 	/**
 	 * Select a receiver or writable field and retain its nearest enclosing allocation across operand effects.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param string[] $steps
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:retained_place
 	###:migration_map:class:Cpp_Emitter:method:retained_place:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:retained_place:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:retained_place:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	###:migration_map:class:Cpp_Emitter:method:retained_place:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
 	private function retained_place(ast_expression $receiver, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers,
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers,
 		vector<string> &$steps, ?bool &$inline_storage = null, string $owner_name = 'receiver_owner', bool $full_expression = false): string
 	{
 		return "";
@@ -1092,18 +1055,17 @@ final class Cpp_Emitter
 	/**
 	 * Emit one prepared source invocation with the ordinary conversion and left-to-right argument rules.
 	 * @param ast_global_declaration[] $global_references
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 * @param list<string>|null $statement_setup
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:invocation
 	###:migration_map:class:Cpp_Emitter:method:invocation:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:invocation:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:invocation:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	###:migration_issue:nullable:class:Cpp_Emitter:method:invocation:parameter:statement_setup:type:?array Distinguish inline emission from an available ordered statement buffer.
 	private function invocation(ast_invocation_expression $value, invocation_target $function,
 		string $name, type_definition $result, hash<ast_global_declaration,string> &$global_references,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$required_headers, ?string $native_result = null, ?array &$statement_setup = null,
+		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers, ?string $native_result = null, ?array &$statement_setup = null,
 		?string $selected_receiver = null): string
 	{
 		return "";
@@ -1112,15 +1074,14 @@ final class Cpp_Emitter
 	/**
 	 * Consume the selected typed traversal; its operand temporaries live through the entire loop.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:collection_transform
 	###:migration_map:class:Cpp_Emitter:method:collection_transform:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:collection_transform:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:collection_transform:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
 	private function collection_transform(ast_call_expression $call, collection_transform_function $function,
-		hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers): string
+		hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
@@ -1128,40 +1089,37 @@ final class Cpp_Emitter
 	/**
 	 * Fill one owned pack in source order, sharing append and conversion lowering with base construction.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 * @param list<string> $steps
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:variadic_pack
 	###:migration_map:class:Cpp_Emitter:method:variadic_pack:parameter:globals:from:array:to:hash<ast_global_declaration,string> Keep global references keyed by name.
-	###:migration_issue:union:class:Cpp_Emitter:method:variadic_pack:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:variadic_pack:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
 	###:migration_map:class:Cpp_Emitter:method:variadic_pack:parameter:steps:from:array:to:vector<string> Preserve occurrence order.
 	private function variadic_pack(ast_invocation_expression $site, int $start, sequence_initializer_type $pack,
-		hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers, vector<string> &$steps): string
+		hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers, vector<string> &$steps): string
 	{
 		return "";
 	}
 
-	/** Collect declarations for a callable's result and inputs even when the local starts absent. @param (ast_declaration_interface|type_definition)[] $declarations */
+	/** Collect declarations for a callable's result and inputs even when the local starts absent. @param cpp_declaration_requirements $declarations */
 	###:migration_stub:class:Cpp_Emitter:method:callable_dependencies
-	###:migration_issue:union:class:Cpp_Emitter:method:callable_dependencies:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
-	private function callable_dependencies(callback_type_definition $signature, array &$declarations /** array<string,ast_declaration_interface|type_definition> */): void
+	private function callable_dependencies(callback_type_definition $signature, cpp_declaration_requirements $declarations): void
 	{
 	}
 
 	/**
 	 * Snapshot caller operands, materialize grants with stable storage, then submit one joined batch.
 	 * @param ast_global_declaration[] $global_references
-	 * @param (ast_declaration_interface|type_definition)[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $required_headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:joined_batch
 	###:migration_map:class:Cpp_Emitter:method:joined_batch:parameter:global_references:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:joined_batch:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:joined_batch:parameter:required_headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function joined_batch(ast_call_expression $value, hash<ast_global_declaration,string> &$global_references,
-		array &$declarations /** array<string,ast_declaration_interface|type_definition> */, hash<bool,string> &$required_headers): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$required_headers): string
 	{
 		return "";
 	}
@@ -1169,22 +1127,20 @@ final class Cpp_Emitter
 	/**
 	 * Emit the concrete closure in place, with its own expression and result conversion.
 	 * @param array<string,ast_global_declaration> $globals
-	 * @param array<string,ast_function_declaration> $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param array<string,bool> $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:lambda
 	###:migration_map:class:Cpp_Emitter:method:lambda:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:lambda:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:lambda:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	private function lambda(ast_lambda_expression $lambda, hash<ast_global_declaration,string> &$globals, array &$declarations, hash<bool,string> &$headers): string
+	private function lambda(ast_lambda_expression $lambda, hash<ast_global_declaration,string> &$globals, cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
 
-	/** Calls and definitions use complete record types. @param (ast_declaration_interface|record_handle_definition)[] $declarations */
+	/** Calls and definitions use complete record types. @param cpp_declaration_requirements $declarations */
 	###:migration_stub:class:Cpp_Emitter:method:collect_signature_types
-	###:migration_issue:union:class:Cpp_Emitter:method:collect_signature_types:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
-	private function collect_signature_types(ast_function_declaration $function, array &$declarations): void
+	private function collect_signature_types(ast_function_declaration $function, cpp_declaration_requirements $declarations): void
 	{
 	}
 
@@ -1198,15 +1154,14 @@ final class Cpp_Emitter
 	/**
 	 * Braced base initialization sequences converted arguments without a temporary base payload.
 	 * @param ast_global_declaration[] $globals
-	 * @param ast_function_declaration[] $declarations
+	 * @param cpp_declaration_requirements $declarations
 	 * @param bool[] $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:base_initializer
 	###:migration_map:class:Cpp_Emitter:method:base_initializer:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:Cpp_Emitter:method:base_initializer:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
 	###:migration_map:class:Cpp_Emitter:method:base_initializer:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
 	private function base_initializer(ast_base_initialization $site, hash<ast_global_declaration,string> &$globals,
-		array &$declarations /** array<string,ast_function_declaration> */, hash<bool,string> &$headers): string
+		cpp_declaration_requirements $declarations, hash<bool,string> &$headers): string
 	{
 		return "";
 	}
