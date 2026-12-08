@@ -3,6 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Successful socket reply with ordered host fields. */
+final readonly class frontend_service_reply
+{
+	###:migration_map:class:frontend_service_reply:property:fields:from:array:to:mixed Decoded wire fields.
+	public mixed $fields;
+
+	###:migration_map:class:frontend_service_reply:method:__construct:parameter:fields:from:array:to:mixed Decoded wire fields.
+	public function __construct(set:$fields)
+	{
+	}
+
+	public static function decode(string $line): frontend_service_reply
+	{
+		throw new \Exception("Declaration stub");
+	}
+}
+
 /** App-local, sequential host service; owns one frontend publication, never prepares or emits code. */
 final class Frontend_Service
 {
@@ -19,10 +36,15 @@ final class Frontend_Service
 	 * @return mixed[]
 	 */
 	###:migration_stub:class:Frontend_Service:method:request
-	###:migration_issue:record_shape:class:Frontend_Service:method:request:return:type:array Type daemon protocol messages and preserve optional error fields.
-	public static function request(string $application, string $command = 'frontend'): array /** array<string,mixed> */
+	###:migration_map:class:Frontend_Service:method:request:return:from:array:to:mixed Ordered PHP view of the decoded reply.
+	public static function request(string $application, string $command = 'frontend'): mixed
 	{
-		return [];
+		return null;
+	}
+
+	public static function request_reply(string $application, string $command): frontend_service_reply
+	{
+		throw new \Exception("Declaration stub");
 	}
 
 	/**
@@ -66,12 +88,10 @@ final class Frontend_Service
 	 * $message: JSON object.
 	 *
 	 * @param resource $stream
-	 * @param mixed[] $message
 	 */
 	###:migration_stub:class:Frontend_Service:method:write
 	###:migration_issue:invalid_type:class:Frontend_Service:method:write:parameter:stream:type:mixed Identify concrete alternatives before choosing storage.
-	###:migration_issue:record_shape:class:Frontend_Service:method:write:parameter:message:type:array Type daemon protocol messages and preserve optional error fields.
-	private static function write(mixed $stream /** resource */, array $message /** array<string,mixed> */): void
+	private static function write(mixed $stream /** resource */, inspection_writer $message): void
 	{
 	}
 }

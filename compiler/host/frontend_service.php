@@ -3,6 +3,25 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Successful socket reply. Keep the decoded field order, numeric types and extension fields for PHP callers. */
+final readonly class frontend_service_reply
+{
+	public array $fields /** array<string,mixed> */;
+
+	public function __construct(array $fields /** array<string,mixed> */)
+	{
+		$this->fields = $fields;
+	}
+
+	public static function decode(string $line): self
+	{
+		$fields = json_decode($line, true, flags: \JSON_THROW_ON_ERROR);
+		if (isset($fields['error'])) throw new \RuntimeException($fields['error']);
+		if (!is_bool($fields['running'] ?? null)) throw new \RuntimeException('Invalid frontend status reply');
+		return new self($fields);
+	}
+}
+
 /** App-local, sequential host service; owns one frontend publication, never prepares or emits code. */
 final class Frontend_Service
 {
@@ -20,6 +39,12 @@ final class Frontend_Service
 	 */
 	public static function request(string $application, string $command = 'frontend'): array /** array<string,mixed> */
 	{
+		return self::request_reply($application, $command)->fields;
+	}
+
+	public static function request_reply(string $application, string $command): frontend_service_reply
+	{
+		require_once __DIR__ . '/inspection_writer.php';
 		if (!in_array($command, ['frontend', 'status', 'stop'], true)) {
 			throw new \RuntimeException('Expected frontend, status or stop');
 		}
@@ -33,7 +58,7 @@ final class Frontend_Service
 			}
 			$socket = self::connect();
 			if (($socket === false) && ($command !== 'frontend')) {
-				return (new frontend_service_status(false))->fields();
+				return new frontend_service_reply((new frontend_service_status(false))->fields());
 			}
 			if ($socket === false)
 			{
@@ -59,16 +84,12 @@ final class Frontend_Service
 			try
 			{
 				stream_set_timeout($socket, 3600);
-				self::write($socket, ['command' => $command]);
+				self::write($socket, new inspection_writer(['command' => $command]));
 				$line = fgets($socket, 1048576);
 				if (($line === false) || (!str_ends_with($line, "\n"))) {
 					throw new \RuntimeException('Frontend service disconnected or timed out');
 				}
-				$response = json_decode($line, true, flags: \JSON_THROW_ON_ERROR);
-				if (isset($response['error'])) {
-					throw new \RuntimeException($response['error']);
-				}
-				return $response;
+				return frontend_service_reply::decode($line);
 			}
 			finally {
 				fclose($socket);
@@ -86,6 +107,7 @@ final class Frontend_Service
 	 */
 	public static function serve(string $application, int $idle_seconds /** uint32 */ = self::IDLE_SECONDS): void
 	{
+		require_once __DIR__ . '/inspection_writer.php';
 		if ($idle_seconds < 1) {
 			throw new \InvalidArgumentException('Idle interval must be positive');
 		}
@@ -179,11 +201,11 @@ final class Frontend_Service
 					else {
 						throw new \RuntimeException('Unknown service command');
 					}
-					self::write($client, $report->fields());
+					self::write($client, $report->ordered_fields());
 				}
 				catch (\Throwable $error) {
 					try {
-						self::write($client, ['error' => $error->getMessage()]);
+						self::write($client, new inspection_writer(['error' => $error->getMessage()]));
 					}
 					catch (\Throwable) {
 					}
@@ -247,11 +269,10 @@ final class Frontend_Service
 	 * $message: JSON object.
 	 *
 	 * @param resource $stream
-	 * @param mixed[] $message
 	 */
-	private static function write(mixed $stream /** resource */, array $message /** array<string,mixed> */): void
+	private static function write(mixed $stream /** resource */, inspection_writer $message): void
 	{
-		$wire = json_encode($message, \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
+		$wire = json_encode($message->fields, \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
 		while ($wire !== '') {
 			$count = @fwrite($stream, $wire);
 			if (($count === false) || ($count === 0)) {

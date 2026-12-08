@@ -198,9 +198,14 @@ final readonly class frontend_service_status
 
 	/** METHODS */
 	/** Omit fields which do not apply to this command. @return mixed[] */
-	###:migration_issue:external_shape Preserve the PHP boundary shape until its native adapter is selected.
-	public function fields(): array /** array<string,mixed> */
+	###:migration_map:class:frontend_service_status:method:fields:return:from:array:to:mixed Ordered service status.
+	public function fields(): mixed
 	{
-		return [];
+		return null;
+	}
+
+	public function ordered_fields(): inspection_writer
+	{
+		throw new \Exception("Declaration stub");
 	}
 }

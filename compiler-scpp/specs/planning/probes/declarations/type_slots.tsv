@@ -5691,7 +5691,8 @@ host/build_records	parameter	scpp\compiler\project_build_report::fields($json_ch
 host/build_records	parameter	scpp\compiler\project_build_report::with_native($native)	both	159	native_build_report			126	native_build_report		prepared	verified	native_build_report	prepared
 host/build_records	return	scpp\compiler\frontend_change_counts::__construct	both	202				161			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 host/build_records	return	scpp\compiler\frontend_service_status::__construct	both	231				186			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-host/build_records	return	scpp\compiler\frontend_service_status::fields	both	256	array		array<string,mixed>	202	array			needs a decision		Select a collection, record or boundary contract
+host/build_records	return	scpp\compiler\frontend_service_status::fields	both	256	array		array<string,mixed>	202	mixed		prepared	verified	mixed	prepared
+host/build_records	return	scpp\compiler\frontend_service_status::ordered_fields	both	261	inspection_writer			207	inspection_writer		prepared	verified	inspection_writer	prepared
 host/build_records	return	scpp\compiler\incremental_build_report::__construct	both	176				141			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 host/build_records	return	scpp\compiler\incremental_build_report::fields	both	184	array		array<string,mixed>	147	mixed		prepared	verified	mixed	prepared
 host/build_records	return	scpp\compiler\native_build_report::__construct	both	72				62			prepared	verified	implicit void	Lifecycle signature on both source ASTs
@@ -5737,22 +5738,30 @@ host/compilation	return	scpp\compiler\Compilation_Inspection::value_row	both	239
 host/compilation	return	scpp\compiler\Compilation_Inspection::write_scalar	both	379	void			90	void		prepared	verified	void	prepared
 host/fragment_worker	parameter	fragment_bytes($length)	both	9	int			3	int		prepared	verified	int	prepared
 host/fragment_worker	return	fragment_bytes	both	9	string			3	string		prepared	verified	string	prepared
-host/frontend_service	constant	scpp\compiler\Frontend_Service::IDLE_SECONDS	both	12	int		uint32	12	uint32		prepared	verified	uint32	prepared
-host/frontend_service	constant	scpp\compiler\Frontend_Service::LOCK	both	10	string			10	string		prepared	verified	string	prepared
-host/frontend_service	constant	scpp\compiler\Frontend_Service::SOCKET	both	9	string			9	string		prepared	verified	string	prepared
-host/frontend_service	parameter	scpp\compiler\Frontend_Service::request($application)	both	21	string			23	string		type resolved independently	verified	string	type resolved independently
-host/frontend_service	parameter	scpp\compiler\Frontend_Service::request($command)	both	21	string			23	string		type resolved independently	verified	string	type resolved independently
-host/frontend_service	parameter	scpp\compiler\Frontend_Service::root($application)	both	208	string			39	string		prepared	verified	string	prepared
-host/frontend_service	parameter	scpp\compiler\Frontend_Service::serve($application)	both	87	string			34	string		type resolved independently	verified	string	type resolved independently
-host/frontend_service	parameter	scpp\compiler\Frontend_Service::serve($idle_seconds)	both	87	int		uint32	34	int		type resolved independently	known mapping to apply	uint32	PHP inline width hint
-host/frontend_service	parameter	scpp\compiler\Frontend_Service::write($message)	both	252	array		array<string,mixed>	74	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/frontend_service	parameter	scpp\compiler\Frontend_Service::write($stream)	both	252	mixed		resource	74	mixed		type resolved independently	verified	mixed	type resolved independently
-host/frontend_service	return	scpp\compiler\Frontend_Service::connect	both	238	mixed		resource|false	57	mixed		prepared	verified	mixed	prepared
-host/frontend_service	return	scpp\compiler\Frontend_Service::directory	both	218	void			46	void		prepared	verified	void	prepared
-host/frontend_service	return	scpp\compiler\Frontend_Service::request	both	21	array		array<string,mixed>	23	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/frontend_service	return	scpp\compiler\Frontend_Service::root	both	208	string			39	string		prepared	verified	string	prepared
-host/frontend_service	return	scpp\compiler\Frontend_Service::serve	both	87	void			34	void		type resolved independently	verified	void	type resolved independently
-host/frontend_service	return	scpp\compiler\Frontend_Service::write	both	252	void			74	void		type resolved independently	verified	void	type resolved independently
+host/frontend_service	constant	scpp\compiler\Frontend_Service::IDLE_SECONDS	both	31	int		uint32	29	uint32		prepared	verified	uint32	prepared
+host/frontend_service	constant	scpp\compiler\Frontend_Service::LOCK	both	29	string			27	string		prepared	verified	string	prepared
+host/frontend_service	constant	scpp\compiler\Frontend_Service::SOCKET	both	28	string			26	string		prepared	verified	string	prepared
+host/frontend_service	field	scpp\compiler\frontend_service_reply::$fields	both	9	array		array<string,mixed>	10	mixed		prepared	verified	mixed	prepared
+host/frontend_service	parameter	scpp\compiler\Frontend_Service::request($application)	both	40	string			40	string		prepared	verified	string	prepared
+host/frontend_service	parameter	scpp\compiler\Frontend_Service::request($command)	both	40	string			40	string		prepared	verified	string	prepared
+host/frontend_service	parameter	scpp\compiler\Frontend_Service::request_reply($application)	both	45	string			45	string		prepared	verified	string	prepared
+host/frontend_service	parameter	scpp\compiler\Frontend_Service::request_reply($command)	both	45	string			45	string		prepared	verified	string	prepared
+host/frontend_service	parameter	scpp\compiler\Frontend_Service::root($application)	both	230	string			61	string		prepared	verified	string	prepared
+host/frontend_service	parameter	scpp\compiler\Frontend_Service::serve($application)	both	108	string			56	string		type resolved independently	verified	string	type resolved independently
+host/frontend_service	parameter	scpp\compiler\Frontend_Service::serve($idle_seconds)	both	108	int		uint32	56	int		type resolved independently	known mapping to apply	uint32	PHP inline width hint
+host/frontend_service	parameter	scpp\compiler\Frontend_Service::write($message)	both	273	inspection_writer			94	inspection_writer		prepared	verified	inspection_writer	prepared
+host/frontend_service	parameter	scpp\compiler\Frontend_Service::write($stream)	both	273	mixed		resource	94	mixed		prepared	verified	mixed	prepared
+host/frontend_service	parameter	scpp\compiler\frontend_service_reply::__construct($fields)	both	11	array		array<string,mixed>	13	set:		prepared	verified	mixed	prepared
+host/frontend_service	parameter	scpp\compiler\frontend_service_reply::decode($line)	both	16	string			17	string		prepared	verified	string	prepared
+host/frontend_service	return	scpp\compiler\Frontend_Service::connect	both	260	mixed		resource|false	79	mixed		prepared	verified	mixed	prepared
+host/frontend_service	return	scpp\compiler\Frontend_Service::directory	both	240	void			68	void		prepared	verified	void	prepared
+host/frontend_service	return	scpp\compiler\Frontend_Service::request	both	40	array		array<string,mixed>	40	mixed		prepared	verified	mixed	prepared
+host/frontend_service	return	scpp\compiler\Frontend_Service::request_reply	both	45	frontend_service_reply			45	frontend_service_reply		prepared	verified	frontend_service_reply	prepared
+host/frontend_service	return	scpp\compiler\Frontend_Service::root	both	230	string			61	string		prepared	verified	string	prepared
+host/frontend_service	return	scpp\compiler\Frontend_Service::serve	both	108	void			56	void		type resolved independently	verified	void	type resolved independently
+host/frontend_service	return	scpp\compiler\Frontend_Service::write	both	273	void			94	void		prepared	verified	void	prepared
+host/frontend_service	return	scpp\compiler\frontend_service_reply::__construct	both	11				13			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+host/frontend_service	return	scpp\compiler\frontend_service_reply::decode	both	16	self			17	frontend_service_reply		prepared	verified	frontend_service_reply	prepared; lexical self
 host/inspection_writer	field	scpp\compiler\inspection_writer::$fields	both	9	array		array<string,mixed>	10	mixed		prepared	verified	mixed	prepared
 host/inspection_writer	parameter	scpp\compiler\inspection_writer::__construct($fields)	both	11	array		array<string,mixed>	13	mixed		prepared	verified	mixed	prepared
 host/inspection_writer	parameter	scpp\compiler\inspection_writer::append($key)	both	21	string			21	string		prepared	verified	string	prepared

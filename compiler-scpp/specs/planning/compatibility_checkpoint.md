@@ -401,3 +401,20 @@ Reproduce with `python3 -B compiler/tests/build_report_parity.py BASELINE_CHECKO
 All 151 mirror files parse. Grouped preparation reports 70 diagnostics across
 34 files. The three remaining G4 sites are the frontend status fields, service
 request result and service message write parameter.
+
+### G4 frontend-service messages
+
+The service uses the same ordered inspection writer for outbound commands,
+error frames and status replies. The client decodes a successful response once into a frontend service
+reply. Its PHP array view preserves field order, extension fields, nested arrays
+and integer versus floating-point JSON numbers. An error frame raises the
+server's message. A successful frame must carry a boolean `running` field.
+
+Against `2c9cdc315`, 13 observations matched across both ends of local Unix
+sockets. They included an absent daemon, live status, full and reused
+generations, stop, an unknown command, a truncated request and reply, and
+serialized PHP views. The comparison used deterministic PID and clock values.
+Reproduce with `python3 -B compiler/tests/frontend_frame_parity.py BASELINE_CHECKOUT`.
+
+All 151 mirror files parse. Grouped preparation reports 67 diagnostics in 32
+files. The three removed sites close the original 25-site G4 group.

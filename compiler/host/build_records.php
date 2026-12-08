@@ -255,12 +255,25 @@ final readonly class frontend_service_status
 	/** Omit fields which do not apply to this command. @return mixed[] */
 	public function fields(): array /** array<string,mixed> */
 	{
-		$row = ['running' => $this->running];
+		return $this->ordered_fields()->fields;
+	}
+
+	public function ordered_fields(): inspection_writer
+	{
+		require_once __DIR__ . '/inspection_writer.php';
+		$row = new inspection_writer(['running' => $this->running]);
 		if ($this->pid === null) return $row;
-		$row += ['pid' => $this->pid, 'application' => $this->application, 'idle_seconds' => $this->idle_seconds,
-			'generation' => $this->generation];
-		if ($this->counts !== null) $row += ['mode' => $this->mode, 'frontend_ms' => $this->frontend_ms,
-			'sources' => $this->sources, 'symbols' => $this->symbols, 'counts' => $this->counts];
+		$row->field('pid', $this->pid);
+		$row->field('application', $this->application);
+		$row->field('idle_seconds', $this->idle_seconds);
+		$row->field('generation', $this->generation);
+		if ($this->counts !== null) {
+			$row->field('mode', $this->mode);
+			$row->field('frontend_ms', $this->frontend_ms);
+			$row->field('sources', $this->sources);
+			$row->field('symbols', $this->symbols);
+			$row->field('counts', $this->counts);
+		}
 		return $row;
 	}
 }
