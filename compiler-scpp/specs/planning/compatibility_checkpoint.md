@@ -822,3 +822,18 @@ sites resolve to 33 methods on type_definition. The AST accounts for 19 sites
 on seven base methods, and borrowed_slot_function hides runtime_function::is_reference.
 The remaining diagnostics are nine newly visible missing interface overrides
 and six incompatible override signatures. See the [diagnostic ledger](probes/declarations/compatibility_preparation.tsv).
+
+### Virtual source spans
+
+All three ast_node span queries dispatch through the base handle. Twelve overrides
+cover interpolation names and token slices, indexed and field insertions, and the
+joined closing-angle type reference. The two trait consumers forward through private
+aliases of the same range implementation. The focused ast_spans.py probe compiles
+the mirror methods with a small lexical fixture and compares twelve observations
+against actual PHP parser nodes. For indexed and field insertions PHP returns the
+inner expression's byte bounds but the enclosing quoted token as source_text().
+The joined type ends before the assignment byte in the shared >= token.
+
+All 152 files parsed. Preparation cleared exactly the twelve span diagnostics,
+leaving 108 hiding errors on 38 base methods, nine missing interface overrides
+and six incompatible override signatures.

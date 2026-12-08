@@ -44,16 +44,15 @@ final class ast_joined_type_reference extends ast_type_reference
 		throw new \Exception("Unported class:ast_joined_type_reference:method:__construct");
 	}
 
-	###:migration_stub:class:ast_joined_type_reference:method:byte_end
-	public function byte_end(): uint32 /** uint32 */
+	public override function byte_end(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->closing_end;
 	}
 
-	###:migration_stub:class:ast_joined_type_reference:method:source_text
-	public function source_text(): string
+	public override function source_text(): string
 	{
-		return "";
+		$start = $this->byte_start();
+		return substr($this->source()->content, $start, $this->closing_end - $start);
 	}
 }
 

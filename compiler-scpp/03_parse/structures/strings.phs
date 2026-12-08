@@ -44,29 +44,45 @@ trait ast_string_part_range
 	public readonly uint32 $offset /** uint32 */;
 	public readonly uint32 $length /** uint32 */;
 
-	###:migration_stub:class:ast_string_part_range:method:byte_start
 	public function byte_start(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->lexical_root()->byte_at($this->start) + $this->offset;
 	}
 
-	###:migration_stub:class:ast_string_part_range:method:byte_end
 	public function byte_end(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->byte_start() + $this->length;
 	}
 
-	###:migration_stub:class:ast_string_part_range:method:source_text
 	public function source_text(): string
 	{
-		return "";
+		return substr($this->source()->content, $this->byte_start(), $this->length);
 	}
 }
 
 /** String expression spanning part of an enclosing token. */
 abstract class ast_string_token_slice extends ast_string_expression
 {
-	use ast_string_part_range;
+	use ast_string_part_range {
+		byte_start as private range_byte_start;
+		byte_end as private range_byte_end;
+		source_text as private range_source_text;
+	}
+
+	public override function byte_start(): uint32
+	{
+		return $this->range_byte_start();
+	}
+
+	public override function byte_end(): uint32
+	{
+		return $this->range_byte_end();
+	}
+
+	public override function source_text(): string
+	{
+		return $this->range_source_text();
+	}
 
 	###:migration_stub:class:ast_string_token_slice:method:__construct
 	public function __construct(uint32 $token /** uint32 */, uint32 $offset /** uint32 */, uint32 $length /** uint32 */)
@@ -114,7 +130,26 @@ trait ast_interpolation_conversion
 /** Local or parameter insertion; its name span points inside the quoted token. */
 final class ast_interpolation_name extends ast_name_expression implements ast_interpolation_part
 {
-	use ast_string_part_range;
+	use ast_string_part_range {
+		byte_start as private range_byte_start;
+		byte_end as private range_byte_end;
+		source_text as private range_source_text;
+	}
+
+	public override function byte_start(): uint32
+	{
+		return $this->range_byte_start();
+	}
+
+	public override function byte_end(): uint32
+	{
+		return $this->range_byte_end();
+	}
+
+	public override function source_text(): string
+	{
+		return $this->range_source_text();
+	}
 	use ast_interpolation_conversion;
 
 	public override function reset_preparation(): void
@@ -141,16 +176,14 @@ final class ast_interpolation_index extends ast_index_expression implements ast_
 		$this->reset_text_conversion();
 	}
 
-	###:migration_stub:class:ast_interpolation_index:method:byte_start
-	public function byte_start(): uint32 /** uint32 */
+	public override function byte_start(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->receiver->byte_start() - 1;
 	}
 
-	###:migration_stub:class:ast_interpolation_index:method:byte_end
-	public function byte_end(): uint32 /** uint32 */
+	public override function byte_end(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->index->byte_end() + 1;
 	}
 }
 
@@ -165,16 +198,14 @@ final class ast_interpolation_field extends ast_field_expression implements ast_
 		$this->reset_text_conversion();
 	}
 
-	###:migration_stub:class:ast_interpolation_field:method:byte_start
-	public function byte_start(): uint32 /** uint32 */
+	public override function byte_start(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->receiver->byte_start() - 1;
 	}
 
-	###:migration_stub:class:ast_interpolation_field:method:byte_end
-	public function byte_end(): uint32 /** uint32 */
+	public override function byte_end(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->receiver->byte_end() + 2 + (uint32)strlen($this->field);
 	}
 }
 

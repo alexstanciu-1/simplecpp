@@ -1,8 +1,5 @@
 base_method	hiding_declarations	derived_types	php_call_example
 ast_local_declaration::reset_preparation	1	ast_destructure_source	compiler/04_analyze/prepare/functions.php:115
-ast_node::byte_end	5	ast_interpolation_field, ast_interpolation_index, ast_interpolation_name, ast_joined_type_reference, ast_string_token_slice	compiler/04_analyze/prepare/functions.php:316
-ast_node::byte_start	4	ast_interpolation_field, ast_interpolation_index, ast_interpolation_name, ast_string_token_slice	compiler/04_analyze/prepare/bound_slots.php:29
-ast_node::source_text	3	ast_interpolation_name, ast_joined_type_reference, ast_string_token_slice	compiler/04_analyze/prepare/strings.php:12
 ast_parameter_declaration::effective_default	1	ast_field_parameter	compiler/04_analyze/prepare/functions.php:411
 ast_storage_write::reset_preparation	2	ast_assignment_statement, ast_index_update	compiler/04_analyze/prepare/functions.php:115
 ast_type_reference::spelling	3	ast_callable_reference_component, ast_compound_type_reference, ast_variadic_type_reference	compiler/04_analyze/prepare/functions.php:316

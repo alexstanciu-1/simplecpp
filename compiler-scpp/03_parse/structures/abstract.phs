@@ -121,10 +121,9 @@ abstract class ast_node
 	}
 
 	/** Return: source byte offset. */
-	###:migration_stub:class:ast_node:method:byte_start
-	public function byte_start(): uint32 /** uint32 */
+	public virtual function byte_start(): uint32 /** uint32 */
 	{
-		return 0;
+		return $this->lexical_root()->byte_at($this->start);
 	}
 
 	/**
@@ -132,17 +131,22 @@ abstract class ast_node
 	 *
 	 * Return: exclusive source byte offset.
 	 */
-	###:migration_stub:class:ast_node:method:byte_end
-	public function byte_end(): uint32 /** uint32 */
+	public virtual function byte_end(): uint32 /** uint32 */
 	{
-		return 0;
+		$root = $this->lexical_root();
+		if ($this->start === $this->end) return $root->byte_at($this->start);
+		$last = $root->tokens->tokens[(int)$this->end - 1];
+		return $last->offset + $last->length;
 	}
 
 	/** Recover exact source bytes with one ownership walk; trivia between tokens is retained. */
-	###:migration_stub:class:ast_node:method:source_text
-	public function source_text(): string
+	public virtual function source_text(): string
 	{
-		return "";
+		if ($this->start === $this->end) return "";
+		$root = $this->lexical_root();
+		$start = $root->byte_at($this->start);
+		$last = $root->tokens->tokens[(int)$this->end - 1];
+		return substr($root->tokens->source->content, $start, $last->offset + $last->length - $start);
 	}
 }
 
