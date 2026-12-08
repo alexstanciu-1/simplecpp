@@ -3,6 +3,18 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Project and build flags in command-line order. */
+final class program_options
+{
+	public readonly bool $force;
+	public readonly vector<string> $functions;
+
+	###:migration_stub:class:program_options:method:__construct
+	public function __construct(set:$force, set:$functions)
+	{
+	}
+}
+
 /** Adapts the program CLI arguments into source inventory, preparation, C++ generation and bundle publication. */
 final class Program_Command
 {
@@ -31,12 +43,11 @@ final class Program_Command
 
 	/** Parse optional body selections shared by both project entry points.
 	 * @param string[] $flags
-	 * @return array{force:bool,functions:list<string>}|null
+	 * @return program_options|null
 	 */
 	###:migration_stub:class:Program_Command:method:options
-	###:migration_issue:nullable:class:Program_Command:method:options:return:type:?array Invalid options return null. Valid options hold force and ordered function names.
 	###:migration_map:class:Program_Command:method:options:parameter:flags:from:array:to:vector<string> Preserve CLI argument order.
-	private static function options(vector<string> $flags): ?array
+	private static function options(vector<string> $flags): ?program_options
 	{
 		return null;
 	}

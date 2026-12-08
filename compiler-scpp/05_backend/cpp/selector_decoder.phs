@@ -3,30 +3,41 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** C++ scalar type and decoder expression for one selected field. */
+final class cpp_decoder_leaf
+{
+	public readonly string $cpp_type;
+	public readonly string $read_expression;
+
+	###:migration_stub:class:cpp_decoder_leaf:method:__construct
+	public function __construct(set:$cpp_type, set:$read_expression)
+	{
+	}
+}
+
 /** Emit one owned JSON projection type and reader per interned selection subtree. */
 final class Selector_Decoder
 {
 	/** Share projected readers between catalog entries with the same subtree.
-	 * @param array<int,array{string,array<string,int>}> $entries
-	 * @param array<string,array{type:record_type_definition,fields:array}> $models
+	 * @param array<int,selector_plan_entry> $entries
+	 * @param array<string,selector_model> $models
 	 * @param array<string,int> $roots
 	 */
 	###:migration_stub:class:Selector_Decoder:method:emit
-	###:migration_issue:record_shape:class:Selector_Decoder:method:emit:parameter:entries:type:array Preserve model identity, child positions and field storage in a typed selector record.
-	###:migration_issue:record_shape:class:Selector_Decoder:method:emit:parameter:models:type:array Preserve model identity, child positions and field storage in a typed selector record.
+
+
 	###:migration_map:class:Selector_Decoder:method:emit:parameter:roots:from:array:to:hash<int,string> Preserve string keys and insertion order.
-	public static function emit(array $entries, array $models, hash<int,string> $roots): string
+	public static function emit(hash<selector_plan_entry,int> $entries, hash<selector_model,string> $models, hash<int,string> $roots): string
 	{
 		return "";
 	}
 
 	/** Project numeric values in the declared integer width and reject narrowing overflow.
-	 * @return array{string,string} Native type and reader expression.
+	 * @return cpp_decoder_leaf Native type and reader expression.
 	 */
 	###:migration_stub:class:Selector_Decoder:method:leaf
-	###:migration_issue:record_shape:class:Selector_Decoder:method:leaf:return:type:array Define typed fields and preserve optional entries.
-	private static function leaf(type_definition $type): array
+	private static function leaf(type_definition $type): cpp_decoder_leaf
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 }

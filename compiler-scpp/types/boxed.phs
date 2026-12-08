@@ -3,6 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Checked C++ path to a boxed leaf and statements to publish modified children. */
+final class cpp_boxed_path_lookup
+{
+	public readonly string $lookup_statements;
+	public readonly string $leaf_container;
+	public readonly string $publish_statements;
+
+	###:migration_stub:class:cpp_boxed_path_lookup:method:__construct
+	public function __construct(set:$lookup_statements, set:$leaf_container, set:$publish_statements)
+	{
+	}
+}
+
 /** Canonical tagged scalar family. Runtime checks consume the actual payload, e.g. (int)$boxed. */
 abstract class boxed_type_definition extends type_definition implements indexed_mutation_type, conditional_index_store_type, membership_type
 {
@@ -120,11 +133,10 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	 * @return array{string,string,string} Lookup statements, leaf container, publication statements.
 	 */
 	###:migration_stub:class:boxed_type_definition:method:lower_cpp_path_lookup
-	###:migration_issue:record_shape:class:boxed_type_definition:method:lower_cpp_path_lookup:return:type:array Keep lookup code, selected place and reversed publication code distinct.
 	###:migration_map:class:boxed_type_definition:method:lower_cpp_path_lookup:parameter:parent_keys:from:array:to:vector<string> Preserve written order.
-	private function lower_cpp_path_lookup(string $root, vector<string> $parent_keys, bool $write): array
+	private function lower_cpp_path_lookup(string $root, vector<string> $parent_keys, bool $write): cpp_boxed_path_lookup
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 
 	/** A missing intermediate throws. Only the final entry may be missing or null.

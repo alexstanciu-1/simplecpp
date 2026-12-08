@@ -10,27 +10,51 @@ require_once __DIR__ . '/selector_decoder.phs';
 ###:migration_issue:dependency:file:05_backend/cpp/selector_writer.php:type:require_once Translate this dependency into native module inputs.
 require_once __DIR__ . '/selector_reflection.phs';
 
+/** Fields reached across every selection of this record in a catalog. */
+final class selector_model
+{
+	public readonly record_type_definition $type;
+	public hash<prepared_selector_node,string> $fields = [];
+
+	###:migration_stub:class:selector_model:method:__construct
+	public function __construct(set:$type)
+	{
+	}
+}
+
+/** One interned selection plan with child plan indices (-1 for scalar leaves). */
+final class selector_plan_entry
+{
+	public readonly string $model_name;
+	public readonly hash<int,string> $members;
+
+	###:migration_stub:class:selector_plan_entry:method:__construct
+	public function __construct(set:$model_name, set:$members)
+	{
+	}
+}
+
 /** Emit one concrete traversal per reached record and one immutable plan per distinct selected subtree. */
 final class Selector_Writer
 {
 	/** Intern canonical subtrees, combine the demanded fields per type and publish a header.
-	 * @param array<string,array<int,array<string,mixed>>> $selections
+	 * @param array<string,list<prepared_selector_node>> $selections
 	 */
 	###:migration_stub:class:Selector_Writer:method:emit
-	###:migration_issue:record_shape:class:Selector_Writer:method:emit:parameter:selections:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
-	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App'): string
+
+	public static function emit(hash<vector<prepared_selector_node>,string> $selections, string $catalog = 'projection', string $namespace = 'App', hash<string,string> $published_headers = []): string
 	{
 		return "";
 	}
 
 	/** Lower one prepared field and its optional occurrence-specific relationship edge.
-	 * @param array<string,mixed> $field
+	 * @param prepared_selector_node $field
 	 * @param array<string,string> $writers
 	 */
 	###:migration_stub:class:Selector_Writer:method:field
-	###:migration_issue:record_shape:class:Selector_Writer:method:field:parameter:field:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+
 	###:migration_map:class:Selector_Writer:method:field:parameter:writers:from:array:to:hash<string,string> Preserve string keys and insertion order.
-	private static function field(string $name, int $slot, array $field, array $writers, ?int $edge, string $descriptor): string
+	private static function field(string $name, int $slot, prepared_selector_node $field, hash<string,string> $writers, ?int $edge, string $descriptor): string
 	{
 		return "";
 	}

@@ -3,6 +3,18 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One-based line and byte column in a source snapshot, including EOF. */
+final class source_location
+{
+	public readonly uint64 $line;
+	public readonly uint64 $column;
+
+	###:migration_stub:class:source_location:method:__construct
+	public function __construct(set:$line, set:$column)
+	{
+	}
+}
+
 /** Immutable input snapshot; every downstream span refers to these exact bytes. */
 final readonly class source_file
 {
@@ -34,12 +46,11 @@ final readonly class source_file
 	 * $offset: byte position including EOF.
 	 * Return: each in 1..0x100000000.
 	 *
-	 * @return mixed[]
+	 * @return source_location
 	 */
 	###:migration_stub:class:source_file:method:location
-	###:migration_issue:record_shape:class:source_file:method:location:return:type:array Use a pair of uint64 line and column fields.
-	public function location(int $offset /** uint32 */): array /** array{line:uint64,column:uint64} */
+	public function location(int $offset /** uint32 */): source_location
 	{
-		return [];
+		throw new \Exception("Declaration stub");
 	}
 }

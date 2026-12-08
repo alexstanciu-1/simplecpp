@@ -3,18 +3,31 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One authored selector component and its parent occurrence (-1 for a root component). */
+final class selector_occurrence
+{
+	public readonly uint32 $token;
+	public readonly int $parent;
+	public readonly bool $explicit;
+
+	###:migration_stub:class:selector_occurrence:method:__construct
+	public function __construct(set:$token, set:$parent, set:$explicit)
+	{
+	}
+}
+
 /** One static selection. Each occurrence records its field token, parent occurrence and explicit leaf bit. */
 final class ast_field_selector extends ast_expression
 {
 	public readonly string $name;
-	/** @var array<int,array{int,int,bool}> */
-	###:migration_issue:record_shape:class:ast_field_selector:property:fields:type:array Dense vector of field token, signed parent position (-1 at root) and explicit leaf bit. Define a compact record.
-	public readonly array $fields;
+	/** @var list<selector_occurrence> */
 
-	/** @param array<int,array{int,int,bool}> $fields */
+	public readonly vector<selector_occurrence> $fields;
+
+	/** @param list<selector_occurrence> $fields */
 	###:migration_stub:class:ast_field_selector:method:__construct
-	###:migration_issue:record_shape:class:ast_field_selector:method:__construct:parameter:fields:type:array Dense vector of field token, signed parent position (-1 at root) and explicit leaf bit. Define a compact record.
-	private function __construct(string $name, array $fields, int $start /** uint32 */, int $end /** uint32 */)
+
+	private function __construct(string $name, vector<selector_occurrence> $fields, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_field_selector:method:__construct");
 	}
@@ -27,11 +40,11 @@ final class ast_field_selector extends ast_expression
 	}
 
 	/** Dots extend the current path and commas return to the group's parent.
-	 * @param array<int,array{int,int,bool}> $fields
+	 * @param list<selector_occurrence> $fields
 	 */
 	###:migration_stub:class:ast_field_selector:method:group
-	###:migration_issue:record_shape:class:ast_field_selector:method:group:parameter:fields:type:array Dense vector of field token, signed parent position (-1 at root) and explicit leaf bit. Define a compact record.
-	private static function group(Syntax_Cursor $cursor, int $parent, array &$fields): void
+
+	private static function group(Syntax_Cursor $cursor, int $parent, vector<selector_occurrence> &$fields): void
 	{
 	}
 }
