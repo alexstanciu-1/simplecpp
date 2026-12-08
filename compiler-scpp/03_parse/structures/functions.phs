@@ -166,11 +166,16 @@ final class ast_closure_capture extends ast_local_declaration
 {
 	public readonly bool $by_reference;
 
-	###:migration_stub:class:ast_closure_capture:method:__construct
 	public function __construct(string $name, uint32 $start /** uint32 */, ?uint32 $string_offset /** uint32|null */ = null,
 		set:$by_reference = false)
 	{
-		throw new \Exception("Unported class:ast_closure_capture:method:__construct");
+		parent::__construct($start, $start + 1, $name, null, self::capture_read($name, $start, $string_offset));
+	}
+
+	private static function capture_read(string $name, uint32 $start, ?uint32 $string_offset): ast_name_expression
+	{
+		if ($string_offset === null) { return new ast_name_expression($name, $start, $start + 1); }
+		return new ast_interpolation_name($name, $start, $string_offset);
 	}
 }
 
@@ -1190,11 +1195,11 @@ final class ast_provider_call extends ast_call_expression
 
 final class ast_file_body extends ast_function_declaration
 {
-	###:migration_stub:class:ast_file_body:method:__construct
 	public function __construct(source_file $source, ast_type_reference $type, uint32 $start, uint32 $end,
 		?string $namespace, vector<ast_parameter_declaration> $parameters)
 	{
-		throw new \Exception("Unported file signature");
+		parent::__construct(':file_' . content_sha256($source->logical_path ?? $source->path), $type, $start, $end,
+			false, $namespace, $parameters);
 	}
 
 	public override function symbol_key(): string

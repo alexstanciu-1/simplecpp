@@ -1893,7 +1893,7 @@ final class Parser
 		$name = match (true) {
 			$c->keyword('data'), $c->keyword('lock') => $c->name(token_kind::keyword),
 			$c->next_is(token_kind::lparen) => $c->method_name(),
-			$c->tokens->source->flavor === flavor::php && $c->keyword('namespace') => $c->name(token_kind::keyword),
+			$c->tokens->source->flavor === flavor::php && ($c->keyword('namespace') || $c->keyword('weak')) => $c->name(token_kind::keyword),
 			default => $c->name(token_kind::identifier),
 		};
 		return $this->cursor->is(token_kind::lparen) ? $this->call_arguments($receiver->start, $name, token_kind::member, $receiver)

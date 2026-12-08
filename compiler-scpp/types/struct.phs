@@ -510,10 +510,9 @@ final class weak_record_type_definition extends record_handle_definition
 
 	private ?runtime_function $emptiness = null;
 
-	###:migration_stub:class:weak_record_type_definition:method:__construct
 	public function __construct(record_type_definition $payload)
 	{
-		throw new \Exception("Unported class:weak_record_type_definition:method:__construct");
+		parent::__construct('weak', $payload);
 	}
 
 	###:migration_stub:class:weak_record_type_definition:method:cpp_type
@@ -559,10 +558,16 @@ final class shared_record_type_definition extends record_handle_definition imple
 	public readonly bool $required;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:shared_record_type_definition:method:__construct
 	public function __construct(record_type_definition $payload, bool $required = false)
 	{
-		throw new \Exception("Unported class:shared_record_type_definition:method:__construct");
+		parent::__construct('shared', $payload, self::shared_name($payload, $required));
+		$this->required = $required;
+	}
+
+	private static function shared_name(record_type_definition $payload, bool $required): ?string
+	{
+		if ($payload->declaration->kind === record_kind::structure) { return null; }
+		return ($required ? '' : '?') . $payload->name;
 	}
 
 	/** METHODS */

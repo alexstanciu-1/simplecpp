@@ -132,11 +132,18 @@ final class ast_switch_statement extends ast_branch_statement implements ast_tra
 	public readonly ast_expression $subject;
 
 	/** @param list<ast_switch_arm> $arms */
-	###:migration_stub:class:ast_switch_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_switch_statement:method:__construct Attach $subject after construction.
 	###:migration_map:class:ast_switch_statement:method:__construct:parameter:arms:from:array:to:vector<ast_switch_arm> Preserve occurrence order.
 	public function __construct(int $start, int $end, set:$subject, vector<ast_switch_arm> $arms)
 	{
-		throw new \Exception("Unported class:ast_switch_statement:method:__construct");
+		parent::__construct((uint32)$start, (uint32)$end, self::branch_arms($arms));
+	}
+
+	private static function branch_arms(vector<ast_switch_arm> $arms): vector<ast_branch_arm>
+	{
+		$result vector<ast_branch_arm> = [];
+		foreach ($arms as $arm) { $result[] = $arm; }
+		return $result;
 	}
 }
 

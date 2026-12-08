@@ -98,10 +98,12 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	private hash<?runtime_function,string> $methods = [];
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:weak_hash_type:method:__construct
 	public function __construct(record_type_definition $record, type_definition $key)
 	{
-		throw new \Exception("Unported class:weak_hash_type:method:__construct");
+		parent::__construct('weak_hash<' . $record->name . ',' . $key->name . '>', $record->weak, $key);
+		$storage = $key->keyed_collection_type('hash', $record->weak);
+		if ($storage === null) { throw new \Exception("Weak hash requires keyed hash storage"); }
+		$this->storage = object_cast($storage, hash_type_definition::class);
 	}
 
 	/** METHODS */

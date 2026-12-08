@@ -56,10 +56,10 @@ final class ast_while_else_statement extends ast_tested_loop
 {
 	public readonly ast_block $otherwise;
 
-	###:migration_stub:class:ast_while_else_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_while_else_statement:method:__construct Attach $otherwise after construction.
 	public function __construct(uint32 $start /** uint32 */, ast_expression $condition, ast_block $body, set:$otherwise)
 	{
-		throw new \Exception("Unported class:ast_while_else_statement:method:__construct");
+		parent::__construct($start, $otherwise->end, $condition, $body);
 	}
 }
 

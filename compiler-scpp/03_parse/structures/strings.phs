@@ -159,10 +159,11 @@ final class ast_interpolation_name extends ast_name_expression implements ast_in
 		$this->reset_text_conversion();
 	}
 
-	###:migration_stub:class:ast_interpolation_name:method:__construct
 	public function __construct(string $name, uint32 $token /** uint32 */, uint32 $offset /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_interpolation_name:method:__construct");
+		parent::__construct($name, $token, $token + 1);
+		$this->offset = $offset;
+		$this->length = (uint32)strlen($name);
 	}
 }
 

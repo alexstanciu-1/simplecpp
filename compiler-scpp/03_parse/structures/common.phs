@@ -233,10 +233,11 @@ final class ast_qualified_data extends ast_name_expression
 	/** Native owning qualifier expression. */
 	public readonly ast_expression $receiver;
 
-	###:migration_stub:class:ast_qualified_data:method:__construct
+	###:migration_issue:child_attachment:class:ast_qualified_data:method:__construct Attach $receiver after construction.
 	public function __construct(ast_expression $receiver, string $name, uint32 $end /** uint32 */, bool $constant_only)
 	{
-		throw new \Exception("Unported class:ast_qualified_data:method:__construct");
+		parent::__construct($name, $receiver->start, $end, constant_only: $constant_only);
+		$this->receiver = $receiver;
 	}
 }
 
@@ -404,10 +405,9 @@ final class ast_assignment_snapshot extends ast_local_declaration
 {
 	public readonly string $context_target;
 
-	###:migration_stub:class:ast_assignment_snapshot:method:__construct
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, set:$context_target, ast_expression $value)
 	{
-		throw new \Exception("Unported class:ast_assignment_snapshot:method:__construct");
+		parent::__construct($start, $end, ':rhs_' . (string)$start, null, $value);
 	}
 }
 
@@ -493,12 +493,15 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	 * $start: token position.
 	 * $end: exclusive token position.
 	 */
-	###:migration_stub:class:ast_assignment_statement:method:__construct
+	###:migration_issue:child_attachment:class:ast_assignment_statement:method:__construct Attach $value after construction.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		string $name,
 		ast_expression $value, assignment_intent $intent, ?binary_operator $operator = null)
 	{
-		throw new \Exception("Unported class:ast_assignment_statement:method:__construct");
+		parent::__construct($start, $end, $name);
+		$this->value = $value;
+		$this->intent = $intent;
+		$this->operator = $operator;
 	}
 
 	/** METHODS */
@@ -595,10 +598,11 @@ final class ast_property_compound extends ast_assignment_statement
 {
 	public readonly ast_storage_root $target;
 
-	###:migration_stub:class:ast_property_compound:method:__construct
+	###:migration_issue:child_attachment:class:ast_property_compound:method:__construct Attach $target after construction.
 	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_property_compound:method:__construct");
+		parent::__construct($target->start, $end, ast_storage_root::write_name($target), $value, assignment_intent::existing_binding, $operator);
+		$this->target = $target;
 	}
 
 }
@@ -610,11 +614,12 @@ class ast_update_statement extends ast_storage_write
 	public readonly bool $postfix;
 
 	/** $start/$end: token positions, including the statement delimiter where present. */
-	###:migration_stub:class:ast_update_statement:method:__construct
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		update_operator $operator, bool $postfix)
 	{
-		throw new \Exception("Unported class:ast_update_statement:method:__construct");
+		parent::__construct($start, $end, $name);
+		$this->operator = $operator;
+		$this->postfix = $postfix;
 	}
 
 	/** Check writable PHP carrier updates against their scalar payload capability. */
@@ -634,10 +639,11 @@ final class ast_property_update extends ast_update_statement
 {
 	public readonly ast_storage_root $target;
 
-	###:migration_stub:class:ast_property_update:method:__construct
+	###:migration_issue:child_attachment:class:ast_property_update:method:__construct Attach $target after construction.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_storage_root $target,
 		update_operator $operator, bool $postfix)
 	{
-		throw new \Exception("Unported class:ast_property_update:method:__construct");
+		parent::__construct($start, $end, ast_storage_root::write_name($target), $operator, $postfix);
+		$this->target = $target;
 	}
 }

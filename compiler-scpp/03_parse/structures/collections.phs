@@ -191,10 +191,9 @@ final class ast_destructure_read extends ast_index_expression
 {
 	public readonly bool $last;
 
-	###:migration_stub:class:ast_destructure_read:method:__construct
 	public function __construct(ast_name_expression $receiver, ast_expression $index, uint32 $end /** uint32 */, set:$last)
 	{
-		throw new \Exception("Unported class:ast_destructure_read:method:__construct");
+		parent::__construct($receiver, $index, $end);
 	}
 }
 
@@ -327,10 +326,11 @@ final class ast_index_compound extends ast_assignment_statement
 	public readonly ast_index_expression $target;
 
 	/** $end: exclusive token position after the semicolon. */
-	###:migration_stub:class:ast_index_compound:method:__construct
+	###:migration_issue:child_attachment:class:ast_index_compound:method:__construct Attach $target after construction.
 	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, uint32 $end /** uint32 */)
 	{
-		throw new \Exception("Unported class:ast_index_compound:method:__construct");
+		parent::__construct($target->start, $end, '', $value, assignment_intent::existing_binding, $operator);
+		$this->target = $target;
 	}
 
 	/** Conditional insertion converts the fallback exactly like an ordinary keyed write. */
@@ -354,10 +354,11 @@ final class ast_index_update extends ast_update_statement
 	public readonly ast_index_expression $target;
 
 	/** $start/$end: token positions including the update operator and statement delimiter. */
-	###:migration_stub:class:ast_index_update:method:__construct
+	###:migration_issue:child_attachment:class:ast_index_update:method:__construct Attach $target after construction.
 	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_index_expression $target,
 		update_operator $operator, bool $postfix)
 	{
-		throw new \Exception("Unported class:ast_index_update:method:__construct");
+		parent::__construct($start, $end, '', $operator, $postfix);
+		$this->target = $target;
 	}
 }

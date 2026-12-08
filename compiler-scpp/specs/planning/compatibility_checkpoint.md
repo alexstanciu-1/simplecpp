@@ -1115,3 +1115,16 @@ executable-body port.
 All 152 files parsed. The 12 targeted errors cleared, leaving 26 diagnostics
 across 11 files: 25 other parent-constructor arity errors and the uninitialized
 readonly contract field.
+
+### Final parent-constructor forwarding batch
+
+All 25 remaining parent calls now supply the mirror base signatures. Record and
+trait construction pass their field maps to ast_field_owner. Child attachment,
+record member indexing and owner-dependent record definition publication are
+tagged for the body port. The staged project enables the general API for the
+file-body symbol’s SHA-256 digest. The PHP-flavor parser admits the declared
+field name weak after ordinary instance access.
+
+All 152 files parsed. Grouped preparation and a run retaining the four new
+helper bodies both reported only method_adaptation::$contract. Its constructor
+is empty and also declares a readonly weak implementation link.

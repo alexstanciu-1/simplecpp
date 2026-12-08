@@ -361,6 +361,11 @@ abstract class ast_index_store_receiver extends ast_expression
 /** Name or field at the base of a storage path. Preparation determines writability. */
 abstract class ast_storage_root extends ast_index_store_receiver
 {
+	public static function write_name(ast_storage_root $root): string
+	{
+		if ($root instanceof ast_field_expression) { return object_cast($root, ast_field_expression::class)->field; }
+		return object_cast($root, ast_name_expression::class)->name;
+	}
 }
 
 /** Source syntax supplying either an indexed expression or a literal field key. */
