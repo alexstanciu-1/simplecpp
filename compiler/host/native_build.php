@@ -83,11 +83,12 @@ final class Native_Build
 	private static function run_with_bundle(string $bundle, string $directory,
 		array $config /** array<string,mixed> */, bool $publish_only): native_build_report
 	{
-		$manifest = Cpp_Bundle::read($bundle);
-		if (($manifest['translation_units'] ?? []) === []) {
+		$contents = Cpp_Bundle::read($bundle);
+		$manifest = $contents->document;
+		if ($contents->translation_units === []) {
 			throw new \RuntimeException('Native build requires a published executable bundle');
 		}
-		$units = array_map(static fn(string $path): string => $bundle . '/' . $path, $manifest['translation_units']);
+		$units = array_map(static fn(string $path): string => $bundle . '/' . $path, $contents->translation_units);
 		$units = array_merge($units, self::strings($manifest['native_sources'] ?? [], 'native_sources'));
 		$libraries = self::strings($manifest['link_inputs'] ?? [], 'link_inputs');
 		foreach (array_merge($units, $libraries) as $path) {
@@ -106,14 +107,14 @@ final class Native_Build
 			throw new \RuntimeException('Cannot enter native build directory');
 		}
 		try {
-			if (isset($manifest['source_root'])) {
-				$flags[] = '-DSCPP_SOURCE_ROOT_FROM_EXE=' . Cpp_String_Literals::bytes(Program_Loader::displacement($directory, $manifest['source_root']));
+			if ($contents->source_root !== null) {
+				$flags[] = '-DSCPP_SOURCE_ROOT_FROM_EXE=' . Cpp_String_Literals::bytes(Program_Loader::displacement($directory, $contents->source_root));
 			}
 			$preambles = [];
 			foreach ($manifest['shared_preambles'] ?? [] as $header => $sources) {
-				if (!in_array($header, $manifest['headers'], true)) throw new \RuntimeException('Unknown shared preamble');
+				if (!in_array($header, $contents->headers, true)) throw new \RuntimeException('Unknown shared preamble');
 				foreach ($sources as $path) {
-					if (!in_array($path, $manifest['translation_units'], true)) throw new \RuntimeException('Unknown preamble consumer');
+					if (!in_array($path, $contents->translation_units, true)) throw new \RuntimeException('Unknown preamble consumer');
 					$preambles[$bundle . '/' . $path] = $bundle . '/' . $header;
 				}
 			}
@@ -122,9 +123,9 @@ final class Native_Build
 				$plan = Cpp_Partitions::restore($partition);
 				if (!$plan instanceof cpp_split_partition) throw new \RuntimeException('Invalid partition plan');
 				$header = $plan->header;
-				if (!in_array($header, $manifest['headers'], true)) throw new \RuntimeException('Unknown partition header');
+				if (!in_array($header, $contents->headers, true)) throw new \RuntimeException('Unknown partition header');
 				foreach ([$manifest['sources'][$source], ...$plan->files] as $path) {
-					if ($path !== $header && $path !== $plan->locations && in_array($path, $manifest['translation_units'], true)) {
+					if ($path !== $header && $path !== $plan->locations && in_array($path, $contents->translation_units, true)) {
 						$preambles[$bundle . '/' . $path] = $bundle . '/' . $header;
 					}
 				}

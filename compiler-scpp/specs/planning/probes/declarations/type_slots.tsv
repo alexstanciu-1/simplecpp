@@ -4012,78 +4012,82 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/artifact_names	return	scpp\compiler\Cpp_Artifact_Names::component	both	87	string			19	string		prepared	verified	string	prepared
 05_backend/cpp/artifact_names	return	scpp\compiler\Cpp_Artifact_Names::includes	both	97	string			28	string		prepared	verified	string	prepared
 05_backend/cpp/artifact_names	return	scpp\compiler\Cpp_Artifact_Names::paths	both	10	array		array<string,string>	13	hash<string,string>		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/bundle	constant	scpp\compiler\Cpp_Bundle::FORMAT	both	91	string			82	string		prepared	verified	string	prepared
-05_backend/cpp/bundle	constant	scpp\compiler\Cpp_Bundle::LOWERING	both	93	string			84	string		prepared	verified	string	prepared
-05_backend/cpp/bundle	field	scpp\compiler\cpp_bundle_prior::$manifest	both	12	array		array<string,mixed>	14	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/bundle	field	scpp\compiler\cpp_bundle_snapshot::$handle	both	48	mixed		resource|null	38	mixed		type resolved independently	verified	mixed	type resolved independently
-05_backend/cpp/bundle	field	scpp\compiler\cpp_bundle_snapshot::$manifest	PHP only	46	array		array<string,mixed>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
-05_backend/cpp/bundle	field	scpp\compiler\cpp_manifest_contents::$manifest	PHP only	24	array		array<string,mixed>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::baseline($previous)	both	218	array		array<string,mixed>	154	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::check_parents($directory)	both	140	string			115	string		prepared	verified	string	prepared
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::check_parents($path)	both	140	string			115	string		prepared	verified	string	prepared
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::confirm_inputs($directory)	both	279	string			185	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::confirm_inputs($previous)	both	279	cpp_bundle_snapshot			185	cpp_bundle_snapshot		type resolved independently	verified	cpp_bundle_snapshot	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::confirm_inputs($state)	both	279	project_input_snapshot			185	project_input_snapshot		type resolved independently	verified	project_input_snapshot	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::decode_manifest($text)	both	177	string			137	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::read($directory)	both	171	string			129	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::require_path($path)	both	132	string			109	string		prepared	verified	string	prepared
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::reuse($directory)	both	233	string			174	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::reuse($previous)	both	234	array		array<string,mixed>	175	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::reuse($state)	both	233	project_input_snapshot			174	project_input_snapshot		type resolved independently	verified	project_input_snapshot	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::snapshot($directory)	both	148	string			121	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_lock($directory)	both	107	string			102	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_lock($operation)	both	107	\Closure			102	\Closure			needs a decision		Review type difference, external contract or unavailable preparation evidence
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_lock($writing)	both	107	bool			102	bool		type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_reader($directory)	both	99	string			93	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_reader($read)	both	99	\Closure			93	\Closure			needs a decision		Review type difference, external contract or unavailable preparation evidence
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($directory)	both	302	string			205	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($inputs)	both	303	array		list<string>	206	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($output)	both	302	cpp_program_output			205	cpp_program_output		type resolved independently	verified	cpp_program_output	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($previous)	both	304	array|cpp_bundle_snapshot|null		array<string,mixed>	207	?cpp_bundle_prior		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($provider_sites)	both	304	array		array<string,array<string,provider_source_cache>>	207	hash<hash<provider_source_cache,string>,string>		type resolved independently	verified	hash<hash<provider_source_cache,string>,string>	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($state)	both	303	?project_input_snapshot			206	?project_input_snapshot		type resolved independently	verified	?project_input_snapshot	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($directory)	both	310	string			212	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($inputs)	both	310	array		list<string>	212	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($output)	both	310	cpp_program_output			212	cpp_program_output		type resolved independently	verified	cpp_program_output	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($previous)	both	311	?cpp_bundle_prior			213	?cpp_bundle_prior		type resolved independently	verified	?cpp_bundle_prior	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($provider_sites)	both	311	array		array<string,array<string,provider_source_cache>>	213	hash<hash<provider_source_cache,string>,string>		type resolved independently	verified	hash<hash<provider_source_cache,string>,string>	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($state)	both	311	?project_input_snapshot			213	?project_input_snapshot		type resolved independently	verified	?project_input_snapshot	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($directory)	both	337	string			228	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($inputs)	both	338	array		list<string>	229	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($output)	both	337	cpp_program_output			228	cpp_program_output		type resolved independently	verified	cpp_program_output	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($previous)	both	339	array		array<string,mixed>	230	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($provider_sites)	both	339	array		array<string,array<string,provider_source_cache>>	230	hash<hash<provider_source_cache,string>,string>		type resolved independently	verified	hash<hash<provider_source_cache,string>,string>	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($state)	both	338	?project_input_snapshot			229	?project_input_snapshot		type resolved independently	verified	?project_input_snapshot	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_prior::__construct($manifest)	mirror only					17	set:			needs a decision		Mirror-only site; qualification outstanding
-05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_prior::checked_manifest($directory)	both	17	string			21	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_snapshot::__construct($handle)	both	52	mixed		resource|null	45	mixed		type resolved independently	verified	mixed	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_snapshot::__construct($manifest)	both	52	array		array<string,mixed>	45	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_snapshot::checked_manifest($directory)	both	76	string			65	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_snapshot::matches($path)	both	66	string			59	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	parameter	scpp\compiler\cpp_manifest_contents::__construct($manifest)	PHP only	27	array		array<string,mixed>					needs a decision	array	Mirror declaration absent at this path; reconcile symbol first
-05_backend/cpp/bundle	parameter	scpp\compiler\cpp_manifest_contents::checked_manifest($directory)	both	33	string			27	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::baseline	both	218	?project_input_snapshot			154	?project_input_snapshot		type resolved independently	verified	?project_input_snapshot	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::check_parents	both	140	void			115	void		prepared	verified	void	prepared
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::confirm_inputs	both	279	void			185	void		type resolved independently	verified	void	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::decode_manifest	both	177	array		array<string,mixed>	137	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::read	both	171	array		array<string,mixed>	129	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::require_path	both	132	void			109	void		prepared	verified	void	prepared
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::reuse	both	234	?cpp_published_inventory			175	?cpp_published_inventory		type resolved independently	verified	?cpp_published_inventory	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::snapshot	both	148	cpp_bundle_snapshot			121	cpp_bundle_snapshot		type resolved independently	verified	cpp_bundle_snapshot	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::with_lock	both	107	mixed			102	mixed		type resolved independently	verified	mixed	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::with_reader	both	99	mixed			93	mixed		type resolved independently	verified	mixed	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::write	both	304	void			207	void		type resolved independently	verified	void	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::write_expected	both	311	void			213	void		type resolved independently	verified	void	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::write_locked	both	339	void			230	void		type resolved independently	verified	void	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_prior::__construct	mirror only					17			type resolved independently	verified		Mirror-only site; type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_prior::checked_manifest	both	17	array		mixed[]	21	array			needs a decision		Select a collection, record or boundary contract
-05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::__clone	both	83				73	void		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
-05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::__construct	both	52				45			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::__destruct	both	59				52			type resolved independently	verified	implicit void	Lifecycle signature on both source ASTs
-05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::checked_manifest	both	76	array		array<string,mixed>	65	array			needs a decision		Select a collection, record or boundary contract
-05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::matches	both	66	bool			59	bool		type resolved independently	verified	bool	type resolved independently
-05_backend/cpp/bundle	return	scpp\compiler\cpp_manifest_contents::__construct	PHP only	27								known mapping to apply	Implicit constructor result	Mirror declaration absent at this path
-05_backend/cpp/bundle	return	scpp\compiler\cpp_manifest_contents::checked_manifest	both	33	array		array<string,mixed>	27	array			needs a decision		Select a collection, record or boundary contract
+05_backend/cpp/bundle	constant	scpp\compiler\Cpp_Bundle::FORMAT	both	101	string			100	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	constant	scpp\compiler\Cpp_Bundle::LOWERING	both	103	string			102	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	field	scpp\compiler\cpp_bundle_snapshot::$handle	both	53	mixed		resource|null	52	mixed		prepared	verified	mixed	prepared
+05_backend/cpp/bundle	field	scpp\compiler\cpp_bundle_snapshot::$manifest	both	51	cpp_manifest_contents			49	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	field	scpp\compiler\cpp_manifest_contents::$document	both	19	array		array<string,mixed>	23	mixed		prepared	verified	mixed	prepared
+05_backend/cpp/bundle	field	scpp\compiler\cpp_manifest_contents::$format	both	20	?string			24	?string		prepared	verified	?string	prepared
+05_backend/cpp/bundle	field	scpp\compiler\cpp_manifest_contents::$headers	both	23	array		list<string>	27	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle	field	scpp\compiler\cpp_manifest_contents::$source_root	both	21	?string			25	?string		prepared	verified	?string	prepared
+05_backend/cpp/bundle	field	scpp\compiler\cpp_manifest_contents::$translation_units	both	22	array		list<string>	26	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::baseline($previous)	both	226	cpp_manifest_contents			165	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::check_parents($directory)	both	150	string			133	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::check_parents($path)	both	150	string			133	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::confirm_inputs($directory)	both	285	string			187	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::confirm_inputs($previous)	both	285	cpp_bundle_snapshot			187	cpp_bundle_snapshot		prepared	verified	cpp_bundle_snapshot	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::confirm_inputs($state)	both	285	project_input_snapshot			187	project_input_snapshot		prepared	verified	project_input_snapshot	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::decode_manifest($text)	both	187	string			153	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::read($directory)	both	181	string			146	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::require_path($path)	both	142	string			127	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::reuse($directory)	both	239	string			178	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::reuse($previous)	both	240	cpp_manifest_contents			179	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::reuse($state)	both	239	project_input_snapshot			178	project_input_snapshot		prepared	verified	project_input_snapshot	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::snapshot($directory)	both	158	string			139	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_lock($directory)	both	117	string			120	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_lock($operation)	both	117	\Closure			120	\Closure			needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_lock($writing)	both	117	bool			120	bool		type resolved independently	verified	bool	type resolved independently
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_reader($directory)	both	109	string			111	string		type resolved independently	verified	string	type resolved independently
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::with_reader($read)	both	109	\Closure			111	\Closure			needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($directory)	both	308	string			206	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($inputs)	both	309	array		list<string>	207	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($output)	both	308	cpp_program_output			206	cpp_program_output		prepared	verified	cpp_program_output	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($previous)	both	310	array|cpp_bundle_prior|null		array<string,mixed>	208	?cpp_bundle_prior		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($provider_sites)	both	310	array		array<string,array<string,provider_source_cache>>	208	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write($state)	both	309	?project_input_snapshot			207	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($directory)	both	316	string			213	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($inputs)	both	316	array		list<string>	213	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($output)	both	316	cpp_program_output			213	cpp_program_output		prepared	verified	cpp_program_output	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($previous)	both	317	?cpp_bundle_prior			214	?cpp_bundle_prior		prepared	verified	?cpp_bundle_prior	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($provider_sites)	both	317	array		array<string,array<string,provider_source_cache>>	214	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_expected($state)	both	317	?project_input_snapshot			214	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($directory)	both	342	string			225	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($inputs)	both	343	array		list<string>	226	vector<string>		prepared	verified	vector<string>	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($output)	both	342	cpp_program_output			225	cpp_program_output		prepared	verified	cpp_program_output	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($previous)	both	344	cpp_manifest_contents			227	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($provider_sites)	both	344	array		array<string,array<string,provider_source_cache>>	227	hash<hash<provider_source_cache,string>,string>		prepared	verified	hash<hash<provider_source_cache,string>,string>	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\Cpp_Bundle::write_locked($state)	both	343	?project_input_snapshot			226	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_prior::checked_manifest($directory)	both	12	string			15	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_snapshot::__construct($handle)	both	57	mixed		resource|null	58	mixed		prepared	verified	mixed	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_snapshot::__construct($manifest)	both	57	cpp_manifest_contents			58	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_snapshot::checked_manifest($directory)	both	86	string			83	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\cpp_bundle_snapshot::matches($path)	both	76	string			77	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\cpp_manifest_contents::__construct($document)	both	25	array		array<string,mixed>	30	mixed		prepared	verified	mixed	prepared
+05_backend/cpp/bundle	parameter	scpp\compiler\cpp_manifest_contents::checked_manifest($directory)	both	39	string			40	string		prepared	verified	string	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::baseline	both	226	?project_input_snapshot			165	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::check_parents	both	150	void			133	void		prepared	verified	void	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::confirm_inputs	both	285	void			187	void		prepared	verified	void	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::decode_manifest	both	187	cpp_manifest_contents			153	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::read	both	181	cpp_manifest_contents			146	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::require_path	both	142	void			127	void		prepared	verified	void	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::reuse	both	240	?cpp_published_inventory			179	?cpp_published_inventory		prepared	verified	?cpp_published_inventory	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::snapshot	both	158	cpp_bundle_snapshot			139	cpp_bundle_snapshot		prepared	verified	cpp_bundle_snapshot	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::with_lock	both	117	mixed			120	mixed		type resolved independently	verified	mixed	type resolved independently
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::with_reader	both	109	mixed			111	mixed		type resolved independently	verified	mixed	type resolved independently
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::write	both	310	void			208	void		prepared	verified	void	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::write_expected	both	317	void			214	void		prepared	verified	void	prepared
+05_backend/cpp/bundle	return	scpp\compiler\Cpp_Bundle::write_locked	both	344	void			227	void		prepared	verified	void	prepared
+05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_prior::checked_manifest	both	12	cpp_manifest_contents			15	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_prior::contents	both	11	cpp_manifest_contents			14	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::__clone	both	93				91	void		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::__construct	both	57				58			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::__destruct	both	64				65			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::checked_manifest	both	86	cpp_manifest_contents			83	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::contents	both	70	cpp_manifest_contents			70	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	return	scpp\compiler\cpp_bundle_snapshot::matches	both	76	bool			77	bool		prepared	verified	bool	prepared
+05_backend/cpp/bundle	return	scpp\compiler\cpp_manifest_contents::__construct	both	25				30			prepared	verified	implicit void	Lifecycle signature on both source ASTs
+05_backend/cpp/bundle	return	scpp\compiler\cpp_manifest_contents::checked_manifest	both	39	cpp_manifest_contents			40	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
+05_backend/cpp/bundle	return	scpp\compiler\cpp_manifest_contents::contents	both	34	cpp_manifest_contents			35	cpp_manifest_contents		prepared	verified	cpp_manifest_contents	prepared
 05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$artifacts	both	156	array		array<string,file_stat>	123	hash<file_stat,string>		prepared	verified	hash<file_stat,string>	prepared
 05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$inputs	both	153	project_input_snapshot			120	project_input_snapshot		prepared	verified	project_input_snapshot	prepared
 05_backend/cpp/bundle_records	field	scpp\compiler\cpp_build_reuse_metadata::$lowering	both	152	string			119	string		prepared	verified	string	prepared
@@ -5515,16 +5519,16 @@ compiler/project	parameter	scpp\compiler\Project_Compiler::compile($changes)	bot
 compiler/project	parameter	scpp\compiler\Project_Compiler::compile($directory)	both	119	string			90	string		type resolved independently	verified	string	type resolved independently
 compiler/project	parameter	scpp\compiler\Project_Compiler::compile($facts)	both	119	string			90	string		type resolved independently	verified	string	type resolved independently
 compiler/project	parameter	scpp\compiler\Project_Compiler::compile($optimize_functions)	both	121	array		list<string>	92	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile($previous)	both	121	array|cpp_bundle_snapshot|null		array<string,mixed>	92	?cpp_bundle_prior		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile($previous)	both	121	array|cpp_bundle_prior|null		array<string,mixed>	92	?cpp_bundle_prior		type resolved independently	needs a decision		Review type difference, external contract or unavailable preparation evidence
 compiler/project	parameter	scpp\compiler\Project_Compiler::compile($session)	both	119	compilation_session			90	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
 compiler/project	parameter	scpp\compiler\Project_Compiler::compile($state)	both	119	?project_input_snapshot			90	?project_input_snapshot		type resolved independently	verified	?project_input_snapshot	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($changes)	both	131	array		array<string,string>	98	hash<string,string>		type resolved independently	verified	hash<string,string>	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($directory)	both	130	string			97	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($facts)	both	130	string			97	string		type resolved independently	verified	string	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($optimize_functions)	both	132	array		list<string>	99	vector<string>		type resolved independently	verified	vector<string>	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($previous)	both	131	?cpp_bundle_prior			98	?cpp_bundle_prior		type resolved independently	verified	?cpp_bundle_prior	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($session)	both	130	compilation_session			97	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
-compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($state)	both	130	?project_input_snapshot			97	?project_input_snapshot		type resolved independently	verified	?project_input_snapshot	type resolved independently
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($changes)	both	131	array		array<string,string>	98	hash<string,string>		prepared	verified	hash<string,string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($directory)	both	130	string			97	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($facts)	both	130	string			97	string		prepared	verified	string	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($optimize_functions)	both	132	array		list<string>	99	vector<string>		prepared	verified	vector<string>	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($previous)	both	131	?cpp_bundle_prior			98	?cpp_bundle_prior		prepared	verified	?cpp_bundle_prior	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($session)	both	130	compilation_session			97	compilation_session		prepared	verified	compilation_session	prepared
+compiler/project	parameter	scpp\compiler\Project_Compiler::compile_report($state)	both	130	?project_input_snapshot			97	?project_input_snapshot		prepared	verified	?project_input_snapshot	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($output_directory)	both	21	?string			25	?string		prepared	verified	?string	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($path)	both	21	string			25	string		prepared	verified	string	prepared
 compiler/project	parameter	scpp\compiler\Project_Compiler::frontend($previous)	both	21	?compilation_session			25	?compilation_session		prepared	verified	?compilation_session	prepared
@@ -5546,7 +5550,7 @@ compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($optimize_
 compiler/project	parameter	scpp\compiler\Project_Compiler::run_loaded($session)	both	64	compilation_session			57	compilation_session		type resolved independently	verified	compilation_session	type resolved independently
 compiler/project	return	scpp\compiler\Project_Compiler::__construct	both	13				14			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 compiler/project	return	scpp\compiler\Project_Compiler::compile	both	121	array		array<string,mixed>	92	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-compiler/project	return	scpp\compiler\Project_Compiler::compile_report	both	132	project_build_report			99	project_build_report		type resolved independently	verified	project_build_report	type resolved independently
+compiler/project	return	scpp\compiler\Project_Compiler::compile_report	both	132	project_build_report			99	project_build_report		prepared	verified	project_build_report	prepared
 compiler/project	return	scpp\compiler\Project_Compiler::frontend	both	22	compilation_session			26	compilation_session		prepared	verified	compilation_session	prepared
 compiler/project	return	scpp\compiler\Project_Compiler::project_report	both	71	project_build_report			64	project_build_report		prepared	verified	project_build_report	prepared
 compiler/project	return	scpp\compiler\Project_Compiler::run	both	53	array		array<string,mixed>	44	array			needs a decision		Boundary, identity or shape needs site-specific qualification
@@ -5729,19 +5733,19 @@ host/frontend_service	return	scpp\compiler\Frontend_Service::root	both	208	strin
 host/frontend_service	return	scpp\compiler\Frontend_Service::serve	both	87	void			34	void		type resolved independently	verified	void	type resolved independently
 host/frontend_service	return	scpp\compiler\Frontend_Service::write	both	252	void			74	void		type resolved independently	verified	void	type resolved independently
 host/native_build	constant	scpp\compiler\Native_Build::CONTEXT_STAMP	both	11	string			14	string		prepared	verified	string	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::build($config)	both	168	native_toolchain_configuration			85	native_toolchain_configuration		prepared	verified	native_toolchain_configuration	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::build($directory)	both	169	string			86	string		prepared	verified	string	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::build($flags)	both	168	array		list<string>	85	vector<string>		prepared	verified	vector<string>	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::build($libraries)	both	167	array		list<string>	84	vector<string>		prepared	verified	vector<string>	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::build($preambles)	both	169	array		array<string,string>	86	hash<string,string>		prepared	verified	hash<string,string>	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::build($publish_only)	both	169	bool			86	bool		prepared	verified	bool	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::build($units)	both	167	array		list<string>	84	vector<string>		prepared	verified	vector<string>	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::build($config)	both	169	native_toolchain_configuration			85	native_toolchain_configuration		prepared	verified	native_toolchain_configuration	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::build($directory)	both	170	string			86	string		prepared	verified	string	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::build($flags)	both	169	array		list<string>	85	vector<string>		prepared	verified	vector<string>	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::build($libraries)	both	168	array		list<string>	84	vector<string>		prepared	verified	vector<string>	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::build($preambles)	both	170	array		array<string,string>	86	hash<string,string>		prepared	verified	hash<string,string>	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::build($publish_only)	both	170	bool			86	bool		prepared	verified	bool	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::build($units)	both	168	array		list<string>	84	vector<string>		prepared	verified	vector<string>	prepared
 host/native_build	parameter	scpp\compiler\Native_Build::check_dependencies($session)	both	14	compilation_session			18	compilation_session		prepared	verified	compilation_session	prepared
 host/native_build	parameter	scpp\compiler\Native_Build::configuration($path)	both	37	string			28	string		type resolved independently	verified	string	type resolved independently
-host/native_build	parameter	scpp\compiler\Native_Build::executable($name)	both	298	string			102	string		prepared	verified	string	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::execute($command)	both	270	array		list<string>	95	vector<string>		prepared	verified	vector<string>	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::execute($directory)	both	270	string			95	string		prepared	verified	string	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::ninja_path($path)	both	320	string			116	string		prepared	verified	string	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::executable($name)	both	299	string			102	string		prepared	verified	string	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::execute($command)	both	271	array		list<string>	95	vector<string>		prepared	verified	vector<string>	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::execute($directory)	both	271	string			95	string		prepared	verified	string	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::ninja_path($path)	both	321	string			116	string		prepared	verified	string	prepared
 host/native_build	parameter	scpp\compiler\Native_Build::report($bundle)	both	67	string			48	string		type resolved independently	verified	string	type resolved independently
 host/native_build	parameter	scpp\compiler\Native_Build::report($config)	both	67	array		array<string,mixed>	48	array			needs a decision		Select a collection, record or boundary contract
 host/native_build	parameter	scpp\compiler\Native_Build::report($directory)	both	67	string			48	string		type resolved independently	verified	string	type resolved independently
@@ -5754,25 +5758,25 @@ host/native_build	parameter	scpp\compiler\Native_Build::run_with_bundle($bundle)
 host/native_build	parameter	scpp\compiler\Native_Build::run_with_bundle($config)	both	84	array		array<string,mixed>	62	array			needs a decision		Boundary, identity or shape needs site-specific qualification
 host/native_build	parameter	scpp\compiler\Native_Build::run_with_bundle($directory)	both	83	string			61	string		type resolved independently	verified	string	type resolved independently
 host/native_build	parameter	scpp\compiler\Native_Build::run_with_bundle($publish_only)	both	84	bool			62	bool		type resolved independently	verified	bool	type resolved independently
-host/native_build	parameter	scpp\compiler\Native_Build::shell($arguments)	both	314	array		list<string>	109	vector<string>		prepared	verified	vector<string>	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::string($name)	both	331	string			123	string		prepared	verified	string	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::string($value)	both	331	mixed			123	mixed		prepared	verified	mixed	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::strings($name)	both	340	string			131	string		prepared	verified	string	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::strings($value)	both	340	mixed			131	mixed		prepared	verified	mixed	prepared
-host/native_build	parameter	scpp\compiler\Native_Build::toolchain($config)	both	140	array		array<string,mixed>	68	array			needs a decision		Select a collection, record or boundary contract
-host/native_build	return	scpp\compiler\Native_Build::build	both	169	native_build_report			86	native_build_report		prepared	verified	native_build_report	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::shell($arguments)	both	315	array		list<string>	109	vector<string>		prepared	verified	vector<string>	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::string($name)	both	332	string			123	string		prepared	verified	string	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::string($value)	both	332	mixed			123	mixed		prepared	verified	mixed	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::strings($name)	both	341	string			131	string		prepared	verified	string	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::strings($value)	both	341	mixed			131	mixed		prepared	verified	mixed	prepared
+host/native_build	parameter	scpp\compiler\Native_Build::toolchain($config)	both	141	array		array<string,mixed>	68	array			needs a decision		Select a collection, record or boundary contract
+host/native_build	return	scpp\compiler\Native_Build::build	both	170	native_build_report			86	native_build_report		prepared	verified	native_build_report	prepared
 host/native_build	return	scpp\compiler\Native_Build::check_dependencies	both	14	void			18	void		prepared	verified	void	prepared
 host/native_build	return	scpp\compiler\Native_Build::configuration	both	37	array		array<string,mixed>	28	array			needs a decision		Boundary, identity or shape needs site-specific qualification
-host/native_build	return	scpp\compiler\Native_Build::executable	both	298	string			102	string		prepared	verified	string	prepared
-host/native_build	return	scpp\compiler\Native_Build::execute	both	270	native_process_result			95	native_process_result		prepared	verified	native_process_result	prepared
-host/native_build	return	scpp\compiler\Native_Build::ninja_path	both	320	string			116	string		prepared	verified	string	prepared
+host/native_build	return	scpp\compiler\Native_Build::executable	both	299	string			102	string		prepared	verified	string	prepared
+host/native_build	return	scpp\compiler\Native_Build::execute	both	271	native_process_result			95	native_process_result		prepared	verified	native_process_result	prepared
+host/native_build	return	scpp\compiler\Native_Build::ninja_path	both	321	string			116	string		prepared	verified	string	prepared
 host/native_build	return	scpp\compiler\Native_Build::report	both	67	native_build_report			48	native_build_report		type resolved independently	verified	native_build_report	type resolved independently
 host/native_build	return	scpp\compiler\Native_Build::run	both	61	array		array<string,mixed>	42	array			needs a decision		Boundary, identity or shape needs site-specific qualification
 host/native_build	return	scpp\compiler\Native_Build::run_with_bundle	both	84	native_build_report			62	native_build_report		type resolved independently	verified	native_build_report	type resolved independently
-host/native_build	return	scpp\compiler\Native_Build::shell	both	314	string			109	string		prepared	verified	string	prepared
-host/native_build	return	scpp\compiler\Native_Build::string	both	331	string			123	string		prepared	verified	string	prepared
-host/native_build	return	scpp\compiler\Native_Build::strings	both	340	array		list<string>	131	vector<string>		prepared	verified	vector<string>	prepared
-host/native_build	return	scpp\compiler\Native_Build::toolchain	both	140	native_toolchain_configuration			68	native_toolchain_configuration		type resolved independently	verified	native_toolchain_configuration	type resolved independently
+host/native_build	return	scpp\compiler\Native_Build::shell	both	315	string			109	string		prepared	verified	string	prepared
+host/native_build	return	scpp\compiler\Native_Build::string	both	332	string			123	string		prepared	verified	string	prepared
+host/native_build	return	scpp\compiler\Native_Build::strings	both	341	array		list<string>	131	vector<string>		prepared	verified	vector<string>	prepared
+host/native_build	return	scpp\compiler\Native_Build::toolchain	both	141	native_toolchain_configuration			68	native_toolchain_configuration		type resolved independently	verified	native_toolchain_configuration	type resolved independently
 host/process_channel	field	scpp\compiler\process_channel::$child	PHP only	9	mixed							needs a decision	mixed	Mirror declaration absent at this path; reconcile symbol first
 host/process_channel	field	scpp\compiler\process_channel::$deadline	PHP only	12	int							known mapping to apply	int	Mirror declaration absent at this path; reconcile symbol first
 host/process_channel	field	scpp\compiler\process_channel::$input	PHP only	10	mixed							needs a decision	mixed	Mirror declaration absent at this path; reconcile symbol first

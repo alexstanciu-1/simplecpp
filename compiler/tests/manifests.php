@@ -76,12 +76,12 @@ try
 		$names[$source] = '// ' . $source;
 		Cpp_Bundle::write($collision, Cpp_Program::assemble('app/billing/Price.phs', $names), []);
 	}
-	$assigned = Cpp_Bundle::read($collision)['sources'];
+	$assigned = Cpp_Bundle::read($collision)->document['sources'];
 	verify(array_values($assigned) === ['units/app/billing/PRICE_2.cpp','units/app/billing/Price.cpp',
 		'units/app/billing/price_1.cpp','units/app/tests/Price.cpp'], 'Portable, retained collision numbering');
 	unset($names['app/billing/Price.phs']);
 	Cpp_Bundle::write($collision, Cpp_Program::assemble('app/tests/Price.phs', $names), []);
-	verify(Cpp_Bundle::read($collision)['sources']['app/billing/price.js'] === 'units/app/billing/price_1.cpp'
+	verify(Cpp_Bundle::read($collision)->document['sources']['app/billing/price.js'] === 'units/app/billing/price_1.cpp'
 		&& !file_exists($collision . '/units/app/billing/Price.cpp'), 'Removing a conflict renumbered its survivor');
 	$inventory = $root . '/app/module.sources.json';
 	$data = json_decode(file_get_contents($inventory), true, flags: \JSON_THROW_ON_ERROR);

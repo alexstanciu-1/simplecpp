@@ -340,3 +340,23 @@ the type issued one request of each kind and recovered the original sites.
 The persisted provider records matched the baseline byte for byte.
 All 150 staged files parse. Grouped preparation reports 102 diagnostics
 across 39 files. The ten G3-C manifest and snapshot diagnostics remain.
+
+### G3-C manifest contents and pinned snapshots
+
+The manifest reader returns one contents record with the format, source root,
+translation units and headers. It retains the ordered decoded document for
+strict content checks, optional build metadata and timestamp confirmation.
+Disk reads validate owned paths before returning a snapshot. A missing manifest
+has an empty inventory. A prior snapshot checks device and inode under the
+publication lock; an expectation supplied by contents compares decoded values.
+
+The focused publication checks rejected unsafe and legacy-invalid paths before
+modifying existing files. Stale lowering, metadata and artifact stamps each
+prevented reuse while keeping the inventory available for rebuilding. An
+identical-content replacement invalidated its pin, and confirmation rejected a
+manifest symlink pointing to the pinned inode. Version-1 and version-2
+inventories remained readable. Against `f935c11e2`, both partition forms reused
+the existing version-5 build inputs in place and the CLI no-op preserved
+manifest bytes and artifact timestamps. File and block provider caches also
+reused the pre-change bundle. All 150 mirror files parse; grouped preparation
+reports 92 diagnostics in 39 files. This closes all 23 G3 diagnostics.

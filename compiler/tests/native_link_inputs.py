@@ -11,7 +11,7 @@ require $argv[1] . '/compiler/boot.php';
 $session = (new scpp\compiler\Module_Loader($argv[4] ?? null))->load($argv[2], $argv[3]);
 (new scpp\compiler\Project_Compiler())->run_loaded($session, $argv[1] . '/build/clang/native-layout/facts.json',
     $argv[3], true, []);
-$bundle = scpp\compiler\Cpp_Bundle::read($argv[3]);
+$bundle = scpp\compiler\Cpp_Bundle::read($argv[3])->document;
 $artifacts = [];
 foreach ($session->modules as $name => $module) $artifacts[$name] = $module->artifacts;
 echo json_encode(['artifacts' => $artifacts, 'link_inputs' => $bundle['link_inputs'] ?? []], JSON_THROW_ON_ERROR);

@@ -77,7 +77,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 04_analyze/prepare/transfer	14	14	0	0	0
 05_backend/cpp/adapters	51	51	0	0	0
 05_backend/cpp/artifact_names	9	9	0	0	0
-05_backend/cpp/bundle	70	52	1	17	2
+05_backend/cpp/bundle	76	72	0	4	0
 05_backend/cpp/bundle_records	56	56	0	0	0
 05_backend/cpp/concrete	35	34	0	1	0
 05_backend/cpp/emit	634	618	1	15	11

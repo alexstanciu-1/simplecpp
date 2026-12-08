@@ -5,35 +5,41 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/artifact_names.php';
 
-/** Prior contents used for planning and checked again under the exclusive publication lock. */
+/** An expectation checked under the exclusive publication lock. */
 interface cpp_bundle_prior
 {
-	/** @var mixed[] */
-	public array $manifest /** array<string,mixed> */ {
-		get;
-	}
-
-	/** @return mixed[] The current manifest once the caller's expectation has been verified. */
-	public function checked_manifest(string $directory): array;
+	public function contents(): cpp_manifest_contents;
+	public function checked_manifest(string $directory): cpp_manifest_contents;
 }
 
-/** Legacy callers compare decoded manifest contents, including a supplied empty inventory. */
+/** Preserve the decoded wire values for strict comparison and optional cache restoration.
+ * The reader validates the artifact inventory before handing it to publication. */
 final readonly class cpp_manifest_contents implements cpp_bundle_prior
 {
-	/** @var mixed[] */
-	public array $manifest /** array<string,mixed> */;
+	public array $document /** array<string,mixed> */;
+	public ?string $format;
+	public ?string $source_root;
+	public array $translation_units /** list<string> */;
+	public array $headers /** list<string> */;
 
-	/** @param mixed[] $manifest */
-	public function __construct(array $manifest /** array<string,mixed> */)
+	public function __construct(array $document /** array<string,mixed> */)
 	{
-		$this->manifest = $manifest;
+		$this->document = $document;
+		$this->format = is_string($document['format'] ?? null) ? $document['format'] : null;
+		$this->source_root = is_string($document['source_root'] ?? null) ? $document['source_root'] : null;
+		$this->translation_units = is_array($document['translation_units'] ?? null) ? $document['translation_units'] : [];
+		$this->headers = is_array($document['headers'] ?? null) ? $document['headers'] : [];
 	}
 
-	/** @return mixed[] */
-	public function checked_manifest(string $directory): array /** array<string,mixed> */
+	public function contents(): cpp_manifest_contents
+	{
+		return $this;
+	}
+
+	public function checked_manifest(string $directory): cpp_manifest_contents
 	{
 		$current = Cpp_Bundle::read($directory);
-		if ($current !== $this->manifest) throw new \RuntimeException('Program bundle changed during compilation: retry the build');
+		if ($current->document !== $this->document) throw new \RuntimeException('Program bundle changed during compilation: retry the build');
 		return $current;
 	}
 }
@@ -42,14 +48,13 @@ final readonly class cpp_manifest_contents implements cpp_bundle_prior
 final readonly class cpp_bundle_snapshot implements cpp_bundle_prior
 {
 	/** PROPERTIES */
-	/** @var mixed[] Validated manifest, empty when no bundle has been published. */
-	public array $manifest /** array<string,mixed> */;
+	public cpp_manifest_contents $manifest;
 	/** @var resource|null Owns an open handle to the manifest that provided the inventory. */
 	private mixed $handle;
 
 	/** CONSTRUCTOR */
-	/** @param mixed[] $manifest @param resource|null $handle */
-	public function __construct(array $manifest /** array<string,mixed> */, mixed $handle)
+	/** @param resource|null $handle */
+	public function __construct(cpp_manifest_contents $manifest, mixed $handle)
 	{
 		$this->manifest = $manifest;
 		$this->handle = $handle;
@@ -62,9 +67,15 @@ final readonly class cpp_bundle_snapshot implements cpp_bundle_prior
 	}
 
 	/** METHODS */
+	public function contents(): cpp_manifest_contents
+	{
+		return $this->manifest;
+	}
+
 	/** Called under the exclusive bundle lock. The pinned inode cannot be reused while this handle is open. */
 	public function matches(string $path): bool
 	{
+		if (is_link($path)) return false;
 		if ($this->handle === null) return !file_exists($path);
 		$saved = fstat($this->handle);
 		$current = @stat($path);
@@ -72,8 +83,7 @@ final readonly class cpp_bundle_snapshot implements cpp_bundle_prior
 			&& $saved['dev'] === $current['dev'] && $saved['ino'] === $current['ino'];
 	}
 
-	/** @return mixed[] */
-	public function checked_manifest(string $directory): array /** array<string,mixed> */
+	public function checked_manifest(string $directory): cpp_manifest_contents
 	{
 		if (!$this->matches($directory . '/manifest.json')) throw new \RuntimeException('Program bundle changed during compilation: retry the build');
 		return $this->manifest;
@@ -151,14 +161,14 @@ final class Cpp_Bundle
 		if (is_link($directory) || is_link($manifest) || is_link($directory . '/units')) {
 			throw new \RuntimeException('Expected a dedicated nonsymlink program output directory');
 		}
-		if (!file_exists($manifest)) return new cpp_bundle_snapshot([], null);
+		if (!file_exists($manifest)) return new cpp_bundle_snapshot(new cpp_manifest_contents([]), null);
 		$handle = is_file($manifest) ? @fopen($manifest, 'rb') : false;
 		if ($handle === false) throw new \RuntimeException('Cannot open program bundle manifest');
 		try {
 			$text = stream_get_contents($handle);
 			if ($text === false) throw new \RuntimeException('Cannot read program bundle manifest');
 			$data = self::decode_manifest($text);
-			foreach (array_merge($data['translation_units'], $data['headers'] ?? []) as $path) self::check_parents($directory, $path);
+			foreach (array_merge($data->translation_units, $data->headers) as $path) self::check_parents($directory, $path);
 			return new cpp_bundle_snapshot($data, $handle);
 		}
 		catch (\Throwable $error) {
@@ -167,14 +177,14 @@ final class Cpp_Bundle
 		}
 	}
 
-	/** Return the validated inventory without retaining a pin. @return mixed[] */
-	public static function read(string $directory): array /** array<string,mixed> */
+	/** Return the validated inventory without retaining a pin. */
+	public static function read(string $directory): cpp_manifest_contents
 	{
 		return self::snapshot($directory)->manifest;
 	}
 
-	/** A corrupt inventory cannot authorize deletion. @return mixed[] */
-	private static function decode_manifest(string $text): array /** array<string,mixed> */
+	/** A corrupt inventory cannot authorize deletion. */
+	private static function decode_manifest(string $text): cpp_manifest_contents
 	{
 		try {
 			$data = json_decode($text, true, 512, \JSON_THROW_ON_ERROR);
@@ -204,7 +214,7 @@ final class Cpp_Bundle
 				}
 			}
 		}
-		return $data;
+		return new cpp_manifest_contents($data);
 	}
 
 	/**
@@ -212,12 +222,10 @@ final class Cpp_Bundle
 	 *
 	 * $previous: validated manifest.
 	 * Return: captured state.
-	 *
-	 * @param mixed[] $previous
 	 */
-	public static function baseline(array $previous /** array<string,mixed> */): ?project_input_snapshot
+	public static function baseline(cpp_manifest_contents $previous): ?project_input_snapshot
 	{
-		$state = $previous['build']['inputs'] ?? null;
+		$state = $previous->document['build']['inputs'] ?? null;
 		return project_input_snapshot::restore($state);
 	}
 
@@ -227,18 +235,16 @@ final class Cpp_Bundle
 	 * $state: Project_Changes captured state.
 	 * $previous: validated manifest.
 	 * Return: manifest object shape.
-	 *
-	 * @param mixed[] $previous
 	 */
 	public static function reuse(string $directory, project_input_snapshot $state,
-		array $previous /** array<string,mixed> */): ?cpp_published_inventory
+		cpp_manifest_contents $previous): ?cpp_published_inventory
 	{
 		$path = $directory . '/manifest.json';
 		if (is_link($directory) || is_link($path) || is_link($directory . '/units') || (!is_file($path))) {
 			return null;
 		}
-		$data = $previous;
-		if (($data === []) || (($data['format'] ?? null) !== self::FORMAT) || (($data['build']['lowering'] ?? null) !== self::LOWERING)
+		$data = $previous->document;
+		if (($previous->format !== self::FORMAT) || (($data['build']['lowering'] ?? null) !== self::LOWERING)
 			|| (($data['build']['inputs'] ?? null) !== bundle_field_writer::record($state))
 			|| (!is_array($data['build']['artifacts'] ?? null))
 			|| (!is_array($data['sources'] ?? null))) {
@@ -250,7 +256,7 @@ final class Cpp_Bundle
 		if ($metadata !== $expected_metadata) {
 			return null;
 		}
-		$units = array_merge($data['translation_units'], $data['headers'] ?? []);
+		$units = array_merge($previous->translation_units, $previous->headers);
 		if (($units === []) || (array_keys($data['build']['artifacts']) !== $units)) {
 			return null;
 		}
@@ -270,9 +276,9 @@ final class Cpp_Bundle
 		$rows = $data['partitions'] ?? [];
 		$partitions = Cpp_Partitions::restore_plans($rows);
 		if (count($partitions) !== count($rows)) return null;
-		return new cpp_published_inventory($data['format'], $data['entry'], $data['sources'], $data['translation_units'],
-			$data['headers'] ?? [], $data['artifact_names'] ?? [], $data['shared_preambles'] ?? [], $partitions,
-			$data['source_root'] ?? null, $data['link_inputs'] ?? [], $data['native_sources'] ?? []);
+		return new cpp_published_inventory($previous->format, $data['entry'], $data['sources'], $previous->translation_units,
+			$previous->headers, $data['artifact_names'] ?? [], $data['shared_preambles'] ?? [], $partitions,
+			$previous->source_root, $data['link_inputs'] ?? [], $data['native_sources'] ?? []);
 	}
 
 	/** Retire confirmed source digests without touching generated C++ or acknowledging another writer's build. */
@@ -281,7 +287,7 @@ final class Cpp_Bundle
 		self::with_lock($directory, true, static function () use ($directory, $previous, $state): void {
 			$path = $directory . '/manifest.json';
 			if (!$previous->matches($path)) throw new \RuntimeException('Program bundle changed during confirmation: retry the build');
-			$data = $previous->manifest;
+			$data = $previous->manifest->document;
 			$data['build']['inputs'] = bundle_field_writer::record($state);
 			Cpp_Publication::write($path, json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n", false);
 		});
@@ -297,11 +303,11 @@ final class Cpp_Bundle
 	 *
 	 * @param array<string,array<string,provider_source_cache>> $provider_sites
 	 * @param string[] $inputs
-	 * @param mixed[]|cpp_bundle_snapshot|null $previous
+	 * @param mixed[]|cpp_bundle_prior|null $previous
 	 */
 	public static function write(string $directory, cpp_program_output $output,
 		array $inputs /** list<string> */, ?project_input_snapshot $state = null,
-		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $provider_sites /** array<string,array<string,provider_source_cache>> */ = []): void
+		array|cpp_bundle_prior|null $previous /** array<string,mixed> */ = null, array $provider_sites /** array<string,array<string,provider_source_cache>> */ = []): void
 	{
 		self::write_expected($directory, $output, $inputs, $state, is_array($previous) ? new cpp_manifest_contents($previous) : $previous, $provider_sites);
 	}
@@ -332,19 +338,18 @@ final class Cpp_Bundle
 	 * The exclusive reservation spans staging, manifest commit, and cleanup of the previous files.
 	 * @param array<string,array<string,provider_source_cache>> $provider_sites
 	 * @param list<string> $inputs
-	 * @param array<string,mixed> $previous
 	 */
 	private static function write_locked(string $directory, cpp_program_output $output,
 		array $inputs /** list<string> */, ?project_input_snapshot $state,
-		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array<string,provider_source_cache>> */): void
+		cpp_manifest_contents $previous, array $provider_sites /** array<string,array<string,provider_source_cache>> */): void
 	{
 		$manifest = $directory . '/manifest.json';
-		$old = array_merge($previous['translation_units'] ?? [], $previous['headers'] ?? []);
+		$old = array_merge($previous->translation_units, $previous->headers);
 		$owned = array_fill_keys($old, true);
 		$protected = array_fill_keys(array_filter(array_map('realpath', array_merge($inputs, $output->native_sources))),
 			true);
 		foreach ($output->files as $path => $_) self::require_path($path);
-		$names = Cpp_Artifact_Names::paths($output, $previous['artifact_names'] ?? []);
+		$names = Cpp_Artifact_Names::paths($output, $previous->document['artifact_names'] ?? []);
 		$published = static fn(string $path): string => $names[$path];
 		$paths = array_unique(array_merge($old, array_values($names)));
 		foreach (array_merge(['manifest.json'], $paths) as $path)

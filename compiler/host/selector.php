@@ -121,9 +121,9 @@ final class Selector_Command
 		ksort($selections, SORT_STRING);
 		$headers = [];
 		if ($bundle !== null) {
-			$manifest = Cpp_Bundle::with_reader($bundle, static fn(bool $present): array => $present ? Cpp_Bundle::read($bundle) : []);
-			if (!isset($manifest['artifact_names'])) throw new \RuntimeException('Expected a published model bundle with artifact names: ' . $bundle);
-			$headers = array_intersect($manifest['artifact_names'], $manifest['headers']);
+			$manifest = Cpp_Bundle::with_reader($bundle, static fn(bool $present): ?cpp_manifest_contents => $present ? Cpp_Bundle::read($bundle) : null);
+			if (!isset($manifest->document['artifact_names'])) throw new \RuntimeException('Expected a published model bundle with artifact names: ' . $bundle);
+			$headers = array_intersect($manifest->document['artifact_names'], $manifest->headers);
 		}
 		fwrite(\STDOUT, Selector_Writer::emit($selections, $name, $namespace, $headers));
 		return 0;

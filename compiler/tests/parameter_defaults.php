@@ -119,7 +119,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$fresh_session = (new Module_Loader())->load($directory, $output);
 			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare($fresh_session, $target));
 			$unit = $fresh->source_units[$fresh->entry_path];
-			$paths = scpp\compiler\Cpp_Bundle::read($output)['artifact_names'];
+			$paths = scpp\compiler\Cpp_Bundle::read($output)->document['artifact_names'];
 			$incremental = file_get_contents($output . '/' . $paths[$unit]);
 			verify($incremental === scpp\compiler\Cpp_Artifact_Names::includes($fresh->files[$unit], $paths[$unit], $paths), 'Incremental caller differs from fresh emission');
 			return $incremental;

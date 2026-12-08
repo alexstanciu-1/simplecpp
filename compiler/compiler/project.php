@@ -73,7 +73,7 @@ final class Project_Compiler
 		$stamps = Project_Changes::capture($session, $facts, $directory, $optimize_functions);
 		$decision = Cpp_Bundle::with_reader($directory,
 			static function (bool $present) use ($directory, $force, $stamps): project_reuse_decision {
-				$snapshot = $present ? Cpp_Bundle::snapshot($directory) : new cpp_bundle_snapshot([], null);
+				$snapshot = $present ? Cpp_Bundle::snapshot($directory) : new cpp_bundle_snapshot(new cpp_manifest_contents([]), null);
 				$baseline = Cpp_Bundle::baseline($snapshot->manifest);
 				$settled = [];
 				$state = Project_Changes::confirm($stamps, $baseline, $settled);
@@ -99,7 +99,7 @@ final class Project_Compiler
 			}
 			return new project_build_report($directory . '/manifest.json', count($cached->sources), count($cached->translation_units), false);
 		}
-		if (!$force) $session->entry->expressions?->restore_published_sites($previous->manifest['build']['provider_sites'] ?? []);
+		if (!$force) $session->entry->expressions?->restore_published_sites($previous->manifest->document['build']['provider_sites'] ?? []);
 		return $this->compile_report($session, $facts, $directory, $stamps, $changes, $previous, $optimize_functions);
 	}
 
@@ -113,12 +113,12 @@ final class Project_Compiler
 	 *
 	 * @param string[] $changes
 	 * @param string[] $optimize_functions
-	 * @param mixed[]|cpp_bundle_snapshot|null $previous
+	 * @param mixed[]|cpp_bundle_prior|null $previous
 	 * @return mixed[]
 	 */
 	public function compile(compilation_session $session, string $facts, string $directory, ?project_input_snapshot $state = null,
 		array $changes /** array<string,string> */ = [],
-		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
+		array|cpp_bundle_prior|null $previous /** array<string,mixed> */ = null, array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
 	{
 		return $this->compile_report($session, $facts, $directory, $state, $changes,
 			is_array($previous) ? new cpp_manifest_contents($previous) : $previous, $optimize_functions)->fields();
@@ -135,7 +135,7 @@ final class Project_Compiler
 		$read_started = time();
 		$program = (new Program_Frontend())->prepare($session, $target);
 		$output = Cpp_Program::emit($program, destination_plans: Destination_Plan::select($program, $optimize_functions),
-			prior_partitions: Cpp_Partitions::restore_plans($previous?->manifest['partitions'] ?? null));
+			prior_partitions: Cpp_Partitions::restore_plans($previous?->contents()->document['partitions'] ?? null));
 		$inputs = [$facts];
 		foreach ($session->modules as $module) {
 			if ($module->manifest !== null) {
