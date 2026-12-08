@@ -79,7 +79,7 @@ final class Source_Frontend
 			if ($body !== null && $body->header_end !== $body->start) continue;
 			$included = isset($targets[$source->path]);
 			if ($included === ($body !== null)) continue;
-			$changed[$key] = (new Parser($file->tokens, availability: $file->type_availability))->parse($included);
+			$changed[$key] = Parser::for_file($file)->parse($included);
 		}
 		return $changed;
 	}

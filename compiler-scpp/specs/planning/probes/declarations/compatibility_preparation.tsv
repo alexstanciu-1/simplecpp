@@ -1,6 +1,3 @@
 common_fix	file	staged_line	diagnostic
 Generator bridge interfaces	compiler-scpp/05_backend/cpp/concrete.phs	14	Implemented type must be an interface
 Nominal type contracts	compiler-scpp/05_backend/cpp/headers.phs	113	Union requires two distinct required classes with a common class base
-Nonliteral parameter defaults	compiler-scpp/03_parse/parser.phs	83	Parameter defaults require literals
-Nonliteral parameter defaults	compiler-scpp/03_parse/structures/source.phs	136	Parameter defaults require literals
-Nonliteral parameter defaults	compiler-scpp/compiler/frontend.phs	42	Parameter defaults require literals

@@ -131,11 +131,12 @@ final class ast_file_node extends ast_node
 	private hash<hash<ast_function_declaration,uint64>,string> $static_implementations /** array<string,array<uint64,ast_function_declaration>> */ = [];
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:ast_file_node:method:__construct
-	###:migration_issue:default:class:ast_file_node:method:__construct:parameter:availability:type:type_availability Preserve fresh default construction when omitted.
-	public function __construct(token_list $tokens, ?string $namespace = null, type_availability $availability = new type_availability())
+	public function __construct(token_list $tokens, type_availability $availability, ?string $namespace = null)
 	{
-		throw new \Exception("Unported ast_file_node::__construct");
+		parent::__construct(0, count($tokens->tokens));
+		$this->tokens = $tokens;
+		$this->type_availability = $availability;
+		$this->scope = new scope(null, $namespace);
 	}
 
 	/** METHODS */

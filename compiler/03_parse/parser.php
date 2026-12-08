@@ -107,6 +107,13 @@ final class Parser
 	}
 
 	/** METHODS */
+
+	/** The file retains this parser's immutable module selection for later reparses. */
+	private function create_root(?string $namespace = null): ast_file_node
+	{
+		return new ast_file_node($this->cursor->tokens, $namespace, $this->availability);
+	}
+
 	/** Read dotted attribute names and named literal arguments, preserving source anchors.
 	 * @return array<string,reflection_attribute_use>
 	 */
@@ -171,7 +178,7 @@ final class Parser
 			}
 			$this->cursor->take($delimiter, $braced ? '{' : ';');
 		}
-		$this->root = new ast_file_node($this->cursor->tokens, $namespace, $this->availability);
+		$this->root = $this->create_root($namespace);
 		$body_start = $this->cursor->position();
 		$file_body = null;
 		$source = $this->cursor->tokens->source;
@@ -323,7 +330,7 @@ final class Parser
 			$adaptations = isset($direct[$symbol]) ? ($aliases[$direct[$symbol]] ?? []) : [];
 			if ($origin->fields === [] && $origin->members === [] && $adaptations === []) continue;
 			$file = $origin->root();
-			$fragment = new self($file->tokens, availability: $file->type_availability, start: $origin->body_start);
+			$fragment = self::for_file($file, $origin->body_start);
 			$fragment->root = $file;
 			$contributions = [];
 			$nested = [];
@@ -375,7 +382,7 @@ final class Parser
 				if (isset($offered[$alias]) || isset($local[$alias])) throw new diagnostic($this->root->source(), $this->root->byte_at($at), 'Trait alias conflicts with method: ' . $alias);
 
 				// Each effective name owns its signature, body and preparation facts.
-				$copy = new self($file->tokens, availability: $file->type_availability, start: $method->start);
+				$copy = self::for_file($file, $method->start);
 				$copy->root = $file;
 				$grammar = $copy->grammar();
 				$header = $file->tokens->source->flavor === flavor::js
@@ -2848,6 +2855,18 @@ final class Parser
 	}
 
 	/** STATIC METHODS */
+	/** A fragment without an authored file starts with its own default selection. */
+	private static function standalone(token_list $tokens, int $start /** uint32 */ = 0): Parser
+	{
+		return new Parser($tokens, availability: new type_availability(), start: $start);
+	}
+
+	/** Reparse the same token generation with the exact selection retained by its file. */
+	public static function for_file(ast_file_node $file, int $start /** uint32 */ = 0): Parser
+	{
+		return new Parser($file->tokens, availability: $file->type_availability, start: $start);
+	}
+
 	/** Only ambiguous introducers need a prefix parse, e.g. a function return type before its body.
 	 * @param token[] $tokens @param array<int,provider_syntax> $blocks
 	 */
@@ -2856,10 +2875,16 @@ final class Parser
 		$previous = $tokens[$index - 1] ?? null;
 		if ($previous === null || in_array($previous->kind,[token_kind::assign,token_kind::lparen,token_kind::lbracket],true)
 			|| ($previous->kind === token_kind::keyword && substr($source->content,$previous->offset,$previous->length) === 'return')) return true;
-		$parser = new self(new token_list($source,$tokens,$end,$blocks));
-		$parser->provider_probe = $index;
+		$parser = self::standalone(new token_list($source,$tokens,$end,$blocks));
+		return $parser->probe_position($index);
+	}
+
+	/** Classify an ambiguous prefix in this standalone parser. */
+	private function probe_position(int $index): bool
+	{
+		$this->provider_probe = $index;
 		try {
-			$parser->parse();
+			$this->parse();
 		}
 		catch (provider_position_found) {
 			return true;
@@ -2886,7 +2911,7 @@ final class Parser
 	/** Reuse the consumer tokens and original trait token generations. @param array<string,array<string,ast_trait_declaration>> $bindings */
 	public static function composed(ast_file_node $authored, array $bindings /** array<string,array<string,ast_trait_declaration>> */): ast_file_node
 	{
-		$parser = new self($authored->tokens, availability: $authored->type_availability);
+		$parser = self::for_file($authored);
 		$parser->trait_bindings = $bindings;
 		$file = $parser->parse(isset($authored->declarations['file:' . $authored->source()->path]));
 		// Preserve authored identities on a dependency-only rebuild, including traits in this consumer's file.
@@ -2901,8 +2926,8 @@ final class Parser
 		if ($tokens->source->flavor !== flavor::js) throw new \InvalidArgumentException('Expected JS tokens');
 		$token = $tokens->tokens[$start] ?? throw new \OutOfRangeException('Fragment start outside token list');
 		if ($tokens->text_at($start) !== 'fn') throw new diagnostic($tokens->source, $token->offset, 'Expected fn');
-		$parser = new self($tokens, start: $start);
-		$parser->root = new ast_file_node($tokens, availability: $parser->availability);
+		$parser = self::standalone($tokens, $start);
+		$parser->root = $parser->create_root();
 		$function = $parser->lambda_expression(block: true);
 		$function->attach($parser->root);
 		return $function;
@@ -2912,7 +2937,7 @@ final class Parser
 	public static function instance_body(ast_function_declaration $method): ast_function_body
 	{
 		$file = $method->lexical_root();
-		$parser = new self($file->tokens, availability: $file->type_availability, start: $method->body()->start);
+		$parser = self::for_file($file, $method->body()->start);
 		$parser->root = $file;
 		return $parser->read_body($parser->grammar(), $method, '\\' . $method->parent->name(), false, signature_shared: true);
 	}

@@ -78,14 +78,22 @@ final class Parser
 	private readonly type_availability $availability;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:Parser:method:__construct
-	###:migration_issue:default:class:Parser:method:__construct:parameter:availability:type:type_availability Preserve fresh construction when omitted.
-	public function __construct(token_list $tokens, ?declaration_sink $sink = null, type_availability $availability = new type_availability(), uint32 $start /** uint32 */ = 0)
+	public function __construct(token_list $tokens, type_availability $availability, ?declaration_sink $sink = null, uint32 $start /** uint32 */ = 0)
 	{
-		throw new \Exception("Unported class:Parser:method:__construct");
+		$this->cursor = new Syntax_Cursor($tokens, $start);
+		$this->names = new Namespace_Syntax($this->cursor);
+		$this->sink = $sink;
+		$this->availability = $availability;
 	}
 
 	/** METHODS */
+
+	/** The file retains this parser's immutable module selection for later reparses. */
+	private function create_root(?string $namespace = null): ast_file_node
+	{
+		return new ast_file_node($this->cursor->tokens, $this->availability, $namespace);
+	}
+
 	/** Read dotted attribute names and named literal arguments, preserving source anchors.
 	 * @return array<string,reflection_attribute_use>
 	 */
@@ -812,12 +820,37 @@ final class Parser
 	}
 
 	/** STATIC METHODS */
+	/** A fragment without an authored file starts with its own default selection. */
+	private static function standalone(token_list $tokens, uint32 $start = 0): Parser
+	{
+		return new Parser($tokens, availability: new type_availability(), start: $start);
+	}
+
+	/** Reparse the same token generation with the exact selection retained by its file. */
+	public static function for_file(ast_file_node $file, uint32 $start = 0): Parser
+	{
+		return new Parser($file->tokens, availability: $file->type_availability, start: $start);
+	}
+
 	/** Only ambiguous introducers need a prefix parse, e.g. a function return type before its body.
 	 * @param token[] $tokens @param array<int,provider_syntax> $blocks
 	 */
-	###:migration_stub:class:Parser:method:provider_position
 	###:migration_map:class:Parser:method:provider_position:parameter:tokens:from:array:to:vector<token> Preserve original token indices.
 	public static function provider_position(source_file $source, vector<token> $tokens, hash<provider_syntax,int> $blocks, int $index, int $end): bool
+	{
+		if ($index <= 0 || $index > count($tokens)) {return true;}
+		$previous = $tokens[$index - 1];
+		if ($previous->kind === token_kind::assign || $previous->kind === token_kind::lparen ||
+			$previous->kind === token_kind::lbracket) {return true;}
+		if ($previous->kind === token_kind::keyword &&
+			substr($source->content, $previous->offset, $previous->length) === "return") {return true;}
+		$parser = self::standalone(new token_list($source, $tokens, $end, $blocks));
+		return $parser->probe_position($index);
+	}
+
+	/** Classify an ambiguous prefix in this standalone parser. */
+	###:migration_stub:class:Parser:method:probe_position
+	private function probe_position(int $index): bool
 	{
 		return false;
 	}
@@ -837,16 +870,29 @@ final class Parser
 	}
 
 	/** Parse one embedded JS fn(...) { ... } starting at its token index in the host source. */
-	###:migration_stub:class:Parser:method:js_function_fragment
 	public static function js_function_fragment(token_list $tokens, int $start /** uint32 */): ast_lambda_expression
 	{
-		throw new \Exception("Unported class:Parser:method:js_function_fragment");
+		if ($tokens->source->flavor !== flavor::js) {throw Exception::make("Expected JS tokens");}
+		if ($start >= count($tokens->tokens)) {throw Exception::make("Fragment start outside token list");}
+		if ($tokens->text_at($start) !== "fn") {
+			throw new diagnostic($tokens->source, $tokens->tokens[$start]->offset, "Expected fn");
+		}
+		$parser = self::standalone($tokens, $start);
+		$parser->root = $parser->create_root();
+		$function = $parser->lambda_expression(block: true);
+		$function->attach($parser->root);
+		return $function;
 	}
 
 	/** Parse only the demanded executable fragment, sharing the published signature and token inventory. */
-	###:migration_stub:class:Parser:method:instance_body
 	public static function instance_body(ast_function_declaration $method): ast_function_body
 	{
-		throw new \Exception("Unported class:Parser:method:instance_body");
+		$file = $method->lexical_root();
+		$parser = self::for_file($file, $method->body()->start);
+		$parser->root = $file;
+		$parent = $method->parent;
+		if (!($parent instanceof ast_method_owner)) {throw Exception::make("Expected method owner");}
+		$owner = object_cast($parent, ast_method_owner::class);
+		return $parser->read_body($parser->grammar(), $method, "\\" . $owner->name(), false, signature_shared: true);
 	}
 }

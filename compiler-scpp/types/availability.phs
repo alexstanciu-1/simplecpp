@@ -14,20 +14,21 @@ final readonly class type_availability
 
 	/** CONSTRUCTOR */
 	/** @param string[] $modules */
-	###:migration_stub:class:type_availability:method:__construct
 	###:migration_issue:default:class:type_availability:method:__construct:parameter:modules:type:array Preserve the collection default when omitted.
 	###:migration_map:class:type_availability:method:__construct:parameter:modules:from:array:to:vector<string> Preserve occurrence order.
 	public function __construct(vector<string> $modules = [], set:$general_api = false)
 	{
-		throw new \Exception("Unported class:type_availability:method:__construct");
+		$selected hash<bool,string> = [];
+		foreach ($modules as $module) {$selected[$module] = true;}
+		$this->modules = $selected;
 	}
 
 	/** METHODS */
 	/** Null denotes an always-available export. */
-	###:migration_stub:class:type_availability:method:allows
 	public function allows(?string $module): bool
 	{
-		return false;
+		if ($module === null) {return true;}
+		return hash_contains($this->modules, $module ?? "");
 	}
 
 	/** Select a published free name under this project's source-surface policy. */

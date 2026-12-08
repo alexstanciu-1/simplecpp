@@ -721,3 +721,18 @@ The native reservation regression keeps the reader process alive while a
 competing writer acquires after return or throw. It also checks a partition
 read ending before exclusive acquisition in the same process. Grouped
 preparation parsed 152 files and reported five diagnostics in five files.
+
+### G13-A required native availability
+
+The native frontend, parser and file-root constructors take the required
+selection immediately after the source or tokens, before optional parameters.
+Standalone callers construct a fresh selection. Parser-created roots inherit
+the parser's selection, and reparses inherit the held file's selection. The
+PHP signatures retain their authored defaults and positional order.
+
+The focused native probe compiles the authored boundary methods with a small
+parse body. It checks distinct standalone selections, explicit module and API
+settings, retained token and selection identity, and rejection of omitted
+and null arguments. The PHP probe runs the actual file-body replacement path
+when adding and removing an implicit body. All 152 files parsed. Two grouped
+diagnostics remain, on the generator interface and the value-header union.
