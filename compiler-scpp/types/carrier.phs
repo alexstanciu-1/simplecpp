@@ -175,6 +175,12 @@ final class nullable_enum_type_definition extends carrier_type_definition
 		throw new \Exception("Unported class:nullable_enum_type_definition:method:__construct");
 	}
 
+	###:migration_stub:class:nullable_enum_type_definition:method:supports_instance_field
+	public function supports_instance_field(): bool
+	{
+		return false;
+	}
+
 	###:migration_stub:class:nullable_enum_type_definition:method:lower_cpp_borrow
 	public function lower_cpp_borrow(string $value): string
 	{

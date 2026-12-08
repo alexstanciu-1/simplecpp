@@ -345,7 +345,7 @@ final class record_type_definition extends inheritable_type_definition implement
 				}
 				if ($field->initializer !== null) {
 					$field->initializer->reset_preparation();
-					if ($type instanceof enum_type_definition) {
+					if ($type instanceof enum_type_definition || ($type instanceof nullable_enum_type_definition && $field->initializer instanceof ast_name_expression)) {
 						if (!Enum_Preparation::reference($field->initializer, $symbols, $this, $this->dependencies)) {
 							throw new diagnostic($field->source(), $field->initializer->byte_start(), 'Enum field default requires an enum case');
 						}

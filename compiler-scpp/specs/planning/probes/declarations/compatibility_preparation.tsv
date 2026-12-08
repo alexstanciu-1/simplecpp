@@ -38,7 +38,9 @@ Collection and record mappings	compiler-scpp/03_parse/structures/blocks.phs	15	U
 Collection and record mappings	compiler-scpp/03_parse/structures/blocks.phs	18	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/blocks.phs	283	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/blocks.phs	286	Unsupported instance field type: array
+Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	575	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	608	Unsupported instance field type: array
+Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	682	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/selector.phs	12	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/source.phs	23	Unsupported instance field type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/source.phs	44	Unsupported instance field type: array
@@ -161,12 +163,6 @@ Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_provisioning.phs	27	Unk
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_safety.phs	30	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/object_access.phs	17	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/readonly.phs	75	Unknown or unsupported return type: never
-Optional enum fields	compiler-scpp/03_parse/cursor.phs	11	Unsupported instance field type: nullable<token_kind>
-Optional enum fields	compiler-scpp/03_parse/structures/common.phs	463	Unsupported instance field type: nullable<binary_operator>
-Optional enum fields	compiler-scpp/03_parse/structures/expressions.phs	119	Unsupported instance field type: nullable<result_observation>
-Optional enum fields	compiler-scpp/03_parse/structures/functions.phs	299	Unsupported instance field type: nullable<token_kind>
-Optional enum fields	compiler-scpp/03_parse/structures/functions.phs	311	Unsupported instance field type: nullable<collection_cardinality>
-Optional enum fields	compiler-scpp/03_parse/structures/structs.phs	369	Unsupported instance field type: nullable<dependency_use>
 Reference output defaults	compiler-scpp/03_parse/namespaces.phs	48	Reference parameter defaults are deferred
 Reference output defaults	compiler-scpp/03_parse/namespaces.phs	55	Reference parameter defaults are deferred
 Structured host input	compiler-scpp/host/qualification.phs	65	Unknown or unsupported type: \stdClass

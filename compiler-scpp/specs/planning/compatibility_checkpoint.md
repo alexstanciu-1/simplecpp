@@ -120,3 +120,7 @@ The native regression covers compact vector storage, nominal enum vector and has
 ## Scalar member constant field defaults
 
 All nine instance field initializers using `value_conversion::identity` now pass preparation. The 148-file rerun reports **171 diagnostics in 66 files**, down from 179. It exposed one additional `never` return in `04_analyze/prepare/readonly.phs`. The native cross-file regression checks integer and string constants, private access, removal, narrowing failure and recovery against fresh output.
+
+## Nullable enum instance fields
+
+All six optional enum fields now pass preparation. All 148 files parse. Grouped preparation reports **167 diagnostics in 62 files**. Two array declarations in `03_parse/structures/functions.phs` became visible after the enum fields cleared. The native regression distinguishes absence from a present zero and compares resident and fresh builds across a backing-width change, case removal and recovery.

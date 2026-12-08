@@ -269,6 +269,11 @@ final class nullable_enum_type_definition extends carrier_type_definition
 		parent::__construct('nullable', $payload);
 	}
 
+	public function supports_instance_field(): bool
+	{
+		return true;
+	}
+
 	public function lower_cpp_borrow(string $value): string
 	{
 		return '(' . $value . ').value()';

@@ -6,6 +6,8 @@ and structs share declaration, parameter, return and visibility semantics; their
 storage/copy differences remain unchanged. Availability is tracked in the
 CH10 checkpoint.
 
+A nullable enum instance field on a class or struct starts absent when its initializer is omitted or `null`. An explicit case of the declared enum starts present, including a zero-valued case.
+
 ## PHP bootstrap compiler coverage
 
 Public struct methods accept by-value parameters with optional trailing literal defaults and the return types supported by ordinary source functions, including `void`. Getter spellings in the three flavors follow.
