@@ -305,7 +305,12 @@ trait prepared_index_mutation
 /** Indexed compound, e.g. factory()->items[key()] += rhs(); reuses compound facts on one indexed target. */
 final class ast_index_compound extends ast_assignment_statement
 {
-	use prepared_index_mutation;
+	use prepared_index_mutation { reset_preparation as private reset_index_preparation; }
+
+	public override function reset_preparation(): void
+	{
+		$this->reset_index_preparation();
+	}
 
 	/** Native owning indexed target; its receiver is any prepared collection expression. */
 	public readonly ast_index_expression $target;

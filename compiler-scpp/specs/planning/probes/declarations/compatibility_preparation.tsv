@@ -1,5 +1,4 @@
 common_fix	file	staged_line	diagnostic
-Inherited virtual method requires override	compiler-scpp/03_parse/structures/collections.phs	300	Inherited virtual method requires override: scpp\compiler\ast_index_compound::reset_preparation
 Override has no inherited virtual target	compiler-scpp/types/hash.phs	182	Override has no inherited virtual target: scpp\compiler\weak_hash_type::lower_cpp_write
 Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	197	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_lambda_expression::accepts_argument_count
 Override signature must match exactly except for compatible shared values	compiler-scpp/03_parse/structures/functions.phs	826	Override signature must match exactly except for compatible shared values: scpp\compiler\ast_function_declaration::accepts_argument_count

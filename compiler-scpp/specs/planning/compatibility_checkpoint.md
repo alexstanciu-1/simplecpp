@@ -918,3 +918,20 @@ to their existing trait implementations through private aliases.
 All 152 mirror files parsed. Grouped preparation reports nine diagnostics:
 seven incompatible signatures, one override without an inherited target and
 one newly reached missing override on ast_index_compound::reset_preparation.
+
+### Indexed compound reset and signature review
+
+The compound node now forwards reset_preparation through the same private trait
+alias as the update node. All 152 files parsed. The only diagnostic removed was
+the missing compound override; eight remain. Two arity implementations declare
+uint32 where argument_binding_target declares int. Five collection methods narrow
+an optional descriptor return to a required one (four cardinality_result methods
+and constant_table_type::iteration_key_type). The eighth diagnostic is a trait
+hook implementation, weak_hash_type::lower_cpp_write, marked as an override
+without an inherited virtual slot.
+
+On a temporary copy of the staged mirror, aligning the two arity methods and
+their shared trait to int, matching the five nullable return contracts and
+removing the unsupported override cleared all eight diagnostics. The next
+reported error was an uninitialized readonly providers property in the staged
+expression_provider.phs. These trial changes are not in the mirror.
