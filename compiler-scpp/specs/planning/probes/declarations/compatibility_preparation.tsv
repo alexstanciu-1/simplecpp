@@ -2,8 +2,7 @@ common_fix	file	staged_line	diagnostic
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	111	Unknown or unsupported parameter type: \Closure
 Callable signatures	compiler-scpp/05_backend/cpp/bundle.phs	120	Unknown or unsupported parameter type: \Closure
 Collection and record mappings	compiler-scpp/03_parse/collect/scope.phs	79	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/03_parse/parser.phs	45	Unknown or unsupported type: array
-Collection and record mappings	compiler-scpp/03_parse/parser.phs	368	Unknown or unsupported type: array
+Collection and record mappings	compiler-scpp/03_parse/parser.phs	62	Unknown or unsupported type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	633	Unknown or unsupported parameter type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	633	Unknown or unsupported return type: array
 Collection and record mappings	compiler-scpp/03_parse/structures/functions.phs	653	Unknown or unsupported parameter type: array
@@ -37,7 +36,7 @@ Identity and weak storage	compiler-scpp/types/definition.phs	102	Unknown or unsu
 Nominal type contracts	compiler-scpp/05_backend/cpp/headers.phs	114	Union requires two distinct required classes with a common class base
 Nonliteral parameter defaults	compiler-scpp/03_parse/structures/source.phs	136	Parameter defaults require literals
 Nonliteral parameter defaults	compiler-scpp/compiler/frontend.phs	42	Parameter defaults require literals
-Nonreturning helpers	compiler-scpp/03_parse/parser.phs	116	Unknown or unsupported return type: never
+Nonreturning helpers	compiler-scpp/03_parse/parser.phs	133	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/methods.phs	53	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_provisioning.phs	42	Unknown or unsupported return type: never
 Nonreturning helpers	compiler-scpp/04_analyze/prepare/mt_safety.phs	30	Unknown or unsupported return type: never

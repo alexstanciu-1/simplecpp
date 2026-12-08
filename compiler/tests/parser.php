@@ -144,4 +144,24 @@ foreach ($selector->fields as $occurrence) {
 }
 check($occurrences === [['Address', -1, true], ['Address', -1, false], ['City', 1, false], ['Name', 2, true]],
 	'Selector retains explicit leaves, repeated prefixes and grouped path parents');
+// Keep written operand order and sparse label positions in both call and constructor syntax.
+foreach (['pick', 'new Packet'] as $target) {
+	$file = $frontend->parse(new source_file('args', 'return ' . $target . '(11, data:22, right:33, ...$xs);', flavor::php));
+	$call = $file->main()->body()->statements[0]->value;
+	check(array_map(static fn($arg) => $arg->source_text(), $call->arguments) === ['11', '22', '33', '$xs'], 'Written argument order');
+	check($call->named->labels === [1 => 'data', 2 => 'right'] && $call->unpacked, 'Label positions and trailing unpack');
+}
+foreach ([
+	'f(a:1,2);' => 'args:1:7: Positional argument after named argument',
+	'f(a:...$xs);' => 'args:1:5: An unpacked vector cannot have an argument label',
+	'f(...$xs,2);' => 'args:1:9: Unpacked vector must be the final argument',
+	'f(1,);' => 'args:1:5: Trailing argument comma is deferred',
+] as $text => $expected) {
+	try {
+		$frontend->parse(new source_file('args', $text, flavor::php));
+		throw new RuntimeException('Expected argument rejection for ' . $text);
+	} catch (diagnostic $error) {
+		check($error->getMessage() === $expected, $error->getMessage());
+	}
+}
 echo "Parser checks passed\n";

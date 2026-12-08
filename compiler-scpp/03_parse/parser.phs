@@ -14,6 +14,23 @@ final class assignment_target
 	}
 }
 
+/** Operands in written order, sparse labels by operand position, and the trailing unpack marker. */
+struct parsed_arguments
+{
+	public readonly vector<ast_expression> $operands;
+	public readonly hash<string,uint32> $labels;
+	public readonly bool $unpacked;
+
+	public function __construct(set:$operands, set:$labels, set:$unpacked)
+	{
+	}
+
+	public function named_binding(): ?Named_Arguments
+	{
+		return null;
+	}
+}
+
 /**
  * Parser extension point for flavor-specific statements and function headers; all flavors produce the same AST families.
  */
@@ -349,25 +366,10 @@ final class Parser
 		throw new \Exception("Unported class:Parser:method:call_arguments");
 	}
 
-	/** @return ast_expression[] Only a constructor with labels owns a named binding. */
-	###:migration_stub:class:Parser:method:constructor_arguments
-	###:migration_map:class:Parser:method:constructor_arguments:return:from:array:to:vector<ast_expression> Preserve occurrence order.
-	private function constructor_arguments(?Named_Arguments &$named, ?bool &$unpacked): vector<ast_expression>
+	/** Parse one argument list, retaining source order and the label positions used for later binding. */
+	private function arguments(bool $allow_labels, bool $allow_unpack): parsed_arguments
 	{
-		return [];
-	}
-
-	/**
-	 * Parse operands in written order. A direct call can also collect labels by operand index.
-	 * @param string[]|null $labels
-	 * @return ast_expression[]
-	 */
-	###:migration_stub:class:Parser:method:arguments
-	###:migration_map:class:Parser:method:arguments:return:from:array:to:vector<ast_expression> Preserve occurrence order.
-	###:migration_issue:identity_key:class:Parser:method:arguments:parameter:labels:type:?array Keep optional collection of labels by original argument position, including positional gaps.
-	private function arguments(?array &$labels = null, ?bool &$unpacked = null): vector<ast_expression>
-	{
-		return [];
+		throw new Exception("Declaration stub");
 	}
 
 	###:migration_stub:class:Parser:method:return_type

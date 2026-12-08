@@ -525,3 +525,17 @@ still held 0. Field borrowing, qualified receivers, last-owner writes and
 namespaces passed. All 151 files parsed; 45 diagnostics remain in 26 files.
 The grouped report has no visible reference-default diagnostic; the argument
 parser's optional label array still shares its signature with writable defaults.
+
+### G6 parsed argument lists
+
+Calls and constructors pass explicit label and unpack permissions. The transient
+`parsed_arguments` result keeps operands in written order, sparse labels by
+operand position and the trailing unpack flag. Only labeled constructors create
+a named binding. The mirror fields prepare as `vector<ast_expression>`,
+`hash<string,uint32>` and `bool`. Twelve PHP/Python parser comparisons matched
+4af94fed8 on token spans, label positions, cursor positions and diagnostic text.
+The parser, native named-argument and focused constructor checks passed.
+The retained-frontend named-arguments fixture still fails in Clang converting
+a Translation_Diagnostic pointer to exception_payload; the baseline reproduced
+the same generated adapter error. All 151 files parse, leaving 44 preparation
+diagnostics across 26 files. The optional label-array diagnostic cleared.

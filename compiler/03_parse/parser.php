@@ -31,6 +31,29 @@ final class destructure_binding
 	}
 }
 
+/** Operands in written order, sparse labels by operand position, and the trailing unpack marker. */
+final class parsed_arguments
+{
+	/** @var ast_expression[] */
+	public readonly array $operands /** list<ast_expression> */;
+	/** @var string[] */
+	public readonly array $labels /** array<uint32,string> */;
+	public readonly bool $unpacked;
+
+	/** @param ast_expression[] $operands @param string[] $labels */
+	public function __construct(array $operands /** list<ast_expression> */, array $labels /** array<uint32,string> */, bool $unpacked)
+	{
+		$this->operands = $operands;
+		$this->labels = $labels;
+		$this->unpacked = $unpacked;
+	}
+
+	public function named_binding(): ?Named_Arguments
+	{
+		return $this->labels === [] ? null : new Named_Arguments($this->labels);
+	}
+}
+
 /**
  * Parser extension point for flavor-specific statements and function headers; all flavors produce the same AST families.
  */
@@ -967,8 +990,8 @@ final class Parser
 		if ($derived_constructor && $source->flavor === flavor::cpp && $this->cursor->is(token_kind::colon)) {
 			$start = $this->cursor->take(token_kind::colon, ':');
 			$target = $this->named_type();
-			$arguments = $this->constructor_arguments($named, $unpacked);
-			$base = new ast_base_initialization($start, $this->cursor->position(), $arguments, true, $target, $named, $unpacked);
+			$args = $this->arguments(allow_labels: true, allow_unpack: true);
+			$base = new ast_base_initialization($start, $this->cursor->position(), $args->operands, true, $target, $args->named_binding(), $args->unpacked);
 		}
 		$body_start = $this->open_suite($grammar, '{');
 		$close = $grammar instanceof Python_Grammar ? token_kind::dedent : token_kind::rbrace;
@@ -983,9 +1006,9 @@ final class Parser
 			if ($source->flavor === flavor::python && $c->keyword('super')
 				&& isset($c->tokens->tokens[$start + 4]) && $c->tokens->text_at($start + 4) === '__init__') {
 				$this->python_super_member();
-				$args = $this->constructor_arguments($named, $unpacked);
+				$args = $this->arguments(allow_labels: true, allow_unpack: true);
 				$end = $c->take(token_kind::newline, 'NEWLINE') + 1;
-				$base = new ast_base_initialization($start, $end, $args, true, named: $named, unpacked: $unpacked);
+				$base = new ast_base_initialization($start, $end, $args->operands, true, named: $args->named_binding(), unpacked: $args->unpacked);
 			} elseif (($source->flavor === flavor::php && $spelling === 'parent'
 					&& $c->tokens->text_at($start + 2) === '__construct')
 				|| ($source->flavor === flavor::js && $spelling === 'super' && $c->next_is(token_kind::lparen))) {
@@ -994,9 +1017,9 @@ final class Parser
 					$c->take(token_kind::scope, '::');
 					if ($c->name(token_kind::identifier) !== '__construct') throw new diagnostic($source, $c->offset(), 'Expected parent constructor');
 				}
-				$args = $this->constructor_arguments($named, $unpacked);
+				$args = $this->arguments(allow_labels: true, allow_unpack: true);
 				$end = $c->take(token_kind::semicolon, ';') + 1;
-				$base = new ast_base_initialization($start, $end, $args, true, named: $named, unpacked: $unpacked);
+				$base = new ast_base_initialization($start, $end, $args->operands, true, named: $args->named_binding(), unpacked: $args->unpacked);
 			}
 			$base ??= new ast_base_initialization($start, $start, [], false);
 			$statement = new ast_base_statement($base);
@@ -1212,44 +1235,30 @@ final class Parser
 			}
 			return new ast_callable_reference($name, $start, $end);
 		}
-		$labels = [];
-		$unpacked = false;
-		$arguments = $this->arguments($labels, $unpacked);
-		if ($labels) return new ast_named_call($start, $this->cursor->position(), $name, $separator, $arguments, $receiver, $labels, $qualifier, $unpacked);
-		if ($unpacked) return new ast_unpacked_call($start, $this->cursor->position(), $name, $separator, $arguments, $receiver, $qualifier);
-		return new ast_call_expression($start, $this->cursor->position(), $name, $separator, $arguments, $receiver, $qualifier);
+		$args = $this->arguments(allow_labels: true, allow_unpack: true);
+		if ($args->labels !== []) return new ast_named_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $args->labels, $qualifier, $args->unpacked);
+		if ($args->unpacked) return new ast_unpacked_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
+		return new ast_call_expression($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
 	}
 
-	/** @return ast_expression[] Only a constructor with labels owns a named binding. */
-	private function constructor_arguments(?Named_Arguments &$named, ?bool &$unpacked): array /** list<ast_expression> */
-	{
-		$labels = [];
-		$unpacked = false;
-		$arguments = $this->arguments($labels, $unpacked);
-		$named = $labels ? new Named_Arguments($labels) : null;
-		return $arguments;
-	}
-
-	/**
-	 * Parse operands in written order. A direct call can also collect labels by operand index.
-	 * @param string[]|null $labels
-	 * @return ast_expression[]
-	 */
-	private function arguments(?array &$labels /** array<int,string> */ = null, ?bool &$unpacked = null): array /** list<ast_expression> */
+	/** Parse one argument list, retaining source order and the label positions used for later binding. */
+	private function arguments(bool $allow_labels, bool $allow_unpack): parsed_arguments
 	{
 		$this->cursor->take(token_kind::lparen, '(');
 		$arguments = [];
+		$labels = [];
+		$unpacked = false;
 		while (!$this->cursor->is(token_kind::rparen)) {
 			if (($this->cursor->is(token_kind::identifier) || $this->cursor->keyword('data')) && ($this->cursor->next_is(token_kind::colon)
 				|| ($this->cursor->tokens->source->flavor === flavor::python && $this->cursor->next_is(token_kind::assign)))) {
-				if ($labels === null) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), ast_named_call::UNSUPPORTED_TARGET);
+				if (!$allow_labels) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), ast_named_call::UNSUPPORTED_TARGET);
 				$labels[count($arguments)] = $this->cursor->name($this->cursor->keyword('data') ? token_kind::keyword : token_kind::identifier);
 				$this->cursor->take($this->cursor->tokens->source->flavor === flavor::python ? token_kind::assign : token_kind::colon, 'argument label separator');
 			} elseif ($labels && !$this->cursor->is(token_kind::ellipsis)) {
 				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Positional argument after named argument');
 			}
 			if ($this->cursor->is(token_kind::ellipsis)) {
-				if ($unpacked === null || isset($labels[count($arguments)])) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'An unpacked vector cannot have an argument label');
+				if (!$allow_unpack || isset($labels[count($arguments)])) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'An unpacked vector cannot have an argument label');
 				$this->cursor->take(token_kind::ellipsis, '...');
 				$unpacked = true;
 			}
@@ -1266,7 +1275,7 @@ final class Parser
 			}
 		}
 		$this->cursor->take(token_kind::rparen, ')');
-		return $arguments;
+		return new parsed_arguments($arguments, $labels, $unpacked);
 	}
 
 	public function return_type(bool $allow_union = false): ast_type_reference
@@ -2438,12 +2447,12 @@ final class Parser
 				$name = $this->names->path(true);
 				$target = new ast_type_reference($at, $c->position(), $name);
 			}
-			$arguments = [];
-			$named = null;
-			$unpacked = false;
-			if ($this->cursor->is(token_kind::lparen)) $arguments = $this->constructor_arguments($named, $unpacked);
-			elseif ($this->cursor->tokens->source->flavor !== flavor::php) $this->cursor->take(token_kind::lparen, '( after the constructed type');
-			return new ast_new_expression($start, $this->cursor->position(), $target, $arguments, $named, $unpacked);
+			if ($this->cursor->is(token_kind::lparen)) {
+				$args = $this->arguments(allow_labels: true, allow_unpack: true);
+				return new ast_new_expression($start, $this->cursor->position(), $target, $args->operands, $args->named_binding(), $args->unpacked);
+			}
+			if ($this->cursor->tokens->source->flavor !== flavor::php) $this->cursor->take(token_kind::lparen, '( after the constructed type');
+			return new ast_new_expression($start, $this->cursor->position(), $target, [], null, false);
 		}
 		if ($this->cursor->keyword('object_cast')) {
 			$start = $this->cursor->position();
@@ -2620,9 +2629,9 @@ final class Parser
 	{
 		if ($type_reference !== null && $this->cursor->is(token_kind::lparen)) {
 			$at = $this->cursor->position();
-			$arguments = $this->constructor_arguments($named, $unpacked);
-			if ($arguments === []) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Use a typed declaration without () for default initialization');
-			$value = new ast_struct_default($at, $this->cursor->position(), $arguments, $named, $unpacked);
+			$args = $this->arguments(allow_labels: true, allow_unpack: true);
+			if ($args->operands === []) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Use a typed declaration without () for default initialization');
+			$value = new ast_struct_default($at, $this->cursor->position(), $args->operands, $args->named_binding(), $args->unpacked);
 			return new ast_local_declaration($start, $this->statement_end($terminator), $name, $type_reference, $value);
 		}
 		if ($type_reference !== null && ($this->cursor->is(token_kind::semicolon) || ($terminator === null && $this->cursor->is(token_kind::comma)))) {
