@@ -3,6 +3,19 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One scanner match in the current source. */
+final class scanned_word
+{
+	public string $text;
+	public uint32 $start;
+
+	public function read(string $pattern, string $source, uint32 $offset): bool
+	{
+		return false;
+	}
+}
+
+
 /** UTF-8 bulk lexer for the PHP bootstrap; preserves byte spans and flavor-specific lexical rules. */
 final class Tokenizer
 {

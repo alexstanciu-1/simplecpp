@@ -1,7 +1,7 @@
 namespace scpp\compiler {
 
 interface declaration_sink {
-	public function discovered(ast_declaration_interface $declaration): void;
+	public function discovered(ast_file_declaration $declaration): void;
 }
 
 /** Stable even when removed. Only the declaring scope publishes this slot. */

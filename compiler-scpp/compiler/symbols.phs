@@ -21,7 +21,7 @@ final class Symbol_Publication implements declaration_sink
 	/** METHODS */
 	/** Read only the initialized header; discovery must never inspect the still-unfinished body. */
 	###:migration_stub:class:Symbol_Publication:method:discovered
-	public function discovered(ast_declaration_interface $declaration): void
+	public function discovered(ast_file_declaration $declaration): void
 	{
 	}
 

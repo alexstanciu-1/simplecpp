@@ -3,6 +3,24 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Duplicate labels use separate integer and string key spaces. */
+final class seen_case_labels
+{
+	private hash<bool,int64> $integers = [];
+	private hash<bool,string> $names = [];
+
+	public function add_integer(int64 $value): bool
+	{
+		return false;
+	}
+
+	public function add_string(string $value): bool
+	{
+		return false;
+	}
+}
+
+
 /** Transient possible block exits; e.g. if (flag) break; yields fallthrough | breaks. Native uint8 flags. */
 final class statement_completion
 {

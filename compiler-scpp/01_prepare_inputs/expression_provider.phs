@@ -57,6 +57,11 @@ final class Expression_Providers
 	{
 		return [];
 	}
+
+	private static function provider_identity(string $root, string $name, string $provider, hash<string,string> $dependencies, string $cache): string
+	{
+		return "";
+	}
 }
 
 /** Internal parser signal when an ambiguous prefix reaches an expression operand. */

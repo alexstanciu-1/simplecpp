@@ -189,7 +189,7 @@ final class Preparation
 	 */
 	###:migration_stub:class:Preparation:method:case_label
 	###:migration_issue:union:class:Preparation:method:case_label:parameter:seen:type:array Preserve integer versus string case keys and duplicate detection.
-	private function case_label(ast_expression $label, type_definition $type, constant_dispatch $dispatch, array &$seen, string $construct): void
+	private function case_label(ast_expression $label, type_definition $type, constant_dispatch $dispatch, seen_case_labels $seen, string $construct): void
 	{
 	}
 

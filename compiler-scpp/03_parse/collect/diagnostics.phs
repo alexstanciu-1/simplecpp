@@ -69,7 +69,7 @@ final class Declaration_Diagnostics
 
 	/** Diagnostic label for a published declaration. */
 	###:migration_stub:class:Declaration_Diagnostics:method:kind
-	private static function kind(ast_declaration_interface $node): string
+	private static function kind(ast_file_declaration $node): string
 	{
 		return "";
 	}

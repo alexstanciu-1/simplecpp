@@ -3,6 +3,35 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Saved enclosing state during synchronous closure emission. */
+final class cpp_closure_emission_state
+{
+	public readonly ?Cpp_Finally_Exit $finally_exit;
+	public readonly ?Destination_Plan $destination;
+	public readonly ?ast_field_expression $byte_view;
+	public readonly hash<bool,string> $transfer_labels;
+	public readonly bool $async_body;
+	public readonly vector<string> $async_steps;
+	public readonly uint32 $async_owned_steps;
+	public readonly uint32 $suspensions;
+
+	public function __construct(set:$finally_exit, set:$destination, set:$byte_view,
+		set:$transfer_labels, set:$async_body, set:$async_steps, set:$async_owned_steps, set:$suspensions)
+	{
+	}
+}
+
+/** Signature declarations in first-visit order. */
+final class Cpp_Signature_Forwards
+{
+	public private(set) hash<string,string> $declarations = [];
+
+	public function visit(type_definition $type): void
+	{
+	}
+}
+
+
 /** C++ operand text and its ordered prerequisite statements at one evaluation point. */
 final class cpp_staged_operand
 {

@@ -188,4 +188,9 @@ final class Cpp_Headers
 	{
 		return "";
 	}
+
+	public static function layout_header(ast_record_declaration $record): string
+	{
+		return "";
+	}
 }

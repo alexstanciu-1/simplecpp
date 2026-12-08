@@ -73,7 +73,7 @@ final class Pipe_Provider implements expression_provider
 	###:migration_stub:class:Pipe_Provider:method:exchange
 	###:migration_issue:record_shape:class:Pipe_Provider:method:exchange:return:type:array Type each protocol operation and preserve reply order and site-specific error location.
 	###:migration_issue:record_shape:class:Pipe_Provider:method:exchange:parameter:requests:type:array Type each protocol operation and preserve reply order and site-specific error location.
-	private function exchange(array $requests): array
+	private function exchange(vector<provider_exchange_request> $requests): array
 	{
 		return [];
 	}
@@ -150,5 +150,20 @@ final class Pipe_Provider implements expression_provider
 	public static function companions(compilation_session $session, entry_target $target): hash<ast_file_node,string>
 	{
 		return [];
+	}
+
+	private function site_id(string $source, string $declaration, string $introducer, ?string $block, int $ordinal): string
+	{
+		return "";
+	}
+
+	private static function file_fingerprint(source_file $source): string
+	{
+		return "";
+	}
+
+	private static function block_fingerprint(source_file $source, int $opening, int $length): string
+	{
+		return "";
 	}
 }

@@ -59,4 +59,9 @@ final class Selector_Writer
 		return "";
 	}
 
+
+	private static function subtree_key(string $type, hash<int,string> $members): string
+	{
+		return "";
+	}
 }
