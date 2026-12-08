@@ -15,7 +15,7 @@ final class Cpp_List_Initialization
 
 	/** @param string[] $elements Converted element expressions in source order. */
 	###:migration_stub:class:Cpp_List_Initialization:method:expression
-	public static function expression(initialization_transport $binding, vector<string> $elements /** list<string> */): string
+	public static function expression(initialization_transport $binding, vector<string> $elements /** list<string> */, bool $capture = true): string
 	{
 		return "";
 	}

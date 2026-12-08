@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** One owned match arm, e.g. Kind::Word => classify(); an empty label list denotes default. */
-final class ast_match_arm extends ast_node
+final class ast_match_arm extends ast_node implements ast_dispatch_clause
 {
 	/** @var ast_expression[] Labels in written order. */
 	public readonly vector<ast_expression> $labels /** list<ast_expression> */;
@@ -17,6 +17,11 @@ final class ast_match_arm extends ast_node
 		uint32 $start /** uint32 */, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_match_arm:method:__construct");
+	}
+
+	public override function case_labels(): vector<ast_expression>
+	{
+		return [];
 	}
 }
 

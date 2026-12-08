@@ -73,7 +73,7 @@ final class Reflection_Preparation
  */
 ###:migration_stub:function:selector_fields_in_order
 ###:migration_map:function:selector_fields_in_order:return:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
-function selector_fields_in_order(record_type_definition $record): array
+function selector_fields_in_order(record_type_definition $record): hash<ast_instance_field,string>
 {
 	return [];
 }

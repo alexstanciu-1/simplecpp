@@ -87,14 +87,13 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	/** Attach each declared field, including erroneous duplicates retained for diagnostics. @param ast_instance_field[] $fields */
 	###:migration_stub:class:ast_instance_field:method:attach_all
 	###:migration_map:class:ast_instance_field:method:attach_all:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
-	###:migration_issue:union:class:ast_instance_field:method:attach_all:parameter:owner:type:ast_record_declaration|ast_trait_declaration Preserve these alternatives and their narrowing rules.
-	public static function attach_all(hash<ast_instance_field,string> $fields, ast_record_declaration|ast_trait_declaration $owner): void
+	public static function attach_all(hash<ast_instance_field,string> $fields, ast_field_owner $owner): void
 	{
 	}
 }
 
 /** Source-owned class or struct, with one nominal payload and original member owners. */
-final class ast_record_declaration extends ast_node implements ast_method_owner
+final class ast_record_declaration extends ast_field_owner implements ast_method_owner
 {
 	use ast_declaration;
 	use ast_methods;
@@ -102,8 +101,7 @@ final class ast_record_declaration extends ast_node implements ast_method_owner
 	/** PROPERTIES */
 	/** @var array<string,list<ast_function_declaration>> Bodyless trait requirements grouped by effective method name. */
 	public readonly hash<vector<ast_function_declaration>,string> $trait_hooks /** array<string,list<ast_function_declaration>> */;
-	/** @var ast_instance_field[] Fields in layout order, indexed by spelling. */
-	public readonly hash<ast_instance_field,string> $fields /** array<string,ast_instance_field> */;
+
 	/** @var ast_constant_declaration[] Public constants indexed independently of fields and methods. */
 	public readonly hash<ast_constant_declaration,string> $constants /** array<string,ast_constant_declaration> */;
 	/** @var ast_global_declaration[] Static properties share one storage location per declaring type. */
@@ -361,7 +359,7 @@ class ast_field_expression extends ast_storage_root implements ast_member_site, 
 }
 
 /** A PHP ?-> guards member access and any consecutive checked indices. */
-final class ast_nullsafe_member extends ast_expression
+final class ast_nullsafe_member extends ast_discardable_expression
 {
 	/** PROPERTIES */
 	public readonly ast_chain_site $operand;

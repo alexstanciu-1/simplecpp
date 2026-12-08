@@ -20,9 +20,8 @@ final class Record_Syntax
 {
 	/** Parse members in source order. @param list<ast_record_member> $members */
 	###:migration_stub:class:Record_Syntax:method:read
-	###:migration_issue:union:class:Record_Syntax:method:read:return:type:ast_record_declaration|ast_trait_declaration Preserve these alternatives and their narrowing rules.
 	###:migration_map:class:Record_Syntax:method:read:parameter:members:from:array:to:vector<ast_record_member>
-	public static function read(Parser $parser, statement_grammar $grammar, vector<ast_record_member> &$members): ast_record_declaration|ast_trait_declaration
+	public static function read(Parser $parser, statement_grammar $grammar, vector<ast_record_member> &$members): ast_field_owner
 	{
 		throw new \Exception("Unported class:Record_Syntax:method:read");
 	}

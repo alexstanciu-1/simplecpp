@@ -613,11 +613,10 @@ final class Cpp_Emitter
 	 * @param array<string,bool> $headers
 	 */
 	###:migration_stub:class:Cpp_Emitter:method:carrier_clause_index
-	###:migration_issue:union:class:Cpp_Emitter:method:carrier_clause_index:parameter:arms:type:array Keep switch and match arm order and narrow by clause kind.
 	###:migration_issue:union:class:Cpp_Emitter:method:carrier_clause_index:parameter:globals:type:array Keep switch and match arm order and narrow by clause kind.
 	###:migration_issue:union:class:Cpp_Emitter:method:carrier_clause_index:parameter:headers:type:array Keep switch and match arm order and narrow by clause kind.
 	private function carrier_clause_index(carrier_type_definition $carrier, constant_dispatch $dispatch, string $operand,
-		array $arms, array &$globals, cpp_declaration_requirements $declarations, array &$headers): string
+		vector<ast_dispatch_clause> $arms, array &$globals, cpp_declaration_requirements $declarations, array &$headers): string
 	{
 		return "";
 	}

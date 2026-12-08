@@ -41,7 +41,7 @@ final class diagnostic_group extends \RuntimeException
 {
 	/** @var diagnostic[] Native owning diagnostic values. */
 	###:migration_map:class:diagnostic_group:property:diagnostics:from:array:to:vector<diagnostic> Validate non-empty before exposing the first diagnostic.
-	public readonly array $diagnostics /** non-empty-list<diagnostic> */;
+	public readonly vector<diagnostic> $diagnostics /** non-empty-list<diagnostic> */;
 
 	/**
 	 * Retain all diagnostics and expose their messages through one exception boundary.
@@ -50,7 +50,7 @@ final class diagnostic_group extends \RuntimeException
 	 */
 	###:migration_stub:class:diagnostic_group:method:__construct
 	###:migration_map:class:diagnostic_group:method:__construct:parameter:diagnostics:from:array:to:vector<diagnostic> Validate non-empty before exposing the first diagnostic.
-	public function __construct(array $diagnostics /** non-empty-list<diagnostic> */)
+	public function __construct(vector<diagnostic> $diagnostics /** non-empty-list<diagnostic> */)
 	{
 		throw new \Exception("Unported class:diagnostic_group:method:__construct");
 	}

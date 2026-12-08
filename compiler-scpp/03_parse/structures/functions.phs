@@ -38,7 +38,7 @@ final class ast_call_statement extends ast_binding_action
 }
 
 /** Direct task consumption, such as return await read_value(). */
-final class ast_await_expression extends ast_expression
+final class ast_await_expression extends ast_discardable_expression
 {
 	public readonly ast_call_expression $operand;
 
@@ -60,12 +60,10 @@ final class ast_await_expression extends ast_expression
 /** Discard an awaited call or a nullsafe invocation at a statement boundary. */
 final class ast_discard_statement extends ast_statement
 {
-	###:migration_issue:union:class:ast_discard_statement:property:value:type:ast_await_expression|ast_nullsafe_member Preserve these alternatives and their narrowing rules including absence.
-	public readonly ast_await_expression|ast_nullsafe_member $value;
+	public readonly ast_discardable_expression $value;
 
 	###:migration_stub:class:ast_discard_statement:method:__construct
-	###:migration_issue:union:class:ast_discard_statement:method:__construct:parameter:value:type:ast_await_expression|ast_nullsafe_member Preserve these alternatives and their narrowing rules including absence.
-	public function __construct(ast_await_expression|ast_nullsafe_member $value, uint32 $end /** uint32 */)
+	public function __construct(ast_discardable_expression $value, uint32 $end /** uint32 */)
 	{
 		throw new \Exception("Unported class:ast_discard_statement:method:__construct");
 	}

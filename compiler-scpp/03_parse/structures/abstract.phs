@@ -3,6 +3,29 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Dispatch labels in source order. Default clauses have none. */
+interface ast_dispatch_clause
+{
+	public function case_labels(): vector<ast_expression>;
+}
+
+/** Both record and trait declarations own their declared instance fields. */
+abstract class ast_field_owner extends ast_node
+{
+	public readonly hash<ast_instance_field,string> $fields;
+
+	protected function __construct(int $start, int $end, set:$fields)
+	{
+		parent::__construct($start, $end);
+	}
+}
+
+/** Value expressions admitted in a discard statement. */
+abstract class ast_discardable_expression extends ast_expression
+{
+}
+
+
 /** Declared visibility of a static property or constant; native uint8. */
 enum member_visibility: int
 {
