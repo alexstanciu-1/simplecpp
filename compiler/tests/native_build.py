@@ -284,6 +284,13 @@ def native_proof(work, compiler, flavor, runtime=None, *, quick=False):
         recovered = build(request)['result']
         assert recovered['exit_code'] == 0 and recovered['qualification'] == 'probe-gate', recovered
         assert build(request)['result']['qualification'] == 'in-process-cache'
+        for damaged, invalid in ((index_path, '{'), (record_path, '[]')):
+            previous_test = json.loads(record_path.read_text())['tested_at']
+            damaged.write_text(invalid)
+            refreshed = build(request)['result']
+            assert refreshed['exit_code'] == 0 and refreshed['qualification'] == 'probe-gate', refreshed
+            assert json.loads(record_path.read_text())['tested_at'] > previous_test
+            assert build(request)['result']['qualification'] == 'in-process-cache'
         # Native failure must not report a stale binary, and the same PHP caller can recover.
         unit = next((bundle/'units').rglob('*.cpp')); saved = unit.read_text()
         unit.write_text('invalid native source')

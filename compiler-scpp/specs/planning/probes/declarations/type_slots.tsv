@@ -5890,27 +5890,28 @@ host/program	return	scpp\compiler\program_options::__construct	both	14				13			p
 host/qualification	constant	scpp\compiler\Qualification_Cache::CACHE_SCHEMA	both	9	int		uint32	9	uint32		prepared	verified	uint32	prepared
 host/qualification	constant	scpp\compiler\Qualification_Cache::ENVIRONMENT	both	11	inferred		list<string>	11	fixed_array<string,11>		prepared	verified	fixed_array<string,11>	prepared; typed native constant
 host/qualification	constant	scpp\compiler\Qualification_Cache::WEEK	both	10	int		uint32	10	uint32		prepared	verified	uint32	prepared
-host/qualification	parameter	scpp\compiler\Qualification_Cache::canonical($value)	both	247	mixed			81	mixed		prepared	verified	mixed	prepared
-host/qualification	parameter	scpp\compiler\Qualification_Cache::include_tree($root)	both	145	string			43	string		prepared	verified	string	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::canonical($value)	both	250	mixed			81	mixed		prepared	verified	mixed	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::include_tree($root)	both	124	string			43	string		prepared	verified	string	prepared
 host/qualification	parameter	scpp\compiler\Qualification_Cache::lookup($cache)	both	22	string			24	string		prepared	verified	string	prepared
 host/qualification	parameter	scpp\compiler\Qualification_Cache::lookup($compiler)	both	21	string			23	string		prepared	verified	string	prepared
 host/qualification	parameter	scpp\compiler\Qualification_Cache::lookup($flags)	both	21	array		list<string>	23	vector<string>		prepared	verified	vector<string>	prepared
 host/qualification	parameter	scpp\compiler\Qualification_Cache::lookup($link_flags)	both	22	array		list<string>	24	vector<string>		prepared	verified	vector<string>	prepared
-host/qualification	parameter	scpp\compiler\Qualification_Cache::matches($expected)	both	191	mixed			51	mixed		prepared	verified	mixed	prepared
-host/qualification	parameter	scpp\compiler\Qualification_Cache::matches($path)	both	191	string			51	string		prepared	verified	string	prepared
-host/qualification	parameter	scpp\compiler\Qualification_Cache::read($path)	both	220	string			65	string		type resolved independently	verified	string	type resolved independently
-host/qualification	parameter	scpp\compiler\Qualification_Cache::relative_options($options)	both	108	array		list<string>	36	vector<string>		prepared	verified	vector<string>	prepared
-host/qualification	parameter	scpp\compiler\Qualification_Cache::relative_options($roots)	both	108	array	&	list<string>	36	vector<string>	&	prepared	verified	vector<string>	prepared
-host/qualification	parameter	scpp\compiler\Qualification_Cache::seconds($nanoseconds)	both	214	int		int64	58	int		prepared	verified	int	prepared
-host/qualification	parameter	scpp\compiler\Qualification_Cache::valid_traces($value)	both	231	mixed			73	mixed		prepared	verified	mixed	prepared
-host/qualification	return	scpp\compiler\Qualification_Cache::canonical	both	247	string			81	string		prepared	verified	string	prepared
-host/qualification	return	scpp\compiler\Qualification_Cache::include_tree	both	145	?string			43	?string		prepared	verified	?string	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::matches($expected)	both	170	mixed			51	mixed		prepared	verified	mixed	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::matches($path)	both	170	string			51	string		prepared	verified	string	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::read($cache)	both	199	string			65	string		prepared	verified	string	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::read($slot)	both	199	string			65	string		prepared	verified	string	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::relative_options($options)	both	87	array		list<string>	36	vector<string>		prepared	verified	vector<string>	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::relative_options($roots)	both	87	array	&	list<string>	36	vector<string>	&	prepared	verified	vector<string>	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::seconds($nanoseconds)	both	193	int		int64	58	int		prepared	verified	int	prepared
+host/qualification	parameter	scpp\compiler\Qualification_Cache::valid_traces($value)	both	234	mixed			73	mixed		prepared	verified	mixed	prepared
+host/qualification	return	scpp\compiler\Qualification_Cache::canonical	both	250	string			81	string		prepared	verified	string	prepared
+host/qualification	return	scpp\compiler\Qualification_Cache::include_tree	both	124	?string			43	?string		prepared	verified	?string	prepared
 host/qualification	return	scpp\compiler\Qualification_Cache::lookup	both	22	?string			24	?string		prepared	verified	?string	prepared
-host/qualification	return	scpp\compiler\Qualification_Cache::matches	both	191	bool			51	bool		prepared	verified	bool	prepared
-host/qualification	return	scpp\compiler\Qualification_Cache::read	both	220	?\stdClass			65	?\stdClass			needs a decision		Review type difference, external contract or unavailable preparation evidence
-host/qualification	return	scpp\compiler\Qualification_Cache::relative_options	both	108	?bool			36	?bool		prepared	verified	?bool	prepared
-host/qualification	return	scpp\compiler\Qualification_Cache::seconds	both	214	int		int64	58	int		prepared	verified	int	prepared
-host/qualification	return	scpp\compiler\Qualification_Cache::valid_traces	both	231	bool			73	bool		prepared	verified	bool	prepared
+host/qualification	return	scpp\compiler\Qualification_Cache::matches	both	170	bool			51	bool		prepared	verified	bool	prepared
+host/qualification	return	scpp\compiler\Qualification_Cache::read	both	199	?string			65	?string		prepared	verified	?string	prepared
+host/qualification	return	scpp\compiler\Qualification_Cache::relative_options	both	87	?bool			36	?bool		prepared	verified	?bool	prepared
+host/qualification	return	scpp\compiler\Qualification_Cache::seconds	both	193	int		int64	58	int		prepared	verified	int	prepared
+host/qualification	return	scpp\compiler\Qualification_Cache::valid_traces	both	234	bool			73	bool		prepared	verified	bool	prepared
 host/regex	parameter	scpp\compiler\regex_find_span($end)	both	7	int	&	int64	4	int	&	prepared	verified	int	prepared
 host/regex	parameter	scpp\compiler\regex_find_span($offset)	both	7	int		int64	4	int		prepared	verified	int	prepared
 host/regex	parameter	scpp\compiler\regex_find_span($pattern)	both	7	string			4	string		prepared	verified	string	prepared

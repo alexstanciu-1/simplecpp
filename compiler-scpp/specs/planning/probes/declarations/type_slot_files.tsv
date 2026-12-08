@@ -125,7 +125,7 @@ host/inspection_writer	9	9	0	0	0
 host/native_build	37	37	0	0	0
 host/process_channel	16	0	11	5	0
 host/program	15	15	0	0	0
-host/qualification	24	23	0	1	0
+host/qualification	25	25	0	0	0
 host/regex	5	5	0	0	0
 host/selector	4	4	0	0	0
 host/syntax	17	17	0	0	0

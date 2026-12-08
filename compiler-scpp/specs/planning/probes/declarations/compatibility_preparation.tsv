@@ -55,4 +55,3 @@ Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1004	Reference p
 Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1020	Reference parameter defaults are deferred
 Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1096	Reference parameter defaults are deferred
 Reference output defaults	compiler-scpp/05_backend/cpp/emit.phs	1472	Reference parameter defaults are deferred
-Structured host input	compiler-scpp/host/qualification.phs	65	Unknown or unsupported type: \stdClass

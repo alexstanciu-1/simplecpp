@@ -69,28 +69,7 @@ final class Qualification_Cache
 			if (!flock($lock, \LOCK_EX | \LOCK_NB)) {
 				return null;
 			}
-			$index = self::read($cache . '/inputs-' . $slot . '.json');
-			$key = $index->key ?? null;
-			if (!is_string($key) || (preg_match('/\A[0-9a-f]{64}\z/', $key) !== 1)) {
-				return null;
-			}
-			$record = self::read($cache . '/' . $key . '.json');
-			$tested = $record->tested_at ?? null;
-			if ((!is_int($tested) && !is_float($tested)) || ($tested > microtime(true))
-				|| (microtime(true) - $tested >= self::WEEK) || !self::valid_traces($record->traces ?? null)
-				|| (($record->context->request ?? null) !== $slot)
-				|| (($record->context->cache_schema ?? null) !== self::CACHE_SCHEMA)
-				|| (hash('sha256', self::canonical($record->context ?? null)) !== $key)
-				|| !(($index->inputs ?? null) instanceof \stdClass) || (get_object_vars($index->inputs) === [])
-				|| (($record->context->inputs_sha256 ?? null) !== hash('sha256', self::canonical($index->inputs)))) {
-				return null;
-			}
-			foreach ($index->inputs as $path => $expected) {
-				if (!self::matches($path, $expected)) {
-					return null;
-				}
-			}
-			return $key;
+			return self::read($cache, $slot);
 		}
 		catch (\JsonException | \ValueError | \TypeError) {
 			return null;
@@ -216,15 +195,39 @@ final class Qualification_Cache
 		return intdiv($nanoseconds, 1000000000) - (($nanoseconds < 0) && ($nanoseconds % 1000000000 !== 0) ? 1 : 0);
 	}
 
-	/** Malformed or unreadable records miss; no shell utilities or binary hashing on this path. */
-	private static function read(string $path): ?\stdClass
+	/** Read the index and its referenced record under the slot lock. Only a verified key escapes. */
+	private static function read(string $cache, string $slot): ?string
 	{
-		$text = @file_get_contents($path);
+		$text = @file_get_contents($cache . '/inputs-' . $slot . '.json');
 		if ($text === false) {
 			return null;
 		}
-		$value = json_decode($text, false, 512, \JSON_THROW_ON_ERROR);
-		return $value instanceof \stdClass ? $value : null;
+		$index = json_decode($text, false, 512, \JSON_THROW_ON_ERROR);
+		$key = $index->key ?? null;
+		if (!is_string($key) || (preg_match('/\A[0-9a-f]{64}\z/', $key) !== 1)) {
+			return null;
+		}
+		$text = @file_get_contents($cache . '/' . $key . '.json');
+		if ($text === false) {
+			return null;
+		}
+		$record = json_decode($text, false, 512, \JSON_THROW_ON_ERROR);
+		$tested = $record->tested_at ?? null;
+		if ((!is_int($tested) && !is_float($tested)) || ($tested > microtime(true))
+			|| (microtime(true) - $tested >= self::WEEK) || !self::valid_traces($record->traces ?? null)
+			|| (($record->context->request ?? null) !== $slot)
+			|| (($record->context->cache_schema ?? null) !== self::CACHE_SCHEMA)
+			|| (hash('sha256', self::canonical($record->context ?? null)) !== $key)
+			|| !(($index->inputs ?? null) instanceof \stdClass) || (get_object_vars($index->inputs) === [])
+			|| (($record->context->inputs_sha256 ?? null) !== hash('sha256', self::canonical($index->inputs)))) {
+			return null;
+		}
+		foreach ($index->inputs as $path => $expected) {
+			if (!self::matches($path, $expected)) {
+				return null;
+			}
+		}
+		return $key;
 	}
 
 	/** Require every current probe case exactly once, accepting either permitted observation. */

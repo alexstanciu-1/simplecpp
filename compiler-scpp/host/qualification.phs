@@ -60,9 +60,9 @@ final class Qualification_Cache
 		return 0;
 	}
 
-	/** Malformed or unreadable records miss; no shell utilities or binary hashing on this path. */
+	/** Read the index and its referenced record under the slot lock. Only a verified key escapes. */
 	###:migration_stub:class:Qualification_Cache:method:read
-	private static function read(string $path): ?\stdClass
+	private static function read(string $cache, string $slot): ?string
 	{
 		return null;
 	}

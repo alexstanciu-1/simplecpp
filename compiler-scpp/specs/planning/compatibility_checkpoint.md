@@ -463,3 +463,13 @@ and capture-type edits and recovery matched the baseline. Reproduce with
 
 All 151 mirror files parse. Grouped preparation reports 57 diagnostics across
 28 files. The qualification-cache reader is the last of the 11 G5 sites.
+
+### G5 qualification cache
+
+The PHP reader validates the paired schema-2 index and qualification record under
+the request lock. Its mirror signature returns the verified context key as
+`?string`. The native-build regression reused a valid key with the Python
+helper disabled. A truncated index and an array in place of the record each
+ran the probe again, published a newer test timestamp and allowed a warm hit
+on the following build. All 11 G5 diagnostics are resolved. All 151 staged
+files parse, with 56 remaining preparation diagnostics across 27 files.
