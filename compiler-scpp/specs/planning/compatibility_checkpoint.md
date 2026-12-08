@@ -895,3 +895,15 @@ from another enum with the same backing value was rejected.
 All 152 files parsed. The 14 targeted diagnostics cleared and two interface
 overrides became visible on ast_dependent_constant: dependency_source_key and
 invalidate_dependencies. Grouped preparation now reports 24 diagnostics.
+
+### Dependent constant and remaining hiding diagnostics
+
+The dependent constant now explicitly implements both dependency_watcher operations.
+All 152 files parsed; the two targeted diagnostics cleared and no additional
+diagnostics surfaced. The remaining 22 include 14 hiding sites grouped under 11
+base methods in nonvirtual_method_groups.tsv. All 11 need virtual dispatch for
+PHP parity. The weak hash's iteration_output_type returns the base default
+(null), but generated constructed-value vectors return their concrete iteration
+output storage name. Hash-key admission is also called by generated family
+selection, and runtime-function reference modes are consumed during argument
+lowering. These dispatch changes remain pending.

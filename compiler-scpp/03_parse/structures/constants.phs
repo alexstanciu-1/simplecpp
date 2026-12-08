@@ -92,7 +92,7 @@ abstract class ast_dependent_constant extends ast_constant_declaration implement
 	private ?symbol_entry $entry = null;
 
 	###:migration_stub:class:ast_dependent_constant:method:dependency_source_key
-	public function dependency_source_key(): string
+	public override function dependency_source_key(): string
 	{
 		return "";
 	}
@@ -105,7 +105,7 @@ abstract class ast_dependent_constant extends ast_constant_declaration implement
 	}
 
 	###:migration_stub:class:ast_dependent_constant:method:invalidate_dependencies
-	public function invalidate_dependencies(): void
+	public override function invalidate_dependencies(): void
 	{
 	}
 }

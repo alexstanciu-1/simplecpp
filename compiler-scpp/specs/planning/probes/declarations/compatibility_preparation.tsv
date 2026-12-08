@@ -1,6 +1,4 @@
 common_fix	file	staged_line	diagnostic
-Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	95	Interface implementation requires override: scpp\compiler\ast_dependent_constant::dependency_source_key
-Interface implementation requires override	compiler-scpp/03_parse/structures/constants.phs	108	Interface implementation requires override: scpp\compiler\ast_dependent_constant::invalidate_dependencies
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/collections.phs	300	Nonvirtual method hiding is forbidden: scpp\compiler\ast_index_update::reset_preparation
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/common.phs	418	Nonvirtual method hiding is forbidden: scpp\compiler\ast_destructure_source::reset_preparation
 Nonvirtual method hiding is forbidden	compiler-scpp/03_parse/structures/common.phs	585	Nonvirtual method hiding is forbidden: scpp\compiler\ast_assignment_statement::reset_preparation
