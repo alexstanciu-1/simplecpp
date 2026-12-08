@@ -108,7 +108,7 @@ final class ast_computed_integer_constant extends ast_dependent_constant
 {
 }
 
-/** Ordered nominal enum cases published as immutable inline storage. */
-final class ast_enum_table_constant extends ast_dependent_constant
+/** Ordered enum cases or string literals published as immutable inline storage. */
+final class ast_member_table_constant extends ast_dependent_constant
 {
 }

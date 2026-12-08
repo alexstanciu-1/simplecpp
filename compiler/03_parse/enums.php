@@ -54,7 +54,7 @@ final class Enum_Syntax
 			}
 			if ($flavor === flavor::php && $c->keyword('const')) {
 				$constant = Constant_Syntax::read($parser, owner: $name);
-				if (!($constant instanceof ast_enum_table_constant)) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$at]->offset, 'Enum constants require a fixed enum table');
+				if (!($constant instanceof ast_member_table_constant)) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$at]->offset, 'Enum constants require a fixed enum table');
 				$members[] = $constant;
 				continue;
 			}
@@ -96,7 +96,7 @@ final class Enum_Syntax
 		$c->take(token_kind::rbrace, '}');
 		if ($flavor === flavor::cpp && $c->is(token_kind::semicolon)) $c->take(token_kind::semicolon, ';');
 		foreach ($members as $member) {
-			if ($member instanceof ast_enum_table_constant && isset($cases[$member->short_name])) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset, 'Enum table conflicts with case: ' . $member->short_name);
+			if ($member instanceof ast_member_table_constant && isset($cases[$member->short_name])) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset, 'Enum table conflicts with case: ' . $member->short_name);
 		}
 		if ($referenced) return new ast_dependent_enum($name, $parser->source_namespace(), $backing, $cases, $start, $c->position(), $members);
 		return new ast_enum_declaration($name, $parser->source_namespace(), $backing, $cases, $start, $c->position(), $members);

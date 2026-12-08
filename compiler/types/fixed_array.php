@@ -167,24 +167,25 @@ final class fixed_array_type extends type_definition implements container_type, 
 	}
 }
 
-/** Immutable member table of nominal enum cases. Its extent and values are fixed at declaration time. */
-final class enum_table_type extends type_definition implements indexed_collection_type, iterable_type, counted_collection_type
+/** Immutable member table of enum cases or string literals. Its extent and values are fixed at declaration time. */
+final class constant_table_type extends type_definition implements indexed_collection_type, iterable_type, counted_collection_type
 {
 	use indexed_entry_read;
 
-	public function __construct(public readonly enum_type_definition $element, public readonly int $extent /** uint32 */)
+	public function __construct(public readonly type_definition $element, public readonly int $extent /** uint32 */)
 	{
 		parent::__construct('fixed_array<' . $element->name . ',' . $extent . '>');
 	}
 
 	public function cpp_type(): string
 	{
-		return 'std::array<' . $this->element->cpp_type() . ', ' . $this->extent . '>';
+		$stored = $this->element === type_string::instance() ? 'std::string_view' : $this->element->cpp_type();
+		return 'std::array<' . $stored . ', ' . $this->extent . '>';
 	}
 
 	public function cpp_headers(): array /** list<string> */
 	{
-		return ['array', 'scpp/fixed_array.hpp'];
+		return $this->element === type_string::instance() ? ['array', 'string_view', 'scpp/fixed_array.hpp'] : ['array', 'scpp/fixed_array.hpp'];
 	}
 
 	public function lower_cpp_empty(): string
@@ -221,7 +222,8 @@ final class enum_table_type extends type_definition implements indexed_collectio
 	{
 		$position = $prefix . 'iteration_position';
 		$save_key = $key === null ? '' : "$key = $position, ";
-		return "($position < {$this->extent} && ($save_key$value = {$receiver}[{$position}++], true))";
+		$read = $this->element_value("{$receiver}[{$position}++]");
+		return "($position < {$this->extent} && ($save_key$value = $read, true))";
 	}
 
 	public function cardinality_result(collection_cardinality $operation): type_definition
@@ -236,11 +238,19 @@ final class enum_table_type extends type_definition implements indexed_collectio
 
 	public function prepare_key(ast_expression $key): void
 	{
-		if ($key->type_def() !== type_int64::instance()) throw new diagnostic($key->source(), $key->byte_start(), 'Enum table index requires int64');
+		if ($key->type_def() !== type_int64::instance()) throw new diagnostic($key->source(), $key->byte_start(), 'Constant table index requires int64');
 	}
 
 	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
 	{
-		return '(' . $receiver . ')[scpp::fixed_array_index(' . $index . ', ' . $this->extent . ')]';
+		$read = '(' . $receiver . ')[scpp::fixed_array_index(' . $index . ', ' . $this->extent . ')]';
+		return $this->element_value($read);
+	}
+
+	/** Each source read materializes its owned text from the immutable byte span. */
+	private function element_value(string $read): string
+	{
+		if ($this->element !== type_string::instance()) return $read;
+		return '[](std::string_view text) { return scpp::string{text.data(), static_cast<scpp::int64>(text.size())}; }(' . $read . ')';
 	}
 }

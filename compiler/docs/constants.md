@@ -59,6 +59,12 @@ PHP distinguishes `Point::LIMIT` from a namespace path in the syntax. C++ and JS
 share separators with namespace paths and retain existing namespace value lookup.
 JS dotted reads rooted in a visible local or parameter use instance field lookup first.
 
+PHP also accepts a member constant of type `fixed_array<string,N>` built
+from exactly N string literals. The generated table is an inline constexpr
+array of byte spans. An indexed read or a by-value traversal produces an owned
+source string and preserves embedded NUL bytes. Table publication requires
+no heap allocation or runtime constructor.
+
 ## Incremental and lowering
 
 Literal constant publication compares written type and literal spelling. Replacing a computed declaration also invalidates readers because its imports may have changed.

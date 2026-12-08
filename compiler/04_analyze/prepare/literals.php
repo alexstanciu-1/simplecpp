@@ -13,7 +13,7 @@ final class Literal_Declaration_Preparation
 		foreach ($symbols->declarations as $declaration)
 		{
 			if (!($declaration instanceof ast_literal_declaration) || $declaration->initializer === null || $declaration->type_ready()
-				|| ($declaration->initializer instanceof ast_collection_expression && !($declaration instanceof ast_enum_table_constant)) || $declaration->initializer instanceof ast_keyed_collection_expression) {
+				|| ($declaration->initializer instanceof ast_collection_expression && !($declaration instanceof ast_member_table_constant)) || $declaration->initializer instanceof ast_keyed_collection_expression) {
 				continue;
 			}
 			self::prepare($declaration, $symbols, $dependencies, $path);
@@ -26,8 +26,8 @@ final class Literal_Declaration_Preparation
 	 */
 	private static function prepare(ast_literal_declaration $declaration, scope $symbols, Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */): void
 	{
-		if ($declaration instanceof ast_enum_table_constant) {
-			self::enum_table($declaration, $symbols, $dependencies);
+		if ($declaration instanceof ast_member_table_constant) {
+			self::member_table($declaration, $symbols, $dependencies);
 			return;
 		}
 		if ($declaration instanceof ast_computed_integer_constant) {
@@ -64,14 +64,26 @@ final class Literal_Declaration_Preparation
 	}
 
 	/** Resolve every entry against the declared nominal enum, including across source edits. */
-	private static function enum_table(ast_enum_table_constant $declaration, scope $symbols, Dependency_Watches $dependencies): void
+	private static function member_table(ast_member_table_constant $declaration, scope $symbols, Dependency_Watches $dependencies): void
 	{
 		$declaration->begin_evaluation($symbols, $dependencies);
 		$syntax = $declaration->type_reference->first_child;
 		$bound = $syntax?->next_sibling;
 		$list = $declaration->initializer;
 		if (!($bound instanceof ast_extent_literal) || $bound->extent !== count($list->elements)) {
-			throw new diagnostic($list->source(), $list->byte_start(), 'Enum table requires a literal extent matching its element count');
+			throw new diagnostic($list->source(), $list->byte_start(), 'Constant table requires a literal extent matching its element count');
+		}
+		if ($syntax->name === 'string' && $syntax->first_child === null) {
+			$element = type_string::instance();
+			foreach ($list->elements as $item) {
+				if (!($item instanceof ast_string_expression)) throw new diagnostic($item->source(), $item->byte_start(), 'String table requires string literals');
+				$item->reset_preparation();
+				$element->prepare_literal($item);
+			}
+			$type = new constant_table_type($element, $bound->extent);
+			$list->settle_collection($type);
+			$declaration->settle_type($type);
+			return;
 		}
 		$entry = $symbols->entry($syntax->lexical_root()->type_key($syntax->name));
 		$dependencies->watch($entry, $declaration);
@@ -83,7 +95,7 @@ final class Literal_Declaration_Preparation
 				throw new diagnostic($item->source(), $item->byte_start(), 'Expected a case of ' . $enum->name());
 			}
 		}
-		$type = new enum_table_type($enum->definition, $bound->extent);
+		$type = new constant_table_type($enum->definition, $bound->extent);
 		$list->settle_collection($type);
 		$declaration->settle_type($type);
 	}

@@ -87,7 +87,7 @@ final class Enum_Preparation
 		$enum = $symbol->declaration();
 		if (!($enum instanceof ast_enum_declaration)) return false;
 		$case = $enum->cases[substr($name, $separator + $width)] ?? null;
-		if ($case === null && $symbols->resolve('const:' . $enum->name() . '::' . substr($name, $separator + $width)) instanceof ast_enum_table_constant) return false;
+		if ($case === null && $symbols->resolve('const:' . $enum->name() . '::' . substr($name, $separator + $width)) instanceof ast_member_table_constant) return false;
 		if ($case === null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unknown enum case: ' . $name);
 		$syntax->settle_enum_case($case);
 		return true;

@@ -1158,10 +1158,15 @@ CPP;
 			}
 			$function = $declarations->syntax[$key];
 			if ($function instanceof ast_enum_declaration) continue;
-			if ($function instanceof ast_enum_table_constant) {
+			if ($function instanceof ast_member_table_constant) {
 				$type = $function->type_def();
 				$cases = [];
-				foreach ($function->initializer->elements as $item) $cases[] = $type->element->cpp_case($item->declaration());
+				foreach ($function->initializer->elements as $item) {
+					if ($item instanceof ast_string_expression) {
+						$cases[] = 'std::string_view{' . Cpp_String_Literals::bytes($item->bytes()) . ', ' . strlen($item->bytes()) . '}';
+					} else $cases[] = $type->element->cpp_case($item->declaration());
+				}
+				if ($type->element === type_string::instance()) $required_headers['string_view'] = true;
 				$required_headers['array'] = true;
 				$layouts[] = new cpp_scoped_declaration('', 'inline constexpr ' . $type->cpp_type() . ' scpp_table_'
 					. self::qualified_name($function) . '{' . implode(', ', $cases) . "};\n");
@@ -4091,9 +4096,9 @@ CPP;
 		if ($declaration instanceof runtime_integer_constant) {
 			return $declaration->value . 'LL';
 		}
-		if ($declaration instanceof ast_enum_table_constant) {
-			$enum = $declaration->type_def()->element->declaration;
-			$declarations->syntax($enum->symbol_key(), $enum);
+		if ($declaration instanceof ast_member_table_constant) {
+			$element = $declaration->type_def()->element;
+			if ($element instanceof enum_type_definition) $declarations->syntax($element->declaration->symbol_key(), $element->declaration);
 			$declarations->syntax($declaration->symbol_key(), $declaration);
 			return 'scpp_table_' . self::qualified_name($declaration);
 		}

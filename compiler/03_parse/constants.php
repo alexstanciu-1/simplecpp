@@ -32,8 +32,8 @@ final class Constant_Syntax
 		$cursor->take(token_kind::assign, '=');
 		if ($owner !== null && $cursor->tokens->source->flavor === flavor::php && $type->name === 'fixed_array') {
 			$list = $parser->table_initializer($owner);
-			$end = $cursor->take(token_kind::semicolon, '; after enum table') + 1;
-			return new ast_enum_table_constant($start, $end, $name, $parser->source_namespace(), $type, $list, $visibility);
+			$end = $cursor->take(token_kind::semicolon, '; after constant table') + 1;
+			return new ast_member_table_constant($start, $end, $name, $parser->source_namespace(), $type, $list, $visibility);
 		}
 		$initializer = (($namespace_constant && type_int64::instance()->accepts_name($type->spelling()))
 			|| ($owner !== null && $cursor->tokens->source->flavor === flavor::php
