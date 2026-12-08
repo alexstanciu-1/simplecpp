@@ -57,6 +57,17 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$decl = static fn(string $name, string $type, string $value): string => local($flavor, $name, $type, $value);
 	$const = static fn(string $name, string $type, string $value): string => constant_decl($flavor, $name, $type, $value);
 	$prepare = static fn(string $source) => (new Source_Frontend())->prepare(new source_file('constants', $source, $flavor), new entry_target(31));
+	if ($flavor === flavor::php) {
+		$flags = 'class Flags { private const int FIRST = 1; public const int BOTH = self::FIRST | 2; }';
+		$entry = $prepare($flags . 'echo Flags::BOTH; return 8;');
+		verify($entry->body()->statements[0]->values[0]->constant() === 3, 'Member mask lost its folded value');
+		rejects(fn() => $prepare($flags . 'const int INVALID = Flags::FIRST; return 8;'), 'inaccessible');
+		rejects(fn() => $prepare(str_replace('FIRST = 1', 'FIRST = self::BOTH', $flags) . 'return 8;'), 'Cyclic integer constant');
+		$narrow = 'class Flags { public const byte LOW = 1; public const byte MASK = self::LOW | 254; }';
+		$entry = $prepare($narrow . 'echo Flags::MASK; return 8;');
+		verify($entry->body()->statements[0]->values[0]->constant() === 255, 'Narrow mask did not preserve its value');
+		rejects(fn() => $prepare(str_replace('254', '256', $narrow) . 'return 8;'), 'range');
+	}
 	$code = 'echo LIMIT; echo TEXT;'
 		. $const('LIMIT', 'int', '8') . $const('TEXT', 'string', '"a\0b"')
 		. $const('FLAG', 'bool', '1') . $const('RATE', 'float', '-1.5') . $const('BYTE', 'byte', '8')

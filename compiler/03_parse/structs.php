@@ -98,7 +98,12 @@ final class Record_Syntax
 		$body_start = $c->position();
 		$uses = [];
 		$aliases = [];
-		$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $aliases, readonly_class: $readonly_class);
+		$previous = $parser->enter_declaring_type($name);
+		try {
+			$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $aliases, readonly_class: $readonly_class);
+		} finally {
+			$parser->enter_declaring_type($previous);
+		}
 		if ($trait) return new ast_trait_declaration($name, $parser->source_namespace(), $start, $c->position(), $body_start, $fields, $members, $uses);
 		$hooks = [];
 		$parser->contribute($name, $uses, $aliases, $fields, $members, $hooks);

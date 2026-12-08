@@ -380,6 +380,10 @@ final class Function_Preparation
 				|| !Enum_Preparation::reference($default, $symbols, $watcher, $dependencies)) {
 				throw new diagnostic($default->source(), $default->byte_start(), 'Enum parameter default requires an enum case');
 			}
+		} elseif ($default::class === ast_name_expression::class && $default->source()->flavor === flavor::php
+			&& $default->constant_only && str_contains($default->name, '::')) {
+			$entry = Literal_Declaration_Preparation::member_constant($default, $parameter->parent->parent, $symbols, $watcher, $dependencies);
+			$default->settle_constant($entry);
 		} else {
 			if (!(($default instanceof ast_integer_expression) || ($default instanceof ast_float_expression)
 				|| ($default instanceof ast_keyword_expression) || ($default instanceof ast_string_expression))) {

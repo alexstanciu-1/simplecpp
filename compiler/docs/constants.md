@@ -32,8 +32,10 @@ PHP bare names read constants, dollar-prefixed names read storage. cpp/js value
 lookup checks visible locals, then exact global storage, then constants. Namespace
 and root paths retain exact resolution; imports affect unqualified names only.
 Mutable reference binding and assignment to constants reject during preparation.
-Named constant parameter defaults, inferred/local constants
-and text conversions remain deferred.
+PHP parameter defaults may name an accessible scalar member constant. For example,
+`function selected(byte $mask = self::MASK): int` uses the declaring class to
+resolve `self`. Callers that supply an argument override the default normally.
+Unqualified named constant defaults, inferred/local constants and text conversions remain deferred.
 
 Joined segment workers and their checked helpers can read declared numeric and
 boolean constants, including folded integer expressions, struct constants and
@@ -45,6 +47,11 @@ and is rejected.
 
 PHP `public const int LIMIT = 2;`, C++ `static constexpr int LIMIT = 2;` and JS
 `const LIMIT: int = 2;` inside `Point` publish the same identity, `const:Point::LIMIT`.
+PHP integer member constants may use integer expressions, including a bitmask
+such as `private const byte MASK = self::LOW | 2;`. Preparation checks the
+folded value against the declared width. A reference to an inherited constant
+observes its visibility and the intervening base declarations.
+
 The struct indexes constants separately from fields and methods. The file inventories
 the same declaration for ordinary publication, duplicate diagnostics and literal preparation.
 A qualified read uses the existing literal lowering and adds no instance storage.

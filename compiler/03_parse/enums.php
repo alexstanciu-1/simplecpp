@@ -17,6 +17,7 @@ final class Enum_Syntax
 		if (type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null || $name === 'void' || $name === Iterator_Contract::NAME) {
 			throw new diagnostic($c->tokens->source, $c->offset(), 'Reserved type name: ' . $name);
 		}
+		$referenced = false;
 		$backing = null;
 		if ($c->is(token_kind::colon)) {
 			$c->take(token_kind::colon, ':');
@@ -73,8 +74,10 @@ final class Enum_Syntax
 			if ($flavor === flavor::php) $c->take_keyword('case');
 			$case_name = $c->enum_case_name();
 			$c->take(token_kind::assign, '= (explicit enum value)');
-			$value = $parser->literal_initializer('Enum case requires an integer literal or string literal');
-			if (!($value instanceof ast_integer_expression) && !($value instanceof ast_string_expression)) {
+			$value = $parser->literal_initializer('Enum case requires an integer literal or string literal', $flavor === flavor::php);
+			if ($value::class === ast_name_expression::class && $value->constant_only && str_contains($value->name, '::')) {
+				$referenced = true;
+			} elseif (!($value instanceof ast_integer_expression) && !($value instanceof ast_string_expression)) {
 				throw new diagnostic($c->tokens->source, $c->tokens->tokens[$value->start]->offset, 'Enum case requires an integer literal or string literal');
 			}
 			$end = $c->position();
@@ -95,6 +98,7 @@ final class Enum_Syntax
 		foreach ($members as $member) {
 			if ($member instanceof ast_enum_table_constant && isset($cases[$member->short_name])) throw new diagnostic($c->tokens->source, $c->tokens->tokens[$member->start]->offset, 'Enum table conflicts with case: ' . $member->short_name);
 		}
+		if ($referenced) return new ast_dependent_enum($name, $parser->source_namespace(), $backing, $cases, $start, $c->position(), $members);
 		return new ast_enum_declaration($name, $parser->source_namespace(), $backing, $cases, $start, $c->position(), $members);
 	}
 }

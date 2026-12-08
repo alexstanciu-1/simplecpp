@@ -137,7 +137,7 @@ final class Symbol_Publication implements declaration_sink
 					$node->retire_signature($next instanceof ast_function_declaration && $next->root() === $replacement
 						&& $next->duplicate_element() === null ? $next : null);
 					if ($node->optional_body() !== null) $dependencies->retire($node->body());
-				} elseif ($node instanceof ast_dependent_constant) {
+				} elseif ($node instanceof ast_dependent_constant || $node instanceof ast_dependent_enum) {
 					$dependencies->forget($node);
 				} elseif ($node instanceof ast_record_declaration) {
 					$dependencies->forget($node->definition);
@@ -259,7 +259,7 @@ final class Symbol_Publication implements declaration_sink
 				if ($function instanceof ast_function_declaration) {
 					$watchers[] = $function;
 					if ($function->optional_body() !== null) $watchers[] = $function->body();
-				} elseif ($function instanceof ast_dependent_constant) {
+				} elseif ($function instanceof ast_dependent_constant || $function instanceof ast_dependent_enum) {
 					$watchers[] = $function;
 				} elseif ($function instanceof ast_record_declaration) {
 					$watchers[] = $function->definition;

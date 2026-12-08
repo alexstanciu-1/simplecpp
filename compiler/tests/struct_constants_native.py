@@ -35,7 +35,8 @@ def prove(work, flavor, quick=False):
     with service(app, out) as resident:
         for rev, (member, error, value) in enumerate([
             (limit, None, b'2ok'), (limit.replace('2', '3'), None, b'3ok'), ('', 'Unknown constant: Point::LIMIT', None),
-            (limit + limit, 'Duplicate constant', None), (limit.replace('2', '1+2'), 'literal', None),
+            (limit + limit, 'Duplicate constant', None),
+            (limit.replace('2', '1+2'), None, b'3ok') if flavor == 'php' else (limit.replace('2', '1+2'), 'literal', None),
             (limit, None, b'2ok'),
         ]):
             model.write_text('struct Point { ' + field + member + label + ' }')

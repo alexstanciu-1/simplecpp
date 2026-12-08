@@ -32,6 +32,44 @@ def prove(work):
     ])
 
 
+def prove_members(work):
+    base = 'class Bits { protected const byte FIRST = 1; }'
+    sources = {
+        'bits': base,
+        'flags': ('class Flags extends Bits { public const byte BOTH = self::FIRST | 2; '
+                  'public static function selected(byte $mask = self::BOTH): int { return (int)$mask; } }'),
+        'main': 'echo Flags::selected(), Flags::selected(0); return 8;',
+    }
+    revisions(work, 'php', sources, [
+        (None, None, b'30'),
+        ('bits', base.replace('= 1', '= 4'), b'60'),
+        ('bits', base.replace('= 1', '= Flags::BOTH'), 'Cyclic integer constant dependency'),
+        ('bits', base.replace('protected', 'private'), 'inaccessible'),
+        ('bits', 'class Bits {}', 'Unknown member constant'),
+        ('bits', base, b'30'),
+    ])
+
+
+def prove_enum_values(work):
+    base = 'class Flags { public const int A = 1; }'
+    sources = {
+        'flags': base,
+        'kinds': 'enum Kind: byte { case Selected = Flags::A; case Other = 42; }',
+        'main': 'echo enum_value(Kind::Selected), enum_name(enum_from_value(Kind::class, 42)); return 8;',
+    }
+    revisions(work, 'php', sources, [
+        (None, None, b'1Other'),
+        ('flags', base.replace('1', '240'), b'240Other'),
+        ('flags', base.replace('1', '256'), 'outside'),
+        ('flags', base.replace('1', '42'), 'Duplicate enum value'),
+        ('flags', base, b'1Other'),
+    ])
+
+
 if __name__ == '__main__':
     with TemporaryDirectory(prefix='scpp-computed-constants-') as directory:
         prove(Path(directory))
+    with TemporaryDirectory(prefix='scpp-member-constants-') as directory:
+        prove_members(Path(directory))
+    with TemporaryDirectory(prefix='scpp-enum-constants-') as directory:
+        prove_enum_values(Path(directory))

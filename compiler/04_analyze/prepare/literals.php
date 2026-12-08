@@ -39,7 +39,8 @@ final class Literal_Declaration_Preparation
 			$retry = $declaration->begin_evaluation($symbols, $dependencies);
 			try {
 				self::operand($declaration->initializer, $declaration, $symbols, $dependencies, $path, $retry);
-				$declaration->settle_type(type_int64::instance());
+				$type = Type_Resolution::resolve($declaration->type_reference);
+				$declaration->settle_type($type, $type->prepare_declaration_conversion($declaration->initializer, conversion_context::typed_destination));
 			} finally {
 				unset($path[$key]);
 			}
@@ -115,7 +116,7 @@ final class Literal_Declaration_Preparation
 			$integer->prepare_literal($expr);
 			return $expr->constant();
 		}
-		if ($expr::class === ast_name_expression::class && !str_contains($expr->name, '::')
+		if ($expr::class === ast_name_expression::class
 			&& ($expr->constant_only || $expr->source()->flavor !== flavor::php)) {
 			return self::reference($expr, $owner, $symbols, $dependencies, $path);
 		}
@@ -128,6 +129,9 @@ final class Literal_Declaration_Preparation
 					if ($left === PHP_INT_MIN && $right === -1) throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant out of range');
 				}
 				$value = match ($expr->operator) {
+					binary_operator::bit_and => $left & $right,
+					binary_operator::bit_or => $left | $right,
+					binary_operator::bit_xor => $left ^ $right,
 					binary_operator::add => $left + $right,
 					binary_operator::subtract => $left - $right,
 					binary_operator::multiply => $left * $right,
@@ -154,6 +158,47 @@ final class Literal_Declaration_Preparation
 		throw new diagnostic($expr->source(), $expr->byte_start(), 'Unsupported integer constant expression');
 	}
 
+	/** Resolve a member constant for either an initializer or a parameter default. */
+	public static function member_constant(ast_name_expression $expr, ast_node $context, scope $symbols, dependency_watcher $owner,
+		?Dependency_Watches $dependencies): symbol_entry
+	{
+		[$qualifier, $name] = explode('::', $expr->name, 2);
+		$type = $symbols->entry($expr->lexical_root()->type_key($qualifier));
+		$dependencies?->watch($type, $owner);
+		$record = $type->declaration();
+		if (!($record instanceof ast_record_declaration)) throw new diagnostic($expr->source(), $expr->byte_start(), 'Unknown constant owner: ' . $qualifier);
+		$visited = [];
+		do {
+			$entry = $symbols->entry('const:' . $record->name() . '::' . $name);
+			$dependencies?->watch($entry, $owner);
+			if ($entry->declaration() !== null) break;
+			$record = self::constant_base($record, $symbols, $dependencies, $owner, $visited);
+		} while ($record !== null);
+		$target = $entry->declaration();
+		if (!($target instanceof ast_constant_declaration)) throw new diagnostic($expr->source(), $expr->byte_start(), 'Unknown member constant: ' . $expr->name);
+		if ($target->visibility !== member_visibility::public && $context !== $target->parent) {
+			$visited = [];
+			while ($target->visibility === member_visibility::protected && $context instanceof ast_record_declaration && $context !== $target->parent) {
+				$context = self::constant_base($context, $symbols, $dependencies, $owner, $visited);
+			}
+			if ($context !== $target->parent) throw new diagnostic($expr->source(), $expr->byte_start(), 'Constant is inaccessible: ' . $expr->name);
+		}
+		return $entry;
+	}
+
+	/** Resolve a written base before layout publication, observing each cross-file edge. */
+	private static function constant_base(ast_record_declaration $record, scope $symbols, ?Dependency_Watches $dependencies,
+		dependency_watcher $owner, array &$visited /** array<string,bool> */): ?ast_record_declaration
+	{
+		$base = $record->base_reference;
+		if ($base === null || isset($visited[$record->name()])) return null;
+		$visited[$record->name()] = true;
+		$entry = $symbols->entry($base->lexical_root()->type_key($base->name));
+		$dependencies?->watch($entry, $owner);
+		$parent = $entry->declaration();
+		return $parent instanceof ast_record_declaration ? $parent : null;
+	}
+
 	/**
 	 * Resolve a constant reference and evaluate its declaration.
 	 * @param array<string,ast_computed_integer_constant> $path
@@ -162,6 +207,8 @@ final class Literal_Declaration_Preparation
 		Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */): int /** int64 */
 	{
 		$file = $owner->lexical_root();
+		$member = str_contains($expr->name, '::');
+		if ($member && $expr->source()->flavor !== flavor::php) throw new diagnostic($expr->source(), $expr->byte_start(), 'Unsupported integer constant expression');
 		if (!$expr->constant_only) {
 			$storage = $symbols->entry('var:' . Source_Names::resolve($expr->name, $owner->namespace));
 			$dependencies->watch($storage, $owner);
@@ -169,21 +216,27 @@ final class Literal_Declaration_Preparation
 				throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant cannot read global storage');
 			}
 		}
-		$entry = $symbols->entry($file->constant_key($expr->name));
+		if ($member) {
+			$entry = self::member_constant($expr, $owner->parent, $symbols, $owner, $dependencies);
+		} else {
+			$entry = $symbols->entry($file->constant_key($expr->name));
+		}
 		$dependencies->watch($entry, $owner);
 		$target = $entry->declaration();
-		if ($target === null) {
+		if (!$member && $target === null) {
 			$runtime = $file->type_availability->runtime_constant($file->runtime_constant_key($expr->name), $expr->source()->flavor);
 			if ($runtime !== null) {
 				$expr->settle_runtime_constant($runtime);
 				return $runtime->value;
 			}
 		}
-		if (!($target instanceof ast_constant_declaration) || $target->parent instanceof ast_record_declaration) {
-			throw new diagnostic($expr->source(), $expr->byte_start(), 'Unknown namespace integer constant: ' . $expr->name);
+		if (!($target instanceof ast_constant_declaration) || $member !== ($target->parent instanceof ast_record_declaration)) {
+			throw new diagnostic($expr->source(), $expr->byte_start(), ($member ? 'Unknown member integer constant: ' : 'Unknown namespace integer constant: ') . $expr->name);
 		}
+
 		if (!$target->type_ready()) self::prepare($target, $symbols, $dependencies, $path);
-		if ($target->type_def() !== type_int64::instance()) {
+		if (($member ? $target->type_def()->scalar_kind() !== value_kind::integer : $target->type_def() !== type_int64::instance())
+			|| !is_int($target->constant())) {
 			throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant operand required: ' . $expr->name);
 		}
 		$expr->settle_constant($entry);

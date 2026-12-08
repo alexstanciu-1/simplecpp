@@ -279,6 +279,7 @@ final class Parser
 			$fragment->root = $file;
 			$contributions = [];
 			$nested = [];
+			$fragment->enter_declaring_type($qualified_consumer);
 			$contributed = Record_Syntax::members($fragment, $fragment->grammar(), $qualified_consumer, record_kind::structure, true, true, $contributions, $nested, origin_name: $origin->short_name);
 			foreach ($contributed as $key => $field) {
 				if (isset($data[ast_global_declaration::class][$key])) $this->trait_conflict('property', $consumer, $data[ast_global_declaration::class][$key], $field, $origin);
@@ -936,7 +937,7 @@ final class Parser
 	private function read_body(statement_grammar $grammar, ast_function_declaration $function, ?string $declaring_type, bool $derived_constructor, bool $signature_shared = false): ast_function_body
 	{
 		$source = $this->cursor->tokens->source;
-		$this->declaring_type = $declaring_type;
+		$previous_type = $this->enter_declaring_type($declaring_type);
 		$base = null;
 		if ($derived_constructor && $source->flavor === flavor::cpp && $this->cursor->is(token_kind::colon)) {
 			$start = $this->cursor->take(token_kind::colon, ':');
@@ -986,7 +987,7 @@ final class Parser
 		}
 		$end = $this->close_suite($close, $statements);
 		$this->lexical = $previous;
-		$this->declaring_type = null;
+		$this->declaring_type = $previous_type;
 		return $body_collector->body($body_start, $end, $statements, $signature_shared);
 	}
 
@@ -1575,14 +1576,25 @@ final class Parser
 		return $this->assignment_value();
 	}
 
-	/** Preserve direct signed decimal literals (including INT64_MIN) inside a constant expression. */
-	public function integer_initializer(): ast_expression
+	/** Install the lexical type while reading member signatures and their defaults. */
+	public function enter_declaring_type(?string $owner): ?string
 	{
+		$previous = $this->declaring_type;
+		$this->declaring_type = $owner;
+		return $previous;
+	}
+
+	/** Preserve direct signed decimal literals (including INT64_MIN) inside a constant expression. */
+	public function integer_initializer(?string $owner = null): ast_expression
+	{
+		$previous = $this->declaring_type;
+		$this->declaring_type = $owner;
 		$this->integer_initializer = true;
 		try {
 			return $this->value();
 		} finally {
 			$this->integer_initializer = false;
+			$this->declaring_type = $previous;
 		}
 	}
 

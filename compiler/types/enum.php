@@ -71,6 +71,11 @@ final class enum_type_definition extends type_definition
 		return $this->storage()->constant_dispatch() === constant_dispatch::integer_switch ? constant_dispatch::enum_switch : null;
 	}
 
+	public function invalidate_storage(): void
+	{
+		$this->storage = null;
+	}
+
 	public function prepared(): bool
 	{
 		return $this->storage !== null;

@@ -383,3 +383,9 @@ time starts with in-memory source and excludes PHP startup. LLVM includes optimi
 and code generation; trace totals are not additive wall components. These are single
 measurements, not evidence of a flavor-specific performance difference. Full output
 and traces: `/tmp/scpp-enum-methods-verified/`.
+
+PHP integer-backed cases may also name an accessible integer member constant,
+for example `case checked = Conversion::checked;`. Preparation validates the
+resolved value against the backing range and all other cases. An edit to the
+constant invalidates the dependent enum and its consumers. Literal-only enums
+require no dependency watcher for their case values.

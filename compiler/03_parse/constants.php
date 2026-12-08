@@ -35,8 +35,10 @@ final class Constant_Syntax
 			$end = $cursor->take(token_kind::semicolon, '; after enum table') + 1;
 			return new ast_enum_table_constant($start, $end, $name, $parser->source_namespace(), $type, $list, $visibility);
 		}
-		$initializer = $namespace_constant && type_int64::instance()->accepts_name($type->spelling())
-			? $parser->integer_initializer() : $parser->literal_initializer('Constant initializer requires a literal');
+		$initializer = (($namespace_constant && type_int64::instance()->accepts_name($type->spelling()))
+			|| ($owner !== null && $cursor->tokens->source->flavor === flavor::php
+				&& type_registry::resolve($type->spelling())?->scalar_kind() === value_kind::integer))
+			? $parser->integer_initializer($owner) : $parser->literal_initializer('Constant initializer requires a literal');
 		$end = $cursor->take(token_kind::semicolon, '; after constant initializer') + 1;
 		if (type_registry::literal_type($initializer) === null) {
 			return new ast_computed_integer_constant($start, $end, $name, $parser->source_namespace(), $type, $initializer, $visibility);

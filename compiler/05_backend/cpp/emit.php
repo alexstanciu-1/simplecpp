@@ -354,7 +354,7 @@ CPP;
 		$ordinal = 0;
 		foreach ($node->cases as $case) {
 			$lines[] = "\t" . Cpp_Identifier::source($case->short_name) . ' = '
-				. ($type->backing() === type_string::instance() ? $ordinal++ : type_int64::instance()->lower_cpp_literal($case->initializer)) . ',';
+				. ($type->backing() === type_string::instance() ? $ordinal++ : self::integer_spelling($case->initializer->constant())) . ',';
 		}
 		$helper = '';
 		foreach (dependency_use::enum_helper_uses as $use) {
@@ -652,7 +652,7 @@ CPP;
 				$lines[] = "\tif (" . $comparison . ') return ' . $type->cpp_case($case) . ';';
 				continue;
 			}
-			$match = $use === dependency_use::enum_from_value ? type_int64::instance()->lower_cpp_literal($case->initializer) : $type->cpp_case($case);
+			$match = $use === dependency_use::enum_from_value ? self::integer_spelling($case->initializer->constant()) : $type->cpp_case($case);
 			$result = match ($use) {
 				dependency_use::enum_name => type_string::instance()->cpp_type() . '{' . Cpp_String_Literals::bytes($case->short_name) . ', ' . strlen($case->short_name) . '}',
 				dependency_use::enum_value => type_string::instance()->lower_cpp_literal($case->initializer),

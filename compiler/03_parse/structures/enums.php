@@ -22,9 +22,9 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 
 	use ast_declaration;
 
-	public readonly ast_key_literal $initializer;
+	public readonly ast_expression $initializer;
 
-	public function __construct(string $name, ast_key_literal $initializer, int $start /** uint32 */, int $end /** uint32 */)
+	public function __construct(string $name, ast_expression $initializer, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 		$this->short_name = $name;
@@ -45,7 +45,7 @@ final class ast_enum_case extends ast_node implements ast_declaration_interface,
 }
 
 /** Nominal backed enum; cases are owned here, never published as namespace constants. */
-final class ast_enum_declaration extends ast_node implements ast_method_owner
+class ast_enum_declaration extends ast_node implements ast_method_owner
 {
 	use ast_declaration;
 	use ast_methods;
@@ -98,5 +98,30 @@ final class ast_enum_declaration extends ast_node implements ast_method_owner
 	public function type_definition(): type_definition
 	{
 		return $this->definition;
+	}
+}
+
+/** Only enums whose values depend on another declaration subscribe to its edits. */
+final class ast_dependent_enum extends ast_enum_declaration implements dependency_watcher
+{
+	private ?Dependency_Watches $watches = null;
+	private ?symbol_entry $entry = null;
+
+	public function begin_evaluation(scope $symbols, Dependency_Watches $dependencies): void
+	{
+		$this->watches?->forget($this);
+		$this->watches = $dependencies;
+		$this->entry = $symbols->entry($this->symbol_key());
+	}
+
+	public function dependency_source_key(): string
+	{
+		return $this->source()->path;
+	}
+
+	public function invalidate_dependencies(): void
+	{
+		$this->definition->invalidate_storage();
+		$this->watches->changed($this->entry);
 	}
 }

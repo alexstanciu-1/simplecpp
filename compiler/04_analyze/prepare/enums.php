@@ -7,9 +7,10 @@ namespace scpp\compiler;
 final class Enum_Preparation
 {
 	/** Validate values once and select the smallest representation covering both extrema. */
-	public static function declaration(ast_enum_declaration $enum): void
+	public static function declaration(ast_enum_declaration $enum, scope $symbols, Dependency_Watches $dependencies): void
 	{
 		if ($enum->definition->prepared()) return;
+		if ($enum instanceof ast_dependent_enum) $enum->begin_evaluation($symbols, $dependencies);
 		$written = $enum->backing;
 		$backing = $written === null ? type_int64::instance() : Type_Resolution::resolve($written);
 		if ($backing !== type_string::instance() && ($backing === null || !defined($backing::class . '::MINIMUM') || !defined($backing::class . '::MAXIMUM'))) {
@@ -32,10 +33,17 @@ final class Enum_Preparation
 				$key = "\0" . $case->initializer->bytes();
 				$value = count($seen);
 			} else {
-				if (!($case->initializer instanceof ast_integer_expression)) {
+				if ($case->initializer instanceof ast_integer_expression) {
+					type_int64::instance()->prepare_literal($case->initializer);
+				} elseif ($case->initializer instanceof ast_name_expression && $enum instanceof ast_dependent_enum) {
+					$entry = Literal_Declaration_Preparation::member_constant($case->initializer, $enum, $symbols, $enum, $dependencies);
+					$case->initializer->settle_constant($entry);
+					if ($case->initializer->type_def()->scalar_kind() !== value_kind::integer || !is_int($case->initializer->constant())) {
+						throw new diagnostic($case->source(), $case->byte_start(), 'Integer-backed enum requires an integer constant');
+					}
+				} else {
 					throw new diagnostic($case->source(), $case->byte_start(), 'Integer-backed enum requires integer literals');
 				}
-				type_int64::instance()->prepare_literal($case->initializer);
 				$value = $case->initializer->constant();
 				if ($value < $backing::MINIMUM || $value > $backing::MAXIMUM) {
 					throw new diagnostic($case->source(), $case->byte_start(), 'Enum value is outside ' . $backing->name . ' range');
