@@ -84,7 +84,7 @@ file	PHP slots	verified	known mapping to apply	needs a decision	mirror-only slot
 05_backend/cpp/exceptions	3	3	0	0	0
 05_backend/cpp/finally	33	33	0	0	0
 05_backend/cpp/generator	48	48	0	0	4
-05_backend/cpp/headers	78	76	0	2	0
+05_backend/cpp/headers	78	77	0	1	0
 05_backend/cpp/initialization	8	8	0	0	0
 05_backend/cpp/metadata_visit	20	20	0	0	0
 05_backend/cpp/object_access	9	9	0	0	0

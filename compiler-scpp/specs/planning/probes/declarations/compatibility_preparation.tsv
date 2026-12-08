@@ -1,5 +1,4 @@
 common_fix	file	staged_line	diagnostic
-Nominal type contracts	compiler-scpp/05_backend/cpp/headers.phs	113	Union requires two distinct required classes with a common class base
 Nullable enum case defaults	compiler-scpp/03_parse/flavors/cpp.phs	33	Unknown constant owner: token_kind
 Nullable enum case defaults	compiler-scpp/03_parse/flavors/js.phs	31	Unknown constant owner: token_kind
 Nullable enum case defaults	compiler-scpp/03_parse/flavors/php.phs	31	Unknown constant owner: token_kind

@@ -5002,73 +5002,73 @@ file	kind	symbol	surface	php_line	php_type	php_mode	php_hint	mirror_line	mirror_
 05_backend/cpp/headers	field	scpp\compiler\cpp_grouped_task::$definition	both	10	string			9	string		prepared	verified	string	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::__construct($layouts)	both	42	array		array<string,cpp_generator_layout>	43	hash<cpp_generator_layout,string>		prepared	verified	hash<cpp_generator_layout,string>	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::__construct($program)	both	42	?prepared_program			43	?prepared_program		prepared	verified	?prepared_program	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::collection_header($root)	both	461	string			153	string		prepared	verified	string	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::collection_header($type)	both	461	application_collection_type			153	application_collection_type		prepared	verified	application_collection_type	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::collection_header_name($root)	both	451	string			146	string		prepared	verified	string	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::collection_header_name($type)	both	451	application_collection_type			146	application_collection_type		prepared	verified	application_collection_type	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::declaration_header($node)	both	489	ast_declaration_interface			166	ast_declaration_interface		prepared	verified	ast_declaration_interface	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::collection_header($root)	both	460	string			152	string		prepared	verified	string	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::collection_header($type)	both	460	application_collection_type			152	application_collection_type		prepared	verified	application_collection_type	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::collection_header_name($root)	both	450	string			145	string		prepared	verified	string	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::collection_header_name($type)	both	450	application_collection_type			145	application_collection_type		prepared	verified	application_collection_type	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::declaration_header($node)	both	488	ast_declaration_interface			165	ast_declaration_interface		prepared	verified	ast_declaration_interface	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::grouped_declaration($path)	both	232	string			68	string		prepared	verified	string	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::grouped_methods_unit($adapters)	both	238	array		array<string,string>	77	hash<string,string>		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::layout_header($record)	both	514	ast_record_declaration			191	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::layout_header($record)	both	513	ast_record_declaration			190	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::names_nominal($name)	both	210	string			50	string		prepared	verified	string	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::plan_grouped_task($emitter)	both	222	Cpp_Emitter			63	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::plan_grouped_task($root)	both	222	string			63	string		prepared	verified	string	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::plan_grouped_task($task)	both	222	string			63	string		prepared	verified	string	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::plan_grouped_task($type)	both	222	type_definition			63	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_collection($emitter)	both	400	Cpp_Emitter			127	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_collection($root)	both	400	string			127	string		prepared	verified	string	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_collection($type)	both	400	application_collection_type			127	application_collection_type		prepared	verified	application_collection_type	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_collection($emitter)	both	399	Cpp_Emitter			126	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_collection($root)	both	399	string			126	string		prepared	verified	string	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_collection($type)	both	399	application_collection_type			126	application_collection_type		prepared	verified	application_collection_type	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_collection_header($emitter)	both	364	Cpp_Emitter			112	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_collection_header($root)	both	364	string			112	string		prepared	verified	string	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_collection_header($type)	both	364	application_collection_type			112	application_collection_type		prepared	verified	application_collection_type	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_enum($emitter)	both	254	Cpp_Emitter			91	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_enum($enum)	both	254	ast_enum_declaration			91	ast_enum_declaration		prepared	verified	ast_enum_declaration	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_enum($root)	both	254	string			91	string		prepared	verified	string	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_layout($emitter)	both	317	Cpp_Emitter			105	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_layout($record)	both	317	ast_record_declaration			105	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_layout($root)	both	317	string			105	string		prepared	verified	string	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_layout_dependencies($emitter)	both	420	Cpp_Emitter			134	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_layout_dependencies($file)	both	420	ast_file_node			134	ast_file_node		prepared	verified	ast_file_node	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_layout_dependencies($root)	both	420	string			134	string		prepared	verified	string	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_layout_dependencies($emitter)	both	419	Cpp_Emitter			133	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_layout_dependencies($file)	both	419	ast_file_node			133	ast_file_node		prepared	verified	ast_file_node	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_layout_dependencies($root)	both	419	string			133	string		prepared	verified	string	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_record($emitter)	both	268	Cpp_Emitter			98	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_record($record)	both	268	ast_record_declaration			98	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_record($root)	both	268	string			98	string		prepared	verified	string	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_value_header($emitter)	both	364	Cpp_Emitter			113	Cpp_Emitter		type resolved independently	verified	Cpp_Emitter	type resolved independently
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_value_header($root)	both	364	string			113	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::publish_value_header($type)	both	364	record_type_definition|application_collection_type			113	record_type_definition|application_collection_type			needs a decision		Review type difference, external contract or unavailable preparation evidence
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::record_header($record)	both	519	ast_record_declaration			186	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::standalone_collection($type)	both	440	application_collection_type			140	application_collection_type		prepared	verified	application_collection_type	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::type_visibility_changed($file)	both	469	ast_file_node			160	ast_file_node		prepared	verified	ast_file_node	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::type_visibility_changed($previous)	both	469	cpp_program_output			160	cpp_program_output		prepared	verified	cpp_program_output	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::record_header($record)	both	518	ast_record_declaration			185	ast_record_declaration		prepared	verified	ast_record_declaration	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::standalone_collection($type)	both	439	application_collection_type			139	application_collection_type		prepared	verified	application_collection_type	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::type_visibility_changed($file)	both	468	ast_file_node			159	ast_file_node		prepared	verified	ast_file_node	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::type_visibility_changed($previous)	both	468	cpp_program_output			159	cpp_program_output		prepared	verified	cpp_program_output	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::uses_helper($node)	both	247	ast_function_declaration|ast_enum_declaration			84	ast_function_declaration|ast_enum_declaration		prepared	verified	ast_function_declaration|ast_enum_declaration	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::uses_helper($use)	both	247	dependency_use			84	dependency_use		prepared	verified	dependency_use	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::value_dependencies($emitter)	both	385	Cpp_Emitter			120	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::value_dependencies($root)	both	385	string			120	string		prepared	verified	string	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::value_dependencies($type)	both	385	type_definition			120	type_definition		prepared	verified	type_definition	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::visit_collection_owners($type)	both	505	application_collection_type			180	application_collection_type		prepared	verified	application_collection_type	prepared
-05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::visit_collection_owners($visit)	both	505	\Closure		\Closure(record_type_definition):bool	180	callback<bool,record_type_definition>		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::value_dependencies($emitter)	both	384	Cpp_Emitter			119	Cpp_Emitter		prepared	verified	Cpp_Emitter	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::value_dependencies($root)	both	384	string			119	string		prepared	verified	string	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::value_dependencies($type)	both	384	type_definition			119	type_definition		prepared	verified	type_definition	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::visit_collection_owners($type)	both	504	application_collection_type			179	application_collection_type		prepared	verified	application_collection_type	prepared
+05_backend/cpp/headers	parameter	scpp\compiler\Cpp_Headers::visit_collection_owners($visit)	both	504	\Closure		\Closure(record_type_definition):bool	179	callback<bool,record_type_definition>		prepared	needs a decision		Review type difference, external contract or unavailable preparation evidence
 05_backend/cpp/headers	parameter	scpp\compiler\cpp_grouped_task::__construct($declaration)	both	12	string			11	set:		prepared	verified	string	prepared
 05_backend/cpp/headers	parameter	scpp\compiler\cpp_grouped_task::__construct($definition)	both	12	string			11	set:		prepared	verified	string	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::__construct	both	42				43			prepared	verified	implicit void	Lifecycle signature on both source ASTs
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::collection_header	both	461	string			153	string		prepared	verified	string	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::collection_header_name	both	451	string			146	string		prepared	verified	string	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::declaration_header	both	489	?string			166	?string		prepared	verified	?string	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::files	both	496	array		array<string,string>	174	hash<string,string>		prepared	verified	hash<string,string>	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::collection_header	both	460	string			152	string		prepared	verified	string	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::collection_header_name	both	450	string			145	string		prepared	verified	string	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::declaration_header	both	488	?string			165	?string		prepared	verified	?string	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::files	both	495	array		array<string,string>	173	hash<string,string>		prepared	verified	hash<string,string>	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::grouped_declaration	both	232	?string			68	?string		prepared	verified	?string	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::grouped_methods_unit	both	238	array		array<string,string>	77	hash<string,string>		prepared	verified	hash<string,string>	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::layout_header	both	514	string			191	string		prepared	verified	string	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::layout_header	both	513	string			190	string		prepared	verified	string	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::names_nominal	both	210	bool			50	bool		prepared	verified	bool	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::owner_include	both	215	string			56	string		prepared	verified	string	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::plan_grouped_task	both	222	void			63	void		prepared	verified	void	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::publish_collection	both	400	string			127	string		prepared	verified	string	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::publish_collection	both	399	string			126	string		prepared	verified	string	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::publish_collection_header	both	364	string			112	string		prepared	verified	string	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::publish_enum	both	254	string			91	string		prepared	verified	string	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::publish_layout	both	317	string			105	string		prepared	verified	string	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::publish_layout_dependencies	both	420	void			134	void		prepared	verified	void	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::publish_layout_dependencies	both	419	void			133	void		prepared	verified	void	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::publish_record	both	268	string			98	string		prepared	verified	string	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::publish_value_header	both	364	string			113	string		type resolved independently	verified	string	type resolved independently
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::record_header	both	519	string			186	string		prepared	verified	string	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::standalone_collection	both	440	bool			140	bool		prepared	verified	bool	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::type_visibility_changed	both	469	bool			160	bool		prepared	verified	bool	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::record_header	both	518	string			185	string		prepared	verified	string	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::standalone_collection	both	439	bool			139	bool		prepared	verified	bool	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::type_visibility_changed	both	468	bool			159	bool		prepared	verified	bool	prepared
 05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::uses_helper	both	247	bool			84	bool		prepared	verified	bool	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::value_dependencies	both	385	string			120	string		prepared	verified	string	prepared
-05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::visit_collection_owners	both	505	bool			180	bool		prepared	verified	bool	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::value_dependencies	both	384	string			119	string		prepared	verified	string	prepared
+05_backend/cpp/headers	return	scpp\compiler\Cpp_Headers::visit_collection_owners	both	504	bool			179	bool		prepared	verified	bool	prepared
 05_backend/cpp/headers	return	scpp\compiler\cpp_grouped_task::__construct	both	12				11			prepared	verified	implicit void	Lifecycle signature on both source ASTs
 05_backend/cpp/initialization	parameter	scpp\compiler\Cpp_List_Initialization::expression($binding)	both	27	initialization_transport			18	initialization_transport		prepared	verified	initialization_transport	prepared
 05_backend/cpp/initialization	parameter	scpp\compiler\Cpp_List_Initialization::expression($capture)	both	27	bool			18	bool		prepared	verified	bool	prepared

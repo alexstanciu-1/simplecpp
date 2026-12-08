@@ -95,7 +95,7 @@ final class Cpp_Headers
 
 	/** Publish the complete public type. A shared edge can lead back to a header already in progress. */
 	###:migration_stub:class:Cpp_Headers:method:publish_record
-	private function publish_record(ast_record_declaration $record, Cpp_Emitter $emitter, string $root): string
+	public function publish_record(ast_record_declaration $record, Cpp_Emitter $emitter, string $root): string
 	{
 		return "";
 	}
@@ -107,10 +107,9 @@ final class Cpp_Headers
 		return "";
 	}
 
-	/** Publish a self-contained application value header for a separate implementation unit. */
-	###:migration_stub:class:Cpp_Headers:method:publish_value_header
-	###:migration_issue:union:class:Cpp_Headers:method:publish_value_header:parameter:type:type:record_type_definition|application_collection_type Preserve these alternatives and their narrowing rules.
-	public function publish_value_header(record_type_definition|application_collection_type $type, Cpp_Emitter $emitter, string $root): string
+	/** Publish a self-contained application collection header for a separate implementation unit. */
+	###:migration_stub:class:Cpp_Headers:method:publish_collection_header
+	public function publish_collection_header(application_collection_type $type, Cpp_Emitter $emitter, string $root): string
 	{
 		return "";
 	}

@@ -758,3 +758,16 @@ six files. Eight share one newly visible pattern: a nullable token_kind
 parameter defaults to token_kind::semicolon. A control on 65d489134 removing
 only the external implements clause produced the same eight diagnostics and
 the previously visible header union diagnostic.
+
+### G13-C typed public header publication
+
+Record callers use `publish_record()`. The complete collection header is
+published by `publish_collection_header(application_collection_type ...)`;
+internal collection-layout dependencies keep their existing publisher.
+Against 84385f5b2 the Point record header and all seven files published for
+a vector of Invoice owners matched byte for byte. Separate translation units
+included only their respective public headers, linked and read the record
+field and the vector element's field after the original owner left scope.
+
+All 152 mirror files parsed. The header union diagnostic cleared. The eight
+nullable enum defaults across five files remain.

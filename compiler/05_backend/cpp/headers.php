@@ -265,7 +265,7 @@ CPP;
 	}
 
 	/** Publish the complete public type. A shared edge can lead back to a header already in progress. */
-	private function publish_record(ast_record_declaration $record, Cpp_Emitter $emitter, string $root): string
+	public function publish_record(ast_record_declaration $record, Cpp_Emitter $emitter, string $root): string
 	{
 		$key = $record->symbol_key();
 		if (isset($this->declarations[$key])) return $this->declarations[$key];
@@ -360,10 +360,9 @@ CPP;
 		return $path;
 	}
 
-	/** Publish a self-contained application value header for a separate implementation unit. */
-	public function publish_value_header(record_type_definition|application_collection_type $type, Cpp_Emitter $emitter, string $root): string
+	/** Publish a self-contained application collection header for a separate implementation unit. */
+	public function publish_collection_header(application_collection_type $type, Cpp_Emitter $emitter, string $root): string
 	{
-		if ($type instanceof record_type_definition) return $this->publish_record($type->declaration, $emitter, $root);
 		$layout = $this->publish_collection($type, $emitter, $root);
 		$header = $this->collection_header_name($type, $root);
 		if (isset($this->files['units/' . $header])) return $header;
@@ -386,7 +385,7 @@ CPP;
 	{
 		if ($type instanceof application_collection_type) return '#include "' . $this->publish_collection($type, $emitter, $root) . "\"\n";
 		if ($type instanceof record_type_definition) {
-			return '#include "' . $this->publish_value_header($type, $emitter, $root) . "\"\n";
+			return '#include "' . $this->publish_record($type->declaration, $emitter, $root) . "\"\n";
 		}
 		if ($type instanceof enum_type_definition) {
 			return '#include "' . $this->publish_enum($type->declaration, $emitter, $root) . "\"\n";
@@ -422,7 +421,7 @@ CPP;
 		foreach ($file->declaration_nodes as $node) {
 			if ($node instanceof ast_function_declaration && $node->return_type_def() instanceof generator_type_definition) {
 				$emitter->visit_application_types($node, function (type_definition $type) use ($emitter, $root): void {
-					if ($type instanceof application_collection_type) $this->publish_value_header($type, $emitter, $root);
+					if ($type instanceof application_collection_type) $this->publish_collection_header($type, $emitter, $root);
 				});
 			}
 			if (!($node instanceof ast_record_declaration)) continue;

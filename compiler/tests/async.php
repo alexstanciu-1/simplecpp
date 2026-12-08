@@ -3,7 +3,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../host/compilation.php';
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, ast_function_declaration, Cpp_Headers, Cpp_Emitter, diagnostic, diagnostic_group, Incremental_Project};
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, ast_function_declaration, record_type_definition, application_collection_type, Cpp_Headers, Cpp_Emitter, diagnostic, diagnostic_group, Incremental_Project};
 
 function verify(bool $condition, string $message): void
 {
@@ -51,7 +51,11 @@ function publish_task_payloads(Incremental_Project $project): array
 			if (!($node instanceof ast_function_declaration) || !$node->is_async) continue;
 			$type = $node->return_type_def();
 			$key = $type->concrete_identity();
-			$headers[$key] ??= 'units/' . $publisher->publish_value_header($type, $emitter, $session->cpp_namespace);
+			$headers[$key] ??= 'units/' . match (true) {
+				$type instanceof record_type_definition => $publisher->publish_record($type->declaration, $emitter, $session->cpp_namespace),
+				$type instanceof application_collection_type => $publisher->publish_collection_header($type, $emitter, $session->cpp_namespace),
+				default => throw new LogicException('Expected an application task payload: ' . $key),
+			};
 		}
 	}
 	ksort($headers);
