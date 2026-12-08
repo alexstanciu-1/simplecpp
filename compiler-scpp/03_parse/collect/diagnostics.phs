@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Reports every additional declaration without discarding syntax or selecting an ambiguous name.
+ * Example: void ping() {} void ping() {} yields one error referring to the first ping.
+ * File diagnostics use syntax inventory; compilation diagnostics follow the declaring scope chain.
+ */
+final class Declaration_Diagnostics
+{
+	/**
+	 * Completed bodies are available now; diagnostics never prevent parsing later declarations.
+	 *
+	 * @param (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $nodes
+	 * @return diagnostic[]
+	 */
+	###:migration_stub:class:Declaration_Diagnostics:method:file
+	###:migration_issue:union:class:Declaration_Diagnostics:method:file:parameter:nodes:type:array Keep original syntax order and admit only the four file declaration kinds.
+	public static function file(array $nodes /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */): vector<diagnostic> /** list<diagnostic> */
+	{
+		return [];
+	}
+
+	/**
+	 * Publication orders public declarations by source path and position for deterministic originals.
+	 *
+	 * @return diagnostic[]
+	 */
+	###:migration_stub:class:Declaration_Diagnostics:method:published
+	public static function published(scope $symbols): vector<diagnostic> /** list<diagnostic> */
+	{
+		return [];
+	}
+
+	/**
+	 * Locals are scoped to one body; repeated spellings in other bodies are independent.
+	 *
+	 * @return diagnostic[]
+	 */
+	###:migration_stub:class:Declaration_Diagnostics:method:locals
+	###:migration_map:class:Declaration_Diagnostics:method:locals:return:from:array:to:vector<diagnostic> Preserve occurrence order.
+	public static function locals(ast_statement_block $body): array /** list<diagnostic> */
+	{
+		return [];
+	}
+
+	/**
+	 * Gather once per declaration, including locals in every duplicate function body.
+	 *
+	 * @param ast_file_node[] $files
+	 * @return diagnostic[]
+	 */
+	###:migration_stub:class:Declaration_Diagnostics:method:program
+	###:migration_map:class:Declaration_Diagnostics:method:program:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
+	public static function program(array $files /** array<string,ast_file_node> */, scope $symbols): vector<diagnostic> /** list<diagnostic> */
+	{
+		return [];
+	}
+
+	/** Bodyless signatures have no local scope; inspect their owned parameter inventory without allocating a scope. @return diagnostic[] */
+	###:migration_stub:class:Declaration_Diagnostics:method:callable
+	###:migration_map:class:Declaration_Diagnostics:method:callable:return:from:array:to:vector<diagnostic> Preserve occurrence order.
+	private static function callable(ast_function_declaration $function): array /** list<diagnostic> */
+	{
+		return [];
+	}
+
+	/** Diagnostic label for a published declaration. */
+	###:migration_stub:class:Declaration_Diagnostics:method:kind
+	private static function kind(ast_declaration_interface $node): string
+	{
+		return "";
+	}
+
+	/** Report the new occurrence against the first occurrence in its own lexical source. */
+	###:migration_stub:class:Declaration_Diagnostics:method:duplicate
+	private static function duplicate(ast_declaration_site $node, ast_declaration_site $first, string $kind): diagnostic
+	{
+		throw new \Exception("Unported class:Declaration_Diagnostics:method:duplicate");
+	}
+
+	/**
+	 * @param diagnostic[] $errors
+	 * @return diagnostic[]
+	 */
+	###:migration_stub:class:Declaration_Diagnostics:method:ordered
+	###:migration_map:class:Declaration_Diagnostics:method:ordered:parameter:errors:from:array:to:vector<diagnostic> Preserve occurrence order.
+	public static function ordered(array $errors /** list<diagnostic> */): vector<diagnostic> /** list<diagnostic> */
+	{
+		return [];
+	}
+}

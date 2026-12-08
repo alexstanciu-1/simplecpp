@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Parse body-level use declarations through the existing flavor path adapter; do not resolve targets. */
+final class Import_Syntax
+{
+	/** @return ast_import[] */
+	###:migration_stub:class:Import_Syntax:method:read
+	###:migration_map:class:Import_Syntax:method:read:return:from:array:to:vector<ast_import> Preserve occurrence order.
+	public static function read(Syntax_Cursor $cursor, Namespace_Syntax $names): array /** list<ast_import> */
+	{
+		return [];
+	}
+
+	/** $start: token position of this occurrence. */
+	###:migration_stub:class:Import_Syntax:method:binding
+	private static function binding(Syntax_Cursor $cursor, int $start /** uint32 */,
+		string $target, import_kind $kind): ast_import
+	{
+		throw new \Exception("Unported class:Import_Syntax:method:binding");
+	}
+}

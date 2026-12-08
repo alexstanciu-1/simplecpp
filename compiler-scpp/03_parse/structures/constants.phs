@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Immutable descriptor owned by the compilation and shared by reads of this spelling. */
+final class php_source_path implements name_binding {
+	private readonly string $key;
+
+	public function __construct(set:$key) {}
+	public override function symbol_key(): string { return $this->key; }
+}
+
+final class php_source_paths {
+	public readonly php_source_path $file;
+	public readonly php_source_path $directory;
+
+	public function __construct() {
+		$this->file = new php_source_path("const:__FILE__");
+		$this->directory = new php_source_path("const:__DIR__");
+	}
+}
+
+/** Published integer literal from runtime metadata, e.g. PHP STR_PAD_LEFT. */
+final readonly class runtime_integer_constant implements name_binding
+{
+	private string $key;
+	public int $value /** int64 */;
+
+	public ?string $required_module;
+
+	###:migration_stub:class:runtime_integer_constant:method:__construct
+	public function __construct(string $key, int $value /** int64 */, set:$required_module = null)
+	{
+		throw new \Exception("Unported class:runtime_integer_constant:method:__construct");
+	}
+
+	###:migration_stub:class:runtime_integer_constant:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+}
+
+/** Immutable namespace or struct constant with AST-owned literal facts, e.g. Point::LIMIT. */
+class ast_constant_declaration extends ast_literal_declaration
+{
+	###:migration_stub:class:ast_constant_declaration:method:name
+	public function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_constant_declaration:method:duplicate_category
+	public function duplicate_category(): declaration_duplicate_category
+	{
+		throw new \Exception("Unported class:ast_constant_declaration:method:duplicate_category");
+	}
+
+	###:migration_stub:class:ast_constant_declaration:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+
+	/** Return: declared-name token position for the flavor's required typed spelling. */
+	###:migration_stub:class:ast_constant_declaration:method:name_position
+	public function name_position(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** Scalar payload is derived from its initializer and approved conversion, never stored a second time. */
+	###:migration_stub:class:ast_constant_declaration:method:constant
+	public function constant(): constant_fact
+	{
+		$fact constant_fact;
+		return $fact;
+	}
+
+	###:migration_stub:class:ast_constant_declaration:method:constant_known
+	public function constant_known(): bool
+	{
+		return false;
+	}
+}
+
+/** A folded integer watches its inputs and propagates invalidation through its own published symbol. */
+abstract class ast_dependent_constant extends ast_constant_declaration implements dependency_watcher
+{
+	private ?Dependency_Watches $dependencies = null;
+	private ?symbol_entry $entry = null;
+
+	###:migration_stub:class:ast_dependent_constant:method:dependency_source_key
+	public function dependency_source_key(): string
+	{
+		return "";
+	}
+
+	/** Replace previous subscriptions only when re-preparing this declaration. */
+	###:migration_stub:class:ast_dependent_constant:method:begin_evaluation
+	public function begin_evaluation(scope $symbols, Dependency_Watches $dependencies): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_dependent_constant:method:invalidate_dependencies
+	public function invalidate_dependencies(): void
+	{
+	}
+}
+
+/** Integer expression folded during declaration preparation. */
+final class ast_computed_integer_constant extends ast_dependent_constant
+{
+}
+
+/** Ordered enum cases or string literals published as immutable inline storage. */
+final class ast_member_table_constant extends ast_dependent_constant
+{
+}

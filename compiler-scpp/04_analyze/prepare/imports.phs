@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Validate all file-local imports after publication, including unused imports and unchanged source files. */
+final class Import_Preparation
+{
+	/**
+	 * Function/constant imports share validation; no aliases are published as declarations.
+	 * Recheck each incremental pass so removed targets and new namespace conflicts cannot hide in cached bodies.
+	 *
+	 * @param ast_file_node[] $files
+	 */
+	###:migration_stub:class:Import_Preparation:method:files
+	public static function files(hash<ast_file_node,string> $files /** array<string,ast_file_node> */, scope $symbols): void
+	{
+	}
+
+	/** Check the supported kind, absolute target and namespace-body binding conflicts. @param ast_trait_declaration[] $traits */
+	###:migration_stub:class:Import_Preparation:method:error
+	###:migration_map:class:Import_Preparation:method:error:parameter:traits:from:array:to:hash<ast_trait_declaration,string> Preserve string keys and insertion order.
+	private static function error(ast_file_node $file, ast_import $import, scope $symbols, array $traits /** array<string,ast_trait_declaration> */): ?string
+	{
+		return null;
+	}
+}

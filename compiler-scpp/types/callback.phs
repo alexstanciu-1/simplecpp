@@ -1,0 +1,298 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** A callable signature owned by its declaring parameter, with canonical component types. */
+final class callback_type_definition extends type_definition implements reference_call_node, argument_binding_target
+{
+	###:migration_stub:class:callback_type_definition:method:variadic_slot
+	public override function variadic_slot(): ?int
+	{
+		return null;
+	}
+
+	###:migration_stub:class:callback_type_definition:method:accepts_argument_count
+	public override function accepts_argument_count(int $supplied): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:callback_type_definition:method:cycle_return_target
+	public override function cycle_return_target(): ?statement_return_target
+	{
+		return null;
+	}
+
+	public readonly type_definition $result;
+	public readonly vector<type_definition> $inputs /** list<type_definition> */;
+	private readonly array $modes /** array<uint32,passing_mode> */;
+	public readonly ?int $reference_origin /** uint32|null */;
+	public readonly ?int $variadic_slot;
+
+	/**
+	 * @param type_definition[] $inputs
+	 * @param passing_mode[] $modes Reference positions in ascending input order.
+	 */
+	###:migration_stub:class:callback_type_definition:method:__construct
+	###:migration_map:class:callback_type_definition:method:__construct:parameter:inputs:from:array:to:vector<type_definition> Preserve occurrence order.
+	###:migration_issue:default:class:callback_type_definition:method:__construct:parameter:modes:type:array Preserve the collection default when omitted.
+	###:migration_issue:identity_key:class:callback_type_definition:method:__construct:parameter:modes:type:array Sparse parameter slots. Missing entries mean passing_mode::value.
+	###:migration_issue:identity_key:class:callback_type_definition:property:modes:type:array Sparse parameter slots. Missing entries mean passing_mode::value.
+	public function __construct(set:$result, set:$inputs,
+		set:$modes = [], set:$reference_origin = null,
+		set:$variadic_slot = null)
+	{
+		throw new \Exception("Unported class:callback_type_definition:method:__construct");
+	}
+
+	###:migration_stub:class:callback_type_definition:method:input_spelling
+	public function input_spelling(int $index): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:callback_type_definition:method:result_suffix
+	public function result_suffix(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:callback_type_definition:method:input_mode
+	public function input_mode(int $index /** uint32 */): passing_mode
+	{
+		throw new \Exception("Unported class:callback_type_definition:method:input_mode");
+	}
+
+	/** Spell the concrete native function pointer and its parameter types. */
+	###:migration_stub:class:callback_type_definition:method:cpp_declarator
+	public function cpp_declarator(string $name = ''): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:callback_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:callback_type_definition:method:cpp_trivial_value
+	public function cpp_trivial_value(): bool
+	{
+		return false;
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:callback_type_definition:method:cpp_headers
+	###:migration_map:class:callback_type_definition:method:cpp_headers:return:from:array:to:vector<string> Preserve occurrence order.
+	public function cpp_headers(): array /** list<string> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:callback_type_definition:method:matches
+	public function matches(type_definition $other): bool
+	{
+		return false;
+	}
+
+	/** Only capture-free closures can cross the native function-pointer boundary. */
+	###:migration_stub:class:callback_type_definition:method:prepare_scalar_conversion
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Validate the callable target against its prepared signature. */
+	###:migration_stub:class:callback_type_definition:method:require_target
+	public function require_target(ast_callable_reference $site, ast_function_declaration $target): void
+	{
+	}
+}
+
+/** Non-owning context and invocation function for a synchronous nullary consumer. */
+final class callback_view_type extends type_definition
+{
+	/** PROPERTIES */
+	public readonly callback_type_definition $signature;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:callback_view_type:method:__construct
+	public function __construct()
+	{
+		throw new \Exception("Unported class:callback_view_type:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:callback_view_type:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:callback_view_type:method:lower_cpp_invoke
+	public function lower_cpp_invoke(string $view): string
+	{
+		return "";
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:callback_view_type:method:cpp_headers
+	public function cpp_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:callback_view_type:method:lower_scalar_conversion
+	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	{
+		return "";
+	}
+}
+
+/** Intern collection element contracts by ordered component identity, without retaining retired declarations. */
+final class callable_signature_index
+{
+	/** @var \WeakMap<type_definition,callable_signature_index>|null */
+	###:migration_issue:invalid_type:class:callable_signature_index:property:children:type:?\WeakMap Review the native contract and ownership before translation.
+	private ?\WeakMap $children = null;
+	private ?self $reference_inputs = null;
+	private ?self $readonly_inputs = null;
+	private ?self $variadic = null;
+	/** @var \WeakReference<owned_callable_type>|null */
+	###:migration_issue:invalid_type:class:callable_signature_index:property:element:type:?\WeakReference Review the native contract and ownership before translation.
+	private ?\WeakReference $element = null;
+
+	/** Follow canonical component objects in signature order and reuse the live leaf. */
+	###:migration_stub:class:callable_signature_index:method:element
+	public static function element(callback_type_definition $signature): owned_callable_type
+	{
+		throw new \Exception("Unported class:callable_signature_index:method:element");
+	}
+}
+
+/** Explicit callable storage owns a copy of its target and has an absent default state. */
+final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type, reference_call_node
+{
+	###:migration_stub:class:owned_callable_type:method:cycle_return_target
+	public override function cycle_return_target(): ?statement_return_target
+	{
+		return null;
+	}
+
+	use collection_specializations;
+	use concrete_value_storage;
+
+	public readonly callback_type_definition $signature;
+
+	###:migration_stub:class:owned_callable_type:method:__construct
+	public function __construct(set:$signature)
+	{
+		throw new \Exception("Unported class:owned_callable_type:method:__construct");
+	}
+
+	###:migration_stub:class:owned_callable_type:method:matches
+	public function matches(type_definition $other): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:owned_callable_type:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:owned_callable_type:method:cpp_headers
+	###:migration_map:class:owned_callable_type:method:cpp_headers:return:from:array:to:vector<string> Preserve occurrence order.
+	public function cpp_headers(): array /** list<string> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:owned_callable_type:method:supports_instance_field
+	public function supports_instance_field(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:owned_callable_type:method:supports_inferred_local
+	public function supports_inferred_local(): bool
+	{
+		return false;
+	}
+
+	/** Empty and present storage both have a defined presence test. */
+	###:migration_stub:class:owned_callable_type:method:prepare_condition
+	public function prepare_condition(ast_expression $value): void
+	{
+	}
+
+	###:migration_stub:class:owned_callable_type:method:lower_cpp_condition
+	public function lower_cpp_condition(string $value, bool $negated = false): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:owned_callable_type:method:lower_cpp_presence
+	public function lower_cpp_presence(string $value): string
+	{
+		return "";
+	}
+
+	/** Erasure preserves the exact signature and admits only independently copyable environments. */
+	###:migration_stub:class:owned_callable_type:method:prepare_scalar_conversion
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+}
+
+/** Each prepared lambda expression owns its distinct concrete type. Its signature is structural. */
+final class lambda_type_definition extends type_definition
+{
+	/** PROPERTIES */
+	public readonly bool $has_capture;
+
+	public readonly callback_type_definition $signature;
+	public readonly bool $borrows_receiver;
+	public readonly bool $has_borrow;
+	public readonly bool $has_defaults;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:lambda_type_definition:method:__construct
+	public function __construct(set:$signature, bool $has_local_captures, set:$borrows_receiver = false,
+		set:$has_borrow = false, set:$has_defaults = false)
+	{
+		throw new \Exception("Unported class:lambda_type_definition:method:__construct");
+	}
+
+	/** METHODS */
+	/** Native function pointers carry neither a capture environment nor defaults on a reference-result contract. */
+	###:migration_stub:class:lambda_type_definition:method:admits_pointer
+	public function admits_pointer(): bool
+	{
+		return false;
+	}
+
+	/** The native callable type has no standalone spelling. */
+	###:migration_stub:class:lambda_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:lambda_type_definition:method:cpp_trivial_value
+	public function cpp_trivial_value(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:lambda_type_definition:method:supports_inferred_local
+	public function supports_inferred_local(): bool
+	{
+		return false;
+	}
+}

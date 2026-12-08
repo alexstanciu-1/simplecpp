@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One owned match arm, e.g. Kind::Word => classify(); an empty label list denotes default. */
+final class ast_match_arm extends ast_node
+{
+	/** @var ast_expression[] Labels in written order. */
+	public readonly vector<ast_expression> $labels /** list<ast_expression> */;
+	public readonly ast_expression $result;
+
+	/** @param list<ast_expression> $labels */
+	###:migration_stub:class:ast_match_arm:method:__construct
+	###:migration_map:class:ast_match_arm:method:__construct:parameter:labels:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public function __construct(array $labels /** list<ast_expression> */, ast_expression $result,
+		int $start /** uint32 */, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_match_arm:method:__construct");
+	}
+}
+
+/** A selection returns a value. Its result type is shared; branch values stay on the owned operands. */
+abstract class ast_selection_expression extends ast_expression
+{
+	###:migration_stub:class:ast_selection_expression:method:settle_result
+	public function settle_result(type_definition $type): void
+	{
+	}
+}
+
+/** A conditional expression with two alternative results. */
+final class ast_ternary_expression extends ast_selection_expression
+{
+	/** Between xor and coalescing in the common expression grammar. */
+	public const int PRECEDENCE = 1;
+
+	/** Prepared arm conversions. Ordinary inferred selections use identity for both arms. */
+	public int $true_conversion /** uint16 */ = value_conversion::identity;
+	public int $false_conversion /** uint16 */ = value_conversion::identity;
+
+	public readonly ast_expression $condition;
+	public readonly ?ast_expression $when_true;
+	public readonly ast_expression $when_false;
+
+	###:migration_stub:class:ast_ternary_expression:method:__construct
+	public function __construct(set:$condition, set:$when_true,
+		set:$when_false, int $start /** uint32 */, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_ternary_expression:method:__construct");
+	}
+}
+
+/** One lazy selection; the syntax inventory owns arms, with no retained label index or prepared tree. */
+final class ast_match_expression extends ast_selection_expression
+{
+	public readonly ast_expression $subject;
+	/** @var ast_match_arm[] Owning arms in written order, including erroneous duplicate labels/defaults. */
+	public readonly vector<ast_match_arm> $arms /** list<ast_match_arm> */;
+
+	/** Prepared fact: an operand suspends in the enclosing coroutine. */
+	public bool $suspends = false;
+
+	/** @param ast_match_arm[] $arms */
+	###:migration_stub:class:ast_match_expression:method:__construct
+	###:migration_map:class:ast_match_expression:method:__construct:parameter:arms:from:array:to:vector<ast_match_arm> Preserve occurrence order.
+	public function __construct(ast_expression $subject, array $arms /** list<ast_match_arm> */, int $start /** uint32 */, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_match_expression:method:__construct");
+	}
+
+	/** Literal true selects ordered conditions; do not infer this mode from mutable value facts. */
+	###:migration_stub:class:ast_match_expression:method:is_condition_subject
+	public static function is_condition_subject(ast_expression $subject): bool
+	{
+		return false;
+	}
+}

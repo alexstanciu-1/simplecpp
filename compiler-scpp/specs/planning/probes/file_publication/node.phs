@@ -1,0 +1,43 @@
+class FuncNode implements ast_declaration_interface {
+ private weak<ast_declaration_interface> $next;
+ public override function name():string {return "name";}
+ public override function declaration_key():string {return "func:name";}
+ public override function symbol_key():string {return "func:name";}
+ public override function duplicate_category():declaration_duplicate_category {return declaration_duplicate_category::function_declaration;}
+ public override function duplicate_element():?ast_declaration_interface {return lock($this->next);}
+ public override function link_duplicate(ast_declaration_interface $duplicate_element):void {$this->next=weak($duplicate_element);}
+ public override function clear_duplicate():void {$empty weak<ast_declaration_interface>; $this->next=$empty;}
+}
+class ast_import {
+ public readonly string $local_name;
+ public readonly import_kind $kind;
+ public function __construct(string $name,import_kind $kind) {$this->local_name=$name;$this->kind=$kind;}
+}
+class Published {
+ public readonly vector<ast_import> $imports;
+ public readonly hash<uint32,string> $functions;
+ public readonly hash<uint32,string> $constants;
+ public function __construct(vector<ast_import> $imports) {
+  $functions hash<uint32,string> = [];
+  $constants hash<uint32,string> = [];
+  foreach ($imports as $i => $item) {
+   $name=$item->local_name;
+   if ($item->kind !== import_kind::constant_only && !hash_contains($functions,$name)) {$functions[$name]=(uint32)$i;}
+   if ($item->kind !== import_kind::function_only && !hash_contains($constants,$name)) {$constants[$name]=(uint32)$i;}
+  }
+  $this->imports=$imports;
+  $this->functions=$functions;
+  $this->constants=$constants;
+ }
+}
+class FileRoot {
+ private ?Published $data;
+ public function complete(vector<ast_import> $imports):void {
+  if ($this->data !== null) {throw new Exception("already complete");}
+  $this->data=new Published($imports);
+ }
+ public function fields():Published {
+  if ($this->data === null) {throw new Exception("incomplete");}
+  return $this->data;
+ }
+}

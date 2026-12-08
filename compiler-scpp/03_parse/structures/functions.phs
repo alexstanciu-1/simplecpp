@@ -1,0 +1,1197 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Read-only declaration queries shared by source functions and published runtime bindings. */
+interface callable_signature
+{
+	public function name(): string;
+	public function return_type_def(): type_definition;
+}
+
+/** Statement-position invocation owns the same call expression used in value positions: ping(); */
+final class ast_call_statement extends ast_binding_action
+{
+	/** Native owning call expression. */
+	public readonly ast_call_expression $value;
+
+	/** $start/$end: statement token positions including its semicolon. */
+	###:migration_stub:class:ast_call_statement:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_call_expression $value)
+	{
+		throw new \Exception("Unported class:ast_call_statement:method:__construct");
+	}
+
+	###:migration_stub:class:ast_call_statement:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+
+	/** Inspection requires completion of the enclosing function, including calls inside nested arms. */
+	###:migration_stub:class:ast_call_statement:method:function_def
+	public function function_def(): callable_signature
+	{
+		throw new \Exception("Unported class:ast_call_statement:method:function_def");
+	}
+}
+
+/** Direct task consumption, such as return await read_value(). */
+final class ast_await_expression extends ast_expression
+{
+	public readonly ast_call_expression $operand;
+
+	/** Prepared fact: suspend this coroutine or wait at the synchronous boundary; set during each preparation. */
+	public private(set) bool $suspends = false;
+
+	###:migration_stub:class:ast_await_expression:method:__construct
+	public function __construct(int $start /** uint32 */, ast_call_expression $operand)
+	{
+		throw new \Exception("Unported class:ast_await_expression:method:__construct");
+	}
+
+	###:migration_stub:class:ast_await_expression:method:settle
+	public function settle(bool $suspends): void
+	{
+	}
+}
+
+/** Discard an awaited call or a nullsafe invocation at a statement boundary. */
+final class ast_discard_statement extends ast_statement
+{
+	###:migration_issue:union:class:ast_discard_statement:property:value:type:ast_await_expression|ast_nullsafe_member Preserve these alternatives and their narrowing rules including absence.
+	public readonly ast_await_expression|ast_nullsafe_member $value;
+
+	###:migration_stub:class:ast_discard_statement:method:__construct
+	###:migration_issue:union:class:ast_discard_statement:method:__construct:parameter:value:type:ast_await_expression|ast_nullsafe_member Preserve these alternatives and their narrowing rules including absence.
+	public function __construct(ast_await_expression|ast_nullsafe_member $value, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_discard_statement:method:__construct");
+	}
+}
+
+/** Await the timer at statement position: await async_sleep_ms(1); */
+final class ast_delay_statement extends ast_statement
+{
+	public readonly ast_expression $value;
+
+	###:migration_stub:class:ast_delay_statement:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $value)
+	{
+		throw new \Exception("Unported class:ast_delay_statement:method:__construct");
+	}
+}
+
+/** Lexical self and parent calls forward the enclosing static implementation's called type. */
+enum call_qualifier: int /** uint8 */
+{
+	case ordinary = 0;
+	case lexical_self = 1;
+	case lexical_parent = 2;
+	case called_type = 3;
+	case local = 4;
+	case stored_value = 5;
+}
+
+/** A named callable used as an argument. The target is resolved against the expected parameter type. */
+final class ast_callable_reference extends ast_expression implements reference_callable_site
+{
+	/** Native non-owning stable symbol or selected static implementation. */
+	private weak<named_callable_target> $target;
+
+	public readonly string $name;
+
+	public function __construct(set:$name, int $start /** uint32 */, int $end /** uint32 */)
+	{
+		parent::__construct($start, $end);
+	}
+
+	public function settle_target(named_callable_target $target, callback_type_definition $signature): void
+	{
+		$unknown constant_fact;
+		$this->settle_value($signature, $unknown);
+		$this->target = weak($target);
+	}
+
+	public function implementation(): ast_function_declaration
+	{
+		$target = lock($this->target);
+		$body = $target?->callable_implementation();
+		if ($body !== null) { return $body; }
+		throw new Exception("Callback target is not settled");
+	}
+
+	public override function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$empty weak<named_callable_target>;
+		$this->target = $empty;
+	}
+}
+
+/** The callable whose result contract applies to returns in a statement block. */
+interface statement_return_target
+{
+	public function parameter_count(): int;
+	public function parameter_at(int $slot): ast_parameter_declaration;
+	public function returns_reference(): bool;
+	public function reference_return_origin(): ?int;
+	public function is_implicit_entry(): bool;
+	public function is_async(): bool;
+	public function return_type_def(): type_definition;
+}
+
+/** Arity of a source parameter list with trailing defaults or a typed tail. */
+trait ast_parameter_list
+{
+	###:migration_stub:class:ast_parameter_list:method:variadic_slot
+	public function variadic_slot(): ?int
+	{
+		return null;
+	}
+
+	/** Defaults form a trailing suffix; only the first omitted parameter needs inspection. */
+	###:migration_stub:class:ast_parameter_list:method:accepts_argument_count
+	public function accepts_argument_count(int $supplied /** uint32 */): bool
+	{
+		return false;
+	}
+}
+
+/** A lexical capture bound to its enclosing storage at creation. */
+final class ast_closure_capture extends ast_local_declaration
+{
+	public readonly bool $by_reference;
+
+	###:migration_stub:class:ast_closure_capture:method:__construct
+	public function __construct(string $name, int $start /** uint32 */, ?int $string_offset /** uint32|null */ = null,
+		set:$by_reference = false)
+	{
+		throw new \Exception("Unported class:ast_closure_capture:method:__construct");
+	}
+}
+
+/** Owns the signature and body while its enclosing function owns incremental preparation. */
+final class ast_lambda_expression extends ast_expression implements statement_return_target, named_argument_target, reference_callable_site, reference_call_node, reference_call_target, argument_binding_target
+{
+	###:migration_stub:class:ast_lambda_expression:method:cycle_return_target
+	public override function cycle_return_target(): ?statement_return_target
+	{
+		return null;
+	}
+
+	###:migration_stub:class:ast_lambda_expression:method:cycle_callee
+	public override function cycle_callee(): ?reference_call_node
+	{
+		return null;
+	}
+
+	use ast_parameter_list;
+
+	/** PROPERTIES */
+	/** Prepared result conversion. */
+	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
+
+	/** @var int[] Prepared enclosing storage IDs that invocation may write. */
+	public private(set) vector<uint32> $borrowed_writes /** list<uint32> */ = [];
+
+	public readonly vector<ast_parameter_declaration> $parameters;
+	public readonly ?ast_type_reference $result;
+	public readonly ast_expression|ast_block $body;
+	public readonly vector<ast_closure_capture> $captures /** list<ast_closure_capture> */;
+	public readonly bool $explicit_receiver;
+	public readonly bool $returns_reference;
+
+	/** CONSTRUCTOR */
+	/** @param ast_parameter_declaration[] $parameters @param ast_closure_capture[] $captures */
+	###:migration_stub:class:ast_lambda_expression:method:__construct
+	###:migration_issue:union:class:ast_lambda_expression:method:__construct:parameter:body:type:ast_expression|ast_block Preserve these alternatives and their narrowing rules.
+	###:migration_issue:union:class:ast_lambda_expression:property:body:type:ast_expression|ast_block Preserve these alternatives and their narrowing rules.
+	###:migration_issue:default:class:ast_lambda_expression:method:__construct:parameter:captures:type:array Preserve the collection default when omitted.
+	###:migration_map:class:ast_lambda_expression:method:__construct:parameter:captures:from:array:to:vector<ast_closure_capture> Preserve occurrence order.
+	public function __construct(int $start /** uint32 */, set:$parameters,
+		set:$result, set:$body, set:$captures = [],
+		set:$explicit_receiver = false, set:$returns_reference = false)
+	{
+		throw new \Exception("Unported class:ast_lambda_expression:method:__construct");
+	}
+
+	/** METHODS */
+	public override function parameter_name(int $slot): string
+	{
+		return $this->parameters[$slot]->name();
+	}
+
+	public override function parameter_required(int $slot): bool
+	{
+		return $this->parameters[$slot]->effective_default() === null;
+	}
+
+	public override function parameter_count(): int
+	{
+		return count($this->parameters);
+	}
+
+	public override function parameter_at(int $slot): ast_parameter_declaration
+	{
+		return $this->parameters[$slot];
+	}
+
+	public override function returns_reference(): bool
+	{
+		return $this->returns_reference;
+	}
+
+	public override function reference_return_origin(): ?int
+	{
+		if ($this->type_def === null) { return null; }
+		return object_cast($this->type_def, lambda_type_definition::class)->signature->reference_origin;
+	}
+
+	public override function is_implicit_entry(): bool
+	{
+		return false;
+	}
+
+	public override function is_async(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_lambda_expression:method:return_type_def
+	public override function return_type_def(): type_definition
+	{
+		throw new \Exception("Unported class:ast_lambda_expression:method:return_type_def");
+	}
+
+	/** Only direct calls of the inferred local may consume this lexical borrow. */
+	###:migration_stub:class:ast_lambda_expression:method:borrows_selected_element
+	public function borrows_selected_element(): bool
+	{
+		return false;
+	}
+
+	/** Publish the signature, result conversion and effects together. @param int[] $borrowed_writes */
+	###:migration_stub:class:ast_lambda_expression:method:settle_lambda
+	###:migration_map:class:ast_lambda_expression:method:settle_lambda:parameter:borrowed_writes:from:array:to:vector<uint32> Preserve occurrence order.
+	public function settle_lambda(lambda_type_definition $type, int $conversion /** uint16 */, array $borrowed_writes /** list<uint32> */): void
+	{
+	}
+
+	###:migration_stub:class:ast_lambda_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** A named invocation owns arguments and their conversion facts; example: identity("hello"). */
+class ast_call_expression extends ast_invocation_expression implements prepared_call_target, ast_member_site, reference_callable_site
+{
+	public override function direct_signature(): ?callable_signature
+	{
+		return null;
+	}
+
+	/** PROPERTIES */
+	public readonly string $name;
+	/** Written member separator; JS dotted names may resolve to namespace functions. */
+	public readonly ?token_kind $member_separator;
+	/** Native owning receiver; a relative JS dotted path may instead resolve as a namespace call. */
+	public readonly ?ast_expression $receiver;
+	/** Written lexical qualifier, retained independently of the name used in lookup. */
+	public readonly call_qualifier $qualifier;
+
+	/** PREP FACTS */
+	/** Prepared fact: fixed ancestor implementation on the current instance; false before preparation/reset. */
+	public private(set) bool $ancestor_dispatch = false;
+	/** Prepared fact: receiver selects an interface slot although the original implementation is nonvirtual. */
+	public bool $interface_dispatch = false;
+	/** Prepared fact: builtin operation when the watched name resolves to a collection query. */
+	public private(set) ?collection_cardinality $cardinality = null;
+	/** Prepared fact: evaluating the receiver or an argument can suspend this coroutine. */
+	public bool $suspending_operands = false;
+	/** Prepared fact: joined-batch intrinsic, or null for ordinary calls. */
+	public private(set) ?string $mt_operation = null;
+	/** Prepared fact: native entry point for a segment borrowed by a worker. */
+	public private(set) ?string $segment_borrow = null;
+
+	/** Published symbols, called methods and syntax operands are owned outside this call. */
+	private weak<prepared_call_target> $function_symbol;
+	/** The call retains its runtime descriptor, including descriptors created during preparation. */
+	private ?runtime_function $runtime_target = null;
+	/** @var int[] Prepared fact: approved positional conversions; empty before preparation or after reset. */
+	###:migration_map:class:ast_call_expression:property:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
+	private vector<int> $conversions = [];
+
+	/** CONSTRUCTOR */
+	/**
+	 * $start/$end: token positions.
+	 * @param ast_expression[] $arguments
+	 */
+	###:migration_stub:class:ast_call_expression:method:__construct
+	###:migration_map:class:ast_call_expression:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
+		?token_kind $member_separator, vector<ast_expression> $arguments, ?ast_expression $receiver = null, call_qualifier $qualifier = call_qualifier::ordinary)
+	{
+		parent::__construct($start, $end, $arguments);
+		throw new \Exception("Unported class:ast_call_expression:method:__construct");
+	}
+
+	/** METHODS */
+	public override function chain_receiver(): ?ast_expression
+	{
+		return $this->receiver;
+	}
+
+	private function bind_target(?prepared_call_target $target): void
+	{
+		$this->runtime_target = null;
+		if ($target !== null) { $this->function_symbol = weak($target); }
+		else {
+			$empty weak<prepared_call_target>;
+			$this->function_symbol = $empty;
+		}
+	}
+
+	/** A value followed by :: selects a static method through its declared type. */
+	###:migration_stub:class:ast_call_expression:method:expression_qualified
+	public function expression_qualified(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_call_expression:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_call_expression:method:settle_mt
+	public function settle_mt(string $operation, type_definition $type, ?string $segment_borrow = null): void
+	{
+	}
+
+	###:migration_stub:class:ast_call_expression:method:settle_cardinality
+	public function settle_cardinality(collection_cardinality $operation, type_definition $result): void
+	{
+	}
+
+	/** The explicit bridge reuses its existing operand and its checked argument conversions. */
+	public function settle_blocking_wait(ast_call_expression $producer): void
+	{
+		$unknown constant_fact;
+		$this->settle_value($producer->type_def(), $unknown);
+		$this->bind_target($producer);
+	}
+
+	public function blocking_producer(): ?ast_call_expression
+	{
+		$target = lock($this->function_symbol);
+		if ($target instanceof ast_call_expression) { return object_cast($target, ast_call_expression::class); }
+		return null;
+	}
+
+	###:migration_stub:class:ast_call_expression:method:has_direct_signature
+	public function has_direct_signature(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_call_expression:method:target_name
+	public function target_name(): string
+	{
+		return "";
+	}
+
+	/** A call-shaped construction watches the same stable class entry as type resolution. */
+	public function constructed_record(): ?ast_record_declaration
+	{
+		$target = lock($this->function_symbol);
+		if ($target instanceof symbol_entry) {
+			$head = object_cast($target, symbol_entry::class)->declaration();
+			if ($head instanceof ast_record_declaration) { return object_cast($head, ast_record_declaration::class); }
+		}
+		return null;
+	}
+
+	/** @param int[] $conversions */
+	###:migration_map:class:ast_call_expression:method:settle_construction:parameter:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
+	public function settle_construction(symbol_entry $target, shared_record_type_definition $type, vector<int> $conversions): void
+	{
+		$unknown constant_fact;
+		$this->settle_value($type, $unknown);
+		$this->bind_target($target);
+		$this->conversions = $conversions;
+	}
+
+	public function runtime_binding(): ?runtime_function
+	{
+		return $this->runtime_target;
+	}
+
+	/** @param int[] $conversions */
+	###:migration_map:class:ast_call_expression:method:settle_function:parameter:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
+	###:migration_issue:ownership:class:ast_call_expression:method:settle_function Pass the existing call handle to receiver_view; native methods cannot materialize an owning $this.
+	public static function settle_function(ast_call_expression $call, symbol_entry $symbol, vector<int> $conversions, bool $ancestor_dispatch = false, ?called_method_instance $instance = null): void
+	{
+		$function = $symbol->callable_implementation();
+		if ($function === null || count($conversions) !== count($call->arguments)) { throw new Exception("Invalid settled call"); }
+		$result = $function->return_type_def();
+		if ($result instanceof class_union_type_definition) {
+			$view = object_cast($result, class_union_type_definition::class)->receiver_view($call);
+			if ($view !== null) { $result = $view; }
+		}
+		$unknown constant_fact;
+		$call->settle_value($result, $unknown);
+		if ($instance !== null) { $call->bind_target($instance); } else { $call->bind_target($symbol); }
+		$call->ancestor_dispatch = $ancestor_dispatch;
+		$call->conversions = $conversions;
+	}
+
+	/** @return ast_expression[] Runtime operands in evaluation order; a type qualifier does not evaluate. */
+	###:migration_stub:class:ast_call_expression:method:runtime_operands
+	###:migration_map:class:ast_call_expression:method:runtime_operands:return:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public function runtime_operands(?runtime_function $binding = null): array /** list<ast_expression> */
+	{
+		return [];
+	}
+
+	/** @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments. */
+	###:migration_issue:default:class:ast_call_expression:method:settle_runtime:parameter:conversions:type:array Pass [] explicitly in native callers; vector defaults are unavailable.
+	###:migration_map:class:ast_call_expression:method:settle_runtime:parameter:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
+	public function settle_runtime(runtime_function $function, vector<int> $conversions): void
+	{
+		$unknown constant_fact;
+		$this->settle_value($function->return_type_def(), $unknown);
+		$this->bind_target(null);
+		$this->runtime_target = $function;
+		$this->conversions = $conversions;
+	}
+
+	/** @param int[] $conversions */
+	###:migration_map:class:ast_call_expression:method:settle_callable_call:parameter:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
+	public function settle_callable_call(?ast_local_binding $parameter, callback_type_definition $signature, vector<int> $conversions): void
+	{
+		$unknown constant_fact;
+		$this->settle_value($signature->result, $unknown);
+		$this->bind_target($parameter);
+		$this->conversions = $conversions;
+	}
+
+	public function callable_binding(): ?ast_local_binding
+	{
+		$target = lock($this->function_symbol);
+		if ($target instanceof ast_local_binding) { return object_cast($target, ast_local_binding::class); }
+		return null;
+	}
+
+	public function function_def(): callable_signature
+	{
+		if ($this->runtime_target !== null) { return $this->runtime_target; }
+		$target = lock($this->function_symbol);
+		$signature = $target?->direct_signature();
+		if ($signature !== null) { return $signature; }
+		throw new Exception("Call target is not settled or was removed");
+	}
+
+	/** Return the caller's bound slot when this call yields a reference to one argument. */
+	###:migration_stub:class:ast_call_expression:method:reference_origin
+	public function reference_origin(): ?ast_local_binding
+	{
+		return null;
+	}
+
+	/** Lower only after the coordinator has settled all reachable implementations. */
+	public function implementation(): callable_signature
+	{
+		$target = lock($this->function_symbol);
+		if ($target instanceof called_method_instance) {
+			$body = object_cast($target, called_method_instance::class)->implementation;
+			if ($body !== null) { return $body; }
+			throw new Exception("Called method implementation is not settled");
+		}
+		return $this->function_def();
+	}
+
+	/** Later arguments may observe or replace a checked receiver. */
+	###:migration_stub:class:ast_call_expression:method:has_nonliteral_arguments
+	public function has_nonliteral_arguments(): bool
+	{
+		return false;
+	}
+
+	/** Runtime calls keep the conversion list empty when every operand passes directly. */
+	###:migration_stub:class:ast_call_expression:method:has_runtime_conversions
+	public function has_runtime_conversions(): bool
+	{
+		return false;
+	}
+
+	/** $index: argument ordinal. */
+	###:migration_stub:class:ast_call_expression:method:conversion
+	public function conversion(int $index /** uint32 */): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Clear invocation binding, dispatch and conversions together after invalidation. */
+	public override function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->bind_target(null);
+		$this->ancestor_dispatch = false;
+		$this->interface_dispatch = false;
+		$this->mt_operation = null;
+		$this->segment_borrow = null;
+		$this->cardinality = null;
+		$this->suspending_operands = false;
+		$this->conversions = [];
+	}
+}
+
+/** The final positional operand supplies the whole variadic vector. */
+final class ast_unpacked_call extends ast_call_expression
+{
+	public override function has_unpacked_tail(): bool
+	{
+		return true;
+	}
+}
+
+/** Caller-side repetition settings share ordinary operand traversal and reset. */
+final class ast_job_repetition extends ast_call_expression
+{
+	###:migration_stub:class:ast_job_repetition:method:__construct
+	public function __construct(ast_expression $bound, ast_expression $workers)
+	{
+		throw new \Exception("Unported class:ast_job_repetition:method:__construct");
+	}
+}
+
+/** An inline launch owns its capture-free worker as receiver and caller-side binding expressions as operands. */
+final class ast_inline_job extends ast_call_expression
+{
+	public readonly array $binding_kinds;
+	public readonly ?ast_produced_binding $iteration;
+
+	/** @param ast_expression[] $inputs @param list<string> $binding_kinds Written access mode for each operand. */
+	###:migration_stub:class:ast_inline_job:method:__construct
+	###:migration_map:class:ast_inline_job:method:__construct:parameter:inputs:from:array:to:vector<ast_expression> Preserve positional operand order.
+	###:migration_map:class:ast_inline_job:method:__construct:parameter:binding_kinds:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_map:class:ast_inline_job:property:binding_kinds:from:array:to:vector<string> Preserve occurrence order.
+	public function __construct(ast_lambda_expression $worker, array $inputs, set:$binding_kinds, set:$iteration)
+	{
+		throw new \Exception("Unported class:ast_inline_job:method:__construct");
+	}
+}
+
+/** A joined group owns its written worker calls, without resolving a function named parallel. */
+final class ast_parallel_expression extends ast_call_expression
+{
+	/** @param ast_expression[] $jobs */
+	###:migration_stub:class:ast_parallel_expression:method:__construct
+	###:migration_map:class:ast_parallel_expression:method:__construct:parameter:jobs:from:array:to:vector<ast_expression> Preserve positional operand order.
+	public function __construct(int $start, int $end, array $jobs, ?ast_expression $workers)
+	{
+		throw new \Exception("Unported class:ast_parallel_expression:method:__construct");
+	}
+}
+
+/** Written labels and the recomputable parameter permutation of a labeled call or construction. */
+final class Named_Arguments
+{
+	/** PROPERTIES */
+	/** @var int[] Prepared parameter slots in written order, then omitted defaults in declaration order. */
+	public private(set) vector<uint32> $slots /** list<uint32> */ = [];
+
+	public readonly array $labels /** array<uint32,string> */;
+
+	/** CONSTRUCTOR */
+	/** @param string[] $labels Written labels indexed by source argument position. */
+	###:migration_stub:class:Named_Arguments:method:__construct
+	###:migration_issue:identity_key:class:Named_Arguments:method:__construct:parameter:labels:type:array Labels use written operand positions after a positional prefix. Verify sparse uint32 keys or store the suffix offset.
+	###:migration_issue:identity_key:class:Named_Arguments:property:labels:type:array Labels use written operand positions after a positional prefix. Verify sparse uint32 keys or store the suffix offset.
+	public function __construct(set:$labels)
+	{
+		throw new \Exception("Unported class:Named_Arguments:method:__construct");
+	}
+
+	/** METHODS */
+	/** Resolve against the current published signature. Only explicit operands can consume a slot. */
+	###:migration_stub:class:Named_Arguments:method:bind_slots
+
+	public function bind_slots(ast_invocation_expression $site, named_argument_target $function,
+		?int $variadic = null): void
+	{
+	}
+
+	/**
+	 * @template T of ast_parameter_declaration|type_definition
+	 * @param T[] $parameters
+	 * @return T[]
+	 */
+	###:migration_stub:class:Named_Arguments:method:evaluation_parameters
+	###:migration_issue:generic:class:Named_Arguments:method:evaluation_parameters:return:type:array The permutation preserves element type and identity. Check each caller before specializing the ordered vector.
+	###:migration_issue:generic:class:Named_Arguments:method:evaluation_parameters:parameter:parameters:type:array The permutation preserves element type and identity. Check each caller before specializing the ordered vector.
+	public function evaluation_parameters(array $parameters): array
+	{
+		return [];
+	}
+
+	/** True when native parameter order differs from the required evaluation order. */
+	###:migration_stub:class:Named_Arguments:method:reordered
+	public function reordered(): bool
+	{
+		return false;
+	}
+
+	/**
+	 * @template T
+	 * @param T[] $operands
+	 * @return T[]
+	 */
+	###:migration_stub:class:Named_Arguments:method:parameter_order
+	###:migration_issue:generic:class:Named_Arguments:method:parameter_order:return:type:array The permutation preserves element type and identity. Check each caller before specializing the ordered vector.
+	###:migration_issue:generic:class:Named_Arguments:method:parameter_order:parameter:operands:type:array The permutation preserves element type and identity. Check each caller before specializing the ordered vector.
+	public function parameter_order(array $operands): array
+	{
+		return [];
+	}
+
+	###:migration_stub:class:Named_Arguments:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Source function or method call with at least one written argument label. */
+final class ast_named_call extends ast_call_expression
+{
+	public const string UNSUPPORTED_TARGET = 'Named arguments require a direct source function, method, constructor or local lambda, or a runtime free function with published parameter names';
+
+	public readonly Named_Arguments $named;
+
+	public readonly bool $unpacked;
+
+	/** @param ast_expression[] $arguments @param string[] $labels */
+	###:migration_stub:class:ast_named_call:method:__construct
+	###:migration_map:class:ast_named_call:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
+	###:migration_issue:identity_key:class:ast_named_call:method:__construct:parameter:labels:type:array Labels use written operand positions after a positional prefix. Verify sparse uint32 keys or store the suffix offset.
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name, ?token_kind $separator,
+		array $arguments /** list<ast_expression> */, ?ast_expression $receiver, array $labels /** array<uint32,string> */, call_qualifier $qualifier,
+		set:$unpacked = false)
+	{
+		throw new \Exception("Unported class:ast_named_call:method:__construct");
+	}
+
+	public override function has_unpacked_tail(): bool
+	{
+		return $this->unpacked;
+	}
+
+	###:migration_stub:class:ast_named_call:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/**
+ * Source-owned body syntax and local collection are published together after its closing brace.
+ *
+ * PHP-flavor body:
+ * ```text
+ * function ping(): void { echo 8; return; }
+ * ```
+ * The body owns the echo and return statements, local collection and completed body facts.
+ */
+final class ast_function_body extends ast_statement_block implements dependency_watcher, reference_call_node
+{
+	###:migration_stub:class:ast_function_body:method:cycle_return_target
+	public override function cycle_return_target(): ?statement_return_target
+	{
+		return null;
+	}
+
+	/** PROPERTIES */
+	/** Native non-owning queue reference; null outside incremental ownership or after retirement. */
+	###:migration_issue:ownership:class:ast_function_body:property:preparation_work:type:?preparation_work Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ?preparation_work $preparation_work = null;
+	/** Non-owning length initializer anchoring a proven scoped byte view. */
+	###:migration_issue:ownership:class:ast_function_body:property:byte_view_length:type:?ast_local_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public ?ast_local_declaration $byte_view_length = null;
+
+	/** PREP FACTS */
+	/** Preparation state: true only after successful whole-body preparation. */
+	private bool $prepared = false;
+	/** Prepared fact: the selected PHP entry reaches its implicit zero exit. */
+	public bool $implicit_zero_exit = false;
+	/** Prepared cache: entry-target context; null for ordinary function bodies. */
+	private ?int $exit_digits /** uint8 */ = null;
+	/** Preparation statistics: statements visited by the last successful body preparation; zero before completion. */
+	public int $statement_visits /** uint32 */ = 0;
+	/** Preparation statistics: expressions visited by the last successful body preparation; zero before completion. */
+	public int $expression_visits /** uint32 */ = 0;
+	/** Preparation statistics: name lookups performed by the last successful body preparation; zero before completion. */
+	public int $name_lookups /** uint32 */ = 0;
+
+	/** METHODS */
+	/** Attach only after successful frontend publication; null retires replaced or removed syntax. */
+	###:migration_stub:class:ast_function_body:method:attach_preparation_work
+	public function attach_preparation_work(?preparation_work $work, string $source_key = ''): void
+	{
+	}
+
+	/** Full-program preparation binds its logical source identity before registering any watches. */
+	###:migration_stub:class:ast_function_body:method:bind_source_key
+	public function bind_source_key(string $source_key): void
+	{
+	}
+
+	/** Bound logical source key; standalone analysis uses its source path as the unit identity. */
+	###:migration_stub:class:ast_function_body:method:dependency_source_key
+	public function dependency_source_key(): string
+	{
+		return "";
+	}
+
+	/** Invalidate completion only; observers never rebuild or traverse cached statements here. */
+	###:migration_stub:class:ast_function_body:method:invalidate_dependencies
+	public function invalidate_dependencies(): void
+	{
+	}
+
+	/** Authored static bodies signal defining-unit edits. Only reachable private instances run their executable work. */
+	###:migration_stub:class:ast_function_body:method:queue_change
+	private function queue_change(): void
+	{
+	}
+
+	###:migration_stub:class:ast_function_body:method:is_prepared
+	public function is_prepared(?entry_target $target = null): bool
+	{
+		return false;
+	}
+
+	/** Release the bindings and cached results of the previous preparation. */
+	###:migration_stub:class:ast_function_body:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+
+	/** Publish body completion and the target context only after all statement facts settle. */
+	###:migration_stub:class:ast_function_body:method:settle_preparation
+	public function settle_preparation(int $statements /** uint32 */, int $expressions /** uint32 */, int $lookups /** uint32 */,
+		?entry_target $target = null): void
+	{
+	}
+
+	/** Query the prepared operation only when lowering this body's private collection-reader entry. */
+	###:migration_stub:class:ast_function_body:method:reads_parameter_without_copy
+	public function reads_parameter_without_copy(ast_parameter_declaration $parameter, ?ast_parameter_declaration $key): bool
+	{
+		return false;
+	}
+
+	/** Inspect only the final snapshot, optional first scalar read and return. */
+	###:migration_stub:class:ast_function_body:method:borrowed_snapshot
+	public function borrowed_snapshot(): ?ast_local_declaration
+	{
+		return null;
+	}
+
+	/** A prepared scalar read from the named collection; a local snapshot can use an inert value parameter as its key. */
+	###:migration_stub:class:ast_function_body:method:reads_collection
+	private function reads_collection(ast_expression $value, ast_local_binding $collection, ?ast_parameter_declaration $key = null): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_function_body:method:require_prepared
+	public function require_prepared(): void
+	{
+	}
+
+}
+
+/**
+ * Stable discovery identity: header fields never change, and only its source owner fills later slots.
+ *
+ * PHP-flavor function:
+ * ```text
+ * function ping(): void { return; }
+ * ```
+ * short_name is ping, return_type_reference names void, and return_type_def() is unavailable until declaration preparation.
+ */
+class ast_function_declaration extends ast_node implements ast_declaration_interface, ast_declaration_site, dependency_watcher, callable_signature, statement_return_target, named_argument_target, argument_binding_target
+{
+	use ast_declaration { name as private namespace_name; }
+	use ast_parameter_list;
+
+	/** PROPERTIES */
+	/** Native non-owning authored trait; null for an ordinary member. */
+	###:migration_issue:ownership:class:ast_function_declaration:property:trait_origin:type:?ast_trait_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public ?ast_trait_declaration $trait_origin = null;
+	public readonly bool $is_private;
+	public readonly bool $is_protected;
+	/** Written free-function modifier; the return type names the eventual value. */
+	public bool $is_async = false;
+	public readonly bool $is_implicit_entry;
+	public readonly bool $is_static;
+	/** Written method intent, populated by Record_Syntax before publication. */
+	public bool $is_virtual = false;
+	public bool $is_abstract = false;
+	/** Stable logical source identity belongs to the callable, including declarations without a body. */
+	private string $source_key = '';
+	public bool $is_override = false;
+	public bool $is_final = false;
+	/** First callable modifier token, null for unmarked declarations. */
+	public ?int $modifier_start /** uint32|null */ = null;
+	/** Native owning return type syntax; absence is distinct from an unresolved return type. */
+	public readonly ?ast_type_reference $return_type_reference;
+	/** @var ast_parameter_declaration[] Native owning signature syntax in positional order. */
+	public readonly vector<ast_parameter_declaration> $parameters;
+	/** Exclusive header token boundary. */
+	public readonly int $header_end /** uint32 */;
+	/** Native owning; function syntax child. */
+	private ?ast_function_body $body = null;
+	/** Native non-owning coordinator for signatures that depend on application payload identities. */
+	###:migration_issue:ownership:class:ast_function_declaration:property:signature_dependencies:type:?Dependency_Watches Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ?Dependency_Watches $signature_dependencies = null;
+
+	/** PREP FACTS */
+	/** Prepared fact: non-owning called-type identity of a private implementation. */
+	###:migration_issue:ownership:class:ast_function_declaration:property:instance:type:?called_method_instance Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public private(set) ?called_method_instance $instance = null;
+	/** Prepared fact: inherited callable contract validated after signature settlement. */
+	public bool $method_contract_ready = false;
+	/** Prepared fact: nearest overridden declaration needing a shared-value bridge; native non-owning. */
+	###:migration_issue:ownership:class:ast_function_declaration:property:adapted_base:type:?self Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public ?self $adapted_base = null;
+	/** Prepared fact: this override introduces its own signature alongside the inherited slots. */
+	public bool $introduces_slot = false;
+	/** Prepared fact: canonical return type; settled before any body consumes this declaration. */
+	protected ?type_definition $return_type_def = null;
+	/** Prepared fact: ordinal of the sole writable parameter supplying returned storage. */
+	public private(set) ?int $reference_return_origin /** uint32|null */ = null;
+
+	public readonly bool $returns_reference;
+
+	/** CONSTRUCTOR */
+	/**
+	 * Initialize syntax identity and attach supplied children to their owning node.
+	 *
+	 * $start: token position.
+	 * $header_end: exclusive token position.
+	 * @param ast_parameter_declaration[] $parameters
+	 */
+	###:migration_stub:class:ast_function_declaration:method:__construct
+	public function __construct(string $name, ?ast_type_reference $return_type_reference, int $start /** uint32 */,
+		int $header_end /** uint32 */,
+		bool $is_implicit_entry = false, ?string $namespace = null, vector<ast_parameter_declaration> $parameters = [], bool $static = false, bool $private = false, bool $protected = false,
+		set:$returns_reference = false)
+	{
+		throw new \Exception("Unported class:ast_function_declaration:method:__construct");
+	}
+
+	/** METHODS */
+	public override function parameter_name(int $slot): string
+	{
+		return $this->parameters[$slot]->name();
+	}
+
+	public override function parameter_required(int $slot): bool
+	{
+		return $this->parameters[$slot]->effective_default() === null;
+	}
+
+	public override function parameter_count(): int
+	{
+		return count($this->parameters);
+	}
+
+	public override function parameter_at(int $slot): ast_parameter_declaration
+	{
+		return $this->parameters[$slot];
+	}
+
+	public override function returns_reference(): bool
+	{
+		return $this->returns_reference;
+	}
+
+	public override function reference_return_origin(): ?int
+	{
+		return $this->reference_return_origin;
+	}
+
+	public override function is_implicit_entry(): bool
+	{
+		return $this->is_implicit_entry;
+	}
+
+	public override function is_async(): bool
+	{
+		return $this->is_async;
+	}
+
+	/** Qualified callable identity for diagnostics and indexes; member names belong to their declaring type. */
+	###:migration_stub:class:ast_function_declaration:method:name
+	public function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:duplicate_category
+	public function duplicate_category(): declaration_duplicate_category
+	{
+		throw new \Exception("Unported class:ast_function_declaration:method:duplicate_category");
+	}
+
+	/** Canonical global handle; the local declaration key remains usable by source-scope indexes. */
+	###:migration_stub:class:ast_function_declaration:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+
+	/** Signature-only eligibility keeps cross-unit declarations stable across reader/writer edits. */
+	###:migration_stub:class:ast_function_declaration:method:private_reader_input
+	public function private_reader_input(): ?ast_parameter_declaration
+	{
+		return null;
+	}
+
+	/** Written virtual intent is validated before emission; inherited overrides stay virtual. */
+	###:migration_stub:class:ast_function_declaration:method:has_virtual_dispatch
+	public function has_virtual_dispatch(): bool
+	{
+		return false;
+	}
+
+	/** An explicitly final instance method with a single concrete implementation and no virtual slot. */
+	###:migration_stub:class:ast_function_declaration:method:is_direct_final_method
+	public function is_direct_final_method(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:has_receiver
+	public function has_receiver(): bool
+	{
+		return false;
+	}
+
+	/** Enforce lexical access for a call or an implicit inline-field initialization. */
+	###:migration_stub:class:ast_function_declaration:method:require_access
+	public function require_access(ast_node $context, ast_node $site, ?record_type_definition $receiver = null,
+		?dependency_watcher $watcher = null): void
+	{
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:is_constructor
+	public function is_constructor(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:is_destructor
+	public function is_destructor(): bool
+	{
+		return false;
+	}
+
+	/** Borrow the settled signature and lexical parent. Only the new executable subtree owns mutable body facts. */
+	###:migration_stub:class:ast_function_declaration:method:instantiate
+	public function instantiate(called_method_instance $instance): self
+	{
+		throw new \Exception("Unported class:ast_function_declaration:method:instantiate");
+	}
+
+	/** Attach the completed body once and settle the function token boundary. */
+	###:migration_stub:class:ast_function_declaration:method:complete_body
+	public function complete_body(ast_function_body $body): void
+	{
+	}
+
+	/** Complete a bodyless declaration without inventing executable syntax. */
+	###:migration_stub:class:ast_function_declaration:method:complete_abstract
+	public function complete_abstract(int $end /** uint32 */): void
+	{
+	}
+
+	/** Null means no executable body; body() remains the checked concrete-body accessor. */
+	###:migration_stub:class:ast_function_declaration:method:optional_body
+	public function optional_body(): ?ast_function_body
+	{
+		return null;
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:bind_source_key
+	public function bind_source_key(string $source_key): void
+	{
+	}
+
+	/** Queue only executable bodies; signatures retain their own source identity. */
+	###:migration_stub:class:ast_function_declaration:method:attach_preparation_work
+	public function attach_preparation_work(?preparation_work $work, string $source_key = ''): void
+	{
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:body
+	public function body(): ast_function_body
+	{
+		throw new \Exception("Unported class:ast_function_declaration:method:body");
+	}
+
+	/** Start a new sequential analysis run; incremental reader quiescence is not implemented here. */
+	###:migration_stub:class:ast_function_declaration:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:settle_return_type
+	public function settle_return_type(type_definition $type, ?int $reference_origin /** uint32|null */ = null): void
+	{
+	}
+
+	/** Preserve nominal dependency edges across replacement until the new signature settles. */
+	###:migration_stub:class:ast_function_declaration:method:retire_signature
+	public function retire_signature(?ast_function_declaration $replacement): void
+	{
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:watch_signature
+	public function watch_signature(?Dependency_Watches $dependencies): void
+	{
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:dependency_source_key
+	public function dependency_source_key(): string
+	{
+		return "";
+	}
+
+	/** A replaced payload changes the prepared function contract even when its written name stays the same. */
+	###:migration_stub:class:ast_function_declaration:method:invalidate_dependencies
+	public function invalidate_dependencies(): void
+	{
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:return_type_ready
+	public function return_type_ready(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_function_declaration:method:return_type_def
+	public override function return_type_def(): type_definition
+	{
+		throw new \Exception("Unported class:ast_function_declaration:method:return_type_def");
+	}
+
+	/** Return: token position. */
+	###:migration_stub:class:ast_function_declaration:method:name_position
+	public function name_position(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** Return: token position. */
+	###:migration_stub:class:ast_function_declaration:method:return_type_position
+	public function return_type_position(): int /** uint32 */
+	{
+		return 0;
+	}
+}
+
+/**
+ * Return syntax retains an optional value; analysis selects the enclosing body's return contract.
+ *
+ * Return syntax:
+ * ```text
+ * return 8;
+ * return;
+ * ```
+ * Preparation checks the owning function return type; the entry retains its separate process-exit conversion.
+ */
+final class ast_return_statement extends ast_statement
+{
+	/** PROPERTIES */
+	/** Native owning; optional return expression child. */
+	public readonly ?ast_expression $value;
+
+	/** PREP FACTS */
+	/** Prepared fact: entry or function return conversion; null before preparation or for a bare return. */
+	protected ?int $conversion /** uint16|null */ = null;
+
+	/** CONSTRUCTOR */
+	/**
+	 * $start: token position.
+	 * $end: exclusive token position.
+	 */
+	###:migration_stub:class:ast_return_statement:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
+		?ast_expression $value)
+	{
+		throw new \Exception("Unported class:ast_return_statement:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_return_statement:method:settle_conversion
+	public function settle_conversion(int $conversion /** uint16 */): void
+	{
+	}
+
+	###:migration_stub:class:ast_return_statement:method:conversion
+	public function conversion(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_return_statement:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** A provider selects the concrete function during preparation. Host expressions own its arguments. */
+final class ast_provider_call extends ast_call_expression
+{
+	public readonly provider_syntax $syntax;
+
+	/** @param ast_name_expression[] $arguments */
+	###:migration_stub:class:ast_provider_call:method:__construct
+	###:migration_map:class:ast_provider_call:method:__construct:parameter:arguments:from:array:to:vector<ast_name_expression> Preserve positional operand order.
+	public function __construct(int $start, int $end, string $name, array $arguments, provider_syntax $syntax)
+	{
+		throw new \Exception("Unported class:ast_provider_call:method:__construct");
+	}
+}
+
+final class ast_file_body extends ast_function_declaration
+{
+	###:migration_stub:class:ast_file_body:method:__construct
+	public function __construct(source_file $source, ast_type_reference $type, int $start, int $end,
+		?string $namespace, vector<ast_parameter_declaration> $parameters)
+	{
+		throw new \Exception("Unported file signature");
+	}
+
+	public override function symbol_key(): string
+	{
+		return "";
+	}
+}
+
+final class ast_file_call extends ast_call_expression
+{
+	public readonly string $path;
+	public readonly bool $once;
+
+	###:migration_stub:class:ast_file_call:method:__construct
+	public function __construct(int $start, int $end, set:$path, set:$once, vector<ast_expression> $arguments)
+	{
+		throw new \Exception("Unported file call");
+	}
+}

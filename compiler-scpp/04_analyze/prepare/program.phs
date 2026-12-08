@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Coordinates whole-program admission, declaration settlement and body preparation before producing an emission handle.
+ */
+final class Program_Preparation
+{
+	/**
+	 * Settle every signature before preparing any body; publish the program only after all bodies succeed.
+	 *
+	 * @param ast_file_node[] $files
+	 */
+	###:migration_stub:class:Program_Preparation:method:prepare
+	###:migration_map:class:Program_Preparation:method:prepare:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
+	public static function prepare(string $entry_path, array $files /** array<string,ast_file_node> */,
+		entry_target $target, ?scope $symbols = null, ?compilation_session $session = null): prepared_program
+	{
+		throw new \Exception("Unported class:Program_Preparation:method:prepare");
+	}
+
+	/** Bind all owners before resolving field dependencies across source units. @param ast_file_node[] $files */
+	###:migration_stub:class:Program_Preparation:method:declaration_contracts
+	###:migration_map:class:Program_Preparation:method:declaration_contracts:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
+	public static function declaration_contracts(array $files /** array<string,ast_file_node> */, scope $symbols, Dependency_Watches $dependencies,
+		?preparation_work $work = null, bool $reflection = false): void
+	{
+	}
+
+	/** Only the explicitly selected entry may contain executable statements. */
+	###:migration_stub:class:Program_Preparation:method:admit
+	public static function admit(ast_file_node $file, bool $is_entry): void
+	{
+	}
+}

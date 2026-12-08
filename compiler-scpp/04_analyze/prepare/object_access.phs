@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Admit checked shared-object access using settled ancestry; occurrence owner retains all dependency watches. */
+final class Object_Access_Preparation
+{
+	/** Resolve one target and observe both ancestry chains, including the source's inherited polymorphism. */
+	###:migration_stub:class:Object_Access_Preparation:method:prepare
+	public static function prepare(ast_object_access_expression $site, scope $symbols, ast_function_body $owner, ?Dependency_Watches $dependencies): void
+	{
+	}
+
+	###:migration_stub:class:Object_Access_Preparation:method:fail
+	###:migration_issue:invalid_type:class:Object_Access_Preparation:method:fail:return:type:never Preserve non-returning control flow.
+	private static function fail(ast_object_access_expression $site, string $message): never
+	{
+		throw new \Exception("Unported class:Object_Access_Preparation:method:fail");
+	}
+}

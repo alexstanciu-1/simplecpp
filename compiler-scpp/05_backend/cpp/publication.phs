@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Publishes one complete generated text artifact through a staged file and atomic rename. */
+final class Cpp_Publication
+{
+	/** Preserve identical text; commit-marker writes can skip the extra content read. */
+	###:migration_stub:class:Cpp_Publication:method:write
+	public static function write(string $path, string $text, bool $compare_existing = true): void
+	{
+	}
+
+	/** Caller owns the complete staged file on return. Null means the final file is already identical. */
+	###:migration_stub:class:Cpp_Publication:method:stage
+	public static function stage(string $path, string $text, bool $compare_existing = true): ?string
+	{
+		return null;
+	}
+
+	/** Keep temporary files on the same filesystem as their destination. */
+	###:migration_stub:class:Cpp_Publication:method:reserve
+	public static function reserve(string $path): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Cpp_Publication:method:replace
+	public static function replace(string $from, string $to): void
+	{
+	}
+}

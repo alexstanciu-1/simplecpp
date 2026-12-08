@@ -1,0 +1,6 @@
+<?php
+
+declare(strict_types=1);
+
+###:migration_stub:script:boot.php
+throw new \Exception("Unported script");

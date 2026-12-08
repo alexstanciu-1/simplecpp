@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Prove transfers from private owned storage into a distinct value-record field. */
+final class Last_Use_Transfer
+{
+	/** Only eligible assignments require use checks; no additional expression facts survive preparation. */
+	###:migration_stub:class:Last_Use_Transfer:method:prepare
+	public static function prepare(ast_function_body $body): void
+	{
+	}
+
+	/** Whole-value identity assignment from named storage to a field of a value-record local. */
+	###:migration_stub:class:Last_Use_Transfer:method:destination
+	private static function destination(?ast_statement $write): ?ast_local_declaration
+	{
+		return null;
+	}
+
+	/** Consider straight-line parameter publications together, then walk the lexical indexes once. */
+	###:migration_stub:class:Last_Use_Transfer:method:parameter_assignments
+	private static function parameter_assignments(ast_function_body $body): void
+	{
+	}
+
+	/** The field assignment must be the parameter's only use. Unknown header bindings keep the copy. @param ast_field_assignment[] $candidates */
+	###:migration_stub:class:Last_Use_Transfer:method:exclude_observed_parameters
+	###:migration_map:class:Last_Use_Transfer:method:exclude_observed_parameters:parameter:candidates:from:array:to:hash<ast_field_assignment,string> Preserve string keys and insertion order.
+	private static function exclude_observed_parameters(ast_statement_block $block, array &$candidates /** array<string,ast_field_assignment> */): void
+	{
+	}
+
+	/** Inspect the parser's lexical occurrence indexes only for eligible tails. No facts escape this body. */
+	###:migration_stub:class:Last_Use_Transfer:method:private_uses
+	private static function private_uses(ast_statement_block $block, ast_field_assignment $write,
+		ast_local_declaration $source, ast_local_declaration $result): bool
+	{
+		return false;
+	}
+}

@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Concrete producer layouts and resume bodies; transient state numbering never enters prepared AST facts. */
+trait Cpp_Generator
+{
+	/** Lower one source's cursor layouts before the publication join. @return cpp_generator_layout[] */
+	###:migration_stub:class:Cpp_Generator:method:generator_plans
+	###:migration_map:class:Cpp_Generator:method:generator_plans:return:from:array:to:hash<cpp_generator_layout,string> Preserve string keys and insertion order.
+	public function generator_plans(ast_file_node $file): array /** array<string,cpp_generator_layout> */
+	{
+		return [];
+	}
+
+	/** Visit the signature and then its source-owned cursor layout. @param \Closure(type_definition):void $visit */
+	###:migration_stub:class:Cpp_Generator:method:visit_application_types
+	###:migration_issue:invalid_type:class:Cpp_Generator:method:visit_application_types:parameter:visit:type:\Closure Review the native contract and ownership before translation.
+	public function visit_application_types(ast_function_declaration $function, \Closure $visit): void
+	{
+	}
+
+	###:migration_stub:class:Cpp_Generator:method:generator_plan
+	private function generator_plan(generator_type_definition $type): cpp_generator_layout
+	{
+		throw new \Exception("Unported class:Cpp_Generator:method:generator_plan");
+	}
+
+	/** @param bool[] $headers */
+	###:migration_stub:class:Cpp_Generator:method:generator_layout
+	###:migration_map:class:Cpp_Generator:method:generator_layout:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	private function generator_layout(generator_type_definition $type, array &$headers /** array<string,bool> */): string
+	{
+		return "";
+	}
+
+	/** Private lowering reads only this source-owned body's prepared local index. */
+	###:migration_stub:class:Cpp_Generator:method:plan_generator
+	private function plan_generator(generator_type_definition $type): cpp_generator_layout
+	{
+		throw new \Exception("Unported class:Cpp_Generator:method:plan_generator");
+	}
+
+	###:migration_stub:class:Cpp_Generator:method:generator_outputs
+	private function generator_outputs(generator_type_definition $type): string
+	{
+		return "";
+	}
+
+	/** Emit one producer's factory and resume body. No synthetic syntax or copied prepared statements.
+	 * @param ast_function_declaration[] $declarations
+	 * @param ast_global_declaration[] $globals
+	 * @param bool[] $headers
+	 */
+	###:migration_stub:class:Cpp_Generator:method:generator_definition
+	###:migration_map:class:Cpp_Generator:method:generator_definition:parameter:declarations:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Generator:method:generator_definition:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Generator:method:generator_definition:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	private function generator_definition(generator_type_definition $type, array &$declarations /** array<string,ast_function_declaration> */,
+		array &$globals /** array<string,ast_global_declaration> */, array &$headers /** array<string,bool> */): string
+	{
+		return "";
+	}
+
+	/** Visit declarations in lexical order without retaining another local inventory. @param \Closure(ast_local_declaration|ast_foreach_statement):void $visit */
+	###:migration_stub:class:Cpp_Generator:method:visit_generator_bindings
+	###:migration_issue:invalid_type:class:Cpp_Generator:method:visit_generator_bindings:parameter:visit:type:\Closure Review the native contract and ownership before translation.
+	private static function visit_generator_bindings(ast_statement_block $block, \Closure $visit): void
+	{
+	}
+
+	/** Both lexical exits and cursor close use the same idempotent local destruction. */
+	###:migration_stub:class:Cpp_Generator:method:generator_destroy
+	###:migration_issue:union:class:Cpp_Generator:method:generator_destroy:parameter:local:type:ast_local_declaration|ast_foreach_statement Preserve these alternatives and their narrowing rules.
+	private function generator_destroy(ast_local_declaration|ast_foreach_statement $local): string
+	{
+		return "";
+	}
+
+	/** Destroy scopes exited by a transfer; normal lexical exit uses this same path. */
+	###:migration_stub:class:Cpp_Generator:method:generator_cleanup
+	private function generator_cleanup(cpp_resume_context $resume, int $depth /** uint32 */): string
+	{
+		return "";
+	}
+
+	/** Capture the nearest shared owner or an owned temporary; named frame storage is addressed directly. */
+	###:migration_stub:class:Cpp_Generator:method:generator_iteration_capture
+	private function generator_iteration_capture(ast_expression $source): ?ast_expression
+	{
+		return null;
+	}
+
+	/** Decide output staging once from the existing conversion and method contract. */
+	###:migration_stub:class:Cpp_Generator:method:iteration_direct
+	private function iteration_direct(ast_foreach_statement $statement): bool
+	{
+		return false;
+	}
+
+	/** @param bool[] $headers @param type_definition[] $types */
+	###:migration_stub:class:Cpp_Generator:method:generator_iteration_layout
+	###:migration_map:class:Cpp_Generator:method:generator_iteration_layout:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Generator:method:generator_iteration_layout:parameter:types:from:array:to:vector<type_definition> Preserve occurrence order.
+	private function generator_iteration_layout(ast_foreach_statement $statement, array &$headers /** array<string,bool> */,
+		array &$types /** list<type_definition> */): string
+	{
+		return "";
+	}
+
+	/** Rebuild receiver access from its current frame; never retain a pointer into a movable cursor.
+	 * @param ast_function_declaration[] $declarations
+	 * @param ast_global_declaration[] $globals
+	 * @param bool[] $headers
+	 */
+	###:migration_stub:class:Cpp_Generator:method:generator_iteration_receiver
+	###:migration_map:class:Cpp_Generator:method:generator_iteration_receiver:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Generator:method:generator_iteration_receiver:parameter:declarations:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Generator:method:generator_iteration_receiver:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	private function generator_iteration_receiver(ast_foreach_statement $statement, string $prefix,
+		array &$globals /** array<string,ast_global_declaration> */, array &$declarations /** array<string,ast_function_declaration> */,
+		array &$headers /** array<string,bool> */): string
+	{
+		return "";
+	}
+
+	/**
+	 * Output temporaries end before the resume label; no automatic initialization is crossed.
+	 * @param ast_function_declaration[] $declarations
+	 * @param ast_global_declaration[] $globals
+	 * @param bool[] $headers
+	 */
+	###:migration_stub:class:Cpp_Generator:method:generator_yield
+	###:migration_map:class:Cpp_Generator:method:generator_yield:parameter:declarations:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Generator:method:generator_yield:parameter:globals:from:array:to:hash<ast_global_declaration,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Generator:method:generator_yield:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	private function generator_yield(ast_yield_statement $statement, generator_type_definition $type, cpp_resume_context $resume,
+		array &$declarations /** array<string,ast_function_declaration> */, array &$globals /** array<string,ast_global_declaration> */,
+		array &$headers /** array<string,bool> */): string
+	{
+		return "";
+	}
+}

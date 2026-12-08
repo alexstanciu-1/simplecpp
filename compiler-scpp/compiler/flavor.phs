@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Syntax selection belongs to each source, independently of project policy.
+ *
+ * Backing: Native backing width undecided; preserve cpp/php/js/py labels.
+ */
+enum flavor: string
+{
+	case cpp = 'cpp';
+	case php = 'php';
+	case js = 'js';
+	case python = 'py';
+
+	/** Canonical application source extension for this syntax flavor. */
+	###:migration_stub:class:flavor:method:source_extension
+	public function source_extension(): string
+	{
+		return "";
+	}
+
+	/** Classic PHP scripts are outside the Simple C++ source inventory. */
+	###:migration_stub:class:flavor:method:require_source_path
+	public static function require_source_path(string $path, ?self $selected = null): void
+	{
+	}
+
+	/** Space-separated lexical inventory shared with the native scanner generator. */
+	###:migration_stub:class:flavor:method:keyword_spellings
+	public function keyword_spellings(): string
+	{
+		return "";
+	}
+
+	/** Classify bounded lexical keywords; this does not establish semantic support. */
+	###:migration_stub:class:flavor:method:word_kind
+	public function word_kind(string $word): token_kind
+	{
+		throw new \Exception("Unported class:flavor:method:word_kind");
+	}
+}

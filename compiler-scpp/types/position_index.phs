@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Dense published integer storage with a stable read address for a scoped index. */
+interface position_index_source
+{
+	public function write_type(): type_definition;
+}
+
+/** A prepared position lookup can expose its unboxed slot to an immediate coalesce. */
+final readonly class position_lookup_function extends runtime_function
+{
+	public const string SLOT = 'find_position';
+}
+
+/** Fixed-batch ID lookup. Its only observable result is an independent position. */
+final class position_index_type extends type_definition
+{
+	/** CONSTANTS */
+	public const string HEADER = 'scpp/position_index.hpp';
+
+	private readonly type_definition $key;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:position_index_type:method:__construct
+	public function __construct(set:$key)
+	{
+		throw new \Exception("Unported class:position_index_type:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:position_index_type:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:position_index_type:method:cpp_headers
+	public function cpp_headers(): vector<string>
+	{
+		return [];
+	}
+
+	###:migration_stub:class:position_index_type:method:supports_inferred_local
+	public function supports_inferred_local(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:position_index_type:method:runtime_method
+	public function runtime_method(string $name): ?runtime_function
+	{
+		return null;
+	}
+
+	/** STATIC METHODS */
+	/** Verify the borrowed buffer and its local observer using the block occurrence indexes.
+	 * The token sweep also covers writes and explicit captures without a read occurrence.
+	 */
+	###:migration_stub:class:position_index_type:method:verify_scope
+	public static function verify_scope(ast_function_body $body, ast_call_expression $factory): void
+	{
+	}
+
+	/** Collect stable occurrences for the scope sweep. @param bool[] $allowed */
+	###:migration_stub:class:position_index_type:method:observations
+	###:migration_issue:identity_key:class:position_index_type:method:observations:parameter:allowed:type:array Sparse token-start allowlist. Preserve holes.
+	private static function observations(ast_statement_block $block, ast_local_declaration $index, ?ast_local_binding $ids,
+		ast_call_expression $factory, array &$allowed): void
+	{
+	}
+}

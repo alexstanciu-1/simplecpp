@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** App-local, sequential host service; owns one frontend publication, never prepares or emits code. */
+final class Frontend_Service
+{
+	private const string SOCKET = '.scpp/compiler.sock';
+	private const string LOCK = '.scpp/compiler.lock';
+	/** One hour after the last completed request. */
+	public const uint32 IDLE_SECONDS /** uint32 */ = 3600;
+
+	/**
+	 * CLI client; only a frontend request starts a missing service.
+	 *
+	 * Return: JSON response.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Frontend_Service:method:request
+	###:migration_issue:record_shape:class:Frontend_Service:method:request:return:type:array Type daemon protocol messages and preserve optional error fields.
+	public static function request(string $application, string $command = 'frontend'): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Run detached; the optional shorter idle interval supports deterministic lifecycle tests.
+	 *
+	 * $idle_seconds: positive seconds.
+	 */
+	###:migration_stub:class:Frontend_Service:method:serve
+	public static function serve(string $application, int $idle_seconds /** uint32 */ = self::IDLE_SECONDS): void
+	{
+	}
+
+	###:migration_stub:class:Frontend_Service:method:root
+	private static function root(string $application): string
+	{
+		return "";
+	}
+
+	/** Create and validate the app-local private service directory. */
+	###:migration_stub:class:Frontend_Service:method:directory
+	private static function directory(): void
+	{
+	}
+
+	/**
+	 * Return: Unix client stream.
+	 *
+	 * @return resource|false
+	 */
+	###:migration_stub:class:Frontend_Service:method:connect
+	###:migration_issue:false_sentinel:class:Frontend_Service:method:connect:from:resource|false Choose an owning Unix client stream and its false-result carrier; callers retry on connection failure.
+	private static function connect(): mixed /** resource|false */
+	{
+		return null;
+	}
+
+	/**
+	 * Write a complete newline-framed message, retrying short writes and rejecting stalled or failed writes.
+	 *
+	 * $stream: stream resource.
+	 * $message: JSON object.
+	 *
+	 * @param resource $stream
+	 * @param mixed[] $message
+	 */
+	###:migration_stub:class:Frontend_Service:method:write
+	###:migration_issue:invalid_type:class:Frontend_Service:method:write:parameter:stream:type:mixed Identify concrete alternatives before choosing storage.
+	###:migration_issue:record_shape:class:Frontend_Service:method:write:parameter:message:type:array Type daemon protocol messages and preserve optional error fields.
+	private static function write(mixed $stream /** resource */, array $message /** array<string,mixed> */): void
+	{
+	}
+}

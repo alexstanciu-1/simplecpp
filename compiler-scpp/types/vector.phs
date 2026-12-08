@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Resolved vector<T> identity supplied by runtime publication, with checked element access and mutation.
+ * Copies and by-value calls use the common conversion path; instance fields default to empty.
+ */
+abstract class vector_type_definition extends type_definition implements readonly_index_lookup_type, appendable_collection_type, indexed_mutation_type, native_sequence_type, iterable_type, membership_type
+{
+	use indexed_entry_read;
+	use checked_indexed_mutation;
+	use collection_specializations;
+	use concrete_value_storage;
+
+	/** PROPERTIES */
+	/** Native non-owning canonical element definition, shared by all occurrences. */
+	###:migration_issue:ownership:class:vector_type_definition:property:element_type:type:type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public readonly type_definition $element_type;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:vector_type_definition:method:__construct
+	protected function __construct(string $name, type_definition $element)
+	{
+		throw new \Exception("Unported class:vector_type_definition:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:vector_type_definition:method:lower_cpp_empty_local
+	public function lower_cpp_empty_local(string $name): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:vector_type_definition:method:structural_encoding
+	public function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	/** Admit the scalar and shared-owner equality domains that have Python representations. */
+	###:migration_stub:class:vector_type_definition:method:prepare_membership
+	public function prepare_membership(ast_binary_expression $site): void
+	{
+	}
+
+	/**
+	 * Use the same cursor as foreach and return on the first match.
+	 * @param array<string,bool> $headers
+	 */
+	###:migration_stub:class:vector_type_definition:method:lower_cpp_membership
+	###:migration_map:class:vector_type_definition:method:lower_cpp_membership:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers): string
+	{
+		return "";
+	}
+}

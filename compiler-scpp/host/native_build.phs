@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+include as (): void;
+
+###:migration_issue:dependency:file:host/native_build.php:type:require_once Translate this dependency into native module inputs.
+require_once __DIR__ . '/qualification.phs';
+
+/** Owns the bounded Linux native-build invocation: bundle inputs, toolchain, qualification gate and Ninja. */
+final class Native_Build
+{
+	private const string CONTEXT_STAMP = '.scpp-native-context';
+
+	/** Check selected prebuilt dependencies before preparing application source. */
+	###:migration_stub:class:Native_Build:method:check_dependencies
+	public static function check_dependencies(compilation_session $session): void
+	{
+	}
+
+	/**
+	 * Read an explicit host configuration; relative flag operands are interpreted in the native build directory.
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Native_Build:method:configuration
+	###:migration_issue:record_shape:class:Native_Build:method:configuration:return:type:array Model tool paths, ordered flags and job limits separately.
+	public static function configuration(string $path): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Call only after successful C++ publication. A retained compiler calls this directly, with no helper process.
+	 * Return native status/output, or publish only the protected graph for a standalone driver.
+	 * @param mixed[] $config
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Native_Build:method:run
+	###:migration_issue:record_shape:class:Native_Build:method:run:return:type:array Preserve the named build report and optional change metadata.
+	###:migration_issue:record_shape:class:Native_Build:method:run:parameter:config:type:array Model tool paths, ordered flags and job limits separately.
+	public static function run(string $bundle, string $directory, array $config /** array<string,mixed> */, bool $publish_only = false): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * The reader reservation spans manifest interpretation and all Ninja reads.
+	 * @param array<string,mixed> $config
+	 * @return array<string,mixed>
+	 */
+	###:migration_stub:class:Native_Build:method:run_with_bundle
+	###:migration_issue:record_shape:class:Native_Build:method:run_with_bundle:return:type:array Preserve the named build report and optional change metadata.
+	###:migration_issue:record_shape:class:Native_Build:method:run_with_bundle:parameter:config:type:array Model tool paths, ordered flags and job limits separately.
+	private static function run_with_bundle(string $bundle, string $directory,
+		array $config /** array<string,mixed> */, bool $publish_only): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Resolve and use the same command context for cache lookup, probe and compilation. Publish only protected graphs.
+	 * @param string[] $preambles
+	 * @param string[] $units
+	 * @param string[] $libraries
+	 * @param string[] $flags
+	 * @param string[] $link_flags
+	 * @param mixed[] $config
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Native_Build:method:build
+	###:migration_issue:record_shape:class:Native_Build:method:build:return:type:array Preserve the named build report and optional change metadata.
+	###:migration_map:class:Native_Build:method:build:parameter:units:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_map:class:Native_Build:method:build:parameter:libraries:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_map:class:Native_Build:method:build:parameter:flags:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_map:class:Native_Build:method:build:parameter:link_flags:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_issue:record_shape:class:Native_Build:method:build:parameter:config:type:array Model tool paths, ordered flags and job limits separately.
+	###:migration_map:class:Native_Build:method:build:parameter:preambles:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	private static function build(array $units /** list<string> */, array $libraries /** list<string> */,
+		array $flags /** list<string> */, array $link_flags /** list<string> */, array $config /** array<string,mixed> */,
+		string $directory, int $jobs /** uint32 */, bool $publish_only, array $preambles /** array<string,string> */): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** Files capture both streams without pipe deadlocks; the only warm invocation is Ninja. @param string[] $command @return mixed[] */
+	###:migration_stub:class:Native_Build:method:execute
+	###:migration_issue:record_shape:class:Native_Build:method:execute:return:type:array Preserve the named build report and optional change metadata.
+	###:migration_map:class:Native_Build:method:execute:parameter:command:from:array:to:vector<string> Preserve occurrence order.
+	private static function execute(array $command /** list<string> */, string $directory): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** Resolve executable spelling without invoking which/version tools and without collapsing symlink identity. */
+	###:migration_stub:class:Native_Build:method:executable
+	private static function executable(string $name): string
+	{
+		return "";
+	}
+
+	/** @param string[] $arguments */
+	###:migration_stub:class:Native_Build:method:shell
+	private static function shell(vector<string> $arguments /** list<string> */): string
+	{
+		return "";
+	}
+
+	/** Escape literal dollars first so Ninja interprets the prefixes on spaces and colons exactly once. */
+	###:migration_stub:class:Native_Build:method:ninja_path
+	private static function ninja_path(string $path): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Native_Build:method:string
+	###:migration_issue:invalid_type:class:Native_Build:method:string:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
+	private static function string(mixed $value, string $name): string
+	{
+		return "";
+	}
+
+	/** Validate host configuration and manifest lists before constructing commands or graph syntax. @return string[] */
+	###:migration_stub:class:Native_Build:method:strings
+	###:migration_issue:invalid_type:class:Native_Build:method:strings:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
+	private static function strings(mixed $value, string $name): vector<string> /** list<string> */
+	{
+		return [];
+	}
+}

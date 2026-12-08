@@ -1,0 +1,145 @@
+file	first_blocker	staged_line	diagnostic
+01_prepare_inputs/changes.phs	OK	-	-
+01_prepare_inputs/expression_provider.phs	OK	-	-
+01_prepare_inputs/file.phs	OK	-	-
+01_prepare_inputs/manifest.phs	OK	-	-
+01_prepare_inputs/modules.phs	OK	-	-
+01_prepare_inputs/pipe_provider.phs	Private setter	45	Expected identifier
+01_prepare_inputs/program.phs	OK	-	-
+01_prepare_inputs/source_generator.phs	OK	-	-
+01_prepare_inputs/structures.phs	OK	-	-
+02_tokenize/python_layout.phs	OK	-	-
+02_tokenize/structures.phs	OK	-	-
+02_tokenize/tokens.phs	Constant table or initializer	70	Constant initializer requires a literal
+03_parse/collect/collect.phs	OK	-	-
+03_parse/collect/diagnostics.phs	OK	-	-
+03_parse/collect/scope.phs	OK	-	-
+03_parse/collect/structures.phs	OK	-	-
+03_parse/constants.phs	Keyword-named enum case	11	Expected identifier
+03_parse/cursor.phs	Private setter	11	Expected identifier
+03_parse/enums.phs	OK	-	-
+03_parse/flavors/cpp.phs	OK	-	-
+03_parse/flavors/js.phs	OK	-	-
+03_parse/flavors/php.phs	OK	-	-
+03_parse/flavors/python.phs	OK	-	-
+03_parse/globals.phs	Keyword-named enum case	11	Expected identifier
+03_parse/imports.phs	OK	-	-
+03_parse/interpolation.phs	OK	-	-
+03_parse/namespaces.phs	OK	-	-
+03_parse/parser.phs	OK	-	-
+03_parse/structs.phs	OK	-	-
+03_parse/structures/abstract.phs	Keyword-named enum case	10	Expected identifier
+03_parse/structures/blocks.phs	OK	-	-
+03_parse/structures/collections.phs	OK	-	-
+03_parse/structures/common.phs	Private setter	276	Expected identifier
+03_parse/structures/constants.phs	OK	-	-
+03_parse/structures/enums.phs	OK	-	-
+03_parse/structures/expressions.phs	Static enum method	48	Enum methods must be public instance methods
+03_parse/structures/functions.phs	Private setter	46	Expected identifier
+03_parse/structures/globals.phs	OK	-	-
+03_parse/structures/imports.phs	OK	-	-
+03_parse/structures/literals.phs	Keyword-named enum case	30	Expected identifier
+03_parse/structures/loops.phs	OK	-	-
+03_parse/structures/match.phs	OK	-	-
+03_parse/structures/object_access.phs	OK	-	-
+03_parse/structures/output.phs	OK	-	-
+03_parse/structures/parameters.phs	OK	-	-
+03_parse/structures/selector.phs	OK	-	-
+03_parse/structures/source.phs	Private setter	37	Expected identifier
+03_parse/structures/strings.phs	OK	-	-
+03_parse/structures/structs.phs	Private setter	243	Expected identifier
+03_parse/structures/traits.phs	OK	-	-
+03_parse/structures/types.phs	OK	-	-
+03_parse/structures/yield.phs	OK	-	-
+04_analyze/prepare/bound_slots.phs	OK	-	-
+04_analyze/prepare/byte_view.phs	OK	-	-
+04_analyze/prepare/called_methods.phs	OK	-	-
+04_analyze/prepare/destination.phs	OK	-	-
+04_analyze/prepare/enums.phs	OK	-	-
+04_analyze/prepare/functions.phs	OK	-	-
+04_analyze/prepare/imports.phs	OK	-	-
+04_analyze/prepare/incremental.phs	OK	-	-
+04_analyze/prepare/literals.phs	OK	-	-
+04_analyze/prepare/methods.phs	OK	-	-
+04_analyze/prepare/mt_provisioning.phs	OK	-	-
+04_analyze/prepare/mt_safety.phs	OK	-	-
+04_analyze/prepare/mt_traversal.phs	OK	-	-
+04_analyze/prepare/object_access.phs	OK	-	-
+04_analyze/prepare/prepare.phs	OK	-	-
+04_analyze/prepare/program.phs	OK	-	-
+04_analyze/prepare/readonly.phs	OK	-	-
+04_analyze/prepare/reflection.phs	OK	-	-
+04_analyze/prepare/selector.phs	OK	-	-
+04_analyze/prepare/strings.phs	OK	-	-
+04_analyze/prepare/structures.phs	Qualified constant expression	13	Declaring-type qualifier requires a struct body or enum method body
+04_analyze/prepare/transfer.phs	OK	-	-
+05_backend/cpp/adapters.phs	Keyword-named enum case	12	Expected identifier
+05_backend/cpp/artifact_names.phs	OK	-	-
+05_backend/cpp/bundle.phs	Typed file call	6	include is unsupported; select project sources in module.json
+05_backend/cpp/concrete.phs	Typed file call	6	include is unsupported; select project sources in module.json
+05_backend/cpp/emit.phs	OK	-	-
+05_backend/cpp/exceptions.phs	OK	-	-
+05_backend/cpp/finally.phs	OK	-	-
+05_backend/cpp/generator.phs	OK	-	-
+05_backend/cpp/headers.phs	OK	-	-
+05_backend/cpp/initialization.phs	OK	-	-
+05_backend/cpp/metadata_visit.phs	OK	-	-
+05_backend/cpp/object_access.phs	OK	-	-
+05_backend/cpp/output.phs	OK	-	-
+05_backend/cpp/partitions.phs	OK	-	-
+05_backend/cpp/program.phs	Typed file call	6	include is unsupported; select project sources in module.json
+05_backend/cpp/publication.phs	OK	-	-
+05_backend/cpp/record_decoder.phs	OK	-	-
+05_backend/cpp/record_encoder.phs	OK	-	-
+05_backend/cpp/record_fields.phs	OK	-	-
+05_backend/cpp/selector_decoder.phs	OK	-	-
+05_backend/cpp/selector_reflection.phs	OK	-	-
+05_backend/cpp/selector_writer.phs	Typed file call	6	include is unsupported; select project sources in module.json
+05_backend/cpp/staged_result.phs	OK	-	-
+05_backend/cpp/strings.phs	OK	-	-
+05_backend/cpp/structures.phs	OK	-	-
+06_native/target.phs	OK	-	-
+boot.phs	OK	-	-
+compiler/dependencies.phs	Constant table or initializer	58	Expected case
+compiler/diagnostics.phs	OK	-	-
+compiler/flavor.phs	Static enum method	27	Enum methods must be public instance methods
+compiler/frontend.phs	OK	-	-
+compiler/generation_cleanup.phs	OK	-	-
+compiler/incremental.phs	OK	-	-
+compiler/incremental_project.phs	OK	-	-
+compiler/names.phs	OK	-	-
+compiler/program.phs	OK	-	-
+compiler/project.phs	OK	-	-
+compiler/symbols.phs	OK	-	-
+compiler/traits.phs	OK	-	-
+host/cli.phs	OK	-	-
+host/compilation.phs	OK	-	-
+host/fragment_worker.phs	OK	-	-
+host/frontend_daemon.phs	OK	-	-
+host/frontend_service.phs	Qualified constant expression	34	Declaring-type qualifier requires a struct body or enum method body
+host/native_build.phs	Typed file call	6	include is unsupported; select project sources in module.json
+host/program.phs	OK	-	-
+host/qualification.phs	Constant table or initializer	13	Constant initializer requires a literal
+host/regex.phs	OK	-	-
+host/selector.phs	Typed file call	6	include is unsupported; select project sources in module.json
+host/syntax.phs	OK	-	-
+main.phs	OK	-	-
+types/async.phs	OK	-	-
+types/availability.phs	OK	-	-
+types/boxed.phs	OK	-	-
+types/callback.phs	OK	-	-
+types/carrier.phs	OK	-	-
+types/conversion.phs	OK	-	-
+types/definition.phs	Static interface method	49	Interfaces admit only public instance method contracts
+types/enum.phs	OK	-	-
+types/exception.phs	OK	-	-
+types/fixed_array.phs	OK	-	-
+types/generator.phs	OK	-	-
+types/hash.phs	OK	-	-
+types/position_index.phs	OK	-	-
+types/resolution.phs	OK	-	-
+types/runtime.phs	OK	-	-
+types/segment.phs	OK	-	-
+types/struct.phs	OK	-	-
+types/vector.phs	OK	-	-
+types/void.phs	OK	-	-

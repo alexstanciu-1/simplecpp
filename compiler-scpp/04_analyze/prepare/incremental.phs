@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Rebuild dirty body caches after frontend publication; settles file completion for the existing emitter without lowering code. */
+final class Incremental_Preparation
+{
+	/**
+	 * Validate the published generation, then rebuild dirty body caches and report reuse.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Incremental_Preparation:method:prepare
+	###:migration_issue:record_shape:class:Incremental_Preparation:method:prepare:return:type:array Two independent uint32 counts for prepared and reused work.
+	public static function prepare(compilation_session $session, entry_target $target): array /** array{prepared:uint32,reused:uint32} */
+	{
+		return [];
+	}
+}

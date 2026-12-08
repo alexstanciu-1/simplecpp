@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Body-local proof for native receivers that keep references to caller slots. */
+final class Bound_Slots
+{
+	/** PROPERTIES */
+	/** @var ast_local_declaration[] Fresh owners and admitted extractions, indexed by local storage identity. */
+	###:migration_issue:identity_key:class:Bound_Slots:property:owners:type:array Storage IDs or read-token starts are sparse. Preserve holes and observation reset.
+	private array $owners /** array<uint32,ast_local_declaration> */ = [];
+	/** @var bool[] Source occurrences already proven through their resolved local identity. */
+	###:migration_issue:identity_key:class:Bound_Slots:property:observations:type:array Storage IDs or read-token starts are sparse. Preserve holes and observation reset.
+	private array $observations /** array<uint32,bool> */ = [];
+
+	/** METHODS */
+	###:migration_stub:class:Bound_Slots:method:track
+	private function track(ast_local_declaration $local): void
+	{
+	}
+
+	/** Validate all slots together and remember the owner for one end-of-body inspection. @param ast_expression[] $slots */
+	###:migration_stub:class:Bound_Slots:method:bind
+	###:migration_map:class:Bound_Slots:method:bind:parameter:slots:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public function bind(ast_call_expression $call, array $slots /** list<ast_expression> */): void
+	{
+	}
+
+	/** Consult the existing occurrence indexes, then check unindexed uses in a single source-order sweep. */
+	###:migration_stub:class:Bound_Slots:method:verify
+	public function verify(ast_function_body $body): void
+	{
+	}
+
+	/** Each block already indexes its expression reads, including those nested inside calls and conditions. */
+	###:migration_stub:class:Bound_Slots:method:inspect_block
+	private function inspect_block(ast_statement_block $block): void
+	{
+	}
+
+	/** STATIC METHODS */
+	/** Recognize a by-value initialization that extracts this carrier's exact payload. */
+	###:migration_stub:class:Bound_Slots:method:extraction
+	private static function extraction(ast_local_declaration $local): ?ast_local_declaration
+	{
+		return null;
+	}
+
+	/** A prepared observation consumes the state or reads an independent runtime value. */
+	###:migration_stub:class:Bound_Slots:method:observes
+	private static function observes(ast_node $use, ast_name_expression $read): bool
+	{
+		return false;
+	}
+}

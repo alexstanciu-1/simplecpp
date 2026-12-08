@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Parse record members and preserve their declaration order and visibility. */
+final class Record_Syntax
+{
+	/** Parse members in source order. @param (ast_function_declaration|ast_constant_declaration|ast_global_declaration)[] $members */
+	###:migration_stub:class:Record_Syntax:method:read
+	###:migration_issue:union:class:Record_Syntax:method:read:return:type:ast_record_declaration|ast_trait_declaration Preserve these alternatives and their narrowing rules.
+	###:migration_issue:union:class:Record_Syntax:method:read:parameter:members:type:array Use declaration interface only with a check for the three admitted member kinds.
+	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_function_declaration|ast_constant_declaration|ast_global_declaration> */): ast_record_declaration|ast_trait_declaration
+	{
+		throw new \Exception("Unported class:Record_Syntax:method:read");
+	}
+
+	/**
+	 * @param ast_node[] $members
+	 * @param array<string,list<array{string,string,int}>> $aliases Original name, private alias and adaptation token position.
+	 * @param ast_type_reference[] $uses
+	 * @return ast_instance_field[]
+	 */
+	###:migration_stub:class:Record_Syntax:method:members
+	###:migration_map:class:Record_Syntax:method:members:return:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
+	###:migration_map:class:Record_Syntax:method:members:parameter:members:from:array:to:vector<ast_node> Preserve occurrence order.
+	###:migration_map:class:Record_Syntax:method:members:parameter:uses:from:array:to:hash<ast_type_reference,string> Preserve string keys and insertion order.
+	###:migration_issue:default:class:Record_Syntax:method:members:parameter:aliases:type:array Preserve the collection default when omitted.
+	###:migration_issue:record_shape:class:Record_Syntax:method:members:parameter:aliases:type:array Group ordered original name, alias and token position by direct trait name.
+	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
+		bool $derived, bool $trait, array &$members /** list<ast_node> */, array &$uses /** array<string,ast_type_reference> */, array &$aliases /** array<string,list<array{string,string,int}>> */ = [], ?string $origin_name = null, bool $readonly_class = false): array /** array<string,ast_instance_field> */
+	{
+		return [];
+	}
+
+	/** Recognize only the bounded method markers; no general attribute interpretation. @param int[] $modifiers */
+	###:migration_stub:class:Record_Syntax:method:modifiers
+	###:migration_map:class:Record_Syntax:method:modifiers:parameter:modifiers:from:array:to:hash<uint32,string> Preserve string keys and insertion order.
+	private static function modifiers(Syntax_Cursor $c, array &$modifiers /** array<string,uint32> */, bool $attributes): void
+	{
+	}
+
+}

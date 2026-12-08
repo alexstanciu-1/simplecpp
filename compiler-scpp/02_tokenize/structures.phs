@@ -1,0 +1,163 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Closed lexical vocabulary with explicit IDs in 1..127; zero is reserved.
+ *
+ * Backing: IDs 1..127, zero reserved.
+ */
+enum token_kind: int /** uint8 */
+{
+	case identifier = 1;
+	case variable = 2;
+	case integer = 3;
+	case floating = 4;
+	case single_string = 5;
+	case double_string = 6;
+
+	case ellipsis = 7;
+	case power_assign = 8;
+	case left_assign = 9;
+	case right_assign = 10;
+	case identical = 11;
+	case not_identical = 12;
+	case spaceship = 13;
+	case attribute = 14;
+	case equal = 15;
+	case not_equal = 16;
+	case less_equal = 17;
+	case greater_equal = 18;
+	case arrow = 19;
+	case member = 20;
+	case scope = 21;
+	case coalesce = 22;
+	case logical_and = 23;
+	case logical_or = 24;
+	case increment = 25;
+	case decrement = 26;
+	case power = 27;
+	case plus_assign = 28;
+	case minus_assign = 29;
+	case star_assign = 30;
+	case slash_assign = 31;
+	case percent_assign = 32;
+	case concat_assign = 33;
+	case and_assign = 34;
+	case or_assign = 35;
+	case xor_assign = 36;
+	case semicolon = 37;
+	case lparen = 38;
+	case rparen = 39;
+	case lbrace = 40;
+	case rbrace = 41;
+	case question = 42;
+	case colon = 43;
+	case comma = 44;
+	case ampersand = 45;
+	case lbracket = 46;
+	case rbracket = 47;
+	case less = 48;
+	case greater = 49;
+	case plus = 50;
+	case minus = 51;
+	case star = 52;
+	case slash = 53;
+	case percent = 54;
+	case dot = 55;
+	case bang = 56;
+	case tilde = 57;
+	case pipe = 58;
+	case caret = 59;
+	case backslash = 60;
+	case assign = 61;
+	case keyword = 62;
+	case template_string = 63;
+	case coalesce_assign = 64;
+	case newline = 65;
+	case indent = 66;
+	case dedent = 67;
+	case at_sign = 68;
+	case double_slash = 69;
+	case nullsafe_member = 70;
+
+	/** Keep presentation and punctuation spellings independent of the numeric IDs. */
+	###:migration_stub:class:token_kind:method:label
+	public function label(): string
+	{
+		return "";
+	}
+
+}
+
+/**
+ * One lexical token: source byte offset, byte length and lexical kind.
+ *
+ * Native layout intent: offset occupies one uint32; length and kind share another.
+ * Length uses the low 24 bits; token_kind uses the next 7 bits (IDs 1..127),
+ * leaving the highest bit reserved. PHP retains separate properties; packing
+ * belongs to the future native representation, not the logical length value.
+ */
+final readonly class token
+{
+	public int $offset /** uint32 */;
+	/** Range 1..0xFFFFFF. */
+	public int $length /** uint32 */;
+	public token_kind $kind;
+
+	/**
+	 * Validate the token span before retaining its source offset, length and kind.
+	 *
+	 * $length: range 1..0xFFFFFF, with zero reserved for synthetic layout boundaries.
+	 */
+	###:migration_stub:class:token:method:__construct
+	public function __construct(int $offset /** uint32 */, int $length /** uint32 */,
+		token_kind $kind)
+	{
+		throw new \Exception("Unported class:token:method:__construct");
+	}
+}
+
+/** Published tokens retain their source and its flavor; scanning state stays in the worker. */
+final readonly class token_list
+{
+	/** PROPERTIES */
+	/** Native shared-owning; token generation retains its source snapshot. */
+	public source_file $source;
+	/** @var token[] Native owning token values. */
+	public vector<token> $tokens /** list<token> */;
+	/** Exclusive byte end of the scanned input. */
+	public int $byte_end /** uint32 */;
+	/** @var array<int,provider_syntax> Parsed blocks by introducer token. */
+	public hash<provider_syntax,int> $expression_blocks;
+
+	/** CONSTRUCTOR */
+	/** @param token[] $tokens @param array<int,provider_syntax> $expression_blocks */
+	###:migration_stub:class:token_list:method:__construct
+	###:migration_map:class:token_list:method:__construct:parameter:tokens:from:array:to:vector<token> Preserve occurrence order.
+	###:migration_issue:default:class:token_list:method:__construct:parameter:expression_blocks:type:array Preserve the collection default when omitted.
+	public function __construct(source_file $source, array $tokens /** list<token> */, ?int $byte_end /** uint32 */ = null, hash<provider_syntax,int> $expression_blocks = [])
+	{
+		throw new \Exception("Unported class:token_list:method:__construct");
+	}
+
+	/** METHODS */
+	/** $index: index < token count. */
+	###:migration_stub:class:token_list:method:text_at
+	public function text_at(int $index /** uint32 */): string
+	{
+		return "";
+	}
+
+	/**
+	 * Adjacent angles can spell shifts without losing individual generic delimiters.
+	 *
+	 * $index: index < token count.
+	 */
+	###:migration_stub:class:token_list:method:operator_text_at
+	public function operator_text_at(int $index /** uint32 */): string
+	{
+		return "";
+	}
+}

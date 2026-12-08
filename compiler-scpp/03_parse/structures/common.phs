@@ -1,0 +1,628 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Analysis selects the default type and checks range; parsing retains exact decimal spelling.
+ *
+ * Literal syntax:
+ * ```text
+ * return 0008;
+ * ```
+ * The node retains the token spelling 0008; preparation later checks and normalizes it to 8.
+ */
+class ast_integer_expression extends ast_expression
+{
+	###:migration_stub:class:ast_integer_expression:method:settle_integer
+	public function settle_integer(int $value /** int64 */): void
+	{
+	}
+
+	###:migration_stub:class:ast_integer_expression:method:integer
+	public function integer(): int /** int64 */
+	{
+		return 0;
+	}
+}
+
+/** An implicit integer key in a positional PHP binding. */
+final class ast_destructure_position extends ast_integer_expression
+{
+	public readonly int $position /** uint32 */;
+
+	###:migration_stub:class:ast_destructure_position:method:__construct
+	public function __construct(int $start /** uint32 */, set:$position)
+	{
+		throw new \Exception("Unported class:ast_destructure_position:method:__construct");
+	}
+}
+
+/**
+ * Decimal floating syntax retains its exact source tokens; preparation owns the rounded binary64 payload.
+ * Example: $amount float = -1.25e-3; spans the sign and literal, without an independent unary operator node.
+ */
+final class ast_float_expression extends ast_expression
+{
+	###:migration_stub:class:ast_float_expression:method:settle_floating
+	public function settle_floating(float $value /** float64 */): void
+	{
+	}
+
+	###:migration_stub:class:ast_float_expression:method:floating
+	public function floating(): float /** float64 */
+	{
+		return 0.0;
+	}
+}
+
+/**
+ * A core keyword literal, such as true, false or null; metadata supplies its semantic identity and value.
+ * Example: $ready bool = false; stores false as syntax, then prepares a known boolean payload.
+ */
+final class ast_keyword_expression extends ast_expression
+{
+	public readonly string $word;
+
+	/** $start and $end are token boundaries, with exclusive end. */
+	###:migration_stub:class:ast_keyword_expression:method:__construct
+	public function __construct(string $word, int $start /** uint32 */, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_keyword_expression:method:__construct");
+	}
+
+	###:migration_stub:class:ast_keyword_expression:method:settle_boolean
+	public function settle_boolean(type_definition $type, bool $value): void
+	{
+	}
+
+	/** Null and explicit carrier sentinels are known by their literal type alone. */
+	###:migration_stub:class:ast_keyword_expression:method:settle_keyword
+	public function settle_keyword(type_definition $type): void
+	{
+	}
+}
+
+/**
+ * A value-name read; preparation selects local/global storage or an immutable constant through its normalized name.
+ *
+ * PHP-flavor reference:
+ * ```text
+ * echo $value;
+ * ```
+ * The expression stores value as its name; source tokens retain the leading dollar.
+ */
+class ast_name_expression extends ast_storage_root
+{
+	/** PROPERTIES */
+	public readonly string $name;
+	/** JS dotted value/member ambiguity; rooted paths bypass local values. */
+	public readonly bool $member_syntax;
+	/** PHP bare names select constants; dollar-prefixed syntax selects variable storage. */
+	public readonly bool $constant_only;
+
+	/** PREP FACTS */
+	/**
+	 * Prepared fact: local AST identity, stable source symbol or runtime constant; null until prepared.
+	 * Native non-owning; locals belong to body syntax, parameters to signatures, stable entries to the compilation scope.
+	 */
+	protected weak<prepared_name_target> $binding;
+
+	/** CONSTRUCTOR */
+	/**
+	 * $start: token position.
+	 * $end: exclusive.
+	 */
+	public function __construct(string $name, int $start /** uint32 */, int $end /** uint32 */, bool $member_syntax = false, bool $constant_only = false)
+	{
+		parent::__construct($start, $end);
+		$this->name = $name;
+		$this->member_syntax = $member_syntax;
+		$this->constant_only = $constant_only;
+	}
+
+	private function bind_target(prepared_name_target $target): void
+	{
+		$this->binding = weak($target);
+	}
+
+	/** METHODS */
+	/** Snapshot the latest write or initializer; unknown suppresses stale facts after borrowing or through aliases. */
+	###:migration_stub:class:ast_name_expression:method:settle_local
+	public function settle_local(ast_local_binding $local, ?ast_assignment_statement $write = null, bool $unknown = false, ?type_definition $view = null): void
+	{
+		$this->bind_target($local);
+	}
+
+	/** Bind this read through its dominating test; a selected union arm supplies the occurrence type. */
+	###:migration_stub:class:ast_name_expression:method:settle_guard
+	public function settle_guard(ast_object_access_expression $guard, bool $narrow = false): void
+	{
+		$this->bind_target($guard);
+		$guard->used_as_guard = true;
+	}
+
+	public function guard(): ?ast_object_access_expression
+	{
+		$target = lock($this->binding);
+		if ($target instanceof ast_object_access_expression) { return object_cast($target, ast_object_access_expression::class); }
+		return null;
+	}
+
+	/** Case reads retain only the owned case link; nominal identity is never a scalar constant fact. */
+	###:migration_stub:class:ast_name_expression:method:settle_enum_case
+	public function settle_enum_case(ast_enum_case $case): void
+	{
+		$this->bind_target($case);
+	}
+
+	/** Global storage is mutable in intent; its initializer is not a constant fact at a read occurrence. */
+	###:migration_stub:class:ast_name_expression:method:settle_global
+	public function settle_global(symbol_entry $symbol): void
+	{
+		$this->bind_target($symbol);
+	}
+
+	/** Constant reads retain their live symbol and occurrence value fact; strings stay on the initializer AST. */
+	###:migration_stub:class:ast_name_expression:method:settle_constant
+	public function settle_constant(symbol_entry $symbol): void
+	{
+		$this->bind_target($symbol);
+	}
+
+	/** Installation paths are strings with a runtime origin and no foldable byte value. */
+	###:migration_stub:class:ast_name_expression:method:settle_source_path
+	public function settle_source_path(php_source_path $constant): void
+	{
+		$this->bind_target($constant);
+	}
+
+	/** Module constants provide the value after ordinary source lookup has been observed. */
+	###:migration_stub:class:ast_name_expression:method:settle_runtime_constant
+	public function settle_runtime_constant(runtime_integer_constant $constant): void
+	{
+		$this->bind_target($constant);
+	}
+
+	/** Resolve a published declaration through its live identity; direct local links stay within the owning body. */
+	public function declaration(): name_binding
+	{
+		$target = lock($this->binding);
+		if ($target instanceof name_binding) { return object_cast($target, name_binding::class); }
+		if ($target instanceof indirect_name_target) {
+			$resolved = object_cast($target, indirect_name_target::class)->bound_name();
+			if ($resolved !== null) { return $resolved; }
+		}
+		throw new Exception("Name reference is not settled or was removed");
+	}
+
+	public function refers_to(ast_local_binding $local): bool
+	{
+		return $this->local_binding() === $local;
+	}
+
+	/** Return local storage for this occurrence, following a narrowing guard to its original variable. */
+	public function local_binding(): ?ast_local_binding
+	{
+		$target = lock($this->binding);
+		if ($target instanceof ast_local_binding) { return object_cast($target, ast_local_binding::class); }
+		if ($target instanceof ast_object_access_expression) {
+			$guard = object_cast($target, ast_object_access_expression::class);
+			return object_cast($guard->operand, ast_name_expression::class)->local_binding();
+		}
+		return null;
+	}
+
+	public function local_def(): ast_local_binding
+	{
+		$local = $this->local_binding();
+		if ($local !== null) { return $local; }
+		throw new Exception("Local reference is not settled");
+	}
+
+	public override function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$empty weak<prepared_name_target>;
+		$this->binding = $empty;
+	}
+}
+
+/** A static data access whose qualifier must run, e.g. produce()::$count or (p)::LIMIT. */
+final class ast_qualified_data extends ast_name_expression
+{
+	/** Native owning qualifier expression. */
+	public readonly ast_expression $receiver;
+
+	###:migration_stub:class:ast_qualified_data:method:__construct
+	public function __construct(ast_expression $receiver, string $name, int $end /** uint32 */, bool $constant_only)
+	{
+		throw new \Exception("Unported class:ast_qualified_data:method:__construct");
+	}
+}
+
+/** Data selected from the current called type, e.g. static::$count or Static::STEP. */
+final class ast_called_type_name extends ast_name_expression
+{
+}
+
+/** A lexical ancestor data name, e.g. parent::$count or super.STEP. */
+final class ast_ancestor_name extends ast_name_expression
+{
+}
+
+/**
+ * Owns a local name, optional written type and initializer; collection assigns its ID and preparation settles its type and known value.
+ *
+ * PHP-flavor declaration:
+ * ```text
+ * $value int = 3;
+ * ```
+ * short_name is value, type_reference names int, and the initializer is an integer expression.
+ */
+class ast_local_declaration extends ast_binding_statement implements ast_local_binding
+{
+	public override function direct_signature(): ?callable_signature
+	{
+		return null;
+	}
+
+	use ast_declaration;
+
+	/** PROPERTIES */
+	/** Native owning written type syntax; null when omitted, independently of later resolution. */
+	public readonly ?ast_type_reference $type_reference;
+	/** Body-local declaration ordinal, assigned by collection. */
+	public private(set) int $id /** uint32 */;
+	/** Native owning; initializer syntax child. */
+	public readonly ast_expression $initializer;
+
+	/** PREP FACTS */
+	/** Prepared fact: canonical local type; null until successful declaration preparation or after reset. */
+	protected ?type_definition $type_def = null;
+	/** Prepared fact: scalar initializer value and known state. The default is unknown. */
+	protected constant_fact $constant;
+	/** Prepared fact: destination-bound conversion; null until initialization is approved. */
+	protected ?int $initialization /** uint16 */ = null;
+
+	/** CONSTRUCTOR */
+	/**
+	 * $start: token position.
+	 * $end: exclusive token position.
+	 */
+	###:migration_stub:class:ast_local_declaration:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
+		string $name,
+		?ast_type_reference $type_reference, ast_expression $initializer)
+	{
+		throw new \Exception("Unported class:ast_local_declaration:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_local_declaration:method:duplicate_category
+	public function duplicate_category(): declaration_duplicate_category
+	{
+		throw new \Exception("Unported class:ast_local_declaration:method:duplicate_category");
+	}
+
+	###:migration_stub:class:ast_local_declaration:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_local_declaration:method:storage_id
+	public function storage_id(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_local_declaration:method:identify
+	public function identify(int $id /** uint32 */): void
+	{
+	}
+
+	###:migration_stub:class:ast_local_declaration:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+
+	/** Attach the approved initialization facts after source preparation and conversion checks succeed. */
+	###:migration_stub:class:ast_local_declaration:method:settle_type
+	public function settle_type(type_definition $type, constant_fact $constant,
+		int $conversion /** uint16 */ = value_conversion::identity): void
+	{
+	}
+
+	###:migration_stub:class:ast_local_declaration:method:type_def
+	public function type_def(): type_definition
+	{
+		throw new \Exception("Unported class:ast_local_declaration:method:type_def");
+	}
+
+	/** Return: when known. */
+	###:migration_stub:class:ast_local_declaration:method:constant
+	public function constant(): constant_fact
+	{
+		$fact constant_fact;
+		return $fact;
+	}
+
+	###:migration_stub:class:ast_local_declaration:method:constant_known
+	public function constant_known(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_local_declaration:method:initialization
+	public function initialization(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/**
+	 * Recover the name position from the existing flavor grammar, without a retained wrapper/index.
+	 *
+	 * Return: token position.
+	 */
+	###:migration_stub:class:ast_local_declaration:method:name_position
+	public function name_position(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/**
+	 * Locate the authored type nominator for diagnostics without storing another span.
+	 *
+	 * Return: token position; requires a written type.
+	 */
+	###:migration_stub:class:ast_local_declaration:method:type_position
+	public function type_position(): int /** uint32 */
+	{
+		return 0;
+	}
+
+}
+
+/** Statement-scoped original RHS, inaccessible by a source identifier. */
+final class ast_assignment_snapshot extends ast_local_declaration
+{
+	public readonly string $context_target;
+
+	###:migration_stub:class:ast_assignment_snapshot:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, set:$context_target, ast_expression $value)
+	{
+		throw new \Exception("Unported class:ast_assignment_snapshot:method:__construct");
+	}
+}
+
+/** Statement-local receiver shared by the reads in a flat destructuring assignment. */
+final class ast_destructure_source extends ast_local_declaration
+{
+	/** Prepared fact: earlier writes leave the selected local storage and its contents stable. */
+	public bool $borrow = false;
+
+	###:migration_stub:class:ast_destructure_source:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Lexical alias declaration. Preparation publishes the original binding under this name. */
+final class ast_local_alias extends ast_local_declaration
+{
+}
+
+/** A single whole-slot write. Both operations assign a prepared type's native default. */
+abstract class ast_reset_statement extends ast_storage_write
+{
+	abstract public function prepare_reset(ast_local_binding $local): void;
+}
+
+/** Resets the value held in initialized local storage. */
+final class ast_clean_statement extends ast_reset_statement
+{
+	public const string OPERATION = 'clean';
+
+	/** Validate the target storage before recording the reset binding. */
+	###:migration_stub:class:ast_clean_statement:method:prepare_reset
+	public function prepare_reset(ast_local_binding $local): void
+	{
+	}
+}
+
+/** Reset the existing slot to its type's absent state. */
+final class ast_unset_statement extends ast_reset_statement
+{
+	public const string OPERATION = 'unset';
+
+	/** Validate the target storage before recording the reset binding. */
+	###:migration_stub:class:ast_unset_statement:method:prepare_reset
+	public function prepare_reset(ast_local_binding $local): void
+	{
+	}
+}
+
+/**
+ * An authored write to an existing local; preparation attaches its binding and approved conversion.
+ *
+ * PHP-flavor write syntax:
+ * ```text
+ * $value = 3;
+ * $value += 2;
+ * ```
+ * PHP first writes become declarations during parsing; this node represents a write to an existing local.
+ */
+class ast_assignment_statement extends ast_storage_write
+{
+	/** PROPERTIES */
+	/** Native owning; assignment expression child. */
+	public readonly ast_expression $value;
+	public readonly assignment_intent $intent;
+	/** Null is plain assignment; otherwise retain the underlying operation without a synthetic binary tree. */
+	public readonly ?binary_operator $operator;
+
+	/** PREP FACTS */
+	/** Prepared fact: approved RHS conversion for assignment or compound; null before settlement or after reset. */
+	protected ?int $conversion /** uint16 */ = null;
+	/** Prepared fact: non-owning calculation type; null until compound settlement or after reset. */
+	###:migration_issue:ownership:class:ast_assignment_statement:property:execution_type:type:?type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	protected ?type_definition $execution_type = null;
+	/** Prepared fact: conversion of the saved destination into the calculation type. */
+	protected int $left_conversion /** uint16 */ = value_conversion::identity;
+	/** Prepared fact: conversion of the calculated result back into the destination type. */
+	protected int $write_back /** uint16 */ = value_conversion::identity;
+
+	/** CONSTRUCTOR */
+	/**
+	 * $start: token position.
+	 * $end: exclusive token position.
+	 */
+	###:migration_stub:class:ast_assignment_statement:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
+		string $name,
+		ast_expression $value, assignment_intent $intent, ?binary_operator $operator = null)
+	{
+		throw new \Exception("Unported class:ast_assignment_statement:method:__construct");
+	}
+
+	/** METHODS */
+	/** A literal integer or a direct local read permits the simple compound lowering. */
+	###:migration_stub:class:ast_assignment_statement:method:simple_compound_rhs
+	public function simple_compound_rhs(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_assignment_statement:method:settle_assignment
+	public function settle_assignment(ast_local_binding $local, int $conversion /** uint16 */): void
+	{
+	}
+
+	/** A guarded store uses ordinary assignment conversion even if presence skips its RHS at runtime. */
+	###:migration_stub:class:ast_assignment_statement:method:prepare_coalescing_assignment
+	public function prepare_coalescing_assignment(type_definition $storage, ?ast_local_binding $local = null): void
+	{
+	}
+
+	/** Conditional writes select a branch; only eager compounds have calculation facts. */
+	###:migration_stub:class:ast_assignment_statement:method:calculates_value
+	public function calculates_value(): bool
+	{
+		return false;
+	}
+
+	/** Settle the calculation before publishing the local binding. */
+	###:migration_stub:class:ast_assignment_statement:method:prepare_local_compound
+	public function prepare_local_compound(ast_local_binding $local): void
+	{
+	}
+
+	/** Resolve a scalar compound using the payloads, then attach checked reads and the final rebox. */
+	###:migration_stub:class:ast_assignment_statement:method:prepare_storage_compound
+	public function prepare_storage_compound(type_definition $storage): void
+	{
+	}
+
+	/** Attach calculation and write-back decisions without constructing synthetic expression nodes. */
+	###:migration_stub:class:ast_assignment_statement:method:settle_compound
+	public function settle_compound(type_definition $execution,
+		int $left /** uint16 */, int $right /** uint16 */, int $write_back /** uint16 */): void
+	{
+	}
+
+	###:migration_stub:class:ast_assignment_statement:method:execution_type
+	public function execution_type(): type_definition
+	{
+		throw new \Exception("Unported class:ast_assignment_statement:method:execution_type");
+	}
+
+	###:migration_stub:class:ast_assignment_statement:method:left_conversion
+	public function left_conversion(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_assignment_statement:method:write_back
+	public function write_back(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_assignment_statement:method:conversion
+	public function conversion(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Plain writes derive the converted payload; compound results remain unknown without arithmetic folding. */
+	###:migration_stub:class:ast_assignment_statement:method:constant
+	public function constant(): constant_fact
+	{
+		$fact constant_fact;
+		return $fact;
+	}
+
+	###:migration_stub:class:ast_assignment_statement:method:constant_known
+	public function constant_known(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_assignment_statement:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Property compound, e.g. $p->x += 1; the target retains the selected field or static property. */
+final class ast_property_compound extends ast_assignment_statement
+{
+	public readonly ast_storage_root $target;
+
+	###:migration_stub:class:ast_property_compound:method:__construct
+	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_property_compound:method:__construct");
+	}
+
+}
+
+/** Discarded-value update, e.g. ++i or i--; no operand copy or synthetic literal is retained. */
+class ast_update_statement extends ast_storage_write
+{
+	public readonly update_operator $operator;
+	public readonly bool $postfix;
+
+	/** $start/$end: token positions, including the statement delimiter where present. */
+	###:migration_stub:class:ast_update_statement:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
+		update_operator $operator, bool $postfix)
+	{
+		throw new \Exception("Unported class:ast_update_statement:method:__construct");
+	}
+
+	/** Check writable PHP carrier updates against their scalar payload capability. */
+	###:migration_stub:class:ast_update_statement:method:require_update_type
+	public function require_update_type(type_definition $type): void
+	{
+	}
+
+	###:migration_stub:class:ast_update_statement:method:settle_update
+	public function settle_update(ast_local_binding $local): void
+	{
+	}
+}
+
+/** A discarded numeric update with a writable property target, e.g. ++$p->x. */
+final class ast_property_update extends ast_update_statement
+{
+	public readonly ast_storage_root $target;
+
+	###:migration_stub:class:ast_property_update:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_storage_root $target,
+		update_operator $operator, bool $postfix)
+	{
+		throw new \Exception("Unported class:ast_property_update:method:__construct");
+	}
+}

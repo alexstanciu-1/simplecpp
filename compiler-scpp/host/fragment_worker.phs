@@ -1,0 +1,6 @@
+/** Read an exact byte payload so newlines and host syntax survive registration unchanged. */
+###:migration_stub:function:fragment_bytes
+function fragment_bytes(int $length): string
+{
+	return "";
+}

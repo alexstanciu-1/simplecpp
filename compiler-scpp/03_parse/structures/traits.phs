@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Authored member syntax and lexical provenance for a declaration such as trait Counter { ... }. */
+final class ast_trait_declaration extends ast_node
+{
+	use ast_declaration;
+
+	/** @var ast_type_reference[] Direct uses in authored order. */
+	public readonly hash<ast_type_reference,string> $uses /** array<string,ast_type_reference> */;
+	public readonly int $body_start /** uint32 */;
+	/** @var ast_instance_field[] Authored fields, separate from the consumers' layout. */
+	public readonly hash<ast_instance_field,string> $fields /** array<string,ast_instance_field> */;
+	/** @var (ast_function_declaration|ast_literal_declaration)[] Authored members in lexical order. */
+	###:migration_issue:union:class:ast_trait_declaration:property:members:type:array Ordered members share ast_declaration_interface. Restrict admitted kinds and preserve original identity.
+	public readonly array $members /** list<ast_function_declaration|ast_literal_declaration> */;
+
+	/** @param ast_instance_field[] $fields @param (ast_function_declaration|ast_literal_declaration)[] $members @param ast_type_reference[] $uses */
+	###:migration_stub:class:ast_trait_declaration:method:__construct
+	###:migration_map:class:ast_trait_declaration:method:__construct:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
+	###:migration_issue:union:class:ast_trait_declaration:method:__construct:parameter:members:type:array Ordered members share ast_declaration_interface. Restrict admitted kinds and preserve original identity.
+	###:migration_map:class:ast_trait_declaration:method:__construct:parameter:uses:from:array:to:hash<ast_type_reference,string> Preserve string keys and insertion order.
+	public function __construct(string $name, ?string $namespace, int $start /** uint32 */, int $end /** uint32 */,
+		int $body_start /** uint32 */, array $fields /** array<string,ast_instance_field> */, array $members /** list<ast_function_declaration|ast_literal_declaration> */, array $uses /** array<string,ast_type_reference> */)
+	{
+		throw new \Exception("Unported class:ast_trait_declaration:method:__construct");
+	}
+}
+
+/** Sparse source-owned inventory. Only a source declaring or using a trait allocates one. */
+final class trait_file_context
+{
+	/** @var ast_trait_declaration[] */
+	public hash<ast_trait_declaration,string> $origins /** array<string,ast_trait_declaration> */ = [];
+	/** @var ast_type_reference[] */
+	public vector<ast_type_reference> $uses /** list<ast_type_reference> */ = [];
+	/** @var array<string,array<string,ast_trait_declaration>> Direct spelling to reachable origins in composition order. */
+	###:migration_issue:ownership:class:trait_file_context:property:bindings:type:array Two string keys reference trait declarations. Check detached bindings when another source retires.
+	public array $bindings /** array<string,array<string,ast_trait_declaration>> */ = [];
+}

@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Emit one owned JSON projection type and reader per interned selection subtree. */
+final class Selector_Decoder
+{
+	/** Share projected readers between catalog entries with the same subtree.
+	 * @param array<int,array{string,array<string,int>}> $entries
+	 * @param array<string,array{type:record_type_definition,fields:array}> $models
+	 * @param array<string,int> $roots
+	 */
+	###:migration_stub:class:Selector_Decoder:method:emit
+	###:migration_issue:record_shape:class:Selector_Decoder:method:emit:parameter:entries:type:array Preserve model identity, child positions and field storage in a typed selector record.
+	###:migration_issue:record_shape:class:Selector_Decoder:method:emit:parameter:models:type:array Preserve model identity, child positions and field storage in a typed selector record.
+	###:migration_map:class:Selector_Decoder:method:emit:parameter:roots:from:array:to:hash<int,string> Preserve string keys and insertion order.
+	public static function emit(array $entries, array $models, array $roots): string
+	{
+		return "";
+	}
+
+	/** Project numeric values in the declared integer width and reject narrowing overflow.
+	 * @return array{string,string} Native type and reader expression.
+	 */
+	###:migration_stub:class:Selector_Decoder:method:leaf
+	###:migration_issue:record_shape:class:Selector_Decoder:method:leaf:return:type:array Define typed fields and preserve optional entries.
+	private static function leaf(type_definition $type): array
+	{
+		return [];
+	}
+}

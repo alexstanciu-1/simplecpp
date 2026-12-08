@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** A parser-local cursor; reading never mutates the published token generation. */
+final class Syntax_Cursor
+{
+	/** PROPERTIES */
+	/** Unconsumed suffix when a generic delimiter shares a punctuation token with assignment. */
+	public private(set) ?token_kind $angle_remainder = null;
+	/** Token position including EOF. */
+	private int $index /** uint32 */ = 0;
+	/** Native non-owning; parser input remains alive through parsing. */
+	###:migration_issue:ownership:class:Syntax_Cursor:property:tokens:type:token_list Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public readonly token_list $tokens;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Syntax_Cursor:method:__construct
+	public function __construct(token_list $tokens, int $start /** uint32 */ = 0)
+	{
+		throw new \Exception("Unported class:Syntax_Cursor:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:Syntax_Cursor:method:at_end
+	public function at_end(): bool
+	{
+		return false;
+	}
+
+	/** Return: token position including EOF. */
+	###:migration_stub:class:Syntax_Cursor:method:position
+	public function position(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** Return: byte position including EOF. */
+	###:migration_stub:class:Syntax_Cursor:method:offset
+	public function offset(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:Syntax_Cursor:method:is
+	public function is(token_kind $kind): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Syntax_Cursor:method:next_is
+	public function next_is(token_kind $kind): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Syntax_Cursor:method:keyword
+	public function keyword(string $word): bool
+	{
+		return false;
+	}
+
+	/** Return: consumed token position. */
+	###:migration_stub:class:Syntax_Cursor:method:take
+	public function take(token_kind $kind, string $expected): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** A PHP type can end immediately before assignment, including nested types ending in >>=. */
+	###:migration_stub:class:Syntax_Cursor:method:close_type
+	public function close_type(): void
+	{
+	}
+
+	###:migration_stub:class:Syntax_Cursor:method:take_keyword
+	public function take_keyword(string $word): void
+	{
+	}
+
+	/** Read a declaration or assignment target. PHP reserves $this for the current instance. */
+	###:migration_stub:class:Syntax_Cursor:method:binding_name
+	public function binding_name(token_kind $kind): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Syntax_Cursor:method:enum_case_name
+	public function enum_case_name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Syntax_Cursor:method:method_name
+	public function method_name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Syntax_Cursor:method:name
+	public function name(token_kind $kind): string
+	{
+		return "";
+	}
+}

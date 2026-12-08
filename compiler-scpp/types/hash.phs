@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Published hash<V,K> identity; e.g. hash<int,string>. Empty construction, keyed writes and value-copy reads are supported. */
+abstract class hash_type_definition extends type_definition implements readonly_index_lookup_type, indexed_mutation_type, counted_collection_type, membership_type
+{
+	use indexed_entry_read;
+	use checked_indexed_mutation;
+	use collection_specializations;
+	use concrete_value_storage;
+
+	/** PROPERTIES */
+	/** Native non-owning canonical value type. */
+	###:migration_issue:ownership:class:hash_type_definition:property:value_type:type:type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public readonly type_definition $value_type;
+	/** Native non-owning canonical key type. */
+	###:migration_issue:ownership:class:hash_type_definition:property:key_type:type:type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public readonly type_definition $key_type;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:hash_type_definition:method:__construct
+	protected function __construct(string $name, type_definition $value, type_definition $key)
+	{
+		throw new \Exception("Unported class:hash_type_definition:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:hash_type_definition:method:structural_encoding
+	public function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	abstract public function presence_function(): runtime_function;
+
+	###:migration_stub:class:hash_type_definition:method:prepare_membership
+	public function prepare_membership(ast_binary_expression $site): void
+	{
+	}
+
+	/** @param array<string,bool> $headers */
+	###:migration_stub:class:hash_type_definition:method:lower_cpp_membership
+	###:migration_map:class:hash_type_definition:method:lower_cpp_membership:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers): string
+	{
+		return "";
+	}
+}
+
+/** Live-only view. The concrete hash recipe still stores ordinary weak handles. */
+final class weak_hash_type extends hash_type_definition implements application_collection_type,
+	key_presence_type, readonly_collection_slot, iterable_type, container_type, keyed_initializer_type, default_reset_type
+{
+	use collection_keyed_store;
+
+	/** PROPERTIES */
+	/** Retains the concrete hash descriptor used by this wrapper. */
+	private readonly hash_type_definition $storage;
+	/** Owns the cached method descriptors. An unknown name can have a null entry. */
+	private hash<?runtime_function,string> $methods = [];
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:weak_hash_type:method:__construct
+	public function __construct(record_type_definition $record, type_definition $key)
+	{
+		throw new \Exception("Unported class:weak_hash_type:method:__construct");
+	}
+
+	/** METHODS */
+	/** @return array<string,type_definition> */
+	###:migration_stub:class:weak_hash_type:method:concrete_types
+	public override function concrete_types(): hash<weak<type_definition>,string>
+	{
+		return [];
+	}
+
+	/** @return array<string,string> */
+	###:migration_stub:class:weak_hash_type:method:recipe_arguments
+	public override function recipe_arguments(): hash<string,string>
+	{
+		return [];
+	}
+
+	###:migration_stub:class:weak_hash_type:method:cpp_type
+	public override function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** @return list<string> */
+	###:migration_stub:class:weak_hash_type:method:cpp_headers
+	public override function cpp_headers(): vector<string>
+	{
+		return [];
+	}
+
+	###:migration_stub:class:weak_hash_type:method:supports_inferred_local
+	public override function supports_inferred_local(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:weak_hash_type:method:supports_instance_field
+	public override function supports_instance_field(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:weak_hash_type:method:structural_encoding
+	public override function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	###:migration_stub:class:weak_hash_type:method:lower_cpp_empty
+	public override function lower_cpp_empty(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:weak_hash_type:method:keyed_initialization
+	public override function keyed_initialization(): initialization_transport
+	{
+		throw new \Exception("Unported class:weak_hash_type:method:keyed_initialization");
+	}
+
+	###:migration_stub:class:weak_hash_type:method:write_type
+	public override function write_type(): type_definition
+	{
+		throw new \Exception("Unported class:weak_hash_type:method:write_type");
+	}
+
+	###:migration_stub:class:weak_hash_type:method:prepare_key
+	public override function prepare_key(ast_expression $key): void
+	{
+	}
+
+	###:migration_stub:class:weak_hash_type:method:lower_cpp_key
+	public override function lower_cpp_key(ast_expression $syntax, string $key): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:weak_hash_type:method:lower_cpp_write
+	public override function lower_cpp_write(string $receiver, string $key, string $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:weak_hash_type:method:prepare_index
+	public override function prepare_index(ast_index_expression $value): void
+	{
+	}
+
+	###:migration_stub:class:weak_hash_type:method:lower_cpp_index
+	public override function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:weak_hash_type:method:presence_function
+	public override function presence_function(): runtime_function
+	{
+		throw new \Exception("Unported class:weak_hash_type:method:presence_function");
+	}
+
+	/** Presence observes liveness. Lock and sweep can erase a slot and require writable storage. */
+	###:migration_stub:class:weak_hash_type:method:runtime_method
+	public override function runtime_method(string $name): ?runtime_function
+	{
+		return null;
+	}
+
+	###:migration_stub:class:weak_hash_type:method:cardinality_result
+	public override function cardinality_result(collection_cardinality $operation): type_definition
+	{
+		throw new \Exception("Unported class:weak_hash_type:method:cardinality_result");
+	}
+
+	###:migration_stub:class:weak_hash_type:method:lower_cpp_cardinality
+	public override function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:weak_hash_type:method:iteration_value_type
+	public override function iteration_value_type(): type_definition
+	{
+		throw new \Exception("Unported class:weak_hash_type:method:iteration_value_type");
+	}
+
+	###:migration_stub:class:weak_hash_type:method:iteration_key_type
+	public override function iteration_key_type(): ?type_definition
+	{
+		return null;
+	}
+
+	###:migration_stub:class:weak_hash_type:method:iteration_output_type
+	public override function iteration_output_type(): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:weak_hash_type:method:iteration_method
+	public override function iteration_method(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	###:migration_stub:class:weak_hash_type:method:lower_cpp_iteration_storage
+	public override function lower_cpp_iteration_storage(bool $keyed): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:weak_hash_type:method:lower_cpp_iteration_initialize
+	public override function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:weak_hash_type:method:lower_cpp_iteration_next
+	public override function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
+	{
+		return "";
+	}
+
+	/** STATIC METHODS */
+	###:migration_stub:class:weak_hash_type:method:concrete_recipe
+	public static function concrete_recipe(): string
+	{
+		return "";
+	}
+}

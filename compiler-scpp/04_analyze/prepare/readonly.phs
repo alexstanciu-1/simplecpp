@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Stored-value write checks stop at reference-identity boundaries, never at inline value fields. */
+final class Readonly_Access
+{
+	###:migration_stub:class:Readonly_Access:method:field
+	public static function field(ast_field_expression $site): ast_instance_field
+	{
+		throw new \Exception("Unported class:Readonly_Access:method:field");
+	}
+
+	/** Borrowed capture chains preserve the owning binding's access mode. */
+	###:migration_stub:class:Readonly_Access:method:readonly_origin
+	public static function readonly_origin(?ast_local_binding $binding): ?ast_local_binding
+	{
+		return null;
+	}
+
+	/** Diagnose writes at the source binding that supplies the read-only storage. */
+	###:migration_stub:class:Readonly_Access:method:require_writable
+	public static function require_writable(ast_node $site, ?ast_local_binding $binding): void
+	{
+	}
+
+	/** Validate a mutation path; only a direct, approved constructor initialization can bypass its own field. */
+	###:migration_stub:class:Readonly_Access:method:write
+	public static function write(ast_expression $site, bool $payload = false, ?ast_instance_field $initializing = null): void
+	{
+	}
+}
+
+/** Transient presence and readonly initialization of fields owned by the current constructor. */
+final class Constructor_Initialization
+{
+	/** PROPERTIES */
+	/** Field states: 0 uninitialized, 1 initialized, 2 path-dependent. @var array<string,int> */
+	###:migration_issue:runtime_specialization:class:Constructor_Initialization:property:states:type:hash<uint8,string> Unavailable runtime specialization: hash<uint8,string>.
+	public hash<uint8,string> $states /** array<string,uint8> */ = [];
+	/** Native non-owning declaring record. */
+	###:migration_issue:ownership:class:Constructor_Initialization:property:record:type:ast_record_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private readonly ast_record_declaration $record;
+
+	/** CONSTRUCTOR */
+	/** Seed the tracked fields from their declaration defaults. */
+	###:migration_stub:class:Constructor_Initialization:method:__construct
+	public function __construct(ast_record_declaration $record)
+	{
+		throw new \Exception("Unported class:Constructor_Initialization:method:__construct");
+	}
+
+	/** METHODS */
+	/** Recognize one direct constructor write before preparing its RHS; settlement follows successful conversion. */
+	###:migration_stub:class:Constructor_Initialization:method:assignment
+	public function assignment(ast_field_expression $site, bool $in_loop): ?ast_instance_field
+	{
+		return null;
+	}
+
+	/** Check direct reads of tracked fields on the current instance. */
+	###:migration_stub:class:Constructor_Initialization:method:read
+	public function read(ast_field_expression $site, ast_instance_field $field): void
+	{
+	}
+
+	###:migration_stub:class:Constructor_Initialization:method:complete
+	public function complete(ast_node $site): void
+	{
+	}
+
+	###:migration_stub:class:Constructor_Initialization:method:uninitialized
+	###:migration_issue:invalid_type:class:Constructor_Initialization:method:uninitialized:return:type:never Preserve non-returning control flow.
+	private function uninitialized(ast_node $site, ast_instance_field $field): never
+	{
+		throw new \Exception("Unported class:Constructor_Initialization:method:uninitialized");
+	}
+}

@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Publish one shared native descriptor per public property of an opted-in model. */
+final class Model_Reflection
+{
+	###:migration_stub:class:Model_Reflection:method:support
+	public static function support(): string
+	{
+		return "";
+	}
+
+	/** Describe the prepared field and its collection element, if present. */
+	###:migration_stub:class:Model_Reflection:method:property_arguments
+	public static function property_arguments(string $model, string $name, ast_instance_field $member, int $slot): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Model_Reflection:method:forward
+	private static function forward(string $native): string
+	{
+		return "";
+	}
+
+	/** Publish immutable descriptors in declaration order across translation units. */
+	###:migration_stub:class:Model_Reflection:method:emit
+	public static function emit(record_type_definition $type, string $prefix): string
+	{
+		return "";
+	}
+
+	/** Emit typed immutable views of the registration fields; lookup is paid only by the caller that binds an attribute.
+	 * @param string[] $members
+	 */
+	###:migration_stub:class:Model_Reflection:method:attributes
+	private static function attributes(ast_node $owner, string $prefix, string $symbol, vector<string> &$members, string &$definitions): string
+	{
+		return "";
+	}
+
+}

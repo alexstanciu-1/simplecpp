@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Written type syntax, e.g. int in int value = 8; resolved facts remain on the owning declaration/expression.
+ * Nested references use first_child and next_sibling in argument order, e.g. vector<int>.
+ */
+class ast_type_reference extends ast_node
+{
+	public readonly string $name;
+	/** Native owning first argument or compound operand; null for a simple type. */
+	public readonly ?ast_type_reference $first_child;
+	/** Native owning next type in written order; all siblings attach to the containing type. */
+	public readonly ?ast_type_reference $next_sibling;
+
+	/** $start/$end: token boundaries; an empty range anchors an implicit type. Build sibling chains from the end. */
+	###:migration_stub:class:ast_type_reference:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
+		?ast_type_reference $first_child = null, ?ast_type_reference $next_sibling = null)
+	{
+		throw new \Exception("Unported class:ast_type_reference:method:__construct");
+	}
+
+	/** Derive the full written identity for diagnostics, inspection and incremental contracts; no retained copy. */
+	###:migration_stub:class:ast_type_reference:method:spelling
+	public function spelling(): string
+	{
+		return "";
+	}
+
+}
+
+/** The closing angle shares a token with assignment. Retain its exact source boundary. */
+final class ast_joined_type_reference extends ast_type_reference
+{
+	private readonly int $closing_end /** uint32 */;
+
+	###:migration_stub:class:ast_joined_type_reference:method:__construct
+	public function __construct(int $start, int $end, string $name, ?ast_type_reference $child,
+		?ast_type_reference $next, set:$closing_end)
+	{
+		throw new \Exception("Unported class:ast_joined_type_reference:method:__construct");
+	}
+
+	###:migration_stub:class:ast_joined_type_reference:method:byte_end
+	public function byte_end(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_joined_type_reference:method:source_text
+	public function source_text(): string
+	{
+		return "";
+	}
+}
+
+/** A trailing T... parameter owns the same storage as vector<T>. */
+final class ast_variadic_type_reference extends ast_type_reference
+{
+	public readonly bool $read_only;
+
+	###:migration_stub:class:ast_variadic_type_reference:method:__construct
+	public function __construct(?ast_type_reference $element, int $end, set:$read_only = false)
+	{
+		throw new \Exception("Unported class:ast_variadic_type_reference:method:__construct");
+	}
+
+	###:migration_stub:class:ast_variadic_type_reference:method:spelling
+	public function spelling(): string
+	{
+		return "";
+	}
+}
+
+/** A reference component in a callable signature, e.g. callback<int&,int&>. */
+final class ast_callable_reference_component extends ast_type_reference
+{
+	public readonly passing_mode $mode;
+
+	###:migration_stub:class:ast_callable_reference_component:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
+		?ast_type_reference $child, ?ast_type_reference $next, set:$mode)
+	{
+		throw new \Exception("Unported class:ast_callable_reference_component:method:__construct");
+	}
+
+	###:migration_stub:class:ast_callable_reference_component:method:spelling
+	public function spelling(): string
+	{
+		return "";
+	}
+}
+
+/** A fixed-array dimension. A named dimension uses the namespace constant path in name. */
+class ast_extent_reference extends ast_type_reference
+{
+}
+
+/** Written integer argument, e.g. 0x4 in fixed_array<byte, 0x4>. Its token range preserves the authored radix. */
+final class ast_extent_literal extends ast_extent_reference
+{
+	public readonly int $extent /** int64 */;
+
+	###:migration_stub:class:ast_extent_literal:method:__construct
+	public function __construct(token_list $tokens, int $position /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_extent_literal:method:__construct");
+	}
+}
+
+/** Infix type syntax such as Base&Readable; the children form one chain in written order. */
+final class ast_compound_type_reference extends ast_type_reference
+{
+	/** Render written operands with their infix separator for diagnostics and signature inspection. */
+	###:migration_stub:class:ast_compound_type_reference:method:spelling
+	public function spelling(): string
+	{
+		return "";
+	}
+}
+
+/** Factory target in new static(...), resolved from the called class during body preparation. */
+final class ast_called_type_reference extends ast_type_reference
+{
+}

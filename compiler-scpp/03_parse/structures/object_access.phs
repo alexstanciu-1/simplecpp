@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One checked class access, e.g. object_cast($n, Leaf::class) or $n instanceof Leaf. */
+final class ast_object_access_expression extends ast_expression implements indirect_name_target
+{
+	/** PROPERTIES */
+	public readonly ast_expression $operand;
+	public readonly ast_type_reference $target;
+	public readonly bool $test;
+
+	/** PREP FACTS */
+	/** Prepared fact: non-owning canonical target; null before successful preparation or after invalidation. */
+	###:migration_issue:ownership:class:ast_object_access_expression:property:target_type:type:?shared_record_type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ?shared_record_type_definition $target_type = null;
+	/** Prepared fact: native check requirement; null until relationship admission succeeds. */
+	private ?bool $dynamic_check = null;
+	/** Prepared fact: a guarded argument consumes the adjusted native pointer. */
+	public bool $used_as_guard = false;
+
+	/** CONSTRUCTOR */
+	/** Own the single evaluated operand and the written target reference. */
+	###:migration_stub:class:ast_object_access_expression:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand, ast_type_reference $target, bool $test)
+	{
+		throw new \Exception("Unported class:ast_object_access_expression:method:__construct");
+	}
+
+	public override function bound_name(): ?name_binding
+	{
+		$name = object_cast($this->operand, ast_name_expression::class);
+		return $name->declaration();
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_object_access_expression:method:settle_access
+	public function settle_access(shared_record_type_definition $target, bool $dynamic): void
+	{
+	}
+
+	###:migration_stub:class:ast_object_access_expression:method:target_type
+	public function target_type(): shared_record_type_definition
+	{
+		throw new \Exception("Unported class:ast_object_access_expression:method:target_type");
+	}
+
+	###:migration_stub:class:ast_object_access_expression:method:dynamic_check
+	public function dynamic_check(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_object_access_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}

@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Existing void return identity; no value literals or variable storage are admitted by preparation. */
+final class type_void extends type_definition
+{
+	private static ?self $instance = null;
+
+	###:migration_stub:class:type_void:method:__construct
+	private function __construct()
+	{
+		throw new \Exception("Unported class:type_void:method:__construct");
+	}
+
+	###:migration_stub:class:type_void:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:type_void:method:instance
+	public static function instance(): self
+	{
+		throw new \Exception("Unported class:type_void:method:instance");
+	}
+}

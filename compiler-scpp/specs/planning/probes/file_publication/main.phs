@@ -1,0 +1,54 @@
+function ephemeral(ast_declaration_interface $head):void {$other=new FuncNode();$head->link_duplicate($other);}
+function test():int {
+ $a = new FuncNode();
+ $b = new FuncNode();
+ $c = new FuncNode();
+ $av vector<ast_declaration_interface> = [];
+ $av[] = $a;
+ $bv vector<ast_declaration_interface> = [];
+ $bv[] = $b;
+ $head = $av[0];
+ $tail = $bv[0];
+ $scope hash<weak<ast_declaration_interface>,string> = [];
+ $scope["func:name"]=weak($head);
+ $head->link_duplicate($tail);
+ if ($head->duplicate_element() !== $tail) {return 1;}
+ $concrete = object_cast($head, FuncNode::class);
+ if ($concrete !== $a) {return 2;}
+ $head->clear_duplicate();
+ ephemeral($head);
+ if ($head->duplicate_element() !== null) {return 13;}
+ $replacement ast_declaration_interface = $c;
+ $replacement->link_duplicate($tail);
+ $scope["func:name"]=weak($replacement);
+ $active=lock($scope["func:name"]);
+ if ($active !== $replacement || $active->duplicate_element() !== $tail) {return 11;}
+ $replacement->clear_duplicate();
+ $scope["func:name"]=weak($tail);
+ if (lock($scope["func:name"]) !== $bv[0]) {return 12;}
+ $replacement->link_duplicate($tail);
+ if ($head->duplicate_element() !== null) {return 3;}
+ if ($replacement->duplicate_element() !== $bv[0]) {return 4;}
+ $idx hash<uint32,string> = [];
+ $idx["name"] = (uint32)0;
+ if ($av[(int)$idx["name"]] !== $head) {return 5;}
+ return 0;
+}
+function publication():int {
+ $root=new FileRoot();
+ try {$root->fields();return 6;} catch(Exception $e) {}
+ $v vector<ast_import> = [];
+ $v[]=new ast_import("x",import_kind::function_only);
+ $v[]=new ast_import("x",import_kind::constant_only);
+ $v[]=new ast_import("x",import_kind::symbol);
+ $v[]=new ast_import("y",import_kind::symbol);
+ $root->complete($v);
+ $p=$root->fields();
+ if ($p->imports[(int)$p->functions["x"]] !== $v[0] || $p->imports[(int)$p->constants["x"]] !== $v[1]) {return 7;}
+ if ((int)$p->functions["y"] !== 3 || (int)$p->constants["y"] !== 3 || hash_contains($p->functions,"missing")) {return 8;}
+ clean($v);
+ try {$root->complete($v);return 9;} catch(Exception $e) {}
+ if ($root->fields() !== $p || count($p->imports) !== 4) {return 10;}
+ return 0;
+}
+return test()+publication()+relink();

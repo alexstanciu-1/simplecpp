@@ -1,0 +1,8 @@
+namespace scpp\compiler {
+/** Bootstrap equivalent of extracting regex_find_span's result<int>. Errors throw before writing the exclusive end. */
+###:migration_stub:function:regex_find_span
+function regex_find_span(string $pattern, string $subject, int $offset /** int64 */, int &$end /** int64 */): int /** int64 */
+{
+	return 0;
+}
+}

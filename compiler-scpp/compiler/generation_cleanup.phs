@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Coordinator-owned retirement at completed success/failure gates; never acknowledges unfinished work. */
+final class Generation_Cleanup
+{
+	/**
+	 * Release this generation's history roots after all readers finish and emitted work is acknowledged.
+	 * The caller owns the successful-publication gate; empty queues alone do not prove that publication succeeded.
+	 * External clients may retain old sessions. Do not mutate their history or break AST/reference cycles manually.
+	 */
+	###:migration_stub:class:Generation_Cleanup:method:close
+	public static function close(compilation_session $session): void
+	{
+	}
+
+	/** After frontend publication and stopped jobs, keep current facts, watches and retry queues intact. */
+	###:migration_stub:class:Generation_Cleanup:method:failed
+	public static function failed(compilation_session $session): void
+	{
+	}
+
+	/** Release coordinator roots only; external sessions/diagnostics retain their own lifetimes. */
+	###:migration_stub:class:Generation_Cleanup:method:release_history
+	private static function release_history(compilation_session $session): void
+	{
+	}
+}

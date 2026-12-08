@@ -1,0 +1,419 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One published runtime name, before selection of an operand-specific signature. */
+interface runtime_export
+{
+}
+
+/** Runtime call candidates after any inferred collection factory has been resolved. */
+interface runtime_call_candidate extends runtime_export
+{
+}
+
+/** Immutable published function signature and C++ binding, e.g. strlen(string): int. */
+readonly class runtime_function implements callable_signature, named_argument_target, runtime_call_candidate, invocation_target
+{
+	###:migration_stub:class:runtime_function:method:variadic_slot
+	public override function variadic_slot(): ?int
+	{
+		return null;
+	}
+
+	/** PROPERTIES */
+	private string $source_name;
+	/** @var type_definition[] Non-owning canonical parameter types in call order. */
+	###:migration_issue:ownership:class:runtime_function:property:parameters:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	public array $parameters /** list<type_definition> */;
+	private type_definition $result;
+	public string $symbol;
+	public string $header;
+	public ?string $adapter_flavor;
+	/** Emit the exact native first argument type when it selects a C++ overload. */
+	public bool $overloaded_first;
+	/** Native member binding; operand zero is the receiver, with mutability in the reference masks. */
+	public bool $receiver_method;
+	/** A written type qualifier selects the binding and is absent from its operands. */
+	public bool $type_qualified;
+	/** Unknown bindings may retain receiver storage beyond the call. */
+	public bool $retains_receiver;
+	public int $required_parameters /** uint32 */;
+	/** One bit per mutable reference argument in the generated signature. */
+	private int $reference_mask /** uint32 */;
+	protected int $const_reference_mask /** uint32 */;
+
+	public ?string $required_module;
+	public ?string $full_arity_argument;
+	public ?array $parameter_names /** list<string>|null */;
+	public bool $exact_arguments;
+	public bool $free_receiver;
+	public bool $fresh_owner;
+	public array $retained_slot_types /** array<class-string,bool> */;
+	public vector<string> $php_argument_labels /** list<string> */;
+	public int $php_exact_inputs /** uint32 */;
+	public array $value_tail_types /** array<class-string,bool> */;
+	public ?int $borrowed_local /** uint32 */;
+
+	/** CONSTRUCTOR */
+	/**
+	 * @param type_definition[] $parameters
+	 * @param string[]|null $parameter_names Published named-call labels in declaration order.
+	 * @param array<class-string,bool> $retained_slot_types Eligible exact types in a variadic tail retained by the receiver.
+	 * @param array<class-string,bool> $value_tail_types Exact scalar types accepted after fixed inputs for a synchronous call.
+	 * @param string[] $php_argument_labels Diagnostic labels for slots with a published PHP admission policy.
+	 */
+	###:migration_stub:class:runtime_function:method:__construct
+	###:migration_map:class:runtime_function:method:__construct:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
+	###:migration_issue:nullable:class:runtime_function:method:__construct:parameter:parameter_names:type:?array Distinguish unpublished names from an empty published signature.
+	###:migration_issue:nullable:class:runtime_function:property:parameter_names:type:?array Distinguish unpublished names from an empty published signature.
+	###:migration_issue:default:class:runtime_function:method:__construct:parameter:retained_slot_types:type:array Preserve the collection default when omitted.
+	###:migration_issue:identity_key:class:runtime_function:method:__construct:parameter:retained_slot_types:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_issue:identity_key:class:runtime_function:property:retained_slot_types:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_issue:default:class:runtime_function:method:__construct:parameter:php_argument_labels:type:array Preserve the collection default when omitted.
+	###:migration_map:class:runtime_function:method:__construct:parameter:php_argument_labels:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_issue:default:class:runtime_function:method:__construct:parameter:value_tail_types:type:array Preserve the collection default when omitted.
+	###:migration_issue:identity_key:class:runtime_function:method:__construct:parameter:value_tail_types:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_issue:identity_key:class:runtime_function:property:value_tail_types:type:array Select stable native registry type identities for PHP class-string keys.
+	public function __construct(string $name, array $parameters /** list<type_definition> */, type_definition $result, string $symbol, string $header, ?string $adapter_flavor = null, ?int $required_parameters /** uint32 */ = null, int $reference_mask /** uint32 */ = 0, bool $overloaded_first = false, int $const_reference_mask /** uint32 */ = 0, bool $receiver_method = false, bool $retains_receiver = true, bool $type_qualified = false, set:$required_module = null, set:$full_arity_argument = null, set:$parameter_names = null, set:$exact_arguments = false, set:$free_receiver = false, set:$fresh_owner = false, set:$retained_slot_types = [], set:$php_argument_labels = [], set:$php_exact_inputs = 0, set:$value_tail_types = [], set:$borrowed_local = null)
+	{
+		throw new \Exception("Unported class:runtime_function:method:__construct");
+	}
+
+	public override function parameter_count(): int
+	{
+		return count($this->parameters);
+	}
+
+	public override function parameter_name(int $slot): string
+	{
+		return $this->parameter_names[$slot];
+	}
+
+	public override function parameter_required(int $slot): bool
+	{
+		return $slot < $this->required_parameters;
+	}
+
+	/** METHODS */
+	###:migration_stub:class:runtime_function:method:is_reference
+	public function is_reference(int $index /** uint32 */): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:runtime_function:method:is_const_reference
+	public function is_const_reference(int $index /** uint32 */): bool
+	{
+		return false;
+	}
+
+	/** A PHP value parameter is typed unless its publication requires an exact operand or writable slot. */
+	###:migration_stub:class:runtime_function:method:php_value_input
+	public function php_value_input(int $slot): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:runtime_function:method:name
+	public function name(): string
+	{
+		return "";
+	}
+
+	/** Preserve the native ownership and writable-slot policy. @param type_definition[] $parameters */
+	###:migration_stub:class:runtime_function:method:with_inputs
+	###:migration_map:class:runtime_function:method:with_inputs:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
+	public function with_inputs(array $parameters /** list<type_definition> */, string $header): self
+	{
+		throw new \Exception("Unported class:runtime_function:method:with_inputs");
+	}
+
+	###:migration_stub:class:runtime_function:method:return_type_def
+	public function return_type_def(): type_definition
+	{
+		throw new \Exception("Unported class:runtime_function:method:return_type_def");
+	}
+}
+
+/** Published runtime signatures selected by arity and one exact operand type: number_format or boxed has/remove. */
+readonly class runtime_overloads implements runtime_call_candidate
+{
+	/** @var array<int,runtime_function|array<class-string<type_definition>,runtime_function>> */
+	###:migration_issue:union:class:runtime_overloads:property:by_arity:type:array Preserve arity and type dispatch, including any direct binding without a second lookup.
+	public array $by_arity /** array<uint32,runtime_function|array<class-string<type_definition>,runtime_function>> */;
+	/** Operand selecting the overload; receiver methods count the receiver as operand zero. */
+	public int $argument_index /** uint32 */;
+	public bool $receiver_method;
+
+	public ?type_definition $list_context;
+	public ?string $required_module;
+	public bool $project_selector;
+
+	/** @param array<int,runtime_function|array<class-string<type_definition>,runtime_function>> $by_arity */
+	###:migration_stub:class:runtime_overloads:method:__construct
+	###:migration_issue:union:class:runtime_overloads:method:__construct:parameter:by_arity:type:array Preserve arity and type dispatch, including any direct binding without a second lookup.
+	public function __construct(array $by_arity /** array<uint32,runtime_function|array<class-string<type_definition>,runtime_function>> */, int $argument_index /** uint32 */ = 0, bool $receiver_method = false, set:$list_context = null, set:$required_module = null, set:$project_selector = false)
+	{
+		throw new \Exception("Unported class:runtime_overloads:method:__construct");
+	}
+}
+
+/** A subject overload can also take ordered pattern and replacement collections. */
+final readonly class rewrite_rule_overloads extends runtime_overloads
+{
+	public array $rule_types;
+	public string $rule_header;
+
+	/** @param array<int,array<class-string<type_definition>,runtime_function>> $by_arity
+	 * @param array<class-string<type_definition>,type_definition> $rule_types
+	 */
+	###:migration_stub:class:rewrite_rule_overloads:method:__construct
+	###:migration_issue:union:class:rewrite_rule_overloads:method:__construct:parameter:by_arity:type:array Preserve arity and type dispatch, including any direct binding without a second lookup.
+	###:migration_issue:identity_key:class:rewrite_rule_overloads:method:__construct:parameter:rule_types:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_issue:identity_key:class:rewrite_rule_overloads:property:rule_types:type:array Select stable native registry type identities for PHP class-string keys.
+	public function __construct(array $by_arity, int $argument_index, type_definition $list_context, bool $project_selector,
+		string $required_module, set:$rule_types, set:$rule_header)
+	{
+		throw new \Exception("Unported class:rewrite_rule_overloads:method:__construct");
+	}
+}
+
+/** A PHP observation resolved through the operand's structural encoding capability. */
+final readonly class dump_contract extends runtime_overloads
+{
+}
+
+/** One synchronous observation of the prepared operand. */
+final readonly class dump_function extends runtime_function
+{
+	###:migration_stub:class:dump_function:method:__construct
+	public function __construct(type_definition $input)
+	{
+		throw new \Exception("Unported class:dump_function:method:__construct");
+	}
+}
+
+/** Published leaf encoders also define the admissible fields of a data record. */
+final readonly class json_encoder_overloads extends runtime_overloads
+{
+	public string $record_header;
+
+	/** @param array<class-string<type_definition>,runtime_function> $encoders */
+	###:migration_stub:class:json_encoder_overloads:method:__construct
+	###:migration_issue:identity_key:class:json_encoder_overloads:method:__construct:parameter:encoders:type:array Select stable native registry type identities for PHP class-string keys.
+	public function __construct(array $encoders, set:$record_header)
+	{
+		throw new \Exception("Unported class:json_encoder_overloads:method:__construct");
+	}
+}
+
+/** Keep the borrowed argument and its concrete record declaration available to the calling unit. */
+final readonly class record_encode_function extends runtime_function
+{
+	public record_type_definition $target;
+
+	###:migration_stub:class:record_encode_function:method:__construct
+	public function __construct(set:$target, type_definition $input, runtime_function $published, json_encoder_overloads $encoders)
+	{
+		throw new \Exception("Unported class:record_encode_function:method:__construct");
+	}
+}
+
+/** Published scalar and sequence readers for a typed record destination. */
+final readonly class json_decoder_contract extends runtime_overloads
+{
+	public string $header;
+	public array $sequences;
+
+	/** @param array<class-string<type_definition>,string> $sequences */
+	###:migration_stub:class:json_decoder_contract:method:__construct
+	###:migration_issue:default:class:json_decoder_contract:method:__construct:parameter:sequences:type:array Preserve the collection default when omitted.
+	###:migration_issue:identity_key:class:json_decoder_contract:method:__construct:parameter:sequences:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_issue:identity_key:class:json_decoder_contract:property:sequences:type:array Select stable native registry type identities for PHP class-string keys.
+	public function __construct(set:$header, set:$sequences = [])
+	{
+		throw new \Exception("Unported class:json_decoder_contract:method:__construct");
+	}
+}
+
+/** Nominal target used both for source typing and its concrete C++ declaration. */
+final readonly class record_decode_function extends runtime_function
+{
+	public record_type_definition $target;
+
+	###:migration_stub:class:record_decode_function:method:__construct
+	public function __construct(set:$target, json_decoder_contract $contract, bool $cursor)
+	{
+		throw new \Exception("Unported class:record_decode_function:method:__construct");
+	}
+}
+
+/** The selected traversal and callback signature for a typed collection transform. */
+final readonly class collection_transform_function extends runtime_function
+{
+	public bool $filter;
+
+	###:migration_stub:class:collection_transform_function:method:__construct
+	public function __construct(runtime_factory $operation, type_definition $input, ?type_definition $callable,
+		type_definition $output, set:$filter)
+	{
+		throw new \Exception("Unported class:collection_transform_function:method:__construct");
+	}
+}
+
+/** PHP kind observations inspect a box at runtime or use the prepared source type. */
+final readonly class php_kind_predicate extends runtime_overloads
+{
+	public value_kind $kind;
+
+	###:migration_stub:class:php_kind_predicate:method:__construct
+	public function __construct(set:$kind)
+	{
+		throw new \Exception("Unported class:php_kind_predicate:method:__construct");
+	}
+}
+
+/** Membership walks native collection values and stops at the first equal element. */
+final readonly class collection_membership_function extends runtime_function
+{
+}
+
+/** The argument still evaluates once when its kind is statically known. */
+final readonly class prepared_kind_predicate extends runtime_function
+{
+	public value_kind $kind;
+	public ?bool $answer;
+
+	###:migration_stub:class:prepared_kind_predicate:method:__construct
+	public function __construct(string $name, type_definition $type, set:$kind, set:$answer)
+	{
+		throw new \Exception("Unported class:prepared_kind_predicate:method:__construct");
+	}
+}
+
+/** Free factory names are visible before their operand-dependent signatures are known. */
+interface inferred_runtime_factory extends runtime_export
+{
+}
+
+/** Publication selects the result family. The resolved provider supplies its count and fill signature. */
+final readonly class collection_fill_factory implements inferred_runtime_factory
+{
+	public string $name;
+	private string $family;
+
+	public function __construct(set:$name, set:$family)
+	{
+	}
+
+	###:migration_stub:class:collection_fill_factory:method:bind
+	public function bind(type_definition $element): ?runtime_function
+	{
+		return null;
+	}
+}
+
+/** Cached catalog entry for an operation selected by its enum identity. */
+final readonly class runtime_operation_factory implements inferred_runtime_factory
+{
+	public runtime_factory $operation;
+
+	public function __construct(set:$operation)
+	{
+	}
+}
+
+/** Published free functions whose signatures depend on source operand types. */
+enum runtime_factory: uint8
+{
+	case array_map = 0;
+	case array_filter = 1;
+	case in_array = 2;
+	case collection_map = 3;
+	case collection_filter = 4;
+	case sequence_map = 5;
+	case sequence_filter = 6;
+	case keyed_map = 7;
+	case keyed_filter = 8;
+}
+
+/** Published PHP callback row types, keyed by canonical source type name. */
+final readonly class regex_callback_overloads extends runtime_overloads
+{
+	private string $name;
+	public bool $table;
+	private int $allowed_flags;
+	private array $rows;
+	private array $subjects;
+	public array $pattern_inputs;
+
+	/** @param array<string,array{type_definition,array<class-string,string>,int}> $rows
+	 * @param array<class-string,type_definition> $subjects Subject class to falseable result.
+	 * @param array<class-string,type_definition> $pattern_inputs
+	 */
+	###:migration_stub:class:regex_callback_overloads:method:__construct
+	###:migration_issue:record_shape:class:regex_callback_overloads:method:__construct:parameter:rows:type:array Regex row holds a type, a class-keyed binding table and integer metadata.
+	###:migration_issue:record_shape:class:regex_callback_overloads:property:rows:type:array Regex row holds a type, a class-keyed binding table and integer metadata.
+	###:migration_issue:identity_key:class:regex_callback_overloads:method:__construct:parameter:subjects:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_issue:identity_key:class:regex_callback_overloads:property:subjects:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_issue:identity_key:class:regex_callback_overloads:method:__construct:parameter:pattern_inputs:type:array Select stable native registry type identities for PHP class-string keys.
+	###:migration_issue:identity_key:class:regex_callback_overloads:property:pattern_inputs:type:array Select stable native registry type identities for PHP class-string keys.
+	public function __construct(set:$name, set:$table, set:$allowed_flags, set:$rows, set:$subjects, set:$pattern_inputs)
+	{
+		throw new \Exception("Unported class:regex_callback_overloads:method:__construct");
+	}
+
+	/** Resolve a concrete adapter from the row type of its single string-producing callback. */
+	###:migration_stub:class:regex_callback_overloads:method:binding
+	public function binding(?type_definition $row, ast_expression $site, ?type_definition $subject = null, ?type_definition $pattern = null): regex_callback_function
+	{
+		throw new \Exception("Unported class:regex_callback_overloads:method:binding");
+	}
+}
+
+/** Regex consumes owned-callable values synchronously. The concrete adapter borrows each callable for one native call. */
+final readonly class regex_callback_function extends runtime_function
+{
+	public owned_callable_type $callback;
+
+	private bool $table;
+	private ?int $capture_flags;
+	private int $allowed_flags;
+
+	/** Resolve the canonical capture callback and the ordered hash used by the array form. */
+	###:migration_stub:class:regex_callback_function:method:__construct
+	public function __construct(string $name, type_definition $input, set:$table, string $header, bool $count_output = false, set:$capture_flags = null, set:$allowed_flags = 0, ?type_definition $subject = null, ?type_definition $result = null, ?type_definition $pattern = null)
+	{
+		throw new \Exception("Unported class:regex_callback_function:method:__construct");
+	}
+
+	/** Borrow a callable for the duration of replacement, walking table entries in insertion order. */
+	###:migration_stub:class:regex_callback_function:method:adapter
+	public function adapter(int $arity): cpp_inline_adapter
+	{
+		throw new \Exception("Unported class:regex_callback_function:method:adapter");
+	}
+}
+
+
+/** The variadic tail consists of exact caller slots whose lifetime preparation has proven. */
+final readonly class borrowed_slot_function extends runtime_function
+{
+	private int $tail_start /** uint32 */;
+
+	/** @param type_definition[] $parameters Fixed published operands followed by the prepared slots. */
+	###:migration_stub:class:borrowed_slot_function:method:__construct
+	###:migration_map:class:borrowed_slot_function:method:__construct:parameter:parameters:from:array:to:vector<type_definition> Preserve occurrence order.
+	public function __construct(runtime_function $signature, array $parameters /** list<type_definition> */)
+	{
+		throw new \Exception("Unported class:borrowed_slot_function:method:__construct");
+	}
+
+	###:migration_stub:class:borrowed_slot_function:method:is_reference
+	public function is_reference(int $index /** uint32 */): bool
+	{
+		return false;
+	}
+}

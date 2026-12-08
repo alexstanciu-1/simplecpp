@@ -1,0 +1,161 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** General change state shared by compiler models; native uint8 intent. */
+enum change_status: int {
+	case none = 0;
+	case added = 1;
+	case removed = 2;
+	case changed = 3;
+}
+
+/** Owns the selected graph; entry references a module owned by modules. */
+final class compilation_session
+{
+	/** PROPERTIES */
+	/** @var module[] Native owning index. */
+	public readonly hash<module,string> $modules /** array<string,module> */;
+	/** Native non-owning reference into modules. */
+	###:migration_issue:ownership:class:compilation_session:property:entry:type:module Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public readonly module $entry;
+	/** Native namespace root selected for this application. Empty selects global emission. */
+	public readonly string $cpp_namespace;
+	public readonly bool $group_async_methods;
+	/** Native shared-owning immutable type export selection for this application. */
+	public readonly type_availability $type_availability;
+	/**
+	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
+	 * Native shared-owning; retains prior syntax generations.
+	 */
+	public ?compilation_session $previous = null;
+	/** @var array<string,ast_file_node> Compiler-owned virtual companion sources. */
+	public hash<ast_file_node,string> $companions = [];
+	/** Published generator directory and its target at discovery time. */
+	public ?string $generated_directory = null;
+	public ?string $generated_target = null;
+	/**
+	 * Null until the entire frontend generation has completed successfully.
+	 * Native shared-owning; live across frontend generations.
+	 */
+	public ?scope $scope = null;
+	/** Sequential lifecycle; successful replacement retires the prior session. */
+	public bool $is_current = true;
+	/** Native shared-owning; shared by current and retained sessions. */
+	public Dependency_Watches $dependency_watches;
+	/** Native shared-owning; one pending-body set follows the current session lineage. */
+	public preparation_work $preparation_work;
+	/** @var source_unit[] Removed records reference old ASTs; native owning records with shared-owning retained ASTs. */
+	public vector<source_unit> $removed_sources /** list<source_unit> */ = [];
+
+	public readonly bool $reflection;
+
+	/** CONSTRUCTOR */
+	/** @param module[] $modules */
+	###:migration_stub:class:compilation_session:method:__construct
+	###:migration_map:class:compilation_session:method:__construct:parameter:modules:from:array:to:hash<module,string> Preserve string keys and insertion order.
+	public function __construct(array $modules /** array<string,module> */, module $entry, string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, set:$reflection = false)
+	{
+		throw new \Exception("Unported class:compilation_session:method:__construct");
+	}
+
+	/** METHODS */
+	/** Source keys retain the existing single-module bundle spelling. */
+	###:migration_stub:class:compilation_session:method:source_key
+	public function source_key(source_unit $source): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:compilation_session:method:entry_key
+	public function entry_key(): string
+	{
+		return "";
+	}
+
+	/**
+	 * References only: module membership remains the source-unit owner.
+	 *
+	 * @return source_unit[]
+	 */
+	###:migration_stub:class:compilation_session:method:units
+	###:migration_map:class:compilation_session:method:units:return:from:array:to:hash<source_unit,string> Preserve string keys and insertion order.
+	public function units(): array /** array<string,source_unit> */
+	{
+		return [];
+	}
+
+	/**
+	 * A complete frontend inventory is required before global publication.
+	 *
+	 * Return: non-owning references.
+	 *
+	 * @return ast_file_node[]
+	 */
+	###:migration_stub:class:compilation_session:method:files
+	###:migration_map:class:compilation_session:method:files:return:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
+	public function files(): array /** array<string,ast_file_node> */
+	{
+		return [];
+	}
+}
+
+/** Common source/runtime module owner; e.g. app depends on core through a non-owning link. */
+final class module
+{
+	public ?Expression_Providers $expressions = null;
+	public readonly string $name;
+	public readonly string $root;
+	/** @var string[] Manually built link inputs, unchecked. */
+	public readonly vector<string> $artifacts /** list<string> */;
+	/** Canonical configuration input; null for explicit in-memory inventories. */
+	public readonly ?string $manifest;
+	/** default: compiler source; c++: native translation units. */
+	public readonly string $type;
+	/** @var module[] Native non-owning references. */
+	###:migration_issue:ownership:class:module:property:dependencies:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	public array $dependencies /** array<string,module> */ = [];
+	/** @var source_unit[] Native owning index. */
+	public hash<source_unit,string> $sources /** array<string,source_unit> */ = [];
+	/** Native non-owning reference; null for library modules. */
+	###:migration_issue:ownership:class:module:property:entry:type:?source_unit Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public ?source_unit $entry = null;
+
+	/** @param string[] $artifacts */
+	###:migration_stub:class:module:method:__construct
+	###:migration_issue:default:class:module:method:__construct:parameter:artifacts:type:array Preserve the collection default when omitted.
+	###:migration_map:class:module:method:__construct:parameter:artifacts:from:array:to:vector<string> Preserve occurrence order.
+	public function __construct(string $name, string $root, string $type = 'default', ?string $manifest = null,
+		array $artifacts /** list<string> */ = [])
+	{
+		throw new \Exception("Unported class:module:method:__construct");
+	}
+}
+
+/** Stable module-relative identity, e.g. app/main.cpp; the AST owns its tokens and source snapshot. */
+final class source_unit
+{
+	/** Native non-owning owner backlink. */
+	###:migration_issue:ownership:class:source_unit:property:module:type:module Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public readonly module $module;
+	public readonly string $path;
+	public readonly flavor $flavor;
+	public change_status $status = change_status::none;
+	/** Filesystem timestamp in seconds. */
+	public int $mtime /** int64 */ = 0;
+	/** File size in bytes. */
+	public int $size /** uint64 */ = 0;
+	/**
+	 * Retained frontend root; unchanged generations share this reference. Null before
+	 * collection/native inputs.
+	 * Native shared-owning; unchanged roots survive across generations.
+	 */
+	public ?ast_file_node $ast = null;
+
+	###:migration_stub:class:source_unit:method:__construct
+	public function __construct(module $module, string $path, flavor $flavor)
+	{
+		throw new \Exception("Unported class:source_unit:method:__construct");
+	}
+}

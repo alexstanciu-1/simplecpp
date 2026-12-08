@@ -1,0 +1,200 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Quoted source spelling is preserved; semantic preparation owns byte decoding.
+ *
+ * String literal syntax:
+ * ```text
+ * echo "line\n";
+ * ```
+ * The expression retains quoted source spelling; preparation decodes the newline.
+ */
+class ast_string_expression extends ast_expression
+{
+	/** Prepared fact: decoded bytes; null means unprepared, empty string is valid. */
+	protected ?string $decoded_bytes = null;
+
+	###:migration_stub:class:ast_string_expression:method:settle_bytes
+	public function settle_bytes(string $bytes): void
+	{
+	}
+
+	###:migration_stub:class:ast_string_expression:method:bytes
+	public function bytes(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_string_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Unquoted brace property name whose spelling supplies literal string bytes. */
+final class ast_property_name_string extends ast_string_expression {
+}
+
+/** A subrange of a single quoted token, measured in source bytes. */
+trait ast_string_part_range
+{
+	public readonly int $offset /** uint32 */;
+	public readonly int $length /** uint32 */;
+
+	###:migration_stub:class:ast_string_part_range:method:byte_start
+	public function byte_start(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_string_part_range:method:byte_end
+	public function byte_end(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_string_part_range:method:source_text
+	public function source_text(): string
+	{
+		return "";
+	}
+}
+
+/** String expression spanning part of an enclosing token. */
+abstract class ast_string_token_slice extends ast_string_expression
+{
+	use ast_string_part_range;
+
+	###:migration_stub:class:ast_string_token_slice:method:__construct
+	public function __construct(int $token /** uint32 */, int $offset /** uint32 */, int $length /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_string_token_slice:method:__construct");
+	}
+}
+
+/** Literal bytes between insertion markers. */
+final class ast_interpolation_text extends ast_string_token_slice {
+}
+
+/** Quoted key decoded by ordinary single-quoted literal rules. */
+final class ast_interpolation_key extends ast_string_token_slice {
+}
+
+/** Prepared formatting shared by named, indexed and field insertions. */
+trait ast_interpolation_conversion
+{
+	/** Non-owning prepared link to the core interface method or a cached runtime formatter. */
+	public weak<callable_signature> $text_formatter;
+	/** Prepared fact: scalar-to-string operation, cleared for incremental re-preparation. */
+	private ?int $conversion /** uint16|null */ = null;
+
+	/** Select scalar formatting, including runtime kind selection for a PHP mixed operand. */
+	###:migration_stub:class:ast_interpolation_conversion:method:prepare_text
+	public function prepare_text(type_definition $string): void
+	{
+	}
+
+	###:migration_stub:class:ast_interpolation_conversion:method:conversion
+	public function conversion(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	protected function reset_text_conversion(): void
+	{
+		$this->conversion = null;
+		$empty weak<callable_signature>;
+		$this->text_formatter = $empty;
+	}
+}
+
+/** Local or parameter insertion; its name span points inside the quoted token. */
+final class ast_interpolation_name extends ast_name_expression
+{
+	use ast_string_part_range;
+	use ast_interpolation_conversion;
+
+	public override function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->reset_text_conversion();
+	}
+
+	###:migration_stub:class:ast_interpolation_name:method:__construct
+	public function __construct(string $name, int $token /** uint32 */, int $offset /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_interpolation_name:method:__construct");
+	}
+}
+
+/** A braced PHP insertion whose value comes from an ordinary indexed read. */
+final class ast_interpolation_index extends ast_index_expression
+{
+	use ast_interpolation_conversion;
+
+	public override function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->reset_text_conversion();
+	}
+
+	###:migration_stub:class:ast_interpolation_index:method:byte_start
+	public function byte_start(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_interpolation_index:method:byte_end
+	public function byte_end(): int /** uint32 */
+	{
+		return 0;
+	}
+}
+
+/** PHP "{$row->name}" formats one declared field using ordinary member access. */
+final class ast_interpolation_field extends ast_field_expression
+{
+	use ast_interpolation_conversion;
+
+	public override function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->reset_text_conversion();
+	}
+
+	###:migration_stub:class:ast_interpolation_field:method:byte_start
+	public function byte_start(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_interpolation_field:method:byte_end
+	public function byte_end(): int /** uint32 */
+	{
+		return 0;
+	}
+}
+
+/** Ordered text and local references that produce one owned string, e.g. "Hello $name". */
+final class ast_interpolated_string extends ast_expression
+{
+	/** @var (ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field)[] */
+	###:migration_issue:union:class:ast_interpolated_string:property:parts:type:array Ordered substitutions mix token slices and expression nodes. Verify narrowing without losing the original span.
+	public readonly array $parts /** list<ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field> */;
+
+	/** @param (ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field)[] $parts */
+	###:migration_stub:class:ast_interpolated_string:method:__construct
+	###:migration_issue:union:class:ast_interpolated_string:method:__construct:parameter:parts:type:array Ordered substitutions mix token slices and expression nodes. Verify narrowing without losing the original span.
+	public function __construct(int $token /** uint32 */, array $parts /** list<ast_interpolation_text|ast_interpolation_name|ast_interpolation_index|ast_interpolation_field> */)
+	{
+		throw new \Exception("Unported class:ast_interpolated_string:method:__construct");
+	}
+
+	###:migration_stub:class:ast_interpolated_string:method:settle_string
+	public function settle_string(type_definition $string): void
+	{
+	}
+}

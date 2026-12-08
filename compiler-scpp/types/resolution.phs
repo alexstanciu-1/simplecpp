@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Resolve written types once at declaration/cast boundaries; generated registration owns available families and exports. */
+final class Type_Resolution
+{
+	private const string VARIADIC_FAMILY = 'vector';
+
+	/** Contextual packs must have the same canonical storage as a written T... signature. */
+	###:migration_stub:class:Type_Resolution:method:supports_variadic_pack
+	public static function supports_variadic_pack(?type_definition $type): bool
+	{
+		return false;
+	}
+
+	/** Runtime types resolve directly. Application types register a body watch even when lookup fails. */
+	###:migration_stub:class:Type_Resolution:method:local
+	public static function local(ast_type_reference $syntax, scope $symbols, ast_function_body $body, ?Dependency_Watches $dependencies): ?type_definition
+	{
+		return null;
+	}
+
+	/** Fixed extents currently have inline local and field storage only. */
+	###:migration_stub:class:Type_Resolution:method:storage
+	public static function storage(ast_type_reference $syntax, scope $symbols, ?string $namespace, dependency_watcher $watcher,
+		?Dependency_Watches $dependencies): ?type_definition
+	{
+		return null;
+	}
+
+	/** Resolve runtime signature types directly; callables watch the nominal records named in their signatures. */
+	###:migration_stub:class:Type_Resolution:method:signature
+	public static function signature(ast_type_reference $syntax, scope $symbols, ast_function_declaration $function,
+		?Dependency_Watches $dependencies, bool $allow_void = false, ?dependency_watcher $watcher = null): ?type_definition
+	{
+		return null;
+	}
+
+	/** Resolve union arms through stable nominal entries after all class ancestry has settled. */
+	###:migration_stub:class:Type_Resolution:method:class_union
+	public static function class_union(ast_compound_type_reference $syntax, scope $symbols, ?string $namespace,
+		dependency_watcher $watcher, ?Dependency_Watches $dependencies): class_union_type_definition
+	{
+		throw new \Exception("Unported class:Type_Resolution:method:class_union");
+	}
+
+	/** Settle one signature at the parameter boundary with the same component lookup as a direct function. */
+	###:migration_stub:class:Type_Resolution:method:callback
+	public static function callback(ast_parameter_declaration $parameter, scope $symbols, ast_function_declaration $function,
+		dependency_watcher $watcher, ?Dependency_Watches $dependencies): callback_type_definition
+	{
+		throw new \Exception("Unported class:Type_Resolution:method:callback");
+	}
+
+	/** Resolve the ordered components shared by function-pointer callbacks and owned callable locals. */
+	###:migration_stub:class:Type_Resolution:method:callback_signature
+	private static function callback_signature(ast_type_reference $syntax, scope $symbols, ?string $namespace,
+		dependency_watcher $watcher, ?Dependency_Watches $dependencies): callback_type_definition
+	{
+		throw new \Exception("Unported class:Type_Resolution:method:callback_signature");
+	}
+
+	###:migration_stub:class:Type_Resolution:method:readonly_collection_input
+	public static function readonly_collection_input(?type_definition $type): bool
+	{
+		return false;
+	}
+
+	/** Inline values and intersection projection are outside the fixed by-value callback ABI. */
+	###:migration_stub:class:Type_Resolution:method:callback_component
+	public static function callback_component(?type_definition $type): bool
+	{
+		return false;
+	}
+
+	/** Explicit handles name one nominal record payload; classes already have shared storage. */
+	###:migration_stub:class:Type_Resolution:method:handle
+	private static function handle(ast_type_reference $syntax, scope $symbols, ?string $namespace,
+		dependency_watcher $watcher, ?Dependency_Watches $dependencies): record_handle_definition
+	{
+		throw new \Exception("Unported class:Type_Resolution:method:handle");
+	}
+
+	/** Share canonical lookup and missing-symbol watches between local and inline field declarations. */
+	###:migration_stub:class:Type_Resolution:method:named
+	public static function named(ast_type_reference $syntax, scope $symbols, ?string $namespace, dependency_watcher $watcher,
+		?Dependency_Watches $dependencies, bool $allow_void = false): ?type_definition
+	{
+		return null;
+	}
+
+	/** Resolve the nullable element once, then select its nominal owner or published runtime carrier. */
+	###:migration_stub:class:Type_Resolution:method:optional_type
+	private static function optional_type(ast_type_reference $syntax, scope $symbols, ?string $namespace,
+		dependency_watcher $watcher, ?Dependency_Watches $dependencies): ?type_definition
+	{
+		return null;
+	}
+
+	/** Select a resolved payload's published optional representation. */
+	###:migration_stub:class:Type_Resolution:method:nullable_value
+	public static function nullable_value(type_definition $target): ?type_definition
+	{
+		return null;
+	}
+
+	/** Subscribe to the stable nominal key, including a missing declaration that may be added later. */
+	###:migration_stub:class:Type_Resolution:method:application
+	private static function application(ast_type_reference $syntax, scope $symbols, dependency_watcher $watcher,
+		?Dependency_Watches $dependencies): ?type_definition
+	{
+		return null;
+	}
+
+	/** Core-class fallback follows imports and honors a source declaration found by the caller. */
+	###:migration_stub:class:Type_Resolution:method:core_class
+	public static function core_class(ast_file_node $file, string $name): ?type_exception
+	{
+		return null;
+	}
+
+	/** Preserve simple-name lookup; validate arity and resolve each argument once before specialization lookup. */
+	###:migration_stub:class:Type_Resolution:method:resolve
+	public static function resolve(ast_type_reference $syntax, bool $allow_void = false, ?scope $symbols = null,
+		?string $namespace = null, ?dependency_watcher $watcher = null, ?Dependency_Watches $dependencies = null): ?type_definition
+	{
+		return null;
+	}
+
+	/** Resolve a canonical vector or keyed collection from already prepared element types. */
+	###:migration_stub:class:Type_Resolution:method:collection
+	public static function collection(string $family, type_definition $element, ?type_definition $key): ?type_definition
+	{
+		return null;
+	}
+
+	/** Select a published specialization from already resolved arguments. */
+	###:migration_stub:class:Type_Resolution:method:specialize
+	private static function specialize(ast_type_reference $syntax, type_definition $element, ?type_definition $key = null): type_definition
+	{
+		throw new \Exception("Unported class:Type_Resolution:method:specialize");
+	}
+	/** Resolve each written argument once and retain its own diagnostic location. */
+	###:migration_stub:class:Type_Resolution:method:argument
+	private static function argument(ast_type_reference $syntax, ?scope $symbols, ?string $namespace,
+		?dependency_watcher $watcher, ?Dependency_Watches $dependencies): type_definition
+	{
+		throw new \Exception("Unported class:Type_Resolution:method:argument");
+	}
+
+}

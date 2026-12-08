@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Output bindings for literal bytes and borrowed string values. */
+final class Cpp_Output
+{
+	/** Literals supply their decoded byte span. String expressions bind directly to the runtime parameter. */
+	###:migration_stub:class:Cpp_Output:method:string
+	public static function string(ast_expression $value, ?string $operand, string $symbol, string $literal_symbol): string
+	{
+		return "";
+	}
+}

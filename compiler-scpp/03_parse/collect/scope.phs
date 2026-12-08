@@ -1,0 +1,88 @@
+namespace scpp\compiler {
+/**
+ * Collects an inventory of declarations, then publishes one head per key; only the declaring scope
+ * links duplicates.
+ */
+final class Scope_Collection
+{
+	/** PROPERTIES */
+	/** Native retained until publication; destination is owned by AST or session. */
+	private readonly scope $scope;
+	// Pin candidate syntax until publication completes. Repeated identity is
+	// rejected during validation, before any published slot changes.
+	private vector<ast_declaration_interface> $pending;
+	private bool $published = false;
+
+	public function __construct(scope $scope) {
+		$this->scope = $scope;
+	}
+
+	public function declare(ast_declaration_interface $declaration): void {
+		$this->require_open();
+		$this->pending[] = $declaration;
+	}
+
+	public function import(ast_declaration_interface $declaration): void {
+		$this->declare($declaration);
+	}
+
+	public function inventory(): vector<ast_declaration_interface> {
+		return $this->pending;
+	}
+
+	/** Coordinator selects deterministic publication order without grouping declarations into per-key lists. */
+	###:migration_stub:class:Scope_Collection:method:order
+	###:migration_issue:invalid_type:class:Scope_Collection:method:order:parameter:compare:type:callable Review the native contract and ownership before translation.
+	public function order(callable $compare): void
+	{
+	}
+
+	/** File indexes retain their own first reference, but do not own a second duplicate chain. */
+	###:migration_stub:class:Scope_Collection:method:publish_references
+	public function publish_references(): scope
+	{
+		throw new \Exception("Unported class:Scope_Collection:method:publish_references");
+	}
+
+	/** After successful collection and the reader barrier, rebuild the declaring scope's chains in place. */
+	public function publish(?scope $previous = null): scope {
+		$this->require_open();
+		$target scope = $this->scope;
+		if ($previous !== null) { $target = $previous; }
+		$target->publish($this->pending);
+		$this->published = true;
+		$this->pending = [];
+		return $target;
+	}
+
+	/**
+	 * Replace only affected chains, preserving declarations from unchanged source roots in those chains.
+	 * @param bool[] $removed Retired declaration object identities.
+	 * @param bool[] $keys Affected symbol keys from retired and incoming declarations.
+	 */
+	###:migration_stub:class:Scope_Collection:method:publish_changes
+	###:migration_issue:identity_key:class:Scope_Collection:method:publish_changes:parameter:removed:type:array Sparse syntax identities must survive duplicate relinking until publication finishes. Check detached indexes and retirement.
+	###:migration_map:class:Scope_Collection:method:publish_changes:parameter:keys:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	###:migration_issue:invalid_type:class:Scope_Collection:method:publish_changes:parameter:compare:type:callable Review the native contract and ownership before translation.
+	public function publish_changes(array $removed /** array<uint64,bool> */, array $keys /** array<string,bool> */,
+		callable $compare): scope
+	{
+		throw new \Exception("Unported class:Scope_Collection:method:publish_changes");
+	}
+
+	/**
+	 * Compare prior identities and rebuild only selected chains, or the complete index when keys are null.
+	 * @param bool[]|null $keys
+	 */
+	###:migration_stub:class:Scope_Collection:method:publish_index
+	###:migration_issue:nullable:class:Scope_Collection:method:publish_index:parameter:keys:type:?array Null selects full publication. Preserve empty and partial key sets.
+	private function publish_index(?scope $previous, bool $owns_duplicates, ?array $keys /** array<string,bool>|null */ = null): scope
+	{
+		throw new \Exception("Unported class:Scope_Collection:method:publish_index");
+	}
+
+	private function require_open(): void {
+		if ($this->published) { throw new Exception("Scope collection is already published"); }
+	}
+}
+}

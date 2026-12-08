@@ -1,0 +1,875 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Chooses the entry return conversion from known value facts and the native target range. */
+final class Exit_Preparation
+{
+	/** Decide the native exit boundary once; unknown values retain a required runtime check. */
+	###:migration_stub:class:Exit_Preparation:method:decide
+	public static function decide(?int $constant /** int64 */, entry_target $target, ast_node $span): exit_conversion
+	{
+		throw new \Exception("Unported class:Exit_Preparation:method:decide");
+	}
+}
+
+/**
+ * Prepares a body in source order, resolving locals and calls and retaining only the additional facts lowering needs.
+ */
+final class Preparation
+{
+	/** PROPERTIES */
+	/**
+	 * Source-order visibility index, not a declaration collector; native non-owning declaration references.
+	 *
+	 * @var array<string,ast_local_binding>[]
+	 */
+	private vector<hash<ast_local_binding,string>> $local_frames /** list<array<string,ast_local_binding>> */ = [];
+	/** Initializer facts are unavailable after a branch barrier unless re-established by a local write. */
+	/** Definitely initialized fresh payloads by binding identity. @var bool[] */
+	###:migration_issue:identity_key:class:Preparation:property:take_ready:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
+	private array $take_ready = [];
+	/** Status storage ID to its payload. A true bool or an absent Exception proves initialization. @var int[] */
+	###:migration_issue:identity_key:class:Preparation:property:take_status:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
+	private array $take_status = [];
+	/** Status slots reachable through another name. @var bool[] */
+	###:migration_issue:identity_key:class:Preparation:property:take_borrowed:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
+	private array $take_borrowed = [];
+	/** Allocated only for a body that contains a native retaining call. */
+	private ?Bound_Slots $bound_slots = null;
+	/** @var ast_call_expression[] Scoped indexes to verify once the body is settled. */
+	private vector<ast_call_expression> $position_indexes = [];
+	private bool $unknown_initializers = false;
+	private ?ast_lambda_expression $enclosing_lambda = null;
+	private bool $borrows_receiver = false;
+	/** Conservative sum across lexical scopes; reset at every body preparation. */
+	private int $array_bytes /** uint32 */ = 0;
+	private bool $has_lambda_local = false;
+	/**
+	 * Latest completed writes; null means unknown after a mutable borrow or update, absent means original initializer.
+	 * Transient non-owning body-local index; no alias graph or callee effects are retained.
+	 * @var (ast_assignment_statement|ast_local_declaration|null)[]
+	 */
+	###:migration_issue:union:class:Preparation:property:latest_writes:type:array Storage ID maps to assignment, declaration or null. Preserve missing entries.
+	private array $latest_writes /** array<uint32,ast_assignment_statement|ast_local_declaration|null> */ = [];
+	/** Dominating test or remaining union arm by local storage ID. @var (ast_object_access_expression|shared_record_type_definition)[] */
+	###:migration_issue:union:class:Preparation:property:guards:type:array Storage ID selects a guard expression or a narrowed shared record type.
+	private array $guards /** array<uint32,ast_object_access_expression|shared_record_type_definition> */ = [];
+	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
+	###:migration_issue:identity_key:class:Preparation:property:guard_reads:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
+	private array $guard_reads /** array<uint32,uint32> */ = [];
+	private int $statement_visits /** uint32 */ = 0;
+	private int $expression_visits /** uint32 */ = 0;
+	private int $name_lookups /** uint32 */ = 0;
+	/** Native non-owning innermost active loop within this callable. */
+	###:migration_issue:ownership:class:Preparation:property:loop:type:?ast_repeating_statement Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ?ast_repeating_statement $loop = null;
+	/** Active writable collection loops, keyed by canonical local storage ID in this callable. @var array<int,true> */
+	###:migration_issue:identity_key:class:Preparation:property:iterated_collections:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
+	private array $iterated_collections /** array<uint32,bool> */ = [];
+	/** Reachable nonlocal exits, keyed by destination token and direction. @var bool[] */
+	###:migration_issue:identity_key:class:Preparation:property:outward:type:array Sparse twice-token-position keys distinguish break and continue. Check width before doubling.
+	private array $outward = [];
+	/** Current finalizer boundary for lexical transfer checks. */
+	private ?ast_block $finalizer_block = null;
+	/** Nearest active switch; the later opening token selects the innermost break target. */
+	private ?ast_switch_statement $switch = null;
+	/** Readonly constructor states joined at each destination switch. @var array<int,int>[] */
+	###:migration_issue:record_shape:class:Preparation:property:switch_break_states:type:array Sparse switch token starts index field initialization states joined across breaks.
+	private array $switch_break_states = [];
+	/** Inherited by nested statements inside a finalizer. */
+	private bool $in_finalizer = false;
+	/** Permission is lexical and restored before each sibling finally region. */
+	private bool $in_catch = false;
+	private int $suspension_count = 0;
+	/** Traversal state: current-instance access is unavailable while preparing base arguments. */
+	private bool $initializing_base = false;
+	/** Transient initialization proof, owned only while preparing a constructor. */
+	private ?Constructor_Initialization $constructor_initialization = null;
+	/** Native non-owning context for this body's variable lookup and dependency registration. */
+	###:migration_issue:ownership:class:Preparation:property:symbols:type:scope Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private scope $symbols;
+	/** Native non-owning owner of the facts being prepared. */
+	###:migration_issue:ownership:class:Preparation:property:owner:type:ast_function_body Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ast_function_body $owner;
+	/** Native non-owning; null when the caller does not collect usage relations. */
+	###:migration_issue:ownership:class:Preparation:property:dependencies:type:?Dependency_Watches Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ?Dependency_Watches $dependencies = null;
+
+	/** METHODS */
+	/** Standalone clients use the same declaration-before-body orchestration as multifile programs. */
+	###:migration_stub:class:Preparation:method:prepare
+	public function prepare(ast_file_node $file, entry_target $target): prepared_entry
+	{
+		throw new \Exception("Unported class:Preparation:method:prepare");
+	}
+
+	/** Prepare only the selected executable body, consuming already settled callable contracts. */
+	###:migration_stub:class:Preparation:method:entry
+	public function entry(ast_file_node $file, entry_target $target, scope $symbols, ?Dependency_Watches $dependencies = null): void
+	{
+	}
+
+	/** Reset one body, reject duplicate locals, and settle its facts and traversal statistics. */
+	###:migration_stub:class:Preparation:method:function_body
+	public function function_body(ast_function_body $syntax, scope $symbols, ?entry_target $target = null, ?Dependency_Watches $dependencies = null): void
+	{
+	}
+
+	/**
+	 * Initialize one function traversal; a null exit target denotes an ordinary function with an explicit return type.
+	 *
+	 * @param ast_statement[] $syntax
+	 */
+	###:migration_stub:class:Preparation:method:body
+	###:migration_map:class:Preparation:method:body:parameter:syntax:from:array:to:vector<ast_statement> Preserve occurrence order.
+	private function body(array $syntax /** list<ast_statement> */,
+		source_file $source, int $end /** uint32 */, ?entry_target $target, ast_function_body $owner): void
+	{
+	}
+
+	/** One traversal per block; completion is transient and never a copied prepared statement tree.
+	 * @param ast_statement[] $syntax
+	 */
+	###:migration_stub:class:Preparation:method:sequence
+	###:migration_map:class:Preparation:method:sequence:parameter:syntax:from:array:to:vector<ast_statement> Preserve occurrence order.
+	private function sequence(array $syntax /** list<ast_statement> */, source_file $source,
+		?entry_target $target, statement_return_target $function, ?ast_parameter_declaration $view = null): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** Compose protected exits with the independent finalizer, whose abrupt exits replace pending exits. */
+	###:migration_stub:class:Preparation:method:try_statement
+	private function try_statement(ast_try_statement $syntax, source_file $source, ?entry_target $target,
+		statement_return_target $function): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** A previous catch of this type, an ancestor or the runtime root covers the entire arm. @param bool[] $seen */
+	###:migration_stub:class:Preparation:method:check_catch_order
+	###:migration_issue:identity_key:class:Preparation:method:check_catch_order:parameter:seen:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
+	private function check_catch_order(ast_catch_clause $handler, type_definition $caught, array $seen /** array<int,bool> */): void
+	{
+	}
+
+	/** Resolve one destination. Nonlocal completion becomes visible when its target is reached. */
+	###:migration_stub:class:Preparation:method:transfer
+	private function transfer(ast_loop_transfer $statement, source_file $source, bool $generator): int
+	{
+		return 0;
+	}
+
+	/** Consume only the nonlocal transfers arriving at this lexical destination. */
+	###:migration_stub:class:Preparation:method:arriving
+	private function arriving(ast_statement $target): int
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:Preparation:method:break_target
+	private function break_target(): ?ast_transfer_destination
+	{
+		return null;
+	}
+
+	/** Prepare the switch labels and join initialization facts from reachable exits. */
+	###:migration_stub:class:Preparation:method:switch_statement
+	private function switch_statement(ast_switch_statement $syntax, source_file $source, ?entry_target $target,
+		statement_return_target $function): int
+	{
+		return 0;
+	}
+
+	/**
+	 * Check label type and uniqueness against the switch subject.
+	 * @param array<int|string,bool> $seen
+	 */
+	###:migration_stub:class:Preparation:method:case_label
+	###:migration_issue:union:class:Preparation:method:case_label:parameter:seen:type:array Preserve integer versus string case keys and duplicate detection.
+	private function case_label(ast_expression $label, type_definition $type, constant_dispatch $dispatch, array &$seen, string $construct): void
+	{
+	}
+
+	###:migration_stub:class:Preparation:method:invalid_case_label
+	private function invalid_case_label(ast_expression $label, string $construct): diagnostic
+	{
+		throw new \Exception("Unported class:Preparation:method:invalid_case_label");
+	}
+
+	/** Prepare a separate lexical frame; facts from its writes are forgotten on exit. */
+	###:migration_stub:class:Preparation:method:lexical_block
+	private function lexical_block(ast_block $body, ?entry_target $target, statement_return_target $function,
+		?ast_produced_binding $binding = null): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** Observe ancestry through the selected payload's stable symbol and layout invalidation. */
+	###:migration_stub:class:Preparation:method:require_exception
+	private function require_exception(?type_definition $type, ast_node $site, bool $catch = false): void
+	{
+	}
+
+	/** Resolve visible locals without copying outer indexes into child blocks. */
+	###:migration_stub:class:Preparation:method:find_local
+	private function find_local(string $name): ?ast_local_binding
+	{
+		return null;
+	}
+
+	/** Discard only value knowledge; types, bindings and previous occurrence snapshots remain intact. */
+	###:migration_stub:class:Preparation:method:forget_values
+	private function forget_values(): void
+	{
+	}
+
+	/** A forwarding consumer passes only its own prepared bindings, in the callee's parameter slots. */
+	###:migration_stub:class:Preparation:method:view_call
+	private function view_call(ast_call_expression $call, ast_parameter_declaration $view, ast_parameter_declaration $first): bool
+	{
+		return false;
+	}
+
+	/** Prepare all alternatives once, with lexical frames and conservative value barriers at alternatives and join. */
+	###:migration_stub:class:Preparation:method:conditional
+	private function conditional(ast_if_statement $statement, source_file $source, ?entry_target $target,
+		statement_return_target $function, ?ast_parameter_declaration $view): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** Add the payload proof only on the edge where extraction succeeded. @param bool[] $otherwise */
+	###:migration_stub:class:Preparation:method:take_paths
+	###:migration_issue:identity_key:class:Preparation:method:take_paths:parameter:otherwise:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
+	private function take_paths(ast_expression $condition, array &$otherwise /** array<uint32,bool> */): void
+	{
+	}
+
+	/** Follow a status test to the payload initialized on its success edge. */
+	###:migration_stub:class:Preparation:method:take_guard
+	private function take_guard(ast_expression $condition, bool &$positive): ?int
+	{
+		return null;
+	}
+
+	/** Recognize an interface or union-arm test on stable storage. */
+	###:migration_stub:class:Preparation:method:branch_guard
+	private function branch_guard(ast_expression $condition, statement_return_target $function, bool $paired): ?ast_object_access_expression
+	{
+		return null;
+	}
+
+	/** Shared generated condition admission; preparation evaluates no runtime condition. */
+	###:migration_stub:class:Preparation:method:condition
+	private function condition(ast_expression $condition, ?string $initializing = null): void
+	{
+	}
+
+	/** Check an already prepared logical operand against its source flavor's admission rule. */
+	###:migration_stub:class:Preparation:method:logical_operand
+	private function logical_operand(ast_expression $operand): void
+	{
+	}
+
+	/** Resolve produced types and ordinary assignments once; no iteration-dependent analysis or snapshots. */
+	###:migration_stub:class:Preparation:method:foreach_loop
+	private function foreach_loop(ast_foreach_statement $statement, source_file $source, ?entry_target $target,
+		statement_return_target $function): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** Prepare initialization once in its own lexical frame, then reuse the repeating-region worker. */
+	###:migration_stub:class:Preparation:method:for_loop
+	private function for_loop(ast_for_statement $statement, source_file $source, ?entry_target $target,
+		statement_return_target $function): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** Prepare each repeating region once with unknown incoming values; no iteration or fixed-point analysis. */
+	###:migration_stub:class:Preparation:method:loop
+	private function loop(ast_loop_statement $statement, source_file $source, ?entry_target $target,
+		statement_return_target $function): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** Establish a binding only after its initializer succeeds; collection grants no forward visibility. */
+	###:migration_stub:class:Preparation:method:reserve_array_bytes
+	private function reserve_array_bytes(int $bytes /** uint32 */, ast_node $site): void
+	{
+	}
+
+	/** A caller can supply the same slot through multiple reference parameters or lexical captures. */
+	###:migration_stub:class:Preparation:method:guard_iteration_source
+	private function guard_iteration_source(ast_local_binding $source, statement_return_target $function): void
+	{
+	}
+
+	###:migration_stub:class:Preparation:method:guard_iteration_peer
+	private function guard_iteration_peer(ast_local_binding $peer, type_definition $type): void
+	{
+	}
+
+	/** A mutation through a value-copy row requires a path back to writable storage. */
+	###:migration_stub:class:Preparation:method:prepare_index_mutation
+	private function prepare_index_mutation(ast_index_expression $target): ?ast_storage_root
+	{
+		return null;
+	}
+
+	/** A separate hash write could insert a key while the loop holds a selection. */
+	###:migration_stub:class:Preparation:method:require_index_write_available
+	private function require_index_write_available(ast_expression $receiver): void
+	{
+	}
+
+	/** Aliases resolve to the same storage as the original collection. */
+	###:migration_stub:class:Preparation:method:require_collection_available
+	private function require_collection_available(ast_node $site, ?ast_local_binding $binding): void
+	{
+	}
+
+	/** Only a bare variable can name lexical storage. Qualified data can share its final spelling. */
+	###:migration_stub:class:Preparation:method:lexical_reference_slot
+	private function lexical_reference_slot(?ast_expression $value): ?ast_local_binding
+	{
+		return null;
+	}
+
+	/** Publish a second lexical name for already-live storage without reading or copying it. */
+	###:migration_stub:class:Preparation:method:local_alias
+	private function local_alias(ast_local_alias $declaration): void
+	{
+	}
+
+	/** Prepare one local, account for inline storage and publish it after its initializer succeeds. */
+	###:migration_stub:class:Preparation:method:declaration
+	private function declaration(ast_local_declaration $declaration): void
+	{
+	}
+
+	/** Retain a receiver across potentially aliasing writes. Charge inline storage only for an actual snapshot. */
+	###:migration_stub:class:Preparation:method:destructure_read
+	private function destructure_read(ast_destructure_read $read, type_definition $type): void
+	{
+	}
+
+	/** Owned locals and capture fields initialize through the same source conversion and layout rules. */
+	###:migration_stub:class:Preparation:method:prepare_local_initialization
+	private function prepare_local_initialization(ast_local_declaration $declaration, type_definition $type): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Resolve both forms of type-qualified writes through the ordinary watched name lookup. */
+	###:migration_stub:class:Preparation:method:static_destination
+	private function static_destination(ast_name_expression $target): void
+	{
+	}
+
+	/** Resolve a qualified data name once; PHP spells properties separately from constants. */
+	###:migration_stub:class:Preparation:method:bind_static_data
+	private function bind_static_data(ast_name_expression $syntax, string $qualifier, string $name): bool
+	{
+		return false;
+	}
+
+	/** Bind the selected declaration from the lookup starting type, observing each visited record. */
+	###:migration_stub:class:Preparation:method:bind_record_data
+	private function bind_record_data(ast_name_expression $syntax, record_type_definition $lookup, string $name, string $qualifier): bool
+	{
+		return false;
+	}
+
+	/** Watch missing and inaccessible members so visibility edits also recover an unchanged caller. */
+	###:migration_stub:class:Preparation:method:bind_literal
+	private function bind_literal(ast_name_expression $syntax, symbol_entry $symbol): bool
+	{
+		return false;
+	}
+
+	/** A retained field or indexed place borrows through inline fields up to its nearest owner. */
+	###:migration_stub:class:Preparation:method:retain_member_place
+	private function retain_member_place(ast_expression $place): void
+	{
+	}
+
+	/** A checked lookup yields an independent handle that field lowering retains through the write. */
+	###:migration_stub:class:Preparation:method:check_indexed_field_owner
+	private function check_indexed_field_owner(ast_field_expression $field): bool
+	{
+		return false;
+	}
+
+	/** Check writable instance paths and qualified static members for all property writes. */
+	###:migration_stub:class:Preparation:method:writable_property
+	private function writable_property(ast_storage_root $root, ?ast_field_assignment $assignment = null, bool $payload = false, bool $conditional_field = false): ?ast_instance_field
+	{
+		return null;
+	}
+
+	/** Resolve a local write without introducing a binding or applying a read-time narrowed type. */
+	###:migration_stub:class:Preparation:method:assignment_local
+	private function assignment_local(ast_node $site, string $name): ast_local_binding
+	{
+		throw new \Exception("Unported class:Preparation:method:assignment_local");
+	}
+
+	/** A conditional write may be skipped, so it cannot publish a latest-value proof. */
+	###:migration_stub:class:Preparation:method:record_assignment
+	private function record_assignment(ast_local_binding $local, ?ast_assignment_statement $write): void
+	{
+	}
+
+	/** Resolve established storage once; generated admission precedes publication and latest-value invalidation. */
+	###:migration_stub:class:Preparation:method:write
+	private function write(ast_storage_write $statement, bool $consumes_result = false): void
+	{
+	}
+
+	/** Prepare ordered elements once using the destination contract; nested literals inherit their element destination. */
+	###:migration_stub:class:Preparation:method:collection
+	###:migration_issue:union:class:Preparation:method:collection:parameter:type:type:type_definition&indexed_collection_type Preserve these alternatives and their narrowing rules.
+	private function collection(ast_collection_expression $syntax, type_definition&indexed_collection_type $type, ?string $initializing): void
+	{
+	}
+
+	/** A nested keyed literal with a family-specific spelling keeps that family. */
+	###:migration_stub:class:Preparation:method:collection_element
+	private function collection_element(ast_expression $element, type_definition $destination, ?string $initializing): void
+	{
+	}
+
+	/** Resolve a contextual construction target before applying PHP/JS defaults. */
+	###:migration_stub:class:Preparation:method:literal
+	private function literal(ast_collection_literal $syntax, ?type_definition $type, ?string $initializing, ?ast_expression $prepared_key = null): void
+	{
+	}
+
+	/** Bind a keyed literal against the same typed inputs used by constructor invocation. */
+	###:migration_stub:class:Preparation:method:record_literal
+	private function record_literal(ast_collection_literal $literal, record_type_definition $record, type_definition $type, ?string $initializing): void
+	{
+	}
+
+	/** Statement and fallback throws use the same admission and settled root conversion. */
+	###:migration_stub:class:Preparation:method:prepare_throw
+	private function prepare_throw(ast_throw_expression $throw, ?string $initializing = null): void
+	{
+	}
+
+	/** Prepare each lazy arm with the initialization facts available on its own path. */
+	###:migration_stub:class:Preparation:method:ternary
+	private function ternary(ast_ternary_expression $value, ?string $initializing, ?type_definition $return_type = null): void
+	{
+	}
+
+	/** Each arm of a PHP value return has the ordinary return destination. */
+	###:migration_stub:class:Preparation:method:ternary_arm
+	private function ternary_arm(ast_expression $arm, ?type_definition $return_type, ?type_definition &$type, ?string $initializing): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Check one lazy arm without retaining a second result-type or branch-fact structure. */
+	###:migration_stub:class:Preparation:method:selection_result
+	private function selection_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, string $construct): void
+	{
+	}
+
+	/** Join an already prepared arm, including the saved operand of a PHP short ternary. */
+	###:migration_stub:class:Preparation:method:prepared_selection_result
+	private function prepared_selection_result(ast_expression $branch, ?type_definition &$result, string $construct): void
+	{
+	}
+
+	/** Reject uses of conditional storage on a path where it may still be empty. */
+	###:migration_stub:class:Preparation:method:require_take_ready
+	private function require_take_ready(ast_node $site, ast_local_binding $binding): void
+	{
+	}
+
+	/** Resolve exact output slots after evaluating the input and establish the status relation. */
+	###:migration_stub:class:Preparation:method:prepare_take
+	private function prepare_take(ast_take_expression $take, ?string $initializing): void
+	{
+	}
+
+	/** Only private status storage can witness initialization across subsequent statements. */
+	###:migration_stub:class:Preparation:method:track_take_status
+	private function track_take_status(ast_local_binding $slot, ast_take_expression $take): void
+	{
+	}
+
+	/** Resolve each expression once; a reference retains its exact declaration binding. */
+	###:migration_stub:class:Preparation:method:value
+	private function value(ast_expression $syntax, ?string $initializing = null, bool $allow_callback = false, ?type_definition $destination = null): void
+	{
+	}
+
+	/** Bind a case name or backing value and watch its declaring enum for edits. */
+	###:migration_stub:class:Preparation:method:enum_projection
+	private function enum_projection(enum_type_definition $type, dependency_use $operation): runtime_function
+	{
+		throw new \Exception("Unported class:Preparation:method:enum_projection");
+	}
+
+	/** Guarded calls use synchronous methods or a terminal indexed callable returning a value. */
+	###:migration_stub:class:Preparation:method:check_nullsafe_call
+	private function check_nullsafe_call(ast_call_expression $call): void
+	{
+	}
+
+	/** Watch each candidate symbol, including misses. Invalid bindings retain their own diagnostic. */
+	###:migration_stub:class:Preparation:method:resolve_value_name
+	private function resolve_value_name(ast_name_expression $syntax, ?string $initializing, bool $allow_callback): bool
+	{
+		return false;
+	}
+
+	/**
+	 * Bind exact stable storage. Only a writable reference can invalidate the caller’s value facts.
+	 * @param int[] $writes Local storage IDs invalidated by the call.
+	 */
+	###:migration_stub:class:Preparation:method:bind_reference
+	###:migration_map:class:Preparation:method:bind_reference:parameter:writes:from:array:to:vector<uint32> Preserve occurrence order.
+	private function bind_reference(ast_expression $argument, type_definition $type, array &$writes /** list<uint32> */, bool $readonly = false,
+		?ast_function_declaration $target = null, string $label = ''): void
+	{
+	}
+
+	/** Supply mixed context to an unannotated lambda and resolve a declared capture row once. */
+	###:migration_stub:class:Preparation:method:regex_callable
+	private function regex_callable(regex_callback_overloads $group, ast_expression $value): regex_callback_function
+	{
+		throw new \Exception("Unported class:Preparation:method:regex_callable");
+	}
+
+	/** Select the table from its declared type or the first literal entry, preserving entry preparation order. */
+	###:migration_stub:class:Preparation:method:regex_callback_binding
+	private function regex_callback_binding(regex_callback_overloads $group, ast_expression $value): regex_callback_function
+	{
+		throw new \Exception("Unported class:Preparation:method:regex_callback_binding");
+	}
+
+	/** A callee can replace the slot only after its arguments are evaluated. @param int[] $writes */
+	###:migration_stub:class:Preparation:method:invalidate_references
+	###:migration_map:class:Preparation:method:invalidate_references:parameter:writes:from:array:to:vector<uint32> Preserve occurrence order.
+	private function invalidate_references(ast_expression $call, array $writes /** list<uint32> */): void
+	{
+	}
+
+	/** Resolve a literal from its key or list shape before choosing an ordered rewrite overload. @param array<class-string,type_definition> $rule_types */
+	###:migration_stub:class:Preparation:method:rewrite_input
+	###:migration_issue:identity_key:class:Preparation:method:rewrite_input:parameter:rule_types:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
+	private function rewrite_input(array $rule_types, ast_expression $argument, bool $typed): type_definition
+	{
+		throw new \Exception("Unported class:Preparation:method:rewrite_input");
+	}
+
+	/** Validate supplied runtime arguments against their generated signature. */
+	###:migration_stub:class:Preparation:method:runtime_call
+	private function runtime_call(ast_call_expression $call, runtime_call_candidate $runtime, ?ast_expression $prepared = null): void
+	{
+	}
+
+	/** Resolve the marker without evaluating it and watch the schema used by the native reader. */
+	###:migration_stub:class:Preparation:method:record_decoder
+	private function record_decoder(ast_call_expression $call, json_decoder_contract $contract): runtime_function
+	{
+		throw new \Exception("Unported class:Preparation:method:record_decoder");
+	}
+
+	###:migration_stub:class:Preparation:method:decode_binding
+	private function decode_binding(ast_record_declaration $node, json_decoder_contract $contract, ast_node $site, bool $cursor): runtime_function
+	{
+		throw new \Exception("Unported class:Preparation:method:decode_binding");
+	}
+
+	/** Request the shared field walk and recheck casts/calls when a contributing layout changes. */
+	###:migration_stub:class:Preparation:method:watch_encode_schema
+	private function watch_encode_schema(record_type_definition $record): void
+	{
+	}
+
+	/** Select PHP's additional text conversions while keeping existing scalar and boxed rules. */
+	###:migration_stub:class:Preparation:method:prepare_formatter
+	private function prepare_formatter(ast_expression $value, bool $cast = false): ?callable_signature
+	{
+		return null;
+	}
+
+	/** Validate and watch each embedded value schema once per cast. @param bool[] $seen @param string[] $path */
+	###:migration_stub:class:Preparation:method:check_boxed_schema
+	###:migration_map:class:Preparation:method:check_boxed_schema:parameter:seen:from:array:to:hash<bool,string> Track visited record names.
+	###:migration_map:class:Preparation:method:check_boxed_schema:parameter:path:from:array:to:vector<string> Preserve name order.
+	private function check_boxed_schema(record_type_definition $record, boxed_type_definition $box, ast_cast_expression $site, array &$seen, array &$path): void
+	{
+	}
+
+	/** Check the recursive capability once per type, including layout dependencies across record boundaries.
+	 * @param bool[] $seen */
+	###:migration_stub:class:Preparation:method:require_encoding
+	###:migration_issue:identity_key:class:Preparation:method:require_encoding:parameter:seen:type:array Use sparse proof, storage or type identities. Verify width and removal before choosing native keys.
+	private function require_encoding(type_definition $type, ast_expression $site, array &$seen, ?string $field = null): void
+	{
+	}
+
+	/** Resolve field encoders using the active module's published overloads. */
+	###:migration_stub:class:Preparation:method:record_encoder
+	private function record_encoder(json_encoder_overloads $encoders, type_definition $input, ast_expression $site): ?runtime_function
+	{
+		return null;
+	}
+
+	/** Check the declared fields of every reachable schema and subscribe the call to layout changes.
+	 * @param array<class-string<type_definition>,bool|runtime_function> $leaves
+	 * @param bool[] $seen */
+	###:migration_stub:class:Preparation:method:check_encode_schema
+	###:migration_issue:union:class:Preparation:method:check_encode_schema:parameter:leaves:type:array Registry type identity selects a flag or runtime binding.
+	###:migration_map:class:Preparation:method:check_encode_schema:parameter:seen:from:array:to:hash<bool,string> Track visited record names.
+	private function check_encode_schema(record_type_definition $record, array $leaves, ast_expression $site, array &$seen, string $format): void
+	{
+	}
+
+	/** Check each JS namespace prefix until a visible value owns the rest of the dotted path. */
+	###:migration_stub:class:Preparation:method:has_receiver
+	private function has_receiver(ast_name_expression $receiver): bool
+	{
+		return false;
+	}
+
+	/** Evaluate the qualifier in preparation order and select its declared record without a handle presence check. */
+	###:migration_stub:class:Preparation:method:static_qualifier
+	private function static_qualifier(ast_expression $receiver, ?string $initializing, bool $interface_method = false): record_type_definition
+	{
+		throw new \Exception("Unported class:Preparation:method:static_qualifier");
+	}
+
+	/** Check the return operand once against the callable's declared result. */
+	###:migration_stub:class:Preparation:method:return_conversion
+	private function return_conversion(ast_expression $value, type_definition $result): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Apply the return contract to a settled value without evaluating its syntax again. */
+	###:migration_stub:class:Preparation:method:prepared_return_conversion
+	private function prepared_return_conversion(ast_expression $value, type_definition $result): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Demand the receiver in this lexical scope, including implicit ancestor dispatch in PHP arrows. */
+	###:migration_stub:class:Preparation:method:borrow_receiver
+	private function borrow_receiver(ast_node $site): void
+	{
+	}
+
+	/** Resolve the current instance independently of the declaring class used for lexical access. */
+	###:migration_stub:class:Preparation:method:receiver_owner
+	private function receiver_owner(ast_node $site): ast_method_owner
+	{
+		throw new \Exception("Unported class:Preparation:method:receiver_owner");
+	}
+
+	/** Bind a whole caller-owned result through the same origin check for named and anonymous returns. */
+	###:migration_stub:class:Preparation:method:reference_return
+	private function reference_return(?ast_expression $value, ast_parameter_declaration $origin, ast_node $site): void
+	{
+	}
+
+	/** A lambda body uses the enclosing work owner, with a fresh lexical and value environment. */
+	###:migration_stub:class:Preparation:method:lambda
+	private function lambda(ast_lambda_expression $lambda, ?callback_type_definition $expected, ?type_definition $transform_element = null): void
+	{
+	}
+
+	/** Only a suspension examines its parent path. Eligibility uses the facts from the ordinary binder. */
+	###:migration_stub:class:Preparation:method:prepare_await_context
+	private function prepare_await_context(ast_await_expression $syntax): void
+	{
+	}
+
+	/** Bind a consumed producer and request the native entry selected by its consumer. */
+	###:migration_stub:class:Preparation:method:async_producer
+	###:migration_issue:union:class:Preparation:method:async_producer:parameter:site:type:ast_await_expression|ast_call_expression Preserve these alternatives and their narrowing rules.
+	private function async_producer(ast_call_expression $producer, ?string $initializing, dependency_use $use,
+		ast_await_expression|ast_call_expression $site): ast_function_declaration
+	{
+		throw new \Exception("Unported class:Preparation:method:async_producer");
+	}
+
+	/** Provision a whole batch, exposing the iteration index only while preparing repeated bindings. */
+	###:migration_stub:class:Preparation:method:joined_batch
+	private function joined_batch(ast_call_expression $call, ?string $initializing): void
+	{
+	}
+
+	/** Resolve only the published signature, then validate and convert arguments in source order. */
+	###:migration_stub:class:Preparation:method:call
+	private function call(ast_call_expression $call, ?string $initializing = null, ?dependency_use $async_use = null): void
+	{
+	}
+
+	###:migration_stub:class:Preparation:method:ambiguous_construction
+	###:migration_issue:invalid_type:class:Preparation:method:ambiguous_construction:return:type:never Preserve non-returning control flow.
+	private function ambiguous_construction(ast_call_expression $call): never
+	{
+		throw new \Exception("Unported class:Preparation:method:ambiguous_construction");
+	}
+
+	/** Read the called type attached to this prepared static body. */
+	###:migration_stub:class:Preparation:method:called_record
+	private function called_record(ast_node $site, string $operation): ast_record_declaration
+	{
+		throw new \Exception("Unported class:Preparation:method:called_record");
+	}
+
+	/** Exact type-qualified calls require a method; ambiguous namespace paths may continue lookup. */
+	###:migration_stub:class:Preparation:method:qualified_call
+	private function qualified_call(ast_call_expression $call, string $qualified, ?string $initializing, bool $required): bool
+	{
+		return false;
+	}
+
+	/** Watch the lexical base selection even when the member lookup fails. */
+	###:migration_stub:class:Preparation:method:lexical_base
+	private function lexical_base(ast_expression $syntax, string $operation): record_type_definition
+	{
+		throw new \Exception("Unported class:Preparation:method:lexical_base");
+	}
+
+	/** Select the ancestor declaration before applying instance-specific receiver checks. */
+	###:migration_stub:class:Preparation:method:ancestor_call
+	private function ancestor_call(ast_call_expression $call, string $name, ?record_type_definition $lookup, ?string $initializing, ?symbol_entry $selected = null): void
+	{
+	}
+
+	/** Standalone preparation has no subscription to retain. */
+	###:migration_stub:class:Preparation:method:access_watcher
+	private function access_watcher(): ?dependency_watcher
+	{
+		return null;
+	}
+
+	/** Shared positional admission, conversions and reference invalidation for source calls. */
+	###:migration_stub:class:Preparation:method:source_call
+	private function source_call(ast_call_expression $call, symbol_entry $symbol, ast_function_declaration $function, ?string $initializing, bool $ancestor_dispatch = false, ?ast_method_owner $called = null, ?dependency_use $async_use = null): void
+	{
+	}
+
+	/** Inline and shared construction use the same published signature and argument checks. */
+	###:migration_stub:class:Preparation:method:construction
+	private function construction(ast_invocation_expression $site, type_definition $type, ?string $initializing,
+		?symbol_entry $target = null): void
+	{
+	}
+
+	/** Base arguments use the ordinary call boundary, before the current instance becomes available. */
+	###:migration_stub:class:Preparation:method:base_initialization
+	private function base_initialization(ast_base_initialization $site): void
+	{
+	}
+
+	/** Value temporaries and inferred copies watch the payload even when its name is absent at the call site. */
+	###:migration_stub:class:Preparation:method:require_inline_cleanup
+	private function require_inline_cleanup(record_type_definition $type, ast_node $site): void
+	{
+	}
+
+	/** A concrete source can leave the destination union after an ancestry edit. */
+	###:migration_stub:class:Preparation:method:watch_union_source
+	private function watch_union_source(ast_expression $value): void
+	{
+	}
+
+	/** The typed PHP membership slice compares exact scalar elements with their published equality. */
+	###:migration_stub:class:Preparation:method:collection_membership
+	private function collection_membership(ast_call_expression $call): void
+	{
+	}
+
+	/** Select a concrete traversal and result using the settled input and callback types. */
+	###:migration_stub:class:Preparation:method:collection_transform
+	private function collection_transform(ast_call_expression $call, runtime_factory $operation, ?string $initializing): void
+	{
+	}
+
+	/** Watch both missing and existing targets without inspecting their bodies. */
+	###:migration_stub:class:Preparation:method:callback_reference
+	private function callback_reference(ast_callable_reference $site, ?callback_type_definition $signature, ?type_definition $element = null): void
+	{
+	}
+
+	/** Share arity, conversions and reference effects between functions and constructors. @return int[] */
+	###:migration_stub:class:Preparation:method:bind_arguments
+	###:migration_map:class:Preparation:method:bind_arguments:return:from:array:to:vector<uint16> Preserve occurrence order.
+	private function bind_arguments(ast_invocation_expression $call, argument_binding_target $function,
+		?string $initializing): array /** list<uint16> */
+	{
+		return [];
+	}
+
+	/** Prepare one declared by-value argument for native and source calls, including guarded object conversions. */
+	###:migration_stub:class:Preparation:method:value_argument
+	private function value_argument(ast_expression $argument, type_definition $type, string $label = ''): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Prevent C++ implicit scalar conversions from widening the supported echo/entry contracts. */
+	###:migration_stub:class:Preparation:method:require_integer
+	private function require_integer(ast_expression $value, string $message): void
+	{
+	}
+
+	/** STATIC METHODS */
+	/** During this loop only the cursor may observe or change the collection's size. */
+	###:migration_stub:class:Preparation:method:borrowed_append_loop
+	private static function borrowed_append_loop(ast_while_statement $loop, statement_return_target $function): ?ast_local_declaration
+	{
+		return null;
+	}
+
+	###:migration_stub:class:Preparation:method:cursor_integer
+	private static function cursor_integer(ast_expression $expression): bool
+	{
+		return false;
+	}
+
+	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records */
+	###:migration_stub:class:Preparation:method:check_decode_schema
+	###:migration_map:class:Preparation:method:check_decode_schema:parameter:records:from:array:to:hash<record_type_definition,string> Keep records keyed by name.
+	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
+		dependency_watcher $owner, array &$records, bool $json = false): void
+	{
+	}
+
+	###:migration_stub:class:Preparation:method:borrows_mutably
+	private static function borrows_mutably(ast_local_binding $binding): bool
+	{
+		return false;
+	}
+
+	/**
+	 * Keep definite constructor states only where all paths agree.
+	 * @param array<string,int>|null $joined
+	 * @param array<string,int> $incoming
+	 * @return array<string,int>
+	 */
+	###:migration_stub:class:Preparation:method:join_initialization
+	###:migration_map:class:Preparation:method:join_initialization:return:from:array:to:hash<int,string> Preserve string keys and insertion order.
+	###:migration_issue:nullable:class:Preparation:method:join_initialization:parameter:joined:type:?array Null denotes no predecessor state yet. Keep field-name keys when joining.
+	###:migration_map:class:Preparation:method:join_initialization:parameter:incoming:from:array:to:hash<int,string> Preserve string keys and insertion order.
+	private static function join_initialization(?array $joined, array $incoming): array
+	{
+		return [];
+	}
+
+}

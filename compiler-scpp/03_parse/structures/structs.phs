@@ -1,0 +1,499 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Written record storage default; native uint8. */
+enum record_kind: int
+{
+	case structure = 0;
+	case class_type = 1;
+	case interface_type = 2;
+}
+
+/** One instance field in the record layout, e.g. private int $x; */
+final class ast_instance_field extends ast_node implements ast_declaration_interface
+{
+	use ast_declaration;
+
+	/** PROPERTIES */
+	/** Native non-owning authored trait; null for an ordinary member. */
+	###:migration_issue:ownership:class:ast_instance_field:property:trait_origin:type:?ast_trait_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public ?ast_trait_declaration $trait_origin = null;
+	/** Native owning written field type. */
+	public readonly ast_type_reference $type_reference;
+	/** Native owning optional literal or enum-case default written on the field. */
+	public readonly ?ast_expression $initializer;
+	public readonly bool $is_private;
+	public readonly bool $is_protected;
+	public readonly bool $is_private_set;
+	public readonly bool $is_readonly;
+
+	/** PREP FACTS */
+	/** Prepared fact: typed destination conversion for the written literal or enum case. */
+	public int $conversion /** uint16 */ = value_conversion::identity;
+	/** Prepared fact: canonical type once the immutable declaration layout has been validated. */
+	private ?type_definition $type_def = null;
+
+	/** CONSTRUCTOR */
+	/** Retain the written visibility and attach the field type to its declaration. */
+	###:migration_stub:class:ast_instance_field:method:__construct
+	public function __construct(string $name, ast_type_reference $type, int $start /** uint32 */, int $end /** uint32 */, bool $private,
+		?ast_expression $initializer = null, bool $protected = false, bool $readonly = false, bool $private_set = false)
+	{
+		throw new \Exception("Unported class:ast_instance_field:method:__construct");
+	}
+
+	/** METHODS */
+	/** Publish the resolved field type, or release the previous generation’s type on invalidation. */
+	###:migration_stub:class:ast_instance_field:method:settle_type
+	public function settle_type(?type_definition $type): void
+	{
+	}
+
+	###:migration_stub:class:ast_instance_field:method:type_def
+	public function type_def(): type_definition
+	{
+		throw new \Exception("Unported class:ast_instance_field:method:type_def");
+	}
+
+	/** Data construction must supply fields whose storage has no ordinary source default. */
+	###:migration_stub:class:ast_instance_field:method:required_data_input
+	public function required_data_input(): bool
+	{
+		return false;
+	}
+
+	/** Native field representation for record layout and header dependencies. */
+	###:migration_stub:class:ast_instance_field:method:storage_type
+	public function storage_type(): type_definition
+	{
+		throw new \Exception("Unported class:ast_instance_field:method:storage_type");
+	}
+
+	###:migration_stub:class:ast_instance_field:method:duplicate_category
+	public function duplicate_category(): declaration_duplicate_category
+	{
+		throw new \Exception("Unported class:ast_instance_field:method:duplicate_category");
+	}
+
+	###:migration_stub:class:ast_instance_field:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+
+	/** STATIC METHODS */
+	/** Attach each declared field, including erroneous duplicates retained for diagnostics. @param ast_instance_field[] $fields */
+	###:migration_stub:class:ast_instance_field:method:attach_all
+	###:migration_map:class:ast_instance_field:method:attach_all:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
+	###:migration_issue:union:class:ast_instance_field:method:attach_all:parameter:owner:type:ast_record_declaration|ast_trait_declaration Preserve these alternatives and their narrowing rules.
+	public static function attach_all(array $fields /** array<string,ast_instance_field> */, ast_record_declaration|ast_trait_declaration $owner): void
+	{
+	}
+}
+
+/** Source-owned class or struct, with one nominal payload and original member owners. */
+final class ast_record_declaration extends ast_node implements ast_method_owner
+{
+	use ast_declaration;
+	use ast_methods;
+
+	/** PROPERTIES */
+	/** @var array<string,list<ast_function_declaration>> Bodyless trait requirements grouped by effective method name. */
+	public readonly hash<vector<ast_function_declaration>,string> $trait_hooks /** array<string,list<ast_function_declaration>> */;
+	/** @var ast_instance_field[] Fields in layout order, indexed by spelling. */
+	public readonly hash<ast_instance_field,string> $fields /** array<string,ast_instance_field> */;
+	/** @var ast_constant_declaration[] Public constants indexed independently of fields and methods. */
+	public readonly hash<ast_constant_declaration,string> $constants /** array<string,ast_constant_declaration> */;
+	/** @var ast_global_declaration[] Static properties share one storage location per declaring type. */
+	public readonly hash<ast_global_declaration,string> $static_properties /** array<string,ast_global_declaration> */;
+	/** Native owning canonical type for this declaration generation. */
+	public readonly record_type_definition $definition;
+	public readonly record_kind $kind;
+	public readonly bool $is_abstract;
+	public readonly bool $is_final;
+	public readonly bool $is_readonly;
+	public readonly bool $is_data;
+	private readonly int $name_at /** uint32 */;
+	/** Public typed inputs for synthesized keyed construction, in declaration order. */
+	public readonly ?data_constructor_signature $data_constructor;
+	/** Native owning optional written base, independent of resolution success. */
+	public readonly ?ast_type_reference $base_reference;
+	/** Native owning written interface edges; valid multiplicity, independent of the single record base. @var ast_type_reference[] */
+	public readonly vector<ast_type_reference> $interface_references /** list<ast_type_reference> */;
+
+	/** CONSTRUCTOR */
+	/**
+	 * @param array<string,list<ast_function_declaration>> $hooks
+	 * @param ast_type_reference[] $interface_references
+	 * @param ast_instance_field[] $fields
+	 * @param (ast_function_declaration|ast_constant_declaration|ast_global_declaration)[] $members All occurrences in source order before duplicate publication.
+	 */
+	###:migration_stub:class:ast_record_declaration:method:__construct
+	###:migration_map:class:ast_record_declaration:method:__construct:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
+	###:migration_issue:default:class:ast_record_declaration:method:__construct:parameter:members:type:array Preserve the collection default when omitted.
+	###:migration_issue:union:class:ast_record_declaration:method:__construct:parameter:members:type:array Ordered members share ast_declaration_interface. Restrict admitted kinds and preserve original identity.
+	###:migration_issue:default:class:ast_record_declaration:method:__construct:parameter:interface_references:type:array Preserve the collection default when omitted.
+	###:migration_map:class:ast_record_declaration:method:__construct:parameter:interface_references:from:array:to:vector<ast_type_reference> Preserve occurrence order.
+	###:migration_issue:default:class:ast_record_declaration:method:__construct:parameter:hooks:type:array Preserve the collection default when omitted.
+	###:migration_map:class:ast_record_declaration:method:__construct:parameter:hooks:from:array:to:hash<vector<ast_function_declaration>,string> Keep hook order within each name.
+	public function __construct(string $name, ?string $namespace, array $fields /** array<string,ast_instance_field> */,
+		int $start /** uint32 */, int $end /** uint32 */, array $members /** list<ast_function_declaration|ast_constant_declaration|ast_global_declaration> */ = [],
+		?ast_type_reference $base_reference = null, record_kind $kind = record_kind::structure, bool $abstract = false, array $interface_references /** list<ast_type_reference> */ = [], bool $final = false, array $hooks /** array<string,list<ast_function_declaration>> */ = [], bool $data = false, ?int $name_at = null, bool $readonly_class = false)
+	{
+		throw new \Exception("Unported class:ast_record_declaration:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_record_declaration:method:type_definition
+	public function type_definition(): type_definition
+	{
+		throw new \Exception("Unported class:ast_record_declaration:method:type_definition");
+	}
+
+	###:migration_stub:class:ast_record_declaration:method:duplicate_category
+	public function duplicate_category(): declaration_duplicate_category
+	{
+		throw new \Exception("Unported class:ast_record_declaration:method:duplicate_category");
+	}
+
+	###:migration_stub:class:ast_record_declaration:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_record_declaration:method:name_position
+	public function name_position(): int /** uint32 */
+	{
+		return 0;
+	}
+}
+
+/** Ordered initialization operands and their prepared conversions; the payload owns the constructor declaration. */
+abstract class ast_construction_expression extends ast_invocation_expression
+{
+	/** PREP FACTS */
+	/** Prepared fact: positional conversions. @var int[]. */
+	###:migration_issue:runtime_specialization:class:ast_construction_expression:property:conversions:type:vector<uint16> Unavailable runtime specialization: vector<uint16>.
+	private vector<uint16> $conversions /** list<uint16> */ = [];
+
+	public readonly ?Named_Arguments $named;
+	public readonly bool $unpacked;
+
+	/** CONSTRUCTOR */
+	/** @param ast_expression[] $arguments */
+	###:migration_stub:class:ast_construction_expression:method:__construct
+	###:migration_issue:default:class:ast_construction_expression:method:__construct:parameter:arguments:type:array Preserve the collection default when omitted.
+	###:migration_map:class:ast_construction_expression:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, vector<ast_expression> $arguments,
+		set:$named = null, set:$unpacked = false)
+	{
+		parent::__construct($start, $end, $arguments);
+		throw new \Exception("Unported class:ast_construction_expression:method:__construct");
+	}
+
+	/** METHODS */
+	public override function has_unpacked_tail(): bool
+	{
+		return $this->unpacked;
+	}
+
+	/** @param int[] $conversions */
+	###:migration_stub:class:ast_construction_expression:method:settle_construction
+	###:migration_map:class:ast_construction_expression:method:settle_construction:parameter:conversions:from:array:to:vector<uint16> Preserve occurrence order.
+	public function settle_construction(type_definition $type, array $conversions /** list<uint16> */): void
+	{
+	}
+
+	###:migration_stub:class:ast_construction_expression:method:conversion
+	public function conversion(int $index /** uint32 */): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_construction_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Prepared invocation view over the values owned by a contextual record literal. */
+final class ast_data_construction extends ast_construction_expression
+{
+}
+
+/** Internal named signature over public instance fields; ordinary positional construction stays independent. */
+final class data_constructor_signature implements named_argument_target, argument_binding_target
+{
+	###:migration_stub:class:data_constructor_signature:method:variadic_slot
+	public override function variadic_slot(): ?int
+	{
+		return null;
+	}
+
+	###:migration_stub:class:data_constructor_signature:method:accepts_argument_count
+	public override function accepts_argument_count(int $supplied): bool
+	{
+		return false;
+	}
+
+	/** @var ast_instance_field[] */
+	public private(set) vector<ast_instance_field> $parameters /** list<ast_instance_field> */ = [];
+
+	private readonly ast_record_declaration $record;
+
+	###:migration_stub:class:data_constructor_signature:method:__construct
+	public function __construct(ast_record_declaration $record)
+	{
+		throw new \Exception("Unported class:data_constructor_signature:method:__construct");
+	}
+
+	public override function parameter_count(): int
+	{
+		return count($this->parameters);
+	}
+
+	public override function parameter_name(int $slot): string
+	{
+		return $this->parameters[$slot]->name();
+	}
+
+	public override function parameter_required(int $slot): bool
+	{
+		return $this->parameters[$slot]->required_data_input();
+	}
+
+	###:migration_stub:class:data_constructor_signature:method:prepare
+	public function prepare(?self $base): void
+	{
+	}
+
+	###:migration_stub:class:data_constructor_signature:method:name
+	public function name(): string
+	{
+		return "";
+	}
+}
+
+/** Inline declaration initializer, e.g. $p Point; or $p Point(1, 2); */
+final class ast_struct_default extends ast_construction_expression
+{
+}
+
+/** Shared construction, e.g. new Point(1, 2). The inherited expression fact holds shared<Point>. */
+final class ast_new_expression extends ast_construction_expression
+{
+	/** Native owning written payload type. */
+	public readonly ast_type_reference $target;
+
+	/** @param ast_expression[] $arguments */
+	###:migration_stub:class:ast_new_expression:method:__construct
+	###:migration_issue:default:class:ast_new_expression:method:__construct:parameter:arguments:type:array Preserve the collection default when omitted.
+	###:migration_map:class:ast_new_expression:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_type_reference $target, array $arguments /** list<ast_expression> */ = [], ?Named_Arguments $named = null, bool $unpacked = false)
+	{
+		throw new \Exception("Unported class:ast_new_expression:method:__construct");
+	}
+
+}
+
+/** Whole-value field access, e.g. $p->x or p.x. */
+class ast_field_expression extends ast_storage_root implements ast_member_site, boxed_key_site
+{
+	public override function index_operand(): ?ast_expression
+	{
+		return null;
+	}
+
+	/** PROPERTIES */
+	/** Native owning receiver. */
+	public readonly ast_expression $receiver;
+	public readonly string $field;
+
+	/** PREP FACTS */
+	/** Prepared fact: destination for a named dynamic store, cleared on incremental reset. */
+	public ?ast_storage_root $key_write_root = null;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:ast_field_expression:method:__construct
+	public function __construct(ast_expression $receiver, string $field, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_field_expression:method:__construct");
+	}
+
+	/** METHODS */
+	public override function chain_receiver(): ?ast_expression
+	{
+		return $this->receiver;
+	}
+
+	###:migration_stub:class:ast_field_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+
+	/** Anchor an unknown member at its written identifier; synthetic projections retain their source point. */
+	###:migration_stub:class:ast_field_expression:method:unknown_field
+	public function unknown_field(type_definition $type): diagnostic
+	{
+		throw new \Exception("Unported class:ast_field_expression:method:unknown_field");
+	}
+
+	###:migration_stub:class:ast_field_expression:method:is_dynamic_key
+	public function is_dynamic_key(): bool
+	{
+		return false;
+	}
+
+	/** Inline fields share the lifetime of their receiver up to the nearest owner or runtime getter. */
+	###:migration_stub:class:ast_field_expression:method:shares_receiver_storage
+	public function shares_receiver_storage(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_field_expression:method:settle_field
+	public function settle_field(type_definition $type): void
+	{
+	}
+}
+
+/** A PHP ?-> guards member access and any consecutive checked indices. */
+final class ast_nullsafe_member extends ast_expression
+{
+	/** PROPERTIES */
+	public readonly ast_chain_site $operand;
+	/** Prepared enum helper for a guarded case property; null for ordinary member access. */
+	public ?dependency_use $enum_property = null;
+	public int $conversion /** uint16 */ = value_conversion::identity;
+
+	private weak<ast_member_site> $guarded_member;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:ast_nullsafe_member:method:__construct
+	public function __construct(ast_chain_site $operand,
+		/** Non-owning first member of the run owned by $operand. */
+		ast_member_site $guarded_member)
+	{
+		$this->guarded_member = weak($guarded_member);
+		throw new \Exception("Unported class:ast_nullsafe_member:method:__construct");
+	}
+
+	/** METHODS */
+	public function guarded_member(): ast_member_site
+	{
+		$guarded = lock($this->guarded_member);
+		if ($guarded !== null) { return $guarded; }
+		throw new Exception("Guarded member is no longer reachable");
+	}
+
+	/** The guarded member has a further member or index access. */
+	###:migration_stub:class:ast_nullsafe_member:method:has_suffix
+	public function has_suffix(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_nullsafe_member:method:settle_result
+	public function settle_result(type_definition $type): void
+	{
+	}
+
+	###:migration_stub:class:ast_nullsafe_member:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Plain property write to an instance field or type-owned storage, e.g. Point::$count = 3; */
+final class ast_field_assignment extends ast_statement
+{
+	/** PROPERTIES */
+	/** Native owning instance selection or qualified static property name. */
+	public readonly ast_storage_root $target;
+	/** Native owning assigned expression. */
+	public readonly ast_expression $value;
+
+	/** PREP FACTS */
+	/** Prepared fact: retain the computed shared receiver through scalar assignment. */
+	public bool $retain_selected_owner = false;
+	/** Prepared fact: true only for a proven terminal whole-value transfer. */
+	public bool $transfer = false;
+	/** Prepared fact: assignment conversion, cleared before each preparation. */
+	public ?int $conversion /** uint16 */ = null;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:ast_field_assignment:method:__construct
+	public function __construct(ast_storage_root $target, ast_expression $value, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_field_assignment:method:__construct");
+	}
+
+	/** METHODS */
+	/** A plain assignment to an immediate field of an inline writable-loop element. */
+	###:migration_stub:class:ast_field_assignment:method:selected_record_element
+	public function selected_record_element(): ?ast_local_binding
+	{
+		return null;
+	}
+}
+
+/** Explicit one-operand ownership operation, e.g. lock(weak(makePoint())). */
+final class ast_ownership_expression extends ast_expression
+{
+	public readonly ast_expression $operand;
+	public readonly bool $lock;
+
+	###:migration_stub:class:ast_ownership_expression:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand, bool $lock)
+	{
+		throw new \Exception("Unported class:ast_ownership_expression:method:__construct");
+	}
+
+	/** Read only the operand's settled handle identity; both directions reuse its canonical payload. */
+	###:migration_stub:class:ast_ownership_expression:method:prepare
+	public function prepare(): void
+	{
+	}
+}
+
+/** Instance receiver occurrence: a borrowed struct payload or a copied enum value, e.g. $this. */
+final class ast_this_expression extends ast_expression
+{
+	###:migration_stub:class:ast_this_expression:method:settle_receiver
+	###:migration_issue:union:class:ast_this_expression:method:settle_receiver:parameter:record:type:record_type_definition|enum_type_definition Preserve these alternatives and their narrowing rules.
+	public function settle_receiver(record_type_definition|enum_type_definition $record): void
+	{
+	}
+}
+
+/** Constructor-only base initialization; omitted syntax means default base initialization. */
+final class ast_base_initialization extends ast_construction_expression
+{
+	public readonly bool $explicit;
+	/** Native owning C++ initializer target; PHP/JS select parent implicitly. */
+	public readonly ?ast_type_reference $target;
+
+	/** @param ast_expression[] $arguments */
+	###:migration_stub:class:ast_base_initialization:method:__construct
+	###:migration_map:class:ast_base_initialization:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */,
+		bool $explicit, ?ast_type_reference $target = null, ?Named_Arguments $named = null, bool $unpacked = false)
+	{
+		throw new \Exception("Unported class:ast_base_initialization:method:__construct");
+	}
+}
+
+/** First constructor statement retained for collection/preparation, emitted as a base initializer. */
+final class ast_base_statement extends ast_statement
+{
+	public readonly ast_base_initialization $value;
+
+	###:migration_stub:class:ast_base_statement:method:__construct
+	public function __construct(ast_base_initialization $value)
+	{
+		throw new \Exception("Unported class:ast_base_statement:method:__construct");
+	}
+}

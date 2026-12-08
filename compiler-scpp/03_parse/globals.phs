@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Parse explicit global storage without treating its declaration as an implicit-main statement. */
+final class Global_Syntax
+{
+	/** Flavor spelling is normalized before creating one shared global-declaration node. */
+	###:migration_stub:class:Global_Syntax:method:read
+	public static function read(Parser $parser, bool $static = false, member_visibility $visibility = member_visibility::public): ast_global_declaration
+	{
+		throw new \Exception("Unported class:Global_Syntax:method:read");
+	}
+}

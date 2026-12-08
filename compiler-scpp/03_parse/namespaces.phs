@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Flavor-specific path syntax; produces canonical backslashes and preserves a leading root marker. */
+final class Namespace_Syntax
+{
+	/** PROPERTIES */
+	/** Native non-owning; parser owns the cursor. */
+	###:migration_issue:ownership:class:Namespace_Syntax:property:cursor:type:Syntax_Cursor Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private readonly Syntax_Cursor $cursor;
+	private readonly token_kind $separator;
+	private readonly token_kind $root_marker;
+
+	/** CONSTRUCTOR */
+	/** Select notation once for this cursor; namespace identity itself is flavor-independent. */
+	###:migration_stub:class:Namespace_Syntax:method:__construct
+	public function __construct(Syntax_Cursor $cursor)
+	{
+		throw new \Exception("Unported class:Namespace_Syntax:method:__construct");
+	}
+
+	/** METHODS */
+	/** PHP also permits an explicit global namespace body; anonymous C++ namespaces are outside this slice. */
+	###:migration_stub:class:Namespace_Syntax:method:declaration
+	public function declaration(): ?string
+	{
+		return null;
+	}
+
+	/** Look through a name path without consuming it; qualified variable reads are not calls. */
+	###:migration_stub:class:Namespace_Syntax:method:call_start
+	public function call_start(): bool
+	{
+		return false;
+	}
+
+	/** Recognize a qualified plain assignment without consuming a qualified C++ declaration or call. */
+	###:migration_stub:class:Namespace_Syntax:method:qualified_write
+	public function qualified_write(): bool
+	{
+		return false;
+	}
+
+	/** PHP qualifies the final variable token (test\$value); other flavors qualify ordinary identifiers. */
+	###:migration_stub:class:Namespace_Syntax:method:variable_path
+	public function variable_path(bool &$constant_only = false, bool &$type_marker = false, ?bool &$selector = null): string
+	{
+		return "";
+	}
+
+	/** Normalize only admitted name-path syntax; JS value/member ambiguity is checked by body preparation. */
+	###:migration_stub:class:Namespace_Syntax:method:path
+	public function path(bool $allow_root, bool $allow_group = false, bool $call = false, bool &$type_marker = false, bool $allow_type_marker = false): string
+	{
+		return "";
+	}
+
+	/** STATIC METHODS */
+	###:migration_stub:class:Namespace_Syntax:method:write_operator
+	private static function write_operator(?token_kind $kind): bool
+	{
+		return false;
+	}
+}

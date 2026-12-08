@@ -1,0 +1,182 @@
+namespace scpp\compiler {
+
+interface declaration_sink {
+	public function discovered(ast_declaration_interface $declaration): void;
+}
+
+/** Stable even when removed. Only the declaring scope publishes this slot. */
+final class symbol_entry implements named_callable_target, indirect_name_target
+{
+	###:migration_stub:class:symbol_entry:method:cycle_callee
+	public override function cycle_callee(): ?reference_call_node
+	{
+		return null;
+	}
+
+	public change_status $status = change_status::removed;
+	private bool $ambiguous = false;
+	private weak<ast_declaration_interface> $head;
+
+	public override function direct_signature(): ?callable_signature
+	{
+		return $this->callable_implementation();
+	}
+
+	public override function callable_implementation(): ?ast_function_declaration {
+		$head = $this->declaration();
+		if ($head instanceof ast_function_declaration) { return object_cast($head, ast_function_declaration::class); }
+		return null;
+	}
+
+	public function publish(?ast_declaration_interface $head, bool $changed, bool $ambiguous): void {
+		$old = lock($this->head);
+		if ($head === null) {
+			$empty weak<ast_declaration_interface>;
+			$this->head = $empty;
+			$this->status = change_status::removed;
+		} else {
+			$this->status = $old === null ? change_status::added
+				: (($changed || $old !== $head) ? change_status::changed : change_status::none);
+			$this->head = weak($head);
+		}
+		$this->ambiguous = $ambiguous;
+	}
+
+	public override function bound_name(): ?name_binding {
+		$head = $this->declaration();
+		if ($head instanceof ast_literal_declaration) { return object_cast($head, ast_literal_declaration::class); }
+		return null;
+	}
+
+	public function first(): ?ast_declaration_interface {
+		return lock($this->head);
+	}
+
+	public function declaration(): ?ast_declaration_interface {
+		$head = lock($this->head);
+		if ($head !== null && $this->ambiguous) { throw new Exception("Ambiguous symbol"); }
+		return $head;
+	}
+}
+
+/** Only invalid extras occupy slots. Ordinals are local to one published chain. */
+struct duplicate_slot {
+	public weak<ast_declaration_interface> $node;
+}
+
+final class duplicate_chain {
+	private vector<duplicate_slot> $extras;
+
+	public function size(): int { return count($this->extras); }
+
+	public function at(int $position): ?ast_declaration_interface {
+		$slot = $this->extras[$position];
+		return lock($slot->node);
+	}
+
+	public function append(ast_declaration_interface $node): void {
+		foreach ($this->extras as $prior) {
+			if (lock($prior->node) === $node) { throw new Exception("Declaration registered twice"); }
+		}
+		$slot duplicate_slot;
+		$slot->node = weak($node);
+		$this->extras[] = $slot;
+	}
+
+	public function matches(duplicate_chain $other): bool {
+		if ($this->size() !== $other->size()) { return false; }
+		foreach ($this->extras as $i => $slot) {
+			if (lock($slot->node) !== $other->at($i)) { return false; }
+		}
+		return true;
+	}
+}
+
+final class scope {
+	public weak<scope> $parent;
+	/** Lazily owned by the publication scope. Detached syntax scopes need no descriptors. */
+	private ?php_source_paths $paths = null;
+
+	// ###:migration_issue:identifier:scope:namespace Member access rejects the reserved word.
+	public readonly ?string $namespace_path;
+	// Published order can differ from the creation order of stable entries.
+	private hash<symbol_entry,string> $declarations;
+	private hash<symbol_entry,string> $entries;
+	private hash<duplicate_chain,string> $duplicates;
+	public ?ast_record_declaration $stringable = null;
+
+	public function __construct(?scope $parent = null, ?string $namespace = null) {
+		if ($parent !== null) { $this->parent = weak($parent); }
+		$this->namespace_path = $namespace === null ? $parent?->namespace_path : $namespace;
+	}
+
+	public function source_paths(): php_source_paths {
+		$parent_scope = lock($this->parent);
+		if ($parent_scope !== null) { return $parent_scope->source_paths(); }
+		if ($this->paths === null) { $this->paths = new php_source_paths(); }
+		return $this->paths;
+	}
+
+	public function entry(string $key): symbol_entry {
+		if (!hash_contains($this->entries,$key)) { $this->entries[$key] = new symbol_entry(); }
+		return $this->entries[$key];
+	}
+
+	public function entries(): hash<symbol_entry,string> { return $this->entries; }
+
+	public function heads(): hash<ast_declaration_interface,string> {
+		$result hash<ast_declaration_interface,string> = [];
+		foreach ($this->declarations as $key => $slot) {
+			$node = $slot->first();
+			if ($node !== null) { $result[$key] = $node; }
+		}
+		return $result;
+	}
+
+	public function resolve(string $key): ?ast_declaration_interface {
+		if (!hash_contains($this->entries,$key)) { return null; }
+		return $this->entries[$key]->declaration();
+	}
+
+	public function duplicate_at(string $key,int $position): ?ast_declaration_interface {
+		if (!hash_contains($this->duplicates,$key)) { return null; }
+		$chain = $this->duplicates[$key];
+		if ($position >= $chain->size()) { return null; }
+		return $chain->at($position);
+	}
+
+	/** Full ordered inventory. Caller holds both generations through the reader barrier. */
+	public function publish(const vector<ast_declaration_interface> &$nodes): void {
+		$heads hash<ast_declaration_interface,string> = [];
+		$chains hash<duplicate_chain,string> = [];
+		foreach ($nodes as $node) {
+			$key = $node->symbol_key();
+			if (!hash_contains($heads,$key)) {
+				$heads[$key] = $node;
+			} else {
+				if ($heads[$key] === $node) { throw new Exception("Declaration registered twice"); }
+				if (!hash_contains($chains,$key)) { $chains[$key] = new duplicate_chain(); }
+				$chains[$key]->append($node);
+			}
+		}
+		// No declaration callbacks or candidate validation after this point.
+		foreach ($this->declarations as $key => $entry) {
+			if (!hash_contains($heads,$key)) { $entry->publish(null,false,false); }
+		}
+		$live hash<symbol_entry,string> = [];
+		foreach ($heads as $key => $head) {
+			$ambiguous = hash_contains($chains,$key);
+			$was = hash_contains($this->duplicates,$key);
+			$changed = $was !== $ambiguous;
+			if ($was && $ambiguous) {
+				$changed = !$chains[$key]->matches($this->duplicates[$key]);
+			}
+			$slot = $this->entry($key);
+			$slot->publish($head,$changed,$ambiguous);
+			$live[$key] = $slot;
+		}
+		$this->duplicates = $chains;
+		$this->declarations = $live;
+	}
+}
+}

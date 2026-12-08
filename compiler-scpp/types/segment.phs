@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Both borrow modes address the same logical slots and expose the same worker types. */
+interface segment_source
+{
+	public function iteration_value_type(): type_definition;
+	public function segment_key_type(): ?type_definition;
+}
+
+/** Provider lends stable read-only slots through join. */
+interface read_segment_source extends segment_source
+{
+	public function read_segment_borrow(): string;
+}
+
+/** Provider lends the selected original values for in-place writes through join. */
+interface write_segment_source extends segment_source
+{
+	public function write_segment_borrow(): string;
+}
+
+/** Borrowed worker parameter. Only the joined launch can create a view over collection slots. */
+final class segment_type extends type_definition implements python_index_read_type, index_write_type, counted_collection_type
+{
+	public readonly type_definition $element;
+	public readonly bool $read_only;
+	public readonly ?type_definition $key;
+
+	###:migration_stub:class:segment_type:method:__construct
+	public function __construct(set:$element, set:$read_only, set:$key = null)
+	{
+		throw new \Exception("Unported class:segment_type:method:__construct");
+	}
+
+	###:migration_stub:class:segment_type:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:segment_type:method:cpp_headers
+	public function cpp_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:segment_type:method:prepare_scalar_conversion
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:segment_type:method:prepare_key
+	public function prepare_key(ast_expression $key): void
+	{
+	}
+
+	###:migration_stub:class:segment_type:method:prepare_index
+	public function prepare_index(ast_index_expression $value): void
+	{
+	}
+
+	###:migration_stub:class:segment_type:method:lower_cpp_index
+	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:segment_type:method:write_type
+	public function write_type(): type_definition
+	{
+		throw new \Exception("Unported class:segment_type:method:write_type");
+	}
+
+	###:migration_stub:class:segment_type:method:lower_cpp_store
+	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:segment_type:method:cardinality_result
+	public function cardinality_result(collection_cardinality $operation): type_definition
+	{
+		throw new \Exception("Unported class:segment_type:method:cardinality_result");
+	}
+
+	###:migration_stub:class:segment_type:method:lower_cpp_cardinality
+	public function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
+	{
+		return "";
+	}
+}
+
+/** Two owned coordinates returned by balanced_range; no collection or grant is retained. */
+final class type_segment_range extends type_definition
+{
+	###:migration_stub:class:type_segment_range:method:__construct
+	private function __construct()
+	{
+		throw new \Exception("Unported class:type_segment_range:method:__construct");
+	}
+
+	###:migration_stub:class:type_segment_range:method:supports_inferred_local
+	public function supports_inferred_local(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:type_segment_range:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** @return list<string> */
+	###:migration_stub:class:type_segment_range:method:cpp_headers
+	public function cpp_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:type_segment_range:method:instance
+	public static function instance(): self
+	{
+		throw new \Exception("Unported class:type_segment_range:method:instance");
+	}
+}

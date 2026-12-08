@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Immutable input snapshot; every downstream span refers to these exact bytes. */
+final readonly class source_file
+{
+	/** PROPERTIES */
+	/**
+	 * @var int[]
+	 * Element offsets, count can reach 0x100000000.
+	 */
+	private vector<uint32> $line_starts /** list<uint32> */;
+	public string $path;
+	public string $content;
+	public flavor $flavor;
+	public ?Expression_Providers $expressions;
+
+	public ?string $logical_path;
+
+	/** CONSTRUCTOR */
+	/** Retain immutable source bytes and build the line-start index for diagnostics. */
+	###:migration_stub:class:source_file:method:__construct
+	public function __construct(string $path, string $content, flavor $flavor, set:$logical_path = null, ?Expression_Providers $expressions = null)
+	{
+		throw new \Exception("Unported class:source_file:method:__construct");
+	}
+
+	/** METHODS */
+	/**
+	 * Return one-based line and byte column, including the EOF position.
+	 *
+	 * $offset: byte position including EOF.
+	 * Return: each in 1..0x100000000.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:source_file:method:location
+	###:migration_issue:record_shape:class:source_file:method:location:return:type:array Use a pair of uint64 line and column fields.
+	public function location(int $offset /** uint32 */): array /** array{line:uint64,column:uint64} */
+	{
+		return [];
+	}
+}

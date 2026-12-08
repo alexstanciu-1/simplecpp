@@ -1,0 +1,143 @@
+class FileGeneration {
+	public readonly vector<ast_declaration_interface> $nodes;
+	public readonly hash<uint32,string> $positions;
+
+	public function __construct(bool $prefix, bool $invalid = false) {
+		$nodes vector<ast_declaration_interface> = [];
+		$positions hash<uint32,string> = [];
+		if ($prefix) {
+			$main = new FuncNode();
+			$nodes[] = $main;
+			$positions["func:main"] = (uint32)0;
+		}
+		$positions["func:name"] = (uint32)count($nodes);
+		$node = new FuncNode();
+		$nodes[] = $node;
+		if ($invalid) { $positions["func:name"] = (uint32)99; }
+		$this->nodes = $nodes;
+		$this->positions = $positions;
+	}
+
+	public function local(string $key):?ast_declaration_interface {
+		if (!hash_contains($this->positions,$key)) { return null; }
+		$position = (int)$this->positions[$key];
+		if ($position >= count($this->nodes)) { throw new Exception("invalid position"); }
+		return $this->nodes[$position];
+	}
+}
+
+class Session {
+	public vector<FileGeneration> $files;
+}
+
+class Entry {
+	public weak<ast_declaration_interface> $head;
+	public weak<ast_declaration_interface> $retired;
+	public string $status = "removed";
+
+	// One affected symbol, files already in publication order. Validate before touching links.
+	public function publish(Session $candidate):void {
+		$old = lock($this->head);
+		$cursor ?ast_declaration_interface = $old;
+		$changed = false;
+		foreach ($candidate->files as $file) {
+			$node = $file->local("func:name");
+			if ($node === null || $node->symbol_key() !== "func:name") { throw new Exception("invalid candidate"); }
+			if ($node !== $cursor) { $changed = true; }
+			if ($cursor !== null) { $cursor = $cursor->duplicate_element(); }
+		}
+		if ($cursor !== null) { $changed = true; }
+		$cursor = $old;
+		while ($cursor !== null) {
+			$next = $cursor->duplicate_element();
+			$cursor->clear_duplicate();
+			$cursor = $next;
+		}
+		$empty weak<ast_declaration_interface>;
+		$this->head = $empty;
+		$tail ?ast_declaration_interface = null;
+		foreach ($candidate->files as $file) {
+			$node = $file->local("func:name");
+			if ($tail === null) { $this->head = weak($node); }
+			else { $tail->link_duplicate($node); }
+			$tail = $node;
+		}
+		$this->status = $tail === null ? "removed" : ($old === null ? "added" : ($changed ? "changed" : "none"));
+	}
+}
+
+function measureLocal(FileGeneration $file,string $key):?ast_declaration_interface {
+	return $file->local($key);
+}
+function measureHead(Entry $entry):?ast_declaration_interface {
+	return lock($entry->head);
+}
+function measureResolve(Entry $entry):int {
+	$node = lock($entry->head);
+	if ($node === null) { return 0; }
+	return $node->duplicate_element() === null ? 1 : 2;
+}
+function measureChain(Entry $entry):int {
+	$node = lock($entry->head);
+	$count = 0;
+	while ($node !== null) { $count++; $node = $node->duplicate_element(); }
+	return $count;
+}
+
+function edits(Entry $entry):int {
+	$a = new FileGeneration(false);
+	$b = new FileGeneration(true);
+	$old = new Session();
+	$old->files[] = $a;
+	$old->files[] = $b;
+	$entry->publish($old);
+	$head = measureLocal($a,"func:name");
+	$first = $b->local("func:name");
+	$entry->retired = weak($first);
+	if (measureLocal($a,"absent") !== null || $entry->status !== "added") { return 20; }
+	if (measureHead($entry) !== $head || measureResolve($entry) !== 2 || measureChain($entry) !== 2) { return 21; }
+
+	$replacement = new FileGeneration(false);
+	$second = $replacement->local("func:name");
+	$edited = new Session();
+	$edited->files[] = $a;
+	$edited->files[] = $replacement;
+	$entry->publish($edited);
+	if ($entry->status !== "changed" || lock($entry->head) !== $head || $head->duplicate_element() !== $second) { return 22; }
+	if ($old->files[1]->local("func:name") !== $first || lock($entry->retired) !== $first || $first === $second) { return 23; }
+	$entry->publish($edited);
+	if ($entry->status !== "none") { return 24; }
+
+	$bad = new Session();
+	$bad->files[] = $replacement;
+	$bad->files[] = new FileGeneration(false,true);
+	try { $entry->publish($bad); return 25; } catch (Exception $error) {}
+	if ($entry->status !== "none" || lock($entry->head) !== $head || $head->duplicate_element() !== $second) { return 26; }
+
+	$single = new Session();
+	$single->files[] = $replacement;
+	$entry->publish($single);
+	if ($entry->status !== "changed" || lock($entry->head) !== $second || measureResolve($entry) !== 1) { return 27; }
+	if ($old->files[0]->local("func:name") !== $head || $head->duplicate_element() !== null) { return 28; }
+
+	$none = new Session();
+	$entry->publish($none);
+	if ($entry->status !== "removed" || measureResolve($entry) !== 0) { return 29; }
+	$entry->publish($edited);
+	if ($entry->status !== "added" || lock($entry->head) !== $head || $head->duplicate_element() !== $second) { return 30; }
+	$recovered = new Session();
+	$recovered->files[] = new FileGeneration(true);
+	$recovered->files[] = $replacement;
+	$entry->publish($recovered);
+	$fresh = lock($entry->head);
+	if ($fresh === $head || $fresh->duplicate_element() !== $second || $head->duplicate_element() !== null) { return 32; }
+	if ($old->files[0]->local("func:name") !== $head || $old->files[1]->local("func:name") !== $first) { return 33; }
+	return 0;
+}
+function relink():int {
+	$entry = new Entry();
+	$result = edits($entry);
+	if ($result !== 0) { return $result; }
+	if (lock($entry->retired) !== null || lock($entry->head) !== null) { return 31; }
+	return 0;
+}

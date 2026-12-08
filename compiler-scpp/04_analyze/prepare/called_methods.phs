@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Interned (authored method, called type) pair. Both symbols survive declaration replacement. */
+final class called_method_instance implements named_callable_target
+{
+	###:migration_stub:class:called_method_instance:method:cycle_callee
+	public override function cycle_callee(): ?reference_call_node
+	{
+		return null;
+	}
+
+	public readonly symbol_entry $method;
+	public readonly symbol_entry $called;
+	/** Private working body, created by the defining-unit preparation pass on first reachable demand. */
+	public ?ast_function_declaration $implementation = null;
+	/** Publication fact derived from reachable callers in other source units. */
+	public bool $external = false;
+
+	public function __construct(symbol_entry $method, symbol_entry $called)
+	{
+		$this->method = $method;
+		$this->called = $called;
+	}
+
+	public override function direct_signature(): ?callable_signature
+	{
+		return $this->method->direct_signature();
+	}
+
+	public override function callable_implementation(): ?ast_function_declaration
+	{
+		return $this->implementation;
+	}
+}
+
+/** Coordinator for private static bodies. Reachability starts at authored nonstatic bodies, so unused cycles retire together. */
+final class Called_Methods
+{
+	/** @var called_method_instance[] Stable pair inventory for this session lineage. */
+	private hash<called_method_instance,string> $pairs = [];
+	/** @var array<int,array<string,called_method_instance>> Outgoing calls only for bodies with static calls. */
+	###:migration_issue:identity_key:class:Called_Methods:property:edges:type:array Sparse caller identities link roots and outgoing pairs. Retire them with the caller.
+	private array $edges = [];
+	/** @var array<int,string> Source keys of nonstatic callers with at least one demand. */
+	###:migration_issue:identity_key:class:Called_Methods:property:roots:type:array Sparse caller identities link roots and outgoing pairs. Retire them with the caller.
+	private array $roots = [];
+	private bool $dirty = false;
+
+	/** Intern the selection and record its caller before any body is materialized. */
+	###:migration_stub:class:Called_Methods:method:request
+	public function request(dependency_watcher $caller, symbol_entry $method, symbol_entry $called): called_method_instance
+	{
+		throw new \Exception("Unported class:Called_Methods:method:request");
+	}
+
+	###:migration_stub:class:Called_Methods:method:forget
+	public function forget(dependency_watcher $caller): void
+	{
+	}
+
+	/** Prepare reachable work once. Only a successful traversal retires unreachable implementations. */
+	###:migration_stub:class:Called_Methods:method:prepare
+	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work = null): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/**
+	 * Queue outgoing pairs and collect cross-unit uses, including back edges to already prepared bodies.
+	 * @param called_method_instance[] $todo
+	 * @param bool[] $external
+	 */
+	###:migration_stub:class:Called_Methods:method:enqueue
+	###:migration_map:class:Called_Methods:method:enqueue:parameter:todo:from:array:to:hash<called_method_instance,string> Key by the method and called-type identity pair.
+	###:migration_map:class:Called_Methods:method:enqueue:parameter:external:from:array:to:hash<bool,string> Use the same composite pair keys as the queue.
+	private function enqueue(int $id, string $source, array &$todo, array &$external): void
+	{
+	}
+
+	/** After successful retirement, every remaining pair has a prepared body. */
+	###:migration_stub:class:Called_Methods:method:count
+	public function count(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** Invalidating a private body can be the only consequence of deleting a dependency file. */
+	###:migration_stub:class:Called_Methods:method:invalidate
+	public function invalidate(): void
+	{
+	}
+
+	/** Retire the executable subtree and its subscriptions at the coordinator gate. */
+	###:migration_stub:class:Called_Methods:method:remove
+	private function remove(ast_function_declaration $method, Dependency_Watches $dependencies, ?preparation_work $work): void
+	{
+	}
+}

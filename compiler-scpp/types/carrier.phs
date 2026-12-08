@@ -1,0 +1,327 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Shared carrier transport; e.g. nullable<int> wraps an approved int conversion or checks one payload extraction. */
+abstract class carrier_type_definition extends type_definition implements presence_test_type
+{
+	/** PROPERTIES */
+	/** Native non-owning canonical payload definition, shared by all occurrences. */
+	###:migration_issue:ownership:class:carrier_type_definition:property:payload_type:type:type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public readonly type_definition $payload_type;
+	public readonly string $family;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:carrier_type_definition:method:__construct
+	protected function __construct(string $family, type_definition $payload)
+	{
+		throw new \Exception("Unported class:carrier_type_definition:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:carrier_type_definition:method:structural_encoding
+	public function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	/** Metadata-generated alternate-state admission and checked extraction binding. */
+	abstract public function accepts_empty(): bool;
+	/** Generated admission for a value-or-empty carrier; other alternate states are not fallback. */
+	abstract public function supports_coalescing(): bool;
+	abstract public function sentinel_factory(string $state): ?string;
+	abstract public function implicit_extraction(): bool;
+	abstract public function lower_cpp_extract(string $value): string;
+	abstract public function lower_cpp_presence(string $value): string;
+
+	/** A checked member receiver denotes the stored payload for this use. */
+	###:migration_stub:class:carrier_type_definition:method:lower_cpp_borrow
+	public function lower_cpp_borrow(string $value): string
+	{
+		return "";
+	}
+
+	/** A false-only alternate state is published by result_or_false specializations. */
+	###:migration_stub:class:carrier_type_definition:method:false_only_sentinel
+	final public function false_only_sentinel(): bool
+	{
+		return false;
+	}
+
+	/** Instance-field publication does not grant static carrier storage. */
+	###:migration_stub:class:carrier_type_definition:method:supports_static_property
+	final public function supports_static_property(): bool
+	{
+		return false;
+	}
+
+	/** Two-state peers have one alternate state. Multi-sentinel providers specialize this observation. */
+	###:migration_stub:class:carrier_type_definition:method:lower_cpp_peer_equality
+	protected function lower_cpp_peer_equality(string $left, string $right, string $payloads_equal, binary_operator $comparator): string
+	{
+		return "";
+	}
+
+	/** Payload presence excludes every alternate state, including a true sentinel. */
+	###:migration_stub:class:carrier_type_definition:method:lower_cpp_payload_presence
+	protected function lower_cpp_payload_presence(string $value): string
+	{
+		return "";
+	}
+
+	/** A source-level null box, optional value or optional owner can inhabit a successful result. */
+	###:migration_stub:class:carrier_type_definition:method:can_hold_null_payload
+	public function can_hold_null_payload(): bool
+	{
+		return false;
+	}
+
+	/** Project before operand staging so a mutating RHS only requires a boolean snapshot. */
+	###:migration_stub:class:carrier_type_definition:method:lower_result_observation
+	public function lower_result_observation(result_observation $observation, string $value): string
+	{
+		return "";
+	}
+
+	/** Match shared alternate states and compare present payloads using the prepared scalar conversions. */
+	###:migration_stub:class:carrier_type_definition:method:lower_peer_equality
+	private function lower_peer_equality(ast_binary_expression $expr, string $left, string $right): string
+	{
+		return "";
+	}
+
+	/** Select a single-evaluation comparison only for exact scalar peers with no conversion or competing effects. */
+	###:migration_stub:class:carrier_type_definition:method:nullable_comparison_method
+	private function nullable_comparison_method(ast_binary_expression $expr): ?string
+	{
+		return null;
+	}
+
+	/** Compare prepared carrier states before reading any payload. */
+	###:migration_stub:class:carrier_type_definition:method:lower_prepared_binary
+	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
+		bool $bare_comparison = false): string
+	{
+		return "";
+	}
+
+	/** Two local reads need no snapshots. Stage effectful pairs before inspecting either state. */
+	###:migration_stub:class:carrier_type_definition:method:cpp_direct_binary
+	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
+	{
+		return false;
+	}
+
+	/** Capture the writable slot once. Replace it only after successful extraction and arithmetic. */
+	###:migration_stub:class:carrier_type_definition:method:lower_cpp_update
+	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix, bool $snapshot = false): string
+	{
+		return "";
+	}
+
+	/** Ordinary PHP operators require one participating payload before scalar admission. */
+	###:migration_stub:class:carrier_type_definition:method:require_operator_payload
+	public function require_operator_payload(ast_expression $site): void
+	{
+	}
+
+	/** Enforce the metadata extraction policy before selecting a payload operation. */
+	###:migration_stub:class:carrier_type_definition:method:require_extraction
+	public function require_extraction(ast_node $site, conversion_context $context): void
+	{
+	}
+
+	/** Conditions preserve alternate states; only successful payload truthiness delegates to T. */
+	###:migration_stub:class:carrier_type_definition:method:prepare_condition
+	public function prepare_condition(ast_expression $value): void
+	{
+	}
+
+	/** @return string[] Payload truthiness may need an additional runtime binding. */
+	###:migration_stub:class:carrier_type_definition:method:condition_headers
+	public function condition_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:carrier_type_definition:method:supports_inferred_local
+	public function supports_inferred_local(): bool
+	{
+		return false;
+	}
+
+	/** Borrow the box once so temporaries and effectful arguments have the same kind check and conversion. */
+	###:migration_stub:class:carrier_type_definition:method:cpp_conversion_adapter
+	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	{
+		return null;
+	}
+
+	/** Wrap only an admitted payload conversion, or the metadata-authorized empty state. */
+	###:migration_stub:class:carrier_type_definition:method:prepare_construction
+	public function prepare_construction(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+}
+
+/** Canonical nullable transport for a source-declared enum, owned by that enum. */
+final class nullable_enum_type_definition extends carrier_type_definition
+{
+	###:migration_stub:class:nullable_enum_type_definition:method:__construct
+	public function __construct(enum_type_definition $payload)
+	{
+		throw new \Exception("Unported class:nullable_enum_type_definition:method:__construct");
+	}
+
+	###:migration_stub:class:nullable_enum_type_definition:method:lower_cpp_borrow
+	public function lower_cpp_borrow(string $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:nullable_enum_type_definition:method:dispatch_label_type
+	public function dispatch_label_type(): type_definition
+	{
+		throw new \Exception("Unported class:nullable_enum_type_definition:method:dispatch_label_type");
+	}
+
+	###:migration_stub:class:nullable_enum_type_definition:method:accepts_empty
+	public function accepts_empty(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:nullable_enum_type_definition:method:supports_coalescing
+	public function supports_coalescing(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:nullable_enum_type_definition:method:implicit_extraction
+	public function implicit_extraction(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:nullable_enum_type_definition:method:sentinel_factory
+	public function sentinel_factory(string $state): ?string
+	{
+		return null;
+	}
+
+
+	###:migration_stub:class:nullable_enum_type_definition:method:lower_cpp_extract
+	public function lower_cpp_extract(string $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:nullable_enum_type_definition:method:lower_cpp_presence
+	public function lower_cpp_presence(string $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:nullable_enum_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:nullable_enum_type_definition:method:cpp_headers
+	public function cpp_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+}
+
+/** Owned result of decoding a nominal data record. */
+final class record_result_type_definition extends carrier_type_definition
+{
+	###:migration_stub:class:record_result_type_definition:method:__construct
+	public function __construct(type_definition $payload)
+	{
+		throw new \Exception("Unported class:record_result_type_definition:method:__construct");
+	}
+
+	###:migration_stub:class:record_result_type_definition:method:accepts_empty
+	public function accepts_empty(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:record_result_type_definition:method:supports_coalescing
+	public function supports_coalescing(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:record_result_type_definition:method:implicit_extraction
+	public function implicit_extraction(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:record_result_type_definition:method:sentinel_factory
+	public function sentinel_factory(string $state): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:record_result_type_definition:method:lower_cpp_extract
+	public function lower_cpp_extract(string $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:record_result_type_definition:method:lower_cpp_presence
+	public function lower_cpp_presence(string $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:record_result_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:record_result_type_definition:method:cpp_headers
+	public function cpp_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+}
+
+/** Compiler-only literal identity for an explicit alternate state; e.g. false_sentinel is not the bool false. */
+abstract class carrier_sentinel_type_definition extends type_definition
+{
+	public readonly string $state;
+
+	###:migration_stub:class:carrier_sentinel_type_definition:method:__construct
+	protected function __construct(string $name, string $state)
+	{
+		throw new \Exception("Unported class:carrier_sentinel_type_definition:method:__construct");
+	}
+
+	###:migration_stub:class:carrier_sentinel_type_definition:method:prepare_literal
+	public function prepare_literal(ast_expression $syntax): void
+	{
+	}
+
+	###:migration_stub:class:carrier_sentinel_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:carrier_sentinel_type_definition:method:lower_cpp_literal
+	public function lower_cpp_literal(ast_expression $syntax): string
+	{
+		return "";
+	}
+}

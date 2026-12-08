@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One resolved task ABI, shared by signature admission, dependency collection and C++ lowering. */
+final readonly class async_task_binding
+{
+	/** PROPERTIES */
+	private string $identity;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:async_task_binding:method:__construct
+	public function __construct(string $identity)
+	{
+		throw new \Exception("Unported class:async_task_binding:method:__construct");
+	}
+
+	/** METHODS */
+	/**
+	 * A suspending unit needs the complete promise. The emitter collects private demand by concrete task name.
+	 * @param array<string,bool> $headers
+	 * @param array<string,type_definition> $application_results
+	 */
+	###:migration_stub:class:async_task_binding:method:require_definition
+	###:migration_map:class:async_task_binding:method:require_definition:parameter:application_results:from:array:to:hash<type_definition,string> Preserve string keys and insertion order.
+	public function require_definition(string $root, type_definition $type, hash<bool,string> &$headers, array &$application_results): string
+	{
+		return "";
+	}
+
+	/** A producer prototype needs only a forward declaration. */
+	###:migration_stub:class:async_task_binding:method:forward_name
+	public function forward_name(string $root): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:async_task_binding:method:cpp_name
+	public function cpp_name(string $root): string
+	{
+		return "";
+	}
+
+	/** STATIC METHODS */
+	###:migration_stub:class:async_task_binding:method:header_path
+	public static function header_path(string $task): string
+	{
+		return "";
+	}
+}
+
+/** An owned concrete value can publish the shared async recipe on demand. */
+###:migration_issue:trait:class:nominal_async_task Share storage and task creation; give each identity policy exactly one method origin.
+trait async_task_storage
+{
+	/** Prepared fact: successful task binding for this layout generation, populated only on demand. */
+	private ?async_task_binding $task_binding = null;
+
+	###:migration_stub:class:concrete_async_task:method:supports_async_storage
+	protected function supports_async_storage(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:concrete_async_task:method:async_task
+	public function async_task(): ?async_task_binding
+	{
+		return null;
+	}
+}
+
+trait concrete_async_task
+{
+	use async_task_storage;
+
+	###:migration_stub:class:concrete_async_task:method:async_task_identity
+	protected function async_task_identity(): string
+	{
+		return "";
+	}
+}
+
+/** Nominal value tasks keep their original declaration-based publication keys. */
+trait nominal_async_task
+{
+	use async_task_storage;
+
+	###:migration_stub:class:nominal_async_task:method:async_task_identity
+	protected function async_task_identity(): string
+	{
+		return "";
+	}
+}

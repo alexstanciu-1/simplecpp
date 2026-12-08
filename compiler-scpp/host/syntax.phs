@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** CLI inspection owns presentation; syntax records do not depend on host serialization. */
+final class Syntax_Inspection
+{
+	/**
+	 * Inspect executable statements separately from source-owned function definitions.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Syntax_Inspection:method:file
+	###:migration_issue:record_shape:class:Syntax_Inspection:method:file:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	public static function file(ast_file_node $file): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** @return mixed[] */
+	###:migration_stub:class:Syntax_Inspection:method:span
+	###:migration_issue:record_shape:class:Syntax_Inspection:method:span:return:type:array Preserve exact uint32 byte boundaries and spelling where present.
+	private static function span(ast_node $span): array /** array{start:uint32,end:uint32} */
+	{
+		return [];
+	}
+
+	/**
+	 * $position: token position.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Syntax_Inspection:method:name
+	###:migration_issue:record_shape:class:Syntax_Inspection:method:name:return:type:array Preserve exact uint32 byte boundaries and spelling where present.
+	private static function name(ast_node $owner, string $name, int $position /** uint32 */, ?int $end /** uint32 */ = null): array /** array{text:string,span:array{start:uint32,end:uint32}} */
+	{
+		return [];
+	}
+
+	/**
+	 * Serialize the supported expression shape without consuming prepared facts.
+	 *
+	 * Return: tagged expression JSON fields.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Syntax_Inspection:method:expression
+	###:migration_issue:record_shape:class:Syntax_Inspection:method:expression:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	private static function expression(ast_expression $expression): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Serialize each supported statement and its syntax children for inspection.
+	 *
+	 * Return: tagged statement JSON fields.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Syntax_Inspection:method:statement
+	###:migration_issue:record_shape:class:Syntax_Inspection:method:statement:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	private static function statement(ast_statement $statement): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}

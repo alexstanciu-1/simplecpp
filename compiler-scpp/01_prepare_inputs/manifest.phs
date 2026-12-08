@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Loads module.json graphs, e.g. dependencies.runtime.modules=["json"], before any source frontend runs. */
+final class Module_Loader
+{
+	/** PROPERTIES */
+	/** @var \stdClass[] Canonical manifest path -> validated document; native owning parsed documents. */
+	###:migration_issue:record_shape:class:Module_Loader:property:documents:type:array Manifest path indexes decoded JSON documents. Preserve object versus list validation.
+	private array $documents /** array<string,\stdClass> */ = [];
+	/** @var string[] Unique module name -> canonical manifest. */
+	private hash<string,string> $paths /** array<string,string> */ = [];
+	/** @var mixed[][] */
+	###:migration_issue:record_shape:class:Module_Loader:property:definitions:type:array Share a typed module definition with optional entry and ordered source, dependency and artifact inventories.
+	private array $definitions /** array<string,array{root:string,type:string,sources:array<string,flavor>,dependencies:list<string>,manifest:string,artifacts:list<string>,entry?:string}> */ = [];
+	private string $runtime;
+	private string $entry_manifest;
+	/** @var bool[] */
+	private hash<bool,string> $dependency_roots /** array<string,bool> */ = [];
+	###:migration_map:false_sentinel:class:Module_Loader:property:output_directory:from:string|false:to:?string Normalize failed realpath results on both sides of the strict directory comparison.
+	private ?string $output_directory = null;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Module_Loader:method:__construct
+	public function __construct(?string $runtime = null)
+	{
+		throw new \Exception("Unported class:Module_Loader:method:__construct");
+	}
+
+	/** METHODS */
+	/** Each invocation reloads configuration and discovery; generated inventories are never input caches. */
+	###:migration_stub:class:Module_Loader:method:load
+	public function load(string $path, ?string $output_directory = null): compilation_session
+	{
+		throw new \Exception("Unported class:Module_Loader:method:load");
+	}
+
+	/** An explicit JSON null selects global emission. Reserve C++ keywords, implementation and runtime names. */
+	###:migration_stub:class:Module_Loader:method:cpp_namespace
+	###:migration_issue:invalid_type:class:Module_Loader:method:cpp_namespace:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
+	private function cpp_namespace(mixed $value): string
+	{
+		return "";
+	}
+
+	/** Resolve a folder or explicit JSON manifest; canonical paths deduplicate repeated activation. */
+	###:migration_stub:class:Module_Loader:method:manifest_path
+	private function manifest_path(string $path): string
+	{
+		return "";
+	}
+
+	/**
+	 * Validate object boundaries strictly so misspelled configuration never silently changes discovery.
+	 *
+	 * @param string[] $allowed
+	 */
+	###:migration_stub:class:Module_Loader:method:fields
+	###:migration_issue:invalid_type:class:Module_Loader:method:fields:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
+	###:migration_map:class:Module_Loader:method:fields:parameter:allowed:from:array:to:vector<string> Preserve occurrence order.
+	private function fields(mixed $value, array $allowed /** list<string> */, string $where): \stdClass
+	{
+		throw new \Exception("Unported class:Module_Loader:method:fields");
+	}
+
+	/**
+	 * Lists contain only nonempty names or paths; options/config are deliberately unsupported.
+	 *
+	 * @return string[]
+	 */
+	###:migration_stub:class:Module_Loader:method:strings
+	###:migration_map:class:Module_Loader:method:strings:return:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_issue:invalid_type:class:Module_Loader:method:strings:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
+	private function strings(mixed $value, string $where): array /** list<string> */
+	{
+		return [];
+	}
+
+	/** Read a manifest once and register its name before descending into dependencies. */
+	###:migration_stub:class:Module_Loader:method:read
+	private function read(string $path): string
+	{
+		return "";
+	}
+
+	/** Expand activation independently of dependency edges; the common graph loader checks actual cycles. */
+	###:migration_stub:class:Module_Loader:method:activate
+	private function activate(string $entry, string $runtime): void
+	{
+	}
+
+	###:migration_stub:class:Module_Loader:method:relative
+	private function relative(string $root, string $path): string
+	{
+		return "";
+	}
+
+	/**
+	 * Explicit lists replace discovery; explicit flavor maps remain available for nonstandard extensions.
+	 *
+	 * @return flavor[]
+	 */
+	###:migration_stub:class:Module_Loader:method:sources
+	###:migration_map:class:Module_Loader:method:sources:return:from:array:to:hash<flavor,string> Preserve string keys and insertion order.
+	private function sources(string $root, string $type, \stdClass $document): array /** array<string,flavor> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:Module_Loader:method:source_flavor
+	private function source_flavor(string $path, string $type): ?flavor
+	{
+		return null;
+	}
+
+	/**
+	 * Stable recursive discovery skips nested modules, symlinks, hidden directories and generated/build trees.
+	 *
+	 * @return string[]
+	 */
+	###:migration_stub:class:Module_Loader:method:discover
+	###:migration_map:class:Module_Loader:method:discover:return:from:array:to:vector<string> Preserve occurrence order.
+	private function discover(string $root, string $type, string $relative = ''): array /** list<string> */
+	{
+		return [];
+	}
+
+	/** Publish only the application inventory after graph loading; leave identical output untouched. */
+	###:migration_stub:class:Module_Loader:method:write_inventory
+	private function write_inventory(compilation_session $session): void
+	{
+	}
+}

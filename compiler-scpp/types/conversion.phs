@@ -1,0 +1,92 @@
+namespace scpp\compiler {
+/** Conversion evaluation did not produce a scalar fact; this singleton is never stored in the AST. Native uint8. */
+enum constant_evaluation: uint8
+{
+	case unavailable = 0;
+}
+
+/** Prepared scalar states. Unknown and known null have no active payload. */
+enum constant_fact_kind: uint8
+{
+	case unknown = 0;
+	case known_null = 1;
+	case boolean_value = 2;
+	case integer_value = 3;
+	case floating_value = 4;
+}
+
+/** By-value scalar fact; only the field selected by kind carries a value. */
+struct constant_fact
+{
+	public constant_fact_kind $kind = constant_fact_kind::unknown;
+	public bool $boolean_value;
+	public int $integer_value;
+	public float $floating_value;
+}
+
+/** Source boundary authorizing a conversion; operator promotion is authorized separately by its metadata row. Native uint8. */
+enum conversion_context: uint8
+{
+	case explicit_cast = 1;
+	case typed_destination = 2;
+	case assignment = 3;
+	case inference = 4;
+	case compound_write_back = 5;
+	case value_argument = 6;
+}
+
+/** Packed prepared conversion: low byte is the scalar operation; high bits describe carrier transport. */
+final class value_conversion
+{
+	public const uint16 identity /** uint16 */ = 1;
+	public const uint16 boolean_integer /** uint16 */ = 2;
+	public const uint16 integer_boolean /** uint16 */ = 3;
+	public const uint16 integer_widen /** uint16 */ = 4;
+	public const uint16 integer_proven /** uint16 */ = 5;
+	public const uint16 integer_checked /** uint16 */ = 6;
+	public const uint16 numeric_floating /** uint16 */ = 7;
+	public const uint16 floating_boolean /** uint16 */ = 8;
+	public const uint16 floating_integer_proven /** uint16 */ = 9;
+	public const uint16 floating_integer_checked /** uint16 */ = 10;
+
+	public const uint16 OPERATION_MASK /** uint16 */ = 0x00ff;
+	public const uint16 EXTRACT /** uint16 */ = 0x0100;
+	public const uint16 WRAP /** uint16 */ = 0x0200;
+	public const uint16 empty_carrier /** uint16 */ = 11;
+	public const uint16 sentinel_carrier /** uint16 */ = 12;
+
+	public const uint16 box_scalar /** uint16 */ = 13;
+	public const uint16 unbox_explicit /** uint16 */ = 14;
+	public const uint16 unbox_typed /** uint16 */ = 15;
+	public const uint16 unbox_assignment /** uint16 */ = 16;
+
+	public const uint16 format_bool_t /** uint16 */ = 17;
+	public const uint16 format_uint8 /** uint16 */ = 18;
+	public const uint16 format_int64 /** uint16 */ = 19;
+	public const uint16 format_float64 /** uint16 */ = 20;
+
+	public const uint16 empty_owner /** uint16 */ = 21;
+	public const uint16 require_owner /** uint16 */ = 22;
+	public const uint16 owner_view /** uint16 */ = 23;
+	public const uint16 require_owner_view /** uint16 */ = 24;
+
+	public const uint16 intersection_base /** uint16 */ = 25;
+	public const uint16 intersection_capability /** uint16 */ = 26;
+	public const uint16 guarded_intersection /** uint16 */ = 27;
+
+	public const uint16 stringable_text /** uint16 */ = 34;
+	public const uint16 forwarded_error /** uint16 */ = 33;
+	public const uint16 export_record /** uint16 */ = 32;
+	public const uint16 export_list /** uint16 */ = 31;
+	public const uint16 decimal_text /** uint16 */ = 29;
+	public const uint16 decimal_literal /** uint16 */ = 30;
+	public const uint16 boxed_nullable_argument /** uint16 */ = 28;
+
+	/** Inspection only; preparation and lowering use numeric operations directly. */
+	###:migration_stub:class:value_conversion:method:name
+	public static function name(uint16 $code /** uint16 */): string
+	{
+		return "";
+	}
+}
+}

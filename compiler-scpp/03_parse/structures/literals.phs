@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Shared typed literal initializer and preparation readiness for namespace constants and global storage. */
+abstract class ast_literal_declaration extends ast_node implements ast_declaration_interface, ast_declaration_site, name_binding
+{
+	use ast_declaration;
+
+	/** PROPERTIES */
+	/** Non-owning lexical origin of a composed record constant or static property. */
+	public ?ast_trait_declaration $trait_origin = null;
+	public readonly member_visibility $visibility;
+	/** Native owning written type; null requests scalar-literal inference in this slice. */
+	public readonly ?ast_type_reference $type_reference;
+	/** Native owning initializer syntax. An absent static callable has no written initializer. */
+	public readonly ?ast_expression $initializer;
+
+	/** PREP FACTS */
+	/** Prepared fact: canonical declared type; null before preparation or after reset. */
+	protected ?type_definition $type_def = null;
+	/** Prepared fact: approved destination conversion; null before settlement or after reset. */
+	protected ?int $initialization /** uint16 */ = null;
+
+	/** CONSTRUCTOR */
+	/** $start and $end are token boundaries, with exclusive end. */
+	###:migration_stub:class:ast_literal_declaration:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
+		?string $namespace, ?ast_type_reference $type_reference, ?ast_expression $initializer, member_visibility $visibility = member_visibility::public)
+	{
+		throw new \Exception("Unported class:ast_literal_declaration:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_literal_declaration:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+
+	###:migration_stub:class:ast_literal_declaration:method:type_ready
+	public function type_ready(): bool
+	{
+		return false;
+	}
+
+	/** Attach the approved initialization facts after source preparation and conversion checks succeed. */
+	###:migration_stub:class:ast_literal_declaration:method:settle_type
+	public function settle_type(type_definition $type, int $conversion /** uint16 */ = value_conversion::identity): void
+	{
+	}
+
+	###:migration_stub:class:ast_literal_declaration:method:initialization
+	public function initialization(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_literal_declaration:method:type_def
+	public function type_def(): type_definition
+	{
+		throw new \Exception("Unported class:ast_literal_declaration:method:type_def");
+	}
+
+}

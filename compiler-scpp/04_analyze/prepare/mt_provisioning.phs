@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Bind a joined batch without inspecting worker bodies. */
+final class Mt_Provisioning
+{
+	/** Resolve worker targets and range operands against settled contracts. */
+	###:migration_stub:class:Mt_Provisioning:method:batch
+	###:migration_issue:invalid_type:class:Mt_Provisioning:method:batch:parameter:prepare:type:\Closure Review the native contract and ownership before translation.
+	###:migration_issue:invalid_type:class:Mt_Provisioning:method:batch:parameter:with_index:type:\Closure Review the native contract and ownership before translation.
+	public static function batch(ast_call_expression $batch, scope $symbols, Dependency_Watches $dependencies, ast_function_body $caller, \Closure $prepare, \Closure $with_index): void
+	{
+	}
+
+	/** Infer inline parameters from the admitted element or match a declared worker parameter. */
+	###:migration_stub:class:Mt_Provisioning:method:grant
+	###:migration_issue:invalid_type:class:Mt_Provisioning:method:grant:parameter:prepare:type:\Closure Review the native contract and ownership before translation.
+	private static function grant(ast_expression $range, \Closure $prepare, ?type_definition $expected = null, bool $read_only = false): segment_type
+	{
+		throw new \Exception("Unported class:Mt_Provisioning:method:grant");
+	}
+
+	###:migration_stub:class:Mt_Provisioning:method:reject
+	###:migration_issue:invalid_type:class:Mt_Provisioning:method:reject:return:type:never Preserve non-returning control flow.
+	private static function reject(ast_node $site, string $message): never
+	{
+		throw new \Exception("Unported class:Mt_Provisioning:method:reject");
+	}
+}
+
+/** Fresh preparation owns this list until the safety coordinator consumes it. */
+final class mt_worker_roots
+{
+	/** @var (ast_function_declaration|ast_lambda_expression)[] Original declarations reached from launch sites. */
+	###:migration_issue:union:class:mt_worker_roots:property:workers:type:array Keep ordered function and lambda identities.
+	public array $workers /** list<ast_function_declaration|ast_lambda_expression> */ = [];
+}

@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** A source-language failure carrying the original source snapshot and byte offset, formatted as path:line:column. */
+final class diagnostic extends \RuntimeException
+{
+	/** Native shared-owning; diagnostic retains source bytes. */
+	public readonly source_file $source;
+	public readonly string $message_text;
+	/** Byte position including EOF. */
+	public readonly int $offset /** uint32 */;
+
+	public readonly ?int $span_start;
+	public readonly ?int $span_end;
+
+	/** $offset: byte position including EOF. */
+	###:migration_stub:class:diagnostic:method:__construct
+	public function __construct(source_file $source, int $offset /** uint32 */,
+		string $message, set:$span_start = null, set:$span_end = null)
+	{
+		throw new \Exception("Unported class:diagnostic:method:__construct");
+	}
+
+	/** Preserve point diagnostics when a producer has only an insertion or error anchor. @return array<string,mixed> */
+	###:migration_stub:class:diagnostic:method:structured
+	###:migration_issue:record_shape:class:diagnostic:method:structured:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	public function structured(): array
+	{
+		return [];
+	}
+
+}
+
+/**
+ * Minimal batch failure: all duplicate diagnostics, formatted one per line for the CLI.
+ * Example: three declarations of ping produce two diagnostics, both naming the original location.
+ */
+final class diagnostic_group extends \RuntimeException
+{
+	/** @var diagnostic[] Native owning diagnostic values. */
+	###:migration_map:class:diagnostic_group:property:diagnostics:from:array:to:vector<diagnostic> Validate non-empty before exposing the first diagnostic.
+	public readonly array $diagnostics /** non-empty-list<diagnostic> */;
+
+	/**
+	 * Retain all diagnostics and expose their messages through one exception boundary.
+	 *
+	 * @param diagnostic[] $diagnostics
+	 */
+	###:migration_stub:class:diagnostic_group:method:__construct
+	###:migration_map:class:diagnostic_group:method:__construct:parameter:diagnostics:from:array:to:vector<diagnostic> Validate non-empty before exposing the first diagnostic.
+	public function __construct(array $diagnostics /** non-empty-list<diagnostic> */)
+	{
+		throw new \Exception("Unported class:diagnostic_group:method:__construct");
+	}
+
+	###:migration_stub:class:diagnostic_group:method:collect
+	public static function collect(hash<diagnostic,string> &$errors, diagnostic|diagnostic_group $failure): void
+	{
+	}
+
+	###:migration_stub:class:diagnostic_group:method:raise
+	public static function raise(hash<diagnostic,string> $errors): void
+	{
+	}
+}

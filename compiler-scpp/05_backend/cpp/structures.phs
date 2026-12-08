@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Complete candidate bundle; logical source membership is independent of physical output spelling. */
+final readonly class cpp_program_output
+{
+	/** PROPERTIES */
+	public string $entry_path;
+	public string $cpp_namespace;
+	public bool $group_async_methods;
+	/** Build-time source root used to calculate the executable-relative installation layout. */
+	public ?string $source_root;
+	/** @var string[] Sources rendered during this emission pass, excluding reused text. */
+	public vector<string> $emitted_sources /** list<string> */;
+	/** @var string[] Prebuilt dependency artifacts, unchecked. */
+	public vector<string> $link_inputs /** list<string> */;
+	/** @var string[] External native inputs, never generated-output cleanup ownership. */
+	public vector<string> $native_sources /** list<string> */;
+	/** @var string[] Logical source -> relative C++ path. */
+	public hash<string,string> $source_units /** array<string,string> */;
+	/** @var string[] Relative artifact path -> complete text. */
+	public hash<string,string> $files /** array<string,string> */;
+
+	/** @var string[][] Native owning source -> requested adapter header paths; retained text lives in files. */
+	public hash<vector<string>,string> $source_adapters /** array<string,list<string>> */;
+	/** @var array[] Logical sources eligible for promotion or already assigned to native parts. */
+	###:migration_issue:record_shape:class:cpp_program_output:property:partitions:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	public array $partitions /** array<string,array> */;
+
+	public bool $reflection;
+	public hash<string,string> $source_namespaces /** array<string,string> */;
+
+	/** CONSTRUCTOR */
+	/**
+	 * @param string[] $source_namespaces
+	 * @param array[] $partitions
+	 * @param string[][] $source_adapters
+	 * @param string[] $source_units
+	 * @param string[] $files
+	 * @param string[] $native_sources
+	 * @param string[] $emitted_sources
+	 * @param string[] $link_inputs
+	 */
+	###:migration_stub:class:cpp_program_output:method:__construct
+	###:migration_map:class:cpp_program_output:method:__construct:parameter:source_units:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	###:migration_map:class:cpp_program_output:method:__construct:parameter:files:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	###:migration_issue:default:class:cpp_program_output:method:__construct:parameter:native_sources:type:array Preserve the collection default when omitted.
+	###:migration_map:class:cpp_program_output:method:__construct:parameter:native_sources:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_issue:default:class:cpp_program_output:method:__construct:parameter:link_inputs:type:array Preserve the collection default when omitted.
+	###:migration_map:class:cpp_program_output:method:__construct:parameter:link_inputs:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_issue:default:class:cpp_program_output:method:__construct:parameter:emitted_sources:type:array Preserve the collection default when omitted.
+	###:migration_map:class:cpp_program_output:method:__construct:parameter:emitted_sources:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_issue:default:class:cpp_program_output:method:__construct:parameter:source_adapters:type:array Preserve the collection default when omitted.
+	###:migration_map:class:cpp_program_output:method:__construct:parameter:source_adapters:from:array:to:hash<vector<string>,string> Preserve each source's ordered adapter names.
+	###:migration_issue:default:class:cpp_program_output:method:__construct:parameter:partitions:type:array Preserve the collection default when omitted.
+	###:migration_issue:record_shape:class:cpp_program_output:method:__construct:parameter:partitions:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_issue:default:class:cpp_program_output:method:__construct:parameter:source_namespaces:type:array Preserve the collection default when omitted.
+	###:migration_map:class:cpp_program_output:method:__construct:parameter:source_namespaces:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	public function __construct(string $entry_path, array $source_units /** array<string,string> */,
+		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, set:$reflection = false, array $partitions /** array<string,array> */ = [], set:$source_namespaces = [])
+	{
+		throw new \Exception("Unported class:cpp_program_output:method:__construct");
+	}
+
+	/** METHODS */
+	/** Native build inputs exclude generated headers; depfiles track includes. @return string[] */
+	###:migration_stub:class:cpp_program_output:method:translation_units
+	###:migration_map:class:cpp_program_output:method:translation_units:return:from:array:to:vector<string> Preserve occurrence order.
+	public function translation_units(): array /** list<string> */
+	{
+		return [];
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:cpp_program_output:method:headers
+	###:migration_map:class:cpp_program_output:method:headers:return:from:array:to:vector<string> Preserve occurrence order.
+	public function headers(): array /** list<string> */
+	{
+		return [];
+	}
+}
+
+/** Source-owned cursor layout published after private lowering; no executable AST retained. */
+final readonly class cpp_generator_layout
+{
+	public string $text;
+	/** @var bool[] Required public headers. */
+	public hash<bool,string> $headers /** array<string,bool> */;
+	/** @var type_definition[] Non-owning application type dependencies. */
+	###:migration_issue:ownership:class:cpp_generator_layout:property:types:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	public array $types /** list<type_definition> */;
+
+	/** @param bool[] $headers @param type_definition[] $types */
+	###:migration_stub:class:cpp_generator_layout:method:__construct
+	###:migration_map:class:cpp_generator_layout:method:__construct:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	###:migration_map:class:cpp_generator_layout:method:__construct:parameter:types:from:array:to:vector<type_definition> Preserve occurrence order.
+	public function __construct(string $text, array $headers /** array<string,bool> */, array $types /** list<type_definition> */)
+	{
+		throw new \Exception("Unported class:cpp_generator_layout:method:__construct");
+	}
+}
+
+/** Private resume emission state; scope links are non-owning and disappear after one function is lowered. */
+final class cpp_resume_context
+{
+	public int $state /** uint32 */ = 0;
+	public int $loop_id /** uint32 */ = 0;
+	/** @var (ast_statement_block|ast_foreach_statement)[] Lexical scopes and suspended traversal resources. */
+	###:migration_issue:union:class:cpp_resume_context:property:scopes:type:array Ordered lexical blocks and foreach scopes share suspension cleanup.
+	public array $scopes /** list<ast_statement_block|ast_foreach_statement> */ = [];
+	/** @var array[] Nearest loop supplies the scopes to leave and an optional for-update label. */
+	###:migration_issue:record_shape:class:cpp_resume_context:property:loops:type:array Keep loop depth and optional update text together.
+	public array $loops /** list<array{depth:int,update:?string}> */ = [];
+}

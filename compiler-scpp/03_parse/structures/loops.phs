@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Any repeating statement owns a lexical body and can be the target of a loop transfer. */
+abstract class ast_repeating_statement extends ast_statement implements ast_transfer_destination
+{
+	public override function start_position(): uint32
+	{
+		return (uint32)$this->start;
+	}
+
+	public readonly ast_block $body;
+
+	###:migration_stub:class:ast_repeating_statement:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_block $body)
+	{
+		throw new \Exception("Unported class:ast_repeating_statement:method:__construct");
+	}
+}
+
+/** Pre-test and post-test loops share the body and transfer target. */
+abstract class ast_loop_statement extends ast_repeating_statement
+{
+}
+
+/** While and do-while each own exactly one required condition. */
+abstract class ast_tested_loop extends ast_loop_statement
+{
+	public readonly ast_expression $condition;
+
+	###:migration_stub:class:ast_tested_loop:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $condition, ast_block $body)
+	{
+		throw new \Exception("Unported class:ast_tested_loop:method:__construct");
+	}
+}
+
+/** Test before every iteration: while (running) { running = false; }. */
+final class ast_while_statement extends ast_tested_loop
+{
+	/** Prepared exclusive receiver for a checked self-append loop. */
+	public ?ast_local_declaration $append_cursor = null;
+
+	###:migration_stub:class:ast_while_statement:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Python pre-test loop with a sibling lexical suite on condition exhaustion. */
+final class ast_while_else_statement extends ast_tested_loop
+{
+	public readonly ast_block $otherwise;
+
+	###:migration_stub:class:ast_while_else_statement:method:__construct
+	public function __construct(int $start /** uint32 */, ast_expression $condition, ast_block $body, set:$otherwise)
+	{
+		throw new \Exception("Unported class:ast_while_else_statement:method:__construct");
+	}
+}
+
+/** Execute the body before testing: do { echo "once"; } while (false); */
+final class ast_do_while_statement extends ast_tested_loop
+{
+}
+
+/** Each for clause owns its ordered syntax. An empty test list repeats until control leaves the loop. */
+final class ast_for_statement extends ast_loop_statement
+{
+	public readonly vector<ast_statement> $initializers /** list<ast_statement> */;
+	public readonly vector<ast_expression> $conditions /** list<ast_expression> */;
+	public readonly vector<ast_statement> $updates /** list<ast_statement> */;
+	public readonly scope $scope;
+
+	/** @param ast_statement[] $initializers
+	 * @param ast_expression[] $conditions
+	 * @param ast_statement[] $updates
+	 */
+	###:migration_stub:class:ast_for_statement:method:__construct
+	###:migration_map:class:ast_for_statement:method:__construct:parameter:initializers:from:array:to:vector<ast_statement> Preserve occurrence order.
+	###:migration_map:class:ast_for_statement:method:__construct:parameter:conditions:from:array:to:vector<ast_expression> Preserve occurrence order.
+	###:migration_map:class:ast_for_statement:method:__construct:parameter:updates:from:array:to:vector<ast_statement> Preserve occurrence order.
+	public function __construct(int $start /** uint32 */, set:$initializers,
+		set:$conditions, set:$updates,
+		ast_block $body, set:$scope)
+	{
+		throw new \Exception("Unported class:ast_for_statement:method:__construct");
+	}
+}
+
+/** Transfer with a non-owning prepared destination. Numbered forms retain their literal in the syntax span. */
+abstract class ast_loop_transfer extends ast_statement
+{
+	private readonly int $exit_depth /** int64 */;
+
+	/** Prepared fact: native non-owning target; null until resolved or after invalidation. */
+	public weak<ast_transfer_destination> $target;
+
+	###:migration_stub:class:ast_loop_transfer:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, int $depth /** int64 */)
+	{
+		throw new \Exception("Unported class:ast_loop_transfer:method:__construct");
+	}
+
+	###:migration_stub:class:ast_loop_transfer:method:numbered
+	public function numbered(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_loop_transfer:method:depth
+	public function depth(): int
+	{
+		return 0;
+	}
+}
+
+/** Bare break; exits the resolved loop without running its update or test. */
+final class ast_break_statement extends ast_loop_transfer
+{
+}
+
+/** Bare continue; reaches the nearest loop's next test, including a do-while trailing condition. */
+final class ast_continue_statement extends ast_loop_transfer
+{
+}
+
+/** foreach (items as key => value) owns its source, produced bindings and braced body. */
+final class ast_foreach_statement extends ast_repeating_statement
+{
+	/** PROPERTIES */
+	public readonly ast_expression $source_value;
+	public readonly ?ast_produced_binding $key;
+	public readonly ast_produced_binding $value;
+	/** JS for-in requires keys; Python for selects keys or values from its source. */
+	public readonly bool $requires_key;
+	public readonly scope $scope;
+
+	/** PREP FACTS */
+	/** Prepared fact: non-owning existing local/parameter or this header's value; null until prepared. */
+	public ?ast_local_binding $destination = null;
+	/** Prepared fact: approved per-element assignment; null until prepared. */
+	public ?int $conversion /** uint16 */ = null;
+	/** Prepared fact: the written binding receives only the key. */
+	public bool $keys_only = false;
+
+	/** CONSTRUCTOR */
+	/** $start: foreach token position. Children are owned syntax; scope indexes those children. */
+	###:migration_stub:class:ast_foreach_statement:method:__construct
+	public function __construct(int $start /** uint32 */, ast_expression $source, ?ast_produced_binding $key,
+		ast_produced_binding $value, ast_block $body, scope $scope, bool $requires_key = false)
+	{
+		throw new \Exception("Unported class:ast_foreach_statement:method:__construct");
+	}
+}

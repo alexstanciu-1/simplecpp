@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Reads native layout facts and supplies the target integer range used to validate executable exit values. */
+final class Native_Target
+{
+	/** Adapt the existing C++ layout probe's facts to the semantic entry-exit boundary. */
+	###:migration_stub:class:Native_Target:method:load
+	public static function load(string $path): entry_target
+	{
+		throw new \Exception("Unported class:Native_Target:method:load");
+	}
+}

@@ -1,0 +1,342 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Contextual keyed record invocation is discarded whenever its literal is prepared again. */
+abstract class ast_collection_literal extends ast_expression
+{
+	/** Prepared fact: an operand suspends in the enclosing coroutine. */
+	public bool $suspends = false;
+	public ?ast_data_construction $record_call = null;
+
+	###:migration_stub:class:ast_collection_literal:method:settle_record
+	public function settle_record(ast_data_construction $call): void
+	{
+	}
+}
+
+/** Typed [] or [a, b] initializer; owns ordered syntax and uses the destination's collection contract. */
+class ast_collection_expression extends ast_collection_literal
+{
+
+	/** PROPERTIES */
+	/** @var ast_expression[] Native owning elements, in source order. */
+	public readonly vector<ast_expression> $elements /** list<ast_expression> */;
+
+	/** PREP FACTS */
+	/** @var int[] Prepared fact: approved element conversions; empty before preparation or after reset. */
+	###:migration_issue:runtime_specialization:class:ast_collection_expression:property:conversions:type:vector<uint16> Unavailable runtime specialization: vector<uint16>.
+	private vector<uint16> $conversions /** list<uint16> */ = [];
+
+	/** CONSTRUCTOR */
+	/** $start/$end: token boundaries. @param ast_expression[] $elements */
+	###:migration_stub:class:ast_collection_expression:method:__construct
+	###:migration_issue:default:class:ast_collection_expression:method:__construct:parameter:elements:type:array Preserve the collection default when omitted.
+	###:migration_map:class:ast_collection_expression:method:__construct:parameter:elements:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, array $elements /** list<ast_expression> */ = [])
+	{
+		throw new \Exception("Unported class:ast_collection_expression:method:__construct");
+	}
+
+	/** METHODS */
+	/** @param int[] $conversions */
+	###:migration_stub:class:ast_collection_expression:method:settle_collection
+	###:migration_issue:union:class:ast_collection_expression:method:settle_collection:parameter:type:type:type_definition&indexed_collection_type Preserve these alternatives and their narrowing rules.
+	###:migration_issue:default:class:ast_collection_expression:method:settle_collection:parameter:conversions:type:array Preserve the collection default when omitted.
+	###:migration_map:class:ast_collection_expression:method:settle_collection:parameter:conversions:from:array:to:vector<uint16> Preserve occurrence order.
+	public function settle_collection(type_definition&indexed_collection_type $type, array $conversions /** list<uint16> */ = []): void
+	{
+	}
+
+	###:migration_stub:class:ast_collection_expression:method:element_conversion
+	public function element_conversion(int $position /** uint32 */): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_collection_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Parenthesized Python tuple display. The slots share the ordered initializer model. */
+final class ast_tuple_expression extends ast_collection_expression
+{
+}
+
+/** One ordered key/value input occurrence, e.g. key() => value(); owns both expressions. */
+final class ast_keyed_entry extends ast_node
+{
+	public readonly ast_expression $key;
+	public readonly ast_expression $value;
+	/** Null until value conversion is prepared, or after reset. Keys use the strict identity contract. */
+	public ?int $conversion /** uint16 */ = null;
+
+	###:migration_stub:class:ast_keyed_entry:method:__construct
+	public function __construct(ast_expression $key, ast_expression $value)
+	{
+		throw new \Exception("Unported class:ast_keyed_entry:method:__construct");
+	}
+}
+
+/** Nonempty bracket-keyed input; duplicates remain ordered syntax, never a PHP map. */
+final class ast_keyed_collection_expression extends ast_collection_literal
+{
+
+
+	/** @var ast_keyed_entry[] Native owning entries. */
+	public readonly vector<ast_keyed_entry> $entries /** list<ast_keyed_entry> */;
+
+
+	/** @param ast_keyed_entry[] $entries */
+	###:migration_stub:class:ast_keyed_collection_expression:method:__construct
+	###:migration_map:class:ast_keyed_collection_expression:method:__construct:parameter:entries:from:array:to:vector<ast_keyed_entry> Preserve occurrence order.
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, array $entries /** list<ast_keyed_entry> */)
+	{
+		throw new \Exception("Unported class:ast_keyed_collection_expression:method:__construct");
+	}
+
+	public function settle_collection(type_definition $type): void
+	{
+		if (!($type instanceof keyed_initializer_type)) {
+			throw new \Exception("Keyed literal destination lacks keyed initialization");
+		}
+		$fact constant_fact;
+		$this->settle_value($type, $fact);
+	}
+}
+
+/** Value-copy indexed read, e.g. values[0]; owns its receiver and index, never represents mutable element storage. */
+class ast_index_expression extends ast_index_store_receiver implements ast_chain_site, boxed_key_site
+{
+	public override function index_operand(): ?ast_expression
+	{
+		return $this->index;
+	}
+
+	/** PROPERTIES */
+	/** Native owning receiver expression. */
+	public readonly ast_expression $receiver;
+	/** Native owning index expression. */
+	public readonly ast_expression $index;
+
+	/** PREP FACTS */
+	/** Prepared fact: provider for the direct indexed operand of PHP ??; selects an owned hit/miss snapshot. */
+	public ?coalescing_index_read_type $coalescing_lookup = null;
+
+	/** CONSTRUCTOR */
+	/** $end: exclusive token position after ]. */
+	###:migration_stub:class:ast_index_expression:method:__construct
+	public function __construct(ast_expression $receiver, ast_expression $index, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_index_expression:method:__construct");
+	}
+
+	/** METHODS */
+	public override function chain_receiver(): ?ast_expression
+	{
+		return $this->receiver;
+	}
+
+	###:migration_stub:class:ast_index_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+
+	/** A run of successive receivers ends at its guard; an index inside a key is a separate expression. */
+	###:migration_stub:class:ast_index_expression:method:in_nullsafe_index_run
+	public function in_nullsafe_index_run(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_index_expression:method:settle_element
+	public function settle_element(type_definition $type): void
+	{
+	}
+
+	/** STATIC METHODS */
+	/** Computed names share the boxed path rooted in a local or stable declared dynamic field. */
+	###:migration_stub:class:ast_index_expression:method:boxed_path_root
+	public static function boxed_path_root(ast_expression $row, bool $computed_key = false): ?ast_storage_root
+	{
+		return null;
+	}
+
+	/** Find local or instance-field storage reached through checked collection slots. */
+	###:migration_stub:class:ast_index_expression:method:nested_collection_root
+	public static function nested_collection_root(ast_expression $row): ?ast_storage_root
+	{
+		return null;
+	}
+
+	/** Keep inline paths rooted in local storage or in a retainable receiver. */
+	###:migration_stub:class:ast_index_expression:method:collection_storage_root
+	public static function collection_storage_root(ast_expression $root): ?ast_storage_root
+	{
+		return null;
+	}
+}
+
+/** Each destination uses the ordinary checked index provider. The last write ends the receiver lifetime. */
+final class ast_destructure_read extends ast_index_expression
+{
+	public readonly bool $last;
+
+	###:migration_stub:class:ast_destructure_read:method:__construct
+	public function __construct(ast_name_expression $receiver, ast_expression $index, int $end /** uint32 */, set:$last)
+	{
+		throw new \Exception("Unported class:ast_destructure_read:method:__construct");
+	}
+}
+
+/** PHP $d->{expr} retains the computed spelling for string-key reads and local read-modify-write targets. */
+final class ast_computed_member_read extends ast_index_expression
+{
+}
+
+/** Append statement, e.g. values[] = 8; owns operands and caches the approved element conversion. */
+final class ast_append_statement extends ast_statement
+{
+	/** PROPERTIES */
+	/** Native owning receiver; preparation requires a writable local, field or indexed local path. */
+	public readonly ast_index_store_receiver $receiver;
+	/** Native owning appended value. */
+	public readonly ast_expression $value;
+
+	/** PREP FACTS */
+	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
+	public ?ast_storage_root $prepared_root = null;
+	/** Prepared fact: checked element conversion; null until preparation succeeds or after reset. */
+	protected ?int $conversion /** uint16 */ = null;
+
+	/** CONSTRUCTOR */
+	/** $end: exclusive token position after the semicolon. */
+	###:migration_stub:class:ast_append_statement:method:__construct
+	public function __construct(ast_index_store_receiver $receiver, ast_expression $value, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_append_statement:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_append_statement:method:settle_append
+	public function settle_append(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
+	{
+	}
+
+	###:migration_stub:class:ast_append_statement:method:conversion
+	public function conversion(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_append_statement:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Keyed store, e.g. values["count"] = 8; owns syntax and retains the approved value conversion. */
+class ast_index_assignment extends ast_statement implements boxed_key_site
+{
+	public override function index_operand(): ?ast_expression
+	{
+		return $this->index;
+	}
+
+	/** PROPERTIES */
+	/** Native owning writable storage expression. */
+	public readonly ast_index_store_receiver $receiver;
+	/** Native owning key expression. The receiver binding determines store argument ordering. */
+	public readonly ast_expression $index;
+	/** Native owning assigned expression. */
+	public readonly ast_expression $value;
+
+	/** PREP FACTS */
+	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
+	public ?ast_storage_root $prepared_root = null;
+	/** Prepared fact: value conversion; null before successful preparation or after reset. */
+	protected ?int $conversion /** uint16 */ = null;
+
+	/** CONSTRUCTOR */
+	/** $end: exclusive token position after the semicolon. */
+	###:migration_stub:class:ast_index_assignment:method:__construct
+	public function __construct(ast_index_store_receiver $receiver, ast_expression $index, ast_expression $value, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_index_assignment:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_index_assignment:method:settle_write
+	public function settle_write(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
+	{
+	}
+
+	###:migration_stub:class:ast_index_assignment:method:conversion
+	public function conversion(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_index_assignment:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** PHP $d->{name()} = rhs() uses a string name on local dynamic storage and the ordinary ordered indexed store. */
+final class ast_computed_member_assignment extends ast_index_assignment {
+}
+
+/** Non-owning prepared root shared by indexed compound and update statements. */
+trait prepared_index_mutation
+{
+	/** Prepared fact: storage selected before evaluating the keys. */
+	public ?ast_storage_root $prepared_root = null;
+
+	###:migration_stub:class:prepared_index_mutation:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Indexed compound, e.g. factory()->items[key()] += rhs(); reuses compound facts on one indexed target. */
+final class ast_index_compound extends ast_assignment_statement
+{
+	use prepared_index_mutation;
+
+	/** Native owning indexed target; its receiver is any prepared collection expression. */
+	public readonly ast_index_expression $target;
+
+	/** $end: exclusive token position after the semicolon. */
+	###:migration_stub:class:ast_index_compound:method:__construct
+	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
+	{
+		throw new \Exception("Unported class:ast_index_compound:method:__construct");
+	}
+
+	/** Conditional insertion converts the fallback exactly like an ordinary keyed write. */
+	###:migration_stub:class:ast_index_compound:method:prepare_conditional_store
+	public function prepare_conditional_store(type_definition $element): void
+	{
+	}
+}
+
+/** Discarded indexed update, e.g. factory()->items[key()]++; shares generated numeric update admission. */
+final class ast_index_update extends ast_update_statement
+{
+	use prepared_index_mutation;
+
+	/** Native owning indexed target; receiver and key are evaluated once. */
+	public readonly ast_index_expression $target;
+
+	/** $start/$end: token positions including the update operator and statement delimiter. */
+	###:migration_stub:class:ast_index_update:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_index_expression $target,
+		update_operator $operator, bool $postfix)
+	{
+		throw new \Exception("Unported class:ast_index_update:method:__construct");
+	}
+}

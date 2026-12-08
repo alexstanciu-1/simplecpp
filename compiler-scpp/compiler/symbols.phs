@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Invocation-local coordinator: discoveries are pending until every frontend result succeeds. */
+final class Symbol_Publication implements declaration_sink
+{
+	/** PROPERTIES */
+	/** Native owning; pending compilation collection. */
+	private readonly Scope_Collection $collection;
+	private bool $published = false;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Symbol_Publication:method:__construct
+	public function __construct()
+	{
+		throw new \Exception("Unported class:Symbol_Publication:method:__construct");
+	}
+
+	/** METHODS */
+	/** Read only the initialized header; discovery must never inspect the still-unfinished body. */
+	###:migration_stub:class:Symbol_Publication:method:discovered
+	public function discovered(ast_declaration_interface $declaration): void
+	{
+	}
+
+	/**
+	 * The coordinator supplies the complete successful inventory; failed parses cannot publish candidates.
+	 *
+	 * @param ast_file_node[] $files
+	 */
+	###:migration_stub:class:Symbol_Publication:method:publish
+	###:migration_map:class:Symbol_Publication:method:publish:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
+	public function publish(array $files /** array<string,ast_file_node> */, ?scope $previous = null, ?Dependency_Watches $dependencies = null): scope
+	{
+		throw new \Exception("Unported class:Symbol_Publication:method:publish");
+	}
+
+	/** STATIC METHODS */
+	/**
+	 * In-memory analysis clients publish their already complete collections through the same owner.
+	 *
+	 * @param ast_file_node[] $files
+	 */
+	###:migration_stub:class:Symbol_Publication:method:completed
+	###:migration_map:class:Symbol_Publication:method:completed:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
+	public static function completed(array $files /** array<string,ast_file_node> */, ?scope $previous = null, ?Dependency_Watches $dependencies = null): scope
+	{
+		throw new \Exception("Unported class:Symbol_Publication:method:completed");
+	}
+
+	/**
+	 * Publish completed added/changed roots and withdraw replaced/removed roots; unchanged units are not inputs.
+	 * @param ast_file_node[] $files
+	 * @param ast_file_node[] $retired
+	 */
+	###:migration_stub:class:Symbol_Publication:method:changes
+	###:migration_map:class:Symbol_Publication:method:changes:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
+	###:migration_map:class:Symbol_Publication:method:changes:parameter:retired:from:array:to:vector<ast_file_node> Preserve occurrence order.
+	public static function changes(array $files /** array<string,ast_file_node> */, array $retired /** list<ast_file_node> */,
+		scope $scope, Dependency_Watches $dependencies): scope
+	{
+		throw new \Exception("Unported class:Symbol_Publication:method:changes");
+	}
+
+	/**
+	 * Compare only supplied contracts and end the existing notification batch.
+	 * @param (string|null)[] $old
+	 * @param ast_function_declaration[] $old_functions
+	 * @param (string|null)[] $current
+	 */
+	###:migration_stub:class:Symbol_Publication:method:notify
+	###:migration_issue:nullable:class:Symbol_Publication:method:notify:parameter:old:type:array Keep absent keys distinct from a present null declaration contract.
+	###:migration_issue:nullable:class:Symbol_Publication:method:notify:parameter:current:type:array Keep absent keys distinct from a present null declaration contract.
+	###:migration_issue:ownership:class:Symbol_Publication:method:notify:parameter:old_functions:type:array Keep retired functions addressable by symbol key until notifications finish.
+	private static function notify(scope $scope, Dependency_Watches $dependencies,
+		array $old /** array<string,?string> */, array $current /** array<string,?string> */, array $old_functions): void
+	{
+	}
+
+	/**
+	 * Ephemeral signature snapshot across chain publication; no AST copies or retained candidate
+	 * lists.
+	 *
+	 * Return: null means ambiguous, absent key means missing.
+	 *
+	 * @param bool[]|null $keys Null requests the complete inventory for full publication.
+	 * @return (string|null)[]
+	 * @param ast_function_declaration[]|null $old_functions
+	 */
+	###:migration_stub:class:Symbol_Publication:method:declaration_contracts
+	###:migration_issue:nullable:class:Symbol_Publication:method:declaration_contracts:return:type:array Keep absent keys distinct from a present null declaration contract.
+	###:migration_issue:nullable:class:Symbol_Publication:method:declaration_contracts:parameter:keys:type:?array Null selects all scope declarations. An empty key set selects none.
+	###:migration_issue:ownership:class:Symbol_Publication:method:declaration_contracts:parameter:old_functions:type:?array Keep retired functions addressable by symbol key until notifications finish.
+	private static function declaration_contracts(scope $scope, ?array $keys /** array<string,bool>|null */ = null, ?array &$old_functions = null): array /** array<string,?string> */
+	{
+		return [];
+	}
+
+	/** Written type and the lexical bindings that can change its meaning without a signature edit. */
+	###:migration_stub:class:Symbol_Publication:method:signature_type
+	private static function signature_type(?ast_type_reference $type): ?string
+	{
+		return null;
+	}
+
+	/**
+	 * Supply current invalidation targets; the watch coordinator does not inspect source or body syntax.
+	 * @param ast_file_node[] $files
+	 * @return dependency_watcher[]
+	 */
+	###:migration_stub:class:Symbol_Publication:method:watchers
+	###:migration_map:class:Symbol_Publication:method:watchers:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
+	private static function watchers(array $files /** array<string,ast_file_node> */): vector<dependency_watcher> /** list<dependency_watcher> */
+	{
+		return [];
+	}
+}

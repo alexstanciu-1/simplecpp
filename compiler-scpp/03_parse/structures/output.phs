@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Ordered output of an integer or string value.
+ *
+ * Output syntax:
+ * ```text
+ * echo 8;
+ * echo "hello", 8;
+ * ```
+ * Each statement owns its operands; echo never inserts a separator or newline automatically.
+ */
+final class ast_echo_statement extends ast_statement
+{
+	/** Native owning syntax children, in output order. @var ast_expression[] */
+	public readonly vector<ast_expression> $values /** list<ast_expression> */;
+
+	/** Prepared fact: only operands requiring an implicit formatter have entries, indexed in source order.
+	 * Targets are owned by the core interface or the runtime formatter cache.
+	 */
+	public weak_hash<callable_signature,int> $formatters;
+
+	/**
+	 * @param ast_expression[] $values
+	 * $start: token position.
+	 * $end: exclusive token position.
+	 */
+	###:migration_stub:class:ast_echo_statement:method:__construct
+	###:migration_map:class:ast_echo_statement:method:__construct:parameter:values:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
+		array $values /** list<ast_expression> */)
+	{
+		throw new \Exception("Unported class:ast_echo_statement:method:__construct");
+	}
+}

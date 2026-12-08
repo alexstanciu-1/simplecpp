@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Publish an application generator's complete source and metadata tree before discovery. */
+final class Source_Generator
+{
+	/** @return list<string> Published module-relative output paths. */
+	###:migration_stub:class:Source_Generator:method:run
+	###:migration_issue:invalid_type:class:Source_Generator:method:run:parameter:config:type:mixed Identify concrete alternatives before choosing storage.
+	public static function run(string $root, mixed $config, ?string &$published_target): vector<string>
+	{
+		return [];
+	}
+
+	/** Expand regular file globs, allowing an empty wildcard match after the last model is removed. @return array<string,string> */
+	###:migration_stub:class:Source_Generator:method:files
+	###:migration_issue:invalid_type:class:Source_Generator:method:files:parameter:patterns:type:mixed Identify concrete alternatives before choosing storage.
+	private static function files(string $root, mixed $patterns): hash<string,string>
+	{
+		return [];
+	}
+
+	/** A deleted or edited published file triggers regeneration. @param array<string,string> $outputs */
+	###:migration_stub:class:Source_Generator:method:intact
+	private static function intact(string $root, hash<string,string> $outputs): bool
+	{
+		return false;
+	}
+
+	/** @param array<string,string> $outputs @return list<string> */
+	###:migration_stub:class:Source_Generator:method:published
+	###:migration_map:class:Source_Generator:method:published:parameter:outputs:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	private static function published(string $directory, array $outputs): vector<string>
+	{
+		return [];
+	}
+
+	/** Remove only our unpublished staging tree, without following symlinks. */
+	###:migration_stub:class:Source_Generator:method:discard
+	private static function discard(string $directory): void
+	{
+	}
+}

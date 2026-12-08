@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Trusted build-time grammar for a contextual expression. Offsets refer to the original source bytes. */
+interface expression_provider
+{
+	public function parse(source_file $source, int $opening_brace): provider_syntax;
+	/** Return the absolute source function name uniquely identifying this prepared plan. */
+	public function bind(provider_syntax $syntax, scope $symbols, ast_call_expression $site): string;
+}
+
+/** One provider-owned parse result. Capture offsets identify simple host locals in source order. */
+readonly class provider_syntax
+{
+	public int $end;
+	public vector<uint32> $captures;
+	###:migration_issue:invalid_type:class:provider_syntax:property:payload:type:mixed Identify concrete alternatives before choosing storage.
+	public mixed $payload;
+
+	public function __construct(set:$end, set:$captures, set:$payload)
+	{
+	}
+}
+
+/** Module-local provider loading and build input identities. */
+final class Expression_Providers
+{
+	/** PROPERTIES */
+	public readonly hash<expression_provider,string> $providers;
+	/** @var array<string,string> */
+	public readonly hash<string,string> $inputs;
+	public readonly string $fingerprint;
+
+	/** CONSTRUCTOR */
+	/** Load explicit trusted provider scripts and record all declared build inputs. */
+	###:migration_stub:class:Expression_Providers:method:__construct
+	public function __construct(\stdClass $entries, module $module)
+	{
+		throw new \Exception("Unported class:Expression_Providers:method:__construct");
+	}
+
+	/** METHODS */
+	/** Seed native adapters with handle-free records from a successful publication.
+	 * @param array<string,array> $cache */
+	###:migration_stub:class:Expression_Providers:method:restore_sites
+	###:migration_issue:record_shape:class:Expression_Providers:method:restore_sites:parameter:cache:type:array Define persistent provider site and file metadata without retaining process handles across builds.
+	public function restore_sites(array $cache): void
+	{
+	}
+
+	/** @return array<string,array> Records for sites present in this build. */
+	###:migration_stub:class:Expression_Providers:method:saved_sites
+	###:migration_issue:record_shape:class:Expression_Providers:method:saved_sites:return:type:array Define persistent provider site and file metadata without retaining process handles across builds.
+	public function saved_sites(): array
+	{
+		return [];
+	}
+}
+
+/** Internal parser signal when an ambiguous prefix reaches an expression operand. */
+final class provider_position_found extends \Exception
+{
+}

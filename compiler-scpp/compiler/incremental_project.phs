@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Retains one app's frontend and emitted bundle across edits; the native host runs Ninja after publication.
+ * Example: run(), edit a source, run() again; unchanged source text and native object timestamps survive.
+ */
+final class Incremental_Project
+{
+	/** PROPERTIES */
+	/** Native owning; one sequential current generation, including recoverable preparation failures. */
+	private ?compilation_session $session = null;
+	/** Native owning; last successfully published text, not a second AST or preparation model. */
+	private ?cpp_program_output $output = null;
+	/** @var array<string,array<string,Destination_Plan>> Last successfully published selection. */
+	private hash<hash<Destination_Plan,string>,string> $destination_plans = [];
+	/** @var array<string,array> Handle-free provider records from the last successful build. */
+	###:migration_issue:record_shape:class:Incremental_Project:property:provider_sites:type:array Persist provider site metadata without carrying process handles.
+	private array $provider_sites = [];
+	private readonly Project_Compiler $compiler;
+	private readonly string $application;
+	private readonly string $directory;
+	/** Native shared-owning immutable target facts; changing the target requires a new build context. */
+	private readonly entry_target $target;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Incremental_Project:method:__construct
+	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null)
+	{
+		throw new \Exception("Unported class:Incremental_Project:method:__construct");
+	}
+
+	/** METHODS */
+	/**
+	 * Publish only after all preparation and emission succeeds; failed native builds retry the published bundle.
+	 * @param string[] $optimize_functions
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Incremental_Project:method:run
+	###:migration_issue:record_shape:class:Incremental_Project:method:run:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	###:migration_issue:default:class:Incremental_Project:method:run:parameter:optimize_functions:type:array Preserve the collection default when omitted.
+	###:migration_map:class:Incremental_Project:method:run:parameter:optimize_functions:from:array:to:vector<string> Preserve occurrence order.
+	public function run(array $optimize_functions /** list<string> */ = []): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** Continue a published frontend generation; only successful output acknowledges downstream work.
+	 * @param string[] $optimize_functions
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Incremental_Project:method:compile
+	###:migration_issue:record_shape:class:Incremental_Project:method:compile:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	###:migration_map:class:Incremental_Project:method:compile:parameter:optimize_functions:from:array:to:vector<string> Preserve occurrence order.
+	private function compile(compilation_session $session, array $optimize_functions /** list<string> */): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** Current analysis state remains available after a preparation error; a parse failure retains the prior generation. */
+	###:migration_stub:class:Incremental_Project:method:session
+	public function session(): ?compilation_session
+	{
+		return null;
+	}
+}

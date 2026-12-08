@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Reads Python qualification records in-process; only the cold probe owns record publication. */
+final class Qualification_Cache
+{
+	private const uint32 CACHE_SCHEMA /** uint32 */ = 2;
+	private const uint32 WEEK /** uint32 */ = 604800;
+	private const fixed_array<string,11> ENVIRONMENT = ['PATH', 'CPATH', 'CPLUS_INCLUDE_PATH', 'C_INCLUDE_PATH',
+		'GCC_EXEC_PREFIX', 'COMPILER_PATH', 'LIBRARY_PATH', 'LD_LIBRARY_PATH', 'LD_PRELOAD', 'SDKROOT',
+		'CCC_OVERRIDE_OPTIONS'];
+
+	/**
+	 * Return a valid record key, or null to retain the native graph's probe gate. Never launches a process.
+	 * The caller uses the same compiler, flags, environment and working directory for Ninja.
+	 * @param string[] $flags
+	 * @param string[] $link_flags
+	 */
+	###:migration_stub:class:Qualification_Cache:method:lookup
+	###:migration_map:class:Qualification_Cache:method:lookup:parameter:link_flags:from:array:to:vector<string> Preserve occurrence order.
+	public static function lookup(string $compiler, vector<string> $flags /** list<string> */,
+		array $link_flags /** list<string> */, string $cache): ?string
+	{
+		return null;
+	}
+
+	/**
+	 * Recognized options share one admission/path scan; null requires full fingerprinting, bool records cwd dependence.
+	 * @param string[] $roots
+	 * @param string[] $options
+	 */
+	###:migration_stub:class:Qualification_Cache:method:relative_options
+	###:migration_map:class:Qualification_Cache:method:relative_options:parameter:roots:from:array:to:vector<string> Preserve occurrence order.
+	private static function relative_options(vector<string> $options /** list<string> */, array &$roots /** list<string> */): ?bool
+	{
+		return null;
+	}
+
+	/** Match the Python request digest for directory entries that could change include selection. */
+	###:migration_stub:class:Qualification_Cache:method:include_tree
+	private static function include_tree(string $root): ?string
+	{
+		return null;
+	}
+
+	/** Clear PHP's stat/realpath caches for retained callers; second-resolution timestamps are accepted bootstrap debt. */
+	###:migration_stub:class:Qualification_Cache:method:matches
+	###:migration_issue:invalid_type:class:Qualification_Cache:method:matches:parameter:expected:type:mixed Identify concrete alternatives before choosing storage.
+	private static function matches(string $path, mixed $expected): bool
+	{
+		return false;
+	}
+
+	/** Floor nanoseconds, including dates before the epoch, without a floating-point precision loss. */
+	###:migration_stub:class:Qualification_Cache:method:seconds
+	private static function seconds(int $nanoseconds /** int64 */): int /** int64 */
+	{
+		return 0;
+	}
+
+	/** Malformed or unreadable records miss; no shell utilities or binary hashing on this path. */
+	###:migration_stub:class:Qualification_Cache:method:read
+	private static function read(string $path): ?\stdClass
+	{
+		return null;
+	}
+
+	/** Require every current probe case exactly once, accepting either permitted observation. */
+	###:migration_stub:class:Qualification_Cache:method:valid_traces
+	###:migration_issue:invalid_type:class:Qualification_Cache:method:valid_traces:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
+	private static function valid_traces(mixed $value): bool
+	{
+		return false;
+	}
+
+	/** Match Python json.dumps(sort_keys=True) for the string/integer/list/object qualification identity schema. */
+	###:migration_stub:class:Qualification_Cache:method:canonical
+	###:migration_issue:invalid_type:class:Qualification_Cache:method:canonical:parameter:value:type:mixed Identify concrete alternatives before choosing storage.
+	private static function canonical(mixed $value): string
+	{
+		return "";
+	}
+}

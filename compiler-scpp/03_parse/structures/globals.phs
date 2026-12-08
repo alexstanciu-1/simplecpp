@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Explicit namespace-owned storage, published independently of the file's executable body.
+ * PHP example: global $count int = 10; publishes var:count, or var:App\count inside App.
+ * The initializer owns its checked literal value; reads link through the stable symbol entry.
+ */
+final class ast_global_declaration extends ast_literal_declaration
+{
+	###:migration_stub:class:ast_global_declaration:method:name
+	public function name(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_global_declaration:method:duplicate_category
+	public function duplicate_category(): declaration_duplicate_category
+	{
+		throw new \Exception("Unported class:ast_global_declaration:method:duplicate_category");
+	}
+
+	###:migration_stub:class:ast_global_declaration:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+
+	/** Return: token position of the declared name, independent of inferred/explicit type. */
+	###:migration_stub:class:ast_global_declaration:method:name_position
+	public function name_position(): int /** uint32 */
+	{
+		return 0;
+	}
+}

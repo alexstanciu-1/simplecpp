@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Incremental frontend only: read/tokenize/parse changed sources, then publish the current symbol index.
+ * Example: collect($candidate, $previous) shares unchanged AST roots and never runs preparation or backend work.
+ */
+final class Incremental_Frontend
+{
+	/** A null previous generation is the normal first/full frontend build: every source is added. */
+	###:migration_stub:class:Incremental_Frontend:method:collect
+	public function collect(compilation_session $candidate, ?compilation_session $previous = null): compilation_session
+	{
+		throw new \Exception("Unported class:Incremental_Frontend:method:collect");
+	}
+
+	/** @return mixed[] */
+	###:migration_stub:class:Incremental_Frontend:method:stat
+	###:migration_issue:record_shape:class:Incremental_Frontend:method:stat:return:type:array Store signed mtime and unsigned size together.
+	private static function stat(string $path): array /** array{mtime:int64,size:uint64} */
+	{
+		return [];
+	}
+}

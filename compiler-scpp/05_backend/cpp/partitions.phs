@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Split only at emitter-owned definition boundaries. All parts include one source-private preamble. */
+final class Cpp_Partitions
+{
+	/** Generated C++ literals escape NUL. Raw NUL delimits an internal line operand. */
+	private const string LINE = '/\x00L([0-9]+)\x00/';
+
+	###:migration_stub:class:Cpp_Partitions:method:literal_lines
+	public static function literal_lines(string $definition): string
+	{
+		return "";
+	}
+
+	/** Preserve existing groups and place new signatures in the lightest group.
+	 * @param int[] $previous
+	 * @param string[] $files
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Cpp_Partitions:method:split
+	###:migration_issue:record_shape:class:Cpp_Partitions:method:split:return:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_map:class:Cpp_Partitions:method:split:parameter:previous:from:array:to:hash<int,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Partitions:method:split:parameter:files:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	public static function split(string $path, string $root, string &$unit, Cpp_Emitter $emitter,
+		array $previous /** array<string,int> */, array &$files /** array<string,string> */): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}

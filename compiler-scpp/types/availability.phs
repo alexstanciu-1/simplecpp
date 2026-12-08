@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Immutable application-wide selected module names; e.g. runtime-numeric enables its generated type exports. */
+final readonly class type_availability
+{
+	/** PROPERTIES */
+	/** @var bool[] Native owning membership index; no module or session references. */
+	private hash<bool,string> $modules /** array<string,bool> */;
+
+	public bool $general_api;
+
+	/** CONSTRUCTOR */
+	/** @param string[] $modules */
+	###:migration_stub:class:type_availability:method:__construct
+	###:migration_issue:default:class:type_availability:method:__construct:parameter:modules:type:array Preserve the collection default when omitted.
+	###:migration_map:class:type_availability:method:__construct:parameter:modules:from:array:to:vector<string> Preserve occurrence order.
+	public function __construct(array $modules /** list<string> */ = [], set:$general_api = false)
+	{
+		throw new \Exception("Unported class:type_availability:method:__construct");
+	}
+
+	/** METHODS */
+	/** Null denotes an always-available export. */
+	###:migration_stub:class:type_availability:method:allows
+	public function allows(?string $module): bool
+	{
+		return false;
+	}
+
+	/** Select a published free name under this project's source-surface policy. */
+	###:migration_stub:class:type_availability:method:runtime_function
+	public function runtime_function(string $key, flavor $flavor): ?runtime_export
+	{
+		return null;
+	}
+
+	###:migration_stub:class:type_availability:method:runtime_constant
+	public function runtime_constant(string $key, flavor $flavor): ?runtime_integer_constant
+	{
+		return null;
+	}
+
+	/** Compare immutable selections before sharing a retained syntax generation. */
+	###:migration_stub:class:type_availability:method:same_as
+	public function same_as(self $other): bool
+	{
+		return false;
+	}
+}

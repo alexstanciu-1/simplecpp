@@ -1,0 +1,844 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Parser extension point for flavor-specific statements and function headers; all flavors produce the same AST families.
+ */
+interface statement_grammar {
+	public function statement(Parser $parser, Body_Collection $collector, ?token_kind $terminator = token_kind::semicolon): ast_statement;
+	public function function_start(Parser $parser): bool;
+	public function function_header(Parser $parser, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null, bool $method = false): ast_function_declaration;
+}
+
+/** Names recognized only in expression position immediately before an opening brace. */
+enum keyword_block: string
+{
+	case parallel = 'parallel';
+}
+
+/** Shared syntax construction; flavor grammars select declaration and assignment intent. */
+final class Parser
+{
+	/** PROPERTIES */
+	/** Native owning; parser-local cursor. */
+	public readonly Syntax_Cursor $cursor;
+	/** Native owning; flavor-specific syntax adapter shares the parser cursor. */
+	private readonly Namespace_Syntax $names;
+	/** Native non-owning lexical collector used to distinguish JS local fields from namespace paths. */
+	###:migration_issue:ownership:class:Parser:property:lexical:type:?Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ?Body_Collection $lexical = null;
+	/** Temporary parameter names for JS dotted expressions within a lambda. @var bool[]|null */
+	###:migration_issue:nullable:class:Parser:property:lambda_names:type:?array Distinguish no lambda from an empty name set.
+	private ?array $lambda_names /** array<string,bool>|null */ = null;
+	/** Active only while parsing a PHP arrow expression. */
+	private ?Arrow_Captures $arrow = null;
+	/** Candidate introducer during an ambiguous provider-prefix parse. */
+	private ?uint32 $provider_probe = null;
+	private bool $started = false;
+	private bool $integer_initializer = false;
+	/** @var array<string,array<string,ast_trait_declaration>> Consumer-specific binding plan supplied after the source join. */
+	###:migration_issue:ownership:class:Parser:property:trait_bindings:type:array Two string keys select a trait from another file. Preserve relinking and lifetime.
+	private array $trait_bindings /** array<string,array<string,ast_trait_declaration>> */ = [];
+	private ?string $declaring_type = null;
+	/** Native owning until returned to the frontend. */
+	private ast_file_node $root;
+	/** Native non-owning; coordinator outlives parsing. */
+	###:migration_issue:ownership:class:Parser:property:sink:type:?declaration_sink Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ?declaration_sink $sink;
+	/** Native shared-owning context passed unchanged to the file root. */
+	private readonly type_availability $availability;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Parser:method:__construct
+	###:migration_issue:default:class:Parser:method:__construct:parameter:availability:type:type_availability Preserve fresh construction when omitted.
+	public function __construct(token_list $tokens, ?declaration_sink $sink = null, type_availability $availability = new type_availability(), int $start /** uint32 */ = 0)
+	{
+		throw new \Exception("Unported class:Parser:method:__construct");
+	}
+
+	/** METHODS */
+	/** Read dotted attribute names and named literal arguments, preserving source anchors.
+	 * @return array<string,array{int,array<string,ast_expression>}>
+	 */
+	###:migration_stub:class:Parser:method:reflection_attributes
+	###:migration_issue:record_shape:class:Parser:method:reflection_attributes:return:type:array Attribute name indexes a byte offset and named expression arguments.
+	public function reflection_attributes(): array
+	{
+		return [];
+	}
+
+	/** @param array<string,array{int,array<string,ast_expression>}> $uses */
+	###:migration_stub:class:Parser:method:attach_attributes
+	###:migration_issue:record_shape:class:Parser:method:attach_attributes:parameter:uses:type:array Attribute name indexes a byte offset and named expression arguments.
+	public function attach_attributes(ast_node $node, array $uses): void
+	{
+	}
+
+	/** Own one source parse and its local collection; failure exposes neither partial result. */
+	###:migration_stub:class:Parser:method:parse
+	public function parse(bool $included = false): ast_file_node
+	{
+		throw new \Exception("Unported class:Parser:method:parse");
+	}
+
+	/**
+	 * Materialize into the consumer's pending inventories before record construction.
+	 * @param array<string,list<ast_function_declaration>> $hooks
+	 * @param array<string,list<array{string,string,int}>> $aliases Original name, private alias and adaptation token position.
+	 * @param ast_type_reference[] $uses
+	 * @param ast_instance_field[] $fields
+	 * @param ast_node[] $members
+	 */
+	###:migration_stub:class:Parser:method:contribute
+	###:migration_map:class:Parser:method:contribute:parameter:uses:from:array:to:hash<ast_type_reference,string> Preserve string keys and insertion order.
+	###:migration_issue:record_shape:class:Parser:method:contribute:parameter:aliases:type:array Group ordered original name, alias and token position by direct trait name.
+	###:migration_map:class:Parser:method:contribute:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
+	###:migration_map:class:Parser:method:contribute:parameter:members:from:array:to:vector<ast_node> Preserve occurrence order.
+	###:migration_map:class:Parser:method:contribute:parameter:hooks:from:array:to:hash<vector<ast_function_declaration>,string> Keep contribution order within a hook.
+	public function contribute(string $consumer, array $uses /** array<string,ast_type_reference> */,
+		array $aliases /** array<string,list<array{string,string,int}>> */, array &$fields /** array<string,ast_instance_field> */, array &$members /** list<ast_node> */, array &$hooks /** array<string,list<ast_function_declaration>> */): void
+	{
+	}
+
+	/** Identify both declarations while their nodes are still pending attachment to the consumer. */
+	###:migration_stub:class:Parser:method:trait_conflict
+	###:migration_issue:invalid_type:class:Parser:method:trait_conflict:return:type:never Preserve non-returning control flow.
+	private function trait_conflict(string $kind, string $consumer, ast_node $first, ast_node $next, ast_trait_declaration $origin): never
+	{
+		throw new \Exception("Unported class:Parser:method:trait_conflict");
+	}
+
+	/** Decode a numbered exit once. Depths larger than int64 still exceed every possible source nesting. */
+	###:migration_stub:class:Parser:method:exit_depth
+	private function exit_depth(): int /** int64 */
+	{
+		return 0;
+	}
+
+	/** Collect a source statement, expanding flat PHP bindings in their enclosing lexical scope. @param ast_statement[] $statements */
+	###:migration_stub:class:Parser:method:collect_statement
+	###:migration_map:class:Parser:method:collect_statement:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
+	private function collect_statement(statement_grammar $grammar, Body_Collection $collector, array &$statements /** list<ast_statement> */): void
+	{
+	}
+
+	/** Publish the receiver once, then ordinary indexed assignments in written order. @param ast_statement[] $statements */
+	###:migration_stub:class:Parser:method:destructure
+	###:migration_map:class:Parser:method:destructure:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
+	private function destructure(Body_Collection $collector, array &$statements /** list<ast_statement> */): void
+	{
+	}
+
+	/** Share body grammar while keeping function definitions out of executable statement inventories. */
+	###:migration_stub:class:Parser:method:statement
+	private function statement(statement_grammar $grammar, Body_Collection $collector): ast_statement
+	{
+		throw new \Exception("Unported class:Parser:method:statement");
+	}
+
+	/** Dispatch only the statements admitted by the initial Python surface. */
+	###:migration_stub:class:Parser:method:python_statement
+	private function python_statement(Python_Grammar $grammar, Body_Collection $collector): ast_statement
+	{
+		throw new \Exception("Unported class:Parser:method:python_statement");
+	}
+
+	/** Other flavors accept an exit depth; Python only accepts an unlabelled transfer. */
+	###:migration_stub:class:Parser:method:loop_transfer
+	private function loop_transfer(token_kind $terminator): ast_loop_transfer
+	{
+		throw new \Exception("Unported class:Parser:method:loop_transfer");
+	}
+
+	/** Parse alternatives in source order. Recursion binds each else to the nearest unmatched if. */
+	###:migration_stub:class:Parser:method:conditional
+	private function conditional(statement_grammar $grammar, Body_Collection $collector): ast_if_statement
+	{
+		throw new \Exception("Unported class:Parser:method:conditional");
+	}
+
+	/** Collect case bodies and their labels in source order. */
+	###:migration_stub:class:Parser:method:switch_statement
+	private function switch_statement(statement_grammar $grammar, Body_Collection $collector): ast_switch_statement
+	{
+		throw new \Exception("Unported class:Parser:method:switch_statement");
+	}
+
+	###:migration_stub:class:Parser:method:constant_label
+	private function constant_label(): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:constant_label");
+	}
+
+	/** Parse the protected region and the optional clauses in source order. */
+	###:migration_stub:class:Parser:method:try_statement
+	private function try_statement(statement_grammar $grammar, Body_Collection $collector): ast_try_statement
+	{
+		throw new \Exception("Unported class:Parser:method:try_statement");
+	}
+
+	/** Seed the handler's lexical collector with its one typed binding. */
+	###:migration_stub:class:Parser:method:catch_clause
+	private function catch_clause(statement_grammar $grammar, Body_Collection $collector): ast_catch_clause
+	{
+		throw new \Exception("Unported class:Parser:method:catch_clause");
+	}
+
+	/** A single-statement arm uses the same lexical scope and block representation as a braced arm. */
+	###:migration_stub:class:Parser:method:arm_body
+	private function arm_body(statement_grammar $grammar, Body_Collection $collector): ast_block
+	{
+		throw new \Exception("Unported class:Parser:method:arm_body");
+	}
+
+	/** Parse a lexical block once, optionally with an existing header binding. */
+	###:migration_stub:class:Parser:method:lexical_block
+	private function lexical_block(statement_grammar $grammar, Body_Collection $collector, string $expected, ?Body_Collection $child = null): ast_block
+	{
+		throw new \Exception("Unported class:Parser:method:lexical_block");
+	}
+
+	/** Consume the opening layout of a callable body or nested suite. */
+	###:migration_stub:class:Parser:method:open_suite
+	public function open_suite(statement_grammar $grammar, string $expected): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** Consume the terminator and exclude Python dedent lookahead from the source span.
+	 * @param ast_statement[] $statements
+	 */
+	###:migration_stub:class:Parser:method:close_suite
+	###:migration_map:class:Parser:method:close_suite:parameter:statements:from:array:to:vector<ast_statement> The final statement determines suite completion.
+	private function close_suite(token_kind $close, array $statements): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** Distinguish JS for (name in source) from the three-clause for header. */
+	###:migration_stub:class:Parser:method:js_key_loop_ahead
+	private function js_key_loop_ahead(): bool
+	{
+		return false;
+	}
+
+	/** All flavors normalize a bounded foreach header to the same produced bindings. */
+	###:migration_stub:class:Parser:method:foreach_loop
+	private function foreach_loop(statement_grammar $grammar, Body_Collection $collector): ast_foreach_statement
+	{
+		throw new \Exception("Unported class:Parser:method:foreach_loop");
+	}
+
+	/** The header owns its separators; nested calls and constructors consume their own commas. */
+	###:migration_stub:class:Parser:method:for_loop
+	private function for_loop(statement_grammar $grammar, Body_Collection $collector): ast_for_statement
+	{
+		throw new \Exception("Unported class:Parser:method:for_loop");
+	}
+
+	/** Parse declarations only during initialization. A null terminator leaves the delimiter with the header. @return ast_statement[] */
+	###:migration_stub:class:Parser:method:for_actions
+	###:migration_map:class:Parser:method:for_actions:return:from:array:to:vector<ast_statement> Preserve occurrence order.
+	private function for_actions(statement_grammar $grammar, Body_Collection $header, bool $initial): array /** list<ast_statement> */
+	{
+		return [];
+	}
+
+	/** Parse pre-test/post-test loops with a required braced body and explicit do-while terminator. */
+	###:migration_stub:class:Parser:method:loop
+	private function loop(statement_grammar $grammar, Body_Collection $collector): ast_loop_statement
+	{
+		throw new \Exception("Unported class:Parser:method:loop");
+	}
+
+	/** Discover the stable header before parsing its body; local collection never enters the global index. */
+	###:migration_stub:class:Parser:method:function_declaration
+	private function function_declaration(statement_grammar $grammar): ast_function_declaration
+	{
+		throw new \Exception("Unported class:Parser:method:function_declaration");
+	}
+
+	/** Select the statement grammar for the active body context. */
+	###:migration_stub:class:Parser:method:grammar
+	private function grammar(): statement_grammar
+	{
+		throw new \Exception("Unported class:Parser:method:grammar");
+	}
+
+	/** Functions and methods share lexical collection, statement grammar and body ownership. */
+	###:migration_stub:class:Parser:method:callable_body
+	public function callable_body(statement_grammar $grammar, ast_function_declaration $function, ?string $declaring_type = null, bool $derived_constructor = false): ast_function_declaration
+	{
+		throw new \Exception("Unported class:Parser:method:callable_body");
+	}
+
+	/** Build one body and its local scope on the current token cursor. */
+	###:migration_stub:class:Parser:method:read_body
+	private function read_body(statement_grammar $grammar, ast_function_declaration $function, ?string $declaring_type, bool $derived_constructor, bool $signature_shared = false): ast_function_body
+	{
+		throw new \Exception("Unported class:Parser:method:read_body");
+	}
+
+	/** Read named headers with the flavor's function keyword and return separator. */
+	###:migration_stub:class:Parser:method:named_function_header
+	public function named_function_header(bool $keyword = true, bool $static = false, bool $private = false, bool $protected = false, ?string $alias = null,
+		bool $python_receiver = false, bool $method = false): ast_function_declaration
+	{
+		throw new \Exception("Unported class:Parser:method:named_function_header");
+	}
+
+	###:migration_stub:class:Parser:method:source_namespace
+	public function source_namespace(): ?string
+	{
+		return null;
+	}
+
+	/**
+	 * Parse explicit positional passing modes and optional literal-default syntax.
+	 * @return ast_parameter_declaration[]
+	 */
+	###:migration_stub:class:Parser:method:parameters
+	###:migration_map:class:Parser:method:parameters:return:from:array:to:vector<ast_parameter_declaration> Preserve occurrence order.
+	public function parameters(bool $python_receiver = false, bool $lambda = false, bool $constructor = false): array /** list<ast_parameter_declaration> */
+	{
+		return [];
+	}
+
+	/** Distinguish a C++ reference declarator (Base &name) from Base & Capability name. */
+	###:migration_stub:class:Parser:method:intersection_follows
+	private function intersection_follows(): bool
+	{
+		return false;
+	}
+
+	/** The reference marker precedes the parameter name in each flavor. */
+	###:migration_stub:class:Parser:method:parameter_mode
+	private function parameter_mode(): passing_mode
+	{
+		throw new \Exception("Unported class:Parser:method:parameter_mode");
+	}
+
+	/** Finish a discarded ordinary or member call. */
+	###:migration_stub:class:Parser:method:call_statement
+	private function call_statement(ast_expression $call, token_kind $terminator = token_kind::semicolon): ast_statement
+	{
+		throw new \Exception("Unported class:Parser:method:call_statement");
+	}
+
+	/** Calls own ordinary value arguments; nested calls use the same parser and AST node. */
+	###:migration_stub:class:Parser:method:call
+	private function call(): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:call");
+	}
+
+	/** Parse the common argument list after a function path or member name. */
+	###:migration_stub:class:Parser:method:call_arguments
+	private function call_arguments(int $start /** uint32 */, string $name, ?token_kind $separator, ?ast_expression $receiver, call_qualifier $qualifier = call_qualifier::ordinary): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:call_arguments");
+	}
+
+	/** @return ast_expression[] Only a constructor with labels owns a named binding. */
+	###:migration_stub:class:Parser:method:constructor_arguments
+	###:migration_map:class:Parser:method:constructor_arguments:return:from:array:to:vector<ast_expression> Preserve occurrence order.
+	private function constructor_arguments(?Named_Arguments &$named, ?bool &$unpacked): array /** list<ast_expression> */
+	{
+		return [];
+	}
+
+	/**
+	 * Parse operands in written order. A direct call can also collect labels by operand index.
+	 * @param string[]|null $labels
+	 * @return ast_expression[]
+	 */
+	###:migration_stub:class:Parser:method:arguments
+	###:migration_map:class:Parser:method:arguments:return:from:array:to:vector<ast_expression> Preserve occurrence order.
+	###:migration_issue:identity_key:class:Parser:method:arguments:parameter:labels:type:?array Keep optional collection of labels by original argument position, including positional gaps.
+	private function arguments(?array &$labels = null, ?bool &$unpacked = null): array /** list<ast_expression> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:Parser:method:return_type
+	public function return_type(bool $allow_union = false): ast_type_reference
+	{
+		throw new \Exception("Unported class:Parser:method:return_type");
+	}
+
+	/** Explicit outputs only; delegation and implicit keys are separate slices. */
+	###:migration_stub:class:Parser:method:yield_statement
+	private function yield_statement(): ast_yield_statement
+	{
+		throw new \Exception("Unported class:Parser:method:yield_statement");
+	}
+
+	/** All flavors share return syntax; analysis distinguishes void bodies from the integer entry. */
+	###:migration_stub:class:Parser:method:return_statement
+	private function return_statement(token_kind $terminator = token_kind::semicolon): ast_return_statement
+	{
+		throw new \Exception("Unported class:Parser:method:return_statement");
+	}
+
+	/** Type keywords and identifiers share generated registration; preparation owns argument admission. */
+	###:migration_stub:class:Parser:method:named_type
+	public function named_type(bool $allow_union = false): ast_type_reference
+	{
+		throw new \Exception("Unported class:Parser:method:named_type");
+	}
+
+	/** Build immutable ordered argument chains without an intermediate array; commas belong to the containing type. */
+	###:migration_stub:class:Parser:method:type_reference
+	private function type_reference(string $argument_of = '', bool $allow_void = false, bool $parameter = false, bool $allow_union = false): ast_type_reference
+	{
+		throw new \Exception("Unported class:Parser:method:type_reference");
+	}
+
+	/** Parse ordered comma-separated echo operands. */
+	###:migration_stub:class:Parser:method:echo_statement
+	private function echo_statement(): ast_echo_statement
+	{
+		throw new \Exception("Unported class:Parser:method:echo_statement");
+	}
+
+	/** A bare throw or raise keeps its lexical rethrow context. */
+	###:migration_stub:class:Parser:method:throw_statement
+	private function throw_statement(string $keyword, token_kind $terminator): ast_statement
+	{
+		throw new \Exception("Unported class:Parser:method:throw_statement");
+	}
+
+	/** A selected throw evaluates its full operand up to the enclosing delimiter. */
+	###:migration_stub:class:Parser:method:throw_expression
+	private function throw_expression(string $keyword = 'throw'): ast_throw_expression
+	{
+		throw new \Exception("Unported class:Parser:method:throw_expression");
+	}
+
+	/** Parse logical, comparison and arithmetic precedence; grouping uses the same expression parser. */
+	###:migration_stub:class:Parser:method:value
+	public function value(int $minimum_precedence /** uint8 */ = 0, bool $argument_operand = false): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:value");
+	}
+
+	/** Consume a binary operator, including the second keyword of Python's two-word comparisons. */
+	###:migration_stub:class:Parser:method:take_binary_operator
+	private function take_binary_operator(token_kind $kind, binary_operator $operator): void
+	{
+	}
+
+	/** Recognize both words of an identity or membership operator before consuming either. */
+	###:migration_stub:class:Parser:method:python_word_comparison
+	private function python_word_comparison(): ?binary_operator
+	{
+		return null;
+	}
+
+	/** Python not binds below comparisons and above and. */
+	###:migration_stub:class:Parser:method:python_not
+	private function python_not(int $minimum_precedence /** uint8 */): ast_not_expression
+	{
+		throw new \Exception("Unported class:Parser:method:python_not");
+	}
+
+	/** Recognize cast syntax and diagnose historical PHP cast targets at their source span. */
+	###:migration_stub:class:Parser:method:cast_ahead
+	private function cast_ahead(): bool
+	{
+		return false;
+	}
+
+	/** Low-precedence xor requires grouping until value-producing assignments are implemented. */
+	###:migration_stub:class:Parser:method:assignment_value
+	public function assignment_value(): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:assignment_value");
+	}
+
+	/** A bare prefix or postfix update is allowed only as the complete RHS of a plain local statement. */
+	###:migration_stub:class:Parser:method:local_assignment_value
+	private function local_assignment_value(): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:local_assignment_value");
+	}
+
+	/** Preserve direct signed decimal literals (including INT64_MIN) inside a constant expression. */
+	###:migration_stub:class:Parser:method:enter_declaring_type
+	public function enter_declaring_type(?string $owner): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:Parser:method:integer_initializer
+	public function integer_initializer(?string $owner = null): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:integer_initializer");
+	}
+
+	/** Parse an ordered table with the containing type available for self::Case. */
+	###:migration_stub:class:Parser:method:table_initializer
+	public function table_initializer(string $owner): ast_collection_expression
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	/** Parse a declaration literal, optionally retaining a name for an enum field default. */
+	###:migration_stub:class:Parser:method:literal_initializer
+	public function literal_initializer(string $diagnostic, bool $allow_case = false): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:literal_initializer");
+	}
+
+	/** Only the storage path is a write context. Indices and call arguments are reads. */
+	###:migration_stub:class:Parser:method:check_write_receiver
+	private function check_write_receiver(ast_expression $target): void
+	{
+	}
+
+	/** Parse the discarded write or update on an already selected property. */
+	###:migration_stub:class:Parser:method:property_write
+	private function property_write(ast_storage_root $target): ast_statement
+	{
+		throw new \Exception("Unported class:Parser:method:property_write");
+	}
+
+	/** Parse ordered bracket entries, Python dictionary keys or PHP/JS brace property names. */
+	###:migration_stub:class:Parser:method:collection_literal
+	###:migration_issue:union:class:Parser:method:collection_literal:return:type:ast_collection_expression|ast_keyed_collection_expression Preserve these alternatives and their narrowing rules.
+	private function collection_literal(bool $dictionary): ast_collection_expression|ast_keyed_collection_expression
+	{
+		throw new \Exception("Unported class:Parser:method:collection_literal");
+	}
+
+	/** Parse a keyed write or append on a named local or field; preparation checks writability. */
+	###:migration_stub:class:Parser:method:indexed_write
+	private function indexed_write(ast_expression $receiver, token_kind $terminator = token_kind::semicolon): ast_statement
+	{
+		throw new \Exception("Unported class:Parser:method:indexed_write");
+	}
+
+	/** Consume a compound or postfix update after a subscript, leaving other continuations to the caller. */
+	###:migration_stub:class:Parser:method:indexed_mutation
+	private function indexed_mutation(ast_expression $receiver, ?ast_expression $index, int $end /** uint32 */, bool $computed_member = false): ?ast_statement
+	{
+		return null;
+	}
+
+	/** Finish a plain indexed store, retaining computed spelling for string-key admission. */
+	###:migration_stub:class:Parser:method:index_store
+	private function index_store(ast_index_store_receiver $receiver, ?ast_expression $index,
+		token_kind $terminator, bool $computed): ast_statement
+	{
+		throw new \Exception("Unported class:Parser:method:index_store");
+	}
+
+	/** Read the receiver of a paired Python loop without constructing an items call. */
+	###:migration_stub:class:Parser:method:python_items_receiver
+	private function python_items_receiver(): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:python_items_receiver");
+	}
+
+	/** Recognize the contextual suffix only when it ends the loop header. */
+	###:migration_stub:class:Parser:method:python_items_suffix_ahead
+	private function python_items_suffix_ahead(): bool
+	{
+		return false;
+	}
+
+	/** Admit generated core scalar literals and flavor-correct names without resolving declarations. */
+	###:migration_stub:class:Parser:method:primary
+	private function primary(bool $field_target = false, bool $argument_operand = false): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:primary");
+	}
+
+	###:migration_stub:class:Parser:method:computed_member_start
+	private function computed_member_start(): bool
+	{
+		return false;
+	}
+
+	/** Read the string-key expression shared by PHP computed reads and plain local stores. */
+	###:migration_stub:class:Parser:method:computed_member_key
+	private function computed_member_key(): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:computed_member_key");
+	}
+
+	/** Read the field or method after a consumed instance access operator. */
+	###:migration_stub:class:Parser:method:instance_member
+	private function instance_member(ast_expression $receiver): ast_member_site
+	{
+		throw new \Exception("Unported class:Parser:method:instance_member");
+	}
+
+	/** Read one index on the selected receiver. */
+	###:migration_stub:class:Parser:method:indexed_read
+	private function indexed_read(ast_expression $receiver): ast_index_expression
+	{
+		throw new \Exception("Unported class:Parser:method:indexed_read");
+	}
+
+	/** Continue member calls and indexing on the expression already parsed. */
+	###:migration_stub:class:Parser:method:postfix
+	private function postfix(ast_expression $value, bool $field_target, bool $stop_before_items = false): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:postfix");
+	}
+
+	/** Consume the zero-argument ancestor qualifier and its named member. */
+	###:migration_stub:class:Parser:method:python_super_member
+	private function python_super_member(): string
+	{
+		return "";
+	}
+
+	/** Recognize contextual member qualifiers according to flavor, separator and supported syntax. */
+	###:migration_stub:class:Parser:method:member_qualifier
+	private function member_qualifier(): ?call_qualifier
+	{
+		return null;
+	}
+
+	/** Self names the lexical owner. Parent and late-static member names are resolved during preparation. */
+	###:migration_stub:class:Parser:method:qualified_member
+	private function qualified_member(call_qualifier $qualifier): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:qualified_member");
+	}
+
+	/** A result-less C++ or JS arrow at a callback argument must remain distinguishable from a call before a match-arm separator. */
+	###:migration_stub:class:Parser:method:lambda_start
+	private function lambda_start(bool $argument_operand): bool
+	{
+		return false;
+	}
+
+	/** Parse the parameters, return type and body of a closure. */
+	###:migration_stub:class:Parser:method:lambda_expression
+	private function lambda_expression(bool $block = false): ast_lambda_expression
+	{
+		throw new \Exception("Unported class:Parser:method:lambda_expression");
+	}
+
+	/** Braced and indented suites share await/timer syntax with their own terminator. */
+	###:migration_stub:class:Parser:method:await_statement
+	private function await_statement(token_kind $terminator): ast_statement
+	{
+		throw new \Exception("Unported class:Parser:method:await_statement");
+	}
+
+	/** Parse direct task consumption in either expression or statement position. */
+	###:migration_stub:class:Parser:method:await_expression
+	private function await_expression(): ast_await_expression
+	{
+		throw new \Exception("Unported class:Parser:method:await_expression");
+	}
+
+	/** Consume only host captures. Provider punctuation never enters the host expression grammar. */
+	###:migration_stub:class:Parser:method:provider_expression
+	private function provider_expression(provider_syntax $syntax): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:provider_expression");
+	}
+
+	/** Contextual expression introducers. Ordinary names and calls keep their normal grammar. */
+	###:migration_stub:class:Parser:method:keyword_block_start
+	private function keyword_block_start(): ?keyword_block
+	{
+		return null;
+	}
+
+	/** Only the introducer is shared. Each block parser owns its contents and builds its own expression. */
+	###:migration_stub:class:Parser:method:keyword_block
+	private function keyword_block(keyword_block $kind): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:keyword_block");
+	}
+
+	/** Read group settings and the ordered entries submitted together. */
+	###:migration_stub:class:Parser:method:parallel_body
+	private function parallel_body(int $start /** uint32 */): ast_parallel_expression
+	{
+		throw new \Exception("Unported class:Parser:method:parallel_body");
+	}
+
+	/** Binding expressions belong to the caller; only their aliases enter the worker body. */
+	###:migration_stub:class:Parser:method:inline_job
+	private function inline_job(): ast_inline_job
+	{
+		throw new \Exception("Unported class:Parser:method:inline_job");
+	}
+
+	/** Recognize output assignment without reserving ordinary calls to a function named take. */
+	###:migration_stub:class:Parser:method:take_start
+	private function take_start(): bool
+	{
+		return false;
+	}
+
+	/** Collect output slots in order and parse their single source expression. */
+	###:migration_stub:class:Parser:method:take_expression
+	private function take_expression(): ast_take_expression
+	{
+		throw new \Exception("Unported class:Parser:method:take_expression");
+	}
+
+	/** Explain copied PHP directives at statement and expression starts. */
+	private function file_call_start(): bool
+	{
+		return false;
+	}
+
+	private function file_call(): ast_file_call
+	{
+		throw new \Exception("Unported file call");
+	}
+
+
+
+	/** Parse one primary or prefix expression before postfix indexing. */
+	###:migration_stub:class:Parser:method:atom
+	private function atom(bool $argument_operand = false): ast_expression
+	{
+		throw new \Exception("Unported class:Parser:method:atom");
+	}
+
+	/** $start: token position. */
+	###:migration_stub:class:Parser:method:declaration
+	public function declaration(int $start /** uint32 */, string $name, ?ast_type_reference $type_reference, ?token_kind $terminator = token_kind::semicolon): ast_local_declaration
+	{
+		throw new \Exception("Unported class:Parser:method:declaration");
+	}
+
+	/** Recognize expression-led calls and property targets before parsing their postfix operations. */
+	###:migration_stub:class:Parser:method:expression_statement_start
+	private function expression_statement_start(): bool
+	{
+		return false;
+	}
+
+	/** Distinguish member writes from declarations and simple local updates. */
+	###:migration_stub:class:Parser:method:property_statement_start
+	private function property_statement_start(bool $prefix = false): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Parser:method:take_update_operator
+	private function take_update_operator(): update_operator
+	{
+		throw new \Exception("Unported class:Parser:method:take_update_operator");
+	}
+
+	###:migration_stub:class:Parser:method:property_update
+	private function property_update(int $start /** uint32 */, ast_expression $target, update_operator $operator, bool $postfix,
+		?token_kind $terminator = token_kind::semicolon): ast_property_update
+	{
+		throw new \Exception("Unported class:Parser:method:property_update");
+	}
+
+	/** Recognize update syntax at discarded-value statement and header boundaries. */
+	###:migration_stub:class:Parser:method:update_start
+	private function update_start(): bool
+	{
+		return false;
+	}
+
+	/** Parse local updates in statements or loop headers; allow property targets in statements and the final for clause. */
+	###:migration_stub:class:Parser:method:update_statement
+	private function update_statement(?token_kind $terminator, bool $allow_property = false): ast_update_statement
+	{
+		throw new \Exception("Unported class:Parser:method:update_statement");
+	}
+
+	/** Inspect only assignment spelling; the shared map does not authorize operand types. */
+	###:migration_stub:class:Parser:method:compound_operator
+	public function compound_operator(): ?binary_operator
+	{
+		return null;
+	}
+
+	/** Flat name lists have a statically known arity, including an explicit singleton with a trailing comma. */
+	###:migration_stub:class:Parser:method:python_parallel_assignment
+	private function python_parallel_assignment(Body_Collection $collector): ast_block_statement
+	{
+		throw new \Exception("Unported class:Parser:method:python_parallel_assignment");
+	}
+
+	/** Snapshot expressions in source order before any write. A chain shares one snapshot across its targets.
+	 * @param array<int,array{int,string}> $targets
+	 * @param ast_expression[] $values */
+	###:migration_stub:class:Parser:method:python_assignment_block
+	###:migration_issue:record_shape:class:Parser:method:python_assignment_block:parameter:targets:type:array Ordered pairs of token position and destination spelling.
+	###:migration_map:class:Parser:method:python_assignment_block:parameter:values:from:array:to:vector<ast_expression> Keep RHS evaluation order.
+	private function python_assignment_block(Body_Collection $collector, array $targets, array $values): ast_block_statement
+	{
+		throw new \Exception("Unported class:Parser:method:python_assignment_block");
+	}
+
+	/** Collect standalone chain targets before constructing the ordered writes for this flavor. */
+	###:migration_stub:class:Parser:method:assignment_chain
+	private function assignment_chain(Body_Collection $collector, token_kind $name_kind): ast_block_statement
+	{
+		throw new \Exception("Unported class:Parser:method:assignment_chain");
+	}
+
+	/** $start: token position. */
+	###:migration_stub:class:Parser:method:assignment
+	public function assignment(int $start /** uint32 */, string $name, assignment_intent $intent,
+		?token_kind $terminator = token_kind::semicolon): ast_assignment_statement
+	{
+		throw new \Exception("Unported class:Parser:method:assignment");
+	}
+
+	/** Header item spans exclude the separator; ordinary statement spans include their terminator. */
+	###:migration_stub:class:Parser:method:statement_end
+	private function statement_end(?token_kind $terminator): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** STATIC METHODS */
+	/** Only ambiguous introducers need a prefix parse, e.g. a function return type before its body.
+	 * @param token[] $tokens @param array<int,provider_syntax> $blocks
+	 */
+	###:migration_stub:class:Parser:method:provider_position
+	###:migration_map:class:Parser:method:provider_position:parameter:tokens:from:array:to:vector<token> Preserve original token indices.
+	public static function provider_position(source_file $source, vector<token> $tokens, hash<provider_syntax,int> $blocks, int $index, int $end): bool
+	{
+		return false;
+	}
+
+	/** Map a comparison token to its binary operator. */
+	###:migration_stub:class:Parser:method:comparison_operator
+	private static function comparison_operator(token_kind $kind): ?binary_operator
+	{
+		return null;
+	}
+	/** Reuse the consumer tokens and original trait token generations. @param array<string,array<string,ast_trait_declaration>> $bindings */
+	###:migration_stub:class:Parser:method:composed
+	###:migration_issue:ownership:class:Parser:method:composed:parameter:bindings:type:array Two string keys select a trait from another file. Preserve relinking and lifetime.
+	public static function composed(ast_file_node $authored, array $bindings /** array<string,array<string,ast_trait_declaration>> */): ast_file_node
+	{
+		throw new \Exception("Unported class:Parser:method:composed");
+	}
+
+	/** Parse one embedded JS fn(...) { ... } starting at its token index in the host source. */
+	###:migration_stub:class:Parser:method:js_function_fragment
+	public static function js_function_fragment(token_list $tokens, int $start /** uint32 */): ast_lambda_expression
+	{
+		throw new \Exception("Unported class:Parser:method:js_function_fragment");
+	}
+
+	/** Parse only the demanded executable fragment, sharing the published signature and token inventory. */
+	###:migration_stub:class:Parser:method:instance_body
+	public static function instance_body(ast_function_declaration $method): ast_function_body
+	{
+		throw new \Exception("Unported class:Parser:method:instance_body");
+	}
+}

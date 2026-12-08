@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Native adapter parameter contract, independent of source-language borrowing admission. Native uint8. */
+enum cpp_adapter_mode: int
+{
+	case value = 0;
+	case const_reference = 1;
+	case reference = 2;
+	case move = 3;
+}
+
+/** One concrete native parameter; no source semantic decisions are retained here. */
+final readonly class cpp_adapter_parameter
+{
+	public type_definition $type;
+	public string $name;
+	public cpp_adapter_mode $mode;
+
+	###:migration_stub:class:cpp_adapter_parameter:method:__construct
+	public function __construct(type_definition $type, string $name, cpp_adapter_mode $mode)
+	{
+		throw new \Exception("Unported class:cpp_adapter_parameter:method:__construct");
+	}
+
+	/** Spell the concrete native parameter mode without admitting a source borrow feature. */
+	###:migration_stub:class:cpp_adapter_parameter:method:declaration
+	public function declaration(): string
+	{
+		return "";
+	}
+}
+
+/** Private lowering request supplied by a pattern owner; native signature and body types determine specialization identity. */
+final readonly class cpp_inline_adapter
+{
+	/** PROPERTIES */
+	public string $pattern;
+	/** @var cpp_adapter_parameter[] */
+	public vector<cpp_adapter_parameter> $parameters /** list<cpp_adapter_parameter> */;
+	public type_definition $result;
+	/** @var type_definition[] Native non-owning concrete types used only by the body; also part of specialization identity. */
+	###:migration_issue:ownership:class:cpp_inline_adapter:property:body_types:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	public array $body_types /** list<type_definition> */;
+	public bool $requires_rtti;
+	/** The result borrows an adjusted pointer from the input owner. */
+	public bool $pointer_result;
+	public string $body;
+	public bool $noexcept;
+	/** @var string[] Explicit runtime provider headers needed by the pattern body. */
+	public vector<string> $headers /** list<string> */;
+	/** Occurrence-specific remaining prepared conversion; excluded from native adapter identity. */
+	public int $continuation /** uint16 */;
+
+	/** CONSTRUCTOR */
+	/** Retain a concrete pattern expansion; this is not a general C++ template parser. @param cpp_adapter_parameter[] $parameters
+	 * @param type_definition[] $body_types
+	 * @param string[] $headers
+	 */
+	###:migration_stub:class:cpp_inline_adapter:method:__construct
+	###:migration_map:class:cpp_inline_adapter:method:__construct:parameter:parameters:from:array:to:vector<cpp_adapter_parameter> Preserve occurrence order.
+	###:migration_issue:default:class:cpp_inline_adapter:method:__construct:parameter:headers:type:array Preserve the collection default when omitted.
+	###:migration_map:class:cpp_inline_adapter:method:__construct:parameter:headers:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_issue:default:class:cpp_inline_adapter:method:__construct:parameter:body_types:type:array Preserve the collection default when omitted.
+	###:migration_map:class:cpp_inline_adapter:method:__construct:parameter:body_types:from:array:to:vector<type_definition> Preserve occurrence order.
+	public function __construct(string $pattern, array $parameters /** list<cpp_adapter_parameter> */, type_definition $result,
+		string $body, bool $noexcept, int $continuation /** uint16 */ = value_conversion::identity, array $headers /** list<string> */ = [],
+		array $body_types /** list<type_definition> */ = [], bool $requires_rtti = false, bool $pointer_result = false)
+	{
+		throw new \Exception("Unported class:cpp_inline_adapter:method:__construct");
+	}
+
+	/** METHODS */
+	/** Native spelling intentionally merges required/optional identities with identical storage. */
+	###:migration_stub:class:cpp_inline_adapter:method:key
+	public function key(): string
+	{
+		return "";
+	}
+}
+
+/** Shared-view pattern consumes an already-admitted conversion; ownership transfer is explicit in concrete C++. */
+final class Cpp_Shared_View
+{
+	###:migration_stub:class:Cpp_Shared_View:method:request
+	public static function request(type_definition $source, type_definition $target, bool $required): cpp_inline_adapter
+	{
+		throw new \Exception("Unported class:Cpp_Shared_View:method:request");
+	}
+}
+
+/** Source-private adapter demand. Bundle assembly merges text; canonical types and prepared ASTs remain immutable. */
+final class Cpp_Adapters
+{
+	/** PROPERTIES */
+	/** @var cpp_inline_adapter[] */
+	private hash<cpp_inline_adapter,string> $requests /** array<string,cpp_inline_adapter> */ = [];
+	private readonly string $root;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Cpp_Adapters:method:__construct
+	public function __construct(string $root)
+	{
+		throw new \Exception("Unported class:Cpp_Adapters:method:__construct");
+	}
+
+	/** METHODS */
+	/** Request only when lowering an actual use; deterministic keys deduplicate across contexts and units. @param string[] $arguments */
+	###:migration_stub:class:Cpp_Adapters:method:call
+	###:migration_map:class:Cpp_Adapters:method:call:parameter:arguments:from:array:to:vector<string> Preserve occurrence order.
+	public function call(cpp_inline_adapter $request, array $arguments /** list<string> */): string
+	{
+		return "";
+	}
+
+	/** Complete dependency identities, consumed by the existing unit declaration planner. @return \Generator<type_definition> */
+	###:migration_stub:class:Cpp_Adapters:method:dependencies
+	###:migration_issue:invalid_type:class:Cpp_Adapters:method:dependencies:return:type:\Generator Preserve lazy traversal, keys and suspension lifetime.
+	public function dependencies(): \Generator
+	{
+		throw new \Exception("Unported class:Cpp_Adapters:method:dependencies");
+	}
+
+	/** Emit only this unit's demand; guarded fragments follow complete dependencies in the including unit. @return string[] */
+	###:migration_stub:class:Cpp_Adapters:method:files
+	###:migration_map:class:Cpp_Adapters:method:files:return:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	public function files(): array /** array<string,string> */
+	{
+		return [];
+	}
+
+	/** Render a concrete signature and its owner-supplied body without type inference. */
+	###:migration_stub:class:Cpp_Adapters:method:definition
+	private function definition(string $key, cpp_inline_adapter $request): string
+	{
+		return "";
+	}
+}

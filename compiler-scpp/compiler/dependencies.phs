@@ -1,0 +1,299 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Invalidation target for prepared bodies and inline struct layouts. */
+interface dependency_watcher {
+	/** Stable source identity for the lifetime of registered subscriptions; forget before changing ownership. */
+	public function dependency_source_key(): string;
+
+	/** Invalidate owned caches and enqueue work; do not prepare, throw or mutate subscriptions during dispatch. */
+	public function invalidate_dependencies(): void;
+}
+
+/** The declaration signature is absent for indirect operands and non-function symbols. */
+interface reference_callable_site
+{
+}
+
+interface reference_call_node
+{
+	public function cycle_return_target(): ?statement_return_target;
+}
+
+interface reference_call_target
+{
+	public function cycle_callee(): ?reference_call_node;
+}
+
+interface prepared_call_target
+{
+	public function direct_signature(): ?callable_signature;
+}
+
+/** Resolve a named callback through its published symbol or selected static body. */
+interface named_callable_target extends prepared_call_target, reference_call_target
+{
+	public function callable_implementation(): ?ast_function_declaration;
+}
+
+/** Optional emission requirements on an existing symbol/watch relation; native uint16 mask bits. */
+enum dependency_use: int
+{
+	case enum_from_value = 1;
+	case enum_name = 2;
+	case enum_value = 4;
+	case async_wait = 16;
+	case async_task = 32;
+	case record_decode = 256;
+	case record_json_decode = 2048;
+	case record_encode = 512;
+	case record_json_encode = 1024;
+	case record_result = 128;
+	case record_borrow_storage = 4096;
+	case reordered_base = 64;
+	case enum_try_from_value = 8;
+
+	public const fixed_array<dependency_use,4> enum_helper_uses /** dependency_use[] */ = [self::enum_from_value, self::enum_name, self::enum_value, self::enum_try_from_value];
+}
+
+/**
+ * Session-owned dependency relations and batched invalidation, independent of function contracts and AST traversal.
+ * Example: watch($symbol, $body); changed($symbol); dispatch() invalidates that body once per batch.
+ */
+final class Dependency_Watches
+{
+	/** CONSTANTS */
+	/** Subscription mask for source-name binding, separate from enum helper emission uses. */
+	public const int PARAMETER_NAMES = 16;
+
+	/** PROPERTIES */
+	/**
+	 * Native non-owning symbols/watchers, grouped by stable source key. Owning buckets never escape this coordinator.
+	 * @var \SplObjectStorage<symbol_entry,\ArrayObject<string,\SplObjectStorage<dependency_watcher,int>>>
+	 */
+	###:migration_issue:ownership:class:Dependency_Watches:property:observers:type:\SplObjectStorage Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	###:migration_issue:invalid_type:class:Dependency_Watches:property:observers:type:\SplObjectStorage Review the native contract and ownership before translation.
+	private \SplObjectStorage $observers /** SplObjectStorage<symbol_entry,ArrayObject<string,SplObjectStorage<dependency_watcher,uint16>>> */;
+	/**
+	 * Native non-owning reverse index for watcher retirement and subscription replacement.
+	 * @var \SplObjectStorage<dependency_watcher,\SplObjectStorage<symbol_entry,bool>>
+	 */
+	###:migration_issue:ownership:class:Dependency_Watches:property:targets:type:\SplObjectStorage Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	###:migration_issue:invalid_type:class:Dependency_Watches:property:targets:type:\SplObjectStorage Review the native contract and ownership before translation.
+	private \SplObjectStorage $targets /** SplObjectStorage<dependency_watcher,SplObjectStorage<symbol_entry,bool>> */;
+	/**
+	 * Native non-owning pending notifications; retired watchers must remain alive until dispatch completes.
+	 * @var \SplObjectStorage<dependency_watcher,null>
+	 */
+	###:migration_issue:ownership:class:Dependency_Watches:property:pending:type:\SplObjectStorage Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	###:migration_issue:invalid_type:class:Dependency_Watches:property:pending:type:\SplObjectStorage Review the native contract and ownership before translation.
+	private \SplObjectStorage $pending /** SplObjectStorage<dependency_watcher,null> */;
+
+	/** @var array<int,ast_function_body> Roots containing named or concrete closure reference returns. */
+	###:migration_issue:identity_key:class:Dependency_Watches:property:reference_callers:type:array Sparse object identities. Check key width and retirement of watches before choosing detached storage.
+	private array $reference_callers = [];
+	/** @var array<int,list<reference_callable_site>> Sites owned by each live prepared body. */
+	private array $callable_sites = [];
+	private bool $reference_cycles_checked = false;
+	/** Edges involving a concrete closure, keyed by the actual calling body. */
+	###:migration_issue:invalid_type:class:Dependency_Watches:property:closure_edges:type:?\WeakMap Review the native contract and ownership before translation.
+	private ?\WeakMap $closure_edges /** WeakMap<reference_call_node,WeakMap<reference_call_target,bool>>|null */ = null;
+
+	/** Session-owned demand graph, allocated only by programs that call static methods. */
+	private ?Called_Methods $called_method_cache = null;
+
+	public readonly ?mt_worker_roots $mt;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Dependency_Watches:method:__construct
+	public function __construct(set:$mt = null)
+	{
+		throw new \Exception("Unported class:Dependency_Watches:method:__construct");
+	}
+
+	/** METHODS */
+	/** Register the caller's demand without inspecting or preparing foreign syntax. */
+	###:migration_stub:class:Dependency_Watches:method:static_call
+	public function static_call(dependency_watcher $caller, symbol_entry $method, symbol_entry $called): called_method_instance
+	{
+		throw new \Exception("Unported class:Dependency_Watches:method:static_call");
+	}
+
+	/** Observe the existing demand graph without creating it. */
+	###:migration_stub:class:Dependency_Watches:method:called_methods
+	public function called_methods(): ?Called_Methods
+	{
+		return null;
+	}
+
+	/** Register one identity pair; repeated reads of the same symbol do not allocate additional relations. */
+	###:migration_stub:class:Dependency_Watches:method:watch
+	public function watch(symbol_entry $symbol, dependency_watcher $watcher, int $uses /** uint16 */ = 0): void
+	{
+	}
+
+	/** Register the ordinary symbol watch and distinguish an invocation from a name lookup. */
+	###:migration_stub:class:Dependency_Watches:method:watch_call
+	public function watch_call(symbol_entry $symbol, ast_function_body $caller, int $uses /** uint16 */ = 0): void
+	{
+	}
+
+	/** Replace outgoing edges before re-preparing a retained closure. Its enclosing body owns the incremental root. */
+	###:migration_stub:class:Dependency_Watches:method:begin_lambda
+	public function begin_lambda(ast_function_body $owner, ast_lambda_expression $lambda): void
+	{
+	}
+
+	/** Defer exact-signature grouping until a reference-return root actually needs cycle validation. */
+	###:migration_stub:class:Dependency_Watches:method:callable_site
+	public function callable_site(ast_function_body $owner, reference_callable_site $site): void
+	{
+	}
+
+	/** Only an invocation connects the caller to a concrete closure or its body to a named callee. */
+	###:migration_stub:class:Dependency_Watches:method:closure_call
+	public function closure_call(reference_call_node $caller, reference_call_target $target): void
+	{
+	}
+
+	/** Check direct calls reachable from reference-returning functions. Removing edges cannot create a cycle. */
+	###:migration_stub:class:Dependency_Watches:method:validate_reference_calls
+	public function validate_reference_calls(): void
+	{
+	}
+
+	/** Replace a signature in its existing source bucket before delivering this publication's changes. */
+	###:migration_stub:class:Dependency_Watches:method:replace_signature
+	public function replace_signature(ast_function_declaration $old, ast_function_declaration $new): void
+	{
+	}
+
+	/** Query a requirement without exposing buckets or inspecting foreign executable ASTs. */
+	###:migration_stub:class:Dependency_Watches:method:has_use
+	public function has_use(symbol_entry $symbol, dependency_use $use): bool
+	{
+		return false;
+	}
+
+	/** Remove all subscriptions and any queued notification before rebuilding or abandoning a watcher. */
+	###:migration_stub:class:Dependency_Watches:method:forget
+	public function forget(dependency_watcher $watcher): void
+	{
+	}
+
+	/** Queue observers; publication decides which semantic changes matter and explicitly ends the batch. */
+	###:migration_stub:class:Dependency_Watches:method:changed
+	public function changed(symbol_entry $symbol, int $only /** uint16 */ = 0): void
+	{
+	}
+
+	/** Deliver once per watcher, including notifications relayed by embedded layouts. */
+	###:migration_stub:class:Dependency_Watches:method:dispatch
+	public function dispatch(): void
+	{
+	}
+
+	/** Retire a known replaced/removed observer without scanning the live watcher inventory. */
+	###:migration_stub:class:Dependency_Watches:method:retire
+	public function retire(dependency_watcher $watcher): void
+	{
+	}
+
+	/**
+	 * Retire absent observers, queuing one final invalidation before publication returns.
+	 * @param dependency_watcher[] $watchers Complete live inventory supplied by the publication owner.
+	 */
+	###:migration_stub:class:Dependency_Watches:method:retain
+	###:migration_map:class:Dependency_Watches:method:retain:parameter:watchers:from:array:to:vector<dependency_watcher> Preserve occurrence order.
+	public function retain(array $watchers /** list<dependency_watcher> */): void
+	{
+	}
+
+	/** Query counts without exposing mutable buckets; null counts observers across all sources. */
+	###:migration_stub:class:Dependency_Watches:method:observer_count
+	public function observer_count(symbol_entry $symbol, ?string $source_key = null): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** Use after successful preparation; absent watches before preparation do not prove absence of external use. */
+	###:migration_stub:class:Dependency_Watches:method:has_external_observers
+	public function has_external_observers(symbol_entry $symbol, string $declaring_source_key): bool
+	{
+		return false;
+	}
+}
+
+/** Check recursive components over current direct calls, concrete closures and exact indirect signatures. */
+final class Reference_Call_Cycles
+{
+	/** PROPERTIES */
+	/** @var array<int,int> Discovery order by graph node identity. */
+	###:migration_issue:identity_key:class:Reference_Call_Cycles:property:order:type:array Sparse object identities. Check key width and retirement of watches before choosing detached storage.
+	private array $order = [];
+	/** @var array<int,bool> Nodes still on the component stack. */
+	###:migration_issue:identity_key:class:Reference_Call_Cycles:property:active:type:array Sparse object identities. Check key width and retirement of watches before choosing detached storage.
+	private array $active = [];
+	/** @var object[] Nodes awaiting component assignment. */
+	###:migration_issue:union:class:Reference_Call_Cycles:property:stack:type:array Reference cycles include function bodies and lambda sites. Preserve syntax identities and distinguish active traversal from saved edges.
+	private array $stack = [];
+	/** @var diagnostic[] Cycle members with reference results. */
+	private vector<diagnostic> $errors = [];
+
+	/** @var array<int,array<int,object>> Caller-to-group and group-to-target adjacency for this validation. */
+	###:migration_issue:union:class:Reference_Call_Cycles:property:indirect:type:array Reference cycles include function bodies and lambda sites. Preserve syntax identities and distinguish active traversal from saved edges.
+	private array $indirect = [];
+
+	private readonly \SplObjectStorage $targets;
+	private readonly ?\WeakMap $closure_edges;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Reference_Call_Cycles:method:__construct
+	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:__construct:parameter:targets:type:\SplObjectStorage Review the native contract and ownership before translation.
+	###:migration_issue:invalid_type:class:Reference_Call_Cycles:property:targets:type:\SplObjectStorage Review the native contract and ownership before translation.
+	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:__construct:parameter:closure_edges:type:?\WeakMap Review the native contract and ownership before translation.
+	###:migration_issue:invalid_type:class:Reference_Call_Cycles:property:closure_edges:type:?\WeakMap Review the native contract and ownership before translation.
+	public function __construct(set:$targets, set:$closure_edges)
+	{
+		throw new \Exception("Unported class:Reference_Call_Cycles:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:Reference_Call_Cycles:method:edge
+	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:edge:parameter:from:type:object Review the native contract and ownership before translation.
+	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:edge:parameter:to:type:object Review the native contract and ownership before translation.
+	private function edge(reference_call_node $from, reference_call_node $to): void
+	{
+	}
+
+	/**
+	 * Build one graph node per exact signature and callable representation before checking recursive components.
+	 * @param ast_function_body[] $roots
+	 * @param array<int,list<ast_expression>> $sites
+	 */
+	###:migration_stub:class:Reference_Call_Cycles:method:validate
+	###:migration_issue:union:class:Reference_Call_Cycles:method:validate:parameter:roots:type:array Reference cycles include function bodies and lambda sites. Preserve syntax identities and distinguish active traversal from saved edges.
+	###:migration_issue:identity_key:class:Reference_Call_Cycles:method:validate:parameter:sites:type:array Sparse object identities. Check key width and retirement of watches before choosing detached storage.
+	public function validate(array $roots, array $sites): void
+	{
+	}
+
+	/** Resolve current-generation bodies lazily from watched symbols and concrete lexical invocations. */
+	###:migration_stub:class:Reference_Call_Cycles:method:callees
+	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:callees:return:type:\Generator Preserve lazy traversal, keys and suspension lifetime.
+	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:callees:parameter:body:type:object Review the native contract and ownership before translation.
+	private function callees(reference_call_node $body): \Generator
+	{
+		throw new \Exception("Unported class:Reference_Call_Cycles:method:callees");
+	}
+
+	/** Pop one complete component at its lowest discovery index and diagnose its reference-return members. */
+	###:migration_stub:class:Reference_Call_Cycles:method:visit
+	###:migration_issue:invalid_type:class:Reference_Call_Cycles:method:visit:parameter:body:type:object Review the native contract and ownership before translation.
+	private function visit(reference_call_node $body): int
+	{
+		return 0;
+	}
+}

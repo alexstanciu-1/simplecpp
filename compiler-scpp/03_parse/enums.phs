@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Normalize PHP case declarations and C++/JS comma-separated cases without resolving values. */
+final class Enum_Syntax
+{
+	/** Retain cases and source callables. @param (ast_function_declaration|ast_member_table_constant)[] $members */
+	###:migration_stub:class:Enum_Syntax:method:read
+	###:migration_map:class:Enum_Syntax:method:read:parameter:members:from:array:to:vector<ast_declaration_interface> Keep methods and enum tables in source order.
+	public static function read(Parser $parser, statement_grammar $grammar, array &$members /** list<ast_function_declaration|ast_member_table_constant> */): ast_enum_declaration
+	{
+		throw new \Exception("Unported class:Enum_Syntax:method:read");
+	}
+}

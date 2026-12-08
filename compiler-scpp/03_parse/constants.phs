@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Typed constant syntax; namespace publication shares the existing declaration pipeline. */
+final class Constant_Syntax
+{
+	/** Normalize required flavor type/name spelling and retain one initializer node. */
+	###:migration_stub:class:Constant_Syntax:method:read
+	public static function read(Parser $parser, member_visibility $visibility = member_visibility::public, bool $namespace_constant = false, ?string $owner = null): ast_constant_declaration
+	{
+		throw new \Exception("Unported class:Constant_Syntax:method:read");
+	}
+}

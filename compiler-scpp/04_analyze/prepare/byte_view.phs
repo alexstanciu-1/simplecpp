@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** One top-level length acquisition for repeated checked reads of a private value-record field. */
+final class Scoped_Byte_View
+{
+	/** Select a stable string field for scoped byte reads. */
+	###:migration_stub:class:Scoped_Byte_View:method:prepare
+	public static function prepare(ast_function_body $body): void
+	{
+	}
+
+	###:migration_stub:class:Scoped_Byte_View:method:length_read
+	public static function length_read(ast_field_expression $field): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Scoped_Byte_View:method:indexed_read
+	public static function indexed_read(ast_field_expression $field): bool
+	{
+		return false;
+	}
+
+	/** Check the loop body for writes that invalidate a borrowed byte view. */
+	###:migration_stub:class:Scoped_Byte_View:method:stable
+	private static function stable(ast_statement_block $block, ast_field_expression $field, bool $loop, bool &$loop_read): bool
+	{
+		return false;
+	}
+}

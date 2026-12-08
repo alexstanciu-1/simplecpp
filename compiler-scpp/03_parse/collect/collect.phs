@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Collects source-order body indexes; declaration registration/publication is delegated to Scope_Collection. */
+final class Body_Collection
+{
+	/** PROPERTIES */
+	/** @var ast_local_declaration[] Keyed by statement position; native non-owning references to body syntax. */
+	###:migration_issue:ownership:class:Body_Collection:property:locals:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	private array $locals /** array<uint32,ast_local_declaration> */ = [];
+	/** @var ast_local_binding[] Prior local heads; native non-owning name index, not another duplicate owner. */
+	###:migration_issue:ownership:class:Body_Collection:property:local_names:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	private array $local_names /** array<string,ast_local_binding> */ = [];
+	/** Native owning; body-local collection worker. */
+	private readonly Scope_Collection $declarations;
+	/** Native non-owning parse-time lexical parent; null on function/entry body. */
+	###:migration_issue:ownership:class:Body_Collection:property:parent:type:?Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private readonly ?Body_Collection $parent;
+	/** Native non-owning ID allocator shared by one function's blocks. */
+	###:migration_issue:ownership:class:Body_Collection:property:storage_owner:type:Body_Collection Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private readonly Body_Collection $storage_owner;
+	private int $next_id /** uint32 */;
+	/** Native owning scope until attached to the completed block. */
+	private readonly scope $scope;
+	/** @var ast_name_expression[] Native non-owning expression references. */
+	###:migration_issue:ownership:class:Body_Collection:property:references:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	private array $references /** list<ast_name_expression> */ = [];
+
+	/** CONSTRUCTOR */
+	/**
+	 * Seed body scope with signature-owned parameters before local statements.
+	 * @param ast_parameter_declaration[] $parameters
+	 */
+	###:migration_stub:class:Body_Collection:method:__construct
+	###:migration_issue:default:class:Body_Collection:method:__construct:parameter:parameters:type:array Preserve the collection default when omitted.
+	###:migration_map:class:Body_Collection:method:__construct:parameter:parameters:from:array:to:vector<ast_parameter_declaration> Preserve occurrence order.
+	public function __construct(scope $parent, array $parameters /** list<ast_parameter_declaration> */ = [], ?Body_Collection $parent_collector = null)
+	{
+		throw new \Exception("Unported class:Body_Collection:method:__construct");
+	}
+
+	/** METHODS */
+	/** Classify a PHP bare write using only declarations already collected in this body. */
+	###:migration_stub:class:Body_Collection:method:has_local
+	public function has_local(string $name): bool
+	{
+		return false;
+	}
+
+	/** Establish a binding in its declaring scope before subsequent header items or statements are parsed. */
+	###:migration_stub:class:Body_Collection:method:declare_local
+	public function declare_local(ast_local_declaration $local): void
+	{
+	}
+
+	/** Record one completed statement during parsing, without lookup, typing or publication outside its source. */
+	###:migration_stub:class:Body_Collection:method:statement
+	public function statement(ast_statement $statement, int $position /** uint32 */): void
+	{
+	}
+
+	/** Collect a produced header name without inventing an initializer or scanning its body. */
+	###:migration_stub:class:Body_Collection:method:produced_binding
+	public function produced_binding(string $name, int $start /** uint32 */, bool $declare, bool $writable = false): ast_produced_binding
+	{
+		throw new \Exception("Unported class:Body_Collection:method:produced_binding");
+	}
+
+	###:migration_stub:class:Body_Collection:method:child
+	public function child(): Body_Collection
+	{
+		throw new \Exception("Unported class:Body_Collection:method:child");
+	}
+
+	/** Publish a header scope whose syntax is owned by a for node rather than a statement block. */
+	###:migration_stub:class:Body_Collection:method:publish_scope
+	public function publish_scope(): scope
+	{
+		throw new \Exception("Unported class:Body_Collection:method:publish_scope");
+	}
+
+	/** $start/$end: token positions. @param ast_statement[] $statements */
+	###:migration_stub:class:Body_Collection:method:block
+	###:migration_map:class:Body_Collection:method:block:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
+	public function block(int $start /** uint32 */, int $end /** uint32 */, array $statements /** list<ast_statement> */): ast_block
+	{
+		throw new \Exception("Unported class:Body_Collection:method:block");
+	}
+
+	/** Collect nested argument references without resolving declarations or inspecting foreign bodies. */
+	###:migration_stub:class:Body_Collection:method:expression
+	private function expression(ast_expression $value): void
+	{
+	}
+
+	/**
+	 * $start: token position.
+	 * $end: exclusive token position.
+	 *
+	 * @param ast_statement[] $statements
+	 */
+	###:migration_stub:class:Body_Collection:method:body
+	###:migration_map:class:Body_Collection:method:body:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
+	public function body(int $start /** uint32 */, int $end /** uint32 */,
+		array $statements /** list<ast_statement> */, bool $signature_shared = false): ast_function_body
+	{
+		throw new \Exception("Unported class:Body_Collection:method:body");
+	}
+}
+
+/** Parse-time lexical requirements for one PHP arrow, anchored at each name's first use. */
+final class Arrow_Captures
+{
+	/** @var ast_closure_capture[] First-use order is the environment's field order. */
+	private hash<ast_closure_capture,string> $captures /** array<string,ast_closure_capture> */ = [];
+	/** @var bool[] */
+	private hash<bool,string> $parameters /** array<string,bool> */ = [];
+
+	private readonly ?self $outer;
+	private readonly ?Body_Collection $lexical;
+
+	/** @param ast_parameter_declaration[] $parameters */
+	###:migration_stub:class:Arrow_Captures:method:__construct
+	###:migration_map:class:Arrow_Captures:method:__construct:parameter:parameters:from:array:to:vector<ast_parameter_declaration> Preserve occurrence order.
+	public function __construct(array $parameters /** list<ast_parameter_declaration> */, set:$outer, set:$lexical)
+	{
+		throw new \Exception("Unported class:Arrow_Captures:method:__construct");
+	}
+
+	/** Supply the binding through each enclosing arrow until a parameter or lexical local provides it. */
+	###:migration_stub:class:Arrow_Captures:method:read
+	public function read(string $name, int $start /** uint32 */, ?int $string_offset /** uint32|null */ = null): bool
+	{
+		return false;
+	}
+
+	/** @return ast_closure_capture[] */
+	###:migration_stub:class:Arrow_Captures:method:captures
+	###:migration_map:class:Arrow_Captures:method:captures:return:from:array:to:vector<ast_closure_capture> Preserve occurrence order.
+	public function captures(): array /** list<ast_closure_capture> */
+	{
+		return [];
+	}
+}

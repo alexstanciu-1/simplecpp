@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Bind a selector to a prepared record schema. Occurrences sharing a prefix point to one output node.
+ * @return array<int,array<string,mixed>>
+ */
+###:migration_stub:function:selected_fields
+###:migration_issue:record_shape:function:selected_fields:return:type:array Selector occurrences hold type, storage, field and child links. Preserve parent positions through canonical ordering.
+function selected_fields(ast_file_node $schema, ast_field_selector $selector): array
+{
+	return [];
+}
+
+/** Resolve an occurrence once, whether it came from a wildcard or a named path.
+ * @param array<int,array<string,mixed>> $nodes
+ */
+###:migration_stub:function:selector_child
+###:migration_issue:record_shape:function:selector_child:parameter:nodes:type:array Selector occurrences hold type, storage, field and child links. Preserve parent positions through canonical ordering.
+function selector_child(array &$nodes, int $parent, string $name, ast_field_selector $selector, int $offset): int
+{
+	return 0;
+}
+
+/** Expand during preparation; an empty record subtree represents its object boundary.
+ * @param array<int,array<string,mixed>> $nodes
+ * @param array<string,bool> $active
+ */
+###:migration_stub:function:selector_expand
+###:migration_issue:record_shape:function:selector_expand:parameter:nodes:type:array Selector occurrences hold type, storage, field and child links. Preserve parent positions through canonical ordering.
+###:migration_map:function:selector_expand:parameter:active:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+function selector_expand(array &$nodes, int $parent, ast_field_selector $selector, int $offset, bool $recursive, array $active): void
+{
+}
+
+/** Number unique paths in declaration order, independent of selector spelling.
+ * @param array<int,array<string,mixed>> $nodes
+ * @param array<int,array<string,mixed>> $ordered
+ */
+###:migration_stub:function:canonical_subtree
+###:migration_issue:record_shape:function:canonical_subtree:parameter:nodes:type:array Selector occurrences hold type, storage, field and child links. Preserve parent positions through canonical ordering.
+###:migration_issue:record_shape:function:canonical_subtree:parameter:ordered:type:array Selector occurrences hold type, storage, field and child links. Preserve parent positions through canonical ordering.
+function canonical_subtree(array &$nodes, int $id, string $path, array &$ordered): int
+{
+	return 0;
+}

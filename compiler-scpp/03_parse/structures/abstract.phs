@@ -1,0 +1,466 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Declared visibility of a static property or constant; native uint8. */
+enum member_visibility: int
+{
+	###:migration_issue:reserved_name:class:member_visibility:case:public:type:identifier Translate spelling consistently at use sites.
+	case public = 0;
+	###:migration_issue:reserved_name:class:member_visibility:case:protected:type:identifier Translate spelling consistently at use sites.
+	case protected = 1;
+	###:migration_issue:reserved_name:class:member_visibility:case:private:type:identifier Translate spelling consistently at use sites.
+	case private = 2;
+}
+
+/** Parameter transport intent; native uint8. Reference binds exact stable storage without conversion. */
+enum passing_mode: int
+{
+	case value = 0;
+	case reference = 1;
+	case readonly_reference = 2;
+
+	/** Spell a callable input with its reference qualification in source or native type syntax. */
+	###:migration_stub:class:passing_mode:method:qualify
+	public function qualify(string $type): string
+	{
+		return "";
+	}
+}
+
+/**
+ * Syntax ownership only; semantic references never become parent links.
+ *
+ * Source syntax:
+ * ```text
+ * echo 8;
+ * ```
+ * The statement spans all three tokens; its integer child spans only the token 8.
+ */
+abstract class ast_node
+{
+	/** PROPERTIES */
+	/** Inclusive token position. */
+	public readonly int $start /** uint32 */;
+	/** Exclusive token position; functions settle at body completion. */
+	public private(set) int $end /** uint32 */;
+	/** Native non-owning; null only on file root. */
+	public private(set) ?ast_node $parent;
+
+	/** CONSTRUCTOR */
+	/**
+	 * Validate token boundaries while allowing a function end to settle after its body.
+	 *
+	 * $start: token position.
+	 * $end: exclusive token position.
+	 */
+	###:migration_stub:class:ast_node:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
+		bool $defer_end = false)
+	{
+		throw new \Exception("Unported class:ast_node:method:__construct");
+	}
+
+	/** METHODS */
+	/** Attach exactly once; permit bottom-up construction but reject ownership cycles. */
+	###:migration_stub:class:ast_node:method:attach
+	public function attach(ast_node $parent): void
+	{
+	}
+
+	/** Source queries walk ownership; ordinary semantic work uses named node fields. */
+	###:migration_stub:class:ast_node:method:root
+	public function root(): ast_file_node
+	{
+		throw new \Exception("Unported class:ast_node:method:root");
+	}
+
+	/** Token and import owner; a contributed member switches lexical roots at its boundary. */
+	###:migration_stub:class:ast_node:method:lexical_root
+	public function lexical_root(): ast_file_node
+	{
+		throw new \Exception("Unported class:ast_node:method:lexical_root");
+	}
+
+	###:migration_stub:class:ast_node:method:source
+	public function source(): source_file
+	{
+		throw new \Exception("Unported class:ast_node:method:source");
+	}
+
+	/** Return: source byte offset. */
+	###:migration_stub:class:ast_node:method:byte_start
+	public function byte_start(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/**
+	 * Recover the exclusive source-byte end from the final token or an empty-span anchor.
+	 *
+	 * Return: exclusive source byte offset.
+	 */
+	###:migration_stub:class:ast_node:method:byte_end
+	public function byte_end(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** Recover exact source bytes with one ownership walk; trivia between tokens is retained. */
+	###:migration_stub:class:ast_node:method:source_text
+	public function source_text(): string
+	{
+		return "";
+	}
+}
+
+/** Declaration families that can share a duplicate chain for the same symbol key. */
+enum declaration_duplicate_category: int /** uint8 */ {
+	case local_binding = 1;
+	case type_declaration = 2;
+	case global_declaration = 3;
+	case instance_field = 4;
+	case enum_case = 5;
+	case constant_declaration = 6;
+	case function_declaration = 7;
+}
+
+/**
+ * Supplies a declaration's local lookup key; index owners add category prefixes.
+ *
+ * Example: function ping(): void {} supplies ping, while its file index uses func:ping.
+ * Qualified symbol keys are separate from the short scope-local declaration key.
+ */
+interface ast_declaration_interface {
+	public function name(): string;
+	public function declaration_key(): string;
+	public function symbol_key(): string;
+	public function duplicate_category(): declaration_duplicate_category;
+}
+
+/** Lexical name location for diagnostics, including a catch binding used as the first declaration. */
+interface ast_declaration_site
+{
+	public function name(): string;
+	public function name_position(): int /** uint32 */;
+	public function lexical_root(): ast_file_node;
+}
+
+/** Common weak-slot view for prepared name occurrences. */
+interface prepared_name_target {
+}
+
+/** A symbol or narrowing guard resolves through another owner. */
+interface indirect_name_target extends prepared_name_target {
+	public function bound_name(): ?name_binding;
+}
+
+/** Identity of a prepared value name, including runtime constants such as STR_PAD_LEFT. */
+interface name_binding extends prepared_name_target
+{
+	public function symbol_key(): string;
+}
+
+/** Shared mutable body storage contract for local declarations and by-value parameters. */
+interface ast_local_binding extends ast_declaration_interface, ast_declaration_site, name_binding, prepared_call_target {
+	public function storage_id(): int /** uint32 */;
+	public function type_def(): type_definition;
+	public function constant(): constant_fact;
+	public function constant_known(): bool;
+}
+
+/**
+ * Shared declaration identity; visibility and type facts stay with their specific owners.
+ *
+ * PHP-flavor declarations:
+ * ```text
+ * $value int = 3;
+ * function ping(): void {}
+ * ```
+ * The trait supplies short/namespace identity and a derived name; local type and function return facts have different owners.
+ */
+trait ast_declaration
+{
+	public readonly string $short_name;
+	/** Canonical namespace path without leading/trailing separator; null denotes the source root. */
+	public readonly ?string $namespace;
+	/** Qualified identity without a root marker; local variables keep a null namespace. */
+	###:migration_stub:class:ast_declaration:method:name
+	public function name(): string
+	{
+		return "";
+	}
+
+	/** Default local key; neither a declaration category nor a namespace is included. */
+	###:migration_stub:class:ast_declaration:method:declaration_key
+	public function declaration_key(): string
+	{
+		return "";
+	}
+}
+
+/**
+ * Base for value-producing source syntax; parsing preserves intent while preparation resolves its meaning.
+ *
+ * Value syntax:
+ * ```text
+ * return 8;
+ * ```
+ * Only 8 is the expression; the enclosing return is a statement.
+ */
+abstract class ast_expression extends ast_node
+{
+	/** Prepared fact: checked projection selected for this occurrence as an arrow receiver. */
+	public ?carrier_type_definition $member_borrow = null;
+	/** Prepared fact: the selected payload must stay alive after its carrier can change or expire. */
+	public bool $retain_member_borrow = false;
+
+	/** Prepared fact: canonical value type; null until preparation succeeds. */
+	protected ?type_definition $type_def = null;
+	/** Prepared fact: scalar value and known state. The default is unknown. */
+	protected constant_fact $constant;
+
+	###:migration_stub:class:ast_expression:method:type_def
+	public function type_def(): type_definition
+	{
+		throw new \Exception("Unported class:ast_expression:method:type_def");
+	}
+
+	###:migration_stub:class:ast_expression:method:member_type
+	public function member_type(): type_definition
+	{
+		throw new \Exception("Unported class:ast_expression:method:member_type");
+	}
+
+	###:migration_stub:class:ast_expression:method:prepare_member_borrow
+	public function prepare_member_borrow(): void
+	{
+	}
+
+	/** A literal of a type whose plain value can be copied and destroyed without effects. */
+	###:migration_stub:class:ast_expression:method:is_effect_free_literal
+	public function is_effect_free_literal(): bool
+	{
+		return false;
+	}
+
+	/** Operator/conversion view of one payload layer; the stored expression type remains unchanged. */
+	###:migration_stub:class:ast_expression:method:value_type
+	public function value_type(): type_definition
+	{
+		throw new \Exception("Unported class:ast_expression:method:value_type");
+	}
+
+	###:migration_stub:class:ast_expression:method:constant
+	public function constant(): constant_fact
+	{
+		$fact constant_fact;
+		return $fact;
+	}
+
+	###:migration_stub:class:ast_expression:method:constant_known
+	public function constant_known(): bool
+	{
+		return false;
+	}
+
+	/** Set occurrence facts once; known null is a distinct fact. */
+	###:migration_stub:class:ast_expression:method:settle_value
+	protected function settle_value(type_definition $type, constant_fact $constant): void
+	{
+	}
+
+	###:migration_stub:class:ast_expression:method:reset_preparation
+	public virtual function reset_preparation(): void
+	{
+	}
+}
+
+/** A name, field or indexed expression that can receive an indexed assignment or append. */
+abstract class ast_index_store_receiver extends ast_expression
+{
+}
+
+/** Name or field at the base of a storage path. Preparation determines writability. */
+abstract class ast_storage_root extends ast_index_store_receiver
+{
+}
+
+/** Source syntax supplying either an indexed expression or a literal field key. */
+interface boxed_key_site
+{
+	public function index_operand(): ?ast_expression;
+}
+
+/** An operand in a continuous member/index chain. Ordinary free calls have no receiver. */
+interface ast_chain_site
+{
+	public function chain_receiver(): ?ast_expression;
+}
+
+/** Only a field or a method call can introduce the guarded hop. */
+interface ast_member_site extends ast_chain_site
+{
+}
+
+/** Parameter labels and omission rules used when binding a named call. */
+interface invocation_target
+{
+	public function variadic_slot(): ?int;
+}
+
+/** Source, synthesized and callback signatures whose positional arity is checked by preparation. */
+interface argument_binding_target extends invocation_target
+{
+	public function accepts_argument_count(int $supplied): bool;
+}
+
+interface named_argument_target
+{
+	public function parameter_count(): int;
+	public function parameter_name(int $slot): string;
+	public function parameter_required(int $slot): bool;
+}
+
+/** Written operands shared by calls and constructions, in source evaluation order. */
+abstract class ast_invocation_expression extends ast_expression
+{
+	/** @var ast_expression[] Native owning arguments in source order. */
+	###:migration_map:class:ast_invocation_expression:property:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
+	public readonly vector<ast_expression> $arguments;
+
+	public function __construct(int $start, int $end, set:$arguments)
+	{
+		parent::__construct($start, $end);
+	}
+
+	public virtual function has_unpacked_tail(): bool
+	{
+		return false;
+	}
+}
+
+/**
+ * Retains original flavor spelling intent; PHP first writes are collected as declarations before this node is built.
+ *
+ * Backing: IDs 1..2.
+ */
+enum assignment_intent: int /** uint8 */ {
+	case existing_binding = 1;
+	case declare_or_assign = 2;
+}
+
+/** Written import filter; plain imports admit supported symbol kinds independently. Backing: IDs 1..3. */
+enum import_kind: int /** uint8 */ {
+	case symbol = 1;
+	case function_only = 2;
+	case constant_only = 3;
+}
+
+/**
+ * Base for executable syntax owned by a function body, including the implicit entry body.
+ *
+ * Statement syntax:
+ * ```text
+ * echo 8;
+ * return 8;
+ * ```
+ * These are two ordered statements in the implicit entry function body.
+ */
+abstract class ast_statement extends ast_node {
+}
+
+/** Lexical loop or switch destination of a prepared control transfer. */
+interface ast_transfer_destination
+{
+	public function start_position(): uint32;
+}
+
+/** Local declaration, storage mutation or standalone call used by binding inspection. */
+abstract class ast_binding_action extends ast_statement
+{
+}
+
+/** A local declaration or write with a destination for binding lowering. */
+abstract class ast_binding_statement extends ast_binding_action
+{
+}
+
+/** Shared established-storage write owner; e.g. x = 1, x += 2 or x++; syntax children remain on concrete nodes. */
+abstract class ast_storage_write extends ast_binding_statement
+{
+	/** PROPERTIES */
+	public readonly string $name;
+
+	/** PREP FACTS */
+	/** Prepared fact: native non-owning local/parameter binding; null before settlement or after reset. */
+	protected ?ast_local_binding $binding = null;
+
+	/** CONSTRUCTOR */
+	/** $start/$end: token positions for the complete write statement or header clause. */
+	###:migration_stub:class:ast_storage_write:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name)
+	{
+		throw new \Exception("Unported class:ast_storage_write:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_storage_write:method:local_def
+	public function local_def(): ast_local_binding
+	{
+		throw new \Exception("Unported class:ast_storage_write:method:local_def");
+	}
+
+	/** Property and indexed writes have a selected place rather than a plain storage binding. */
+	###:migration_stub:class:ast_storage_write:method:writes_to
+	public function writes_to(ast_local_binding $local): bool
+	{
+		return false;
+	}
+
+	/** Publish the resolved storage only after semantic admission succeeds. */
+	###:migration_stub:class:ast_storage_write:method:settle_binding
+	protected function settle_binding(ast_local_binding $local): void
+	{
+	}
+
+	###:migration_stub:class:ast_storage_write:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Update direction is independent of prefix/postfix spelling; native uint8. */
+enum update_operator: int
+{
+	case increment = 1;
+	case decrement = 2;
+}
+
+
+/** A published nominal application type; struct layout and enum cases keep their distinct owners. */
+interface ast_type_declaration extends ast_declaration_interface, ast_declaration_site
+{
+	public function type_definition(): type_definition;
+}
+
+/** A nominal declaration owning methods; instance storage remains specific to the defining type. */
+interface ast_method_owner extends ast_type_declaration
+{
+	public function method(string $name): ?ast_function_declaration;
+}
+
+/** One name index of method heads; duplicate occurrences remain in the declaring scope's chain. */
+trait ast_methods
+{
+	/** @var ast_function_declaration[] Native non-owning method index into the source declaration inventory. */
+	###:migration_issue:ownership:class:ast_methods:property:methods:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	public readonly array $methods /** array<string,ast_function_declaration> */;
+
+	###:migration_stub:class:ast_methods:method:method
+	public function method(string $name): ?ast_function_declaration
+	{
+		return null;
+	}
+}

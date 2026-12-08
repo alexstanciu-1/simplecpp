@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Settle namespace literal declarations and global storage initialization before any executable body reads them. */
+final class Literal_Declaration_Preparation
+{
+	/** All literal declarations are validated, including unused declarations; unchanged settled AST facts can be reused. */
+	###:migration_stub:class:Literal_Declaration_Preparation:method:declarations
+	public static function declarations(scope $symbols, Dependency_Watches $dependencies): void
+	{
+	}
+
+	/**
+	 * Evaluate a literal declaration and record its resolved value.
+	 * @param array<string,ast_computed_integer_constant> $path
+	 */
+	###:migration_stub:class:Literal_Declaration_Preparation:method:prepare
+	###:migration_map:class:Literal_Declaration_Preparation:method:prepare:parameter:path:from:array:to:hash<ast_computed_integer_constant,string> Preserve string keys and insertion order.
+	private static function prepare(ast_literal_declaration $declaration, scope $symbols, Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */): void
+	{
+	}
+
+	###:migration_stub:class:Literal_Declaration_Preparation:method:member_table
+	private static function member_table(ast_member_table_constant $declaration, scope $symbols, Dependency_Watches $dependencies): void
+	{
+	}
+
+	/**
+	 * Report the same cycle and location regardless of which dependent was prepared first.
+	 * @param array<string,ast_computed_integer_constant> $path
+	 */
+	###:migration_stub:class:Literal_Declaration_Preparation:method:cycle
+	###:migration_map:class:Literal_Declaration_Preparation:method:cycle:parameter:path:from:array:to:hash<ast_computed_integer_constant,string> Preserve string keys and insertion order.
+	private static function cycle(array $path /** array<string,ast_computed_integer_constant> */, string $key): diagnostic
+	{
+		throw new \Exception("Unported class:Literal_Declaration_Preparation:method:cycle");
+	}
+
+	/**
+	 * Evaluate a constant operand and retain its declaration dependencies.
+	 * @param array<string,ast_computed_integer_constant> $path
+	 */
+	###:migration_stub:class:Literal_Declaration_Preparation:method:operand
+	###:migration_map:class:Literal_Declaration_Preparation:method:operand:parameter:path:from:array:to:hash<ast_computed_integer_constant,string> Preserve string keys and insertion order.
+	private static function operand(ast_expression $expr, ast_computed_integer_constant $owner, scope $symbols,
+		Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */, bool $retry): int /** int64 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:Literal_Declaration_Preparation:method:member_constant
+	public static function member_constant(ast_name_expression $expr, ast_node $context, scope $symbols, dependency_watcher $owner,
+		?Dependency_Watches $dependencies): symbol_entry
+	{
+		throw new \Exception("Unported class:Literal_Declaration_Preparation:method:member_constant");
+	}
+
+	###:migration_stub:class:Literal_Declaration_Preparation:method:constant_base
+	###:migration_map:class:Literal_Declaration_Preparation:method:constant_base:parameter:visited:from:array:to:hash<bool,string> Membership of traversed base types.
+	private static function constant_base(ast_record_declaration $record, scope $symbols, ?Dependency_Watches $dependencies,
+		dependency_watcher $owner, hash<bool,string> &$visited): ?ast_record_declaration
+	{
+		return null;
+	}
+
+	/**
+	 * Resolve a constant reference and evaluate its declaration.
+	 * @param array<string,ast_computed_integer_constant> $path
+	 */
+	###:migration_stub:class:Literal_Declaration_Preparation:method:reference
+	###:migration_map:class:Literal_Declaration_Preparation:method:reference:parameter:path:from:array:to:hash<ast_computed_integer_constant,string> Preserve string keys and insertion order.
+	private static function reference(ast_name_expression $expr, ast_computed_integer_constant $owner, scope $symbols,
+		Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */): int /** int64 */
+	{
+		return 0;
+	}
+}

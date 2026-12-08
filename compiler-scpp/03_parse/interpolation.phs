@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Parse only flavor-specific insertion boundaries; escape decoding and binding belong to preparation. */
+final class Interpolation
+{
+	/** Split a whole quoted token only when it contains a named insertion. */
+	###:migration_stub:class:Interpolation:method:parse
+	public static function parse(token_list $tokens, int $token /** uint32 */, ?Arrow_Captures $arrow = null): ast_expression
+	{
+		throw new \Exception("Unported class:Interpolation:method:parse");
+	}
+}

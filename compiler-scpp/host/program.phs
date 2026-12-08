@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Adapts the program CLI arguments into source inventory, preparation, C++ generation and bundle publication. */
+final class Program_Command
+{
+	/**
+	 * Emit and build in this PHP process; source-only project/program commands retain their existing contract.
+	 * @param string[] $arguments
+	 */
+	###:migration_stub:class:Program_Command:method:build
+	public static function build(vector<string> $arguments /** list<string> */): int /** int32 */
+	{
+		return 0;
+	}
+
+	/**
+	 * Load an on-disk module graph and emit compiler units plus external native inputs.
+	 *
+	 * Return: process exit status.
+	 *
+	 * @param string[] $arguments
+	 */
+	###:migration_stub:class:Program_Command:method:project
+	public static function project(vector<string> $arguments /** list<string> */): int /** int32 */
+	{
+		return 0;
+	}
+
+	/** Parse optional body selections shared by both project entry points.
+	 * @param string[] $flags
+	 * @return array{force:bool,functions:list<string>}|null
+	 */
+	###:migration_stub:class:Program_Command:method:options
+	###:migration_issue:nullable:class:Program_Command:method:options:return:type:?array Invalid options return null. Valid options hold force and ordered function names.
+	###:migration_map:class:Program_Command:method:options:parameter:flags:from:array:to:vector<string> Preserve CLI argument order.
+	private static function options(array $flags): ?array
+	{
+		return null;
+	}
+
+	/**
+	 * Explicit CLI inventory is a bounded input adapter, not a project-config or discovery system.
+	 *
+	 * Return: process exit status.
+	 *
+	 * @param string[] $arguments
+	 */
+	###:migration_stub:class:Program_Command:method:run
+	public static function run(vector<string> $arguments /** list<string> */): int /** int32 */
+	{
+		return 0;
+	}
+
+	/**
+	 * Host presentation is separate from compilation and remains compatible with existing CLI
+	 * consumers.
+	 *
+	 * $result: compilation report.
+	 * Return: process exit status.
+	 *
+	 * @param mixed[] $result
+	 */
+	###:migration_stub:class:Program_Command:method:report
+	###:migration_issue:record_shape:class:Program_Command:method:report:parameter:result:type:array Preserve the named build report and optional change metadata.
+	private static function report(array $result /** array<string,mixed> */): int /** int32 */
+	{
+		return 0;
+	}
+}

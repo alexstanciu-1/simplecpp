@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+include as (): void;
+
+###:migration_issue:dependency:file:05_backend/cpp/program.php:type:require_once Translate this dependency into native module inputs.
+require_once __DIR__ . '/partitions.phs';
+
+/** Renders source-owned units and assembles their deterministic paths plus the native entry adapter. */
+final class Cpp_Program
+{
+	/**
+	 * Reuse text outside the supplied changed-source set; null requests full emission.
+	 * @param array<string,array<string,Destination_Plan>> $destination_plans
+	 * @param array[] $prior_partitions
+	 * @param bool[]|null $changed
+	 */
+	###:migration_stub:class:Cpp_Program:method:emit
+	###:migration_issue:nullable:class:Cpp_Program:method:emit:parameter:changed:type:?array Distinguish untracked or full emission from an empty selection.
+	###:migration_issue:default:class:Cpp_Program:method:emit:parameter:destination_plans:type:array Preserve the collection default when omitted.
+	###:migration_map:class:Cpp_Program:method:emit:parameter:destination_plans:from:array:to:hash<hash<Destination_Plan,string>,string> Index plans by source and destination.
+	###:migration_issue:default:class:Cpp_Program:method:emit:parameter:prior_partitions:type:array Preserve the collection default when omitted.
+	###:migration_issue:record_shape:class:Cpp_Program:method:emit:parameter:prior_partitions:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	public static function emit(prepared_program $program, ?cpp_program_output $previous = null,
+		?array $changed /** array<string,bool>|null */ = null, array $destination_plans /** array<string,array<string,Destination_Plan>> */ = [], array $prior_partitions /** array<string,array> */ = []): cpp_program_output
+	{
+		throw new \Exception("Unported class:Cpp_Program:method:emit");
+	}
+
+	/** Merge source-private adapter text after lowering; differing expansions cannot silently share a symbol. @param string[] $files */
+	###:migration_stub:class:Cpp_Program:method:merge_adapter
+	private static function merge_adapter(hash<string,string> &$files /** array<string,string> */, string $path, string $text): void
+	{
+	}
+
+	###:migration_stub:class:Cpp_Program:method:empty_unit
+	public static function empty_unit(): string
+	{
+		return "";
+	}
+
+	/**
+	 * Assemble source-unit text into a deterministically ordered program bundle.
+	 *
+	 * @param string[] $bodies
+	 */
+	###:migration_stub:class:Cpp_Program:method:assemble
+	###:migration_map:class:Cpp_Program:method:assemble:parameter:bodies:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	public static function assemble(string $entry_path, array $bodies /** array<string,string> */, string $root = 'App'): cpp_program_output
+	{
+		throw new \Exception("Unported class:Cpp_Program:method:assemble");
+	}
+
+	/** Wrap the selected entry so native unwinding completes before reporting an uncaught failure. */
+	###:migration_stub:class:Cpp_Program:method:main_adapter
+	public static function main_adapter(string $root): string
+	{
+		return "";
+	}
+}

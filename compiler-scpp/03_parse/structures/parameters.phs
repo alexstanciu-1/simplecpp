@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** A function-owned typed parameter, indexed as body storage: function f(int &$value): void. */
+class ast_parameter_declaration extends ast_node implements ast_local_binding
+{
+	public override function direct_signature(): ?callable_signature
+	{
+		return null;
+	}
+
+	use ast_declaration;
+
+	/** PROPERTIES */
+	/** Native owning written type syntax; absent for a context-typed lambda input. */
+	public readonly ?ast_type_reference $type_reference;
+	public readonly passing_mode $mode;
+	public readonly int $id /** uint32 */;
+	/** Owned literal or enum-case syntax; null means a required parameter. */
+	public readonly ?ast_expression $default_value;
+
+	/** PREP FACTS */
+	/** Prepared fact: canonical signature type; null until declaration preparation or after signature reset. */
+	private ?type_definition $type_def = null;
+	/** Prepared fact: checked default conversion; null for required or unprepared parameters. */
+	private ?int $default_conversion = null;
+
+	/** CONSTRUCTOR */
+	/** $start/$end: token positions; $id: body storage ordinal. */
+	###:migration_stub:class:ast_parameter_declaration:method:__construct
+	public function __construct(string $name, ?ast_type_reference $type_reference, int $id /** uint32 */,
+		int $start /** uint32 */, int $end /** uint32 */, ?ast_expression $default_value = null,
+		passing_mode $mode = passing_mode::value)
+	{
+		throw new \Exception("Unported class:ast_parameter_declaration:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_parameter_declaration:method:effective_default
+	public function effective_default(): ?ast_expression { return null; }
+
+	###:migration_stub:class:ast_parameter_declaration:method:is_readonly_pack
+	public function is_readonly_pack(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_parameter_declaration:method:duplicate_category
+	public function duplicate_category(): declaration_duplicate_category
+	{
+		throw new \Exception("Unported class:ast_parameter_declaration:method:duplicate_category");
+	}
+
+	###:migration_stub:class:ast_parameter_declaration:method:symbol_key
+	public function symbol_key(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_parameter_declaration:method:storage_id
+	public function storage_id(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_parameter_declaration:method:type_def
+	public function type_def(): type_definition
+	{
+		throw new \Exception("Unported class:ast_parameter_declaration:method:type_def");
+	}
+
+	###:migration_stub:class:ast_parameter_declaration:method:settle_type
+	public function settle_type(type_definition $type): void
+	{
+	}
+
+	###:migration_stub:class:ast_parameter_declaration:method:default_conversion
+	public function default_conversion(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:ast_parameter_declaration:method:settle_default
+	public function settle_default(int $conversion /** uint16 */): void
+	{
+	}
+
+	###:migration_stub:class:ast_parameter_declaration:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+
+	/** Caller values are unknown while preparing a function body. */
+	###:migration_stub:class:ast_parameter_declaration:method:constant
+	public function constant(): constant_fact
+	{
+		$fact constant_fact;
+		return $fact;
+	}
+
+	###:migration_stub:class:ast_parameter_declaration:method:constant_known
+	public function constant_known(): bool
+	{
+		return false;
+	}
+
+	/** Return: token position of the parameter name. */
+	###:migration_stub:class:ast_parameter_declaration:method:name_position
+	public function name_position(): int /** uint32 */
+	{
+		return 0;
+	}
+}
+
+/** Constructor input backed by an instance field on the declaring record. */
+final class ast_field_parameter extends ast_parameter_declaration
+{
+	public function field(): ?ast_instance_field { return null; }
+	public function effective_default(): ?ast_expression { return null; }
+	public function name_position(): int { return 0; }
+}

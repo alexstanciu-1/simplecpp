@@ -1,0 +1,374 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Binary syntax identities, independent of token IDs; native uint8. */
+enum binary_operator: int
+{
+	case equal = 1;
+	case not_equal = 2;
+	case less = 3;
+	case less_equal = 4;
+	case greater = 5;
+	case greater_equal = 6;
+	case add = 7;
+	case subtract = 8;
+	case multiply = 9;
+	case divide = 10;
+	case remainder = 11;
+	case logical_and = 12;
+	case logical_or = 13;
+	case bit_and = 14;
+	case bit_or = 15;
+	case bit_xor = 16;
+	case shift_left = 17;
+	case shift_right = 18;
+	case concatenate = 19;
+	case logical_xor = 20;
+	case identical = 21;
+	case not_identical = 22;
+	case compare = 23;
+	case power = 24;
+	case coalesce = 25;
+	case true_divide = 26;
+	case floor_divide = 27;
+	case floor_remainder = 28;
+	case key_in = 29;
+	case key_not_in = 30;
+
+	###:migration_stub:class:binary_operator:method:membership
+	public function membership(): bool
+	{
+		return false;
+	}
+
+	/** Map recognized compound spellings to ordinary binary semantics; admission belongs to generated types. */
+	###:migration_stub:class:binary_operator:method:compound
+	public static function compound(token_kind $token): ?self
+	{
+		return null;
+	}
+
+	/** Logical operands use each type's generated condition contract. */
+	###:migration_stub:class:binary_operator:method:logical
+	public function logical(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:binary_operator:method:lazy
+	public function lazy(): bool
+	{
+		return false;
+	}
+
+	/** Higher levels bind more tightly; power and coalesce associate right. */
+	###:migration_stub:class:binary_operator:method:precedence
+	public function precedence(): int /** uint8 */
+	{
+		return 0;
+	}
+}
+
+/** Ordered links. Each interior operand belongs to its preceding link. */
+final class ast_comparison_chain extends ast_expression
+{
+	/** Prepared fact: at least one operand suspends in the enclosing coroutine. */
+	public bool $suspends = false;
+
+	public readonly vector<ast_binary_expression> $links;
+
+	/** @param list<ast_binary_expression> $links */
+	###:migration_stub:class:ast_comparison_chain:method:__construct
+	###:migration_map:class:ast_comparison_chain:method:__construct:parameter:links:from:array:to:vector<ast_binary_expression> Preserve occurrence order.
+	public function __construct(int $start, int $end, set:$links)
+	{
+		throw new \Exception("Unported class:ast_comparison_chain:method:__construct");
+	}
+
+	###:migration_stub:class:ast_comparison_chain:method:settle_chain
+	public function settle_chain(): void
+	{
+	}
+}
+
+/** Compare a result state with a plain PHP boolean or null. */
+enum result_observation: int
+{
+	case success = 1;
+	case null_payload = 2;
+
+	/** Observe each operand before evaluation of its sibling can replace its storage. */
+	###:migration_stub:class:result_observation:method:lower_operand
+	public function lower_operand(ast_expression $syntax, string $operand): string
+	{
+		return "";
+	}
+}
+
+/** Scalar operation to perform only inside the two-payload branch of a carrier comparison.
+ * A null execution type denotes unequal scalar kinds under the strict identity policy. */
+final readonly class prepared_peer_equality
+{
+	public binary_operator $operator;
+	public ?type_definition $execution;
+	public int $left_conversion /** uint16 */;
+	public int $right_conversion /** uint16 */;
+
+	public ?result_observation $observation;
+
+	###:migration_stub:class:prepared_peer_equality:method:__construct
+	public function __construct(binary_operator $operator, ?type_definition $execution,
+		int $left_conversion = value_conversion::identity, int $right_conversion = value_conversion::identity,
+		set:$observation = null)
+	{
+		throw new \Exception("Unported class:prepared_peer_equality:method:__construct");
+	}
+}
+
+/** Owns operands of e.g. value < limit or ready && valid; inherited type readiness records successful admission. */
+class ast_binary_expression extends ast_expression
+{
+	/** PROPERTIES */
+	/** Native owning left operand; lazy operators test its truthiness or presence before deciding whether to evaluate the RHS. */
+	public readonly ast_expression $left;
+	/** Native owning right operand. */
+	public readonly ast_expression $right;
+	public readonly binary_operator $operator;
+
+	/** PREP FACTS */
+	/** Prepared fact: native non-owning execution type; null before settlement or after reset. */
+	###:migration_issue:ownership:class:ast_binary_expression:property:execution_type:type:?type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	protected ?type_definition $execution_type = null;
+	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
+	public ?prepared_peer_equality $peer_equality = null;
+	/** Prepared fact: approved left conversion; identity before settlement or after reset. */
+	public int $left_conversion /** uint16 */ = value_conversion::identity;
+	/** Prepared fact: approved right conversion; identity before settlement or after reset. */
+	public int $right_conversion /** uint16 */ = value_conversion::identity;
+
+	/** CONSTRUCTOR */
+
+	/** Attach both source operands once; semantic links remain on their original occurrences. */
+	###:migration_stub:class:ast_binary_expression:method:__construct
+	public function __construct(ast_expression $left, binary_operator $operator, ast_expression $right)
+	{
+		throw new \Exception("Unported class:ast_binary_expression:method:__construct");
+	}
+
+	/** METHODS */
+	/** Publish the result and conversions, with a folded value for integer constant declarations. */
+	###:migration_stub:class:ast_binary_expression:method:settle_binary
+	public function settle_binary(type_definition $result, ?type_definition $execution = null,
+		int $left /** uint16 */ = value_conversion::identity, int $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null): void
+	{
+	}
+	###:migration_stub:class:ast_binary_expression:method:execution_type
+	public function execution_type(): type_definition
+	{
+		throw new \Exception("Unported class:ast_binary_expression:method:execution_type");
+	}
+
+	###:migration_stub:class:ast_binary_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** Its left operand is a non-owning link to the previous comparison's right operand. */
+final class ast_continued_comparison extends ast_binary_expression {
+}
+
+/** Strict indexed comparison whose bare RHS can bind to a declaration or denote a missing key. */
+final class ast_key_comparison extends ast_binary_expression
+{
+	###:migration_stub:class:ast_key_comparison:method:settle_key_test
+	public function settle_key_test(): void
+	{
+	}
+
+	/** A bound RHS takes the ordinary binary settlement path and has an execution type. */
+	###:migration_stub:class:ast_key_comparison:method:tests_key
+	public function tests_key(): bool
+	{
+		return false;
+	}
+}
+
+/** Numeric prefix syntax identities, independent of token IDs; native uint8. */
+enum unary_operator: int
+{
+	case positive = 1;
+	case negative = 2;
+	case bit_not = 3;
+}
+
+/** Owns the operand of e.g. -count(); inherited readiness stores only the approved result type. */
+final class ast_unary_expression extends ast_expression
+{
+	public readonly unary_operator $operator;
+	/** Native owning operand; the result is a value, never assignable storage. */
+	public readonly ast_expression $operand;
+
+	/** $start/$end: token positions spanning the sign and operand, including operand grouping. */
+	###:migration_stub:class:ast_unary_expression:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, unary_operator $operator,
+		ast_expression $operand)
+	{
+		throw new \Exception("Unported class:ast_unary_expression:method:__construct");
+	}
+
+	/** Only declaration folding supplies a known integer result. */
+	###:migration_stub:class:ast_unary_expression:method:settle_unary
+	public function settle_unary(type_definition $type, ?int $folded /** ?int64 */ = null): void
+	{
+	}
+}
+
+/** Logical negation, e.g. !ready(); owns one operand and retains only the inherited bool result fact. */
+final class ast_not_expression extends ast_expression
+{
+	/** Native owning operand; interpreted through its generated condition handler. */
+	public readonly ast_expression $operand;
+
+	/** $start: position of !; $end: exclusive token position including operand grouping. */
+	###:migration_stub:class:ast_not_expression:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand)
+	{
+		throw new \Exception("Unported class:ast_not_expression:method:__construct");
+	}
+
+	###:migration_stub:class:ast_not_expression:method:settle_not
+	public function settle_not(): void
+	{
+	}
+}
+
+/** Explicit value conversion, e.g. (byte) count; owns syntax and caches only the approved conversion. */
+final class ast_cast_expression extends ast_expression
+{
+	/** PROPERTIES */
+	/** Native owning written type syntax. */
+	public readonly ast_type_reference $type_reference;
+	/** Native owning operand; a cast produces a value, never mutable-reference storage. */
+	public readonly ast_expression $operand;
+
+	/** PREP FACTS */
+	/** Non-owning prepared link to the core interface method or a cached runtime formatter. */
+	public weak<callable_signature> $text_formatter;
+	/** Prepared fact: generated conversion decision; null before preparation or after reset. */
+	protected ?int $conversion /** uint16 */ = null;
+
+	/** CONSTRUCTOR */
+	/** $start/$end: token positions spanning the written target and operand, including operand grouping. */
+	###:migration_stub:class:ast_cast_expression:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_type_reference $type_reference,
+		ast_expression $operand)
+	{
+		throw new \Exception("Unported class:ast_cast_expression:method:__construct");
+	}
+
+	/** METHODS */
+	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior. */
+	###:migration_stub:class:ast_cast_expression:method:settle_cast
+	public function settle_cast(type_definition $type, int $conversion /** uint16 */): void
+	{
+	}
+
+	###:migration_stub:class:ast_cast_expression:method:conversion
+	public function conversion(): int /** uint16 */
+	{
+		return 0;
+	}
+
+	public override function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->conversion = null;
+		$empty weak<callable_signature>;
+		$this->text_formatter = $empty;
+	}
+}
+
+/** Presence query, e.g. isset(value); retains its carrier operand without extracting the payload. */
+final class ast_isset_expression extends ast_expression
+{
+	/** Native owning queried expression. */
+	public readonly ast_expression $operand;
+
+	/** Prepared single-key entry probe; the index remains owned by the operand. */
+	public ?ast_index_expression $indexed_entry = null;
+
+	/** $start/$end: token positions including the keyword and closing parenthesis. */
+	###:migration_stub:class:ast_isset_expression:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_expression $operand)
+	{
+		throw new \Exception("Unported class:ast_isset_expression:method:__construct");
+	}
+
+	###:migration_stub:class:ast_isset_expression:method:settle_presence
+	public function settle_presence(?ast_index_expression $indexed_entry = null): void
+	{
+	}
+
+	###:migration_stub:class:ast_isset_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** A complete assignment RHS that consumes the value of a local update. */
+final class ast_update_expression extends ast_expression
+{
+	public readonly ast_update_statement $update;
+
+	###:migration_stub:class:ast_update_expression:method:__construct
+	public function __construct(set:$update)
+	{
+		throw new \Exception("Unported class:ast_update_expression:method:__construct");
+	}
+
+	###:migration_stub:class:ast_update_expression:method:settle_update
+	public function settle_update(): void
+	{
+	}
+
+	###:migration_stub:class:ast_update_expression:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}
+
+/** A parenthesized assignment tested by a control statement, e.g. while ((n = read()) >= 0). */
+final class ast_condition_assignment extends ast_expression
+{
+	public private(set) ?int $conversion /** uint16 */ = null;
+
+	public readonly ast_name_expression $target;
+	public readonly ast_expression $value;
+
+	###:migration_stub:class:ast_condition_assignment:method:__construct
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, set:$target,
+		set:$value)
+	{
+		throw new \Exception("Unported class:ast_condition_assignment:method:__construct");
+	}
+
+	/** Follow only predicate operators up to the controlling statement. */
+	###:migration_stub:class:ast_condition_assignment:method:in_condition
+	public function in_condition(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:ast_condition_assignment:method:settle_assignment
+	public function settle_assignment(ast_local_declaration $local, int $conversion /** uint16 */): void
+	{
+	}
+
+	###:migration_stub:class:ast_condition_assignment:method:reset_preparation
+	public function reset_preparation(): void
+	{
+	}
+}

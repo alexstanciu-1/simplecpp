@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Closed admission rules for isolated inline slots and operations reachable from a segment worker. */
+final class Mt_Rules
+{
+	###:migration_stub:class:Mt_Rules:method:scalar
+	public static function scalar(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Mt_Rules:method:isolated
+	public static function isolated(type_definition $type): bool
+	{
+		return false;
+	}
+
+	/** Recognize local accesses and return the next direct callee for independent inspection. */
+	###:migration_stub:class:Mt_Rules:method:inspect
+	public static function inspect(ast_node $node, bool $known): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	###:migration_stub:class:Mt_Rules:method:reject
+	###:migration_issue:invalid_type:class:Mt_Rules:method:reject:return:type:never Preserve non-returning control flow.
+	public static function reject(ast_node $site, string $message): never
+	{
+		throw new \Exception("Unported class:Mt_Rules:method:reject");
+	}
+}
+
+/** Check each reachable body once, including mutually recursive direct helpers. */
+final class Mt_Safety
+{
+	/** Drain launch roots only after all bodies have settled. */
+	###:migration_stub:class:Mt_Safety:method:check
+	public static function check(mt_worker_roots $roots): void
+	{
+	}
+
+	/** Independent body check. Reads settled AST facts and returns only direct callees. @return ast_function_declaration[] */
+	###:migration_stub:class:Mt_Safety:method:body
+	###:migration_map:class:Mt_Safety:method:body:return:from:array:to:vector<ast_function_declaration> Preserve occurrence order.
+	private static function body(ast_statement_block $body): array /** list<ast_function_declaration> */
+	{
+		return [];
+	}
+}

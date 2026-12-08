@@ -1,0 +1,261 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * File root owns tokens and the ordered syntax inventory; its keyed indexes only reference declarations.
+ *
+ * PHP-flavor file:
+ * ```text
+ * function ping(): void {}
+ * ping(); return 8;
+ * ```
+ * declarations contains private func:main first, then func:ping; the entry body owns the call and return.
+ */
+final class ast_file_node extends ast_node
+{
+	public hash<ast_file_call,string> $file_calls = [];
+
+	/** PROPERTIES */
+	/** @var array<int,array{node:ast_node,uses:array,bindings?:array}> Sparse declarations indexed by syntax identity. */
+	###:migration_issue:record_shape:class:ast_file_node:property:reflection_attributes:type:array Sparse identity hash. Type node, uses and optional bindings separately. Preserve absent versus empty bindings.
+	public array $reflection_attributes = [];
+
+	/** Native shared-owning; retained token generation. */
+	public readonly token_list $tokens;
+	/** Native shared-owning immutable context; retained roots never point to a mutable session. */
+	public readonly type_availability $type_availability;
+	/** Native owning; file reference scope. */
+	public readonly scope $scope;
+	/**
+	 * All duplicate declarations found in this completed source; syntax failures still throw.
+	 * Native owning diagnostics.
+	 *
+	 * @var diagnostic[]
+	 */
+	public private(set) vector<diagnostic> $diagnostics /** list<diagnostic> */;
+	/**
+	 * Source declaration inventory, including methods owned by their struct; independent of live duplicate chains.
+	 *
+	 * @var (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[]
+	 */
+	###:migration_issue:union:class:ast_file_node:property:declaration_nodes:type:array Ordered vector. Interface identity and narrowing passed. Restrict admission to the four declaration kinds.
+	public private(set) array $declaration_nodes /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */;
+	/** @var (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] Symbol key -> node; native non-owning first-reference index. */
+	###:migration_issue:ownership:class:ast_file_node:property:declarations:type:array String-keyed first-binding index over the four declaration kinds. File-local positions and weak scope heads survived simulated relinking. Consider detached indexes when verifying production relinking.
+	public private(set) array $declarations /** array<string,ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */;
+
+	/** @var ast_import[] Native owning import occurrences; repeats remain inspectable syntax. */
+	###:migration_map:class:ast_file_node:property:imports:from:array:to:vector<ast_import> Own every import occurrence, including repeats.
+	public private(set) vector<ast_import> $imports /** list<ast_import> */;
+	/** @var array<string,uint32> Native non-owning first-binding index; preparation checks every occurrence. */
+	###:migration_map:class:ast_file_node:property:function_imports:from:array:to:hash<uint32,string> First eligible occurrence in imports. Zero is a valid position.
+	private hash<uint32,string> $function_imports;
+	/** @var array<string,uint32> Native non-owning constant binding index into imports. */
+	###:migration_map:class:ast_file_node:property:constant_imports:from:array:to:hash<uint32,string> First eligible occurrence in imports. Zero is a valid position.
+	private hash<uint32,string> $constant_imports;
+
+	/** Optional source trait declarations and direct use sites, owned by this parse. */
+	public ?trait_file_context $trait_context = null;
+
+	/** PREP FACTS */
+	/** Preparation state: run identity invalidates old emission handles even if reanalysis later succeeds. */
+	private int $preparation_revision /** uint32 */ = 0;
+	/** Preparation state: whole-file facts are ready only after successful settlement. */
+	private bool $prepared = false;
+
+	/** Prepared fact: source-owned executable implementations. @var array<string,array<int,ast_function_declaration>> */
+	###:migration_issue:identity_key:class:ast_file_node:property:static_implementations:type:array Outer string-keyed hash owns per-symbol maps. Check uint64 called-type identity keys, retirement and iteration order.
+	private array $static_implementations /** array<string,array<uint64,ast_function_declaration>> */ = [];
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:ast_file_node:method:__construct
+	###:migration_issue:default:class:ast_file_node:method:__construct:parameter:availability:type:type_availability Preserve fresh default construction when omitted.
+	public function __construct(token_list $tokens, ?string $namespace = null, type_availability $availability = new type_availability())
+	{
+		throw new \Exception("Unported ast_file_node::__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:ast_file_node:method:begin_preparation
+	public function begin_preparation(): void
+	{
+	}
+
+	/** Publish file completion only after every body and global storage contract is settled. */
+	###:migration_stub:class:ast_file_node:method:settle_preparation
+	public function settle_preparation(): void
+	{
+	}
+
+	###:migration_stub:class:ast_file_node:method:prepared_revision
+	public function prepared_revision(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/**
+	 * Retain complete syntax once; file indexes never walk compilation-owned duplicate chains.
+	 *
+	 * $declarations: first references.
+	 *
+	 * @param (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $declarations
+	 * @param (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] $nodes
+	 * @param diagnostic[] $diagnostics
+	 * @param ast_import[] $imports
+	 */
+	###:migration_stub:class:ast_file_node:method:complete
+	###:migration_issue:ownership:class:ast_file_node:method:complete:parameter:declarations:type:array String-keyed first-binding index over the four declaration kinds. File-local positions and weak scope heads survived simulated relinking. Consider detached indexes when verifying production relinking.
+	###:migration_issue:union:class:ast_file_node:method:complete:parameter:nodes:type:array Ordered vector. Interface identity and narrowing passed. Restrict admission to the four declaration kinds.
+	###:migration_issue:default:class:ast_file_node:method:complete:parameter:diagnostics:type:vector<diagnostic> The bootstrap rejects [] parameter defaults. Preserve omission semantics.
+	###:migration_map:class:ast_file_node:method:complete:parameter:imports:from:array:to:vector<ast_import> Own every import occurrence, including repeats.
+	###:migration_issue:default:class:ast_file_node:method:complete:parameter:imports:type:array The bootstrap rejects [] parameter defaults. Preserve omission semantics.
+	public function complete(array $declarations /** array<string,ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */,
+		array $nodes /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */, vector<diagnostic> $diagnostics /** list<diagnostic> */ = [],
+		vector<ast_import> $imports /** list<ast_import> */ = []): void
+	{
+	}
+
+	/**
+	 * Source-local explicit functions and methods in syntax order, including invalid duplicates; never follows foreign chains.
+	 *
+	 * @return ast_function_declaration[]
+	 */
+	###:migration_stub:class:ast_file_node:method:functions
+	###:migration_map:class:ast_file_node:method:functions:return:from:array:to:vector<ast_function_declaration> Preserve syntax order and duplicates, excluding the implicit entry.
+	public function functions(): array /** list<ast_function_declaration> */
+	{
+		return [];
+	}
+
+	/** Install one completed body in its defining unit. */
+	###:migration_stub:class:ast_file_node:method:publish_implementation
+	public function publish_implementation(ast_function_declaration $method): void
+	{
+	}
+
+	/** Remove one retired body without reading a deleted called-type declaration. */
+	###:migration_stub:class:ast_file_node:method:retire_implementation
+	public function retire_implementation(ast_function_declaration $method): void
+	{
+	}
+
+	/** Fresh standalone preparation replaces the complete demand graph. */
+	###:migration_stub:class:ast_file_node:method:reset_implementations
+	public function reset_implementations(): void
+	{
+	}
+
+	/** @return ast_function_declaration[] Published implementations of one static method. */
+	###:migration_stub:class:ast_file_node:method:static_implementations
+	###:migration_issue:identity_key:class:ast_file_node:method:static_implementations:return:type:array Return the keyed inner map, including empty on a miss. Check uint64 called-type identity keys, retirement and iteration order.
+	public function static_implementations(ast_function_declaration $method): array
+	{
+		return [];
+	}
+
+	/** Executable definitions in stable publication order. @return \Generator<ast_function_declaration> */
+	###:migration_stub:class:ast_file_node:method:implementations
+	###:migration_issue:generator:class:ast_file_node:method:implementations:return:type:Generator Preserve lazy publication order and delegated identity keys.
+	public function implementations(): \Generator
+	{
+		throw new \Exception("Unported ast_file_node::implementations");
+	}
+
+	/** @return ast_global_declaration[] */
+	###:migration_stub:class:ast_file_node:method:globals
+	###:migration_map:class:ast_file_node:method:globals:return:from:array:to:vector<ast_global_declaration> Dense filtered list of original nodes.
+	public function globals(): array /** list<ast_global_declaration> */
+	{
+		return [];
+	}
+
+	/** @return (ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration)[] */
+	###:migration_stub:class:ast_file_node:method:published_declarations
+	###:migration_issue:union:class:ast_file_node:method:published_declarations:return:type:array Ordered vector. Interface identity and narrowing passed. Restrict admission to the four declaration kinds.
+	public function published_declarations(): array /** list<ast_function_declaration|ast_global_declaration|ast_constant_declaration|ast_type_declaration> */
+	{
+		return [];
+	}
+
+	/** Imports affect only complete unqualified names, never namespace prefixes or rooted paths. */
+	###:migration_stub:class:ast_file_node:method:function_key
+	public function function_key(string $name): string
+	{
+		return "";
+	}
+
+	/** A function or plain import binds this spelling to an exact declaration lookup. */
+	###:migration_stub:class:ast_file_node:method:imported_function_target
+	public function imported_function_target(string $name): ?string
+	{
+		return null;
+	}
+
+	/** Registered unqualified builtins are language-scoped; explicit imports and qualified calls retain exact targets. */
+	###:migration_stub:class:ast_file_node:method:runtime_function_key
+	public function runtime_function_key(string $name, string $resolved_key): string
+	{
+		return "";
+	}
+
+	/** Resolve unqualified runtime constants after the namespace's source declaration. */
+	###:migration_stub:class:ast_file_node:method:runtime_constant_key
+	public function runtime_constant_key(string $name): string
+	{
+		return "";
+	}
+
+	/** Compare written binding context across a file replacement without retaining a second index. */
+	###:migration_stub:class:ast_file_node:method:same_import_bindings
+	public function same_import_bindings(ast_file_node $previous): bool
+	{
+		return false;
+	}
+
+	/** Plain imports bind complete type names; no prefix aliasing or duplicate retained index. */
+	###:migration_stub:class:ast_file_node:method:type_key
+	public function type_key(string $name): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:ast_file_node:method:imported_type_target
+	public function imported_type_target(string $name): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:ast_file_node:method:constant_key
+	public function constant_key(string $name): string
+	{
+		return "";
+	}
+
+	/** @return ast_constant_declaration[] */
+	###:migration_stub:class:ast_file_node:method:constants
+	###:migration_map:class:ast_file_node:method:constants:return:from:array:to:vector<ast_constant_declaration> Dense filtered list of original nodes.
+	public function constants(): array /** list<ast_constant_declaration> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:ast_file_node:method:main
+	public function main(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	/**
+	 * Empty ranges anchor at the next token, or at source EOF after the final token.
+	 *
+	 * $position: token boundary.
+	 * Return: byte offset.
+	 */
+	###:migration_stub:class:ast_file_node:method:byte_at
+	public function byte_at(int $position /** uint32 */): int /** uint32 */
+	{
+		return 0;
+	}
+}

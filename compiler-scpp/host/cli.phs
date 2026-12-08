@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Dispatches compiler commands and presents results or diagnostics at the host command-line boundary. */
+final class Compiler_Cli
+{
+	/**
+	 * Inspect complete token or syntax generations; duplicate errors retain complete syntax JSON;
+	 * syntax failures produce no partial stdout.
+	 *
+	 * Return: process exit status 0..2.
+	 *
+	 * @param string[] $arguments
+	 */
+	###:migration_stub:class:Compiler_Cli:method:run
+	public static function run(vector<string> $arguments /** list<string> */): int /** int32 */
+	{
+		return 0;
+	}
+
+	/** Keep human-readable diagnostics by default and serialize each collected error separately on request. */
+	###:migration_stub:class:Compiler_Cli:method:report_failure
+	private static function report_failure(\RuntimeException $error, bool $structured): void
+	{
+	}
+
+	/** Provide the command synopsis used by help and usage-error responses. */
+	###:migration_stub:class:Compiler_Cli:method:usage
+	private static function usage(): string
+	{
+		return "";
+	}
+
+	/**
+	 * Keep stage inspection separate from the final, complete C++ file publication.
+	 *
+	 * Return: exit status.
+	 *
+	 * @param string[] $arguments
+	 */
+	###:migration_stub:class:Compiler_Cli:method:compile
+	private static function compile(vector<string> $arguments /** list<string> */, flavor $flavor): int /** int32 */
+	{
+		return 0;
+	}
+
+}

@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Settles function return types before body analysis and resets source-owned facts for sequential reanalysis. */
+final class Function_Preparation
+{
+	/** Reset source-owned facts before a new sequential run; no foreign bodies are traversed. */
+	###:migration_stub:class:Function_Preparation:method:reset
+	public static function reset(ast_function_declaration $function): void
+	{
+	}
+
+	/** Reset every supported body fact before a new traversal, including expression occurrences. */
+	###:migration_stub:class:Function_Preparation:method:reset_body
+	public static function reset_body(ast_function_body $body): void
+	{
+	}
+
+	/** Reset nested source syntax once; the function remains the only dependency/completion owner. */
+	###:migration_stub:class:Function_Preparation:method:reset_block
+	private static function reset_block(ast_statement_block $body): void
+	{
+	}
+
+	/** Reset one ordered list of owned body or header statements. @param ast_statement[] $statements */
+	###:migration_stub:class:Function_Preparation:method:reset_statements
+	private static function reset_statements(vector<ast_statement> $statements /** list<ast_statement> */): void
+	{
+	}
+
+	/** Reset expression occurrences recursively; invocation targets remain foreign read-only contracts. */
+	###:migration_stub:class:Function_Preparation:method:expression
+	private static function expression(ast_expression $value): void
+	{
+	}
+
+	/** Settle reset declarations before body work; callable recursion has no signature dependency cycle. */
+	###:migration_stub:class:Function_Preparation:method:declarations
+	public static function declarations(scope $symbols, ?Dependency_Watches $dependencies = null, hash<diagnostic,string> $layout_errors = []): scope
+	{
+		throw new \Exception("Unported class:Function_Preparation:method:declarations");
+	}
+
+	###:migration_stub:class:Function_Preparation:method:independent_signature
+	private static function independent_signature(ast_function_declaration $function, scope $symbols): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Function_Preparation:method:signature_layouts_ready
+	private static function signature_layouts_ready(?ast_type_reference $type, scope $symbols): bool
+	{
+		return false;
+	}
+
+	/** Settle ordinary callable syntax. Trait hook type dependencies belong to the consuming record contract. */
+	###:migration_stub:class:Function_Preparation:method:signature
+	public static function signature(ast_function_declaration $declaration, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): void
+	{
+	}
+
+	/** Named and contextual variadics share the same owned vector storage contract. */
+	###:migration_stub:class:Function_Preparation:method:require_pack_type
+	public static function require_pack_type(ast_parameter_declaration $parameter, ?type_definition $type): void
+	{
+	}
+
+	/** Validate the optional suffix and prepare a default once against its declared type. */
+	###:migration_stub:class:Function_Preparation:method:parameter_default
+	public static function parameter_default(ast_parameter_declaration $parameter, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): void
+	{
+	}
+
+	/** A reference result borrows exactly one fixed writable parameter of the same type. */
+	###:migration_stub:class:Function_Preparation:method:reference_return_origin
+	###:migration_issue:union:class:Function_Preparation:method:reference_return_origin:parameter:declaration:type:ast_function_declaration|ast_lambda_expression Preserve these alternatives and their narrowing rules.
+	public static function reference_return_origin(ast_function_declaration|ast_lambda_expression $declaration, type_definition $type): int /** uint32 */
+	{
+		return 0;
+	}
+
+	/** Prepare only this source's bodies, reading foreign signatures but never foreign executable syntax. */
+	###:migration_stub:class:Function_Preparation:method:bodies
+	public static function bodies(ast_file_node $file, scope $symbols, ?Dependency_Watches $dependencies = null): void
+	{
+	}
+}

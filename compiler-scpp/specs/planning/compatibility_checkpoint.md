@@ -1,0 +1,54 @@
+# Compatibility branch declaration checkpoint
+
+Doc Status: planning
+
+Measured the mirror from `dev/scpp@3187016bd` against the handwritten PHP compiler at `codex/php-native-compatibility@23c8e751d`, before integrating bootstrap changes. The donor previously parsed 144 staged declaration files and reported 214 grouped preparation diagnostics.
+
+## File and symbol parity
+
+The [symbol inventory](probes/declarations/parity.tsv) covers 148 PHP files. All 144 donor paths have a PHP counterpart. Four missing mirrors account for 27 classes and 204 named entries including their members.
+
+| Missing mirror | PHP classes |
+| --- | ---: |
+| 01_prepare_inputs/project_records.phs | 5 |
+| 01_prepare_inputs/provider_records.phs | 11 |
+| 05_backend/cpp/bundle_records.phs | 5 |
+| host/build_records.phs | 6 |
+
+Among the 144 paired files, 32 match the declaration-shape comparison and 112 need review. The inventory finds 286 PHP-only named entries across 45 file pairs, 200 native-only entries across 37 and 674 differing same-name shapes across 104. The file groups overlap. These counts exclude synthetic AST labels for imports, trait uses and similar entries. Constructor promotion counts as declaring a property. A promoted PHP property represented by an explicit native field counts as a shape difference. A typed native collection, explicit override or changed signature can also produce a difference. Inline hints and order have separate columns. A shape match does not establish behavioral parity.
+
+## Local PHP bootstrap
+
+The [first failure per staged file](probes/declarations/bootstrap_parse.tsv) records 82 passes and 62 failures. Counts group the first rejection by the source construct at that location. Later blockers within the same file remain unmeasured.
+
+| First rejected construct | Files |
+| --- | ---: |
+| Collection field initializer, including static | 21 |
+| Field-backed constructor parameter | 11 |
+| Readonly class | 9 |
+| Typed file call directive | 6 |
+| Keyword-named enum case in a declaration or use | 5 |
+| Constant table or initializer | 3 |
+| Private setter | 2 |
+| Static enum method | 2 |
+| Qualified constant expression | 2 |
+| Static interface method | 1 |
+
+The combined project stops at the readonly class in `01_prepare_inputs/expression_provider.phs`. Preparation and C++ generation were not reached. The local project diagnostic is a parse failure; there is no local preparation count to compare with 214.
+
+## Reproduction and port order
+
+Refresh the branch's generated PHP bindings with `cmake --build build/clang --target scpp_compiler_publication` after switching branches. Stale generated scalar signatures from the donor can prevent the local compiler from starting. Run `php compiler-scpp/specs/planning/probes/declarations/inventory.php compiler compiler-scpp` for the TSV, then `php compiler-scpp/specs/planning/probes/declarations/whole.php /tmp/NEW_DIRECTORY` for individual parses and the combined project. The probe stages typed stub bodies and normalizes namespace wrappers. The location column refers to those staged files.
+
+Start bootstrap integration with collection field initializers, followed by readonly classes and field-backed constructors. The first group accounts for the most visible failures, and the second includes the combined project's first blocker. Retry every affected file after each group. Reconcile the four missing record files and the paired symbol inventory separately. Once all files parse, rerun combined preparation before prioritizing type mappings.
+
+## After field initializers, readonly classes and field-backed constructors
+
+| Bootstrap checkpoint | Previous failures retried | Newly parsing | Total parsing |
+| --- | ---: | ---: | ---: |
+| Collection instance and static field defaults | 62 | 12 | 94 / 144 |
+| Readonly classes and field-backed constructor parameters | 50 | 25 | 119 / 144 |
+
+A full staged run confirmed 119 passes. The combined project now stops at the private setter on `Pipe_Provider::$files` in `01_prepare_inputs/pipe_provider.phs`. Preparation remains unmeasured. The [updated per-file results](probes/declarations/bootstrap_parse_after_fields.tsv) retain the first rejection for each of the 25 remaining files. Private setters and typed file calls each block six files, keyword-named enum cases five, constant tables three, qualified constants and static enum methods two each, and a static interface method one.
+
+The native tests exercised field default storage and cross-file edits, readonly inheritance and construction, and field-derived parameter types and defaults. The bootstrap emitter uses this branch's typed C++ declaration requirements during collection default lowering.

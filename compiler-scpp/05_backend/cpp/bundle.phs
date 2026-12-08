@@ -1,0 +1,230 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+include as (): void;
+
+###:migration_issue:dependency:file:05_backend/cpp/bundle.php:type:require_once Translate this dependency into native module inputs.
+require_once __DIR__ . '/artifact_names.phs';
+
+abstract readonly class cpp_bundle_prior
+{
+	###:migration_issue:record_shape:class:cpp_bundle_prior:property:manifest:type:array Preserve the validated manifest schema and optional fields.
+	public array $manifest;
+
+	###:migration_stub:class:cpp_bundle_prior:method:__construct
+	public function __construct(set:$manifest)
+	{
+	}
+
+	abstract public function checked_manifest(string $directory): array;
+}
+
+final readonly class cpp_manifest_contents extends cpp_bundle_prior
+{
+	###:migration_stub:class:cpp_manifest_contents:method:checked_manifest
+	public override function checked_manifest(string $directory): array
+	{
+		return [];
+	}
+}
+
+/** Keeps the validated manifest and pins its inode until a candidate writer checks it. */
+final readonly class cpp_bundle_snapshot extends cpp_bundle_prior
+{
+	/** @var resource|null Owns an open handle to the manifest that provided the inventory. */
+	###:migration_issue:invalid_type:class:cpp_bundle_snapshot:property:handle:type:mixed Identify concrete alternatives before choosing storage.
+	private mixed $handle;
+
+	/** CONSTRUCTOR */
+	/** @param mixed[] $manifest @param resource|null $handle */
+	###:migration_stub:class:cpp_bundle_snapshot:method:__construct
+	###:migration_issue:record_shape:class:cpp_bundle_snapshot:method:__construct:parameter:manifest:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_issue:invalid_type:class:cpp_bundle_snapshot:method:__construct:parameter:handle:type:mixed Identify concrete alternatives before choosing storage.
+	public function __construct(array $manifest /** array<string,mixed> */, mixed $handle)
+	{
+		throw new \Exception("Unported class:cpp_bundle_snapshot:method:__construct");
+	}
+
+	/** DESTRUCTOR */
+	###:migration_stub:class:cpp_bundle_snapshot:method:__destruct
+	public function __destruct()
+	{
+	}
+
+	/** METHODS */
+	/** Called under the exclusive bundle lock. The pinned inode cannot be reused while this handle is open. */
+	###:migration_stub:class:cpp_bundle_snapshot:method:matches
+	public function matches(string $path): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:cpp_bundle_snapshot:method:checked_manifest
+	public override function checked_manifest(string $directory): array
+	{
+		return [];
+	}
+
+	/** The manifest stream has one owner. */
+	###:migration_stub:class:cpp_bundle_snapshot:method:__clone
+	###:migration_issue:ownership:class:cpp_bundle_snapshot:method:__clone Preserve the single owner of the pinned manifest stream when porting its handle.
+	private function __clone(): void
+	{
+		throw new \Exception("Unported class:cpp_bundle_snapshot:method:__clone");
+	}
+}
+
+/** Publishes a generated program and its manifest, retiring only obsolete artifacts owned by the previous manifest. */
+final class Cpp_Bundle
+{
+	private const string FORMAT = 'scpp-cpp-program-v3';
+	/** Existing v3 bundles stay readable while a compiler upgrade republishes the new native ABI once. */
+	private const string LOWERING = 'scoped-business-units-v1';
+
+	/**
+	 * Hold one read reservation until all uses of the manifest's artifacts finish.
+	 * The callback receives false for an output root that has never been created.
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:with_reader
+	###:migration_issue:invalid_type:class:Cpp_Bundle:method:with_reader:return:type:mixed Identify concrete alternatives before choosing storage.
+	###:migration_issue:invalid_type:class:Cpp_Bundle:method:with_reader:parameter:read:type:\Closure Review the native contract and ownership before translation.
+	public static function with_reader(string $directory, \Closure $read): mixed
+	{
+		return null;
+	}
+
+	/** Serialize access on a persistent lock inode in the bundle, separate from the Ninja directory. */
+	###:migration_stub:class:Cpp_Bundle:method:with_lock
+	###:migration_issue:invalid_type:class:Cpp_Bundle:method:with_lock:return:type:mixed Identify concrete alternatives before choosing storage.
+	###:migration_issue:invalid_type:class:Cpp_Bundle:method:with_lock:parameter:operation:type:\Closure Review the native contract and ownership before translation.
+	private static function with_lock(string $directory, bool $writing, \Closure $operation): mixed
+	{
+		return null;
+	}
+
+	/** Accept only the artifact paths owned by this bounded publication layout. */
+	###:migration_stub:class:Cpp_Bundle:method:require_path
+	private static function require_path(string $path): void
+	{
+	}
+
+	/** Nested unit directories must stay inside the reserved output tree. */
+	###:migration_stub:class:Cpp_Bundle:method:check_parents
+	private static function check_parents(string $directory, string $path): void
+	{
+	}
+
+	/** Read and pin the same validated manifest while the caller holds its reservation. */
+	###:migration_stub:class:Cpp_Bundle:method:snapshot
+	public static function snapshot(string $directory): cpp_bundle_snapshot
+	{
+		throw new \Exception("Unported class:Cpp_Bundle:method:snapshot");
+	}
+
+	/** Return the validated inventory without retaining a pin. @return mixed[] */
+	###:migration_stub:class:Cpp_Bundle:method:read
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:read:return:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	public static function read(string $directory): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** A corrupt inventory cannot authorize deletion. @return mixed[] */
+	###:migration_stub:class:Cpp_Bundle:method:decode_manifest
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:decode_manifest:return:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	private static function decode_manifest(string $text): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Extract a validated baseline from the already loaded manifest.
+	 *
+	 * $previous: validated manifest.
+	 * Return: captured state.
+	 *
+	 * @param mixed[] $previous
+	 * @return mixed[]|null
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:baseline
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:baseline:return:type:?array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:baseline:parameter:previous:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	public static function baseline(array $previous /** array<string,mixed> */): ?array /** array<string,mixed> */
+	{
+		return null;
+	}
+
+	/**
+	 * Reuse only a successful matching build whose complete generated artifacts are still intact.
+	 *
+	 * $state: Project_Changes captured state.
+	 * $previous: validated manifest.
+	 * Return: manifest object shape.
+	 *
+	 * @param mixed[] $state
+	 * @param mixed[] $previous
+	 * @return mixed[]|null
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:reuse
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:reuse:return:type:?array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:reuse:parameter:state:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:reuse:parameter:previous:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	public static function reuse(string $directory, array $state /** array<string,mixed> */,
+		array $previous /** array<string,mixed> */): ?array /** array<string,mixed> */
+	{
+		return null;
+	}
+
+	/** Retire confirmed source digests without touching generated C++ or acknowledging another writer's build.
+	 * @param array<string,mixed> $state
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:confirm_inputs
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:confirm_inputs:parameter:state:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	public static function confirm_inputs(string $directory, cpp_bundle_snapshot $previous, array $state): void
+	{
+	}
+
+	/**
+	 * Publish a complete candidate and retire only previously inventoried units; manifest is written
+	 * last.
+	 *
+	 * $inputs: protected source and target-facts paths.
+	 * $state: Project_Changes captured state.
+	 * $previous: pinned snapshot or validated inventory; null loads it for standalone publication.
+	 *
+	 * @param array<string,array> $provider_sites
+	 * @param string[] $inputs
+	 * @param mixed[]|null $state
+	 * @param cpp_bundle_prior|null $previous
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:write
+	###:migration_map:class:Cpp_Bundle:method:write:parameter:inputs:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:write:parameter:state:type:?array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_issue:default:class:Cpp_Bundle:method:write:parameter:provider_sites:type:array Preserve the collection default when omitted.
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:write:parameter:provider_sites:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	public static function write(string $directory, cpp_program_output $output,
+		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */ = null,
+		?cpp_bundle_prior $previous = null, array $provider_sites /** array<string,array> */ = []): void
+	{
+	}
+
+	/**
+	 * The exclusive reservation spans staging, manifest commit, and cleanup of the previous files.
+	 * @param array<string,array> $provider_sites
+	 * @param list<string> $inputs
+	 * @param array<string,mixed>|null $state
+	 * @param array<string,mixed> $previous
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:write_locked
+	###:migration_map:class:Cpp_Bundle:method:write_locked:parameter:inputs:from:array:to:vector<string> Preserve occurrence order.
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:write_locked:parameter:state:type:?array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:write_locked:parameter:previous:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_issue:record_shape:class:Cpp_Bundle:method:write_locked:parameter:provider_sites:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	private static function write_locked(string $directory, cpp_program_output $output,
+		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */,
+		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array> */): void
+	{
+	}
+}

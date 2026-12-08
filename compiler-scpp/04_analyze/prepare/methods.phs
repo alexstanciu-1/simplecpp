@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Validate inherited callable contracts after all signatures settle; retain watches, not copied base declarations. */
+final class Method_Preparation
+{
+	/** Settle only invalidated method contracts, consuming completed signatures and observing inherited lookup. */
+	###:migration_stub:class:Method_Preparation:method:contract
+	public static function contract(ast_function_declaration $method, scope $symbols, ?Dependency_Watches $dependencies): void
+	{
+	}
+
+	/** Validate parents before consumers so an invalid inherited signature has one diagnostic in every generation. */
+	###:migration_stub:class:Method_Preparation:method:ancestor_contracts
+	private static function ancestor_contracts(record_type_definition $record, scope $symbols, ?Dependency_Watches $dependencies): void
+	{
+	}
+
+	/** Scan nearest declarations once per invalidated record; no retained inherited-method inventory. */
+	###:migration_stub:class:Method_Preparation:method:record_contract
+	public static function record_contract(record_type_definition $record, scope $symbols, ?Dependency_Watches $dependencies): void
+	{
+	}
+
+	/** Validate a directional contract and report whether its native slot is exact. */
+	###:migration_stub:class:Method_Preparation:method:compatible
+	private static function compatible(ast_function_declaration $method, ast_function_declaration $base, scope $symbols,
+		?Dependency_Watches $dependencies, dependency_watcher $watcher, ?string $contract = null): bool
+	{
+		return false;
+	}
+
+	/** True for identical slots, false for an admitted adaptation, null for incompatible contracts. */
+	###:migration_stub:class:Method_Preparation:method:signature_match
+	private static function signature_match(ast_function_declaration $method, ast_function_declaration $base, scope $symbols,
+		?Dependency_Watches $dependencies, dependency_watcher $watcher): ?bool
+	{
+		return null;
+	}
+
+	/** Only a distinct shared-value pair needs an ancestry dependency. Presence is invariant. */
+	###:migration_stub:class:Method_Preparation:method:widens
+	private static function widens(type_definition $from, type_definition $to, scope $symbols,
+		?Dependency_Watches $dependencies, dependency_watcher $watcher): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Method_Preparation:method:fail
+	###:migration_issue:invalid_type:class:Method_Preparation:method:fail:return:type:never Preserve non-returning control flow.
+	private static function fail(ast_function_declaration $method, string $message): never
+	{
+		throw new \Exception("Unported class:Method_Preparation:method:fail");
+	}
+}

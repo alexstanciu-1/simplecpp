@@ -1,0 +1,5 @@
+<?php
+/** Detached frontend host entry point; launched by Frontend_Service, not a compilation stage. */
+declare(strict_types=1);
+###:migration_stub:script:host/frontend_daemon.php
+throw new \Exception("Unported script");

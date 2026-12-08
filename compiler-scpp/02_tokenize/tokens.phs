@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** UTF-8 bulk lexer for the PHP bootstrap; preserves byte spans and flavor-specific lexical rules. */
+final class Tokenizer
+{
+	/** CONSTANTS */
+	private const fixed_array<token_kind,59> PUNCTUATION /** list<token_kind> */ = [
+		token_kind::nullsafe_member,
+		token_kind::ellipsis,
+		token_kind::coalesce_assign,
+		token_kind::power_assign,
+		token_kind::left_assign,
+		token_kind::right_assign,
+		token_kind::identical,
+		token_kind::not_identical,
+		token_kind::spaceship,
+		token_kind::attribute,
+		token_kind::at_sign,
+		token_kind::equal,
+		token_kind::not_equal,
+		token_kind::less_equal,
+		token_kind::greater_equal,
+		token_kind::arrow,
+		token_kind::member,
+		token_kind::scope,
+		token_kind::coalesce,
+		token_kind::logical_and,
+		token_kind::logical_or,
+		token_kind::increment,
+		token_kind::decrement,
+		token_kind::power,
+		token_kind::plus_assign,
+		token_kind::minus_assign,
+		token_kind::star_assign,
+		token_kind::slash_assign,
+		token_kind::percent_assign,
+		token_kind::concat_assign,
+		token_kind::and_assign,
+		token_kind::or_assign,
+		token_kind::xor_assign,
+		token_kind::semicolon,
+		token_kind::lparen,
+		token_kind::rparen,
+		token_kind::lbrace,
+		token_kind::rbrace,
+		token_kind::question,
+		token_kind::colon,
+		token_kind::comma,
+		token_kind::ampersand,
+		token_kind::lbracket,
+		token_kind::rbracket,
+		token_kind::less,
+		token_kind::greater,
+		token_kind::plus,
+		token_kind::minus,
+		token_kind::star,
+		token_kind::double_slash,
+		token_kind::slash,
+		token_kind::percent,
+		token_kind::dot,
+		token_kind::bang,
+		token_kind::tilde,
+		token_kind::pipe,
+		token_kind::caret,
+		token_kind::backslash,
+		token_kind::assign,
+	];
+
+	/** STATIC PROPERTIES */
+	/**
+	 * Built once per process; no source state is retained in these lookup tables.
+	 * Maps each flavor to its PCRE pattern.
+	 *
+	 * @var string[]
+	 */
+	private static hash<string,string> $patterns /** array<string,string> */ = [];
+	/** @var array<string,array<string,token_kind>> Punctuation by flavor and spelling. */
+	###:migration_issue:runtime_specialization:class:Tokenizer:property:punctuation:type:hash<hash<token_kind,string>,string> Unavailable runtime specialization: hash<token_kind,string>.
+	private static hash<hash<token_kind,string>,string> $punctuation /** array<string,array<string,token_kind>> */ = [];
+
+	/** PROPERTIES */
+	/** Native non-owning; source retained by the caller during tokenization. */
+	###:migration_issue:ownership:class:Tokenizer:property:source:type:source_file Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private readonly source_file $source;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Tokenizer:method:__construct
+	public function __construct(source_file $source)
+	{
+		throw new \Exception("Unported class:Tokenizer:method:__construct");
+	}
+
+	/** METHODS */
+	/** Publish only a complete generation; UTF-8 or lexical failures expose no partial tokens. */
+	###:migration_stub:class:Tokenizer:method:tokenize
+	public function tokenize(): token_list
+	{
+		throw new \Exception("Unported class:Tokenizer:method:tokenize");
+	}
+
+	/** Scan host lexemes up to a registered opener, then resume at the byte returned by its grammar. */
+	###:migration_stub:class:Tokenizer:method:registered_tokens
+	private function registered_tokens(int $start): token_list
+	{
+		throw new \Exception("Unported class:Tokenizer:method:registered_tokens");
+	}
+
+	/** Scan one embedded JS fn block at a byte offset; host text surrounding it follows its own grammar. */
+	###:migration_stub:class:Tokenizer:method:js_function_tokens
+	public function js_function_tokens(int $start /** uint32 */): token_list
+	{
+		throw new \Exception("Unported class:Tokenizer:method:js_function_tokens");
+	}
+
+	/** Classify lexemes at original byte offsets for both whole files and embedded source.
+	 * @param array<int,array{string,int}> $words
+	 */
+	###:migration_stub:class:Tokenizer:method:classified_tokens
+	###:migration_issue:record_shape:class:Tokenizer:method:classified_tokens:parameter:words:type:array Ordered word and byte offset pairs. Prefer source spans in the native scanner.
+	private function classified_tokens(array $words /** list<array{string,uint32}> */, int $start_offset /** uint32 */, int $limit /** uint32 */): token_list
+	{
+		throw new \Exception("Unported class:Tokenizer:method:classified_tokens");
+	}
+
+	/** STATIC METHODS */
+	/** A failed quote match consumes the remaining source once, avoiding repeated suffix scans. */
+	###:migration_stub:class:Tokenizer:method:closed_quote
+	private static function closed_quote(string $word, int $opening /** uint8 */ = 0): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Tokenizer:method:letter
+	private static function letter(string $byte): bool
+	{
+		return false;
+	}
+
+	/** Longest-prefix order shared by the bootstrap lexer and translated scanner emitter.
+	 * @return token_kind[]
+	 */
+	###:migration_stub:class:Tokenizer:method:punctuation_kinds
+	###:migration_map:class:Tokenizer:method:punctuation_kinds:return:from:array:to:vector<token_kind> Preserve scanner emission order.
+	public static function punctuation_kinds(flavor $flavor): array
+	{
+		return [];
+	}
+
+	###:migration_stub:class:Tokenizer:method:python_accepts_punctuation
+	public static function python_accepts_punctuation(string $word): bool
+	{
+		return false;
+	}
+
+	/** Match complete lexemes, trivia and error openers; the final alternative consumes unsupported code points. */
+	###:migration_stub:class:Tokenizer:method:pattern
+	private static function pattern(flavor $flavor): string
+	{
+		return "";
+	}
+
+	/**
+	 * Slow failure-only locator: report the start of the first invalid UTF-8 sequence, not a PCRE
+	 * offset guess.
+	 *
+	 * Return: byte offset.
+	 */
+	###:migration_stub:class:Tokenizer:method:invalid_utf8_offset
+	private static function invalid_utf8_offset(string $text): int /** uint32 */
+	{
+		return 0;
+	}
+}

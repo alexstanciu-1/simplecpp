@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Decodes the supported quoted-literal subset into exact bytes during preparation and diagnoses unsupported forms. */
+final class String_Literals
+{
+	/** Decode a bounded literal subset; never use host interpolation or permissive C/PHP unescaping. */
+	###:migration_stub:class:String_Literals:method:decode
+	public static function decode(ast_string_expression $syntax): string
+	{
+		return "";
+	}
+
+	/** Decode one byte following a backslash, or return null if the escape is unsupported. */
+	###:migration_stub:class:String_Literals:method:decode_escape
+	private static function decode_escape(string $next, bool $js): ?string
+	{
+		return null;
+	}
+}

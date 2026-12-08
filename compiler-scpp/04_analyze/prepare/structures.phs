@@ -1,0 +1,226 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Transient possible block exits; e.g. if (flag) break; yields fallthrough | breaks. Native uint8 flags. */
+final class statement_completion
+{
+	public const int fallthrough /** uint8 */ = 1;
+	public const int returns /** uint8 */ = 2;
+	public const int breaks /** uint8 */ = 4;
+	public const int continues /** uint8 */ = 8;
+	public const int loop_transfers /** uint8 */ = self::breaks | self::continues;
+	public const int numbered /** uint8 */ = 32; // Protected-region exit with a nonlocal destination.
+	public const int throws /** uint8 */ = 16;
+}
+
+/**
+ * Records whether an entry return is proven to fit native int or needs a runtime range check.
+ *
+ * Entry return:
+ * ```text
+ * return 8;
+ * ```
+ * A constant inside the target range selects proven; an unknown value requires checked conversion.
+ */
+enum exit_conversion: int /** uint8 */ {
+	case proven = value_conversion::integer_proven;
+	case checked = value_conversion::integer_checked;
+}
+
+/**
+ * Signed target exit range, supplied by native target facts rather than the PHP host.
+ *
+ * Target facts:
+ * ```text
+ * new entry_target(31)
+ * ```
+ * This describes a signed native int with 31 value bits, regardless of the PHP host integer width.
+ */
+final readonly class entry_target
+{
+	/** Signed value bits, 15..63. */
+	public int $digits /** uint8 */;
+	public int $minimum /** int64 */;
+	public int $maximum /** int64 */;
+
+	/**
+	 * Bound the target to integer widths representable by this compiler's int64 model.
+	 *
+	 * $digits: 15..63.
+	 */
+	###:migration_stub:class:entry_target:method:__construct
+	public function __construct(int $digits /** uint8 */)
+	{
+		throw new \Exception("Unported class:entry_target:method:__construct");
+	}
+
+	###:migration_stub:class:entry_target:method:contains
+	public function contains(int $value /** int64 */): bool
+	{
+		return false;
+	}
+}
+
+/**
+ * Completed entry context, without a second body or function list.
+ * Example: return 8; selects this file's private main and the supplied native exit target.
+ * The revision check prevents an old handle from observing a later preparation run.
+ */
+final readonly class prepared_entry
+{
+	/** PROPERTIES */
+	/** Native shared-owning; retain source syntax for emission. */
+	public ast_file_node $file;
+	/** Native shared-owning; immutable target facts. */
+	public entry_target $target;
+	private int $revision /** uint32 */;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:prepared_entry:method:__construct
+	public function __construct(ast_file_node $file, entry_target $target)
+	{
+		throw new \Exception("Unported class:prepared_entry:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:prepared_entry:method:require_prepared
+	public function require_prepared(): void
+	{
+	}
+
+	###:migration_stub:class:prepared_entry:method:body
+	public function body(): ?ast_function_body
+	{
+		return null;
+	}
+}
+
+/**
+ * Completed compilation inventory and selected entry; facts remain exclusively on its AST nodes.
+ * Example: main calls ping from support; files retains both roots, entry selects main.
+ */
+final readonly class prepared_program
+{
+	/** PROPERTIES */
+	/**
+	 * Retains the graph lifetime for module compilations; null for standalone AST preparation.
+	 * Native shared-owning; retain module/source generation when present.
+	 */
+	public ?compilation_session $session;
+	public string $entry_path;
+	/** @var ast_file_node[] Native shared-owning source retention. */
+	public hash<ast_file_node,string> $files /** array<string,ast_file_node> */;
+	/** Native owning; prepared entry handle. */
+	public prepared_entry $entry;
+	/** Native shared-owning; complete usage relations used to plan cross-unit declarations. */
+	public Dependency_Watches $dependencies;
+	/** @var int[] Completion identities, not semantic facts. */
+	private hash<uint32,string> $revisions /** array<string,uint32> */;
+
+	/** CONSTRUCTOR */
+	/**
+	 * Retain the prepared inputs and capture their completion revisions for later validation.
+	 *
+	 * @param ast_file_node[] $files
+	 */
+	###:migration_stub:class:prepared_program:method:__construct
+	###:migration_map:class:prepared_program:method:__construct:parameter:files:from:array:to:hash<ast_file_node,string> Preserve string keys and insertion order.
+	public function __construct(string $entry_path, array $files /** array<string,ast_file_node> */, prepared_entry $entry,
+		?compilation_session $session = null, ?Dependency_Watches $dependencies = null)
+	{
+		throw new \Exception("Unported class:prepared_program:method:__construct");
+	}
+
+	/** METHODS */
+	/** Reject emission through a handle whose source facts were reset or replaced. */
+	###:migration_stub:class:prepared_program:method:require_prepared
+	public function require_prepared(): void
+	{
+	}
+}
+
+/**
+ * Session-lineage preparation work grouped by source key and deduplicated by body identity; no AST copies or facts.
+ * Example: two changed symbols enqueue their shared consumer once; failed preparation leaves it pending.
+ */
+final class preparation_work
+{
+	/**
+	 * Native non-owning pending bodies grouped by session source key.
+	 * @var \SplObjectStorage<ast_function_body,null>[]
+	 */
+	###:migration_issue:identity_key:class:preparation_work:property:bodies:type:array Group identity sets of pending bodies by source. Preserve snapshot isolation while scheduling.
+	private array $bodies /** array<string,SplObjectStorage<ast_function_body,null>> */ = [];
+	/** Number of attached live bodies; supports reuse reporting without scanning unchanged ASTs. */
+	private int $total /** uint32 */ = 0;
+	/** @var bool[] Source keys awaiting successful downstream publication; survives body completion and retries. */
+	private hash<bool,string> $changed_sources /** array<string,bool> */ = [];
+
+	/** Includes declaration-only changes that do not enqueue a body. */
+	###:migration_stub:class:preparation_work:method:change_source
+	public function change_source(string $source_key): void
+	{
+	}
+
+	/** @return bool[] */
+	###:migration_stub:class:preparation_work:method:emission_sources
+	###:migration_map:class:preparation_work:method:emission_sources:return:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	public function emission_sources(): array /** array<string,bool> */
+	{
+		return [];
+	}
+
+	/** Only the successful output publisher acknowledges downstream work. */
+	###:migration_stub:class:preparation_work:method:complete_emission
+	public function complete_emission(): void
+	{
+	}
+
+	/** Called once when a new body attaches; attachment identity is guarded by the body. */
+	###:migration_stub:class:preparation_work:method:register
+	public function register(string $source_key, ast_function_body $body): void
+	{
+	}
+
+	/** Called once when a replaced/removed body detaches, including bodies that never registered a watch. */
+	###:migration_stub:class:preparation_work:method:retire
+	public function retire(string $source_key, ast_function_body $body): void
+	{
+	}
+
+	###:migration_stub:class:preparation_work:method:enqueue
+	public function enqueue(string $source_key, ast_function_body $body): void
+	{
+	}
+
+	/** Remove completed/retired work and empty buckets; failures retain their pending membership. */
+	###:migration_stub:class:preparation_work:method:complete
+	public function complete(string $source_key, ast_function_body $body): void
+	{
+	}
+
+	/**
+	 * Clone each bucket so completion cannot alter snapshot iteration.
+	 * @return \SplObjectStorage<ast_function_body,null>[]
+	 */
+	###:migration_stub:class:preparation_work:method:pending
+	###:migration_issue:identity_key:class:preparation_work:method:pending:return:type:array Group identity sets of pending bodies by source. Preserve snapshot isolation while scheduling.
+	public function pending(): array /** array<string,SplObjectStorage<ast_function_body,null>> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:preparation_work:method:pending_count
+	public function pending_count(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:preparation_work:method:body_count
+	public function body_count(): int /** uint32 */
+	{
+		return 0;
+	}
+}

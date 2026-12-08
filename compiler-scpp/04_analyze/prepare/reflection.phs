@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Validate registrations and bind literal applications across the prepared module. */
+final class Reflection_Preparation
+{
+	/** Resolve registrations before binding attribute uses in any file.
+	 * @param ast_file_node[] $files
+	 */
+	###:migration_stub:class:Reflection_Preparation:method:bind
+	###:migration_issue:ownership:class:Reflection_Preparation:method:bind:parameter:files:type:array Verify source keys and retain the generation throughout binding.
+	public static function bind(array $files): void
+	{
+	}
+
+	/** Resolve one directly annotated model across the prepared module, anchoring every conflicting use.
+	 * @param array<string,record_type_definition> $models
+	 */
+	###:migration_stub:class:Reflection_Preparation:method:require_one
+	###:migration_map:class:Reflection_Preparation:method:require_one:parameter:models:from:array:to:hash<record_type_definition,string> Preserve string keys and insertion order.
+	public static function require_one(array $models, string $module, string $attribute): record_type_definition
+	{
+		throw new \Exception("Unported class:Reflection_Preparation:method:require_one");
+	}
+
+	###:migration_stub:class:Reflection_Preparation:method:integer
+	private static function integer(ast_integer_expression $expr): int
+	{
+		return 0;
+	}
+}
+
+/** Base fields precede derived fields; the nearest declaration owns a hidden name.
+ * @return array<string,ast_instance_field>
+ */
+###:migration_stub:function:selector_fields_in_order
+###:migration_map:function:selector_fields_in_order:return:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
+function selector_fields_in_order(record_type_definition $record): array
+{
+	return [];
+}

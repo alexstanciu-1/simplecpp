@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+include as (): void;
+
+###:migration_issue:dependency:file:05_backend/cpp/selector_writer.php:type:require_once Translate this dependency into native module inputs.
+require_once __DIR__ . '/selector_decoder.phs';
+###:migration_issue:dependency:file:05_backend/cpp/selector_writer.php:type:require_once Translate this dependency into native module inputs.
+require_once __DIR__ . '/selector_reflection.phs';
+
+/** Emit one concrete traversal per reached record and one immutable plan per distinct selected subtree. */
+final class Selector_Writer
+{
+	/** Intern canonical subtrees, combine the demanded fields per type and publish a header.
+	 * @param array<string,array<int,array<string,mixed>>> $selections
+	 */
+	###:migration_stub:class:Selector_Writer:method:emit
+	###:migration_issue:record_shape:class:Selector_Writer:method:emit:parameter:selections:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App'): string
+	{
+		return "";
+	}
+
+	/** Lower one prepared field and its optional occurrence-specific relationship edge.
+	 * @param array<string,mixed> $field
+	 * @param array<string,string> $writers
+	 */
+	###:migration_stub:class:Selector_Writer:method:field
+	###:migration_issue:record_shape:class:Selector_Writer:method:field:parameter:field:type:array Type persisted metadata with optional fields and preserve artifact identity on reuse.
+	###:migration_map:class:Selector_Writer:method:field:parameter:writers:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	private static function field(string $name, int $slot, array $field, array $writers, ?int $edge, string $descriptor): string
+	{
+		return "";
+	}
+
+}

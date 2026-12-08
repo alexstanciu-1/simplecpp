@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Transient JSON views expose stage contracts without putting serialization on retained records. */
+final class Compilation_Inspection
+{
+	/**
+	 * Collected references deliberately have no resolved binding or type.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Compilation_Inspection:method:collection
+	###:migration_issue:record_shape:class:Compilation_Inspection:method:collection:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	public static function collection(ast_file_node $file): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Report settled identities, value facts, explicit exit conversions and actual work counts.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Compilation_Inspection:method:program
+	###:migration_issue:record_shape:class:Compilation_Inspection:method:program:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	public static function program(prepared_entry $program): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** Inspect the converted global initializer in both whole-program and per-file reports. @return mixed[] */
+	###:migration_stub:class:Compilation_Inspection:method:global_row
+	###:migration_issue:record_shape:class:Compilation_Inspection:method:global_row:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	public static function global_row(ast_global_declaration $global): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Body views report resolved callable contracts without traversing another function's body.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Compilation_Inspection:method:body
+	###:migration_issue:record_shape:class:Compilation_Inspection:method:body:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	public static function body(ast_statement_block $program): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/** @return mixed[] Declaration/write facts shared by body inspection and for headers. */
+	###:migration_stub:class:Compilation_Inspection:method:binding
+	###:migration_issue:record_shape:class:Compilation_Inspection:method:binding:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	private static function binding(ast_binding_action $statement): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Integers use decimal strings and floats use exact hexadecimal literals, preserving precision and signed zero.
+	 *
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Compilation_Inspection:method:value
+	###:migration_issue:record_shape:class:Compilation_Inspection:method:value:return:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	private static function value(ast_expression $value): array /** array<string,mixed> */
+	{
+		return [];
+	}
+	/** Write the JSON field directly; its numeric strings must round-trip exactly. @param mixed[] $row */
+	###:migration_stub:class:Compilation_Inspection:method:write_scalar
+	###:migration_issue:record_shape:class:Compilation_Inspection:method:write_scalar:parameter:row:type:array Inspection output is a named JSON record. Preserve variant-specific fields and omitted keys.
+	private static function write_scalar(array &$row, string $key,
+		constant_fact $value): void
+	{
+	}
+}

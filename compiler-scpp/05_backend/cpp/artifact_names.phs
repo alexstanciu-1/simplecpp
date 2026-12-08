@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Maps private emitter keys to portable bundle paths at publication, when all live artifacts are known. */
+final class Cpp_Artifact_Names
+{
+	/** @param string[] $previous @return string[] */
+	###:migration_stub:class:Cpp_Artifact_Names:method:paths
+	###:migration_map:class:Cpp_Artifact_Names:method:paths:return:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Artifact_Names:method:paths:parameter:previous:from:array:to:hash<string,string> Preserve name or path keys during merge and filtering.
+	public static function paths(cpp_program_output $output, array $previous): array /** array<string,string> */
+	{
+		return [];
+	}
+
+	###:migration_stub:class:Cpp_Artifact_Names:method:component
+	private static function component(string $value): string
+	{
+		return "";
+	}
+
+	/** Generated quoted includes initially identify sibling artifacts in the emitter's private namespace.
+	 * @param string[] $paths
+	 */
+	###:migration_stub:class:Cpp_Artifact_Names:method:includes
+	public static function includes(string $text, string $unit, hash<string,string> $paths): string
+	{
+		return "";
+	}
+}

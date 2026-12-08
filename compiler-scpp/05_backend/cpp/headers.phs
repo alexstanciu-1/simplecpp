@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Plans per-unit headers from completed watch relations, without inspecting executable syntax.
+ * Example: a function watched only in its own unit stays declared in that unit's .cpp.
+ */
+final class Cpp_Headers
+{
+	/** PROPERTIES */
+	/** @var string[] Canonical symbol key to owning header basename; no AST copies. */
+	private hash<string,string> $declarations /** array<string,string> */ = [];
+	/** @var string[] Relative artifact path to generated header text. */
+	private hash<string,string> $files /** array<string,string> */ = [];
+	public readonly ?string $source_root;
+	/** @var array<string,bool> Native payload and enum spellings used for foreign type qualification. */
+	private hash<bool,string> $nominal_names = [];
+
+	/** @var int[] Ephemeral lowering requirements from completed watch relations. */
+	###:migration_issue:nullable:class:Cpp_Headers:property:helper_uses:type:?array Distinguish untracked or full emission from an empty selection.
+	private ?array $helper_uses /** array<string,uint16>|null */ = null;
+
+	/** @var array<string,array{declaration:string,definition:string}> Task fragments by private header path for this emission. */
+	###:migration_issue:record_shape:class:Cpp_Headers:property:grouped_tasks:type:array Path selects declaration and definition text together.
+	private array $grouped_tasks = [];
+
+	/** CONSTRUCTOR */
+	/** Plan completed declarations; null creates an empty standalone planner. @param cpp_generator_layout[] $layouts */
+	###:migration_stub:class:Cpp_Headers:method:__construct
+	###:migration_issue:default:class:Cpp_Headers:method:__construct:parameter:layouts:type:array Preserve the collection default when omitted.
+	###:migration_issue:record_shape:class:Cpp_Headers:method:__construct:parameter:layouts:type:array Preserve ordered pairs of layout metadata and emitted text.
+	public function __construct(?prepared_program $program = null, array $layouts /** array<string,cpp_generator_layout> */ = [])
+	{
+		throw new \Exception("Unported class:Cpp_Headers:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:Cpp_Headers:method:names_nominal
+	public function names_nominal(string $name): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Cpp_Headers:method:owner_include
+	private function owner_include(): string
+	{
+		return "";
+	}
+
+	/** Resolve the complete payload before its task declaration in the application methods unit. */
+	###:migration_stub:class:Cpp_Headers:method:plan_grouped_task
+	private function plan_grouped_task(string $task, type_definition $type, Cpp_Emitter $emitter, string $root): void
+	{
+	}
+
+	###:migration_stub:class:Cpp_Headers:method:grouped_declaration
+	public function grouped_declaration(string $path): ?string
+	{
+		return null;
+	}
+
+	/** Assemble live source-owned demand, including reused sources. @param string[] $adapters @return string[] */
+	###:migration_stub:class:Cpp_Headers:method:grouped_methods_unit
+	###:migration_map:class:Cpp_Headers:method:grouped_methods_unit:return:from:array:to:hash<string,string> Preserve name or path keys during merge and filtering.
+	###:migration_map:class:Cpp_Headers:method:grouped_methods_unit:parameter:adapters:from:array:to:hash<string,string> Preserve name or path keys during merge and filtering.
+	public function grouped_methods_unit(array $adapters): array
+	{
+		return [];
+	}
+
+	###:migration_stub:class:Cpp_Headers:method:uses_helper
+	###:migration_issue:union:class:Cpp_Headers:method:uses_helper:parameter:node:type:ast_function_declaration|ast_enum_declaration Preserve these alternatives and their narrowing rules.
+	public function uses_helper(ast_function_declaration|ast_enum_declaration $node, dependency_use $use): bool
+	{
+		return false;
+	}
+
+	/** Publish one nominal enum header for signatures and foreign case references. */
+	###:migration_stub:class:Cpp_Headers:method:publish_enum
+	private function publish_enum(ast_enum_declaration $enum, Cpp_Emitter $emitter, string $root): string
+	{
+		return "";
+	}
+
+	/** Publish the complete public type. A shared edge can lead back to a header already in progress. */
+	###:migration_stub:class:Cpp_Headers:method:publish_record
+	private function publish_record(ast_record_declaration $record, Cpp_Emitter $emitter, string $root): string
+	{
+		return "";
+	}
+
+	/** Inline edges require complete field layouts; shared fields require only the pointer-sized owner declaration. */
+	###:migration_stub:class:Cpp_Headers:method:publish_layout
+	private function publish_layout(ast_record_declaration $record, Cpp_Emitter $emitter, string $root): string
+	{
+		return "";
+	}
+
+	/** Publish a self-contained application value header for a separate implementation unit. */
+	###:migration_stub:class:Cpp_Headers:method:publish_value_header
+	###:migration_issue:union:class:Cpp_Headers:method:publish_value_header:parameter:type:type:record_type_definition|application_collection_type Preserve these alternatives and their narrowing rules.
+	public function publish_value_header(record_type_definition|application_collection_type $type, Cpp_Emitter $emitter, string $root): string
+	{
+		return "";
+	}
+
+	/** Complete application payloads before a concrete recipe. Runtime dependencies come from the recipe. */
+	###:migration_stub:class:Cpp_Headers:method:value_dependencies
+	private function value_dependencies(type_definition $type, Cpp_Emitter $emitter, string $root): string
+	{
+		return "";
+	}
+
+	/** Publish a concrete field dependency after complete element declarations; reuse the source recipe artifacts. */
+	###:migration_stub:class:Cpp_Headers:method:publish_collection
+	private function publish_collection(application_collection_type $type, Cpp_Emitter $emitter, string $root): string
+	{
+		return "";
+	}
+
+	/** Publish complete concrete types before record or cursor layouts, including source-private declarations. */
+	###:migration_stub:class:Cpp_Headers:method:publish_layout_dependencies
+	public function publish_layout_dependencies(ast_file_node $file, Cpp_Emitter $emitter, string $root): void
+	{
+	}
+
+	/** Class slots carry complete handles independently of the payload schema. */
+	###:migration_stub:class:Cpp_Headers:method:standalone_collection
+	private function standalone_collection(application_collection_type $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Cpp_Headers:method:collection_header_name
+	private function collection_header_name(application_collection_type $type, string $root): string
+	{
+		return "";
+	}
+
+	/** Read settled publication only; private source lowering must not mutate the shared header plan. */
+	###:migration_stub:class:Cpp_Headers:method:collection_header
+	public function collection_header(application_collection_type $type, string $root): string
+	{
+		return "";
+	}
+
+	/** Did type visibility or the published enum helper contract change for this source? */
+	###:migration_stub:class:Cpp_Headers:method:type_visibility_changed
+	public function type_visibility_changed(ast_file_node $file, cpp_program_output $previous): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:Cpp_Headers:method:declaration_header
+	public function declaration_header(ast_declaration_interface $node): ?string
+	{
+		return null;
+	}
+
+	/** @return string[] */
+	###:migration_stub:class:Cpp_Headers:method:files
+	###:migration_map:class:Cpp_Headers:method:files:return:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	public function files(): array /** array<string,string> */
+	{
+		return [];
+	}
+
+	/** STATIC METHODS */
+	/** Owner declarations suffice inside a concrete container. Publish their methods after the enclosing layout. */
+	###:migration_stub:class:Cpp_Headers:method:collection_owners
+	###:migration_issue:invalid_type:class:Cpp_Headers:method:collection_owners:return:type:\Generator Preserve lazy traversal, keys and suspension lifetime.
+	private static function collection_owners(application_collection_type $type): \Generator
+	{
+		throw new \Exception("Unported class:Cpp_Headers:method:collection_owners");
+	}
+
+	###:migration_stub:class:Cpp_Headers:method:record_header
+	private static function record_header(ast_record_declaration $record): string
+	{
+		return "";
+	}
+}

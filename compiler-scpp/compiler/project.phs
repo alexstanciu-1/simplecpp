@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Owns project loading, change checks, compilation and publication; never writes host output. */
+final class Project_Compiler
+{
+	/** PROPERTIES */
+	private readonly ?string $runtime;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Project_Compiler:method:__construct
+	public function __construct(?string $runtime = null)
+	{
+		throw new \Exception("Unported class:Project_Compiler:method:__construct");
+	}
+
+	/** METHODS */
+	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
+	 * @param array<string,array> $provider_sites */
+	###:migration_stub:class:Project_Compiler:method:frontend
+	###:migration_issue:default:class:Project_Compiler:method:frontend:parameter:provider_sites:type:array Preserve the collection default when omitted.
+	###:migration_issue:record_shape:class:Project_Compiler:method:frontend:parameter:provider_sites:type:array Persist provider site metadata without carrying process handles.
+	public function frontend(string $path, ?compilation_session $previous = null, ?string $output_directory = null,
+		array $provider_sites /** array<string,array> */ = []): compilation_session
+	{
+		throw new \Exception("Unported class:Project_Compiler:method:frontend");
+	}
+
+	/**
+	 * Compile the selected application; dependencies contribute metadata and prebuilt link inputs
+	 * only.
+	 *
+	 * Return: compilation report.
+	 *
+	 * @param string[] $optimize_functions
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Project_Compiler:method:run
+	###:migration_issue:record_shape:class:Project_Compiler:method:run:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	###:migration_issue:default:class:Project_Compiler:method:run:parameter:optimize_functions:type:array Preserve the collection default when omitted.
+	###:migration_map:class:Project_Compiler:method:run:parameter:optimize_functions:from:array:to:vector<string> Keep spelling order.
+	public function run(string $path, string $facts, string $directory, bool $force = false, array $optimize_functions = []): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Compile the session whose dependency graph was loaded by the caller.
+	 * @param string[] $optimize_functions
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Project_Compiler:method:run_loaded
+	###:migration_issue:record_shape:class:Project_Compiler:method:run_loaded:return:type:array Preserve the positional snapshot, cache, state and settled tuple.
+	###:migration_map:class:Project_Compiler:method:run_loaded:parameter:optimize_functions:from:array:to:vector<string> Preserve occurrence order.
+	public function run_loaded(compilation_session $session, string $facts, string $directory, bool $force, array $optimize_functions /** list<string> */): array /** array<string,mixed> */
+	{
+		return [];
+	}
+
+	/**
+	 * Both input adapters publish through the same preparation and bundle path.
+	 *
+	 * $state: captured input state.
+	 * $changes: source path -> change status.
+	 * $previous: pinned previous bundle snapshot or validated inventory.
+	 * Return: compilation report; counts and source changes.
+	 *
+	 * @param mixed[]|null $state
+	 * @param string[] $changes
+	 * @param string[] $optimize_functions
+	 * @param cpp_bundle_prior|null $previous
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Project_Compiler:method:compile
+	###:migration_issue:record_shape:class:Project_Compiler:method:compile:return:type:array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	###:migration_issue:record_shape:class:Project_Compiler:method:compile:parameter:state:type:?array Model named report or snapshot fields and preserve optional keys at the host boundary.
+	###:migration_issue:default:class:Project_Compiler:method:compile:parameter:changes:type:array Preserve the collection default when omitted.
+	###:migration_map:class:Project_Compiler:method:compile:parameter:changes:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	###:migration_issue:default:class:Project_Compiler:method:compile:parameter:optimize_functions:type:array Preserve the collection default when omitted.
+	###:migration_map:class:Project_Compiler:method:compile:parameter:optimize_functions:from:array:to:vector<string> Keep spelling order.
+	public function compile(compilation_session $session, string $facts, string $directory, ?array $state /** array<string,mixed> */ = null,
+		array $changes /** array<string,string> */ = [],
+		?cpp_bundle_prior $previous = null, array $optimize_functions = []): array /** array<string,mixed> */
+	{
+		return [];
+	}
+}

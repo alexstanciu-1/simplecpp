@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+include as (): void;
+
+###:migration_issue:dependency:file:host/selector.php:type:require_once Translate this dependency into native module inputs.
+require_once __DIR__ . '/../04_analyze/prepare/selector.phs';
+###:migration_issue:dependency:file:host/selector.php:type:require_once Translate this dependency into native module inputs.
+require_once __DIR__ . '/../04_analyze/prepare/reflection.phs';
+###:migration_issue:dependency:file:host/selector.php:type:require_once Translate this dependency into native module inputs.
+require_once __DIR__ . '/../05_backend/cpp/selector_writer.phs';
+
+/** Build a native selector catalog against the target used to compile its model. */
+final class Selector_Command
+{
+	/** Return a versioned syntax tree for each catalog file, preserving occurrences and byte spans. @param list<string> $paths */
+	###:migration_stub:class:Selector_Command:method:trees
+	public static function trees(vector<string> $paths): int
+	{
+		return 0;
+	}
+
+	/** Publish only after all catalog entries pass preparation.
+	 * @param string[] $args
+	 */
+	###:migration_stub:class:Selector_Command:method:run
+	public static function run(vector<string> $args): int
+	{
+		return 0;
+	}
+}

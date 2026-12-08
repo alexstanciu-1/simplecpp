@@ -1,0 +1,246 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Canonical tagged scalar family. Runtime checks consume the actual payload, e.g. (int)$boxed. */
+abstract class boxed_type_definition extends type_definition implements indexed_mutation_type, conditional_index_store_type, membership_type
+{
+	use same_type_subset;
+	use keyed_entry_insert;
+
+	use collection_keyed_store;
+
+	###:migration_stub:class:boxed_type_definition:method:structural_encoding
+	public function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_kind_test
+	public function lower_cpp_kind_test(string $operand, value_kind $kind): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:mapped_result_type
+	public function mapped_result_type(type_definition $element): ?type_definition
+	{
+		return null;
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:prepare_membership
+	public function prepare_membership(ast_binary_expression $site): void
+	{
+	}
+
+	/** @param array<string,bool> $headers */
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_membership
+	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, hash<bool,string> &$headers): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:prepare_key
+	public function prepare_key(ast_expression $key): void
+	{
+	}
+
+	/** Each bracket returns a value of the receiver family. */
+	###:migration_stub:class:boxed_type_definition:method:prepare_index
+	public function prepare_index(ast_index_expression $value): void
+	{
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:cpp_entry_key_type
+	public function cpp_entry_key_type(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:write_type
+	public function write_type(): type_definition
+	{
+		throw new \Exception("Unported class:boxed_type_definition:method:write_type");
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_empty
+	public function lower_cpp_empty(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_empty_local
+	public function lower_cpp_empty_local(string $name): string
+	{
+		return "";
+	}
+
+	/** Keep the selected Python receiver alive across an effectful index expression. */
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_index
+	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
+	{
+		return "";
+	}
+
+	/** Probe an assignable entry. Only a null mixed receiver can create its table on the later store. */
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_entry_presence
+	public function lower_cpp_entry_presence(string $receiver, string $key): string
+	{
+		return "";
+	}
+
+	/** Generated source_has applies the same source-key normalization as indexed reads. */
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_key_presence
+	public function lower_cpp_key_presence(string $receiver, string $key): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_mutation_read
+	public function lower_cpp_mutation_read(ast_expression $key, string $receiver, string $index): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_key
+	public function lower_cpp_key(ast_expression $syntax, string $key): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_write
+	public function lower_cpp_write(string $receiver, string $key, string $value): string
+	{
+		return "";
+	}
+
+	/** Emit checked container selections and optional mixed child publication, in reverse order.
+	 * @param string[] $parent_keys
+	 * @return array{string,string,string} Lookup statements, leaf container, publication statements.
+	 */
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_path_lookup
+	###:migration_issue:record_shape:class:boxed_type_definition:method:lower_cpp_path_lookup:return:type:array Keep lookup code, selected place and reversed publication code distinct.
+	###:migration_map:class:boxed_type_definition:method:lower_cpp_path_lookup:parameter:parent_keys:from:array:to:vector<string> Preserve written order.
+	private function lower_cpp_path_lookup(string $root, array $parent_keys, bool $write): array
+	{
+		return [];
+	}
+
+	/** A missing intermediate throws. Only the final entry may be missing or null.
+	 * @param string[] $parent_keys
+	 */
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_path_presence
+	public function lower_cpp_path_presence(string $root, vector<string> $parent_keys, string $key): string
+	{
+		return "";
+	}
+
+	/** Copy the existing leaf before any RHS effects.
+	 * @param string[] $parent_keys
+	 */
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_path_read
+	public function lower_cpp_path_read(string $root, vector<string> $parent_keys, string $key): string
+	{
+		return "";
+	}
+
+	/** Resolve the path after operand effects. Publish mixed children back from leaf to root.
+	 * @param string[] $parent_keys Saved C++ key names in source order.
+	 */
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_path_store
+	public function lower_cpp_path_store(string $root, vector<string> $parent_keys, ?string $key, string $value, bool $require_leaf = false): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:supports_inferred_local
+	public function supports_inferred_local(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	abstract public function accepts_scalar(type_definition $source): bool;
+	abstract public function admits_extraction(type_definition $target, conversion_context $context): bool;
+	abstract public function box_cpp(ast_expression $syntax, string $value): string;
+	abstract public function admits_pair(binary_operator $operator, type_definition $peer, bool $box_left): bool;
+
+	/** Selected from the intersection of structural writes and this family's scalar factories. */
+	###:migration_stub:class:boxed_type_definition:method:export_factory
+	protected function export_factory(type_definition $element): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:supports_record_export
+	public function supports_record_export(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:exports_scalar
+	public function exports_scalar(type_definition $element): bool
+	{
+		return false;
+	}
+
+	/** Borrow the evaluated vector once and publish a fresh list after every element has been boxed. */
+	###:migration_stub:class:boxed_type_definition:method:cpp_conversion_adapter
+	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	{
+		return null;
+	}
+
+	/** Admit copies within this family and box scalar values through the generated bindings. */
+	###:migration_stub:class:boxed_type_definition:method:prepare_scalar_conversion
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Select the box execution type once and attach the scalar or boxed result to the operator. */
+	###:migration_stub:class:boxed_type_definition:method:prepare_binary
+	public function prepare_binary(ast_binary_expression $value): void
+	{
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:python_equality
+	private function python_equality(ast_binary_expression $value): bool
+	{
+		return false;
+	}
+
+	/** Emit Python value equality and literal null identity directly, or call the published boxed operator. */
+	###:migration_stub:class:boxed_type_definition:method:lower_prepared_binary
+	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
+		bool $bare_comparison = false): string
+	{
+		return "";
+	}
+
+	abstract protected function boxed_result(binary_operator $operator): ?type_definition;
+	abstract protected function flavor_mask(ast_node $site): int /** uint8 */;
+
+	###:migration_stub:class:boxed_type_definition:method:prepare_compound
+	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
+	{
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:lower_prepared_compound
+	public function lower_prepared_compound(ast_assignment_statement $site, string $left, string $right): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:boxed_type_definition:method:lower_cpp_update
+	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix): string
+	{
+		return "";
+	}
+}

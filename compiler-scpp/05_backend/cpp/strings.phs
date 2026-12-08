@@ -1,0 +1,24 @@
+namespace scpp\compiler {
+/** Spells exact C++ literal bytes for string construction and direct output. */
+final class Cpp_String_Literals
+{
+	/**
+	 * Compare a stable byte-string place against constant bytes, without constructing a string.
+	 * @param array<string,bool> $headers
+	 */
+	###:migration_stub:class:Cpp_String_Literals:method:equal_bytes
+	###:migration_map:class:Cpp_String_Literals:method:equal_bytes:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	public static function equal_bytes(string $subject, string $bytes, hash<bool,string> &$headers): string
+	{
+		return "";
+	}
+
+	/** Keep printable ASCII readable and bound numeric escapes to a single byte. */
+	###:migration_stub:class:Cpp_String_Literals:method:bytes
+	public static function bytes(string $bytes): string
+	{
+		return "";
+	}
+
+}
+}

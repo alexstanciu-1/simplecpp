@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Requested lowering of one prepared free function. The file revision includes dependent layout edits. */
+final class Destination_Plan
+{
+	/** PROPERTIES */
+	/** @var \SplObjectStorage<ast_statement,list<ast_field_assignment>> Empty values suppress the original statement. */
+	###:migration_issue:invalid_type:class:Destination_Plan:property:sites:type:\SplObjectStorage Review the native contract and ownership before translation.
+	private readonly \SplObjectStorage $sites;
+	private readonly int $revision /** uint32 */;
+
+	private readonly ast_function_body $body;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:Destination_Plan:method:__construct
+	private function __construct(set:$body)
+	{
+		throw new \Exception("Unported class:Destination_Plan:method:__construct");
+	}
+
+	/** METHODS */
+	/** @return ast_field_assignment[]|null Null means ordinary lowering. */
+	###:migration_stub:class:Destination_Plan:method:writes
+	###:migration_issue:nullable:class:Destination_Plan:method:writes:return:type:?array Distinguish an unselected statement from a selected sequence with no writes.
+	public function writes(ast_statement $statement): ?array
+	{
+		return null;
+	}
+
+	/** Visit nested lexical blocks only in the requested body. */
+	###:migration_stub:class:Destination_Plan:method:visit
+	private function visit(ast_statement_block $block): void
+	{
+	}
+
+	/** Admit one terminal contiguous group, so the fresh local cannot escape or be used later. @param ast_statement[] $statements */
+	###:migration_stub:class:Destination_Plan:method:candidate
+	###:migration_map:class:Destination_Plan:method:candidate:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
+	private function candidate(array $statements /** list<ast_statement> */, ast_append_statement $append): void
+	{
+	}
+
+	/** STATIC METHODS */
+	/** Select by qualified source name. Reuse settled plans, including candidate misses.
+	 * @param string[] $names @param array<string,array<string,self>> $previous
+	 * @return array<string,array<string,self>> Keyed by source path and function name.
+	 */
+	###:migration_stub:class:Destination_Plan:method:select
+	###:migration_map:class:Destination_Plan:method:select:return:from:array:to:hash<hash<Destination_Plan,string>,string> Preserve file and destination keys.
+	###:migration_map:class:Destination_Plan:method:select:parameter:names:from:array:to:vector<string> Preserve name order.
+	###:migration_issue:default:class:Destination_Plan:method:select:parameter:previous:type:array Preserve the collection default when omitted.
+	###:migration_map:class:Destination_Plan:method:select:parameter:previous:from:array:to:hash<hash<Destination_Plan,string>,string> Preserve file and destination keys.
+	public static function select(prepared_program $program, array $names, array $previous = []): array
+	{
+		return [];
+	}
+
+	###:migration_stub:class:Destination_Plan:method:scalar_input
+	private static function scalar_input(ast_expression $value): bool
+	{
+		return false;
+	}
+}

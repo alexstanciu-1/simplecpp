@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Emit a concrete, read-only traversal in the unit owning the prepared data fields. */
+trait Cpp_Record_Encoder
+{
+	###:migration_stub:class:Cpp_Record_Encoder:method:encode_method
+	private static function encode_method(record_type_definition $record): string
+	{
+		return "";
+	}
+
+	/** Visit an ordered struct slot synchronously. External encoders retain value-read semantics unless they guarantee a stable source. */
+	###:migration_stub:class:Cpp_Record_Encoder:method:record_vector_walk
+	public static function record_vector_walk(native_sequence_type $vector, string $source): string
+	{
+		return "";
+	}
+
+	/** @param mixed[] $declarations */
+	###:migration_stub:class:Cpp_Record_Encoder:method:encode_value
+	###:migration_issue:union:class:Cpp_Record_Encoder:method:encode_value:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
+	private function encode_value(type_definition $type, string $source, array &$declarations): string
+	{
+		return "";
+	}
+
+	/** @param mixed[] $declarations */
+	###:migration_stub:class:Cpp_Record_Encoder:method:encode_optional
+	###:migration_issue:union:class:Cpp_Record_Encoder:method:encode_optional:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
+	private function encode_optional(carrier_type_definition $type, string $source, array &$declarations): string
+	{
+		return "";
+	}
+
+	/** @param mixed[] $declarations */
+	###:migration_stub:class:Cpp_Record_Encoder:method:encode_sequence
+	###:migration_issue:union:class:Cpp_Record_Encoder:method:encode_sequence:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
+	private function encode_sequence(vector_type_definition $type, string $source, array &$declarations): string
+	{
+		return "";
+	}
+
+	/** A stable encoder borrows the selected slot. An external encoder may mutate the source from a callback.
+	 * @param mixed[] $declarations */
+	###:migration_stub:class:Cpp_Record_Encoder:method:encode_mapping
+	###:migration_issue:union:class:Cpp_Record_Encoder:method:encode_mapping:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
+	private function encode_mapping(hash_type_definition $type, string $source, array &$declarations): string
+	{
+		return "";
+	}
+
+	/** @param mixed[] $declarations @param bool[] $headers */
+	###:migration_stub:class:Cpp_Record_Encoder:method:encode_definition
+	###:migration_issue:union:class:Cpp_Record_Encoder:method:encode_definition:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
+	###:migration_map:class:Cpp_Record_Encoder:method:encode_definition:parameter:headers:from:array:to:hash<bool,string> Preserve membership by spelling.
+	private function encode_definition(record_type_definition $record, array &$declarations, array &$headers): string
+	{
+		return "";
+	}
+
+	/** A shared view is borrowed for the visit; the encoder owns ancestor detection and null output. @param mixed[] $declarations */
+	###:migration_stub:class:Cpp_Record_Encoder:method:encode_record
+	###:migration_issue:union:class:Cpp_Record_Encoder:method:encode_record:parameter:declarations:type:array One symbol table accepts AST declarations and native type definitions. Preserve keys and verify narrowing across recursive emission.
+	private function encode_record(type_definition $leaf, string $value, array &$declarations): string
+	{
+		return "";
+	}
+}

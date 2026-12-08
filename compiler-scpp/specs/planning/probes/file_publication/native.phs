@@ -1,0 +1,89 @@
+namespace scpp\compiler {
+class Node implements ast_declaration_interface {
+	public readonly string $key;
+	public function __construct(string $key) { $this->key = $key; }
+	public override function name():string { return $this->key; }
+	public override function declaration_key():string { return $this->key; }
+	public override function symbol_key():string {
+		if ($this->key === "") { throw new Exception("invalid candidate"); }
+		return $this->key;
+	}
+	public override function duplicate_category():declaration_duplicate_category {
+		return declaration_duplicate_category::function_declaration;
+	}
+}
+class File {
+	public vector<ast_declaration_interface> $nodes;
+}
+function ambiguous(scope $s):bool {
+	try { $s->resolve("f"); } catch (Exception $e) { return true; }
+	return false;
+}
+function edits(scope $s):int {
+	$old = new File();
+	$a ast_declaration_interface = new Node("f");
+	$b ast_declaration_interface = new Node("f");
+	$c ast_declaration_interface = new Node("f");
+	$g ast_declaration_interface = new Node("g");
+	$old->nodes[] = $a;
+	$old->nodes[] = $g;
+	$old->nodes[] = $b;
+	$old->nodes[] = $c;
+	$batch = new Scope_Collection($s);
+	foreach ($old->nodes as $node) { $batch->declare($node); }
+	$batch->publish();
+	$entry = $s->entry("f");
+	$heads = $s->heads();
+	if (count($heads) !== 2 || $heads["f"] !== $a) { return 13; }
+	if (!ambiguous($s) || $entry->first() !== $a || $s->resolve("g") !== $g) { return 1; }
+	if ($s->duplicate_at("f",0) !== $b || $s->duplicate_at("f",1) !== $c) { return 2; }
+	$s->publish($old->nodes);
+	if ($entry->status !== change_status::none) { return 3; }
+
+	$bad vector<ast_declaration_interface> = [];
+	$bad[] = $b;
+	$bad[] = new Node("g");
+	$bad[] = new Node("");
+	try { $s->publish($bad); return 4; } catch (Exception $e) {}
+	if (!ambiguous($s) || $entry->first() !== $a || $entry->status !== change_status::none ||
+		$s->duplicate_at("f",1) !== $c || $s->resolve("g") !== $g) { return 5; }
+
+	$edited vector<ast_declaration_interface> = [];
+	$edited[] = $a;
+	$edited[] = $c;
+	$edited[] = $b;
+	$s->publish($edited);
+	if ($entry->status !== change_status::changed || $s->duplicate_at("f",1) !== $b ||
+		$s->resolve("g") !== null || $old->nodes[3] !== $c) { return 6; }
+	$d ast_declaration_interface = new Node("f");
+	$edited[2] = $d;
+	$s->publish($edited);
+	if ($entry->status !== change_status::changed || $entry->first() !== $a ||
+		$s->duplicate_at("f",1) !== $d || $old->nodes[2] !== $b) { return 14; }
+	$edited[2] = $b;
+	$single vector<ast_declaration_interface> = [];
+	$single[] = $c;
+	$s->publish($single);
+	if ($s->resolve("f") !== $c || $s->duplicate_at("f",0) !== null) { return 7; }
+	$edited[] = $b;
+	try { $s->publish($edited); return 8; } catch (Exception $e) {}
+	if ($s->resolve("f") !== $c || $entry->status !== change_status::changed) { return 9; }
+	clean($single);
+	$s->publish($single);
+	if ($entry->status !== change_status::removed || $entry->declaration() !== null) { return 10; }
+	$s->publish($old->nodes);
+	if ($s->entry("f") !== $entry || $entry->status !== change_status::added ||
+		!ambiguous($s) || $s->duplicate_at("f",0) !== $b) { return 11; }
+	return 0;
+}
+function check():int {
+	$s = new scope();
+	$result = edits($s);
+	if ($result !== 0) { return $result; }
+	if ($s->resolve("f") !== null || $s->duplicate_at("f",0) !== null) { return 12; }
+	$result = name_targets($s);
+	if ($result !== 0) { return $result; }
+	return callable_targets($s);
+}
+return check();
+}

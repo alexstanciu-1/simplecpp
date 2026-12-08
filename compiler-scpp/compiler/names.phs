@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Exact source identity rules; e.g. Sub\ping in App resolves to App\Sub\ping, with no fallback search. */
+final class Source_Names
+{
+	/** Canonical paths retain a leading backslash only on rooted references, never on declaration identities. */
+	###:migration_stub:class:Source_Names:method:resolve
+	public static function resolve(string $path, ?string $namespace): string
+	{
+		return "";
+	}
+}
+
+/** C++ spelling shared by the manifest and application-defined struct and field names. */
+final class Cpp_Identifier
+{
+	private const string KEYWORDS = ' alignas alignof and and_eq asm auto bitand bitor bool break case catch char char8_t char16_t char32_t class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do double dynamic_cast else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept not not_eq nullptr operator or or_eq private protected public register reinterpret_cast requires return short signed sizeof static static_assert static_cast struct switch template this thread_local throw true try typedef typeid typename union unsigned using virtual void volatile wchar_t while xor xor_eq ';
+
+	###:migration_stub:class:Cpp_Identifier:method:portable
+	public static function portable(string $name, bool $allow_local_underscore = false): bool
+	{
+		return false;
+	}
+
+	/** Generated families and C++ runtime namespaces keep distinct names even with unusual source input. */
+	###:migration_stub:class:Cpp_Identifier:method:application_namespace
+	public static function application_namespace(string $path): string
+	{
+		return "";
+	}
+
+	/** A source record can itself be named owner_Product or scpp; isolate that payload from generated names. */
+	###:migration_stub:class:Cpp_Identifier:method:record_namespace
+	public static function record_namespace(?string $path, string $record): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Cpp_Identifier:method:application_component
+	public static function application_component(string $name): string
+	{
+		return "";
+	}
+
+	/** The family retains distinct source identities for optional, owned and inline slots. */
+	###:migration_stub:class:Cpp_Identifier:method:collection_name
+	public static function collection_name(string $family, type_definition $value): string
+	{
+		return "";
+	}
+
+	/** @return string[] Relative namespace and local identifier of a generated application type. */
+	###:migration_stub:class:Cpp_Identifier:method:split
+	public static function split(string $name): vector<string>
+	{
+		return [];
+	}
+
+	/** Keep literal _ns_ in a namespace component distinct from a native scope separator. */
+	###:migration_stub:class:Cpp_Identifier:method:artifact_key
+	public static function artifact_key(string $name): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Cpp_Identifier:method:forward
+	public static function forward(string $kind, string $name): string
+	{
+		return "";
+	}
+
+	/** Preserve source spelling unless C++ reserves it or it could collide with an escape or runtime macro. */
+	###:migration_stub:class:Cpp_Identifier:method:source
+	public static function source(string $name): string
+	{
+		return "";
+	}
+}

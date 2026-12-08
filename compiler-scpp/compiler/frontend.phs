@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Coordinate stages; IO and lexical rules remain in their stage owners. */
+final class Source_Frontend
+{
+	###:migration_stub:class:Source_Frontend:method:scan_file
+	public function scan_file(string $path, flavor $flavor): token_list
+	{
+		throw new \Exception("Unported class:Source_Frontend:method:scan_file");
+	}
+
+	###:migration_stub:class:Source_Frontend:method:scan
+	public function scan(source_file $source): token_list
+	{
+		throw new \Exception("Unported class:Source_Frontend:method:scan");
+	}
+
+	/** Scan and parse one JS fn(...) { ... } at its original byte offset in an embedded source. */
+	###:migration_stub:class:Source_Frontend:method:js_function_fragment
+	public function js_function_fragment(source_file $source, int $byte_offset /** uint32 */): ast_lambda_expression
+	{
+		throw new \Exception("Unported class:Source_Frontend:method:js_function_fragment");
+	}
+
+	###:migration_stub:class:Source_Frontend:method:parse_file
+	public function parse_file(string $path, flavor $flavor): ast_file_node
+	{
+		throw new \Exception("Unported class:Source_Frontend:method:parse_file");
+	}
+
+	###:migration_stub:class:Source_Frontend:method:parse
+	public function parse(source_file $source): ast_file_node
+	{
+		throw new \Exception("Unported class:Source_Frontend:method:parse");
+	}
+
+	###:migration_stub:class:Source_Frontend:method:collect
+	###:migration_issue:default:class:Source_Frontend:method:collect:parameter:availability:type:type_availability Preserve fresh construction when omitted.
+	public function collect(source_file $source, ?declaration_sink $sink = null, type_availability $availability = new type_availability()): ast_file_node
+	{
+		throw new \Exception("Unported class:Source_Frontend:method:collect");
+	}
+
+	public static function file_body_replacements(hash<ast_file_node,string> $files, compilation_session $session): hash<ast_file_node,string>
+	{
+		return [];
+	}
+
+	###:migration_stub:class:Source_Frontend:method:collect_file
+	public function collect_file(string $path, flavor $flavor, ?declaration_sink $sink = null): ast_file_node
+	{
+		throw new \Exception("Unported class:Source_Frontend:method:collect_file");
+	}
+
+	###:migration_stub:class:Source_Frontend:method:prepare
+	public function prepare(source_file $source, entry_target $target): prepared_entry
+	{
+		throw new \Exception("Unported class:Source_Frontend:method:prepare");
+	}
+
+	/** Publish the core prototype once per compilation before source-owned preparation jobs start. @param ast_file_node[] $changed */
+	###:migration_stub:class:Source_Frontend:method:prepare_core_interfaces
+	public static function prepare_core_interfaces(scope $symbols, hash<ast_file_node,string> $changed /** array<string,ast_file_node> */): void
+	{
+	}
+
+	/** Build a nominal signature through the same declaration and signature checks as authored interfaces. */
+	###:migration_stub:class:Source_Frontend:method:core_interface
+	private static function core_interface(string $key): ast_record_declaration
+	{
+		throw new \Exception("Unported class:Source_Frontend:method:core_interface");
+	}
+}

@@ -1,0 +1,1154 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Published private initialization transport; fixed for a compiler session and shared by literal occurrences. */
+final class initialization_transport
+{
+	public readonly string $element;
+	public readonly string $input;
+	public readonly string $factory;
+	public readonly int $inline_entries /** uint32 */;
+
+	###:migration_stub:class:initialization_transport:method:__construct
+	public function __construct(string $element, string $input, string $factory, int $inline_entries /** uint32 */)
+	{
+		throw new \Exception("Unported class:initialization_transport:method:__construct");
+	}
+}
+
+/** An initialized writable slot of this type can be cleaned by assigning its native default. */
+interface default_reset_type
+{
+}
+
+/** Presence can be observed directly without converting or copying the stored payload. */
+interface presence_test_type
+{
+	public function lower_cpp_presence(string $value): string;
+}
+
+/** Whole-value move assignment preserves source value semantics when a private source dies. */
+interface private_value_transfer_type
+{
+}
+
+/** Generated keyed construction capability; strict key admission reuses the ordinary key contract. */
+interface keyed_initializer_type
+{
+	public function keyed_initialization(): initialization_transport;
+	public function prepare_key(ast_expression $key): void;
+	public function lower_cpp_key(ast_expression $syntax, string $key): string;
+	public function write_type(): type_definition;
+}
+
+/** Generated concrete collection contract; canonical arguments serve layout planning, recipe data serves private lowering. */
+interface application_collection_type
+{
+	public static function concrete_recipe(): string;
+	/** @return type_definition[] Native non-owning canonical recipe arguments. */
+	###:migration_issue:ownership:class:application_collection_type:method:concrete_types:return:type:array Check ordering and lifetime of referenced concrete types across registry rebuilds.
+	public function concrete_types(): hash<weak<type_definition>,string>;
+	/** @return string[] Transient recipe substitutions, not retained preparation facts. */
+	public function recipe_arguments(): hash<string,string>;
+	public function cpp_type(): string;
+	/** @return string[] */
+	public function cpp_headers(): vector<string>;
+}
+
+/** Concrete provider whose separate helper can construct a completed aggregate in spare storage. */
+interface destination_append_type extends application_collection_type, appendable_collection_type
+{
+	/** @param string[] $values Native helper template substitutions. */
+	public function destination_append_definition(vector<string> $values): string;
+}
+
+/** Dense private storage supports the checked, loop-local self-append cursor. */
+interface borrowed_append_cursor_type extends appendable_collection_type
+{
+}
+
+/** Existing owned-value lifecycle accepted by concrete recipes; native assertions still verify every requirement. */
+trait concrete_value_storage
+{
+	###:migration_stub:class:concrete_value_storage:method:concrete_storage_support
+	public function concrete_storage_support(string $requirement): ?bool
+	{
+		return null;
+	}
+}
+
+/** Storage-capable element owns canonical outer collections; nested arguments never need per-use identities. */
+trait collection_specializations
+{
+	/** Native owning outer identities; their element links back non-owningly. @var type_definition[] */
+	###:migration_issue:ownership:class:collection_specializations:property:collections:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	private array $collections /** array<string,type_definition> */ = [];
+
+	/** Cache only supported identities on the element generation; no global cache retains retired declarations. */
+	###:migration_stub:class:collection_specializations:method:collection_type
+	public function collection_type(string $family, ?type_definition $key): ?type_definition
+	{
+		return null;
+	}
+}
+
+/** Weak canonical pair index: a surviving key must not retain retired value declarations or hash definitions. */
+trait hash_key_specializations
+{
+	/** Native weak key/value links; live AST/type users own specializations. @var \WeakMap<type_definition,array<string,\WeakReference<type_definition>>>|null */
+	###:migration_issue:invalid_type:class:hash_key_specializations:property:hashes:type:?\WeakMap Review the native contract and ownership before translation.
+	private ?\WeakMap $hashes = null;
+
+	###:migration_stub:class:hash_key_specializations:method:hash_key_supported
+	public function hash_key_supported(): bool
+	{
+		return false;
+	}
+
+	/** Reuse a live pair without pinning either a retired value generation or its specialization. */
+	###:migration_stub:class:hash_key_specializations:method:keyed_collection_type
+	public function keyed_collection_type(string $family, type_definition $value): ?type_definition
+	{
+		return null;
+	}
+}
+
+/** A synchronous value cursor over a borrowed collection. Each successful advance supplies one element. */
+interface collection_value_source
+{
+	public function iteration_value_type(): type_definition;
+	/** Null uses the element itself; a constructed output slot exposes the element in its value member. */
+	public function iteration_output_type(): ?string;
+	/** The named receiver stays alive and stable throughout the cursor's use. */
+	public function lower_cpp_value_cursor(string $receiver): string;
+}
+
+/** Every value of this provider has the container kind, including empty values. */
+interface container_type
+{
+}
+
+/** Compare the current stored kind with a requested value kind, evaluating the operand once. */
+interface runtime_kind_type
+{
+	public function lower_cpp_kind_test(string $operand, value_kind $kind): string;
+}
+
+/** Entry traversal supplies the key and value from the same successful advance. */
+interface collection_entry_source extends collection_value_source
+{
+	public function cpp_entry_key_type(): string;
+	public function lower_cpp_entry_cursor(string $receiver): string;
+}
+
+/** Associated builder for a key-preserving subset. */
+interface subset_source extends collection_entry_source
+{
+	public function subset_result_type(): ?type_definition;
+}
+
+/** Resolve a builder after the callback has supplied its result type. */
+interface map_source extends collection_entry_source
+{
+	public function mapped_result_type(type_definition $element): ?type_definition;
+}
+
+/** A provider admitted by the general collection_map surface. */
+interface collection_map_source extends map_source
+{
+}
+
+/** A general map source whose mapped output is a dense sequence. */
+interface sequence_map_source extends collection_map_source
+{
+}
+
+/** A general map source preserving a statically typed key domain. */
+interface keyed_map_source extends collection_map_source
+{
+}
+
+/** Map callbacks must produce another value of this source family. */
+interface same_family_map_source extends map_source
+{
+}
+
+/** Construct a fresh result in encounter order. Dense builders may append. */
+interface entry_result_builder
+{
+	public function lower_cpp_empty(): string;
+	public function lower_cpp_insert_entry(string $receiver, string $key, string $value): string;
+}
+
+/** Append mapped values in encounter order to a dense result. */
+trait append_entry_insert
+{
+	abstract public function lower_cpp_append_value(string $receiver, string $value): string;
+
+	###:migration_stub:class:append_entry_insert:method:lower_cpp_insert_entry
+	public function lower_cpp_insert_entry(string $receiver, string $key, string $value): string
+	{
+		return "";
+	}
+}
+
+/** Preserve the entry cursor's key with the provider's normal keyed store. */
+trait keyed_entry_insert
+{
+	###:migration_stub:class:keyed_entry_insert:method:lower_cpp_insert_entry
+	public function lower_cpp_insert_entry(string $receiver, string $key, string $value): string
+	{
+		return "";
+	}
+}
+
+/** Empty construction and insertion with the key supplied by the entry cursor. */
+interface keyed_result_builder extends entry_result_builder
+{
+}
+
+/** General filtering builds a fresh result of the input type in encounter order. */
+interface collection_filter_source extends collection_entry_source, entry_result_builder
+{
+}
+
+/** Survivors are appended densely in encounter order. */
+interface sequence_filter_source extends collection_filter_source
+{
+}
+
+/** Survivors retain their exact original keys. */
+interface keyed_filter_source extends collection_filter_source, keyed_result_builder
+{
+}
+
+/** A dense sequence can produce sparse subsets through the configured positional result family. */
+trait positional_subset
+{
+	###:migration_stub:class:positional_subset:method:subset_result_type
+	public function subset_result_type(): ?type_definition
+	{
+		return null;
+	}
+}
+
+/** Dense entry cursors expose their original integer position. */
+trait positional_entry_key
+{
+	###:migration_stub:class:positional_entry_key:method:cpp_entry_key_type
+	public function cpp_entry_key_type(): string
+	{
+		return "";
+	}
+}
+
+/** A keyed provider builds subsets with its own empty construction and keyed store. */
+trait same_type_subset
+{
+	###:migration_stub:class:same_type_subset:method:subset_result_type
+	public function subset_result_type(): type_definition
+	{
+		throw new \Exception("Unported class:same_type_subset:method:subset_result_type");
+	}
+}
+
+/** Published value traversal capability; concrete generated types supply key/value identity and native calls. */
+interface iterable_type
+{
+	/** Null uses an existing value; otherwise the generated native slot constructs from a selected element. */
+	public function iteration_output_type(): ?string;
+	public function iteration_method(): ?ast_function_declaration;
+	public function lower_cpp_iteration_storage(bool $keyed): string;
+	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string;
+	public function iteration_value_type(): type_definition;
+	public function iteration_key_type(): ?type_definition;
+	/** $key is null for value-only traversal; boxed implementations decode normalized key transport. */
+	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string;
+}
+
+/** A protected selection can lend its live slot for a synchronous call. */
+interface writable_iteration_type
+{
+	/** Begin traversal with a private selected key independent of the source loop variable. @param string[] $lines */
+	public function lower_cpp_writable_iteration_open(vector<string> &$lines, string $receiver, int $loop_start): void;
+	public function lower_cpp_writable_iteration_close(): string;
+	public function lower_cpp_iteration_read(string $receiver, int $loop_start): string;
+	public function lower_cpp_iteration_replace(string $receiver, int $loop_start, string $value): string;
+	public function lower_cpp_iteration_reference(string $receiver, int $loop_start): string;
+}
+
+/** Published traversal that can advance without materializing a value. */
+interface key_iterable_type extends iterable_type
+{
+	public function lower_cpp_iteration_next_key(string $receiver, string $output, string $prefix = ''): string;
+	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): string;
+}
+
+/** Unary observations on a published collection. Native uint8. */
+enum collection_cardinality: int
+{
+	case count = 1;
+	case empty = 2;
+}
+
+/** A type publishes a result for each cardinality query it admits. */
+interface counted_collection_type
+{
+	public function cardinality_result(collection_cardinality $operation): ?type_definition;
+	public function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string;
+}
+
+/** Python membership uses the receiver's containment semantics for a prepared needle. */
+interface membership_type
+{
+	public function prepare_membership(ast_binary_expression $site): void;
+	/** @param array<string,bool> $headers */
+	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, hash<bool,string> &$headers): string;
+}
+
+/** Probe a normalized key without insertion and observe the selected value's presence. */
+interface indexed_presence_type
+{
+	public function supports_indexed_presence(): bool;
+	public function lower_cpp_key(ast_expression $syntax, string $key): string;
+	/** Publish the selected overload before emitting the caller. @param array<string,bool> $headers */
+	###:migration_map:class:indexed_presence_type:method:require_entry_probe:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	public function require_entry_probe(Cpp_Concrete_Collections $collections, array &$headers): void;
+}
+
+/** An application specialization supplies the associated key and native probe for a private overload. */
+interface application_indexed_presence_type extends indexed_presence_type, application_collection_type
+{
+	public function entry_probe_key_type(): type_definition;
+	public function entry_presence_method(): string;
+}
+
+/** Published key existence query, independent of payload representation or null state. */
+interface key_presence_type
+{
+	public function presence_function(): runtime_function;
+}
+
+/** A provider can snapshot an indexed hit in one non-inserting lookup for a lazy fallback. */
+interface coalescing_index_read_type extends index_read_type
+{
+	public function lower_cpp_coalescing_lookup(ast_expression $key, string $receiver, string $index): string;
+}
+
+/** Published copied lookup with an explicit absence carrier; no implicit carrier synthesis. */
+interface key_lookup_type
+{
+	public function lookup_function(): runtime_function;
+}
+
+/** A single probe returning a shared owner; absent and present-empty both produce an empty handle. */
+interface shared_value_lookup_type
+{
+	public function shared_lookup_function(): ?runtime_function;
+}
+
+/** An owning runtime text builder eligible for a readonly free-function parameter. */
+interface text_builder_type
+{
+}
+
+/** Opaque resource payload. Boolean sentinels on its carriers are distinct from every payload. */
+interface runtime_handle_type
+{
+}
+
+/** A runtime value with published typed fields, such as a JSON parse diagnostic. */
+interface runtime_field_type
+{
+	public function runtime_field(string $name): ?type_definition;
+}
+
+/** Read-only runtime fields whose native getters construct the source value on access. */
+interface runtime_field_getters extends runtime_field_type
+{
+}
+
+/** A receiver with a non-addressable indexed value, e.g. text[0]. */
+
+interface index_read_type
+{
+	public function prepare_index(ast_index_expression $value): void;
+	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string;
+}
+
+/** A literal string key may be read for interpolation under the ordinary index and formatting rules. */
+interface literal_key_interpolation_type extends index_read_type
+{
+}
+
+/** A checked read returns the same entry type this provider exposes during traversal. */
+trait indexed_entry_read
+{
+	abstract public function prepare_key(ast_expression $key): void;
+	abstract public function iteration_value_type(): type_definition;
+
+	###:migration_stub:class:indexed_entry_read:method:prepare_index
+	public function prepare_index(ast_index_expression $value): void
+	{
+	}
+}
+
+/**
+ * After operand evaluation, locating an element preserves the receiver and selects the
+ * same value or checked failure on an equal snapshot. Materializing the result has
+ * the element type's own copy and destruction effects.
+ */
+interface readonly_index_lookup_type extends index_read_type
+{
+}
+
+/** An exact named slot can bind to const T& and observe replacement through a separate writer. */
+interface readonly_collection_slot
+{
+}
+
+/** The provider admits Python subscripting and owns key validation, result type and checked lookup. */
+interface python_index_read_type extends index_read_type
+{
+}
+
+/** Hold the selected receiver by value across suspension while computing a Python index. */
+interface python_snapshot_index_read_type extends python_index_read_type
+{
+}
+
+/** An immutable descriptor can reuse this provider's checked read while the owner is stable. */
+interface scoped_byte_read_type extends index_read_type
+{
+	public function byte_view_header(): string;
+	public function is_byte_length(runtime_function $function): bool;
+}
+
+/** Indexed collections that can also be initialized with []. */
+interface indexed_collection_type extends index_read_type
+{
+	public function lower_cpp_empty(): string;
+}
+
+/** Metadata-approved ordered initialization, using the existing checked element and append contracts. */
+interface sequence_initializer_type extends indexed_collection_type
+{
+	public function lower_cpp_empty_local(string $name): string;
+	/** Null selects ordered append; a binding selects private bulk transport. */
+	public function list_initialization(): ?initialization_transport;
+	public function write_type(): type_definition;
+	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value, ?Cpp_Adapters $adapters = null): string;
+}
+
+/** Structural traversal selected by the canonical type and its publication. Native uint8. */
+enum encoding_shape: int
+{
+	case leaf = 0;
+	case null_value = 1;
+	case signed_integer = 2;
+	case unsigned_integer = 3;
+	case optional = 4;
+	case sequence = 5;
+	case mapping = 6;
+	case record = 7;
+	case owner = 8;
+}
+
+/** Exact native element access for codec traversal of a prepared ordered sequence. */
+interface native_sequence_type extends counted_collection_type
+{
+	public function write_type(): type_definition;
+	public function lower_cpp_element_read(string $receiver, string $index): string;
+	public function lower_cpp_append_value(string $receiver, string $value): string;
+}
+
+/** Construct this concrete result by repeating one fill value a checked number of times. */
+interface filled_collection_type
+{
+	public function filled_function(): runtime_function;
+}
+
+/** Source append on a writable receiver with a published value parameter. */
+interface appendable_collection_type
+{
+	public function write_type(): type_definition;
+	public function lower_cpp_append_value(string $receiver, string $value): string;
+}
+
+/** Single-level keyed store; the receiver owns key admission and the destination type for its values. */
+interface index_write_type
+{
+	public function prepare_key(ast_expression $key): void;
+	public function write_type(): type_definition;
+	/** Null permits direct lowering. A staged RHS (including a bare await with no prelude) follows key selection. */
+	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
+		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string;
+}
+
+/** An ordinary indexed store may create a missing entry and structurally change the collection. */
+interface inserting_index_store_type extends index_write_type
+{
+}
+
+/** Read/modify/write collections replace an approved element value without exposing an element reference. */
+interface indexed_mutation_type extends indexed_collection_type, index_write_type
+{
+	public function lower_cpp_mutation_read(ast_expression $key, string $receiver, string $index): string;
+	public function lower_cpp_replace(ast_expression $key, string $receiver, string $index, string $value): string;
+}
+
+/** A keyed write can descend through an existing slot, rechecking its saved key after user code. */
+interface nested_index_storage_type extends indexed_mutation_type
+{
+	public function lower_cpp_key(ast_expression $syntax, string $key): string;
+	public function lower_cpp_slot(string $receiver, string $key): string;
+	public function lower_cpp_write(string $receiver, string $key, string $value): string;
+}
+
+/** Conditional indexed stores probe the saved key before evaluating a fallback. */
+interface conditional_index_store_type extends index_write_type
+{
+	public function lower_cpp_key(ast_expression $syntax, string $key): string;
+	public function lower_cpp_write(string $receiver, string $key, string $value): string;
+	public function lower_cpp_entry_presence(string $receiver, string $key): string;
+}
+
+/** Collections whose normal read already rejects missing elements reuse that check for mutations. */
+trait checked_indexed_mutation
+{
+	abstract public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string;
+
+	###:migration_stub:class:checked_indexed_mutation:method:lower_cpp_mutation_read
+	public function lower_cpp_mutation_read(ast_expression $key, string $receiver, string $index): string
+	{
+		return "";
+	}
+}
+
+/** Vectors, hashes and boxed collections normalize a key and replace through a runtime setter. */
+trait collection_keyed_store
+{
+	abstract public function write_type(): type_definition;
+	abstract public function lower_cpp_key(ast_expression $syntax, string $key): string;
+	abstract public function lower_cpp_write(string $receiver, string $key, string $value): string;
+
+	###:migration_stub:class:collection_keyed_store:method:lower_cpp_replace
+	public function lower_cpp_replace(ast_expression $key, string $receiver, string $index, string $value): string
+	{
+		return "";
+	}
+
+	/** Borrow a local key only when evaluating the other operands cannot invalidate it. */
+	###:migration_stub:class:collection_keyed_store:method:lower_cpp_store
+	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
+		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+	{
+		return "";
+	}
+
+	/** Providers with a borrowed-key store override this for plain, independent operands. */
+	###:migration_stub:class:collection_keyed_store:method:lower_cpp_stable_write
+	public function lower_cpp_stable_write(string $receiver, string $key, string $value): string
+	{
+		return "";
+	}
+}
+
+/** Ordered stores snapshot the normalized key and converted value before invoking the runtime member. */
+trait ordered_keyed_store
+{
+	abstract public function write_type(): type_definition;
+	abstract public function lower_cpp_key(ast_expression $syntax, string $key): string;
+	abstract public function lower_cpp_write(string $receiver, string $key, string $value): string;
+
+	###:migration_stub:class:ordered_keyed_store:method:lower_cpp_store
+	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+	{
+		return "";
+	}
+}
+
+/** Constant-label contracts shared by selection constructs. The strategy is canonical per type. */
+enum constant_dispatch
+{
+	case integer_switch = 0;
+	case enum_switch = 1;
+	case byte_equality = 2;
+
+	/** A receiver-dependent name is an expression, even when it resolves to a constant. */
+	###:migration_stub:class:constant_dispatch:method:static_binding
+	private static function static_binding(ast_expression $label): ?name_binding
+	{
+		return null;
+	}
+
+	/** Read the prepared integer value of a literal or constant label. */
+	###:migration_stub:class:constant_dispatch:method:integer_label
+	public static function integer_label(ast_expression $label): ?int
+	{
+		return null;
+	}
+
+	###:migration_stub:class:constant_dispatch:method:enum_case_name
+	public static function enum_case_name(ast_expression $label): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:constant_dispatch:method:string_label_bytes
+	public static function string_label_bytes(ast_expression $label): ?string
+	{
+		return null;
+	}
+}
+
+/** Shared semantic type contract; canonical definitions own type-specific behavior, never occurrence facts. */
+abstract class type_definition
+{
+	/** PROPERTIES */
+	public readonly string $name;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:type_definition:method:__construct
+	protected function __construct(string $name)
+	{
+		throw new \Exception("Unported class:type_definition:method:__construct");
+	}
+
+	/** METHODS */
+	/** Null when this type has no structural inspection contract. */
+	###:migration_stub:class:type_definition:method:structural_encoding
+	public function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	/** Published Decoder operation for a scalar leaf. */
+	###:migration_stub:class:type_definition:method:structural_reader
+	public function structural_reader(): ?string
+	{
+		return null;
+	}
+
+	/** Canonical types match by identity. Callable contracts also compare their signature components. */
+	###:migration_stub:class:type_definition:method:matches
+	public function matches(type_definition $other): bool
+	{
+		return false;
+	}
+
+	/** Stable identity for concrete recipes, including resolved specialization arguments. */
+	###:migration_stub:class:type_definition:method:concrete_identity
+	public function concrete_identity(): string
+	{
+		return "";
+	}
+
+	/** A by-value parameter must own its storage until its coroutine frame releases it. */
+	###:migration_stub:class:type_definition:method:supports_async_parameter
+	public function supports_async_parameter(): bool
+	{
+		return false;
+	}
+
+	/** Cache a binding only for an eligible canonical runtime value requested by a producer. */
+	###:migration_stub:class:type_definition:method:async_task
+	public function async_task(): ?async_task_binding
+	{
+		return null;
+	}
+
+	/** Exact label domain for a single constant selection. */
+	###:migration_stub:class:type_definition:method:dispatch_label_type
+	public function dispatch_label_type(): type_definition
+	{
+		throw new \Exception("Unported class:type_definition:method:dispatch_label_type");
+	}
+
+	###:migration_stub:class:type_definition:method:constant_dispatch
+	public function constant_dispatch(): ?constant_dispatch
+	{
+		return null;
+	}
+
+	###:migration_stub:class:type_definition:method:hash_key_supported
+	public function hash_key_supported(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:type_definition:method:lower_cpp_hash_key
+	public function lower_cpp_hash_key(string $key): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:type_definition:method:lower_cpp_key_equal
+	public function lower_cpp_key_equal(string $left, string $right): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:type_definition:method:keyed_collection_type
+	public function keyed_collection_type(string $family, type_definition $value): ?type_definition
+	{
+		return null;
+	}
+
+	/** Null leaves a concrete lifecycle requirement unproven; native recipe assertions remain mandatory. */
+	###:migration_stub:class:type_definition:method:concrete_storage_support
+	public function concrete_storage_support(string $requirement): ?bool
+	{
+		return null;
+	}
+
+	/** Source storage identity; class declarations override this with their required shared value. */
+	###:migration_stub:class:type_definition:method:default_type
+	public function default_type(): type_definition
+	{
+		throw new \Exception("Unported class:type_definition:method:default_type");
+	}
+
+	/** Types without an approved concrete storage contract do not synthesize outer collections. */
+	###:migration_stub:class:type_definition:method:collection_type
+	public function collection_type(string $family, ?type_definition $key): ?type_definition
+	{
+		return null;
+	}
+
+	/** Generated native member signature on this canonical type, independent of concrete publication location. */
+	###:migration_stub:class:type_definition:method:runtime_method
+	public function runtime_method(string $name): ?runtime_call_candidate
+	{
+		return null;
+	}
+
+	/** Published native formatter for the common to_string capability. */
+	###:migration_stub:class:type_definition:method:native_string_formatter
+	public function native_string_formatter(bool $fallback = false): ?runtime_function
+	{
+		return null;
+	}
+
+	/** Optional settled traversal capability; ordinary types are not iterable. */
+	###:migration_stub:class:type_definition:method:iteration
+	public function iteration(): ?iterable_type
+	{
+		return null;
+	}
+
+	###:migration_stub:class:type_definition:method:iteration_output_type
+	public function iteration_output_type(): ?string
+	{
+		return null;
+	}
+
+	/** Definitions are canonical shared identities, not copyable per-expression records. */
+	###:migration_stub:class:type_definition:method:__clone
+	final protected function __clone(): void
+	{
+	}
+
+	/** Current support for using this type as an inferred local declaration type. */
+	###:migration_stub:class:type_definition:method:supports_inferred_local
+	public function supports_inferred_local(): bool
+	{
+		return false;
+	}
+
+	/** Current support for global storage; independent of local/constant declarations. */
+	###:migration_stub:class:type_definition:method:supports_global_storage
+	public function supports_global_storage(): bool
+	{
+		return false;
+	}
+
+	/** Declaration eligibility for scalar instance fields, supplied by generated type definitions. */
+	###:migration_stub:class:type_definition:method:supports_instance_field
+	public function supports_instance_field(): bool
+	{
+		return false;
+	}
+
+	/** Static storage admission is independent from instance initialization. */
+	###:migration_stub:class:type_definition:method:supports_static_property
+	public function supports_static_property(): bool
+	{
+		return false;
+	}
+
+	/** A static property declared without a literal uses native default construction. */
+	###:migration_stub:class:type_definition:method:supports_default_static_property
+	public function supports_default_static_property(): bool
+	{
+		return false;
+	}
+
+	/** Whether scalar condition lowering is published for this type. */
+	###:migration_stub:class:type_definition:method:supports_scalar_condition
+	public function supports_scalar_condition(): bool
+	{
+		return false;
+	}
+
+	/** Null for types without a statically known scalar kind. */
+	###:migration_stub:class:type_definition:method:scalar_kind
+	public function scalar_kind(): ?value_kind
+	{
+		return null;
+	}
+
+	/** Output admission is separate from string conversion. */
+	###:migration_stub:class:type_definition:method:supports_output
+	public function supports_output(flavor $flavor): bool
+	{
+		return false;
+	}
+
+	/** @return string[] Public headers for the approved output strategy. */
+	###:migration_stub:class:type_definition:method:output_headers
+	public function output_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	/** Consume an approved operand; null spelling denotes a string literal handled without storage. */
+	###:migration_stub:class:type_definition:method:lower_cpp_output
+	public function lower_cpp_output(ast_expression $value, ?string $operand): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:type_definition:method:accepts_name
+	public function accepts_name(string $name): bool
+	{
+		return false;
+	}
+
+	/** Unsupported literal kinds fail during preparation; successful overrides attach facts to the AST. */
+	###:migration_stub:class:type_definition:method:prepare_literal
+	public function prepare_literal(ast_expression $syntax): void
+	{
+	}
+
+	/** Attach ordinary binary facts through generated type admission. */
+	###:migration_stub:class:type_definition:method:prepare_binary
+	public function prepare_binary(ast_binary_expression $value): void
+	{
+	}
+
+	/** Generated flavor restrictions apply only when an operation has flavor-specific spelling. */
+	###:migration_stub:class:type_definition:method:binary_syntax_allowed
+	public function binary_syntax_allowed(binary_operator $operator, ast_node $site): bool
+	{
+		return false;
+	}
+
+	/** Generated operator admission without requiring synthetic syntax; null means the pair is unsupported. */
+	###:migration_stub:class:type_definition:method:binary_result
+	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
+	{
+		return null;
+	}
+
+	/** Attach same-type compound facts without creating synthetic binary syntax. */
+	###:migration_stub:class:type_definition:method:prepare_compound
+	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
+	{
+	}
+
+	/** Compound writes may remain unavailable even when ordinary arithmetic is supported. */
+	###:migration_stub:class:type_definition:method:supports_compound
+	public function supports_compound(binary_operator $operator): bool
+	{
+		return false;
+	}
+
+	/** Native spelling when this execution type permits a direct compound write. */
+	###:migration_stub:class:type_definition:method:cpp_compound_operator
+	public function cpp_compound_operator(binary_operator $operator): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:type_definition:method:lower_cpp_binary
+	public function lower_cpp_binary(binary_operator $operator, string $left, string $right, type_definition $right_type, bool $typed_initializer = false): string
+	{
+		return "";
+	}
+
+	/** Compound execution consumes settled conversions; a type can also select a flavor-specific binding. */
+	###:migration_stub:class:type_definition:method:lower_prepared_compound
+	public function lower_prepared_compound(ast_assignment_statement $site, string $left, string $right): string
+	{
+		return "";
+	}
+
+	/** Consume the original prepared operand types when selecting the native binding. */
+	###:migration_stub:class:type_definition:method:lower_prepared_binary
+	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
+		bool $bare_comparison = false): string
+	{
+		return "";
+	}
+
+	/** Observe presence in operand order, including effects from a null-typed expression. */
+	###:migration_stub:class:type_definition:method:lower_null_presence_comparison
+	protected function lower_null_presence_comparison(ast_binary_expression $expr, string $presence, string $null_value): string
+	{
+		return "";
+	}
+
+	/** A known exact native result when emitted as an argument. Null leaves normalization to the consumer. */
+	###:migration_stub:class:type_definition:method:cpp_exact_binary_result
+	public function cpp_exact_binary_result(binary_operator $operator): ?type_definition
+	{
+		return null;
+	}
+
+	/** @return string[] Public includes needed by an approved binary operation. */
+	###:migration_stub:class:type_definition:method:binary_headers
+	public function binary_headers(binary_operator $operator): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	/** Mutation through a reference changes its referent, not the stored binding. */
+	###:migration_stub:class:type_definition:method:mutates_referenced_value
+	public function mutates_referenced_value(): bool
+	{
+		return false;
+	}
+
+	/** Positive proof that copying and destroying an independent element has no observable effect. */
+	###:migration_stub:class:type_definition:method:copy_has_no_observable_effects
+	public function copy_has_no_observable_effects(): bool
+	{
+		return false;
+	}
+
+	/** Only private backing-storage allocation failure may be lost by skipping this collection copy. */
+	###:migration_stub:class:type_definition:method:private_copy_allocation_only
+	public function private_copy_allocation_only(): bool
+	{
+		return false;
+	}
+
+	/** Backend property: copying a plain value cannot call user code, allocate or throw. */
+	###:migration_stub:class:type_definition:method:cpp_trivial_value
+	public function cpp_trivial_value(): bool
+	{
+		return false;
+	}
+
+	/** Whether this operation can directly combine independently safe operands with these C++ spellings. */
+	###:migration_stub:class:type_definition:method:cpp_binary_reorderable
+	public function cpp_binary_reorderable(binary_operator $operator, bool $same_spelling = false): bool
+	{
+		return false;
+	}
+
+	/** A checked native helper consumes each prepared operand once by value. */
+	###:migration_stub:class:type_definition:method:cpp_value_helper
+	public function cpp_value_helper(binary_operator $operator): bool
+	{
+		return false;
+	}
+
+	/** Whether this lowering accepts the identity-converted operands directly, independently of result reorderability. */
+	###:migration_stub:class:type_definition:method:cpp_direct_binary
+	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
+	{
+		return false;
+	}
+
+	/** Generated numeric prefix admission attaches only the result identity to the original AST. */
+	###:migration_stub:class:type_definition:method:prepare_unary
+	public function prepare_unary(ast_unary_expression $value): void
+	{
+	}
+
+	###:migration_stub:class:type_definition:method:lower_cpp_unary
+	public function lower_cpp_unary(unary_operator $operator, string $operand): string
+	{
+		return "";
+	}
+
+	/** Conservative for unknown lowering strategies; operand safety is checked separately by the backend. */
+	###:migration_stub:class:type_definition:method:cpp_unary_reorderable
+	public function cpp_unary_reorderable(unary_operator $operator): bool
+	{
+		return false;
+	}
+
+	/** Conditions are a separate semantic boundary from typed boolean conversion. */
+	###:migration_stub:class:type_definition:method:prepare_condition
+	public function prepare_condition(ast_expression $value): void
+	{
+	}
+
+	###:migration_stub:class:type_definition:method:lower_cpp_condition
+	public function lower_cpp_condition(string $value, bool $negated = false): string
+	{
+		return "";
+	}
+
+	/** @return string[] Public includes needed by this type's condition operation. */
+	###:migration_stub:class:type_definition:method:condition_headers
+	public function condition_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	/** Generated capability for discarded-value updates; unsupported types reject by default. */
+	###:migration_stub:class:type_definition:method:supports_update
+	public function supports_update(update_operator $operator): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:type_definition:method:lower_cpp_update
+	public function lower_cpp_update(update_operator $operator, string $target, bool $postfix): string
+	{
+		return "";
+	}
+
+	/** Native representation of an already resolved language type. */
+	abstract public function cpp_type(): string;
+
+	/** Lower only settled literals; a missing implementation is an internal error, not source admission. */
+	###:migration_stub:class:type_definition:method:lower_cpp_literal
+	public function lower_cpp_literal(ast_expression $syntax): string
+	{
+		return "";
+	}
+
+	/** Initialize owned storage from a binding using its published copy contract or its source conversion rules. */
+	###:migration_stub:class:type_definition:method:prepare_local_initializer
+	final public function prepare_local_initializer(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** A written PHP integer declaration explicitly requests decimal parsing. */
+	###:migration_stub:class:type_definition:method:prepare_declaration_conversion
+	final public function prepare_declaration_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Select scalar work once, with carrier transport encoded independently in the prepared integer. */
+	###:migration_stub:class:type_definition:method:prepare_conversion
+	final public function prepare_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Lower a prepared operand for an overload requiring this exact native representation. */
+	###:migration_stub:class:type_definition:method:lower_cpp_exact_argument
+	public function lower_cpp_exact_argument(ast_expression $syntax, int $conversion /** uint16 */, string $operand, ?Cpp_Adapters $adapters = null): string
+	{
+		return "";
+	}
+
+	/** A concrete adapter request for an already-prepared conversion; ordinary conversions need none. */
+	###:migration_stub:class:type_definition:method:cpp_conversion_adapter
+	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	{
+		return null;
+	}
+
+	/** Consume transport flags and the already-approved scalar operation; never re-decide admission. */
+	###:migration_stub:class:type_definition:method:lower_cpp_conversion
+	final public function lower_cpp_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null, ?Cpp_Adapters $adapters = null): string
+	{
+		return "";
+	}
+
+	/** Carrier states are not scalar constant facts; do not confuse absent values with known scalar null. */
+	###:migration_stub:class:type_definition:method:convert_constant
+	final public function convert_constant(int $conversion /** uint16 */, constant_fact $value): constant_fact
+	{
+		$fact constant_fact;
+		return $fact;
+	}
+
+	/** Evaluate only a known source fact; conversion handlers may explicitly decline evaluation. */
+	###:migration_stub:class:type_definition:method:evaluate_constant
+	final public function evaluate_constant(int $conversion /** uint16 */, ast_expression $source): constant_fact
+	{
+		$fact constant_fact;
+		return $fact;
+	}
+
+	/** @return string[] Includes for the prepared payload conversion and destination carrier. */
+	###:migration_stub:class:type_definition:method:conversion_headers
+	final public function conversion_headers(int $conversion /** uint16 */): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	/** Same-type initialization needs no work; other rules are generated on the destination definition. */
+	###:migration_stub:class:type_definition:method:prepare_scalar_conversion
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:type_definition:method:lower_scalar_conversion
+	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	{
+		return "";
+	}
+
+	/** Convert only an already-checked constant; the tag distinguishes known null from unknown. */
+	###:migration_stub:class:type_definition:method:convert_scalar_constant
+	public function convert_scalar_constant(int $conversion /** uint16 */, constant_fact $value): constant_fact
+	{
+		$fact constant_fact;
+		return $fact;
+	}
+
+	/** @return string[] Public runtime includes required by storage of this type. */
+	###:migration_stub:class:type_definition:method:cpp_headers
+	public function cpp_headers(): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	/** @return string[] Public runtime includes required by the selected conversion only. */
+	###:migration_stub:class:type_definition:method:scalar_conversion_headers
+	public function scalar_conversion_headers(int $conversion /** uint16 */): vector<string> /** list<string> */
+	{
+		return [];
+	}
+
+	/** STATIC METHODS */
+	/** A literal or a plain storage read cannot modify a sibling's borrowed value. */
+	###:migration_stub:class:type_definition:method:stable_cpp_operand
+	protected static function stable_cpp_operand(ast_expression $operand): bool
+	{
+		return false;
+	}
+
+	/** A by-value source call on plain scalar reads cannot reach a sibling's ordinary local storage. */
+	###:migration_stub:class:type_definition:method:independent_local_call
+	protected static function independent_local_call(ast_expression $local, ast_expression $operand): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:type_definition:method:checked_integer_operand
+	protected static function checked_integer_operand(?ast_expression $syntax, string $value, string $parameter): string
+	{
+		return "";
+	}
+}
+
+/** A source record base or the built-in exception root. */
+abstract class inheritable_type_definition extends type_definition
+{
+	abstract public function exception_descendant(): bool;
+}

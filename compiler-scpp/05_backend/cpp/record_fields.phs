@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Both nominal and projected decoders classify fields before consuming their values. */
+final class Record_Field_Loop
+{
+	/** @param string[] $lookup @param string[] $cases @return string[] */
+	###:migration_stub:class:Record_Field_Loop:method:emit
+	###:migration_map:class:Record_Field_Loop:method:emit:parameter:lookup:from:array:to:vector<string> Keep ordered generated fragments.
+	###:migration_map:class:Record_Field_Loop:method:emit:parameter:cases:from:array:to:vector<string> Keep ordered generated fragments.
+	public static function emit(array $lookup, array $cases): vector<string>
+	{
+		return [];
+	}
+}

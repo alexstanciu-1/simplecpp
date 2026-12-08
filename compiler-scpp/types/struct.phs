@@ -1,0 +1,715 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Union field storage can be selected once every declared base chain is available. Native uint8. */
+enum record_layout_state: int
+{
+	case pending = 0;
+	case awaiting_union_fields = 1;
+	case ready = 2;
+}
+
+/** Nominal record payload/layout identity, distinct from its source value storage contract. */
+final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type
+{
+	use nominal_async_task;
+	use collection_specializations;
+	use concrete_value_storage;
+
+	/** PROPERTIES */
+	/** Native non-owning defining AST. */
+	###:migration_issue:ownership:class:record_type_definition:property:declaration:type:ast_record_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public readonly ast_record_declaration $declaration;
+	/** Owned canonical result specialization, created on first use. */
+	private ?record_result_type_definition $result = null;
+	/** Canonical shared identity published alongside the value identity before body preparation. */
+	public readonly shared_record_type_definition $shared;
+	/** Required class/interface value; structs reuse their explicit shared identity without another allocation. */
+	public readonly shared_record_type_definition $required;
+	public readonly weak_record_type_definition $weak;
+
+	/** Native non-owning publication context for relaying layout changes to embedding types and body readers. */
+	###:migration_issue:ownership:class:record_type_definition:property:dependencies:type:?Dependency_Watches Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ?Dependency_Watches $dependencies = null;
+	private ?symbol_entry $symbol = null;
+	private string $source_key = '';
+
+	/**
+	 * Live parameter contracts keyed by the other nominal record: an interface for intersections, a class for unions.
+	 * @var \WeakMap<record_type_definition,\WeakReference<intersection_type_definition|class_union_type_definition>>|null
+	 */
+	###:migration_issue:invalid_type:class:record_type_definition:property:parameter_contracts:type:?\WeakMap Review the native contract and ownership before translation.
+	private ?\WeakMap $parameter_contracts = null;
+
+	/** PREP FACTS */
+	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
+	private int $array_bytes /** uint32 */ = 0;
+	/** Prepared fact: the base relation and local field names/types have been validated. */
+	private record_layout_state $layout_state = record_layout_state::pending;
+	/** Prepared fact: callable entries for unresolved trait hooks owned by this abstract record. @var symbol_entry[] */
+	private hash<symbol_entry,string> $hook_slots /** array<string,symbol_entry> */ = [];
+	/** Prepared fact: abstract/interface obligations checked after signatures; cleared with nominal layout invalidation. */
+	public bool $method_contract_ready = false;
+	/** Prepared fact: the single resolved base, null for no base or invalidated layout. */
+	private ?inheritable_type_definition $base_type = null;
+	/** Prepared fact: non-owning validated traversal method; null for absent or invalidated contract. */
+	###:migration_issue:ownership:class:record_type_definition:property:iterator:type:?ast_function_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	private ?ast_function_declaration $iterator = null;
+	/** Prepared fact: non-owning direct interface edges, owned by this declaration generation. @var record_type_definition[] */
+	###:migration_issue:ownership:class:record_type_definition:property:interfaces:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	private array $interfaces /** list<record_type_definition> */ = [];
+	/** Prepared fact: native non-owning forwarding targets; original methods remain at their declaring owner. @var ast_function_declaration[] */
+	###:migration_issue:ownership:class:record_type_definition:property:interface_forwards:type:array Keep this index non-owning. Check positions or detached references against owner lifetime.
+	public array $interface_forwards /** array<string,ast_function_declaration> */ = [];
+	/**
+	 * Prepared fact: distinct interface contracts paired with their selected implementation; native non-owning.
+	 * @var list<array{ast_function_declaration,ast_function_declaration}>
+	 */
+	###:migration_issue:record_shape:class:record_type_definition:property:interface_adaptations:type:array Keep ordered pairs of declaration references without duplicating method bodies.
+	public array $interface_adaptations /** list<array{ast_function_declaration,ast_function_declaration}> */ = [];
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:record_type_definition:method:__construct
+	public function __construct(ast_record_declaration $declaration)
+	{
+		throw new \Exception("Unported class:record_type_definition:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:record_type_definition:method:structural_encoding
+	public function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	/** Share the nominal pair while signatures retain it. Both cache links are weak across generations. */
+	###:migration_stub:class:record_type_definition:method:intersection
+	public function intersection(shared_record_type_definition $capability): intersection_type_definition
+	{
+		throw new \Exception("Unported class:record_type_definition:method:intersection");
+	}
+
+	/** Select the nearest common class and intern the pair in canonical name order. */
+	###:migration_stub:class:record_type_definition:method:class_union
+	public function class_union(self $other): ?class_union_type_definition
+	{
+		return null;
+	}
+
+	/** Bare classes/interfaces use required shared values; bare structs retain inline values. */
+	###:migration_stub:class:record_type_definition:method:default_type
+	public function default_type(): type_definition
+	{
+		throw new \Exception("Unported class:record_type_definition:method:default_type");
+	}
+
+	/** Bind the declaration to this publication before following any forward field references. */
+	###:migration_stub:class:record_type_definition:method:bind_layout
+	public function bind_layout(string $source_key, symbol_entry $symbol, Dependency_Watches $dependencies): void
+	{
+	}
+
+	###:migration_stub:class:record_type_definition:method:dependency_source_key
+	public function dependency_source_key(): string
+	{
+		return "";
+	}
+
+	/** Drop stale field links and relay invalidation once for the previously completed layout. */
+	###:migration_stub:class:record_type_definition:method:invalidate_dependencies
+	public function invalidate_dependencies(): void
+	{
+	}
+
+	###:migration_stub:class:record_type_definition:method:layout_ready
+	public function layout_ready(): bool
+	{
+		return false;
+	}
+
+	/** Resolve children first; diagnose inline cycles and the deferred recursive concrete-field boundary. @param bool[] $active */
+	###:migration_stub:class:record_type_definition:method:prepare_layout
+	###:migration_map:class:record_type_definition:method:prepare_layout:parameter:active:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	public function prepare_layout(scope $symbols, array &$active /** array<string,bool> */, ?preparation_work $work, hash<\RuntimeException,string> &$failed, bool $concrete_field = false): record_layout_state
+	{
+		throw new \Exception("Unported class:record_type_definition:method:prepare_layout");
+	}
+
+	###:migration_stub:class:record_type_definition:method:prepare_members
+	private function prepare_members(scope $symbols, hash<bool,string> &$active, ?preparation_work $work, hash<\RuntimeException,string> &$failed): record_layout_state
+	{
+		throw new \Exception("Unported layout preparation");
+	}
+
+	/** Finish only dirty holders. A failed resolution remains pending for the next generation. */
+	###:migration_stub:class:record_type_definition:method:finish_union_fields
+	public function finish_union_fields(scope $symbols): void
+	{
+	}
+
+	/** Check once after ordinary signature preparation; all bodies consume the settled method. */
+	###:migration_stub:class:record_type_definition:method:prepare_iterator
+	public function prepare_iterator(scope $symbols): void
+	{
+	}
+
+	###:migration_stub:class:record_type_definition:method:iteration
+	public function iteration(): ?iterable_type
+	{
+		return null;
+	}
+
+	###:migration_stub:class:record_type_definition:method:iteration_method
+	public function iteration_method(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	###:migration_stub:class:record_type_definition:method:iteration_value_type
+	public function iteration_value_type(): type_definition
+	{
+		throw new \Exception("Unported class:record_type_definition:method:iteration_value_type");
+	}
+
+	###:migration_stub:class:record_type_definition:method:iteration_key_type
+	public function iteration_key_type(): ?type_definition
+	{
+		return null;
+	}
+
+	###:migration_stub:class:record_type_definition:method:lower_cpp_iteration_storage
+	public function lower_cpp_iteration_storage(bool $keyed): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:record_type_definition:method:lower_cpp_iteration_initialize
+	public function lower_cpp_iteration_initialize(string $receiver, string $prefix = ''): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:record_type_definition:method:lower_cpp_iteration_next
+	public function lower_cpp_iteration_next(string $receiver, string $value, ?string $key, string $prefix = ''): string
+	{
+		return "";
+	}
+
+	/** Direct implemented or extended interfaces in source order. @return record_type_definition[] */
+	###:migration_stub:class:record_type_definition:method:interfaces
+	###:migration_map:class:record_type_definition:method:interfaces:return:from:array:to:vector<record_type_definition> Preserve occurrence order.
+	public function interfaces(): array /** list<record_type_definition> */
+	{
+		return [];
+	}
+
+	/** Collect distinct reachable interfaces once per query. @param record_type_definition[] $seen */
+	###:migration_stub:class:record_type_definition:method:collect_interfaces
+	###:migration_map:class:record_type_definition:method:collect_interfaces:parameter:seen:from:array:to:hash<record_type_definition,string> Preserve string keys and insertion order.
+	private function collect_interfaces(array &$seen /** array<string,record_type_definition> */): void
+	{
+	}
+
+	/** Read original obligations through settled edges. @return ast_function_declaration[] */
+	###:migration_stub:class:record_type_definition:method:interface_requirements
+	###:migration_map:class:record_type_definition:method:interface_requirements:return:from:array:to:vector<ast_function_declaration> Preserve occurrence order.
+	public function interface_requirements(?string $name = null): array /** list<ast_function_declaration> */
+	{
+		return [];
+	}
+
+	/** Select the prepared called-type specialization for a generated static interface forward. */
+	###:migration_stub:class:record_type_definition:method:forward_implementation
+	public function forward_implementation(ast_function_declaration $method): ast_function_declaration
+	{
+		throw new \Exception("Unported static forward");
+	}
+
+	/** A prepared interface slot can add dispatch to an inherited ordinary implementation. */
+	###:migration_stub:class:record_type_definition:method:interface_dispatch
+	public function interface_dispatch(string $name): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:record_type_definition:method:array_bytes
+	public function array_bytes(): int /** uint32 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:record_type_definition:method:base
+	public function base(): ?self
+	{
+		return null;
+	}
+
+	###:migration_stub:class:record_type_definition:method:exception_base
+	public function exception_base(): ?type_exception
+	{
+		return null;
+	}
+
+	/** Source inheritance follows the existing nominal links to the canonical runtime root. */
+	###:migration_stub:class:record_type_definition:method:exception_descendant
+	public override function exception_descendant(): bool
+	{
+		return false;
+	}
+
+	/** Default construction must satisfy the effective authored or synthesized contract. */
+	###:migration_stub:class:record_type_definition:method:requires_constructor_inputs
+	public function requires_constructor_inputs(): bool
+	{
+		return false;
+	}
+
+	/** The effective constructor remains owned by its original declaration. */
+	###:migration_stub:class:record_type_definition:method:constructor
+	public function constructor(): ?ast_function_declaration
+	{
+		return null;
+	}
+
+	/** Nearest instance-field declaration; access checks never retry a hidden base field. */
+	###:migration_stub:class:record_type_definition:method:field
+	public function field(string $name): ?ast_instance_field
+	{
+		return null;
+	}
+
+	/** Each visited record owns its local indexes; return the original declaration for binding. */
+	###:migration_stub:class:record_type_definition:method:static_data_member
+	public function static_data_member(string $name, bool $properties, bool $constants, scope $symbols,
+		dependency_watcher $watcher, ?Dependency_Watches $dependencies): ?ast_literal_declaration
+	{
+		return null;
+	}
+
+	/** Publish only after the entire record contract succeeds. @param ast_function_declaration[] $hooks */
+	###:migration_stub:class:record_type_definition:method:settle_hook_slots
+	###:migration_map:class:record_type_definition:method:settle_hook_slots:parameter:hooks:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
+	public function settle_hook_slots(array $hooks /** array<string,ast_function_declaration> */): void
+	{
+	}
+
+	/** Authored methods and the selected abstract declarations native layout and descendant checks must see. @return ast_function_declaration[] */
+	###:migration_stub:class:record_type_definition:method:effective_methods
+	###:migration_map:class:record_type_definition:method:effective_methods:return:from:array:to:hash<ast_function_declaration,string> Preserve string keys and insertion order.
+	public function effective_methods(): array /** array<string,ast_function_declaration> */
+	{
+		return [];
+	}
+
+	/** Follow settled ancestry while observing absent nearer methods as well as the selected contract. */
+	###:migration_stub:class:record_type_definition:method:method_symbol
+	public function method_symbol(string $name, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, ?ast_node $call = null): ?symbol_entry
+	{
+		return null;
+	}
+
+	/** Native layout follows validated written virtual contracts, including inherited ones. */
+	###:migration_stub:class:record_type_definition:method:polymorphic
+	public function polymorphic(): bool
+	{
+		return false;
+	}
+
+	/** Protected access uses lexical ancestry and, for instance members, the receiver's declared type. */
+	###:migration_stub:class:record_type_definition:method:permits_protected_access
+	public function permits_protected_access(ast_node $context, ?self $receiver = null,
+		?dependency_watcher $watcher = null): bool
+	{
+		return false;
+	}
+
+	/** Settled nominal ancestry includes the concrete base chain and all reachable interfaces. */
+	###:migration_stub:class:record_type_definition:method:derives_from
+	public function derives_from(self $ancestor): bool
+	{
+		return false;
+	}
+
+	/** Keep inherited declarations at their owner and reject unsupported hiding. */
+	###:migration_stub:class:record_type_definition:method:validate_inherited_members
+	private function validate_inherited_members(self $parent): void
+	{
+	}
+
+	###:migration_stub:class:record_type_definition:method:supports_async_parameter
+	public function supports_async_parameter(): bool
+	{
+		return false;
+	}
+
+	/** Check ownership of every base and embedded field before publishing its task binding. */
+	###:migration_stub:class:record_type_definition:method:supports_async_storage
+	protected function supports_async_storage(): bool
+	{
+		return false;
+	}
+
+	/** A base subobject or handle may name an abstract record; standalone inline storage requires a concrete value. */
+	###:migration_stub:class:record_type_definition:method:require_complete_value
+	public function require_complete_value(ast_node $site, bool $runtime_owned = false): void
+	{
+	}
+
+	/** An inline value cleans up in its lexical scope; native allocation and container helpers require public access. */
+	###:migration_stub:class:record_type_definition:method:require_destruction
+	public function require_destruction(ast_node $site, bool $runtime_owned = false): void
+	{
+	}
+
+	###:migration_stub:class:record_type_definition:method:supports_inferred_local
+	public function supports_inferred_local(): bool
+	{
+		return false;
+	}
+
+	/** Snapshot a field value before overwriting storage that might own its containing allocation. */
+	###:migration_stub:class:record_type_definition:method:lower_scalar_conversion
+	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	{
+		return "";
+	}
+
+	/** Emission demand belongs to live source watches, including standalone preparation. */
+	###:migration_stub:class:record_type_definition:method:uses_helper
+	public function uses_helper(dependency_use $use): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:record_type_definition:method:record_result
+	public function record_result(): record_result_type_definition
+	{
+		throw new \Exception("Unported class:record_type_definition:method:record_result");
+	}
+
+	/** Separate source records from synthesized functions, owners and variables in the enclosing app namespace. */
+	###:migration_stub:class:record_type_definition:method:cpp_namespace
+	public function cpp_namespace(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:record_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:record_type_definition:method:handle_name
+	public function handle_name(string $family): string
+	{
+		return "";
+	}
+
+	/** STATIC METHODS */
+	/** Prepare each nested layout dependency in storage order, with the caller's active cycle path. @param bool[] $active */
+	###:migration_stub:class:record_type_definition:method:prepare_collection_records
+	###:migration_map:class:record_type_definition:method:prepare_collection_records:parameter:active:from:array:to:hash<bool,string> Preserve string keys and insertion order.
+	private static function prepare_collection_records(application_collection_type $type, scope $symbols,
+		array &$active /** array<string,bool> */, ?preparation_work $work, hash<\RuntimeException,string> &$failed): void
+	{
+	}
+}
+
+/** Canonical identity of a strong owner or weak observer of an application record. */
+abstract class record_handle_definition extends type_definition
+{
+	use concrete_value_storage;
+	use concrete_async_task;
+
+	/** Native non-owning payload identity. */
+	###:migration_issue:ownership:class:record_handle_definition:property:payload:type:record_type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	public readonly record_type_definition $payload;
+
+	###:migration_stub:class:record_handle_definition:method:__construct
+	protected function __construct(string $family, record_type_definition $payload, ?string $name = null)
+	{
+		throw new \Exception("Unported class:record_handle_definition:method:__construct");
+	}
+
+	###:migration_stub:class:record_handle_definition:method:supports_async_parameter
+	public function supports_async_parameter(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:record_handle_definition:method:supports_inferred_local
+	public function supports_inferred_local(): bool
+	{
+		return false;
+	}
+}
+
+/** Observer of an exact struct allocation, e.g. weak<Point>. Only lock() exposes its payload. */
+final class weak_record_type_definition extends record_handle_definition
+{
+	private ?runtime_function $emptiness = null;
+
+	###:migration_stub:class:weak_record_type_definition:method:__construct
+	public function __construct(record_type_definition $payload)
+	{
+		throw new \Exception("Unported class:weak_record_type_definition:method:__construct");
+	}
+
+	###:migration_stub:class:weak_record_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** Observe the handle's control block without attempting to lock the payload. */
+	###:migration_stub:class:weak_record_type_definition:method:runtime_method
+	public function runtime_method(string $name): ?runtime_function
+	{
+		return null;
+	}
+}
+
+/** Exact record owner contract: explicit shared<Struct>, required Class or optional ?Class. */
+final class shared_record_type_definition extends record_handle_definition
+{
+	use collection_specializations;
+	use hash_key_specializations;
+
+	/** PROPERTIES */
+	/** Semantic presence contract; both variants use the same native owner. */
+	public readonly bool $required;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:shared_record_type_definition:method:__construct
+	public function __construct(record_type_definition $payload, bool $required = false)
+	{
+		throw new \Exception("Unported class:shared_record_type_definition:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:shared_record_type_definition:method:supports_static_property
+	public function supports_static_property(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:shared_record_type_definition:method:structural_encoding
+	public function structural_encoding(): ?encoding_shape
+	{
+		return null;
+	}
+
+	###:migration_stub:class:shared_record_type_definition:method:mutates_referenced_value
+	public function mutates_referenced_value(): bool
+	{
+		return false;
+	}
+
+	/** Borrow the payload's settled traversal while the emitter retains this shared allocation. */
+	###:migration_stub:class:shared_record_type_definition:method:iteration
+	public function iteration(): ?iterable_type
+	{
+		return null;
+	}
+
+	/** A condition observes ownership without retaining the allocation. */
+	###:migration_stub:class:shared_record_type_definition:method:prepare_condition
+	public function prepare_condition(ast_expression $value): void
+	{
+	}
+
+	###:migration_stub:class:shared_record_type_definition:method:lower_cpp_condition
+	public function lower_cpp_condition(string $value, bool $negated = false): string
+	{
+		return "";
+	}
+
+	/** Allocation identity is unchanged by field mutations or adjusted base/interface views. */
+	###:migration_stub:class:shared_record_type_definition:method:lower_cpp_hash_key
+	public function lower_cpp_hash_key(string $key): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:class:shared_record_type_definition:method:lower_cpp_key_equal
+	public function lower_cpp_key_equal(string $left, string $right): ?string
+	{
+		return null;
+	}
+
+	/** Ordinary and strict equality use allocation identity for owners and presence for null. */
+	###:migration_stub:class:shared_record_type_definition:method:prepare_binary
+	public function prepare_binary(ast_binary_expression $value): void
+	{
+	}
+
+	/** Preserve effects of a null-valued expression and evaluate operands once in source order. */
+	###:migration_stub:class:shared_record_type_definition:method:lower_prepared_binary
+	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
+		bool $bare_comparison = false): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:shared_record_type_definition:method:cpp_direct_binary
+	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
+	{
+		return false;
+	}
+
+	/** A view follows settled ancestry and preserves the allocation identity. */
+	###:migration_stub:class:shared_record_type_definition:method:admits_view
+	private function admits_view(self $source): bool
+	{
+		return false;
+	}
+
+	/** Same-payload contracts share storage; required destinations check potentially empty owners. */
+	###:migration_stub:class:shared_record_type_definition:method:prepare_scalar_conversion
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Select the shared-view pattern from settled conversion facts; no ancestry query occurs here. */
+	###:migration_stub:class:shared_record_type_definition:method:cpp_conversion_adapter
+	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	{
+		return null;
+	}
+
+	/** Emit remaining presence/empty conversion after any concrete view adapter. */
+	###:migration_stub:class:shared_record_type_definition:method:lower_scalar_conversion
+	public function lower_scalar_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:shared_record_type_definition:method:convert_scalar_constant
+	public function convert_scalar_constant(int $conversion /** uint16 */, constant_fact $value): constant_fact
+	{
+		$fact constant_fact;
+		return $fact;
+	}
+
+	###:migration_stub:class:shared_record_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+}
+
+/** Closed class contract, e.g. NameExpr|FieldExpr, stored as its nearest common class owner. */
+final class class_union_type_definition extends type_definition
+{
+	/** PROPERTIES */
+	private readonly record_type_definition $first;
+	private readonly record_type_definition $second;
+	public readonly shared_record_type_definition $base;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:class_union_type_definition:method:__construct
+	public function __construct(record_type_definition $first, record_type_definition $second, shared_record_type_definition $base)
+	{
+		throw new \Exception("Unported class:class_union_type_definition:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:class_union_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** A member receiver uses the native base view; forwarding a whole field retains the closed contract. */
+	###:migration_stub:class:class_union_type_definition:method:receiver_view
+	public function receiver_view(ast_expression $value): ?shared_record_type_definition
+	{
+		return null;
+	}
+
+	###:migration_stub:class:class_union_type_definition:method:mutates_referenced_value
+	public function mutates_referenced_value(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:class_union_type_definition:method:has_arm
+	public function has_arm(record_type_definition $record): bool
+	{
+		return false;
+	}
+
+	/** The tested arm was admitted by object-access preparation. */
+	###:migration_stub:class:class_union_type_definition:method:remaining_arm
+	public function remaining_arm(record_type_definition $tested): shared_record_type_definition
+	{
+		throw new \Exception("Unported class:class_union_type_definition:method:remaining_arm");
+	}
+
+	/** Test membership before choosing the existing shared-owner conversion. */
+	###:migration_stub:class:class_union_type_definition:method:prepare_scalar_conversion
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	###:migration_stub:class:class_union_type_definition:method:cpp_conversion_adapter
+	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	{
+		return null;
+	}
+}
+
+/** A required class and capability on one allocation, e.g. Base&Readable. */
+final class intersection_type_definition extends type_definition
+{
+	/** PROPERTIES */
+	public readonly shared_record_type_definition $base;
+	public readonly shared_record_type_definition $capability;
+
+	/** CONSTRUCTOR */
+	###:migration_stub:class:intersection_type_definition:method:__construct
+	public function __construct(shared_record_type_definition $base, shared_record_type_definition $capability)
+	{
+		throw new \Exception("Unported class:intersection_type_definition:method:__construct");
+	}
+
+	/** METHODS */
+	###:migration_stub:class:intersection_type_definition:method:cpp_type
+	public function cpp_type(): string
+	{
+		return "";
+	}
+
+	/** Select the occurrence's shared receiver before ordinary field or method preparation. */
+	###:migration_stub:class:intersection_type_definition:method:receiver_view
+	public function receiver_view(ast_name_expression $syntax, scope $symbols, ast_function_body $body, ?Dependency_Watches $dependencies): ?shared_record_type_definition
+	{
+		return null;
+	}
+
+	/** Prove both components from the declared argument type and record the native view adjustments. */
+	###:migration_stub:class:intersection_type_definition:method:prepare_scalar_conversion
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
+	{
+		return 0;
+	}
+
+	/** Bind once by transferring the input snapshot into one owner and setting its two typed views. */
+	###:migration_stub:class:intersection_type_definition:method:cpp_conversion_adapter
+	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
+	{
+		return null;
+	}
+
+	/** Transfer the retained owner to a constituent view; the source parameter is a by-value snapshot. */
+	###:migration_stub:class:intersection_type_definition:method:project
+	public function project(shared_record_type_definition $target, int $conversion /** uint16 */): cpp_inline_adapter
+	{
+		throw new \Exception("Unported class:intersection_type_definition:method:project");
+	}
+}
