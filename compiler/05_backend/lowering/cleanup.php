@@ -248,12 +248,50 @@ final readonly class lowered_throw implements lowered_operation
 	}
 }
 
-/** One instruction with its statically ordered cleanup obligations. A branch has one list per successor. */
+/** Persistent lexical stack. Edges share the prefix of guards that was live at their origin. */
+final readonly class lowered_live_guard
+{
+	public function __construct(public lowered_cleanup_local $local, public ?self $previous)
+	{
+	}
+}
+
+/** An exit describes the live guards down to (but excluding) each destination's stack. */
 final readonly class lowered_cleanup_edge
 {
-	/** @param lowered_cleanup_local[] $actions @param lowered_cleanup_local[] $otherwise @param lowered_cleanup_local[] $transferred */
-	public function __construct(public object $step, public array $actions, public array $otherwise = [], public ?lowered_label $unwind = null, public array $transferred = [])
+	public function __construct(public object $step, private ?lowered_live_guard $live,
+		private ?lowered_live_guard $stop, private ?lowered_live_guard $other_stop, public ?lowered_label $unwind)
 	{
+	}
+
+	private function transfers(lowered_cleanup_local $local): bool
+	{
+		return $local->destructor instanceof lowered_destructor
+			&& ($local->receiver === $this->step->value || $local->receiver->aggregate === $this->step->value);
+	}
+
+	/** Guards disarmed when ownership of the returned record leaves this frame. */
+	public function transferred(): \Generator
+	{
+		for ($node = $this->live; $node !== $this->stop; $node = $node->previous) {
+			if ($this->transfers($node->local)) yield $node->local;
+		}
+	}
+
+	/** Expand ordered destruction only for consumers that explicitly emit or inspect it.
+	 * @return lowered_cleanup_local[]
+	 */
+	public function actions(bool $otherwise = false): array
+	{
+		$actions = [];
+		$stop = $otherwise ? $this->other_stop : $this->stop;
+		$kind = !$otherwise && $this->step instanceof lowered_exit ? $this->step->kind : null;
+		for ($node = $this->live; $node !== $stop; $node = $node->previous) {
+			if ($kind === scalar_return::record_transfer_out && $this->transfers($node->local)) continue;
+			if ($kind === scalar_return::record_transfer && $node->local->receiver === $this->step->value) continue;
+			$actions[] = $node->local;
+		}
+		return $actions;
 	}
 
 	/** @param lowered_cleanup_local[] $actions */
@@ -263,29 +301,26 @@ final readonly class lowered_cleanup_edge
 	}
 }
 
-/** Resolve exit actions once, on the function's lowered lexical regions, before either target runs. */
+/** Resolve the live guard range for each exit before either target runs. */
 final class Cleanup_Planner
 {
-	/** @var list<list<lowered_cleanup_local>> */
+	private ?lowered_live_guard $live = null;
+	/** @var list<?lowered_live_guard> Live stack at entry to each lexical region. */
 	private array $regions = [];
 	/** @var list<lowered_label> Innermost exceptional successor retains its enclosing scope. */
 	private array $handlers = [];
 
-	/** @return lowered_cleanup_local[] */
-	private function leaving(int $depth /** uint32 */): array
+	/** A transfer within the current region leaves all its guards live. */
+	private function destination(int $depth): ?lowered_live_guard
 	{
-		$actions = [];
-		for ($i = count($this->regions) - 1; $i >= $depth; --$i) {
-			foreach (array_reverse($this->regions[$i]) as $local) $actions[] = $local;
-		}
-		return $actions;
+		return $depth >= count($this->regions) ? $this->live : $this->regions[$depth];
 	}
 
 	/** @param object[] $steps @return object[] Attach obligations at the execution point where the edge originates. */
 	public function body(array $steps): array
 	{
 		foreach ($steps as $i => $step) {
-			$actions = $otherwise = $transferred = [];
+			$live = $stop = $other_stop = $this->live;
 			$unwind = null;
 			if ($step instanceof structured_for) $step->body = $this->body($step->body);
 			elseif ($step instanceof structured_region) $steps[$i] = new structured_region($step->role, $this->body($step->steps));
@@ -299,32 +334,28 @@ final class Cleanup_Planner
 				if ($step->enter) $this->handlers[] = $step->handler;
 				else array_pop($this->handlers);
 			}
-			elseif ($step instanceof lowered_region) $this->regions[] = [];
-			elseif ($step instanceof lowered_cleanup_local) $this->regions[array_key_last($this->regions)][] = $step;
-			elseif ($step === lowered_scope::leave) $actions = array_reverse(array_pop($this->regions));
-			elseif ($step instanceof structured_continue) $actions = $this->leaving($step->update->depth);
-			elseif ($step instanceof lowered_jump) $actions = $this->leaving($step->target->depth);
+			elseif ($step instanceof lowered_region) $this->regions[] = $live;
+			elseif ($step instanceof lowered_cleanup_local) $this->live = new lowered_live_guard($step, $live);
+			elseif ($step === lowered_scope::leave) $this->live = $stop = array_pop($this->regions);
+			elseif ($step instanceof structured_continue) $stop = $this->destination($step->update->depth);
+			elseif ($step instanceof lowered_jump) $stop = $this->destination($step->target->depth);
 			elseif ($step instanceof lowered_branch) {
-				$actions = $this->leaving($step->yes->depth);
-				$otherwise = $this->leaving($step->no->depth);
+				$stop = $this->destination($step->yes->depth);
+				$other_stop = $this->destination($step->no->depth);
 			} elseif ($step instanceof lowered_exit || ($step instanceof lowered_operation && $step->may_throw())) {
 				$unwind = $step->may_throw() ? (end($this->handlers) ?: null) : null;
-				$actions = $this->leaving($step instanceof lowered_exit ? 0 : ($unwind?->depth ?? 0));
-				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer_out) {
-					$stays = [];
-					foreach ($actions as $action) {
-						if ($action->destructor instanceof lowered_destructor && ($action->receiver === $step->value || $action->receiver->aggregate === $step->value)) $transferred[] = $action;
-						else $stays[] = $action;
+				$stop = $this->destination($step instanceof lowered_exit ? 0 : ($unwind?->depth ?? 0));
+				if ($step instanceof lowered_exit && $unwind !== null) $other_stop = $this->destination($unwind->depth);
+				// A nonthrowing transfer needs no edge if every remaining guard belongs to its receiver.
+				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {
+					while ($stop !== $live && $live->local->receiver === $step->value && $other_stop === $live) {
+						$other_stop = $live = $live->previous;
 					}
-					$actions = $stays;
-				} elseif ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {
-					$actions = array_values(array_filter($actions, static fn($action) => $action->receiver !== $step->value));
 				}
-				if ($step instanceof lowered_exit && $unwind !== null) $otherwise = $this->leaving($unwind->depth);
 			} elseif (!$step instanceof lowered_operation && !$step instanceof lowered_label) {
 				throw new \LogicException('Unclassified cleanup effect: ' . $step::class);
 			}
-			if ($actions || $otherwise || $unwind !== null || $transferred) $steps[$i] = new lowered_cleanup_edge($step, $actions, $otherwise, $unwind, $transferred);
+			if ($live !== $stop || $live !== $other_stop || $unwind !== null) $steps[$i] = new lowered_cleanup_edge($step, $live, $stop, $other_stop, $unwind);
 		}
 		return $steps;
 	}

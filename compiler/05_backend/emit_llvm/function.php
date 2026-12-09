@@ -30,7 +30,7 @@ trait Scalar_Llvm_Function
 		foreach ($fn->structured_control ? Llvm_Structured::instructions($fn->instructions) : $fn->instructions as $step) {
 			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
 			$step = $edge?->step ?? $step;
-			$actions = $edge?->actions ?? [];
+			$actions = $edge?->actions() ?? [];
 			if ($step instanceof lowered_protection) {
 				if ($step->enter) $flow->handlers[] = $step;
 				else array_pop($flow->handlers);
@@ -38,7 +38,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof structured_continue || $step instanceof lowered_scope || $step instanceof lowered_region || $step instanceof lowered_label || $step instanceof lowered_jump || $step instanceof lowered_branch) {
-				$text .= $flow->instruction($step, $actions, $edge?->otherwise ?? []);
+				$text .= $flow->instruction($step, $actions, $edge?->actions(true) ?? []);
 				continue;
 			}
 			if (!$flow->open) continue;
@@ -278,7 +278,7 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step instanceof lowered_exit) {
-				$on_failure = $edge?->unwind !== null ? $edge->otherwise : $actions;
+				$on_failure = $edge?->unwind !== null ? $edge->actions(true) : $actions;
 				if ($step->kind === scalar_return::record_transfer_out) {
 					$text .= $flow->drops($actions) . "  ret void\n";
 					$flow->open = false;

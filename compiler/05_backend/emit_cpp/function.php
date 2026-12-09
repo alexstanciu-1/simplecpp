@@ -67,7 +67,9 @@ trait Scalar_Cpp_Function
 			if ($enclosing_braces && ($position === 0 || $position === array_key_last($steps))) continue;
 			// Native lexical lifetimes implement the lowered exit actions.
 			if ($step instanceof lowered_cleanup_edge) {
-				foreach ($step->transferred as $guard) $text .= "    guard_$guard->name.receiver = nullptr;\n";
+				if ($step->step instanceof lowered_exit && $step->step->kind === scalar_return::record_transfer_out) {
+					foreach ($step->transferred() as $guard) $text .= "    guard_$guard->name.receiver = nullptr;\n";
+				}
 				$step = $step->step;
 			}
 			if ($step instanceof lowered_protection) {

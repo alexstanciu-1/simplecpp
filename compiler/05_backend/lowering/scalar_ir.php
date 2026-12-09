@@ -465,9 +465,9 @@ final class scalar_function
 				$op = $step->step;
 				$kind = $op instanceof lowered_operation && $op->may_throw() ? ($op instanceof lowered_exit ? 'drop or unwind to caller' : 'unwind to caller') : 'drop';
 				if ($step->unwind !== null) $kind = $op instanceof lowered_exit ? 'drop' : 'unwind to ' . $step->unwind->name;
-				$text .= rtrim($this->dump_steps([$op])) . " ; $kind " . lowered_cleanup_edge::names($step->actions)
-					. ($op instanceof lowered_branch ? ' else ' . lowered_cleanup_edge::names($step->otherwise) : '')
-					. ($op instanceof lowered_exit && $step->unwind !== null ? ' unwind to ' . $step->unwind->name . ' ' . lowered_cleanup_edge::names($step->otherwise) : '') . "\n";
+				$text .= rtrim($this->dump_steps([$op])) . " ; $kind " . lowered_cleanup_edge::names($step->actions())
+					. ($op instanceof lowered_branch ? ' else ' . lowered_cleanup_edge::names($step->actions(true)) : '')
+					. ($op instanceof lowered_exit && $step->unwind !== null ? ' unwind to ' . $step->unwind->name . ' ' . lowered_cleanup_edge::names($step->actions(true)) : '') . "\n";
 				continue;
 			}
 			if ($step instanceof lowered_segment_value_slot) {
