@@ -46,7 +46,8 @@ def peer_roundtrip(work):
     # Cross the inline input threshold. Calls also reveal operand order and multiplicity.
     values = ', '.join(f'mark({i})' for i in range(33))
     source = f"""slots: dynamic = cppPass(phpPass(jsPass(({values}))))
-return 8 if count(slots) == 33 and slots[-1] == 32 else 1
+same_items: dynamic = [{', '.join(map(str, range(33)))}]
+return 8 if count(slots) == 33 and slots[-1] == 32 and slots != same_items else 1
 """
     write_app(app, 'py', {'main': source})
     (app / 'peer.cpp').write_text('dynamic cppPass(dynamic x) {return x;} int mark(int x) {echo x; return x;}')

@@ -103,35 +103,46 @@ trait Lowered_Boxes
 		unset($this->breaks[$id], $this->continues[$id]);
 	}
 
-	/** Closed literals have no external operands. The runtime factory consumes entries in source order. */
-	private function keyed_box_literal(boxed_type_definition $type, ast_keyed_collection_expression $source): lowered_native_adapter
+	/** Evaluate nonliteral values in source order and pass their snapshots to the keyed factory. */
+	private function keyed_box_literal(builtin_drop $kind, ast_keyed_collection_expression $source): scalar_place
 	{
-		$entries = [];
-		$headers = $type->cpp_headers();
-		foreach ($source->entries as $entry) {
-			$key = $entry->key;
-			$value = $entry->value;
-			if (!$key instanceof ast_string_expression && !$key instanceof ast_integer_expression) Scalar_Lowering::unsupported($key);
-			if ($value instanceof ast_collection_expression && !$value->elements && $value->type_def() === $type) {
-				$operand = $type->lower_cpp_empty();
-			} elseif ($value instanceof ast_string_expression || $value instanceof ast_integer_expression
-				|| $value instanceof ast_float_expression || $value instanceof ast_keyword_expression) {
-				$operand = $value->type_def()->lower_cpp_literal($value);
-			} else Scalar_Lowering::unsupported($value);
-			$entries[] = '{' . $type->lower_cpp_key($key, $key->type_def()->lower_cpp_literal($key)) . ', '
-				. $type->lower_cpp_exact_argument($value, $entry->conversion, $operand) . '}';
-			array_push($headers, ...$type->conversion_headers($entry->conversion));
-		}
-		$expression = Cpp_List_Initialization::expression($type->keyed_initialization(), $entries);
-		return new lowered_native_adapter(new cpp_inline_adapter('initialize_box', [], $type, 'return ' . $expression . ';',
-			false, headers: array_values(array_unique($headers))));
+		$type = $source->type_def();
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($kind, $source, $type, $out) {
+			$params = $args = $entries = [];
+			$headers = $type->cpp_headers();
+			foreach ($source->entries as $entry) {
+				$key = $entry->key;
+				$value = $entry->value;
+				if (!$key instanceof ast_string_expression && !$key instanceof ast_integer_expression) Scalar_Lowering::unsupported($key);
+				$literal = match (true) {
+					$value instanceof ast_collection_expression && !$value->elements && $value->type_def() === $type => $type->lower_cpp_empty(),
+					$value instanceof ast_string_expression, $value instanceof ast_integer_expression,
+					$value instanceof ast_float_expression, $value instanceof ast_keyword_expression => $value->type_def()->lower_cpp_literal($value),
+					default => null,
+				};
+				if ($literal !== null) {
+					$operand = $type->lower_cpp_exact_argument($value, $entry->conversion, $literal);
+					array_push($headers, ...$type->conversion_headers($entry->conversion));
+				} else {
+					$operand = 'item' . count($args);
+					$params[] = new cpp_adapter_parameter($type, $operand, cpp_adapter_mode::const_reference);
+					$args[] = new lowered_runtime_argument($kind->value, $this->boxed_input($kind, $value, $entry->conversion));
+				}
+				$entries[] = '{' . $type->lower_cpp_key($key, $key->type_def()->lower_cpp_literal($key)) . ', ' . $operand . '}';
+			}
+			$expression = Cpp_List_Initialization::expression($type->keyed_initialization(), $entries);
+			$this->numeric_recipe(new cpp_inline_adapter('initialize_box', $params, $type, 'return ' . $expression . ';',
+				false, headers: array_values(array_unique($headers))), $args, $out);
+		});
+		return $out;
 	}
 
 	/** Initialize the local box and register its cleanup in the current scope. */
 	private function box_local(ast_local_declaration $local, builtin_drop $kind): void
 	{
 		$source = $local->initializer;
-		if ((self::extracted_cast($source) || ($source::class === ast_collection_expression::class && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
+		if ((self::extracted_cast($source) || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
 			|| $source instanceof ast_call_expression && $source->has_direct_signature() || $source instanceof ast_binary_expression
 			|| $source instanceof ast_keyed_collection_expression && $source->entries && $source->source()->flavor !== flavor::python) && $source->type_def() === $local->type_def()) {
 			$this->locals[spl_object_id($local)] = $this->box_operand($source);
@@ -227,6 +238,26 @@ trait Lowered_Boxes
 		$this->numeric_recipe($factory, [], $list);
 		foreach ($source->elements as $i => $element) $this->scoped(fn() => $this->append_boxed_item($list, $kind, $source, $i));
 		return $list;
+	}
+
+	/** Snapshot tuple operands left to right before invoking the immutable tuple factory. */
+	private function python_tuple(ast_tuple_expression $source, builtin_drop $kind): scalar_place
+	{
+		$type = $source->type_def();
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($source, $kind, $type, $out) {
+			$params = $args = $names = [];
+			foreach ($source->elements as $i => $element) {
+				$names[] = $name = 'item' . $i;
+				$params[] = new cpp_adapter_parameter($type, $name, cpp_adapter_mode::const_reference);
+				$args[] = new lowered_runtime_argument($kind->value, $this->boxed_input($kind, $element, $source->element_conversion($i)));
+			}
+			$binding = $type->tuple_initialization();
+			$expression = $names ? Cpp_List_Initialization::expression($binding, $names) : "$binding->factory(nullptr, 0)";
+			$this->numeric_recipe(new cpp_inline_adapter('python_tuple', $params, $type, 'return ' . $expression . ';', false,
+				headers: $type->cpp_headers()), $args, $out);
+		});
+		return $out;
 	}
 
 	/** Evaluate one collection initializer and append its boxed result. */
@@ -413,6 +444,7 @@ trait Lowered_Boxes
 			return $slot;
 		}
 		if ($operand->source()->flavor === flavor::python) {
+			if ($operand instanceof ast_tuple_expression) return $this->python_tuple($operand, $kind);
 			if ($operand::class === ast_collection_expression::class) return $this->python_list($operand, $kind);
 			if ($operand instanceof ast_index_expression && self::box_kind($operand->receiver->type_def()) === $kind) return $this->python_box_access($operand, null);
 		}
@@ -430,14 +462,7 @@ trait Lowered_Boxes
 			return $slot;
 		}
 		if ($operand instanceof ast_keyed_collection_expression && $operand->entries && $operand->source()->flavor !== flavor::python) {
-			$type = $operand->type_def();
-			$adapter = $this->keyed_box_literal($type, $operand);
-			$slot = $this->function->place($kind->value);
-			$this->function->define(scalar_opcode::box_null, [$slot]);
-			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
-			++$this->next_guard;
-			$this->function->instructions[] = new lowered_runtime_call('initialize_box', $type->cpp_headers()[0], [], $slot, adapter: $adapter);
-			return $slot;
+			return $this->keyed_box_literal($kind, $operand);
 		}
 		$container = $operand instanceof ast_collection_expression;
 		$binding = $operand instanceof ast_call_expression ? $this->runtime_binding($operand, $operand->type_def()) : null;

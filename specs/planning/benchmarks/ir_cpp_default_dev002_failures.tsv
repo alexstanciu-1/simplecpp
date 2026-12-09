@@ -4,7 +4,6 @@ compiler_python_bridge_native	unsupported IR operation	ast_comparison_chain
 compiler_boxed_containers_native	unsupported IR operation	ast_cast_expression
 compiler_static_access_native	unsupported IR operation	ast_property_compound
 compiler_record_ownership_native	unsupported IR operation	ast_instance_field
-compiler_python_tuple_native	execution result	expected output bytes, then KeyError and exit 1 instead of 8
 compiler_cpp_partitions	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_keyed_initialization_native	unsupported IR operation	ast_index_expression
 compiler_bootstrap_runtime_lookup_native	unsupported IR operation	ast_keyed_entry
@@ -23,7 +22,7 @@ compiler_enum_from_value_native	generated shape or artifact assertion	expected s
 compiler_enum_name	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_enum_name_native	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_application_collections_native	unsupported IR operation	ast_function_declaration
-compiler_python_async_native	unsupported IR operation	ast_tuple_expression
+compiler_python_async_native	unsupported IR operation	ast_keyed_collection_expression
 compiler_mixed_predicates_native	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_position_index_incremental	type or callable lowering	Unsupported vector element: uint32
 compiler_stable_hash_native	generated shape or artifact assertion	expected named helpers in generated headers
@@ -51,7 +50,6 @@ compiler_scoped_field_borrow_native	unsupported IR operation	ast_clean_statement
 compiler_reference_parameters_native	unsupported IR operation	ast_local_alias
 compiler_parameter_defaults	incremental or bundle contract	fresh equivalence, changed unit or header count
 compiler_parameter_defaults_native	incremental or bundle contract	fresh equivalence, changed unit or header count
-compiler_php_http_build_query	unsupported IR operation	ast_keyed_collection_expression
 compiler_project_generator	unsupported IR operation	ast_function_declaration
 compiler_provider_block_reuse_disk	unsupported IR operation	ast_provider_call
 compiler_provider_block_reuse_resident	unsupported IR operation	ast_provider_call
@@ -72,8 +70,6 @@ compiler_readonly_native	unsupported IR operation	ast_instance_field
 compiler_coalesce_field_native	unsupported IR operation	ast_property_compound
 compiler_coalesce_hash_read	unsupported IR operation	ast_binary_expression
 compiler_coalesce_hash_native	type or callable lowering	Compound execution type is not settled
-compiler_coalesce_boxed_path_mixed	unsupported IR operation	ast_name_expression
-compiler_coalesce_boxed_path_dynamic	unsupported IR operation	ast_name_expression
 compiler_coalesce_nested_native	unsupported IR operation	ast_parameter_declaration
 compiler_coalesce_deep_native	unsupported IR operation	ast_function_declaration
 compiler_coalesce_hash_field_native	unsupported IR operation	ast_instance_field
