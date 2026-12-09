@@ -223,7 +223,7 @@ CPP;
 						generator_vector_step::yield_current => $current, generator_vector_step::temporary_hash_key => 'static_cast<scpp_ir::generator_hash*>(frame.vector)->key', generator_vector_step::current_key => $collection === 'hash' ? "{$vector}->key" : 'frame.position', default => $this->cursor_word($step->value, $text, $serial)
 					};
 					if ($step->format_integer) {
-						$this->uses_repeat = true;
+						$this->uses_string_library = true;
 						$key_value = "scpp::str::format_int64($key_value)";
 					}
 					$text .= "            key = $key_value;\n";

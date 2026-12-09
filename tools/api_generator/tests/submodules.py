@@ -657,7 +657,8 @@ def cached_application_proof(work, original, facts, context, publication, quick=
         # Reset the publication for this flavor before its initial build.
         generate(original)
         assert compile_project()['rebuilt']
-        assert 'scpp::uint8 ' in '\n'.join(artifacts(out).values())
+        emitted = '\n'.join(artifacts(out).values())
+        assert ('checked_int64_to_uint8(' if quick else 'scpp::uint8 ') in emitted, emitted
         assert not compile_project()['rebuilt'], 'Initial application cache not reusable'
         if quick:
             old_header = original['submodules']['core.string']['header']

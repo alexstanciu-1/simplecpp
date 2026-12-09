@@ -19,7 +19,7 @@ final class Lowered_Callables
 	{
 		$void = $type->result === type_void::instance();
 		$string_output = $closure && $type->result === type_string::instance();
-		$boxed_output = $closure && $type->reference_origin === null && in_array($type->result, [type_mixed::instance(), type_dynamic::instance()], true);
+		$boxed_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::box_kind($type->result) !== null;
 		$record_output = $closure && $type->reference_origin === null && $type->result instanceof record_type_definition
 			&& $type->result->declaration->method('__destruct') === null;
 		if (!$void && !$record_output && !$boxed_output && !$string_output && !in_array($type->result, [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($site);

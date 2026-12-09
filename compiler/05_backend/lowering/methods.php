@@ -93,7 +93,7 @@ trait Lowered_Methods
 	}
 
 	/** Construct in private heap storage, then publish the owner after the constructor succeeds. */
-	private function construct_owner(scalar_place $slot, ast_new_expression $source, ast_function_declaration $constructor, bool $initialize): void
+	private function construct_owner(scalar_place $slot, ast_new_expression|ast_call_expression $source, ast_function_declaration $constructor, bool $initialize): void
 	{
 		$type = $source->type_def()->payload;
 		$layout = $this->declarations->layout($type, $this->function, true);

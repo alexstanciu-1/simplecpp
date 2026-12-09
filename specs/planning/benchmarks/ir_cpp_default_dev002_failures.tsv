@@ -52,12 +52,7 @@ compiler_query_companion	unsupported IR operation	ast_function_declaration
 compiler_inspection_scalars	unsupported IR operation	ast_global_declaration
 compiler_constant_fact_native	unsupported IR operation	ast_function_declaration
 compiler_constant_fact_cast_native	unsupported IR operation	ast_function_declaration
-compiler_php_assignment_chain	unsupported IR operation	ast_name_expression
-compiler_cpp_assignment_chain	unsupported IR operation	ast_name_expression
-compiler_js_assignment_chain	unsupported IR operation	ast_name_expression
-compiler_python_assignment_chain	type or callable lowering	function_def(): Return value must be of type
 compiler_php_destructuring	unsupported IR operation	ast_destructure_source
-compiler_python_parallel_assignment	type or callable lowering	function_def(): Return value must be of type
 compiler_inline_adapters_native	generated shape or artifact assertion	expected adapter count
 compiler_called_methods_native	generated shape or artifact assertion	expected native method dependency in both C++ and headers
 compiler_expression_static_native	unsupported IR operation	ast_instance_field
@@ -77,10 +72,6 @@ compiler_switch_native	unsupported IR operation	ast_instance_field
 compiler_string_label_extraction_native	unsupported IR operation	ast_name_expression
 compiler_carrier_dispatch_native	unsupported IR operation	ast_call_expression
 compiler_php_nullsafe_field_nominal	unsupported IR operation	ast_call_expression
-compiler_php_short_ternary_selection	unsupported IR operation	ast_ternary_expression
-compiler_php_short_ternary_inferred	unsupported IR operation	ast_ternary_expression
-compiler_php_short_ternary_index_key	unsupported IR operation	ast_ternary_expression
-compiler_ternary_native	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_match_native	unsupported IR operation	ast_name_expression
 compiler_staged_ownership_native	unsupported IR operation	ast_instance_field
 compiler_duplicate_links_native	unsupported IR operation	ast_function_declaration
@@ -99,7 +90,7 @@ compiler_nullable_scalar_fields_native	unsupported IR operation	ast_local_declar
 compiler_named_callbacks_native	unsupported IR operation	ast_parameter_declaration
 compiler_translated_preparation_recovery	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_translated_runtime_descriptor	generated shape or artifact assertion	expected spelling, partition or artifact
-compiler_translated_construction	type or callable lowering	function_def(): Return value must be of type
+compiler_translated_construction	unsupported IR operation	ast_function_declaration
 compiler_translated_blocking_wait	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_translated_closure_dependencies	unsupported IR operation	ast_instance_field
 compiler_translated_punctuation	unsupported IR operation	ast_function_declaration
@@ -122,4 +113,3 @@ compiler_runtime_operand_projection_native	unsupported IR operation	ast_name_exp
 compiler_unit_headers_native	incremental or bundle contract	fresh equivalence, changed unit or header count
 compiler_incremental_executable_native	unsupported IR operation	ast_global_declaration
 compiler_incremental_equivalence	unsupported IR operation	ast_global_declaration
-runtime_provider_application_cache	runtime provider availability	lowering references unavailable type_mixed

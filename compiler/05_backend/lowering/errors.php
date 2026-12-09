@@ -78,7 +78,7 @@ trait Lowered_Errors
 		$slot = $this->native_value_slot($type);
 		if ($e instanceof ast_ternary_expression && $same && $conversion === value_conversion::identity) {
 			$this->write_conditional($e, fn(ast_expression $arm, int $convert) => $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]));
-		} elseif ($e instanceof ast_call_expression && $e->implementation() instanceof ast_function_declaration && $same) $this->call($e, $slot);
+		} elseif ($e instanceof ast_call_expression && $e->has_direct_signature() && $e->implementation() instanceof ast_function_declaration && $same) $this->call($e, $slot);
 		elseif (in_array($type, ['result_int64', 'result_string'], true)) {
 			if ($e instanceof ast_call_expression && $same && ($binding = $this->runtime_binding($e, $source)) !== null) {
 				$this->function->instructions[] = $this->runtime_call($binding, $e, $slot);
@@ -88,7 +88,7 @@ trait Lowered_Errors
 			} elseif ($type === 'result_int64' && ($conversion & value_conversion::WRAP)) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand(type_int64::instance(), $e, $conversion & ~value_conversion::WRAP)]);
 			elseif ($type === 'result_int64' && $source === type_int64::instance()) $this->function->define(scalar_opcode::result_success, [$slot, $this->value($e)]);
 			else Scalar_Lowering::unsupported($e);
-		} elseif ($e instanceof ast_new_expression || ($e instanceof ast_call_expression && $e->implementation() === type_registry::exception()->factory)) {
+		} elseif ($e instanceof ast_new_expression || ($e instanceof ast_call_expression && ($e->constructed_record() !== null || $e->runtime_binding() === type_registry::exception()->factory))) {
 			$record = $e->type_def() instanceof shared_record_type_definition ? $e->type_def()->payload : null;
 			$types = [];
 			for ($t = $record; $t !== null; $t = $t->base()) {

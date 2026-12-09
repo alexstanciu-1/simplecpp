@@ -213,11 +213,11 @@ trait Lowered_Runtime_Calls
 				continue;
 			}
 			if ($fn instanceof borrowed_slot_function && $fn->is_reference($slot)) {
-				$kind = match ($type) {
-					type_float64::instance() => 'float_ref',
-					type_int64::instance() => 'int_ref',
-					type_string::instance() => 'string_ref',
-					type_mixed::instance() => 'mixed_ref',
+				$kind = match (true) {
+					$type === type_float64::instance() => 'float_ref',
+					$type === type_int64::instance() => 'int_ref',
+					$type === type_string::instance() => 'string_ref',
+					$type instanceof type_mixed => 'mixed_ref',
 					default => Scalar_Lowering::unsupported($argument),
 				};
 				$args[$slot] = new lowered_runtime_argument($kind, $this->reference($argument));

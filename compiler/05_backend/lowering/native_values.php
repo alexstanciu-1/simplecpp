@@ -59,7 +59,7 @@ trait Lowered_Native_Values
 	private static function opaque_falseable(type_definition $type): bool
 	{
 		return $type instanceof carrier_type_definition && $type->family === 'result_or_false'
-			&& (in_array($type->payload_type, [type_mixed::instance(), type_string::instance(), type_vector_string::instance()], true) || self::native_handle($type->payload_type));
+			&& ($type->payload_type instanceof type_mixed || in_array($type->payload_type, [type_string::instance(), type_vector_string::instance()], true) || self::native_handle($type->payload_type));
 	}
 
 	private static function nullable_handle(type_definition $type): bool

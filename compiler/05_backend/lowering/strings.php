@@ -173,6 +173,29 @@ trait Lowered_String_Output
 			$this->function->instructions[] = new lowered_string_init($place, '', null);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $place);
 			++$this->next_guard;
+			if ($expr instanceof ast_ternary_expression && $expr->when_true === null) {
+				if ($expr->condition->type_def() !== type_string::instance() || $expr->true_conversion !== value_conversion::identity) Scalar_Lowering::unsupported($expr);
+				$this->begin_flow();
+				$this->scoped(function () use ($place, $expr) {
+					$source = $this->string_operand($expr->condition);
+					$truth = $this->native_truth(type_string::instance(), new lowered_runtime_argument('string', $source), cpp_adapter_mode::const_reference);
+					$keep = $this->label('keep');
+					$fallback = $this->label('fallback');
+					$done = $this->label('selected');
+					$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $keep, $fallback);
+					$this->function->instructions[] = $keep;
+					$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $source);
+					$this->jump($done);
+					$this->function->instructions[] = $fallback;
+					$this->scoped(function () use ($place, $expr) {
+						$source = $this->function->place('string');
+						$this->initialize_string($source, $expr->when_false, $expr->false_conversion);
+						$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $place, $source);
+					});
+					$this->function->instructions[] = $done;
+				});
+				return;
+			}
 			$this->write_conditional($expr, function (ast_expression $arm, int $convert) use ($place) {
 				if ($convert === value_conversion::identity) $source = $this->string_operand($arm);
 				else {

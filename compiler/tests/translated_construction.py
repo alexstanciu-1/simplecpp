@@ -28,8 +28,12 @@ def check(work):
     def success(value):
         report = invoke(compiler)
         assert 'error' not in report, report
-        manifest = json.loads((out/'manifest.json').read_text())
-        unit, = [out/path for src, path in manifest['sources'].items() if Path(src).name == 'main.py']
+        # The translated text renderer has the legacy spelling as its reference.
+        # The resident bundle and production build below both exercise default IR C++.
+        reference = work/'legacy-reference'
+        assert 'error' not in fresh_build(app, reference, '--legacy-cpp')
+        manifest = json.loads((reference/'manifest.json').read_text())
+        unit, = [reference/path for src, path in manifest['sources'].items() if Path(src).name == 'main.py']
         expression, = re.findall(rb'entry_exit_checked\(\((.*?)\)->value\)', unit.read_bytes())
         build = subprocess.run(['php', ROOT/'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
                                 work/'build-out', work/'native-app', toolchain], capture_output=True)

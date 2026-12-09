@@ -8,9 +8,9 @@ trait Lowered_Boxes
 {
 	public static function box_kind(type_definition $type): ?builtin_drop
 	{
-		return match ($type) {
-			type_mixed::instance() => builtin_drop::mixed,
-			type_dynamic::instance() => builtin_drop::dynamic,
+		return match (true) {
+			$type instanceof type_mixed => builtin_drop::mixed,
+			$type instanceof type_dynamic => builtin_drop::dynamic,
 			default => null,
 		};
 	}

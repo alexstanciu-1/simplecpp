@@ -128,11 +128,7 @@ trait Lowered_Selection
 					$operand = new lowered_runtime_argument('float64_bits', $e instanceof ast_condition_assignment ? $this->value($e) : $this->float_operand($e));
 					$mode = cpp_adapter_mode::value;
 				}
-				$recipe = new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
-					'return ' . $type->lower_cpp_condition('value') . ';', false, headers: $type->condition_headers());
-				$out = $this->function->place();
-				$this->numeric_recipe($recipe, [$operand], $out);
-				$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
+				$this->function->instructions[] = new lowered_branch('ne', $this->native_truth($type, $operand, $mode), 0, $yes, $no);
 				return;
 			}
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
@@ -278,6 +274,16 @@ trait Lowered_Selection
 		$this->scoped(fn() => $write($default->result, value_conversion::identity));
 	}
 
+	/** Test a materialized value with the type's published truthiness operation. */
+	private function native_truth(type_definition $type, lowered_runtime_argument $operand, cpp_adapter_mode $mode): string
+	{
+		$recipe = new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
+			'return ' . $type->lower_cpp_condition('value') . ';', false, headers: $type->condition_headers());
+		$out = $this->function->place();
+		$this->numeric_recipe($recipe, [$operand], $out);
+		return $this->function->load($out);
+	}
+
 	/** Each selected arm writes the destination before releasing its temporaries. */
 	private function write_conditional(ast_ternary_expression|ast_match_expression $site, \Closure $write): void
 	{
@@ -323,8 +329,11 @@ trait Lowered_Selection
 		} else {
 			$yes = $this->label('yes');
 			$no = $this->label('no');
-			if ($e instanceof ast_ternary_expression && ($e->true_conversion | $e->false_conversion) !== value_conversion::identity) Scalar_Lowering::unsupported($e);
+			if ($e instanceof ast_ternary_expression && $e->when_true !== null
+				&& ($e->true_conversion | $e->false_conversion) !== value_conversion::identity) Scalar_Lowering::unsupported($e);
 			if ($e instanceof ast_ternary_expression && $e->when_true === null) {
+				if ((!self::word_scalar($e->condition->type_def()) && $e->condition->type_def() !== type_int64::instance())
+					|| !in_array($e->true_conversion, [value_conversion::identity, value_conversion::boolean_integer], true)) Scalar_Lowering::unsupported($e);
 				$saved = $this->value($e->condition);
 				$this->function->instructions[] = new lowered_branch('ne', $saved, 0, $yes, $no);
 			} else $this->condition($e instanceof ast_ternary_expression ? $e->condition : $e, $yes, $no);
@@ -332,7 +341,8 @@ trait Lowered_Selection
 			$this->scoped(fn() => $this->function->store($place, $e instanceof ast_ternary_expression ? ($saved ?? $this->value($e->when_true)) : 1));
 			$this->jump($end);
 			$this->function->instructions[] = $no;
-			$this->scoped(fn() => $this->function->store($place, $e instanceof ast_ternary_expression ? $this->value($e->when_false) : 0));
+			$this->scoped(fn() => $this->function->store($place, $e instanceof ast_ternary_expression ? ($e->false_conversion === value_conversion::identity
+				? $this->value($e->when_false) : $this->word_operand($type, $e->when_false, $e->false_conversion)) : 0));
 		}
 		$this->function->instructions[] = $end;
 		return $this->function->load($place);

@@ -306,7 +306,7 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($e instanceof ast_call_expression && $e->implementation() instanceof ast_function_declaration && Lowered_Declarations::handle($e->type_def()) && $e->reference_origin() === null) {
+		if ($e instanceof ast_call_expression && $e->has_direct_signature() && $e->implementation() instanceof ast_function_declaration && Lowered_Declarations::handle($e->type_def()) && $e->reference_origin() === null) {
 			if ($initialize) {
 				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 				$this->scoped(fn() => $this->call($e, $slot));
@@ -330,7 +330,8 @@ trait Lowered_Owners
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::allocate, null, null, $initialize, $initial, $this->allocated_type($record));
 			return;
 		}
-		if ($e instanceof ast_new_expression && ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof unique_record_type_definition)) {
+		if (($e instanceof ast_new_expression || $e instanceof ast_call_expression && $e->constructed_record() !== null)
+			&& ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof unique_record_type_definition)) {
 			$record = $e->type_def()->payload->declaration;
 			if (Lowered_Declarations::nested_drop_value($record->definition)) Scalar_Lowering::unsupported($e);
 			if (($constructor = $record->definition->constructor()) !== null) {

@@ -387,7 +387,7 @@ final class lowered_generator
 			} elseif ($s instanceof ast_foreach_statement && $element === null
 				&& $s->value::class === ast_produced_binding::class
 				&& ($s->conversion === value_conversion::identity || ($s->conversion === value_conversion::unbox_assignment
-					&& $s->destination->type_def() === type_int64::instance() && in_array($s->source_value->type_def(), [type_mixed::instance(), type_dynamic::instance()], true)))) {
+					&& $s->destination->type_def() === type_int64::instance() && Scalar_Function_Lowering::box_kind($s->source_value->type_def()) !== null))) {
 				$src = $s->source_value;
 				$field = null;
 				$method = null;
@@ -408,10 +408,10 @@ final class lowered_generator
 					} elseif (!$src instanceof ast_name_expression || $src->local_binding() !== $capture) Scalar_Lowering::unsupported($src);
 				} elseif (in_array($this->contract->capture_type, ['mixed', 'dynamic', 'hash'], true) && !$s->keys_only && $src instanceof ast_name_expression && $src->local_binding() === $capture) {
 					$state[] = generator_vector_step::start;
-				} elseif ((($record === type_vector_int64::instance() && $s->key === null && !$s->keys_only) || (in_array($record, [type_mixed::instance(), type_dynamic::instance()], true) && !$s->keys_only) || Scalar_Function_Lowering::native_integer_hash($record) === builtin_drop::hash_string) && $src instanceof ast_call_expression && $src->has_direct_signature()
+				} elseif ((($record === type_vector_int64::instance() && $s->key === null && !$s->keys_only) || (Scalar_Function_Lowering::box_kind($record) !== null && !$s->keys_only) || Scalar_Function_Lowering::native_integer_hash($record) === builtin_drop::hash_string) && $src instanceof ast_call_expression && $src->has_direct_signature()
 					&& ($factory = $src->implementation()) instanceof ast_function_declaration && !$factory->parameters
 					&& !$factory->has_receiver() && !$factory->returns_reference && !$factory->is_async) {
-					$item = in_array($record, [type_mixed::instance(), type_dynamic::instance()], true) ? null : $this->word_slots[spl_object_id($s->value)] = new generator_word_slot($this->word_count());
+					$item = Scalar_Function_Lowering::box_kind($record) !== null ? null : $this->word_slots[spl_object_id($s->value)] = new generator_word_slot($this->word_count());
 					$field = new generator_collection_temporary(Scalar_Lowering::signature($factory), $item, count($this->locals) + 1, $live);
 					$this->parents[] = $live;
 					$this->locals[] = $state[] = $field;
@@ -448,7 +448,7 @@ final class lowered_generator
 					else $state[] = $field instanceof generator_collection_temporary ? new generator_word_write($slot, $field->item) : new generator_iteration_write($slot);
 				}
 				$this->temporary_box = $field instanceof generator_collection_temporary;
-				$this->boxed_element = in_array($record, [type_mixed::instance(), type_dynamic::instance()], true) ? $s->value : null;
+				$this->boxed_element = Scalar_Function_Lowering::box_kind($record) !== null ? $s->value : null;
 				$this->iteration_key = $s->key;
 				if ($field instanceof generator_collection_temporary && $field->factory->output === 'hash_string') $this->temporary_hash_key = $s->keys_only ? $s->value : $s->key;
 				$inner = $this->steps($s->body->statements, $capture, $s->value, $declarations, $state, $loop_live);

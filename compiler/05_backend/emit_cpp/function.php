@@ -285,12 +285,15 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_string_init) {
 				$this->uses_repeat = true;
 				$rhs = 'scpp::string{' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . '}';
-				if ($step->count !== null) $rhs = 'scpp::str::repeat(' . $rhs . ', ' . $this->value($step->count) . ')';
+				if ($step->count !== null) {
+					$this->uses_string_library = true;
+					$rhs = 'scpp::str::repeat(' . $rhs . ', ' . $this->value($step->count) . ')';
+				}
 				$text .= "    scpp::string {$step->place->name} = $rhs;\n";
 				continue;
 			}
 			if ($step instanceof lowered_string_format) {
-				$this->uses_repeat = true;
+				$this->uses_string_library = true;
 				$text .= "    scpp::string {$step->place->name} = scpp::str::format_{$step->formatter}(" . $this->value($step->value) . ");\n";
 				continue;
 			}
@@ -334,7 +337,8 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_repeat_output) {
-				$this->uses_repeat = $this->uses_output = true;
+				$this->uses_output = true;
+				$this->uses_string_library = true;
 				$text .= '    scpp::echo_string(scpp::str::repeat(scpp::string{' . self::literal($step->bytes) . ', ' . strlen($step->bytes)
 					. '}, ' . self::operand($step->count) . "));\n";
 				continue;
@@ -498,6 +502,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step->indirect?->type === 'method') $args[array_key_last($args)] = '&' . end($args);
+			if ($step->op === scalar_opcode::string_compare) $this->uses_string_library = true;
 			$rhs = match ($step->op) {
 				scalar_opcode::exit_check => "scpp::entry_exit_checked($args[0])",
 				scalar_opcode::bytes_contains => "(__builtin_memchr($args[0], static_cast<int>($args[1]), $args[2]) != nullptr)",
