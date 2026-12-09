@@ -523,9 +523,15 @@ final class Preparation
 	{
 	}
 
+	private function needs_guarded_view(ast_name_expression $read, shared_record_type_definition $declared,
+		shared_record_type_definition $tested, ?type_definition $destination): bool
+	{
+		return false;
+	}
+
 	/** Watch each candidate symbol, including misses. Invalid bindings retain their own diagnostic. */
 	###:migration_stub:class:Preparation:method:resolve_value_name
-	private function resolve_value_name(ast_name_expression $syntax, ?string $initializing, bool $allow_callback): bool
+	private function resolve_value_name(ast_name_expression $syntax, ?string $initializing, bool $allow_callback, ?type_definition $destination = null): bool
 	{
 		return false;
 	}

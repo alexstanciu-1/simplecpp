@@ -25,11 +25,11 @@ final class Cpp_Object_Access
 	}
 
 	/** Materialize an owning value from the guard pointer only when a value use needs it. */
-	public static function guarded_owner(class_union_type_definition $source, shared_record_type_definition $target): cpp_inline_adapter
+	public static function guarded_owner(shared_record_type_definition $source, shared_record_type_definition $target): cpp_inline_adapter
 	{
 		$body = "\t" . $target->cpp_type() . " result;\n\tsource.ptr->retain_strong();\n\tresult.ptr = source.ptr;\n\tresult.view = &view;\n\treturn result;\n";
 		return new cpp_inline_adapter('guarded_class_owner', [
-			new cpp_adapter_parameter($source->base, 'source', cpp_adapter_mode::const_reference),
+			new cpp_adapter_parameter($source, 'source', cpp_adapter_mode::const_reference),
 			new cpp_adapter_parameter($target->payload, 'view', cpp_adapter_mode::reference),
 		], $target, $body, true);
 	}

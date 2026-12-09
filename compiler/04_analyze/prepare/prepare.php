@@ -37,7 +37,7 @@ final class Preparation
 	private array $take_ready /** array<int,bool> */ = [];
 	/** Status storage ID to its payload. A true bool or an absent Exception proves initialization. @var int[] */
 	private array $take_status /** array<int,int> */ = [];
-	/** Status slots reachable through another name. @var bool[] */
+	/** Slots exposed by local aliases or reference captures; shared by take and object guards. @var bool[] */
 	private array $take_borrowed /** array<int,bool> */ = [];
 	/** Allocated only for a body that contains a native retaining call. */
 	private ?Bound_Slots $bound_slots = null;
@@ -902,7 +902,7 @@ final class Preparation
 		if ($local instanceof ast_parameter_declaration && $local->type_def() instanceof class_union_type_definition) {
 			return ($paired || $condition === $test) && $test->operand->type_def() === $local->type_def() ? $test : null;
 		}
-		if ($test->target_type()->payload->declaration->kind !== record_kind::interface_type) return null;
+		if ($local === null || isset($this->take_borrowed[$local->storage_id()])) return null;
 		if ($local instanceof ast_parameter_declaration && $local->mode === passing_mode::value) return $test;
 		return $local instanceof ast_local_declaration ? $test : null;
 	}
@@ -1214,7 +1214,7 @@ final class Preparation
 			throw new diagnostic($source, $target->byte_start(), 'Local alias requires a previously initialized named local or a writable parameter of a free function or final instance method');
 		}
 		$this->take_borrowed[$origin->storage_id()] = true;
-		unset($this->take_status[$origin->storage_id()]);
+		unset($this->guards[$origin->storage_id()], $this->take_status[$origin->storage_id()]);
 		$type = $origin->type_def();
 		if ($declaration->type_reference !== null) {
 			$written = Type_Resolution::local($declaration->type_reference, $this->symbols, $this->owner, $this->dependencies);
@@ -2341,7 +2341,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_name_expression) {
-			if ($this->resolve_value_name($syntax, $initializing, $allow_callback || $destination instanceof owned_callable_type)) return;
+			if ($this->resolve_value_name($syntax, $initializing, $allow_callback || $destination instanceof owned_callable_type, $destination)) return;
 			$name = $syntax->name;
 			throw new diagnostic($syntax->source(), $syntax->byte_start(),
 				$syntax->constant_only ? 'Unknown constant: ' . $name : 'Unknown or not-yet-initialized local/global: ' . $name);
@@ -2372,8 +2372,29 @@ final class Preparation
 		}
 	}
 
+	/** Use a tested handle for a typed destination or a member missing from the declared view. */
+	private function needs_guarded_view(ast_name_expression $read, shared_record_type_definition $declared,
+		shared_record_type_definition $tested, ?type_definition $destination): bool
+	{
+		if ($destination instanceof shared_record_type_definition) {
+			return $declared !== $destination && $tested->payload->derives_from($destination->payload)
+				&& (!$declared->payload->derives_from($destination->payload) || ($destination->required && !$declared->required));
+		}
+		$use = $read->parent;
+		if ($use instanceof ast_field_expression && $use->receiver === $read) {
+			return $declared->payload->field($use->field) === null && $tested->payload->field($use->field) !== null;
+		}
+		if ($use instanceof ast_call_expression && $use->receiver === $read && !$use->expression_qualified()) {
+			$separator = strrpos($use->name, '\\');
+			$name = $separator === false ? $use->name : substr($use->name, $separator + 1);
+			return $declared->payload->method_symbol($name, $this->symbols, $this->owner, $this->dependencies, $use) === null
+				&& $tested->payload->method_symbol($name, $this->symbols, $this->owner, $this->dependencies, $use) !== null;
+		}
+		return false;
+	}
+
 	/** Watch each candidate symbol, including misses. Invalid bindings retain their own diagnostic. */
-	private function resolve_value_name(ast_name_expression $syntax, ?string $initializing, bool $allow_callback): bool
+	private function resolve_value_name(ast_name_expression $syntax, ?string $initializing, bool $allow_callback, ?type_definition $destination = null): bool
 	{
 		$this->name_lookups++;
 		$name = $syntax->name;
@@ -2400,7 +2421,7 @@ final class Preparation
 			$this->require_take_ready($syntax, $binding);
 			if ($syntax->parent instanceof ast_closure_capture && $syntax->parent->by_reference) {
 				$this->take_borrowed[$binding->storage_id()] = true;
-				unset($this->take_status[$binding->storage_id()]);
+				unset($this->guards[$binding->storage_id()], $this->take_status[$binding->storage_id()]);
 			}
 			$type = $binding->type_def();
 			if ($type instanceof lambda_type_definition && $type->has_borrow && $binding->initializer->borrows_selected_element()) {
@@ -2419,7 +2440,12 @@ final class Preparation
 				|| (($binding instanceof ast_parameter_declaration) && ($binding->mode !== passing_mode::value))
 				|| (array_key_exists($id, $this->latest_writes) ? ($this->latest_writes[$id] === null) : $this->unknown_initializers);
 			$write = $this->latest_writes[$id] ?? null;
-			$type = $binding->type_def();
+			if ($type instanceof shared_record_type_definition && ($guard = $this->guards[$id] ?? null) instanceof ast_object_access_expression
+				&& !isset($this->take_borrowed[$id]) && $this->needs_guarded_view($syntax, $type, $guard->target_type(), $destination)) {
+				$syntax->settle_guard($guard, narrow: true);
+				$this->guard_reads[$id] ??= $syntax->start;
+				return true;
+			}
 			$view = $type instanceof intersection_type_definition
 				? $type->receiver_view($syntax, $this->symbols, $this->owner, $this->dependencies) : null;
 			if ($type instanceof class_union_type_definition) {

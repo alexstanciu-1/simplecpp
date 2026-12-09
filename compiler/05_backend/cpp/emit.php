@@ -4188,7 +4188,10 @@ CPP;
 		$name = $this->name($declaration);
 		$type = $declaration->type_def();
 		if ($type instanceof class_union_type_definition && ($pointer = $this->union_pointer($value, $declaration, $declarations)) !== null) {
-			return $this->inline_adapters->call(Cpp_Object_Access::guarded_owner($type, $value->type_def()), [$name, '*' . $pointer]);
+			return $this->inline_adapters->call(Cpp_Object_Access::guarded_owner($type->base, $value->type_def()), [$name, '*' . $pointer]);
+		}
+		if ($type instanceof shared_record_type_definition && ($guard = $value->guard()) !== null && $value->type_def() === $guard->target_type()) {
+			return $this->inline_adapters->call(Cpp_Object_Access::guarded_owner($type, $value->type_def()), [$name, '*scpp_guard_' . $guard->start]);
 		}
 		if ($type instanceof intersection_type_definition && $value->type_def() !== $type) {
 			if ($value->type_def() === $type->base) return $name . '.base';

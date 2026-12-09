@@ -574,8 +574,16 @@ existing portability helper without exposing its reserved generator binding.
 
 `$value instanceof Target` uses the same static relationship admission and evaluates
 its input once. It returns false for an empty or incompatible handle and true for a
-compatible present object. It does not narrow the variable's static type or authorize
-reference rebinding. Boolean negation includes the test: `!$value instanceof Target`
+compatible present object. A successful test on a stable local or by-value parameter
+allows a typed value read to use the tested class or interface, including an ancestor
+of that target. For example, `if ($node instanceof Leaf) { return $node; }` can
+return `?Leaf`. A member absent from the declared view can use the tested view.
+Ordinary base reads and the exact type of a reference argument keep their declared
+contract. The guard stores a borrowed adjusted pointer. Returning or copying the
+narrowed handle retains the same allocation at the value use.
+Reassignment, reset and calls with a mutable reference to the slot invalidate its
+proof. A separately copied handle may be rebound independently. Slots with an
+outstanding writable alias or reference capture are excluded from this narrowing. Boolean negation includes the test: `!$value instanceof Target`
 means `!($value instanceof Target)`; parentheses are recommended for clarity.
 
 Preparation admits same-type/upward shared views and base-to-derived class/struct

@@ -520,7 +520,8 @@ retain a single evaluated operand and a written target type reference; ordinary
 namespace/import resolution applies. A target cannot be a string, variable or ownership
 wrapper. `instanceof` binds more tightly than logical negation and comparison:
 `!node instanceof Leaf` means `!(node instanceof Leaf)`. Parentheses can make that
-intent explicit. Tests do not narrow the variable's static type.
+intent explicit. A successful test on a stable local can supply the tested view for a value read.
+The local retains its declared storage type. See [checked shared-object access](inheritance_v0_2.md#checked-shared-object-access-and-type-tests).
 
 Common preparation admits same-type/upward relationships and polymorphic downward
 relationships, including class/interface and interface/interface cross-casts. Two

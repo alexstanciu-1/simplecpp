@@ -43,7 +43,7 @@ Reviewed at `af2e58f84`. The earlier table records how the workarounds arose. Th
 | Candidate | Evidence and proposed boundary | Acceptance |
 | --- | --- | --- |
 | Completed-owner hook | **Closed.** The language design excludes `__constructed()`. Shared-class constructors can publish a weak identity with `weak($this)`. | Constructor success, throw and cross-file recovery are covered by the [native regression](../../../compiler/tests/constructor_weak_self.py). |
-| Stable local narrowing | Eight immediate `instanceof` and cast returns across three files. Inside a successful guard, accept `return $head;` for a narrower result. | Preserve original identity and interface view. Invalidate on reassignment and aliased mutation. Keep the explicit cast where the proof expires. |
+| Stable local narrowing | **Complete.** All eight immediate checked returns use the original local directly. | The [native regression](../../../compiler/tests/stable_local_narrowing.py) covers class and interface identity, copied handles, mutable aliases, replacement, destructor timing and edit recovery. |
 | Trait implementation of a virtual slot | 17 private trait aliases across five files. Some implement inherited slots and others select custom behavior. Permit an explicit, unambiguous selection on the consuming class. | Call an enum-type implementation and an AST descendant through the base. Reject ambiguous suppliers and signature mismatches. Recheck after a trait edit. |
 | Weak field reset | Eight typed locals named `$empty` of weak type across seven files, including AST rollback. Qualify `unset($node->observer)` with field write access checks. | Live and expired slots, repeat reset, inaccessible setter, unchanged target lifetime and no new allocation. |
 | Nonreturning helpers | The earlier port converted seven helpers to diagnostic factories. Test a `never` result using method signature validation. | Reject a reachable normal return. Preserve true/false paths, catch data, and grouped diagnostics across edits. |
@@ -52,7 +52,7 @@ Reviewed at `af2e58f84`. The earlier table records how the workarounds arose. Th
 ### Proposed execution after agreement
 
 1. Capture compilable factory baselines, diagnostics, generated code and performance fixtures.
-2. Implement and qualify weak field reset and stable local narrowing. Apply each to verified matching mirror sites in one batch.
+2. Implement and qualify weak field reset. Stable local narrowing and the eight mirror returns are complete.
 3. Qualify explicit trait slot selection and nonreturning helpers in separate commits within the same goal. Preserve existing explicit dispatch and diagnostic behavior throughout.
 4. For each feature verify fresh versus resident edit/recovery, positive and negative PHS programs and runnable native behavior. On dev002 compare clean and one-file preparation CPU and peak RSS against baseline, including projects with zero feature uses. Finish with mirror preparation, native compile, link and smoke. Report any reproducible regression and remaining factories by reason.
 

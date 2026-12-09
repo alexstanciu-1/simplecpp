@@ -144,7 +144,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	public function guard(): ?ast_object_access_expression
 	{
 		$target = lock($this->binding);
-		if ($target instanceof ast_object_access_expression) { return object_cast($target, ast_object_access_expression::class); }
+		if ($target instanceof ast_object_access_expression) { return $target; }
 		return null;
 	}
 
@@ -187,7 +187,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	public function declaration(): name_binding
 	{
 		$target = lock($this->binding);
-		if ($target instanceof name_binding) { return object_cast($target, name_binding::class); }
+		if ($target instanceof name_binding) { return $target; }
 		if ($target instanceof indirect_name_target) {
 			$resolved = object_cast($target, indirect_name_target::class)->bound_name();
 			if ($resolved !== null) { return $resolved; }
@@ -204,7 +204,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	public function local_binding(): ?ast_local_binding
 	{
 		$target = lock($this->binding);
-		if ($target instanceof ast_local_binding) { return object_cast($target, ast_local_binding::class); }
+		if ($target instanceof ast_local_binding) { return $target; }
 		if ($target instanceof ast_object_access_expression) {
 			$guard = object_cast($target, ast_object_access_expression::class);
 			return object_cast($guard->operand, ast_name_expression::class)->local_binding();

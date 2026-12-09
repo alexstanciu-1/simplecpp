@@ -24,7 +24,7 @@ final class symbol_entry implements named_callable_target, indirect_name_target
 
 	public override function callable_implementation(): ?ast_function_declaration {
 		$head = $this->declaration();
-		if ($head instanceof ast_function_declaration) { return object_cast($head, ast_function_declaration::class); }
+		if ($head instanceof ast_function_declaration) { return $head; }
 		return null;
 	}
 
@@ -44,7 +44,7 @@ final class symbol_entry implements named_callable_target, indirect_name_target
 
 	public override function bound_name(): ?name_binding {
 		$head = $this->declaration();
-		if ($head instanceof ast_literal_declaration) { return object_cast($head, ast_literal_declaration::class); }
+		if ($head instanceof ast_literal_declaration) { return $head; }
 		return null;
 	}
 

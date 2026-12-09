@@ -470,7 +470,7 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	public function blocking_producer(): ?ast_call_expression
 	{
 		$target = lock($this->function_symbol);
-		if ($target instanceof ast_call_expression) { return object_cast($target, ast_call_expression::class); }
+		if ($target instanceof ast_call_expression) { return $target; }
 		return null;
 	}
 
@@ -492,7 +492,7 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 		$target = lock($this->function_symbol);
 		if ($target instanceof symbol_entry) {
 			$head = object_cast($target, symbol_entry::class)->declaration();
-			if ($head instanceof ast_record_declaration) { return object_cast($head, ast_record_declaration::class); }
+			if ($head instanceof ast_record_declaration) { return $head; }
 		}
 		return null;
 	}
@@ -564,7 +564,7 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	public function callable_binding(): ?ast_local_binding
 	{
 		$target = lock($this->function_symbol);
-		if ($target instanceof ast_local_binding) { return object_cast($target, ast_local_binding::class); }
+		if ($target instanceof ast_local_binding) { return $target; }
 		return null;
 	}
 

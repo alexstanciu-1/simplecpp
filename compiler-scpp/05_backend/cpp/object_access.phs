@@ -16,7 +16,7 @@ final class Cpp_Object_Access
 
 	/** Materialize an owning value from the guard pointer only when a value use needs it. */
 	###:migration_stub:class:Cpp_Object_Access:method:guarded_owner
-	public static function guarded_owner(class_union_type_definition $source, shared_record_type_definition $target): cpp_inline_adapter
+	public static function guarded_owner(shared_record_type_definition $source, shared_record_type_definition $target): cpp_inline_adapter
 	{
 		throw new \Exception("Unported class:Cpp_Object_Access:method:guarded_owner");
 	}
