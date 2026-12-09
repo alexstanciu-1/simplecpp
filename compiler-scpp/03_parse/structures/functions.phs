@@ -805,9 +805,8 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	/** PROPERTIES */
 	/** Native non-owning queue reference; null outside incremental ownership or after retirement. */
 	private weak<preparation_work> $preparation_work;
-	/** Non-owning length initializer anchoring a proven scoped byte view. */
-	###:migration_issue:ownership:class:ast_function_body:property:byte_view_length:type:?ast_local_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public ?ast_local_declaration $byte_view_length = null;
+	/** Preparation observes the exact length initializer owned by the statement tree. */
+	public weak<ast_local_declaration> $byte_view_length;
 
 	/** PREP FACTS */
 	/** Preparation state: true only after successful whole-body preparation. */
@@ -889,7 +888,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	{
 		$this->prepared = false;
 		$this->queue_change();
-		$this->byte_view_length = null;
+		unset($this->byte_view_length);
 		$parent = $this->parent_node();
 		if ($parent instanceof ast_function_declaration) {
 			if ($parent->is_constructor()) {

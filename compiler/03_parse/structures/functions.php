@@ -641,7 +641,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	/** PROPERTIES */
 	/** Native non-owning queue reference; null outside incremental ownership or after retirement. */
 	private ?preparation_work $preparation_work = null;
-	/** Non-owning length initializer anchoring a proven scoped byte view. */
+	/** Native weak<ast_local_declaration>; the statement tree owns the selected length initializer. */
 	public ?ast_local_declaration $byte_view_length = null;
 
 	/** PREP FACTS */

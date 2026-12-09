@@ -94,7 +94,16 @@ $next=null;
 $queue=null;
 if (lock($observer) !== null) {return 10;}
 $held->invalidate_dependencies();
+$old_local = new ast_local_declaration(2,3);
+$held->byte_view_length = weak($old_local);
+if (lock($held->byte_view_length) !== $old_local) {return 11;}
 $held->reset_preparation();
+if (lock($held->byte_view_length) !== null) {return 12;}
+$replacement ?ast_local_declaration = new ast_local_declaration(2,3);
+$held->byte_view_length = weak($replacement);
+if (lock($held->byte_view_length) !== $replacement || lock($held->byte_view_length) === $old_local) {return 13;}
+$replacement = null;
+if (lock($held->byte_view_length) !== null) {return 14;}
 return 8;
 '''
 with TemporaryDirectory() as work:
