@@ -52,17 +52,17 @@ final class enum_type_definition extends type_definition
 	{
 		$this->backing = $backing;
 		$this->value_function = new runtime_function('enum_value', [$this], $backing,
-			$backing === type_string::instance() ? 'scpp_enum_value_' . Cpp_Emitter::qualified_path($this->name)
+			$backing === type_string::instance() ? 'scpp_enum_value_' . Cpp_Identifier::qualified_path($this->name)
 				: 'static_cast<' . $backing->cpp_type() . '>', $backing->cpp_headers()[0]);
 		$input = $backing === type_string::instance() ? $backing : type_int64::instance();
 		$this->from_value_function = new runtime_function('enum_from_value', [$input], $this,
-			'scpp_enum_from_value_' . Cpp_Emitter::qualified_path($this->name), $input->cpp_headers()[0]);
+			'scpp_enum_from_value_' . Cpp_Identifier::qualified_path($this->name), $input->cpp_headers()[0]);
 		$this->try_from_value_function = $backing === type_string::instance()
 			? new runtime_function('enum_try_from_value', [$input], $this->nullable,
-				'scpp_enum_try_from_value_' . Cpp_Emitter::qualified_path($this->name), $input->cpp_headers()[0])
+				'scpp_enum_try_from_value_' . Cpp_Identifier::qualified_path($this->name), $input->cpp_headers()[0])
 			: null;
 		$this->name_function = new runtime_function('enum_name', [$this], type_string::instance(),
-			'scpp_enum_name_' . Cpp_Emitter::qualified_path($this->name), type_string::instance()->cpp_headers()[0]);
+			'scpp_enum_name_' . Cpp_Identifier::qualified_path($this->name), type_string::instance()->cpp_headers()[0]);
 		$this->storage = $storage;
 	}
 

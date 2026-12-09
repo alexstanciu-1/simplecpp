@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../04_analyze/prepare/selector.php';
 require_once __DIR__ . '/../04_analyze/prepare/reflection.php';
-require_once __DIR__ . '/../05_backend/cpp/selector_writer.php';
+require_once __DIR__ . '/../05_backend/cpp_support/selector_writer.php';
 
 /** Build a native selector catalog against the target used to compile its model. */
 final class Selector_Command

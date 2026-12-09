@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-require_once __DIR__ . '/partitions.php';
+require_once __DIR__ . '/../cpp_support/partitions.php';
 require_once __DIR__ . '/../cpp_bundle_assembly.php';
 
 /** Renders source-owned units and assembles their deterministic paths plus the native entry adapter. */

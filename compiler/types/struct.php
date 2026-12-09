@@ -687,7 +687,7 @@ final class record_type_definition extends type_definition implements dependency
 	public function handle_name(string $family): string
 	{
 		$prefix = $this->declaration->namespace === null ? '' : Cpp_Identifier::application_namespace($this->declaration->namespace) . '::';
-		return $prefix . $family . '_' . Cpp_Emitter::qualified_path($this->declaration->short_name);
+		return $prefix . $family . '_' . Cpp_Identifier::qualified_path($this->declaration->short_name);
 	}
 
 	/** STATIC METHODS */

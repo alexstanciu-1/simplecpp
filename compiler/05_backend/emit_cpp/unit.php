@@ -6,7 +6,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../native/box_export.php';
 require_once __DIR__ . '/dump.php';
 require_once __DIR__ . '/../native/record_table.php';
-require_once __DIR__ . '/../cpp/partitions.php';
+require_once __DIR__ . '/../cpp_support/partitions.php';
 
 require_once __DIR__ . '/function.php';
 require_once __DIR__ . '/packs.php';

@@ -59,7 +59,7 @@ incremental reuse: each invocation processes and republishes all sources.
 - `04_analyze/prepare/program.php`: whole-program entry selection and admission;
   `prepared_entry` retains the existing single-entry facts.
 - `05_backend/cpp/program.php`: stable unit identities and complete rendered output.
-- `05_backend/cpp/bundle.php`: inventory-based publication and obsolete-unit cleanup.
+- `05_backend/cpp_support/bundle.php` handles inventory-based publication and obsolete-unit cleanup.
 - `host/program.php`: CLI arguments and presentation.
 
 The donor's `04_analyze/prepare/program.php` separates entry selection from file

@@ -95,7 +95,7 @@ final class Cpp_Headers
 					}
 					if ($node->has_receiver() && $node->parent instanceof ast_record_declaration) {
 						$type = $node->parent->definition;
-						$owners[$type->cpp_type()] = Cpp_Emitter::namespace_body($type->cpp_namespace(),
+						$owners[$type->cpp_type()] = Cpp_Namespace::body($type->cpp_namespace(),
 							'struct ' . Cpp_Identifier::source($node->parent->short_name) . ";\n");
 					}
 					$emitter->visit_application_types($node, function (type_definition $type) use ($node, $program, $emitter,
@@ -129,11 +129,11 @@ final class Cpp_Headers
 					if ($node->is_static) {
 						foreach ($file->static_implementations($node) as $implementation) {
 							if (!$implementation->instance->external) continue;
-							$line_scopes[Cpp_Emitter::function_name($implementation)] = Cpp_Emitter::function_scope($implementation);
-							$lines[Cpp_Emitter::function_name($implementation)] = $emitter->function_declaration($implementation, $includes);
+							$line_scopes[Cpp_Identifier::function_name($implementation)] = Cpp_Identifier::function_scope($implementation);
+							$lines[Cpp_Identifier::function_name($implementation)] = $emitter->function_declaration($implementation, $includes);
 						}
 					} else {
-						$line_scopes[$node->symbol_key()] = Cpp_Emitter::function_scope($node);
+						$line_scopes[$node->symbol_key()] = Cpp_Identifier::function_scope($node);
 						$lines[$node->symbol_key()] = $emitter->function_declaration($node, $includes);
 					}
 				} elseif ($node instanceof ast_global_declaration) {
@@ -154,8 +154,8 @@ final class Cpp_Headers
 			if ($owners !== []) $text .= $this->owner_include();
 			ksort($record_headers, \SORT_STRING);
 			foreach ($record_headers as $record_header => $_) $text .= "#include \"$record_header\"\n";
-			$this->files['units/' . $header] = $text . Cpp_Emitter::namespace_body(
-				$program->session?->cpp_namespace ?? 'App', Cpp_Emitter::join_scoped($owners + $lines, $line_scopes));
+			$this->files['units/' . $header] = $text . Cpp_Namespace::body(
+				$program->session?->cpp_namespace ?? 'App', Cpp_Namespace::join($owners + $lines, $line_scopes));
 		}
 		foreach ($results as $task => $type) $this->plan_grouped_task($task, $type, $emitter, $root);
 		ksort($this->files, \SORT_STRING);
@@ -210,12 +210,12 @@ final class Cpp_Headers
 	{
 		$key = $enum->symbol_key();
 		if (isset($this->declarations[$key])) return $this->declarations[$key];
-		$header = $this->declarations[$key] = 'enum_' . Cpp_Emitter::qualified_name($enum) . '.hpp';
+		$header = $this->declarations[$key] = 'enum_' . Cpp_Identifier::qualified_name($enum) . '.hpp';
 		$includes = [];
 		$definition = $emitter->enum_declaration($enum, $includes);
 		$text = "// Generated enum declaration.\n#pragma once\n";
 		foreach ($includes as $include => $_) $text .= "#include <$include>\n";
-		$this->files['units/' . $header] = $text . Cpp_Emitter::namespace_body($root, $definition);
+		$this->files['units/' . $header] = $text . Cpp_Namespace::body($root, $definition);
 		return $header;
 	}
 
@@ -261,7 +261,7 @@ final class Cpp_Headers
 			foreach ($headers as $include => $_) $text .= "#include <$include>\n";
 			if ($methods !== []) $text .= "#include <scpp/owner_access.hpp>\n";
 			foreach ($includes as $include => $_) $text .= "#include \"$include\"\n";
-			$this->files['units/' . $header] = $text . Cpp_Emitter::namespace_body($root, implode('', $methods));
+			$this->files['units/' . $header] = $text . Cpp_Namespace::body($root, implode('', $methods));
 		}
 		return $header;
 	}
@@ -270,7 +270,7 @@ final class Cpp_Headers
 	private function publish_layout(ast_record_declaration $record, Cpp_Emitter $emitter, string $root): string
 	{
 		$header = self::record_header($record);
-		$layout = 'layout_' . Cpp_Emitter::qualified_name($record) . '.hpp';
+		$layout = 'layout_' . Cpp_Identifier::qualified_name($record) . '.hpp';
 		if (isset($this->files['units/' . $layout])) return $layout;
 		if (isset($this->files['units/' . $header])) return $header;
 		$children = [];
@@ -309,7 +309,7 @@ final class Cpp_Headers
 		foreach ($includes as $include => $_) $text .= "#include <$include>\n";
 		foreach ($children as $child => $_) $text .= "#include \"$child\"\n";
 		$path = $needs_methods ? $layout : $header;
-		$this->files['units/' . $path] = $text . Cpp_Emitter::namespace_body($root, $definition . "\n");
+		$this->files['units/' . $path] = $text . Cpp_Namespace::body($root, $definition . "\n");
 		return $path;
 	}
 
@@ -329,7 +329,7 @@ final class Cpp_Headers
 		$text = "#pragma once\n";
 		foreach ($includes as $path => $_) $text .= "#include \"$path\"\n";
 		foreach ($headers as $path => $_) $text .= "#include <$path>\n";
-		$this->files['units/' . $header] = $text . Cpp_Emitter::namespace_body($root, implode('', $methods));
+		$this->files['units/' . $header] = $text . Cpp_Namespace::body($root, implode('', $methods));
 		return $header;
 	}
 
@@ -420,10 +420,10 @@ final class Cpp_Headers
 	{
 		foreach ($file->declaration_nodes as $record) {
 			if (!($record instanceof ast_type_declaration)) continue;
-			$header = $record instanceof ast_enum_declaration ? 'enum_' . Cpp_Emitter::qualified_name($record) . '.hpp' : self::record_header($record);
+			$header = $record instanceof ast_enum_declaration ? 'enum_' . Cpp_Identifier::qualified_name($record) . '.hpp' : self::record_header($record);
 			if ($record instanceof ast_record_declaration && ($record->is_data || (!$record->is_final && count($record->methods['__construct']->parameters ?? []) > 1))) {
 				// A foreign caller can add or retire a concrete decoder, result or constructor entry point.
-				$layout = 'layout_' . Cpp_Emitter::qualified_name($record) . '.hpp';
+				$layout = 'layout_' . Cpp_Identifier::qualified_name($record) . '.hpp';
 				foreach ([$header, $layout] as $path) {
 					if (($this->files['units/' . $path] ?? null) !== ($previous->files['units/' . $path] ?? null)) return true;
 				}
@@ -460,6 +460,6 @@ final class Cpp_Headers
 
 	private static function record_header(ast_record_declaration $record): string
 	{
-		return 'record_' . Cpp_Emitter::qualified_name($record) . '.hpp';
+		return 'record_' . Cpp_Identifier::qualified_name($record) . '.hpp';
 	}
 }

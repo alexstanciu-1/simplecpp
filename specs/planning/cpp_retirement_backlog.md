@@ -6,6 +6,28 @@ At backend checkpoint `4a13fd9b8`, the dev002 replay compared current C++ and IR
 
 The table below is the original backlog. The [acceptance summary](#retirement-acceptance-summary) gives the measured results and remaining integration work.
 
+## Direct legacy callers after selector migration
+
+The [test inventory](cpp_legacy_test_inventory.tsv) records 115 scripts that construct
+`Cpp_Emitter`, call `Cpp_Program::emit`, or call a remaining static method on
+`Cpp_Emitter`. Of these, 95 have a registration in the WSL default CTest
+configuration. The blank CTest cells include other profiles, direct scripts,
+and benchmarks. The count excludes callers that select legacy C++ through a
+driver or the comparison tool. A separate search found 32 test scripts that
+mention `--legacy-cpp` or `current-cpp`.
+
+The next test migration should preserve executable, diagnostic, lifetime, and
+documented native ABI assertions. Assertions on private C++ spelling need an
+equivalent Lowered IR assertion or an observable test of what the spelling
+enforced. The remaining static-only test exercises the legacy signature
+dependency walk. Review it with that walk's retirement.
+
+The explicit project fallback and comparison driver still invoke the old
+emitter. The compiler panel and the vector-storage experiment also call it
+directly. Shared C++ publication, private partitions, literal rendering, and
+selector catalogs now live under `compiler/05_backend/cpp_support`. Callable
+and qualified C++ names live on `Cpp_Identifier`.
+
 ## Original backlog
 
 | Order | Work and evidence | First checkpoint and completion test | Owner |

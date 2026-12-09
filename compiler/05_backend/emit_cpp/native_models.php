@@ -62,7 +62,7 @@ final class Cpp_Native_Models
 					}
 					$qualified = ($module === '' ? '' : $module . '::') . $payload->cpp_type();
 					[$scope, $local] = Cpp_Identifier::split($qualified);
-					$forward[$qualified] = Cpp_Emitter::namespace_body($scope, "struct $local;\n");
+					$forward[$qualified] = Cpp_Namespace::body($scope, "struct $local;\n");
 					$vector = $owner !== $t;
 					$native = $vector ? "::scpp_ir::model_owner_vector<::$qualified>" : "::scpp_ir::model_owner<::$qualified>";
 					$projections[$layout][$field->short_name] = $member . ($vector ? '.storage' : '.slot');
@@ -93,7 +93,7 @@ final class Cpp_Native_Models
 				$members .= $declaration;
 				$constructors .= $definition;
 			}
-			$text .= Cpp_Emitter::namespace_body($scope, "struct $local {\n$members};\n");
+			$text .= Cpp_Namespace::body($scope, "struct $local {\n$members};\n");
 			$names[$layout] = '::' . $name;
 			unset($pending[$decl->name()]);
 		}
@@ -142,15 +142,15 @@ final class Cpp_Native_Models
 			if ($type instanceof shared_record_type_definition && $type->required) $checks .= "if (!arg$i) ::scpp::throw_empty_owner(); ";
 		}
 		$prefix = $module === '' ? '' : "$module::";
-		[$scope, $local] = Cpp_Identifier::split($prefix . Cpp_Emitter::function_name($fn));
+		[$scope, $local] = Cpp_Identifier::split($prefix . Cpp_Identifier::function_name($fn));
 		$contract = Scalar_Lowering::signature($fn);
 		$lowered = 'fn_' . $contract->name;
 		$public_signature = "$result $local(" . implode(', ', $parameters) . ')';
 		$call = "::$application_scope::$lowered(" . implode(', ', $arguments) . ')';
 		if ($output instanceof shared_record_type_definition) $call = $result . "{{$call}}";
-		$declaration = Cpp_Emitter::namespace_body($scope, "$public_signature;\n");
+		$declaration = Cpp_Namespace::body($scope, "$public_signature;\n");
 		$definition = "namespace $application_scope { " . Scalar_Cpp::signature($contract) . "; }\n"
-			. Cpp_Emitter::namespace_body($scope, "$public_signature { {$checks}return $call; }\n");
+			. Cpp_Namespace::body($scope, "$public_signature { {$checks}return $call; }\n");
 		return [$declaration, $definition];
 	}
 
@@ -172,7 +172,7 @@ final class Cpp_Native_Models
 				$local = 'type_' . Lowered_Declarations::symbol($name);
 				$qualified = "$scope::$local";
 			}
-			$forward[$qualified] = Cpp_Emitter::namespace_body($scope, "struct $local;\n");
+			$forward[$qualified] = Cpp_Namespace::body($scope, "struct $local;\n");
 			return "::scpp_ir::model_owner<::$qualified>";
 		}
 		return match ($type) {
@@ -203,7 +203,7 @@ final class Cpp_Native_Models
 		$declaration = "    $local($params);\nprivate:\n    friend struct ::scpp_ir::model_storage;\n"
 			. "    explicit $local(const ::scpp_ir::model_storage_tag&) {}\n";
 		$definition = "namespace $application_scope { void $fn(" . implode(', ', $inputs) . "); }\n"
-			. Cpp_Emitter::namespace_body($scope, "$local::$local($params) { ::$application_scope::$fn(" . implode(', ', $arguments) . "); }\n");
+			. Cpp_Namespace::body($scope, "$local::$local($params) { ::$application_scope::$fn(" . implode(', ', $arguments) . "); }\n");
 		return [$declaration, $definition];
 	}
 }

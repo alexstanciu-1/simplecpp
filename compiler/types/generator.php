@@ -26,7 +26,7 @@ final class generator_type_definition extends type_definition implements iterabl
 	/** METHODS */
 	public function cpp_type(): string
 	{
-		return Cpp_Emitter::function_name($this->function) . 'cursor';
+		return Cpp_Identifier::function_name($this->function) . 'cursor';
 	}
 
 	public function supports_inferred_local(): bool

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-require_once __DIR__ . '/../cpp/selector_decoder.php';
-require_once __DIR__ . '/../cpp/record_fields.php';
+require_once __DIR__ . '/../cpp_support/selector_decoder.php';
+require_once __DIR__ . '/../cpp_support/record_fields.php';
 
 /** Native visitor adapter. Only target-generated field accessors know model storage offsets. */
 final class Selector_Handle_Header
@@ -12,7 +12,7 @@ final class Selector_Handle_Header
 	/** Generate the native selector header from the published field projections. */
 	public static function emit(Lowered_Selector $selection): string
 	{
-		$support = file_get_contents(__DIR__ . '/../cpp/selector_reflection.hpp') . file_get_contents(__DIR__ . '/selector_batch.hpp') . file_get_contents(__DIR__ . '/selector_json.hpp');
+		$support = file_get_contents(__DIR__ . '/../cpp_support/selector_reflection.hpp') . file_get_contents(__DIR__ . '/selector_batch.hpp') . file_get_contents(__DIR__ . '/selector_json.hpp');
 		$header = "#pragma once\n$support\n#include <cstdint>\n#include <stdexcept>\n#include <scpp/owner_access.hpp>\nnamespace scpp_ir::selectors::catalog_$selection->catalog {\nstruct model;\n";
 		$borrow = 'scpp_select_' . $selection->catalog . '_borrow';
 		$types = array_column($selection->projections(), 'type');

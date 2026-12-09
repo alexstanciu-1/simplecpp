@@ -6,26 +6,6 @@ namespace scpp\compiler;
 /** Emit a concrete, read-only traversal in the unit owning the prepared data fields. */
 trait Cpp_Record_Encoder
 {
-	private static function encode_method(record_type_definition $record): string
-	{
-		if ($record->declaration->short_name === 'encode') return 'scpp_escape_encode';
-		for ($parent = $record; $parent !== null; $parent = $parent->base()) {
-			if (isset($parent->declaration->fields['encode'])) return 'scpp_escape_encode';
-		}
-		return 'encode';
-	}
-
-	/** Visit an ordered struct slot synchronously. External encoders retain value-read semantics unless they guarantee a stable source. */
-	public static function record_vector_walk(native_sequence_type $vector, string $source): string
-	{
-		$count = $vector->lower_cpp_cardinality(collection_cardinality::count, $source);
-		$read = $vector->lower_cpp_element_read($source, 'i');
-		$method = self::encode_method($vector->write_type());
-		return "out.sequence($count);\n    for (::scpp::int64 i = 0, count = $count; i < count; ++i) {\n"
-			. "        if (out.stable_record_elements()) ($source).scpp_escape_read_slot(i).$method(out);\n"
-			. "        else ($read).$method(out);\n    }\n    out.end_array();";
-	}
-
 	/** @param mixed[] $declarations */
 	private function encode_value(type_definition $type, string $source, array &$declarations): string
 	{
@@ -61,7 +41,7 @@ trait Cpp_Record_Encoder
 		$leaf = $type->write_type();
 		if ($leaf->structural_encoding() === encoding_shape::record) {
 			$declarations[$leaf->declaration->symbol_key()] = $leaf->declaration;
-			return self::record_vector_walk($type, $source);
+			return Cpp_Record_Encoding::vector_walk($type, $source);
 		}
 		$count = $type->lower_cpp_cardinality(collection_cardinality::count, 'values');
 		$read = $type->lower_cpp_element_read('values', 'i');
@@ -90,7 +70,7 @@ trait Cpp_Record_Encoder
 	private function encode_definition(record_type_definition $record, array &$declarations, array &$headers): string
 	{
 		$name = $record->cpp_type();
-		$method = self::encode_method($record);
+		$method = Cpp_Record_Encoding::method($record);
 		$label = Cpp_String_Literals::bytes($record->name);
 		$count = count($record->declaration->data_constructor->parameters);
 		$lines = ["out.record($label, $count);"];
@@ -122,6 +102,6 @@ trait Cpp_Record_Encoder
 			return "out.owned(($value).view, &" . $nested->cpp_type() . '::scpp_escape_encode_fields);';
 		}
 		$declarations[$leaf->declaration->symbol_key()] = $leaf->declaration;
-		return "($value)." . self::encode_method($leaf) . '(out);';
+		return "($value)." . Cpp_Record_Encoding::method($leaf) . '(out);';
 	}
 }

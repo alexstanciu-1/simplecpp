@@ -3,64 +3,6 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-require_once __DIR__ . '/../../../tools/api_generator/php/input.php';
-require_once __DIR__ . '/../../../tools/api_generator/php/render.php';
-
-/** Transient adapter over a settled type; the recipe sees no AST or symbol table. */
-final readonly class cpp_concrete_type implements \Scpp\Api\ConcreteType, \Scpp\Api\ConcreteHashKey
-{
-	/** PROPERTIES */
-	/** Native non-owning prepared type; lifetime is bounded by private lowering. */
-	private type_definition $type;
-	private string $root;
-
-	/** CONSTRUCTOR */
-	public function __construct(type_definition $type, string $root)
-	{
-		$this->type = $type;
-		$this->root = $root;
-	}
-
-	/** METHODS */
-	public function identity(): string
-	{
-		return $this->type->concrete_identity();
-	}
-
-	/** Application declarations are emitted inside the same root namespace as the concrete recipe. */
-	public function cppType(string $namespace): string
-	{
-		if (str_starts_with($this->type->cpp_type(), 'scpp::')) return '::' . $this->type->cpp_type();
-		$name = $this->type->cpp_type();
-		if ($namespace === $this->root) return $name;
-		[$scope, $local] = Cpp_Identifier::split($name);
-		$prefix = $this->root === '' ? '' : $this->root . '::';
-		if ($scope !== '' && $namespace === $prefix . $scope) return $local;
-		return '::' . $prefix . $name;
-	}
-
-	/** @return string[] Runtime declaration dependencies; application dependencies use the existing declaration planner. */
-	public function headers(): array
-	{
-		return $this->type->cpp_headers();
-	}
-
-	public function hashExpression(string $key): ?string
-	{
-		return $this->type->lower_cpp_hash_key($key);
-	}
-
-	public function equalityExpression(string $left, string $right): ?string
-	{
-		return $this->type->lower_cpp_key_equal($left, $right);
-	}
-
-	public function supports(string $requirement): ?bool
-	{
-		return $this->type->concrete_storage_support($requirement);
-	}
-}
-
 /** Source-private concrete demand, merged and retired through the existing adapter artifact lifecycle. */
 final class Cpp_Concrete_Collections
 {
@@ -108,7 +50,7 @@ final class Cpp_Concrete_Collections
 			$text = $type->destination_append_definition(['@helper@' => $helper, '@vector@' => $name,
 				'@element@' => $type->write_type()->cpp_type(), '@parameters@' => implode(', ', $params), '@inputs@' => implode(', ', $names)]);
 			$this->operation_headers[$path] = "#pragma once\n#include \"" . $key . ".hpp\"\n"
-				. Cpp_Emitter::namespace_body($this->root, Cpp_Emitter::namespace_body($scope, $text));
+				. Cpp_Namespace::body($this->root, Cpp_Namespace::body($scope, $text));
 		}
 		return ($scope === '' ? '' : $scope . '::') . $helper . '::append(' . implode(', ', [$receiver, ...$inputs]) . ')';
 	}
@@ -149,7 +91,7 @@ final class Cpp_Concrete_Collections
 		foreach ($this->types as $name => $type) {
 			[$scope, $local] = Cpp_Identifier::split($name);
 			$key = Cpp_Identifier::artifact_key($name);
-			$guard = 'SCPP_CONCRETE_' . Cpp_Emitter::qualified_path($this->root) . '_' . $key;
+			$guard = 'SCPP_CONCRETE_' . Cpp_Identifier::qualified_path($this->root) . '_' . $key;
 			$arguments = [];
 			$includes = $type->cpp_headers();
 			$forwards = [];
@@ -182,8 +124,8 @@ final class Cpp_Concrete_Collections
 			}
 			$pieces = array_values($forwards);
 			$scopes = [count($pieces) => $scope];
-			$pieces[] = Cpp_Emitter::namespace_body($scope, $body);
-			$files['units/' . $key . '.hpp'] = $header . Cpp_Emitter::namespace_body($this->root, Cpp_Emitter::join_scoped($pieces, $scopes)) . "\n#endif\n";
+			$pieces[] = Cpp_Namespace::body($scope, $body);
+			$files['units/' . $key . '.hpp'] = $header . Cpp_Namespace::body($this->root, Cpp_Namespace::join($pieces, $scopes)) . "\n#endif\n";
 		}
 		return $files + $this->operation_headers;
 	}

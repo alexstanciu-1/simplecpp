@@ -38,7 +38,7 @@ is a debugging view, not a serialized compiler IR or stable external protocol.
 | `04_analyze/prepare/prepare.php` | Source-order visibility, type/literal admission, constant facts and entry conversion |
 | `06_native/target.php` | Adapt native layout-probe facts to the semantic target range |
 | `05_backend/cpp/emit.php` | Typed C++ spelling and the checked exit adapter |
-| `05_backend/cpp/publication.php` | Whole-file output staging and replacement |
+| `05_backend/cpp_support/publication.php` | Whole-file output staging and replacement |
 | `compiler/frontend.php`, `host/` | Stage coordination and presentation |
 
 The donor's separation of occurrence collection, semantic preparation and backend

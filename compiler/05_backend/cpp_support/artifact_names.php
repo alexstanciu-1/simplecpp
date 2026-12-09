@@ -25,7 +25,7 @@ final class Cpp_Artifact_Names
 				// A namespace extended across modules shares one support directory.
 				$native_scope = str_replace('::', '\\', Cpp_Identifier::application_namespace($scope));
 				foreach (array_unique([$scope, $native_scope]) as $identity) {
-					$key = Cpp_Emitter::qualified_path($identity);
+					$key = Cpp_Identifier::qualified_path($identity);
 					if (isset($support[$key]) && $support[$key] !== $directory) $support[$key] = 'units/' . implode('/', $folders);
 					else $support[$key] = $directory;
 				}

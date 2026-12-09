@@ -6,7 +6,7 @@ require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, Cpp_Identifier, diagnostic, diagnostic_group,
 	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
 	Syntax_Inspection, Compilation_Inspection, ast_assignment_statement, binary_operator, value_conversion, type_int64};
 
@@ -191,7 +191,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$source = $fn('change', $ref, 'int', $var('v') . '=100; echo "R"; return 0;')
 			. $fn('update', $ref, 'void', $var('v') . $update . '; return;') . 'return 8;';
 		$entry = $prepare($source);
-		$name = '::App::' . Cpp_Emitter::function_name($entry->file->declarations['func:update']);
+		$name = '::App::' . Cpp_Identifier::function_name($entry->file->declarations['func:update']);
 		$cpp = '#include <stdexcept>' . "\n#include <string_view>\n"
 			. rename_fixture_main('unused_entry', (new Cpp_Emitter())->emit($entry));
 		$cpp .= "\nint main() { " . type_int64::instance()->cpp_type() . ' value = 10; try { ' . $name . '(value); }'

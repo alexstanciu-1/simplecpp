@@ -6,19 +6,6 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../named_record_return.php';
 require_once __DIR__ . '/../argument_evaluation.php';
 
-/** Spells the already-selected entry exit conversion through the public runtime boundary. */
-final class Cpp_Exit
-{
-	/** Rendering follows the settled conversion; it never infers or validates source semantics. */
-	public static function expression(exit_conversion $conversion, string $value): string
-	{
-		return match ($conversion) {
-			exit_conversion::proven => 'static_cast<int>(' . $value . ')',
-				exit_conversion::checked => Cpp_Entry_Binding::checked($value),
-		};
-	}
-}
-
 /**
  * Lowers completed bodies to C++ using settled declaration links and value facts, without performing name resolution.
  */
@@ -280,7 +267,7 @@ CPP;
 			foreach ($binding->return_type_def()->cpp_headers() as $header) $includes[$header] = true;
 			$helper .= $this->enum_helper_signature($binding) . ";\n";
 		}
-		return self::namespace_body($type->cpp_namespace(), 'enum class ' . Cpp_Identifier::source($node->short_name)
+		return Cpp_Namespace::body($type->cpp_namespace(), 'enum class ' . Cpp_Identifier::source($node->short_name)
 			. ' : ' . $storage->cpp_type() . " {\n" . implode("\n", $lines) . "\n};\n") . $helper;
 	}
 
@@ -332,7 +319,7 @@ CPP;
 		}
 		if ($this->record_demand($node, dependency_use::record_encode)) {
 			$includes['scpp/encoder.hpp'] = true;
-			$layout[] = "\tvoid " . self::encode_method($node->definition) . "(::scpp::Encoder&) const;";
+			$layout[] = "\tvoid " . Cpp_Record_Encoding::method($node->definition) . "(::scpp::Encoder&) const;";
 			$layout[] = "\tstatic void scpp_escape_encode_fields(const void*, ::scpp::Encoder&);";
 		}
 		if ($this->record_demand($node, dependency_use::record_json_encode)) {
@@ -510,10 +497,10 @@ CPP;
 		$pieces = [$owner_forward, ...array_values($this->record_signature_forwards($node)), $view];
 		$scope = $node->definition->cpp_namespace();
 		$scopes = [count($pieces) => $scope];
-		$pieces[] = self::namespace_body($scope, 'struct ' . Cpp_Identifier::source($node->short_name)
+		$pieces[] = Cpp_Namespace::body($scope, 'struct ' . Cpp_Identifier::source($node->short_name)
 			. ($node->is_final ? ' final' : '') . ($bases === [] ? '' : ' : ' . implode(', ', $bases)) . " {\n" . implode("\n", $layout) . "\n};\n");
 		$pieces[] = $result_declaration;
-		return self::join_scoped($pieces, $scopes, $only_scope);
+		return Cpp_Namespace::join($pieces, $scopes, $only_scope);
 	}
 
 	/** Spell a free prototype, including a generator layout when needed. @param bool[] $includes */
@@ -529,8 +516,8 @@ CPP;
 		$input = $node->private_reader_input();
 		$text = $this->signature($node, $includes, prototype: true) . ';';
 		if ($input !== null) $text .= "\n" . $this->collection_reader_signature($node, $input) . ';';
-		$scope = self::function_scope($node);
-		if ($scope !== '') return self::namespace_body($scope, $this->scoped_spelling($text, $scope) . "\n");
+		$scope = Cpp_Identifier::function_scope($node);
+		if ($scope !== '') return Cpp_Namespace::body($scope, $this->scoped_spelling($text, $scope) . "\n");
 		return ($node->return_type_def() instanceof generator_type_definition ? $this->generator_layout($node->return_type_def(), $includes) : '') . $text;
 	}
 
@@ -549,7 +536,7 @@ CPP;
 	private function wait_signature(ast_function_declaration $node, array &$headers, bool $prototype = false): string
 	{
 		foreach ($node->return_type_def()->cpp_headers() as $header) $headers[$header] = true;
-		return $node->return_type_def()->cpp_type() . ' ' . self::function_name($node) . 'wait(' . implode(', ', $this->parameters($node, $headers, false, prototype: $prototype)) . ')';
+		return $node->return_type_def()->cpp_type() . ' ' . Cpp_Identifier::function_name($node) . 'wait(' . implode(', ', $this->parameters($node, $headers, false, prototype: $prototype)) . ')';
 	}
 
 	/** Spell the extern declaration shared by private units and published headers. @param bool[] $includes */
@@ -639,7 +626,7 @@ CPP;
 		$body = $this->owner_declaration($type, $includes);
 		$text = "#pragma once\n#include \"application_handles.hpp\"\n";
 		foreach ($includes as $include => $_) $text .= "#include <$include>\n";
-		$files[$path] = $text . self::namespace_body($this->root, $body);
+		$files[$path] = $text . Cpp_Namespace::body($this->root, $body);
 		return $name;
 	}
 
@@ -659,7 +646,7 @@ CPP;
 		[, $weak] = Cpp_Identifier::split($type->payload->weak->cpp_type());
 		$same_scope = $scope === $payload->cpp_namespace();
 		$record = $same_scope ? $name : $payload->cpp_type();
-		if (!$same_scope) $forwards[] = self::namespace_body($payload->cpp_namespace(), "struct $name;\n");
+		if (!$same_scope) $forwards[] = Cpp_Namespace::body($payload->cpp_namespace(), "struct $name;\n");
 		$guard = $this->owner_guard($type) . '_DECL';
 		$params = $this->constructor_parameters($payload->constructor(), $includes);
 		$default_unavailable = $payload->constructor() === null && $payload->requires_constructor_inputs();
@@ -699,8 +686,8 @@ struct $weak : ::scpp::application_weak<$owner, $record> {
 };
 CPP;
 		$scopes = [count($forwards) => $scope];
-		$forwards[] = self::namespace_body($scope, ($same_scope ? "struct $name;\n" : '') . $handles . "\n");
-		return "#ifndef $guard\n#define $guard\n" . self::join_scoped($forwards, $scopes) . $result . "\n#endif\n";
+		$forwards[] = Cpp_Namespace::body($scope, ($same_scope ? "struct $name;\n" : '') . $handles . "\n");
+		return "#ifndef $guard\n#define $guard\n" . Cpp_Namespace::join($forwards, $scopes) . $result . "\n#endif\n";
 	}
 
 	/** Class allocations in a project have one defining source. Standalone emission keeps header-only linkage. */
@@ -761,7 +748,7 @@ CPP;
 
 		if ($defining_source) {
 			[$scope] = Cpp_Identifier::split($owner);
-			return self::namespace_body($scope, $this->scoped_spelling("$allocation\n$encode\n$presence\n", $scope));
+			return Cpp_Namespace::body($scope, $this->scoped_spelling("$allocation\n$encode\n$presence\n", $scope));
 		}
 		return <<<CPP
 #ifndef $guard
@@ -817,7 +804,7 @@ CPP;
 	/** Public layouts and unit-local uses can independently request the same concrete owner. */
 	private function owner_guard(shared_record_type_definition $type): string
 	{
-		return 'SCPP_OWNER_' . self::qualified_path($this->root . ":" . $type->payload->name);
+		return 'SCPP_OWNER_' . Cpp_Identifier::qualified_path($this->root . ":" . $type->payload->name);
 	}
 
 	/** Only a completed semantic program is accepted; output is assembled privately before publication. */
@@ -902,7 +889,7 @@ CPP;
 				$definitions[] = $this->variance_forward($node, $contract, $implementation, $required_headers);
 			}
 			foreach ($node->definition->interface_forwards as $method) {
-				$declarations[self::function_name($method)] = $method;
+				$declarations[Cpp_Identifier::function_name($method)] = $method;
 				$this->collect_signature_types($method, $declarations);
 				$definitions[] = $this->interface_forward($node, $method, $required_headers);
 			}
@@ -924,7 +911,7 @@ CPP;
 		$unit_flavor = null;
 		foreach ($file->implementations() as $function) {
 			if ($function->is_abstract) continue;
-			$name = self::function_name($function);
+			$name = Cpp_Identifier::function_name($function);
 			if ($function->is_constructor()) {
 				$owner = $function->parent->definition->shared;
 				// Embedded fields use native {}. Keep the prepared defaults in their defining unit.
@@ -986,19 +973,19 @@ CPP;
 				$refs = $this->parameters($function, $required_headers, false, borrowed_inputs: true);
 				$signature = $function->parent->definition->cpp_type() . '::' . $name . '(scpp_escape_parameter_refs, ' . implode(', ', $refs) . ')';
 			}
-			$scope = self::function_scope($function);
+			$scope = Cpp_Identifier::function_scope($function);
 			$body_text = $this->scoped_spelling($this->local_imports() . implode("\n", $lines), $scope, body: true);
 			$keys[count($definitions)] = $signature;
-			if ($eligible) $this->partition_names[count($definitions)] = self::function_name($function);
+			if ($eligible) $this->partition_names[count($definitions)] = Cpp_Identifier::function_name($function);
 			$definition_scopes[count($definitions)] = $scope;
-			$definitions[] = self::namespace_body($scope, $this->scoped_spelling($signature, $scope) . $base_initializer . "\n{\n" . $body_text . "\n}\n");
+			$definitions[] = Cpp_Namespace::body($scope, $this->scoped_spelling($signature, $scope) . $base_initializer . "\n{\n" . $body_text . "\n}\n");
 			$reader_input = $function->private_reader_input();
 			if ($reader_input !== null) {
 				// A body edit that loses the proof resumes ordinary by-value parameter construction.
 				$body = $function->body()->reads_parameter_without_copy($reader_input, $function->parameters[1] ?? null)
 					? $body_text : "\treturn " . $name . '(' . implode(', ', array_map($this->name(...), $function->parameters)) . ');';
 				$definition_scopes[count($definitions)] = $scope;
-				$definitions[] = self::namespace_body($scope, $this->scoped_spelling($this->collection_reader_signature($function, $reader_input), $scope) . "\n{\n" . $body . "\n}\n");
+				$definitions[] = Cpp_Namespace::body($scope, $this->scoped_spelling($this->collection_reader_signature($function, $reader_input), $scope) . "\n{\n" . $body . "\n}\n");
 			}
 			if ($function->is_async && ($this->headers === null || $this->headers->uses_helper($function, dependency_use::async_wait))) {
 				$arguments = array_map($this->forward_argument(...), $function->parameters);
@@ -1092,7 +1079,7 @@ CPP;
 			else {
 				$prototype = $this->function_declaration($function, $required_headers);
 				if ($prototype !== '') {
-					$prototype_scopes[count($private_prototypes)] = self::function_scope($function);
+					$prototype_scopes[count($private_prototypes)] = Cpp_Identifier::function_scope($function);
 					$private_prototypes[] = $prototype;
 				}
 			}
@@ -1172,12 +1159,12 @@ CPP;
 			$scopes[count($preamble)] = $prototype_scopes[$index] ?? '';
 			$preamble[] = $declaration;
 		}
-		$text = $header . self::namespace_body($this->root, self::join_scoped($preamble, $scopes));
+		$text = $header . Cpp_Namespace::body($this->root, Cpp_Namespace::join($preamble, $scopes));
 		if ($adapter_files === []) {
 			$this->partition_preamble = $text;
 			$offset = count($preamble);
 			foreach ($definition_scopes as $index => $scope) $scopes[$offset + $index] = $scope;
-			return $header . self::namespace_body($this->root, self::join_scoped(array_merge($preamble, $definitions), $scopes));
+			return $header . Cpp_Namespace::body($this->root, Cpp_Namespace::join(array_merge($preamble, $definitions), $scopes));
 		}
 		$adapter_includes = '';
 		foreach ($adapter_files as $path => $_) {
@@ -1185,7 +1172,7 @@ CPP;
 		}
 		$text .= $this->headers === null ? self::inline_headers($adapter_includes, $adapter_files) : $adapter_includes;
 		$this->partition_preamble = $text;
-		return $text . self::namespace_body($this->root, self::join_scoped($definitions, $definition_scopes));
+		return $text . Cpp_Namespace::body($this->root, Cpp_Namespace::join($definitions, $definition_scopes));
 	}
 
 	/**
@@ -1455,7 +1442,7 @@ CPP;
 				$source_type = $statement->source_value->type_def();
 				$type = $source_type->iteration();
 				$python_box = $type instanceof boxed_type_definition && $statement->source()->flavor === flavor::python;
-				if ($source_type instanceof generator_type_definition) $declarations[self::function_name($source_type->function)] = $source_type->function;
+				if ($source_type instanceof generator_type_definition) $declarations[Cpp_Identifier::function_name($source_type->function)] = $source_type->function;
 				foreach ([$source_type, $statement->value->type_def(), $statement->destination->type_def(), $statement->key?->type_def()] as $used) {
 					if ($used !== null) foreach ($used->cpp_headers() as $header) $required_headers[$header] = true;
 				}
@@ -1496,7 +1483,7 @@ CPP;
 				$lines[] = ($resume === null ? $type->lower_cpp_iteration_storage($key !== null) : '')
 					. $type->lower_cpp_iteration_initialize($iteration_source, $prefix);
 				if ($method !== null) {
-					$name = self::function_name($method);
+					$name = Cpp_Identifier::function_name($method);
 					$declarations[$name] = $method;
 					if ($key === null && $type->iteration_key_type() !== null) {
 						$key = $resume === null ? 'iteration_key' : $prefix . 'key';
@@ -2325,7 +2312,7 @@ CPP;
 		$owner = $binding->parent;
 		while ($owner->parent !== null && !($owner instanceof ast_function_declaration)) $owner = $owner->parent;
 		$scope = spl_object_id($owner);
-		$base = 'var_' . self::name_component($binding->declaration_key());
+		$base = 'var_' . Cpp_Identifier::name_component($binding->declaration_key());
 		$name = $base;
 		for ($i = 1; isset($this->used_binding_names[$scope][$name]); ++$i) $name = $base . '_' . $i;
 		$this->used_binding_names[$scope][$name] = true;
@@ -3114,7 +3101,7 @@ CPP;
 			$suspends = $value instanceof ast_await_expression && $value->suspends;
 			if ($suspends) ++$this->suspensions;
 			$callee = $producer->function_def();
-			$name = self::function_name($callee);
+			$name = Cpp_Identifier::function_name($callee);
 			$task_name = $suspends ? $this->require_task($callee->return_type_def(), $required_headers) : null;
 			$declarations[$name] = $callee;
 			$call = $this->invocation($producer, $callee, $suspends ? $name : $name . 'wait',
@@ -3267,7 +3254,7 @@ CPP;
 				}
 			} else {
 				$method = $member->implementation();
-				$name = self::function_name($method);
+				$name = Cpp_Identifier::function_name($method);
 				$declarations[$name] = $method;
 				$selected = $this->invocation($member, $method, $name, $member->type_def(), $global_references, $declarations, $required_headers,
 					selected_receiver: '*owner.operator->()');
@@ -3686,7 +3673,7 @@ CPP;
 		}
 		if ($value instanceof ast_callable_reference) {
 			$function = $value->implementation();
-			$name = self::function_name($function);
+			$name = Cpp_Identifier::function_name($function);
 			$declarations[$name] = $function;
 			$reorderable = true;
 			return '&' . $name;
@@ -3902,7 +3889,7 @@ CPP;
 					: $symbol . '(' . implode(', ', $arguments) . ')';
 				return self::staged_call($call, $steps, '', $statement_setup);
 			}
-			$name = self::function_name($function);
+			$name = Cpp_Identifier::function_name($function);
 			$declarations[$name] = $function;
 			$result = $function->return_type_def();
 			// For a complete two-argument call the prepared slots form their own inverse.
@@ -4501,7 +4488,7 @@ CPP;
 				$name = $this->lambda($launch->receiver, $global_references, $declarations, $required_headers);
 			} else {
 				$worker = $launch->implementation();
-				$name = self::function_name($worker);
+				$name = Cpp_Identifier::function_name($worker);
 				$declarations[$name] = $worker;
 				$this->collect_signature_types($worker, $declarations);
 			}
@@ -4753,7 +4740,7 @@ CPP;
 		}
 		if ($method->has_virtual_dispatch()) $target = $receiver . '->' . $method->parent->definition->cpp_type() . '::' . self::virtual_name($method);
 		else {
-			$target = self::function_name($method);
+			$target = Cpp_Identifier::function_name($method);
 			array_unshift($arguments, '*this');
 		}
 		foreach ($method->return_type_def()->cpp_headers() as $header) $headers[$header] = true;
@@ -4807,7 +4794,7 @@ CPP;
 	{
 		if ($function->is_async) {
 			$task = $function->return_type_def()->async_task()->forward_name($this->root);
-			return $task . ' ' . self::function_name($function) . '(' . implode(', ', $this->parameters($function, $headers, $short_types, prototype: $prototype)) . ')';
+			return $task . ' ' . Cpp_Identifier::function_name($function) . '(' . implode(', ', $this->parameters($function, $headers, $short_types, prototype: $prototype)) . ')';
 		}
 		if ($function->is_destructor()) return $function->parent->definition->cpp_type() . '::~' . Cpp_Identifier::source($function->parent->short_name) . '() noexcept';
 		$parameters = $this->parameters($function, $headers, $short_types, prototype: $prototype);
@@ -4821,7 +4808,7 @@ CPP;
 				. ($function->parent instanceof ast_enum_declaration ? ' scpp_self' : '& scpp_self'));
 		}
 		foreach ($function->return_type_def()->cpp_headers() as $header) $headers[$header] = true;
-		return $this->signature_type($function->return_type_def(), $short_types) . ($function->returns_reference ? '& ' : ' ') . ($function->has_virtual_dispatch() ? $function->parent->definition->cpp_type() . '::' . self::virtual_name($function) : self::function_name($function))
+		return $this->signature_type($function->return_type_def(), $short_types) . ($function->returns_reference ? '& ' : ' ') . ($function->has_virtual_dispatch() ? $function->parent->definition->cpp_type() . '::' . self::virtual_name($function) : Cpp_Identifier::function_name($function))
 			. '(' . implode(', ', $parameters) . ')';
 	}
 
@@ -4920,7 +4907,7 @@ CPP;
 	/** STATIC METHODS */
 	public static function handle_header_name(record_type_definition $type): string
 	{
-		return 'handle_' . self::qualified_name($type->declaration) . '.hpp';
+		return 'handle_' . Cpp_Identifier::qualified_name($type->declaration) . '.hpp';
 	}
 
 	/** Typed lifetime operations are requested only by application owner declarations. */
@@ -5013,13 +5000,13 @@ CPP;
 	/** The descendant owns one native interface view for its inherited final virtual slots. */
 	private static function final_view_name(ast_record_declaration $record): string
 	{
-		return 'scpp_final_view_' . self::qualified_name($record);
+		return 'scpp_final_view_' . Cpp_Identifier::qualified_name($record);
 	}
 
 	/** A virtual slot has the same native member name throughout its inheritance chain. */
 	private static function virtual_name(ast_function_declaration $method): string
 	{
-		$name = self::name_component($method->short_name);
+		$name = Cpp_Identifier::name_component($method->short_name);
 		$result = $method->return_type_def();
 		$variant = $result instanceof shared_record_type_definition || $result instanceof class_union_type_definition;
 		foreach ($method->parameters as $parameter) {
@@ -5048,10 +5035,10 @@ CPP;
 			} elseif ($type instanceof application_collection_type) {
 				$forwards[$type->name] = Cpp_Identifier::forward('class', $type->cpp_type());
 			} elseif ($type instanceof enum_type_definition) {
-				$forwards[$type->name] = self::namespace_body($type->cpp_namespace(), 'enum class '
+				$forwards[$type->name] = Cpp_Namespace::body($type->cpp_namespace(), 'enum class '
 					. Cpp_Identifier::source($type->declaration->short_name) . ' : ' . $type->storage()->cpp_type() . ";\n");
 			} elseif ($type instanceof record_type_definition) {
-				$forwards[$type->name] = self::namespace_body($type->cpp_namespace(), 'struct ' . Cpp_Identifier::source($type->declaration->short_name) . ";\n");
+				$forwards[$type->name] = Cpp_Namespace::body($type->cpp_namespace(), 'struct ' . Cpp_Identifier::source($type->declaration->short_name) . ";\n");
 			} elseif ($type instanceof record_handle_definition) $forwards[$type->name] = Cpp_Identifier::forward('struct', $type->cpp_type());
 		};
 	}
@@ -5142,40 +5129,6 @@ CPP;
 		return "using namespace ::scpp::types;\nusing namespace ::scpp::$flavor;\n";
 	}
 
-	/** Join adjacent emitter-owned namespace blocks without touching their contents. @param string[] $fragments @param string[] $scopes */
-	public static function join_scoped(array $fragments, array $scopes, ?string &$only_scope = null): string
-	{
-		$chunks = [];
-		$only_scope = '';
-		$previous = '';
-		foreach ($fragments as $key => $fragment) {
-			if ($fragment === '') continue;
-			$scope = $scopes[$key] ?? '';
-			// A forward declaration is a single emitter-owned statement with no nested body.
-			if ($scope === '' && str_starts_with($fragment, 'namespace ')
-				&& preg_match('/^namespace ([\w:]+) \{\n(?:enum class|struct|class) [^{};\n]+;\n\}\s*$/D', $fragment, $match)) $scope = $match[1];
-			if ($chunks === []) $only_scope = $scope;
-			elseif ($scope !== $previous) $only_scope = '';
-			if ($scope !== $previous && $previous !== '') $chunks[] = "}\n";
-			if ($chunks !== [] && ($scope === '' || $scope !== $previous)) $chunks[] = "\n";
-			if ($scope !== '') {
-				$opening = "namespace $scope {\n";
-				if ($scope !== $previous) $chunks[] = $opening;
-				$fragment = substr(rtrim($fragment), strlen($opening), -1);
-			}
-			$chunks[] = str_ends_with($fragment, "\n") ? $fragment : $fragment . "\n";
-			$previous = $scope;
-		}
-		if ($previous !== '') $chunks[] = "}\n";
-		return implode('', $chunks);
-	}
-
-	public static function namespace_body(string $root, string $body): string
-	{
-		if ($body === '' || $body === "\n") return '';
-		return $root === '' ? $body : "namespace $root {\n" . $body . "}\n";
-	}
-
 	/** The typed destination supplies the native type. Leave the signed minimum to the literal renderer. */
 	private static function plain_integer_literal(ast_expression $value, int $conversion /** uint16 */): ?string
 	{
@@ -5185,23 +5138,6 @@ CPP;
 		}
 		$integer = $value->integer();
 		return $integer === \PHP_INT_MIN ? null : (string)$integer;
-	}
-
-	/** Escape individual bytes as Zhh. Keep C++ reserved underscores and our namespace delimiter out of components. */
-	private static function name_component(string $name): string
-	{
-		return preg_replace_callback('/Z|[^A-Za-z0-9_]|^[_0-9]|_(?=_|$|(?:ns|m|by)(?:_|$))/',
-			static fn(array $match): string => 'Z' . bin2hex($match[0]), $name);
-	}
-
-	public static function qualified_name(ast_declaration_interface $declaration): string
-	{
-		return self::qualified_path($declaration->name());
-	}
-
-	public static function qualified_path(string $name): string
-	{
-		return implode('_ns_', array_map(self::name_component(...), explode('\\', $name)));
 	}
 
 	private static function property_name(ast_global_declaration $property): string
@@ -5215,49 +5151,14 @@ CPP;
 		if ($declaration->parent instanceof ast_record_declaration) {
 			return $declaration->parent->definition->cpp_type() . '::' . self::property_name($declaration);
 		}
-		return 'var_' . self::qualified_name($declaration);
-	}
-
-	/** Ordinary direct calls can use the owning namespace; generated cursor and task entry points have their own ABI. */
-	public static function function_scope(ast_function_declaration $method): string
-	{
-		$parent = $method->parent;
-		if (!($parent instanceof ast_record_declaration)) {
-			return !($parent instanceof ast_enum_declaration) && $method->namespace !== null && !$method->is_async && !($method->return_type_def() instanceof generator_type_definition)
-				? Cpp_Identifier::application_namespace($method->namespace) : '';
-		}
-		if ($parent->namespace === null
-			|| $method->is_constructor() || $method->is_destructor() || $method->has_virtual_dispatch()
-			|| $method->is_async || $method->return_type_def() instanceof generator_type_definition
-			|| ($method->instance !== null && $method->instance->called->declaration() !== $parent)) return '';
-		return Cpp_Identifier::application_namespace($parent->namespace);
+		return 'var_' . Cpp_Identifier::qualified_name($declaration);
 	}
 
 	/** Ordinary scoped functions cannot end in an underscore; reserve it for the borrowed reader entry. */
 	private static function reader_name(ast_function_declaration $function): string
 	{
-		$name = self::function_name($function);
-		return $function->parent instanceof ast_record_declaration || self::function_scope($function) === ''
+		$name = Cpp_Identifier::function_name($function);
+		return $function->parent instanceof ast_record_declaration || Cpp_Identifier::function_scope($function) === ''
 			? $name . 'collection_reader' : $name . '_collection_reader_';
-	}
-
-	/** Encode the native callable identity once for declarations, definitions and references. */
-	public static function function_name(ast_function_declaration $declaration): string
-	{
-		if ($declaration->parent instanceof ast_record_declaration) {
-			$scope = self::function_scope($declaration);
-			if ($scope !== '') {
-				$owner = str_replace('_', 'Z5f', self::name_component($declaration->parent->short_name));
-				return $scope . '::method_' . $owner . '_' . self::name_component($declaration->short_name);
-			}
-			$owner = self::qualified_name($declaration->parent);
-			if ($declaration->instance !== null && $declaration->instance->called->declaration() !== $declaration->parent) {
-				$called = self::qualified_name($declaration->instance->called->declaration());
-				return 'called_' . $called . '_m_' . $owner . '_m_' . self::name_component($declaration->short_name);
-			}
-			return 'method_' . $owner . '_m_' . self::name_component($declaration->short_name);
-		}
-		$scope = self::function_scope($declaration);
-		return $scope === '' ? self::qualified_name($declaration) . '_' : $scope . '::fn_' . self::name_component($declaration->short_name);
 	}
 }

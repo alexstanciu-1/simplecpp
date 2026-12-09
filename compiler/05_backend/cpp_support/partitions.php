@@ -88,7 +88,7 @@ final class Cpp_Partitions
 			$group = isset($keys[$index]) ? $groups[$keys[$index]] : 3;
 			if (str_contains($definition, "\0L")) {
 				$id = $source->names[$index] ?? "helper:$index";
-				$table = 'scpp_lines_' . Cpp_Emitter::qualified_path($path . ':' . $id);
+				$table = 'scpp_lines_' . Cpp_Identifier::qualified_path($path . ':' . $id);
 				$lines = [];
 				$definition = preg_replace_callback(self::LINE, static function (array $match) use (&$lines, $table): string {
 					$slot = count($lines);
@@ -103,7 +103,7 @@ final class Cpp_Partitions
 		}
 		$names = [$header];
 		foreach ($bodies as $group => $body) {
-			$text = '#include "' . basename($header) . "\"\n" . Cpp_Emitter::namespace_body($root, Cpp_Emitter::join_scoped($body, $scopes[$group]));
+			$text = '#include "' . basename($header) . "\"\n" . Cpp_Namespace::body($root, Cpp_Namespace::join($body, $scopes[$group]));
 			if ($group === 0) {
 				$unit = $text;
 			} else {
@@ -115,7 +115,7 @@ final class Cpp_Partitions
 		$plan = ['header' => $header, 'files' => $names, 'groups' => $groups];
 		if ($locations !== '') {
 			$name = 'units/' . hash('sha256', "exception-lines\0" . $path) . '.cpp';
-			$files[$name] = Cpp_Emitter::namespace_body($root, $locations);
+			$files[$name] = Cpp_Namespace::body($root, $locations);
 			$plan['files'][] = $name;
 			$plan['locations'] = $name;
 		}

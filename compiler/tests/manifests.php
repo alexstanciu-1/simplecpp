@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Module_Loader, Program_Frontend, Cpp_Program, Cpp_Bundle, entry_target};
+use scpp\compiler\{Module_Loader, Program_Frontend, Cpp_Program, Cpp_Bundle, Cpp_Bundle_Assembly, entry_target};
 
 function verify(bool $ok, string $message): void
 {
@@ -74,13 +74,13 @@ try
 	$names = [];
 	foreach (['app/billing/Price.phs','app/billing/price.js','app/billing/PRICE.cpp','app/tests/Price.phs'] as $source) {
 		$names[$source] = '// ' . $source;
-		Cpp_Bundle::write($collision, Cpp_Program::assemble('app/billing/Price.phs', $names), []);
+		Cpp_Bundle::write($collision, Cpp_Bundle_Assembly::assemble('app/billing/Price.phs', $names), []);
 	}
 	$assigned = Cpp_Bundle::read($collision)['sources'];
 	verify(array_values($assigned) === ['units/app/billing/PRICE_2.cpp','units/app/billing/Price.cpp',
 		'units/app/billing/price_1.cpp','units/app/tests/Price.cpp'], 'Portable, retained collision numbering');
 	unset($names['app/billing/Price.phs']);
-	Cpp_Bundle::write($collision, Cpp_Program::assemble('app/tests/Price.phs', $names), []);
+	Cpp_Bundle::write($collision, Cpp_Bundle_Assembly::assemble('app/tests/Price.phs', $names), []);
 	verify(Cpp_Bundle::read($collision)['sources']['app/billing/price.js'] === 'units/app/billing/price_1.cpp'
 		&& !file_exists($collision . '/units/app/billing/Price.cpp'), 'Removing a conflict renumbered its survivor');
 	$inventory = $root . '/app/module.sources.json';
