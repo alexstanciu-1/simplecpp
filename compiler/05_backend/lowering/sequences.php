@@ -91,16 +91,19 @@ trait Lowered_Sequences
 
 	public static function nested_sequence(type_definition $type): bool
 	{
-		return $type instanceof vector_type_definition && self::sequence_collection_element($type->element_type) !== null;
+		return $type instanceof vector_type_definition && !self::published_text_collection($type)
+			&& self::sequence_collection_element($type->element_type) !== null;
 	}
 
 	/** Derive nested storage from the resolved child collection contract. */
 	public static function sequence_collection_element(type_definition $element): ?string
 	{
 		if ($element === type_vector_int64::instance()) return 'vector';
+		if ($element === type_vector_string::instance()) return 'vector_string';
 		if (self::nested_sequence($element)) return 'sequence';
 		if (self::native_integer_hash($element) === builtin_drop::hash_string) return 'hash_string';
 		if ($element instanceof hash_type_definition) {
+			if (self::string_hash($element)) return self::native_value_name($element);
 			$kind = self::application_hash_field($element);
 			if (in_array($kind, ['hash_nested_string', 'hash_nested_integer'], true)) return $kind;
 		}
@@ -170,6 +173,23 @@ trait Lowered_Sequences
 			$this->scoped(function () use ($action, $type, $base, $value, $index, $kind) {
 				$item = $this->staged_hash_element($kind, $value);
 				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
+		if ($type->element_type === type_vector_string::instance() || self::string_hash($type->element_type)) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index) {
+				$element = $type->element_type;
+				if ($element === type_vector_string::instance()) $item = $this->string_vector_operand($value, true);
+				else {
+					$item = $this->opaque_slot($element);
+					$this->write_native_value($item, $element, $value, value_conversion::identity);
+				}
+				if (self::published_text_collection($type)) {
+					$args = [new lowered_runtime_argument($base->type . '_ref', $base)];
+					if ($action === sequence_action::set) $args[] = new lowered_runtime_argument('exact_int', $index);
+					$args[] = new lowered_runtime_argument($item->type, $item);
+					$this->function->instructions[] = new lowered_runtime_call($action->value, $type->cpp_headers()[0], $args, null, native_access::method);
+				} else $this->sequence_op($action, $type, $base, $item, $index);
 			});
 			return;
 		}

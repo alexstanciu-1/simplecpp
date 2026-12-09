@@ -23,6 +23,7 @@ enum native_access
 	case method;
 	case construct;
 	case field;
+	case borrow;
 }
 
 /** Freeze the native adapter recipe while its prepared types are available. */

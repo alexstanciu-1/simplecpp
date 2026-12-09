@@ -46,6 +46,8 @@ SCPP_NATIVE_HASH_REPLACE(hash_string, hash_int64_string)
 SCPP_NATIVE_HASH_REPLACE(hash_byte, hash_uint8_int64)
 SCPP_NATIVE_HASH_REPLACE(hash_string_int64, hash_string_int64)
 SCPP_NATIVE_HASH_REPLACE(hash_string_string, hash_string_string)
+extern "C" scpp::string* scpp_hash_string_string_slot(scpp::hash_string_string* table, const scpp::string* key) { return &table->checked_slot(*key); }
+extern "C" scpp::string* scpp_hash_string_int64_slot(scpp::hash_string_int64* table, int64_t key) { return &table->checked_slot(key); }
 #undef SCPP_NATIVE_HASH_REPLACE
 
 #define SCPP_APPLICATION_HASH_REPLACE(NAME, TYPE) \
@@ -56,6 +58,7 @@ SCPP_APPLICATION_HASH_REPLACE(hash_vector, vector_hash)
 SCPP_APPLICATION_HASH_REPLACE(hash_nested_integer, integer_keyed_hash_table)
 SCPP_APPLICATION_HASH_REPLACE(hash_nested_string, string_keyed_hash_table)
 SCPP_APPLICATION_HASH_REPLACE(hash_string_vector, string_vector_hash)
+SCPP_APPLICATION_HASH_REPLACE(hash_string_vector_string, string_text_vector_hash)
 SCPP_APPLICATION_HASH_REPLACE(hash_string_vector_table, string_vector_table)
 SCPP_APPLICATION_HASH_REPLACE(hash_string_sequence, string_sequence_hash)
 SCPP_APPLICATION_HASH_REPLACE(hash_record, record_hash)
@@ -160,6 +163,15 @@ extern "C" int64_t scpp_hash_owner_remove(owner_hash* table, scpp::application_c
 }
 extern "C" int64_t scpp_hash_owner_size(const owner_hash* table) { return table->size(); }
 
+#define SCPP_TEXT_HASH_ELEMENT(TYPE) \
+    extern "C" const sequence_layout* scpp_seq_##TYPE##_layout() noexcept { return &scpp::detail::vector_element_layout<scpp::TYPE>; } \
+    extern "C" void scpp_seq_append_##TYPE(sequence* v, const scpp::TYPE* src) { scpp_ir::append_sequence(*v, *src); } \
+    extern "C" void scpp_seq_set_##TYPE(sequence* v, int64_t i, const scpp::TYPE* src) { scpp_ir::set_sequence(*v, i, *src); } \
+    extern "C" void* scpp_seq_at_##TYPE(sequence* v, int64_t i) { return v->slot(i, sizeof(scpp::TYPE)); }
+SCPP_TEXT_HASH_ELEMENT(hash_string_string)
+SCPP_TEXT_HASH_ELEMENT(hash_string_int64)
+#undef SCPP_TEXT_HASH_ELEMENT
+
 extern "C" const sequence_layout* scpp_seq_hash_string_layout() noexcept {
     return &scpp::detail::vector_element_layout<scpp::hash_int64_string>;
 }
@@ -216,6 +228,17 @@ SCPP_NESTED_HASH_SEQUENCE(hash_nested_integer, integer_keyed_hash_table)
 extern "C" scpp::vector_int64* scpp_hash_vector_slot(vector_hash* table, int64_t key) { return &table->checked_slot(key); }
 
 static_assert(sizeof(string_sequence_hash) == sizeof(void*) && alignof(string_sequence_hash) == alignof(void*));
+static_assert(sizeof(string_text_vector_hash) == sizeof(void*) && alignof(string_text_vector_hash) == alignof(void*));
+extern "C" void scpp_hash_string_vector_string_init(void* dst) noexcept { new (dst) string_text_vector_hash(); }
+extern "C" void scpp_hash_string_vector_string_copy(void* dst, const string_text_vector_hash* src) { new (dst) string_text_vector_hash(*src); }
+extern "C" void scpp_hash_string_vector_string_drop(string_text_vector_hash* table) noexcept { table->~string_text_vector_hash(); }
+extern "C" void scpp_hash_string_vector_string_assign(string_text_vector_hash* dst, const string_text_vector_hash* src) { *dst = *src; }
+extern "C" scpp::vector_string* scpp_hash_string_vector_string_slot(string_text_vector_hash* table, const scpp::string* key) { return &table->checked_slot(*key); }
+extern "C" int64_t scpp_hash_string_vector_string_remove(string_text_vector_hash* table, const scpp::string* key) { return table->remove(*key); }
+extern "C" void scpp_hash_string_vector_string_set(string_text_vector_hash* table, const scpp::string* key, const scpp::vector_string* src) { table->set(*key, *src); }
+extern "C" void scpp_hash_string_vector_string_read(const string_text_vector_hash* table, const scpp::string* key, scpp::vector_string* dst) { *dst = table->at(*key); }
+extern "C" void scpp_hash_string_vector_string_require_absent(const string_text_vector_hash* table, const scpp::string* key) { require_absent(*table, *key); }
+
 extern "C" void scpp_hash_string_sequence_init(void* dst) noexcept { new (dst) string_sequence_hash(); }
 extern "C" sequence* scpp_hash_string_sequence_slot(string_sequence_hash* table, const scpp::string* key) { return &table->checked_slot(*key); }
 extern "C" int64_t scpp_hash_string_sequence_remove(string_sequence_hash* table, const scpp::string* key) { return table->remove(*key); }

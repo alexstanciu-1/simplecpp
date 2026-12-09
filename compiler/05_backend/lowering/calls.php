@@ -327,7 +327,7 @@ trait Scalar_Calls
 		}
 		$interface_receiver = $callee->has_receiver() && $callee->parent instanceof ast_record_declaration
 			&& $callee->parent->kind === record_kind::interface_type ? count($signature->inputs) - 1 : null;
-		foreach ($signature->parameter_types as $i => $type) if ($i !== $interface_receiver && $signature->inputs[$i] !== 'snapshot' && $type !== 'sequence' && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && $type !== 'callback_view' && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i])) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
+		foreach ($signature->parameter_types as $i => $type) if ($i !== $interface_receiver && $signature->inputs[$i] !== 'snapshot' && $type !== 'sequence' && !in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) && !isset($this->function->record_tables[$type]) && !(isset($callee->parameters[$i]) && (self::text_result($callee->parameters[$i]->type_def()) || self::boxed_carrier($callee->parameters[$i]->type_def())) && !$callee->has_receiver()) && $type !== 'callback_view' && !str_starts_with($type, 'bytes_') && !isset($this->function->layouts[$type]) && !in_array($type, ['f64', 'u64', 'segment', 'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte', 'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'vector', 'vector_string', 'exception', 'result_int64'], true) && !isset($signature->owner_payloads[$i]) && !(isset($callee->parameters[$i]) && self::published_text_collection($callee->parameters[$i]->type_def()))) $this->function->layouts += $this->declarations->required_layouts[$type] ?? Scalar_Lowering::unsupported($site);
 		if (!isset($this->function->layouts[$signature->output]) && $signature->owner_result_payload === null && !in_array($signature->output, ['i64', 'u64', 'string'], true) && !$signature->indirect_result()) $this->function->layouts += $this->declarations->required_layouts[$signature->output] ?? Scalar_Lowering::unsupported($site);
 		if ($destination === null && (self::string_hash($site->type_def()) || $site->type_def() instanceof text_builder_type) && $signature->indirect_result()) {
 			$slot = $this->opaque_slot($site->type_def());
@@ -516,6 +516,13 @@ trait Scalar_Calls
 					$args[$slot] = $frame;
 				} elseif ($view instanceof scalar_place && $view->type === 'callback_view') $args[$slot] = $view;
 				else Scalar_Lowering::unsupported($operand);
+				continue;
+			}
+			if ($parameter !== null && self::published_text_collection($parameter->type_def())) {
+				if ($parameter->mode === passing_mode::value) {
+					$args[$slot] = $this->opaque_slot($parameter->type_def());
+					$this->write_native_value($args[$slot], $parameter->type_def(), $operand, $conversion);
+				} else $args[$slot] = $this->collection_place($operand);
 				continue;
 			}
 			if ($parameter !== null && in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true)) {

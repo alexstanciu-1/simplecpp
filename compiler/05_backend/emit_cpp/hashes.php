@@ -17,8 +17,8 @@ trait Cpp_Hashes
 		$table = $this->record_tables[$kind] ?? null;
 		$weak = lowered_weak_hash::tryFrom($kind);
 		$type = $table?->name ?? ($weak !== null ? self::result_type($kind) : match ($kind) {
-			'hash_nested_string' => 'scpp_ir::string_keyed_hash_table', 'hash_nested_integer' => 'scpp_ir::integer_keyed_hash_table', 'hash_string_vector_table' => 'scpp_ir::string_vector_table', 'hash_string_sequence' => 'scpp_ir::string_sequence_hash', 'hash_string_vector' => 'scpp_ir::string_vector_hash', 'hash_integer_owner' => 'scpp_ir::integer_owner_hash', 'hash_callable' => 'scpp_ir::callable_hash', 'hash_nested' => 'scpp_ir::nested_hash', 'hash_owner' => 'scpp_ir::owner_hash', 'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash', 'hash_vector' => 'scpp_ir::vector_hash',
-			'hash_string_int64', 'hash_string_string' => 'scpp::' . $kind,
+			'hash_string_vector_string' => 'scpp_ir::string_text_vector_hash', 'hash_nested_string' => 'scpp_ir::string_keyed_hash_table', 'hash_nested_integer' => 'scpp_ir::integer_keyed_hash_table', 'hash_string_vector_table' => 'scpp_ir::string_vector_table', 'hash_string_sequence' => 'scpp_ir::string_sequence_hash', 'hash_string_vector' => 'scpp_ir::string_vector_hash', 'hash_integer_owner' => 'scpp_ir::integer_owner_hash', 'hash_callable' => 'scpp_ir::callable_hash', 'hash_nested' => 'scpp_ir::nested_hash', 'hash_owner' => 'scpp_ir::owner_hash', 'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash', 'hash_vector' => 'scpp_ir::vector_hash',
+			'hash_vector_string_string', 'hash_string_int64', 'hash_string_string' => 'scpp::' . $kind,
 			'hash_byte' => 'scpp::hash_uint8_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_int64' => 'scpp::hash_int64_int64',
 		});
 		if ($step->op === scalar_opcode::hash_absent || str_starts_with($type, 'scpp_ir::')) $this->uses_application_hashes = true;

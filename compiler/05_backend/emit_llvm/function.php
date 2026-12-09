@@ -231,8 +231,9 @@ trait Scalar_Llvm_Function
 					$this->scalar_helpers[$type] = "declare void @scpp_{$type}_drop(ptr)\n";
 				}
 				if ($step->result?->type === 'json_pull_reader') $this->scalar_helpers['json_pull_reader_drop'] = "declare void @scpp_json_pull_reader_drop(ptr)\n";
-				$arguments = $step->result === null ? [] : ['ptr ' . self::operand($step->result)];
-				$types = $step->result === null ? [] : ['ptr'];
+				$borrow = $step->access === native_access::borrow;
+				$arguments = $step->result === null || $borrow ? [] : ['ptr ' . self::operand($step->result)];
+				$types = $arguments ? ['ptr'] : [];
 				foreach ($step->arguments as $arg) {
 					foreach ([$arg->value, ...$arg->captures] as $operand) {
 						$type = $operand instanceof scalar_place ? 'ptr' : 'i64';
@@ -241,8 +242,9 @@ trait Scalar_Llvm_Function
 					}
 				}
 				$signature = implode(', ', $types);
-				$this->scalar_helpers[$symbol] = "declare void @$symbol($signature)\n";
-				$text .= $flow->call("void @$symbol(" . implode(', ', $arguments) . ")", '', $actions);
+				$result = $borrow ? 'ptr' : 'void';
+				$this->scalar_helpers[$symbol] = "declare $result @$symbol($signature)\n";
+				$text .= $flow->call("$result @$symbol(" . implode(', ', $arguments) . ")", $borrow ? $step->result->name : '', $actions);
 				continue;
 			}
 			if ($step instanceof lowered_box_export) {

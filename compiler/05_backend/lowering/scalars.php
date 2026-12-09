@@ -28,6 +28,7 @@ final class Scalar_Lowering
 			|| ($result instanceof carrier_type_definition && $result->family === 'result' && Scalar_Function_Lowering::boxed_carrier($result)));
 		$vector_result = !$fn->returns_reference && in_array($result, [type_vector_int64::instance(), type_vector_string::instance()], true);
 		$sequence_result = !$fn->returns_reference && $result instanceof vector_type_definition
+			&& !Scalar_Function_Lowering::published_text_collection($result)
 			&& Scalar_Function_Lowering::sequence_result_element($result->element_type, !$fn->is_async);
 		$scalar_result = (!$fn->returns_reference && Scalar_Function_Lowering::word_scalar($result)) || $result === type_null::instance();
 		if ($fn->is_async) {
@@ -68,6 +69,14 @@ final class Scalar_Lowering
 					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view'
 				};
 				$native_headers = array_merge($native_headers, $p->type_def()->cpp_headers());
+				continue;
+			}
+			if (Scalar_Function_Lowering::published_text_collection($type = $p->type_def())) {
+				$parameter_types[$i] = Scalar_Function_Lowering::native_value_name($type);
+				$inputs[] = match ($p->mode) {
+					passing_mode::value => 'snapshot', passing_mode::reference => 'place', passing_mode::readonly_reference => 'view',
+				};
+				array_push($native_headers, ...$type->cpp_headers());
 				continue;
 			}
 			$input = $p->type_def();

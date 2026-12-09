@@ -12,6 +12,20 @@ trait Lowered_Native_Values
 			&& in_array($type->key_type, [type_int64::instance(), type_string::instance()], true);
 	}
 
+	/** Spelling of a published storage type in the lowered ABI. */
+	public static function native_value_name(type_definition $type): string
+	{
+		return substr(ltrim($type->cpp_type(), ':'), strlen('scpp::'));
+	}
+
+	/** Published aggregates with typed text collection slots used across ordinary calls. */
+	public static function published_text_collection(type_definition $type): bool
+	{
+		if (!$type instanceof nested_index_storage_type || $type instanceof application_collection_type) return false;
+		if ($type instanceof hash_type_definition) return $type->key_type === type_string::instance() && $type->value_type === type_vector_string::instance();
+		return $type instanceof vector_type_definition && ($type->element_type === type_vector_string::instance() || self::string_hash($type->element_type));
+	}
+
 	private static function flagged_capture(type_definition $type): bool
 	{
 		return $type instanceof type_nullable_string || $type instanceof type_regex_offset_capture || $type instanceof type_regex_nullable_offset_capture;
@@ -21,6 +35,7 @@ trait Lowered_Native_Values
 	private static function native_collection(type_definition $type): bool
 	{
 		if (self::string_hash($type)) return true;
+		if ($type instanceof application_collection_type) return false;
 		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance()) $element = $type->value_type;
 		elseif ($type instanceof vector_type_definition) $element = $type->element_type;
 		else return false;
@@ -110,14 +125,8 @@ trait Lowered_Native_Values
 		return $place;
 	}
 
-	private static function string_hash_literal(type_definition $type, ast_expression $source): bool
-	{
-		return self::string_hash($type) && ($source instanceof ast_keyed_collection_expression
-			|| ($source instanceof ast_collection_expression && !$source->elements));
-	}
-
 	/** Snapshot entries in source order before the published factory checks keys and installs the table. */
-	private function write_string_hash_literal(scalar_place $slot, hash_type_definition $type, ast_expression $source): void
+	private function write_native_hash_literal(scalar_place $slot, hash_type_definition $type, ast_expression $source): void
 	{
 		$parameters = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)];
 		$args = [new lowered_runtime_argument($slot->type . '_ref', $slot)];
@@ -129,9 +138,12 @@ trait Lowered_Native_Values
 			$parameters[] = new cpp_adapter_parameter($type->key_type, "k$i", $text_key ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
 			$args[] = new lowered_runtime_argument($text_key ? 'string' : 'int', $this->hash_key($entry->key));
 			$parameters[] = new cpp_adapter_parameter($type->value_type, "v$i", cpp_adapter_mode::const_reference);
-			$value = $this->function->place('string');
-			$this->initialize_string($value, $entry->value);
-			$args[] = new lowered_runtime_argument('string', $value);
+			if ($type->value_type === type_vector_string::instance()) $value = $this->string_vector_operand($entry->value, true);
+			else {
+				$value = $this->function->place('string');
+				$this->initialize_string($value, $entry->value);
+			}
+			$args[] = new lowered_runtime_argument($value->type, $value);
 			$key = $type->lower_cpp_key($entry->key, "k$i");
 			if (!str_contains($key, "k$i")) $discarded_keys .= "(void)k$i; ";
 			$elements[] = '{' . $key . ", v$i}";
@@ -179,8 +191,17 @@ trait Lowered_Native_Values
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, $slot, adapter: new lowered_native_adapter($recipe));
 			return;
 		}
-		if (self::string_hash_literal($target, $source)) {
-			$this->write_string_hash_literal($slot, $target, $source);
+		if ($target instanceof hash_type_definition && (self::string_hash($target) || self::published_text_collection($target))
+			&& ($source instanceof ast_keyed_collection_expression || ($source instanceof ast_collection_expression && !$source->elements))) {
+			$this->write_native_hash_literal($slot, $target, $source);
+			return;
+		}
+		if ($target instanceof vector_type_definition && self::published_text_collection($target) && $source instanceof ast_collection_expression) {
+			$staged = $this->opaque_slot($target);
+			foreach ($source->elements as $i => $element) {
+				$this->scoped(fn() => $this->write_sequence_item(sequence_action::append, $target, $staged, $element, conversion: $source->element_conversion($i)));
+			}
+			$this->function->define(scalar_opcode::error_assign, [$slot, $staged]);
 			return;
 		}
 		if (($target instanceof type_vector_float64 || $target instanceof type_vector_bool_t) && $source instanceof ast_collection_expression) {
@@ -199,6 +220,10 @@ trait Lowered_Native_Values
 		}
 		$extract = self::native_extract($target, $source, $conversion);
 		if (!$extract && ($conversion !== value_conversion::identity || $type !== $target)) Scalar_Lowering::unsupported($source);
+		if (!$extract && $source instanceof ast_index_expression && self::nested_sequence($source->receiver->type_def()) && !self::native_collection($source->receiver->type_def())) {
+			$this->function->define(scalar_opcode::error_assign, [$slot, $this->sequence_source($source)]);
+			return;
+		}
 		if (!$extract && $source instanceof ast_index_expression && self::native_collection($source->receiver->type_def())) {
 			$this->function->instructions[] = $this->native_collection_call($source->receiver, 'at', $source->index, $slot);
 			return;

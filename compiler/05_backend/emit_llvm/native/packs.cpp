@@ -94,6 +94,11 @@ extern "C" const sequence_layout* scpp_seq_owner_layout() noexcept { return &scp
 extern "C" void scpp_seq_append_owner(sequence* v, const scpp_ir::sequence_owner* src) { v->append_copy(src); }
 extern "C" void scpp_seq_set_owner(sequence* v, int64_t i, const scpp_ir::sequence_owner* src) { scpp_ir::set_owner(*v, i, *src); }
 extern "C" scpp_ir::sequence_owner* scpp_seq_at_owner(sequence* v, int64_t i) { return &scpp_ir::owner_slot(*v, i); }
+extern "C" const sequence_layout* scpp_seq_vector_string_layout() noexcept { return &scpp::detail::vector_element_layout<scpp::vector_string>; }
+extern "C" void scpp_seq_append_vector_string(sequence* v, const scpp::vector_string* src) { scpp_ir::append_sequence(*v, *src); }
+extern "C" void scpp_seq_set_vector_string(sequence* v, int64_t i, const scpp::vector_string* src) { scpp_ir::set_sequence(*v, i, *src); }
+extern "C" void* scpp_seq_at_vector_string(sequence* v, int64_t i) { return v->slot(i, sizeof(scpp::vector_string)); }
+
 extern "C" const sequence_layout* scpp_seq_nested_layout() { return &scpp::detail::vector_element_layout<sequence>; }
 extern "C" const sequence_layout* scpp_seq_vector_layout() { return &scpp::detail::vector_element_layout<vector_i64>; }
 extern "C" void scpp_seq_append_nested(sequence* v, const sequence* src) { scpp_ir::append_sequence(*v, *src); }

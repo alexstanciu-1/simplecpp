@@ -69,6 +69,7 @@ enum lowered_hash_storage: string
 	case string_integer_tables = 'hash_nested_integer';
 	case string_string_tables = 'hash_nested_string';
 	case string_vectors = 'hash_string_vector';
+	case string_text_vectors = 'hash_string_vector_string';
 	case string_vector_tables = 'hash_string_vector_table';
 	case string_owners = 'hash_callable';
 	case integer_owners = 'hash_integer_owner';
@@ -78,6 +79,7 @@ enum lowered_hash_storage: string
 	{
 		return match ($this) {
 			self::integer_vectors, self::string_vectors => builtin_drop::vector,
+			self::string_text_vectors => builtin_drop::vector_string,
 			self::string_integer_tables => builtin_drop::hash_int64,
 			self::string_string_tables => builtin_drop::hash_string,
 			self::string_vector_tables => builtin_drop::hash_string_vector,
@@ -330,6 +332,7 @@ trait Lowered_Hashes
 		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance() && $type->value_type instanceof vector_type_definition) {
 			$vector = $type->value_type;
 			if ($vector === type_vector_int64::instance()) return 'hash_string_vector';
+			if ($type instanceof application_collection_type && $vector === type_vector_string::instance()) return lowered_hash_storage::string_text_vectors->value;
 			if (self::nested_sequence($vector) || Lowered_Declarations::shared_slot($vector->element_type) || self::native_integer_hash($vector->element_type) === builtin_drop::hash_string) return 'hash_string_sequence';
 		}
 		return lowered_weak_hash::from_type($type)?->value ?? self::owner_hash_kind($type)?->value;
@@ -409,6 +412,8 @@ trait Lowered_Hashes
 					$value = $this->shared_argument($expr, $entry->conversion);
 				} elseif ($weak !== null) {
 					$value = $this->owner_snapshot(builtin_drop::weak, $expr);
+				} elseif ($entry_lifetime === builtin_drop::vector_string) {
+					$value = $this->string_vector_operand($expr, true);
 				} elseif ($entry_lifetime === builtin_drop::vector) {
 					$value = $this->function->place('vector');
 					$this->initialize_vector($value, $expr);
@@ -579,6 +584,14 @@ trait Lowered_Hashes
 		$this->scoped(function () use ($s) {
 			$table = $this->collection_place($s->receiver);
 			$key = $this->hash_key($s->index);
+			if (self::published_text_collection($type = $s->receiver->type_def())) {
+				$value = $this->string_vector_operand($s->value, true);
+				$this->function->instructions[] = new lowered_runtime_call('set', $type->cpp_headers()[0], [
+					new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument('string', $key),
+					new lowered_runtime_argument('vector_string', $value),
+				], null, native_access::method);
+				return;
+			}
 			if (self::string_hash($s->receiver->type_def())) {
 				$this->function->instructions[] = new lowered_runtime_call('set', $s->receiver->type_def()->cpp_headers()[0],
 					[new lowered_runtime_argument($table->type . '_ref', $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
@@ -592,6 +605,7 @@ trait Lowered_Hashes
 				$value = $this->shared_argument($s->value, $s->conversion());
 			} elseif (lowered_weak_hash::tryFrom($table->type) !== null) $value = $this->owner_snapshot(builtin_drop::weak, $s->value);
 			elseif ($table->type === 'hash_string_sequence') $value = $this->sequence_snapshot($s->value->type_def(), $s->value);
+			elseif ($entry_lifetime === builtin_drop::vector_string) $value = $this->string_vector_operand($s->value, true);
 			elseif ($entry_lifetime === builtin_drop::vector) $value = $this->scalar_collection_operand($s->value);
 			elseif ($entry_lifetime !== null) {
 				$value = $this->function->place($entry_lifetime->value);

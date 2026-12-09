@@ -187,6 +187,7 @@ enum builtin_drop: string
 	case string = 'string';
 	case vector = 'vector';
 	case sequence = 'sequence';
+	case hash_string_vector_string = 'hash_string_vector_string';
 	case hash_string_vector = 'hash_string_vector';
 	case hash_string_sequence = 'hash_string_sequence';
 	case hash_nested_string = 'hash_nested_string';

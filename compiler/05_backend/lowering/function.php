@@ -383,12 +383,14 @@ final class Scalar_Function_Lowering
 				continue;
 			}
 			if (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement || $statement instanceof ast_index_update || $statement instanceof ast_index_compound)
-				&& $statement->prepared_root !== null && (self::nested_sequence($root = $statement->prepared_root->type_def()) || ($root instanceof vector_type_definition && (self::integer_vector_hash($root->element_type)
+				&& $statement->prepared_root !== null && (self::published_text_collection($root = $statement->prepared_root->type_def()) || self::nested_sequence($root) || ($root instanceof vector_type_definition && (self::integer_vector_hash($root->element_type)
 					|| self::native_integer_hash($root->element_type) === builtin_drop::hash_string
-					|| self::owner_hash_kind($root->element_type) === builtin_drop::hash_callable)) || in_array(self::application_hash_field($statement->prepared_root->type_def()), ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_table', 'hash_string_sequence'], true))) {
+					|| self::owner_hash_kind($root->element_type) === builtin_drop::hash_callable)) || in_array(self::application_hash_field($statement->prepared_root->type_def()), ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_string', 'hash_string_vector_table', 'hash_string_sequence'], true))) {
 				$row = $statement instanceof ast_index_update || $statement instanceof ast_index_compound ? $statement->target->receiver : $statement->receiver;
 				$leaf = $row->type_def();
-				if (($statement instanceof ast_index_compound && $statement->operator === binary_operator::coalesce
+				if (($statement instanceof ast_index_compound && in_array($statement->operator, [binary_operator::add, binary_operator::concatenate], true)
+						&& ($leaf === type_vector_string::instance() || self::string_hash($leaf)))
+					|| ($statement instanceof ast_index_compound && $statement->operator === binary_operator::coalesce
 						&& $leaf instanceof vector_type_definition && $leaf->element_type instanceof shared_record_type_definition)
 					|| (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement) && self::nested_sequence($leaf))
 					|| ($statement instanceof ast_index_assignment && (self::integer_vector_hash($row->type_def())
@@ -585,7 +587,8 @@ final class Scalar_Function_Lowering
 			} elseif ($statement instanceof ast_field_assignment) {
 				$this->assign_field($statement);
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_vector_string::instance()
-				&& (($statement->initializer instanceof ast_index_expression && self::native_collection($statement->initializer->receiver->type_def())) || $statement->initializer instanceof ast_collection_expression || self::falseable_string_vector($statement->initializer->type_def()) || $statement->initializer->type_def() instanceof type_nullable_vector_string)) {
+				&& (($statement->initializer instanceof ast_index_expression && (self::native_collection($statement->initializer->receiver->type_def())
+				|| self::nested_sequence($statement->initializer->receiver->type_def()) || self::application_hash_field($statement->initializer->receiver->type_def()) === 'hash_string_vector_string')) || $statement->initializer instanceof ast_collection_expression || self::falseable_string_vector($statement->initializer->type_def()) || $statement->initializer->type_def() instanceof type_nullable_vector_string)) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->string_vector_slot();
 				$this->scoped(fn() => $this->write_string_vector($slot, $statement->initializer, $statement->initialization()));
 			} elseif ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() === type_vector_string::instance() && $statement->operator === null) {

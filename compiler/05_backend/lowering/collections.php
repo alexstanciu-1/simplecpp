@@ -116,7 +116,7 @@ trait Lowered_Collections
 		$hash_leaf = $leaf instanceof hash_type_definition;
 		$keys = [];
 		while ($row !== $site->prepared_root) {
-			if (!$row instanceof ast_index_expression) Scalar_Lowering::unsupported($row);
+			if (!$row instanceof ast_index_expression || !$row->receiver->type_def() instanceof nested_index_storage_type) Scalar_Lowering::unsupported($row);
 			$keys[] = [$row->receiver->type_def(), $row->index];
 			$row = $row->receiver;
 		}
@@ -126,6 +126,10 @@ trait Lowered_Collections
 		$select = function () use ($root, $keys) {
 			$table = $root;
 			foreach ($keys as [$type, $key]) {
+				if (self::published_text_collection($type)) {
+					$table = $this->published_checked_slot($type, $table, $key);
+					continue;
+				}
 				if ($type instanceof vector_type_definition) {
 					$slot = $this->function->temporary_place($this->sequence_type($type));
 					$this->sequence_op(sequence_action::select, $type, $table, $slot, $key);
@@ -144,6 +148,11 @@ trait Lowered_Collections
 		if (!$site instanceof ast_append_statement) {
 			$key = $compound ? $site->target->index : $site->index;
 			$index = $hash_leaf ? $this->hash_key($key) : $this->value($key);
+		}
+		if ($site instanceof ast_index_compound && in_array($site->operator, [binary_operator::add, binary_operator::concatenate], true)
+			&& ($leaf === type_vector_string::instance() || self::string_hash($leaf))) {
+			$this->append_indexed_text($site, $index, $select, $hash_leaf);
+			return;
 		}
 		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce && ($hash_leaf
 			|| ($leaf instanceof vector_type_definition && $leaf->element_type instanceof shared_record_type_definition))) {
@@ -191,6 +200,43 @@ trait Lowered_Collections
 			$this->function->define(scalar_opcode::hash_set, [$table, $index, $value]);
 		} elseif ($index === null) $this->function->define(scalar_opcode::vector_append, [$table, $value]);
 		else $this->function->define(scalar_opcode::vector_set, [$table, $index, $value]);
+	}
+
+	/** Bind a published checked-slot recipe to one already evaluated key. */
+	private function published_checked_slot(vector_type_definition|hash_type_definition $type, scalar_place $table, scalar_place|int|string $key): scalar_place
+	{
+		$key_type = $type instanceof hash_type_definition ? $type->key_type : type_int64::instance();
+		$value = $type instanceof hash_type_definition ? $type->value_type : $type->element_type;
+		$slot = $this->function->temporary_place(self::native_value_name($value));
+		$adapter = new cpp_inline_adapter('checked_slot', [
+			new cpp_adapter_parameter($type, 'table', cpp_adapter_mode::reference),
+			new cpp_adapter_parameter($key_type, 'key', cpp_adapter_mode::const_reference),
+		], $value, 'return &' . $type->lower_cpp_slot('table', 'key') . ';', false, headers: $type->cpp_headers());
+		$this->function->instructions[] = new lowered_runtime_call($adapter->pattern, $adapter->headers[0], [
+			new lowered_runtime_argument($table->type . '_ref', $table),
+			new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'exact_int', $key),
+		], $slot, native_access::borrow, new lowered_native_adapter($adapter));
+		return $slot;
+	}
+
+	/** Copy a checked string before the RHS and reacquire its slot only at write-back. */
+	private function append_indexed_text(ast_index_compound $site, scalar_place|int|string $key, \Closure $select, bool $hash): void
+	{
+		if ($site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
+		$item = $this->function->place('string');
+		if ($hash) {
+			$old = $this->function->temporary_place('string');
+			$this->function->instructions[] = new lowered_hash_slot($select(), $key, $old);
+			$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $item, $old);
+		} else $this->function->define(scalar_opcode::vector_read_string, [$select(), $key, $item]);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $item);
+		++$this->next_guard;
+		$this->function->instructions[] = new lowered_string_transfer(string_transfer::append, $item, $this->string_operand($site->value));
+		if ($hash) {
+			$destination = $this->function->temporary_place('string');
+			$this->function->instructions[] = new lowered_hash_slot($select(), $key, $destination);
+			$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $destination, $item);
+		} else $this->function->define(scalar_opcode::vector_set, [$select(), $key, $item]);
 	}
 
 	/** Probe the selected leaf, then repeat the same checked parent path after the RHS. */
@@ -417,6 +463,16 @@ trait Lowered_Collections
 				$this->scoped(fn() => $this->function->define(scalar_opcode::vector_append, [$slot, $this->string_operand($element)]));
 			}
 			return $slot;
+		}
+		if ($argument instanceof ast_index_expression) {
+			$outer = $argument->receiver->type_def();
+			if (self::native_collection($outer) || self::application_hash_field($outer) === 'hash_string_vector_string') {
+				$slot = $this->string_vector_slot();
+				if (self::native_collection($outer)) $this->function->instructions[] = $this->native_collection_call($argument->receiver, 'at', $argument->index, $slot);
+				else $this->hash_read_into($argument, $slot);
+				return $slot;
+			}
+			if (self::nested_sequence($outer)) return $this->string_vector_slot($this->sequence_source($argument));
 		}
 		$source = $this->reference($argument);
 		return $copy ? $this->string_vector_slot($source) : $source;

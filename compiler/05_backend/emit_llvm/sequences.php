@@ -106,7 +106,7 @@ trait Llvm_Sequences
 			}
 		} elseif ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $type");
 		$kind = match ($type) {
-			'hash_string', 'hash_vector', 'hash_callable', 'hash_nested_string', 'hash_nested_integer' => $type, 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
+			'vector_string', 'hash_string_string', 'hash_string_int64', 'hash_string', 'hash_vector', 'hash_callable', 'hash_nested_string', 'hash_nested_integer' => $type, 'shared' => 'owner', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
 		};
 		$ir_type = in_array($type, ['i32', 'u32'], true) ? 'i32' : "%$type";
 		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";

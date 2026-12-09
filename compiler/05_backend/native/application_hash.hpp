@@ -268,6 +268,7 @@ using callable_hash = application_hash<scpp::string, strong_key, string_identity
 using owner_hash = application_hash<strong_key, int64_t, owner_identity>;
 struct sequence;
 using string_sequence_hash = application_hash<scpp::string, sequence, string_identity>;
+using string_text_vector_hash = application_hash<scpp::string, scpp::vector_string, string_identity>;
 using string_vector_hash = application_hash<scpp::string, scpp::vector_int64, string_identity>;
 using string_keyed_hash_table = application_hash<scpp::string, scpp::hash_int64_string, string_identity>;
 using integer_keyed_hash_table = application_hash<scpp::string, scpp::hash_int64_int64, string_identity>;

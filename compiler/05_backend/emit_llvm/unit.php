@@ -339,7 +339,8 @@ final class Scalar_Llvm
 			$reader = $reader || $binding->result?->type === 'json_pull_reader';
 			$headers[$binding->header] = "#include <$binding->header>\n";
 			foreach ($binding->adapter?->headers ?? [] as $header) $headers[$header] = "#include <$header>\n";
-			$params = $binding->result === null ? [] : ['void* out'];
+			$borrow = $binding->access === native_access::borrow;
+			$params = $binding->result === null || $borrow ? [] : ['void* out'];
 			$args = [];
 			$setup = '';
 			foreach ($binding->arguments as $i => $arg) {
@@ -431,8 +432,9 @@ final class Scalar_Llvm
 				$args[] = $value;
 			}
 			$call = Native_Expression::render($binding, $args);
-			$bodies .= "extern \"C\" void $symbol(" . implode(', ', $params) . ") {\n"
-				. $setup . ($binding->access === native_access::construct ? "    ::new (out) scpp::{$binding->result->type}($call);\n" : match ($binding->result?->type) {
+			$result = $borrow ? 'void*' : 'void';
+			$bodies .= "extern \"C\" $result $symbol(" . implode(', ', $params) . ") {\n"
+				. $setup . ($borrow ? "    return $call;\n" : ($binding->access === native_access::construct ? "    ::new (out) scpp::{$binding->result->type}($call);\n" : match ($binding->result?->type) {
 					null => "    $call;\n",
 					'ir_nullable_int64', 'ir_false_int64' => "    const auto selected = $call;\n    const std::int64_t words[]{selected.has_value(), selected.has_value() ? selected.value() : 0};\n    __builtin_memcpy(out, words, sizeof(words));\n",
 					'ir_segment_range' => "    const auto range = $call;\n    const std::int64_t bounds[]{range.offset, range.length};\n    __builtin_memcpy(out, bounds, sizeof(bounds));\n",
@@ -443,7 +445,7 @@ final class Scalar_Llvm
 					} . "*>(out) = $call;\n",
 					'u64' => "    *static_cast<std::uint64_t*>(out) = $call;\n",
 					'i64' => "    *static_cast<std::int64_t*>(out) = $call;\n",
-				}) . "}\n";
+				})) . "}\n";
 		}
 		foreach (array_keys($native_values) as $type) {
 			if (in_array($type, ['nullable_string', 'result_int64', 'result_string', 'result_or_false_string', 'result_or_bool_string', 'nullable_vector_string', 'vector_bool_t'], true)) continue; // Already supplied by the native helpers.
