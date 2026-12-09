@@ -83,7 +83,7 @@ def prove(work, flavor, library, cxx_flags=()):
             assert 'error' not in got and 'error' not in clean and artifacts(out)==artifacts(clean_out), got
             units = {Path(p).stem:u for p,u in json.loads((out/'manifest.json').read_text())['sources'].items()}
             emitted = (out/units['api']).read_text()
-            assert 'std::memcmp(' in emitted and '[[fallthrough]];' in emitted and 'case -1LL:' in emitted
+            assert 'scpp::str::compare_bytes(' in emitted and 'goto case' in emitted and 'INT64_C(-1)' in emitted
             changed = incremental_native_build(out,work/(flavor+'-native'),'clang++',library,stdout,cxx_flags=cxx_flags)
             if rev in [1,2]: assert changed=={units['nested']} and got['preparation']['prepared']==1,got
             if rev==7: assert not changed and not got['emitted_sources'] and got['preparation']['prepared']==0,got

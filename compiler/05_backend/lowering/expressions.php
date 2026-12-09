@@ -35,7 +35,6 @@ trait Scalar_Expressions
 			return $this->function->field($this->range_place($argument->receiver), $argument->field);
 		}
 		if ($argument instanceof ast_this_expression) return $this->receiver ?? Scalar_Lowering::unsupported($argument);
-		if ($argument instanceof ast_qualified_data) Scalar_Lowering::unsupported($argument);
 		if ($argument instanceof ast_field_expression && (($owner = Lowered_Declarations::owner($argument->receiver->type_def())) instanceof shared_record_type_definition || $owner instanceof unique_record_type_definition)) {
 			$source = ($owner instanceof shared_record_type_definition && ($argument->receiver instanceof ast_nullsafe_member || $argument->receiver instanceof ast_new_expression
 					|| ($argument->receiver instanceof ast_call_expression && $argument->receiver->reference_origin() === null)))
@@ -48,9 +47,13 @@ trait Scalar_Expressions
 			return $this->function->field($this->reference($argument->receiver), $argument->field);
 		}
 		if ($argument instanceof ast_name_expression && ($global = $argument->declaration()) instanceof ast_global_declaration) {
-			if (!in_array($global->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance(), type_dynamic::instance()], true)) Scalar_Lowering::unsupported($argument);
+			if (!in_array($global->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance(), type_dynamic::instance(), type_float64::instance(), type_null::instance()], true)) Scalar_Lowering::unsupported($argument);
+			if ($argument instanceof ast_qualified_data) $this->discard_static_qualifier($argument->receiver);
 			$name = 'g_' . Lowered_Declarations::symbol($global->name());
-			return $this->function->globals[$name] ??= new scalar_place($name, $global->type_def() === type_dynamic::instance() ? 'dynamic' : 'i64', global: true);
+			$type = match ($global->type_def()) {
+				type_dynamic::instance() => 'dynamic', type_float64::instance() => 'f64', default => 'i64'
+			};
+			return $this->function->globals[$name] ??= new scalar_place($name, $type, global: true);
 		}
 		if ($argument instanceof ast_call_expression && $argument->reference_origin() !== null) {
 			$result = $this->call($argument);
@@ -223,7 +226,6 @@ trait Scalar_Expressions
 			return $this->selection($value);
 		}
 		if ($value->type_def() === type_segment_range::instance()) return $this->function->load($this->range_place($value));
-		if ($value instanceof ast_qualified_data && !($value->declaration() instanceof ast_enum_case)) Scalar_Lowering::unsupported($value);
 		if (Lowered_Declarations::managed_record($value->type_def())) Scalar_Lowering::unsupported($value);
 		if (($value instanceof ast_keyed_collection_expression || $value instanceof ast_collection_expression || $value instanceof ast_struct_default)
 			&& $value->type_def() instanceof record_type_definition) {
@@ -281,6 +283,7 @@ trait Scalar_Expressions
 			$decl = $value->declaration();
 			if ($decl instanceof ast_global_declaration) return $this->function->load($this->reference($value));
 			if ($decl instanceof ast_enum_case || $decl instanceof ast_constant_declaration) {
+				if ($value instanceof ast_qualified_data) $this->discard_static_qualifier($value->receiver);
 				$key = $decl instanceof ast_enum_case ? 'case:' . $decl->parent->name() . '::' . $decl->short_name : $decl->symbol_key();
 				return $this->function->constants[$key] = $this->declarations->constants[$key]->value;
 			}

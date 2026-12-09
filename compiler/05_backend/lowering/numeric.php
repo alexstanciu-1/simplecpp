@@ -169,6 +169,7 @@ trait Lowered_Numeric
 			$key = $decl->symbol_key();
 			return $this->function->constants[$key] = $this->declarations->constants[$key]->value;
 		}
+		if ($source instanceof ast_name_expression && $source->declaration() instanceof ast_global_declaration) return $this->function->load($this->reference($source));
 		if ($source instanceof ast_float_expression) return self::float_bits($source->floating());
 		if ($source instanceof ast_unary_expression && $source->operand instanceof ast_float_expression && is_float($source->constant())) return self::float_bits($source->constant());
 		if ($source instanceof ast_unary_expression && $source->operand->type_def() === type_float64::instance()) {

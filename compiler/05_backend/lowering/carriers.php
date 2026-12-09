@@ -478,9 +478,10 @@ trait Lowered_Carriers
 	private function coalesce_scalar(ast_binary_expression $source): string
 	{
 		$floating = $source->type_def() === type_float64::instance();
-		$same_carrier = $source->left->type_def() === $source->right->type_def();
+		$throws = $source->right instanceof ast_throw_expression;
+		$same_carrier = !$throws && $source->left->type_def() === $source->right->type_def();
 		if ((!$floating && !Lowered_Declarations::integer($source->type_def()) && $source->type_def() !== type_bool::instance())
-			|| (!$source->right instanceof ast_throw_expression && !$same_carrier && $source->right->type_def() !== $source->type_def())) Scalar_Lowering::unsupported($source);
+			|| (!$throws && !$same_carrier && $source->right->type_def() !== $source->type_def())) Scalar_Lowering::unsupported($source);
 		$this->begin_flow();
 		$value = $this->carrier_operand($source->left);
 		$yes = $this->label('present');
@@ -493,7 +494,7 @@ trait Lowered_Carriers
 		$this->jump($end);
 		$this->function->instructions[] = $no;
 		if ($same_carrier) $this->scoped(fn() => $this->function->store($result, $this->checked_payload($this->carrier_operand($source->right), scalar_opcode::coalesce_checked)));
-		elseif ($floating && !$source->right instanceof ast_throw_expression) $this->scoped(fn() => $this->function->store($result, $this->float_operand($source->right)));
+		elseif ($floating && !$throws) $this->scoped(fn() => $this->function->store($result, $this->float_operand($source->right)));
 		else $this->scoped(fn() => $this->write_selected_value($result, $source->right));
 		$this->jump($end);
 		$this->function->instructions[] = $end;

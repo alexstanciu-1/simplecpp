@@ -179,7 +179,10 @@ final class Scalar_Lowering
 			$result === type_string::instance() => 'string',
 			default => Scalar_Function_Lowering::native_integer_hash($result)?->value ?? Scalar_Function_Lowering::box_kind($result)?->value ?? Scalar_Function_Lowering::error_type($result) ?? Scalar_Function_Lowering::carrier_name($result) ?? 'i64',
 		};
-		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($fn->name()), $inputs, $fn->reference_return_origin, $void, $parameter_types,
+		$name = $fn->name();
+		$called = $fn->instance?->called->declaration();
+		if ($called !== null && $called !== $fn->parent) $name = $called->name() . '::' . $name;
+		return new scalar_signature($fn->is_implicit_entry ? '@entry' : Lowered_Declarations::symbol($name), $inputs, $fn->reference_return_origin, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), !$fn->returns_reference && Lowered_Declarations::managed_record($result), $default_symbols, $sequence_result ? (Lowered_Declarations::shared_slot($result->element_type) ? 'shared' : 'r_' . Lowered_Declarations::symbol($result->element_type->name)) : null, $record_table, $task_carrier);
 	}
 

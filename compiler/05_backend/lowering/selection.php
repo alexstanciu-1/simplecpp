@@ -118,9 +118,9 @@ trait Lowered_Selection
 		}
 		$this->scoped(function () use ($e, $yes, $no) {
 			$type = $e->type_def();
-			if ($e instanceof ast_ownership_expression && $e->operation === 'lock') {
-				$locked = $this->owner_snapshot(builtin_drop::shared, $e);
-				$present = $this->function->define(scalar_opcode::owner_present, [$locked]);
+			if ($type instanceof shared_record_type_definition && self::error_type($type) === null) {
+				$owner = $e instanceof ast_name_expression ? $this->reference($e) : $this->owner_snapshot(builtin_drop::shared, $e);
+				$present = $this->function->define(scalar_opcode::owner_present, [$owner]);
 				$this->function->instructions[] = new lowered_branch('ne', $present, 0, $yes, $no);
 				return;
 			}
@@ -257,31 +257,76 @@ trait Lowered_Selection
 		});
 	}
 
+	/** Snapshot one dispatch subject and send an absent carrier directly to the default clause. */
+	private function selection_subject(ast_expression $source, ?lowered_label $default): int|string|scalar_place
+	{
+		$type = $source->type_def();
+		$labels = $type->dispatch_label_type();
+		if ($labels === $type && $labels->constant_dispatch() === constant_dispatch::byte_equality) {
+			$slot = $this->function->place('string');
+			$this->initialize_string($slot, $source);
+			return $slot;
+		}
+		if ($labels === $type) return $this->value($source);
+		if ($type instanceof type_nullable_string || self::error_type($type) === 'result_int64') {
+			$string = $type instanceof type_nullable_string;
+			$carrier = $string ? $this->nullable_string_operand($source) : $this->error_value($source, 'result_int64');
+			if ($default === null) return 0;
+			$payload = $string ? $this->string_literal_slot('') : null;
+			$present = $this->label('dispatch_payload');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::result_present, [$carrier]), 0, $present, $default);
+			$this->function->instructions[] = $present;
+			if ($payload === null) return $this->function->define(scalar_opcode::result_payload, [$carrier]);
+			$this->function->define(scalar_opcode::result_copy_payload, [$payload, $carrier]);
+			return $payload;
+		}
+		if (self::carrier_name($type) === null) Scalar_Lowering::unsupported($source);
+		$carrier = $this->carrier_operand($source);
+		if ($default === null) return 0;
+		$present = $this->label('dispatch_payload');
+		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($this->function->field($carrier, 'present')), 0, $present, $default);
+		$this->function->instructions[] = $present;
+		return $this->function->load($this->function->field($carrier, 'payload'));
+	}
+
+	/** Compare prepared case labels in their representation and release the label before entering an arm. */
+	private function selection_case(int|string|scalar_place $subject, ast_expression $label, lowered_label $yes, lowered_label $no): void
+	{
+		if (!$subject instanceof scalar_place) {
+			$this->function->instructions[] = new lowered_branch('eq', $subject, $this->value($label), $yes, $no);
+			return;
+		}
+		$this->scoped(function () use ($subject, $label, $yes, $no) {
+			$bytes = $this->string_literal_slot(constant_dispatch::string_label_bytes($label));
+			$result = $this->function->define(scalar_opcode::string_compare, [$subject, $bytes]);
+			$this->function->instructions[] = new lowered_branch('eq', $result, 0, $yes, $no);
+		});
+	}
+
 	/** Compare the subject once and evaluate only the matching result. */
 	private function write_match(ast_match_expression $e, lowered_label $end, \Closure $write): void
 	{
 		$conditional = ast_match_expression::is_condition_subject($e->subject);
-		$subject = $conditional ? 1 : $this->value($e->subject);
-		foreach ($e->arms as $arm) {
-			if (!$arm->labels) {
-				$default = $arm;
-				continue;
+		$default = $this->label('match_default');
+		$targets = [];
+		foreach ($e->arms as $i => $arm) $targets[$i] = $arm->labels ? $this->label('match') : $default;
+		$this->scoped(function () use ($e, $conditional, $targets, $default) {
+			$subject = $conditional ? 1 : $this->selection_subject($e->subject, count($e->arms) > 1 ? $default : null);
+			foreach ($e->arms as $i => $arm) {
+				foreach ($arm->labels as $label) {
+					$no = $this->label('check');
+					if ($conditional) $this->condition($label, $targets[$i], $no);
+					else $this->selection_case($subject, $label, $targets[$i], $no);
+					$this->function->instructions[] = $no;
+				}
 			}
-			$yes = $this->label('match');
-			foreach ($arm->labels as $label) {
-				$no = $this->label('check');
-				if ($conditional) $this->condition($label, $yes, $no);
-				else $this->function->instructions[] = new lowered_branch('eq', $subject, $this->value($label), $yes, $no);
-				$this->function->instructions[] = $no;
-			}
-			$next = $this->label('next');
-			$this->jump($next);
-			$this->function->instructions[] = $yes;
+			$this->jump($default);
+		});
+		foreach ($e->arms as $i => $arm) {
+			$this->function->instructions[] = $targets[$i];
 			$this->scoped(fn() => $write($arm->result, value_conversion::identity));
 			$this->jump($end);
-			$this->function->instructions[] = $next;
 		}
-		$this->scoped(fn() => $write($default->result, value_conversion::identity));
 	}
 
 	/** Test a materialized value with the type's published truthiness operation. */

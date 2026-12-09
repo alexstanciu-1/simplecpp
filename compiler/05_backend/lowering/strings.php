@@ -275,7 +275,7 @@ trait Lowered_String_Output
 		} elseif ($expr instanceof ast_index_expression && self::string_hash($expr->receiver->type_def())) {
 			$init = $this->native_collection_call($expr->receiver, 'at', $expr->index, $place);
 		} elseif ($expr instanceof ast_index_expression && $expr->receiver->type_def() === type_vector_string::instance()) {
-			$this->function->define(scalar_opcode::vector_read_string, [$this->reference($expr->receiver), $this->value($expr->index), $place]);
+			$this->function->define(scalar_opcode::vector_read_string, [$this->string_vector_operand($expr->receiver, false), $this->value($expr->index), $place]);
 			$init = null;
 		} elseif ($expr instanceof ast_call_expression && $expr->receiver !== null && $this->exception_operand($expr->receiver) && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
 			$this->function->define($expr->name === 'get_file' ? scalar_opcode::error_file : scalar_opcode::error_message, [$this->error_value($expr->receiver, 'exception'), $place]);

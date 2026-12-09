@@ -470,7 +470,8 @@ trait Lowered_Hashes
 		if (self::bool_hash_kind($e->receiver->type_def()) === null && !in_array($e->type_def(), [type_int64::instance(), type_uint8::instance()], true)) Scalar_Lowering::unsupported($e);
 		$out = $this->function->place();
 		$this->scoped(function () use ($e, $out) {
-			$table = $this->collection_place($e->receiver);
+			$table = $e->receiver instanceof ast_call_expression && $e->receiver->reference_origin() === null
+				? $this->scalar_collection_operand($e->receiver) : $this->collection_place($e->receiver);
 			if ($e->receiver instanceof ast_index_expression && $e->receiver->receiver->type_def() instanceof vector_type_definition && $table->type === 'hash_string') {
 				$selected = $this->function->place('hash_string');
 				$this->function->define(scalar_opcode::hash_copy, [$selected, $table]);

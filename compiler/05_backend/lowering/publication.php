@@ -105,7 +105,8 @@ final class Lowering_Publication
 					}
 					foreach ($decl->is_static ? $file->static_implementations($decl) : [$decl] as $fn) {
 						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn);
-						$key = $fn->symbol_key();
+						$called = $fn->instance?->called->declaration();
+						$key = $called === null || $called === $fn->parent ? $fn->symbol_key() : 'method-body:' . $signature->name;
 						$unit->symbols[$key] = new structured_function_symbol($signature, $fn->is_abstract);
 						if ($fn->is_abstract) continue;
 						$this->pending[$path][$key] = $fn;

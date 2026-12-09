@@ -138,7 +138,7 @@ trait Lowered_Sequences
 			$this->sequence_op($action, $type, $base, $item, $index);
 			return;
 		}
-		if ($conversion !== value_conversion::identity && !($type->element_type instanceof shared_record_type_definition && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner], true))) Scalar_Lowering::unsupported($value);
+		if ($conversion !== value_conversion::identity && !($type->element_type instanceof shared_record_type_definition && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner, value_conversion::owner_view, value_conversion::require_owner_view], true))) Scalar_Lowering::unsupported($value);
 		if (Lowered_Declarations::shared_slot($type->element_type)) {
 			// A checked write or a reallocating append must keep its argument alive independently.
 			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion) {

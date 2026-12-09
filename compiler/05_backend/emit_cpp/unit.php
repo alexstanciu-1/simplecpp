@@ -311,7 +311,11 @@ final class Scalar_Cpp
 			}
 		}
 		foreach (array_diff_key($this->imports, $this->storage) as $place) $text .= 'extern ' . self::result_type($place->type) . " $place->name;\n";
-		foreach ($this->storage as $global) $text .= self::result_type($global->type) . " $global->name = " . ($global->initial === null ? '{}' : self::operand($global->initial)) . ";\n";
+		foreach ($this->storage as $global) {
+			$value = $global->initial === null ? '{}' : self::operand($global->initial);
+			if ($global->type === 'f64') $value = "__builtin_bit_cast(double, static_cast<int64_t>($value))";
+			$text .= self::result_type($global->type) . " $global->name = $value;\n";
+		}
 		return $text;
 	}
 

@@ -114,6 +114,18 @@ trait Scalar_Calls
 			return $this->invoke_owned($site, $site->receiver, $destination);
 		}
 		$method = $site->runtime_binding();
+		if ($method?->receiver_method && $site->name === 'clear' && ($type = $site->receiver?->type_def()) instanceof hash_type_definition
+			&& ($kind = self::owner_hash_kind($type) ?? self::record_hash($type)) !== null) {
+			$this->scoped(function () use ($site, $kind) {
+				$table = $this->collection_place($site->receiver);
+				$empty = $this->function->place($table->type);
+				$this->function->define(scalar_opcode::hash_init, [$empty]);
+				$this->function->instructions[] = new lowered_cleanup_local($kind, $empty);
+				++$this->next_guard;
+				$this->function->define(scalar_opcode::hash_take, [$table, $empty]);
+			});
+			return 0;
+		}
 		if ($method?->receiver_method && ($vector = $site->receiver?->type_def()) instanceof vector_type_definition
 			&& in_array($site->name, ['resize', 'compact', 'capacity'], true)) return $this->vector_capacity_call($site, $vector);
 		if ($method?->receiver_method && ($method->parameters[0] ?? null) instanceof weak_record_type_definition
@@ -155,7 +167,7 @@ trait Scalar_Calls
 		if ($site->receiver !== null && !$site->runtime_binding()?->type_qualified && $site->member_separator !== token_kind::scope
 			&& in_array($site->name, ['has', 'remove', 'clear'], true) && count($site->arguments) === ($site->name === 'clear' ? 0 : 1)) {
 			$type = $site->receiver->type_def();
-			if ($site->name === 'clear' && $type instanceof vector_type_definition && ($type->element_type instanceof record_type_definition || $type->element_type instanceof shared_record_type_definition)) {
+			if ($site->name === 'clear' && $type instanceof vector_type_definition && ($type->element_type instanceof record_type_definition || Lowered_Declarations::shared_slot($type->element_type))) {
 				$this->sequence_op(sequence_action::clear, $type, $this->sequence_source($site->receiver));
 				return 0;
 			}
@@ -366,7 +378,7 @@ trait Scalar_Calls
 			$this->scoped(fn() => $this->fixed_source($source));
 			return $type->extent;
 		}
-		if ($type instanceof vector_type_definition && ($type->element_type instanceof record_type_definition || $type->element_type instanceof shared_record_type_definition)) {
+		if ($type instanceof vector_type_definition && ($type->element_type instanceof record_type_definition || Lowered_Declarations::shared_slot($type->element_type))) {
 			return $this->function->define(scalar_opcode::sequence_size, [$this->sequence_source($source)]);
 		}
 		$slot = $this->pack($source);

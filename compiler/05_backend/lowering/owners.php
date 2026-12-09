@@ -217,7 +217,7 @@ trait Lowered_Owners
 	private function shared_argument(ast_expression $source, int $conversion): scalar_place
 	{
 		$slot = $this->owner_snapshot(builtin_drop::shared, $source);
-		if ($conversion === value_conversion::require_owner) $this->function->instructions[] = new lowered_owner_require($slot);
+		if (in_array($conversion, [value_conversion::require_owner, value_conversion::require_owner_view], true)) $this->function->instructions[] = new lowered_owner_require($slot);
 		return $slot;
 	}
 
@@ -289,6 +289,23 @@ trait Lowered_Owners
 		$source = $drop = $initial = $allocated = null;
 		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof vector_type_definition && Lowered_Declarations::shared_slot($e->type_def())) {
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::retain, $this->sequence_source($e), null, $initialize);
+			return;
+		}
+		if ($e instanceof ast_call_expression && $e->runtime_binding()?->name() === 'hash_get_or_null'
+			&& self::owner_hash_kind($e->arguments[0]->type_def()) !== null) {
+			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			$this->scoped(function () use ($e, $slot) {
+				$selected = $this->function->place('shared');
+				$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::empty, null, null, true);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
+				++$this->next_guard;
+				$source = $e->arguments[0];
+				$table = $source instanceof ast_call_expression && $source->reference_origin() === null
+					? $this->call($source) : $this->collection_place($source);
+				if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($source);
+				$this->function->define(scalar_opcode::hash_probe, [$table, $this->hash_key($e->arguments[1]), $selected]);
+				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $selected, null, false);
+			});
 			return;
 		}
 		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof hash_type_definition && ($e->type_def() instanceof owned_callable_type || self::owner_hash_kind($e->receiver->type_def()) !== null)) {
@@ -367,7 +384,17 @@ trait Lowered_Owners
 				'weak' => owner_opcode::observe,
 				'move' => owner_opcode::take,
 			};
-			$source = $this->reference($e->operand);
+			$operand = $e->operand;
+			if ($op === owner_opcode::observe && $operand instanceof ast_index_expression
+				&& self::owner_hash_kind($operand->receiver->type_def()) !== null) {
+				if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+				$this->scoped(function () use ($slot, $operand) {
+					$source = $this->owner_snapshot(builtin_drop::shared, $operand);
+					$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::observe, $source, null, false);
+				});
+				return;
+			}
+			$source = $this->reference($operand);
 		} elseif (($e instanceof ast_name_expression || $e instanceof ast_field_expression || ($e instanceof ast_call_expression && $e->reference_origin() !== null)) && Lowered_Declarations::handle($e->type_def())) {
 			$op = owner_opcode::retain;
 			$source = $this->reference($e);

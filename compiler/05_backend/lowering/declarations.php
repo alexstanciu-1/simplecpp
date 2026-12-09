@@ -462,6 +462,14 @@ final class Lowered_Declarations
 		$type = $global->type_def();
 		if ($global->parent instanceof ast_record_declaration && $type === type_dynamic::instance() && ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))
 			return new lowered_global('g_' . self::symbol($global->name()), null, 'dynamic');
+		if ($global->initializer !== null && $type === type_float64::instance()) {
+			$value = $type->evaluate_constant($global->initialization(), $global->initializer);
+			if (!is_float($value)) Scalar_Lowering::unsupported($global);
+			return new lowered_global('g_' . self::symbol($global->name()), Scalar_Function_Lowering::float_bits($value), 'f64');
+		}
+		if ($global->initializer !== null && $type === type_null::instance()) {
+			return new lowered_global('g_' . self::symbol($global->name()), 0);
+		}
 		if ($global->initializer === null || !in_array($type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($global);
 		$value = $type->evaluate_constant($global->initialization(), $global->initializer);
 		if (!is_int($value) && !is_bool($value)) Scalar_Lowering::unsupported($global);

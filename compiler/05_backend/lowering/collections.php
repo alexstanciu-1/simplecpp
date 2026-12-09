@@ -193,6 +193,25 @@ trait Lowered_Collections
 			$this->function->instructions[] = $done;
 			return;
 		}
+		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce && self::owner_hash_kind($type) !== null) {
+			$table = $this->collection_place($target->receiver);
+			$key = $this->hash_key($target->index);
+			$selected = $this->function->place('shared');
+			$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::empty, null, null, true);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
+			++$this->next_guard;
+			$this->function->define(scalar_opcode::hash_probe, [$table, $key, $selected]);
+			$write = $this->label('absent');
+			$done = $this->label('present');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $done, $write);
+			$this->function->instructions[] = $write;
+			$this->scoped(function () use ($site, $table, $key) {
+				$value = $this->shared_argument($site->value, $site->conversion());
+				$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
+			});
+			$this->function->instructions[] = $done;
+			return;
+		}
 		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce && self::native_integer_hash($type) !== null) {
 			$table = $this->collection_place($target->receiver);
 			$key = $this->hash_key($target->index);
@@ -298,9 +317,35 @@ trait Lowered_Collections
 		$this->function->define(scalar_opcode::collection_assign, [$slot, $this->string_vector_operand($source, false)]);
 	}
 
+	/** Resolve a nullable vector without reading its fallback on the present edge. */
+	private function coalesce_string_vector(ast_binary_expression $source): scalar_place
+	{
+		$this->begin_flow();
+		$out = $this->string_vector_slot();
+		$this->scoped(function () use ($source, $out) {
+			$carrier = $this->runtime_carrier_operand($source->left);
+			$present = $this->label('vector_payload');
+			$absent = $this->label('vector_fallback');
+			$end = $this->label('vector_selected');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::result_present, [$carrier]), 0, $present, $absent);
+			$this->function->instructions[] = $present;
+			$this->function->define(scalar_opcode::result_copy_payload, [$out, $carrier]);
+			$this->jump($end);
+			$this->function->instructions[] = $absent;
+			$this->scoped(function () use ($source, $out) {
+				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				else $this->write_string_vector($out, $source->right, value_conversion::identity);
+			});
+			$this->function->instructions[] = $end;
+		});
+		return $out;
+	}
+
 	/** Keep a native call result alive through its consumer, or snapshot an earlier local argument. */
 	private function string_vector_operand(ast_expression $argument, bool $copy): scalar_place
 	{
+		if ($argument instanceof ast_binary_expression && $argument->operator === binary_operator::coalesce
+			&& $argument->left->type_def() instanceof type_nullable_vector_string) return $this->coalesce_string_vector($argument);
 		if ($argument instanceof ast_call_expression && ($map = $argument->runtime_binding()) instanceof collection_transform_function
 			&& !$map->filter && ($input = $map->parameters[1]) instanceof vector_type_definition && $input->element_type instanceof record_type_definition) {
 			return $this->map_record_strings($argument, $input);

@@ -114,6 +114,17 @@ trait Lowered_Control
 				}, fn() => $this->loop($s));
 				else Scalar_Lowering::unsupported($s);
 			});
+		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_name_expression
+			&& $s->target->declaration() instanceof ast_global_declaration
+			&& in_array($type = $s->target->type_def(), [type_int64::instance(), type_uint8::instance(), type_float64::instance()], true)) {
+			$this->scoped(fn() => $this->scalar_compound($s, $this->reference($s->target), $type));
+		} elseif ($s instanceof ast_property_update && $s->target instanceof ast_name_expression
+			&& $s->target->declaration() instanceof ast_global_declaration
+			&& in_array($type = $s->target->type_def(), [type_int64::instance(), type_uint8::instance(), type_float64::instance()], true)) {
+			$place = $this->reference($s->target);
+			$old = $this->function->load($place);
+			$result = $type === type_int64::instance() ? $this->updated_word($s->operator, $old) : $this->scalar_update($s, $old, $type);
+			$this->function->store($place, $result);
 		} elseif ($s instanceof ast_property_compound && $s->target instanceof ast_field_expression
 			&& $s->target->key_write_root === null && $s->target->type_def() === type_int64::instance()) {
 			$this->scoped(fn() => $this->scalar_compound($s, $this->collection_place($s->target), $s->target->type_def()));
@@ -219,19 +230,23 @@ trait Lowered_Control
 	{
 		$id = spl_object_id($s);
 		$end = $this->breaks[$id] = $this->label('switch_end');
-		$subject = $this->value($s->subject);
 		$default = $end;
 		$labels = [];
 		foreach ($s->arms as $i => $arm) {
 			$labels[$i] = $this->label('case');
 			if ($arm->condition === null) $default = $labels[$i];
-			else {
+		}
+		$this->scoped(function () use ($s, $labels, $default, $end) {
+			$has_cases = count($s->arms) > ($default === $end ? 0 : 1);
+			$subject = $this->selection_subject($s->subject, $has_cases ? $default : null);
+			foreach ($s->arms as $i => $arm) {
+				if ($arm->condition === null) continue;
 				$next = $this->label('check');
-				$this->function->instructions[] = new lowered_branch('eq', $subject, $this->value($arm->condition), $labels[$i], $next);
+				$this->selection_case($subject, $arm->condition, $labels[$i], $next);
 				$this->function->instructions[] = $next;
 			}
-		}
-		$this->jump($default);
+			$this->jump($default);
+		});
 		foreach ($s->arms as $i => $arm) {
 			$this->function->instructions[] = $labels[$i];
 			$this->scoped(fn() => $this->block_statements($arm->body));
