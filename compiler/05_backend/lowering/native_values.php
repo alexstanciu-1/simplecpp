@@ -125,6 +125,13 @@ trait Lowered_Native_Values
 		return $place;
 	}
 
+	/** Recognize literals that can use the prepared runtime hash initializer. */
+	private static function native_hash_literal(type_definition $type, ast_expression $source): bool
+	{
+		return $type instanceof hash_type_definition && (self::string_hash($type) || self::published_text_collection($type))
+			&& ($source instanceof ast_keyed_collection_expression || ($source instanceof ast_collection_expression && !$source->elements));
+	}
+
 	/** Snapshot entries in source order before the published factory checks keys and installs the table. */
 	private function write_native_hash_literal(scalar_place $slot, hash_type_definition $type, ast_expression $source): void
 	{
@@ -191,8 +198,7 @@ trait Lowered_Native_Values
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, $slot, adapter: new lowered_native_adapter($recipe));
 			return;
 		}
-		if ($target instanceof hash_type_definition && (self::string_hash($target) || self::published_text_collection($target))
-			&& ($source instanceof ast_keyed_collection_expression || ($source instanceof ast_collection_expression && !$source->elements))) {
+		if (self::native_hash_literal($target, $source)) {
 			$this->write_native_hash_literal($slot, $target, $source);
 			return;
 		}
