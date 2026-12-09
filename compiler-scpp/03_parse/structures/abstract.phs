@@ -427,10 +427,11 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Prepared fact: scalar value and known state. The default is unknown. */
 	protected constant_fact $constant;
 
-	###:migration_stub:class:ast_expression:method:type_def
 	public function type_def(): type_definition
 	{
-		throw new \Exception("Unported class:ast_expression:method:type_def");
+		$value = $this->type_def;
+		if ($value === null) { throw new \Exception("Expression type is not settled"); }
+		return $value;
 	}
 
 	###:migration_stub:class:ast_expression:method:member_type
@@ -452,34 +453,40 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	}
 
 	/** Operator/conversion view of one payload layer; the stored expression type remains unchanged. */
-	###:migration_stub:class:ast_expression:method:value_type
 	public function value_type(): type_definition
 	{
-		throw new \Exception("Unported class:ast_expression:method:value_type");
+		$type = $this->type_def();
+		if ($type instanceof carrier_type_definition) { return $type->payload_type; }
+		return $type;
 	}
 
-	###:migration_stub:class:ast_expression:method:constant
 	public function constant(): constant_fact
 	{
-		$fact constant_fact;
-		return $fact;
+		$this->type_def();
+		return $this->constant;
 	}
 
-	###:migration_stub:class:ast_expression:method:constant_known
 	public function constant_known(): bool
 	{
-		return false;
+		$this->type_def();
+		return $this->constant->kind !== constant_fact_kind::unknown;
 	}
 
 	/** Set occurrence facts once; known null is a distinct fact. */
-	###:migration_stub:class:ast_expression:method:settle_value
 	protected function settle_value(type_definition $type, constant_fact $constant): void
 	{
+		if ($this->type_def !== null) { throw new \Exception("Expression is already prepared"); }
+		$this->type_def = $type;
+		$this->constant = $constant;
 	}
 
-	###:migration_stub:class:ast_expression:method:reset_preparation
 	public virtual function reset_preparation(): void
 	{
+		$this->member_borrow = null;
+		$this->retain_member_borrow = false;
+		$this->type_def = null;
+		$unknown constant_fact;
+		$this->constant = $unknown;
 	}
 
 	public override function end_position(): uint32
@@ -641,9 +648,9 @@ abstract class ast_storage_write extends ast_binding_statement
 	{
 	}
 
-	###:migration_stub:class:ast_storage_write:method:reset_preparation
 	public virtual function reset_preparation(): void
 	{
+		$this->binding = null;
 	}
 }
 

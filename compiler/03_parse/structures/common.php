@@ -489,7 +489,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	/** PREP FACTS */
 	/** Prepared fact: approved RHS conversion for assignment or compound; null before settlement or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
-	/** Prepared fact: non-owning calculation type; null until compound settlement or after reset. */
+	/** Prepared fact: compound settlement retains the calculation descriptor until reset. */
 	protected ?type_definition $execution_type = null;
 	/** Prepared fact: conversion of the saved destination into the calculation type. */
 	protected int $left_conversion /** uint16 */ = value_conversion::identity;

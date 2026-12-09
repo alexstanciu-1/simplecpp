@@ -18,7 +18,7 @@ final class ast_object_access_expression extends ast_expression implements narro
 	public private(set) bool $test;
 
 	/** PREP FACTS */
-	/** Prepared fact: non-owning canonical target; null before successful preparation or after invalidation. */
+	/** Prepared fact: object access retains the selected canonical descriptor until reset. */
 	private ?shared_record_type_definition $target_type = null;
 	/** Prepared fact: native check requirement; null until relationship admission succeeds. */
 	private ?bool $dynamic_check = null;

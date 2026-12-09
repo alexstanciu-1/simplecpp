@@ -17,8 +17,7 @@ final class ast_object_access_expression extends ast_expression implements indir
 	public private(set) bool $test;
 
 	/** PREP FACTS */
-	/** Prepared fact: non-owning canonical target; null before successful preparation or after invalidation. */
-	###:migration_issue:ownership:class:ast_object_access_expression:property:target_type:type:?shared_record_type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Prepared fact: object access retains the selected canonical descriptor until reset. */
 	private ?shared_record_type_definition $target_type = null;
 	/** Prepared fact: native check requirement; null until relationship admission succeeds. */
 	private ?bool $dynamic_check = null;
@@ -49,25 +48,34 @@ final class ast_object_access_expression extends ast_expression implements indir
 	}
 
 	/** METHODS */
-	###:migration_stub:class:ast_object_access_expression:method:settle_access
-	public function settle_access(shared_record_type_definition $target, bool $dynamic): void
+	public function settle_access(shared_record_type_definition $target, bool $dynamic, type_definition $boolean_type): void
 	{
+		$fact constant_fact;
+		if ($this->test) { $this->settle_value($boolean_type, $fact); }
+		else { $this->settle_value($target, $fact); }
+		$this->target_type = $target;
+		$this->dynamic_check = $dynamic;
 	}
 
-	###:migration_stub:class:ast_object_access_expression:method:target_type
 	public override function target_type(): shared_record_type_definition
 	{
-		throw new \Exception("Unported class:ast_object_access_expression:method:target_type");
+		$value = $this->target_type;
+		if ($value === null) { throw new \Exception("Object access target is not settled"); }
+		return $value;
 	}
 
-	###:migration_stub:class:ast_object_access_expression:method:dynamic_check
 	public function dynamic_check(): bool
 	{
-		return false;
+		$value = $this->dynamic_check;
+		if ($value === null) { throw new \Exception("Object access relationship is not settled"); }
+		return $value;
 	}
 
-	###:migration_stub:class:ast_object_access_expression:method:reset_preparation
 	public override function reset_preparation(): void
 	{
+		parent::reset_preparation();
+		$this->target_type = null;
+		$this->dynamic_check = null;
+		$this->used_as_guard = false;
 	}
 }

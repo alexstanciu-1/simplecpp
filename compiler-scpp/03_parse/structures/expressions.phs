@@ -51,16 +51,14 @@ enum binary_operator: int
 	}
 
 	/** Logical operands use each type's generated condition contract. */
-	###:migration_stub:class:binary_operator:method:logical
 	public function logical(): bool
 	{
-		return false;
+		return $this->lazy() || $this === self::logical_xor;
 	}
 
-	###:migration_stub:class:binary_operator:method:lazy
 	public function lazy(): bool
 	{
-		return false;
+		return $this === self::logical_and || $this === self::logical_or;
 	}
 
 	/** Higher levels bind more tightly; power and coalesce associate right. */
@@ -138,8 +136,7 @@ class ast_binary_expression extends ast_expression
 	public private(set) binary_operator $operator;
 
 	/** PREP FACTS */
-	/** Prepared fact: native non-owning execution type; null before settlement or after reset. */
-	###:migration_issue:ownership:class:ast_binary_expression:property:execution_type:type:?type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Prepared fact: ordinary binary settlement retains the execution descriptor until reset; key tests leave it absent. */
 	protected ?type_definition $execution_type = null;
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
 	public ?prepared_peer_equality $peer_equality = null;
@@ -162,20 +159,42 @@ class ast_binary_expression extends ast_expression
 
 	/** METHODS */
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
-	###:migration_stub:class:ast_binary_expression:method:settle_binary
 	public function settle_binary(type_definition $result, ?type_definition $execution = null,
 		uint16 $left /** uint16 */ = value_conversion::identity, uint16 $right /** uint16 */ = value_conversion::identity, ?int $folded /** ?int64 */ = null, ?prepared_peer_equality $peer_equality = null): void
 	{
+		$fact constant_fact;
+		if ($folded !== null) {
+			$fact->kind = constant_fact_kind::integer_value;
+			$fact->integer_value = $folded ?? 0;
+		}
+		$this->settle_value($result, $fact);
+		$this->peer_equality = $peer_equality;
+		if ($execution === null) { $execution = $this->left->value_type(); }
+		$this->execution_type = $execution;
+		$uses_payload = !$this->operator->logical() && !($execution instanceof carrier_type_definition);
+		$this->left_conversion = $left;
+		$this->right_conversion = $right;
+		if ($uses_payload && $this->left->type_def() instanceof carrier_type_definition) {
+			$this->left_conversion |= value_conversion::EXTRACT;
+		}
+		if ($uses_payload && !($this->right instanceof ast_throw_expression) && $this->right->type_def() instanceof carrier_type_definition) {
+			$this->right_conversion |= value_conversion::EXTRACT;
+		}
 	}
-	###:migration_stub:class:ast_binary_expression:method:execution_type
 	public function execution_type(): type_definition
 	{
-		throw new \Exception("Unported class:ast_binary_expression:method:execution_type");
+		$value = $this->execution_type;
+		if ($value === null) { throw new \Exception("Binary operation is not prepared"); }
+		return $value;
 	}
 
-	###:migration_stub:class:ast_binary_expression:method:reset_preparation
 	public override function reset_preparation(): void
 	{
+		parent::reset_preparation();
+		$this->execution_type = null;
+		$this->peer_equality = null;
+		$this->left_conversion = value_conversion::identity;
+		$this->right_conversion = value_conversion::identity;
 	}
 }
 
@@ -186,16 +205,16 @@ final class ast_continued_comparison extends ast_binary_expression {
 /** Strict indexed comparison whose bare RHS can bind to a declaration or denote a missing key. */
 final class ast_key_comparison extends ast_binary_expression
 {
-	###:migration_stub:class:ast_key_comparison:method:settle_key_test
-	public function settle_key_test(): void
+	public function settle_key_test(type_definition $boolean_type): void
 	{
+		$fact constant_fact;
+		$this->settle_value($boolean_type, $fact);
 	}
 
 	/** A bound RHS takes the ordinary binary settlement path and has an execution type. */
-	###:migration_stub:class:ast_key_comparison:method:tests_key
 	public function tests_key(): bool
 	{
-		return false;
+		return $this->type_def !== null && $this->execution_type === null;
 	}
 }
 

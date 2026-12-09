@@ -542,8 +542,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	/** PREP FACTS */
 	/** Prepared fact: approved RHS conversion for assignment or compound; null before settlement or after reset. */
 	protected ?uint16 $conversion /** uint16 */ = null;
-	/** Prepared fact: non-owning calculation type; null until compound settlement or after reset. */
-	###:migration_issue:ownership:class:ast_assignment_statement:property:execution_type:type:?type_definition Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Prepared fact: compound settlement retains the calculation descriptor until reset. */
 	protected ?type_definition $execution_type = null;
 	/** Prepared fact: conversion of the saved destination into the calculation type. */
 	protected uint16 $left_conversion /** uint16 */ = value_conversion::identity;
@@ -612,34 +611,40 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	}
 
 	/** Attach calculation and write-back decisions without constructing synthetic expression nodes. */
-	###:migration_stub:class:ast_assignment_statement:method:settle_compound
 	public function settle_compound(type_definition $execution,
 		uint16 $left /** uint16 */, uint16 $right /** uint16 */, uint16 $write_back /** uint16 */): void
 	{
+		if ($this->operator === null) { throw new \Exception("Compound facts require an operator"); }
+		$this->conversion = $right;
+		$this->execution_type = $execution;
+		$this->left_conversion = $left;
+		$this->write_back = $write_back;
 	}
 
-	###:migration_stub:class:ast_assignment_statement:method:execution_type
 	public function execution_type(): type_definition
 	{
-		throw new \Exception("Unported class:ast_assignment_statement:method:execution_type");
+		$value = $this->execution_type;
+		if ($value === null) { throw new \Exception("Compound execution type is not settled"); }
+		return $value;
 	}
 
-	###:migration_stub:class:ast_assignment_statement:method:left_conversion
 	public function left_conversion(): uint16 /** uint16 */
 	{
-		return 0;
+		$this->execution_type();
+		return $this->left_conversion;
 	}
 
-	###:migration_stub:class:ast_assignment_statement:method:write_back
 	public function write_back(): uint16 /** uint16 */
 	{
-		return 0;
+		$this->execution_type();
+		return $this->write_back;
 	}
 
-	###:migration_stub:class:ast_assignment_statement:method:conversion
 	public function conversion(): uint16 /** uint16 */
 	{
-		return 0;
+		$value = $this->conversion;
+		if ($value === null) { throw new \Exception("Assignment conversion is not settled"); }
+		return $value;
 	}
 
 	/** Plain writes derive the converted payload; compound results remain unknown without arithmetic folding. */
@@ -656,9 +661,13 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		return false;
 	}
 
-	###:migration_stub:class:ast_assignment_statement:method:reset_preparation
 	public override function reset_preparation(): void
 	{
+		parent::reset_preparation();
+		$this->conversion = null;
+		$this->execution_type = null;
+		$this->left_conversion = value_conversion::identity;
+		$this->write_back = value_conversion::identity;
 	}
 }
 

@@ -162,7 +162,7 @@ class ast_binary_expression extends ast_expression
 	public private(set) binary_operator $operator;
 
 	/** PREP FACTS */
-	/** Prepared fact: native non-owning execution type; null before settlement or after reset. */
+	/** Prepared fact: ordinary binary settlement retains the execution descriptor until reset; key tests leave it absent. */
 	protected ?type_definition $execution_type = null;
 	/** Prepared fact: positive payload comparison selected for a state-preserving peer comparison. */
 	public ?prepared_peer_equality $peer_equality = null;
