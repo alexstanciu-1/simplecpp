@@ -38,17 +38,17 @@ final class reflection_argument_value
 
 	public static function text(string $value): reflection_argument_value
 	{
-		throw new \Exception("Declaration stub");
+		return new reflection_argument_value(value_kind::string, text: $value);
 	}
 
 	public static function integer(int $value): reflection_argument_value
 	{
-		throw new \Exception("Declaration stub");
+		return new reflection_argument_value(value_kind::integer, integer: $value);
 	}
 
 	public static function boolean(bool $value): reflection_argument_value
 	{
-		throw new \Exception("Declaration stub");
+		return new reflection_argument_value(value_kind::boolean, boolean: $value);
 	}
 }
 
@@ -314,9 +314,10 @@ final class ast_file_node extends ast_node
 	 * $position: token boundary.
 	 * Return: byte offset.
 	 */
-	###:migration_stub:class:ast_file_node:method:byte_at
 	public function byte_at(int $position /** uint32 */): uint32 /** uint32 */
 	{
-		return 0;
+		if ($position < 0 || $position > (int)$this->end) { throw new \Exception("Token position is outside this source generation"); }
+		if ($position === count($this->tokens->tokens)) { return $this->tokens->byte_end; }
+		return $this->tokens->tokens[$position]->offset;
 	}
 }

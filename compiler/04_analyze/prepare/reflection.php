@@ -7,16 +7,16 @@ namespace scpp\compiler;
 final class pending_attribute_use
 {
 	public private(set) ast_file_node $file;
-	public private(set) int $node_id /** uint64 */;
+	public private(set) declaration_attribute_entry $entry;
 	public private(set) string $name;
-	public private(set) reflection_attribute_use $use;
+	public private(set) reflection_attribute_use $attribute_use;
 
-	public function __construct(ast_file_node $file, int $node_id /** uint64 */, string $name, reflection_attribute_use $use)
+	public function __construct(ast_file_node $file, declaration_attribute_entry $entry, string $name, reflection_attribute_use $use)
 	{
 		$this->file = $file;
-		$this->node_id = $node_id;
+		$this->entry = $entry;
 		$this->name = $name;
-		$this->use = $use;
+		$this->attribute_use = $use;
 	}
 }
 
@@ -60,7 +60,7 @@ final class Reflection_Preparation
 	{
 		$registry = [];
 		$work = [];
-		foreach ($files as $file) foreach ($file->reflection_attributes as $id => $entry) {
+		foreach ($files as $file) foreach ($file->reflection_attributes as $entry) {
 			$node = $entry->node;
 			$entry->bindings = [];
 			if ($node instanceof ast_instance_field && !($node->parent instanceof ast_record_declaration && $node->parent->is_data)) {
@@ -68,7 +68,7 @@ final class Reflection_Preparation
 			}
 			foreach ($entry->uses as $name => $use) {
 				if ($name !== 'reflection.attribute') {
-					$work[] = new pending_attribute_use($file, $id, $name, $use);
+					$work[] = new pending_attribute_use($file, $entry, $name, $use);
 					continue;
 				}
 				$offset = $use->offset;
@@ -96,11 +96,11 @@ final class Reflection_Preparation
 		}
 		foreach ($work as $pending) {
 			$file = $pending->file;
-			$id = $pending->node_id;
+			$entry = $pending->entry;
 			$name = $pending->name;
-			$offset = $pending->use->offset;
-			$args = $pending->use->arguments;
-			$target = $file->reflection_attributes[$id]->node instanceof ast_record_declaration ? 'model' : 'property';
+			$offset = $pending->attribute_use->offset;
+			$args = $pending->attribute_use->arguments;
+			$target = $entry->node instanceof ast_record_declaration ? 'model' : 'property';
 			if (!isset($registry[$name])) throw new diagnostic($file->source(), $offset, "Unknown reflection attribute $name");
 			$registration = $registry[$name];
 			$fields = $registration->fields;
@@ -116,7 +116,7 @@ final class Reflection_Preparation
 					value_kind::integer => reflection_argument_value::integer(self::integer($expr)),
 				};
 			}
-			$file->reflection_attributes[$id]->bindings[] = new resolved_attribute_binding($registration->declaration, $values, explode('.', $name, 2)[0]);
+			$entry->bindings[] = new resolved_attribute_binding($registration->declaration, $values, explode('.', $name, 2)[0]);
 		}
 	}
 

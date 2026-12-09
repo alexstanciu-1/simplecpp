@@ -144,10 +144,11 @@ final class token_list
 
 	/** METHODS */
 	/** $index: index < token count. */
-	###:migration_stub:class:token_list:method:text_at
 	public function text_at(int $index /** uint32 */): string
 	{
-		return "";
+		if ($index < 0 || $index >= count($this->tokens)) { throw new \Exception("Token index outside list"); }
+		$token = $this->tokens[$index];
+		return substr($this->source->content, $token->offset, $token->length);
 	}
 
 	/**

@@ -7,11 +7,11 @@ namespace scpp\compiler;
 final class pending_attribute_use
 {
 	public private(set) ast_file_node $file;
-	public private(set) uint64 $node_id;
+	public private(set) declaration_attribute_entry $entry;
 	public private(set) string $name;
-	public private(set) reflection_attribute_use $use;
+	public private(set) reflection_attribute_use $attribute_use;
 
-	public function __construct(set:$file, set:$node_id, set:$name, set:$use)
+	public function __construct(set:$file, set:$entry, set:$name, set:$attribute_use)
 	{
 	}
 }
@@ -42,13 +42,116 @@ final class reflection_model_match
 /** Validate registrations and bind literal applications across the prepared module. */
 final class Reflection_Preparation
 {
-	/** Resolve registrations before binding attribute uses in any file.
-	 * @param ast_file_node[] $files
-	 */
-	###:migration_stub:class:Reflection_Preparation:method:bind
-	###:migration_issue:ownership:class:Reflection_Preparation:method:bind:parameter:files:type:array Verify source keys and retain the generation throughout binding.
-	public static function bind(hash<ast_file_node,string> $files): void
+	/** The caller owns these source-keyed roots for the synchronous bind. Only this inventory supplies registrations and uses. */
+	public static function bind(const hash<ast_file_node,string> &$files): void
 	{
+		$registry hash<reflection_attribute_registration,string> = [];
+		$work vector<pending_attribute_use> = [];
+		foreach ($files as $file) {
+			foreach ($file->reflection_attributes as $entry) {
+				$node = lock($entry->node);
+				if ($node === null) { throw new \Exception("Expired reflection declaration"); }
+				$entry->bindings = [];
+				if ($node instanceof ast_instance_field) {
+					$parent = $node->parent_node();
+					if (!($parent instanceof ast_record_declaration) || !object_cast($parent, ast_record_declaration::class)->is_data) {
+						throw new diagnostic($file->source(), $node->byte_start(), "Reflection attributes require a data model");
+					}
+				}
+				foreach ($entry->uses as $name => $use) {
+					if ($name === "reflection.attribute") { self::register($registry, $file, $node, $use); }
+					else { $work[] = new pending_attribute_use($file, $entry, $name, $use); }
+				}
+			}
+		}
+		foreach ($work as $pending) { self::bind_use($registry, $pending); }
+	}
+
+	/** Return the namespace prefix of a dotted ASCII attribute name, or an empty string on invalid input. */
+	private static function attribute_group(string $name): string
+	{
+		$first = -1;
+		$start = true;
+		$length = strlen($name);
+		for ($i = 0; $i < $length; $i++) {
+			$c = ord(substr($name, $i, 1));
+			if ($c === 46 && !$start) {
+				if ($first < 0) { $first = $i; }
+				$start = true;
+				continue;
+			}
+			if ($c !== 95 && !($c >= 65 && $c <= 90) && !($c >= 97 && $c <= 122)
+				&& ($start || $c < 48 || $c > 57)) { return ""; }
+			$start = false;
+		}
+		if ($start || $first < 0) { return ""; }
+		return substr($name, 0, $first);
+	}
+
+	private static function register(hash<reflection_attribute_registration,string> &$registry, ast_file_node $file,
+		ast_node $node, reflection_attribute_use $use): void
+	{
+		if (!($node instanceof ast_record_declaration) || count($use->arguments) !== 2
+			|| !hash_contains($use->arguments, "name") || !hash_contains($use->arguments, "target")) {
+			throw new diagnostic($file->source(), $use->offset, "Expected attribute registration with name and target");
+		}
+		$name_arg = $use->arguments["name"];
+		$target_arg = $use->arguments["target"];
+		if (!($name_arg instanceof ast_string_expression) || !($target_arg instanceof ast_string_expression)) {
+			throw new diagnostic($file->source(), $use->offset, "Expected attribute registration with name and target");
+		}
+		$name = String_Literals::decode(object_cast($name_arg, ast_string_expression::class));
+		$target = String_Literals::decode(object_cast($target_arg, ast_string_expression::class));
+		if (self::attribute_group($name) === "" || $name === "reflection.attribute" || hash_contains($registry, $name)
+			|| ($target !== "model" && $target !== "property")) {
+			throw new diagnostic($file->source(), $use->offset, "Invalid or duplicate attribute registration " . $name);
+		}
+		$decl = object_cast($node, ast_record_declaration::class);
+		$fields hash<type_definition,string> = [];
+		foreach (selector_fields_in_order($decl->definition) as $field) {
+			if ($field->is_private || $field->is_protected) { continue; }
+			$type = $field->type_def();
+			if ($type->name !== "string" && $type->name !== "int64" && $type->name !== "bool_t") {
+				throw new diagnostic($file->source(), $use->offset, "Attribute fields require string, int or bool");
+			}
+			$fields[$field->short_name] = $type;
+		}
+		$registry[$name] = new reflection_attribute_registration($target, $decl, $fields);
+	}
+
+	private static function bind_use(const hash<reflection_attribute_registration,string> &$registry, pending_attribute_use $pending): void
+	{
+		$file = $pending->file;
+		$entry = $pending->entry;
+		$name = $pending->name;
+		$use = $pending->attribute_use;
+		if (!hash_contains($registry, $name)) { throw new diagnostic($file->source(), $use->offset, "Unknown reflection attribute " . $name); }
+		$registration = $registry[$name];
+		$node = lock($entry->node);
+		$target = $node instanceof ast_record_declaration ? "model" : "property";
+		if ($registration->target !== $target) { throw new diagnostic($file->source(), $use->offset, "Wrong attribute target for " . $name); }
+		if (count($use->arguments) !== count($registration->fields)) {
+			throw new diagnostic($file->source(), $use->offset, "Wrong attribute arguments for " . $name);
+		}
+		foreach ($registration->fields as $key => $field_type) {
+			if (!hash_contains($use->arguments, $key)) { throw new diagnostic($file->source(), $use->offset, "Wrong attribute arguments for " . $name); }
+		}
+		$values hash<reflection_argument_value,string> = [];
+		foreach ($registration->fields as $key => $type) {
+			$expr = $use->arguments[$key];
+			if ($type->name === "string" && $expr instanceof ast_string_expression) {
+				$values[$key] = reflection_argument_value::text(String_Literals::decode(object_cast($expr, ast_string_expression::class)));
+			} else if ($type->name === "int64" && $expr instanceof ast_integer_expression) {
+				$values[$key] = reflection_argument_value::integer(self::integer(object_cast($expr, ast_integer_expression::class)));
+			} else if ($type->name === "bool_t" && $expr instanceof ast_keyword_expression) {
+				$word = object_cast($expr, ast_keyword_expression::class)->word;
+				if ($word !== "true" && $word !== "false") {
+					throw new diagnostic($file->source(), $use->offset, "Wrong attribute argument type for " . $name . "." . $key);
+				}
+				$values[$key] = reflection_argument_value::boolean($word === "true");
+			} else { throw new diagnostic($file->source(), $use->offset, "Wrong attribute argument type for " . $name . "." . $key); }
+		}
+		$entry->bindings[] = new resolved_attribute_binding($registration->declaration, $values, self::attribute_group($name));
 	}
 
 	/** Resolve one directly annotated model across the prepared module, anchoring every conflicting use.
@@ -61,19 +164,54 @@ final class Reflection_Preparation
 		throw new \Exception("Unported class:Reflection_Preparation:method:require_one");
 	}
 
-	###:migration_stub:class:Reflection_Preparation:method:integer
+	/** The tokenizer validates digits. Bound the magnitude before accumulating toward the signed minimum. */
 	private static function integer(ast_integer_expression $expr): int
 	{
-		return 0;
+		$tokens = $expr->lexical_root()->tokens;
+		$negative = $tokens->tokens[(int)$expr->start]->kind === token_kind::minus;
+		$text = strtolower($tokens->text_at((int)$expr->end - 1));
+		$prefix = substr($text, 0, 2);
+		$start = 0;
+		$radix = 10;
+		$bound = $negative ? "9223372036854775808" : "9223372036854775807";
+		if ($prefix === "0x") {
+			$start = 2;
+			$radix = 16;
+			$bound = $negative ? "8000000000000000" : "7fffffffffffffff";
+		} else if ($prefix === "0o") {
+			$start = 2;
+			$radix = 8;
+			$bound = $negative ? "1000000000000000000000" : "777777777777777777777";
+		}
+		$length = strlen($text);
+		while ($start < $length && substr($text, $start, 1) === "0") { ++$start; }
+		$digits = $length - $start;
+		if ($digits > strlen($bound) || ($digits === strlen($bound) && substr($text, $start) > $bound)) {
+			throw new diagnostic($expr->source(), $expr->byte_start(), "Integer literal is outside int64 range");
+		}
+		$value = 0;
+		for ($i = $start; $i < $length; ++$i) {
+			$c = ord(substr($text, $i, 1));
+			$digit = $c <= 57 ? $c - 48 : $c - 87;
+			$value = $value * $radix - $digit;
+		}
+		return $negative ? $value : -$value;
 	}
 }
 
 /** Base fields precede derived fields; the nearest declaration owns a hidden name.
  * @return array<string,ast_instance_field>
  */
-###:migration_stub:function:selector_fields_in_order
 ###:migration_map:function:selector_fields_in_order:return:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
 function selector_fields_in_order(record_type_definition $record): hash<ast_instance_field,string>
 {
-	return [];
+	$local = $record->defining_declaration()->fields;
+	$base = $record->base();
+	if ($base === null) { return $local; }
+	$fields hash<ast_instance_field,string> = [];
+	foreach (selector_fields_in_order($base) as $key => $field) {
+		if (!hash_contains($local, $key)) { $fields[$key] = $field; }
+	}
+	foreach ($local as $key => $field) { $fields[$key] = $field; }
+	return $fields;
 }
