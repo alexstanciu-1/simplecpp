@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as tmp:
     manifest = root/'module.json'
     for options, succeeds in [({}, True), ({'reflection': True}, False), ({'reflection': 'yes'}, False)]:
         manifest.write_text(json.dumps({'entry':path.name, 'sources':[path.name], **options}))
-        for flags in ([], ['--ir-cpp']):
+        for flags in ([], ['--current-cpp']):
             result = subprocess.run(cli+['project', root, facts, root/'out', *flags], capture_output=True, text=True)
             assert (result.returncode == 0) == succeeds, result
             if not succeeds:

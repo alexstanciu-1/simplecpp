@@ -4,8 +4,8 @@ Doc Status: supporting
 
 The boundary is body preparation, source-unit lowering/emission, and native object
 rebuilding. Both C++ emitters publish source units to the same bundle writer and native build.
-The normal `project` and `build` commands use current C++ by default. Add
-`--ir-cpp` to select Lowered IR → C++. Repeat `--native-model=NAME` to export
+The normal `project` and `build` commands use Lowered IR → C++ by default.
+`--ir-cpp` selects it explicitly. Use `--current-cpp` for the previous C++ emitter. Repeat `--native-model=NAME` to export
 concrete models for supported native consumers. The bundle records the emitter
 version and export set so switching either revalidates the generated output.
 Both emitters accept `--optimize-function=NAME` for direct construction of eligible

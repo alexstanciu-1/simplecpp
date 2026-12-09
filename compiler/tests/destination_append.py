@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from app_namespace_native import ROOT, artifacts, service
+from app_namespace_native import ROOT, artifacts
 from extends_native import runtime, source_edit
 from inline_adapters_native import incremental_native_build
 
@@ -63,9 +63,9 @@ def prove(work, flavor, library, *, quick=False, ir=False):
         main[flavor] += 'echo ' + ','.join(local + access + field for field in ('offset', 'length', 'kind')) + ';'
     source_edit(app / ('main.' + source_suffix(flavor)), main[flavor] + 'return 8;')
     output, fresh = work / ('out-' + flavor), work / ('fresh-' + flavor)
-    flags = ['--ir-cpp'] if ir else []
-    resident = (subprocess.Popen(['php', ROOT / 'compiler/tests/incremental_executable.php', app, output, *flags],
-                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) if ir else service(app, output))
+    flags = ['--ir-cpp'] if ir else ['--current-cpp']
+    resident = subprocess.Popen(['php', ROOT / 'compiler/tests/incremental_executable.php', app, output, *flags],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
     def run(selection, expected_users, changed=None, expected=b'2233113311'):
         resident.stdin.write(json.dumps({'optimize_functions': selection}) + '\n')

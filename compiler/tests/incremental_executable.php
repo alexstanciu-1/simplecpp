@@ -6,7 +6,11 @@ use scpp\compiler\{Incremental_Project, cpp_bundle_lowering, entry_target, prepa
 
 // Test-only line protocol keeps the real compiler objects resident while Python edits files and invokes Ninja.
 $project = new Incremental_Project($argv[1], $argv[2], new entry_target(31),
-	lowering: ($argv[3] ?? null) === '--ir-cpp' ? cpp_bundle_lowering::lowered_ir : cpp_bundle_lowering::current);
+	lowering: match ($argv[3] ?? null) {
+		null => cpp_bundle_lowering::DEFAULT,
+		'--ir-cpp' => cpp_bundle_lowering::lowered_ir,
+		'--current-cpp' => cpp_bundle_lowering::current,
+	});
 $handle = null;
 while (($line = fgets(STDIN)) !== false) {
 	try {

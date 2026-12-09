@@ -42,13 +42,15 @@ with tempfile.TemporaryDirectory(prefix='scpp-ir-driver-') as scratch:
         return {f.name: f.stat().st_mtime_ns for f in native.glob('*.o')}
 
     build()
-    current = identity()
+    default = identity()
+    assert default.startswith('lowered-ir-cpp-')
+    assert not build('--ir-cpp')['rebuilt']
     assert run([exe]) == '17'
-    for flags, legacy in [(('--ir-cpp',), False), ((), True), (('--ir-cpp',), False)]:
+    for flags, legacy in [(('--current-cpp',), True), ((), False)]:
         assert build(*flags)['rebuilt']
-        assert (identity() == current) == legacy and run([exe]) == '17'
+        assert (identity() != default) == legacy and run([exe]) == '17'
         assert not build(*flags)['rebuilt']
-    process = subprocess.Popen([args.php, 'compiler/tests/incremental_executable.php', src, bundle, '--ir-cpp'],
+    process = subprocess.Popen([args.php, 'compiler/tests/incremental_executable.php', src, bundle],
                                cwd=root, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
     def resident():
@@ -87,8 +89,8 @@ with tempfile.TemporaryDirectory(prefix='scpp-ir-driver-') as scratch:
     assert objects() == changed and exe.stat().st_mtime_ns == before_noop
     model = src / 'model.phs'
     model.write_text('class Line { public int $quantity; }')
-    assert build('--ir-cpp', '--native-model=Line')['rebuilt']
+    assert build('--native-model=Line')['rebuilt']
     header = bundle / 'units/support/native_models.hpp'
     assert header.is_file() and 'quantity' in header.read_text()
-    assert not build('--ir-cpp', '--native-model=Line')['rebuilt']
+    assert not build('--native-model=Line')['rebuilt']
     assert build('--ir-cpp')['rebuilt'] and not header.exists()

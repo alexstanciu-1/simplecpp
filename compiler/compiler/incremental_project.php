@@ -27,7 +27,7 @@ final class Incremental_Project
 	/** CONSTRUCTOR */
 	/** @param string[] $native_models */
 	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null,
-		cpp_bundle_lowering $lowering = cpp_bundle_lowering::current, array $native_models = [])
+		cpp_bundle_lowering $lowering = cpp_bundle_lowering::DEFAULT, array $native_models = [])
 	{
 		$this->application = $application;
 		$this->directory = $directory;

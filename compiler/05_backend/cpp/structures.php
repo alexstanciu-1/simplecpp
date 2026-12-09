@@ -8,6 +8,8 @@ enum cpp_bundle_lowering: string
 {
 	case current = 'scoped-business-units-v1';
 	case lowered_ir = 'lowered-ir-cpp-v5';
+
+	public const DEFAULT = self::lowered_ir;
 }
 
 /** Complete candidate bundle; logical source membership is independent of physical output spelling. */

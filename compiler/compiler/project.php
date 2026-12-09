@@ -11,7 +11,7 @@ final class Project_Compiler
 
 	/** CONSTRUCTOR */
 	/** @param string[] $native_models */
-	public function __construct(?string $runtime = null, private readonly cpp_bundle_lowering $lowering = cpp_bundle_lowering::current,
+	public function __construct(?string $runtime = null, private readonly cpp_bundle_lowering $lowering = cpp_bundle_lowering::DEFAULT,
 		private readonly array $native_models = [])
 	{
 		$this->runtime = $runtime;
