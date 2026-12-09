@@ -93,13 +93,16 @@ final class Lowering_Publication
 						$this->generators[$key] = $decl;
 						continue;
 					}
-					if ($decl->has_receiver() && !$decl->parent instanceof ast_enum_declaration && (!$decl->parent instanceof ast_record_declaration
-						|| $decl->returns_reference
-						|| (!in_array($decl->return_type_def(), [type_int64::instance(), type_void::instance()], true)
-							&& ($decl->has_virtual_dispatch() || (!Lowered_Declarations::integer($decl->return_type_def()) && !Scalar_Function_Lowering::word_scalar($decl->return_type_def())
-								&& !$decl->return_type_def() instanceof shared_record_type_definition && Scalar_Function_Lowering::carrier_name($decl->return_type_def()) === null
-								&& Scalar_Function_Lowering::native_integer_hash($decl->return_type_def()) === null && !Scalar_Function_Lowering::string_hash($decl->return_type_def())
-								&& !in_array($decl->return_type_def(), [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance()], true)))))) Scalar_Lowering::unsupported($decl);
+					if ($decl->has_receiver() && !$decl->parent instanceof ast_enum_declaration) {
+						$result = $decl->return_type_def();
+						if (!$decl->parent instanceof ast_record_declaration || $decl->returns_reference
+							|| (!Lowered_Declarations::dispatch_result($result) && ($decl->has_virtual_dispatch()
+								|| (!Lowered_Declarations::integer($result) && !Scalar_Function_Lowering::word_scalar($result)
+									&& Scalar_Function_Lowering::carrier_name($result) === null
+									&& Scalar_Function_Lowering::native_integer_hash($result) === null && !Scalar_Function_Lowering::string_hash($result)
+									&& !$result instanceof shared_record_type_definition
+									&& !in_array($result, [type_vector_int64::instance(), type_vector_string::instance()], true))))) Scalar_Lowering::unsupported($decl);
+					}
 					foreach ($decl->is_static ? $file->static_implementations($decl) : [$decl] as $fn) {
 						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn);
 						$key = $fn->symbol_key();

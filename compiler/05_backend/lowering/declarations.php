@@ -170,8 +170,7 @@ final class Lowered_Declarations
 		$elements = [];
 		foreach ($record->methods as $method) {
 			if (!$method->has_virtual_dispatch()) continue;
-			if ($method->is_async || $method->returns_reference
-				|| !in_array($method->return_type_def(), [type_void::instance(), type_int64::instance()], true)) Scalar_Lowering::unsupported($method);
+			if ($method->is_async || $method->returns_reference || !self::dispatch_result($method->return_type_def())) Scalar_Lowering::unsupported($method);
 			foreach ($method->parameters as $p) if ($p->type_def() !== type_int64::instance() || $p->mode !== passing_mode::value) Scalar_Lowering::unsupported($p);
 			$key = '@method_' . $method->short_name;
 			if ($method->is_override) {
@@ -402,6 +401,13 @@ final class Lowered_Declarations
 	{
 		if ($type instanceof class_union_type_definition || $type instanceof intersection_type_definition) return $type->base;
 		return $type instanceof record_handle_definition ? $type : null;
+	}
+
+	/** These results use the same return convention for a direct call and a dispatch slot. */
+	public static function dispatch_result(type_definition $type): bool
+	{
+		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance()], true)
+			|| ($type instanceof shared_record_type_definition && !$type->payload->exception_descendant());
 	}
 
 	public static function shared_slot(type_definition $type): bool

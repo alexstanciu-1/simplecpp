@@ -164,7 +164,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_interface_lookup) {
 				$sig = $step->contract;
-				$type = ($sig->void ? 'void' : 'int64_t') . '(*)(' . self::method_parameters($sig, false) . 'void*)';
+				$type = ($sig->void ? 'void' : self::result_type($sig->output)) . '(*)(' . self::method_parameters($sig, false) . 'void*)';
 				$text .= "    auto {$step->result->name} = reinterpret_cast<$type>(*scpp_ir::lookup({$step->owner->name}, &slot_$sig->name));\n";
 				continue;
 			}

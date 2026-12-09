@@ -73,10 +73,10 @@ compiler_static_callable_properties_native	unsupported IR operation	ast_global_d
 compiler_callable_collections_native	unsupported IR operation	ast_isset_expression
 compiler_nullable_scalar_fields_native	unsupported IR operation	ast_local_declaration
 compiler_named_callbacks_native	unsupported IR operation	ast_parameter_declaration
-compiler_translated_preparation_recovery	unsupported IR operation	interface method Call_Operand::operand_name in preparation.phs:43 after legacy text oracle passes
-compiler_translated_runtime_descriptor	unsupported IR operation	interface method Call_Operand::operand_name in preparation.phs:43 after legacy text oracle passes
-compiler_translated_construction	unsupported IR operation	ast_function_declaration
-compiler_translated_blocking_wait	unsupported IR operation	interface method Call_Operand::operand_name in preparation.phs:43 after legacy text oracle passes
+compiler_translated_preparation_recovery	unsupported IR operation	ast_instance_field: Function_Body::$function_symbol (weak<Prepared_Target>, preparation.phs:133)
+compiler_translated_runtime_descriptor	unsupported IR operation	ast_instance_field: Function_Body::$function_symbol (weak<Prepared_Target>, preparation.phs:133)
+compiler_translated_construction	unsupported IR operation	ast_instance_field: Function_Body::$function_symbol (weak<Prepared_Target>, preparation.phs:133)
+compiler_translated_blocking_wait	unsupported IR operation	ast_instance_field: Function_Body::$function_symbol (weak<Prepared_Target>, preparation.phs:133)
 compiler_translated_closure_dependencies	unsupported IR operation	ast_instance_field
 compiler_translated_punctuation	unsupported IR operation	ast_function_declaration
 compiler_translated_token_capacity	unsupported IR operation	ast_function_declaration

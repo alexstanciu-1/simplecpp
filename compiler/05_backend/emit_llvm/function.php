@@ -569,6 +569,7 @@ trait Scalar_Llvm_Function
 				$text .= $flow->call("i64 @scpp_string_$name($args)", $step->result, $actions);
 				continue;
 			}
+			if ($step->indirect?->type === 'method') $text .= "  %target_{$step->indirect->name} = load ptr, ptr %{$step->indirect->name}\n";
 			if ($step->callee?->owner_result()) {
 				$result = $flow->name('returned');
 				$text .= $flow->call(self::call($step), $result, $actions) . "  store ptr %$result, ptr %$step->result\n";
@@ -584,7 +585,6 @@ trait Scalar_Llvm_Function
 				continue;
 			}
 			if ($step->op === scalar_opcode::call || $step->op === scalar_opcode::argument_count) {
-				if ($step->indirect?->type === 'method') $text .= "  %target_{$step->indirect->name} = load ptr, ptr %{$step->indirect->name}\n";
 				$text .= $flow->call($step->op === scalar_opcode::call ? self::call($step) : 'i64 @scpp_scalar_argc()', $step->callee?->indirect_result() ? '' : $step->result, $actions);
 				continue;
 			}
