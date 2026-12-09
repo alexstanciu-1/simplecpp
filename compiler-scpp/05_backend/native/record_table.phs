@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Native_Record_Table
+{
+	###:migration_stub:Native_Record_Table:method:storage
+	public static function storage(lowered_record_table $table, hash<lowered_layout,string> $layouts, string $drop): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Native_Record_Table:method:value
+	public static function value(lowered_record_table $table, hash<lowered_layout,string> $layouts, string $drop): string
+	{
+		return "";
+	}
+}

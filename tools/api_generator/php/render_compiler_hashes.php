@@ -81,7 +81,6 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         $probes = $provider->indexed_probes;
         $probe = isset($runtime['regex_mode_hashes'][$hash['name']]) ? $probes->regex : $probes->ordinary;
         $publishedProbe = $probes->source_index && ($probe->payloads === 'all' || in_array($hash['value'], $probe->payloads, true));
-        $probeHeader = $probe->header;
         $coalescing = $provider->coalescing_lookup;
         $hash['count_type'] = $metadata->hash->count_type;
         $appendMethod = compilerAppendValue($provider, $hash['methods'], $hash['value'], $hash['key']);
@@ -92,8 +91,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
         $bindings = compilerSegmentBindings($provider, !empty($runtime['mt_segments'])) + compilerCollectionBuilders($provider) + [
             '@copy_effect@' => compilerPrivateCopyEffect($provider, ['k' => '$this->key_type', 'v' => '$this->value_type']),
             '@declarations@' => compilerCollectionDeclarations($provider),
-            '@indexed_probe@' => $publishedProbe ? "\tpublic function supports_indexed_presence(): bool { return true; }\n"
-                . "\tpublic function require_entry_probe(Cpp_Concrete_Collections \$collections, array &\$headers): void { \$headers['$probeHeader'] = true; }\n" : '',
+            '@indexed_probe@' => $publishedProbe ? "\tpublic function supports_indexed_presence(): bool { return true; }\n" : '',
             '@writable_iteration@' => $writable === '' ? '' : "\tuse $writable;\n",
             '@coalescing_interface@' => $coalescing->source_index ? ', coalescing_index_read_type' : '',
             '@coalescing_lookup@' => $coalescing->source_index ? str_replace('@coalescing_lookup@', $coalescing->member,
@@ -169,6 +167,5 @@ function compilerApplicationEntryProbe(array $values, array $definitions): strin
     }
     if ($tests === []) return '';
     return "\tpublic function supports_indexed_presence(): bool { return " . implode(' || ', $tests) . "; }\n"
-        . "\tpublic function require_entry_probe(Cpp_Concrete_Collections \$collections, array &\$headers): void { \$collections->request_indexed_isset(\$this); }\n"
         . "\tpublic function entry_probe_key_type(): type_definition { return \$this->key_type; }\n";
 }

@@ -1,0 +1,26 @@
+symbol const:Billing\RATE
+constant.i64 2
+symbol case:Billing\Status::Draft
+constant.i64 3
+symbol case:Billing\Status::Issued
+constant.i64 5
+symbol class:Billing\Line
+record r_Q_7_Billing_ns_4_Line { hidden, units, status }
+symbol class:Billing\Invoice
+record r_Q_7_Billing_ns_7_Invoice { line, factor }
+symbol var:Billing\Invoice::serial
+global.i64 g_Q_7_Billing_ns_7_Invoice_member_6_serial = 4
+symbol method:Billing\Invoice::serial
+Q_7_Billing_ns_7_Invoice_member_6_serial()
+  uses storage g_Q_7_Billing_ns_7_Invoice_member_6_serial
+  v0 = load.i64 g_Q_7_Billing_ns_7_Invoice_member_6_serial
+  return.i64 v0
+symbol const:Billing\Invoice::SCALE
+constant.i64 2
+symbol var:Billing\seed
+global.i64 g_Q_7_Billing_ns_4_seed = 3
+symbol func:Billing\seed
+Q_7_Billing_ns_4_seed()
+  uses storage g_Q_7_Billing_ns_4_seed
+  v0 = load.i64 g_Q_7_Billing_ns_4_seed
+  return.i64 v0

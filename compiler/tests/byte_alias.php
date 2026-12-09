@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -78,7 +79,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (' . $x . '==(uint8)8) { echo "Y"; } return (int)' . $x . ';';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('Y')];
 	foreach (['byte', 'uint8'] as $name) {

@@ -41,6 +41,12 @@ def proof(work, quick=False, cache_only=False):
     published = {key: value for key, value in published.items() if key in (
         'version', 'namespace', 'types', 'values', 'headers', 'operators', 'short_aliases',
         'string', 'vectors', 'hashes', 'carriers')}
+    published['carriers']['specializations'] = [item for item in published['carriers']['specializations']
+        if item['payload'] not in original['types'] or item['payload'] in ('uint8', 'int64')]
+    nullable_payloads = {item['payload'] for item in published['carriers']['specializations']
+                         if item['family'] == 'nullable'}
+    published['hashes']['specializations'] = [item for item in published['hashes']['specializations']
+                                              if item['value'] in nullable_payloads]
     published['string']['functions'] = []
     published['vectors'].pop('header', None)  # Provider metadata owns the relocatable spelling.
     publication.write_text(json.dumps(published))
@@ -657,7 +663,8 @@ def cached_application_proof(work, original, facts, context, publication, quick=
         # Reset the publication for this flavor before its initial build.
         generate(original)
         assert compile_project()['rebuilt']
-        assert 'scpp::uint8 ' in '\n'.join(artifacts(out).values())
+        emitted = '\n'.join(artifacts(out).values())
+        assert ('checked_int64_to_uint8(' if quick else 'scpp::uint8 ') in emitted, emitted
         assert not compile_project()['rebuilt'], 'Initial application cache not reusable'
         if quick:
             old_header = original['submodules']['core.string']['header']

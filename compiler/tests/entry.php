@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{Cpp_Emitter, Exit_Preparation, Preparation, Source_Frontend,
+use scpp\compiler\{Lowered_Cpp_Program, Exit_Preparation, Preparation, Source_Frontend,
 		diagnostic, entry_target, exit_conversion, flavor, ast_local_declaration, ast_name_expression,
 		ast_return_statement, type_int64, source_file};
 
@@ -16,7 +17,6 @@ function verify(bool $condition, string $message): void
 
 $frontend = new Source_Frontend();
 $preparation = new Preparation();
-$emitter = new Cpp_Emitter();
 $target = new entry_target(31);
 $outputs = [];
 foreach ([['$ret int = 8; return $ret;', flavor::php], ['int ret = 8; return ret;', flavor::cpp],
@@ -42,9 +42,9 @@ foreach ([['$ret int = 8; return $ret;', flavor::php], ['int ret = 8; return ret
 		'Known exit proof');
 	verify(($program->body()->statement_visits === 2) && ($program->body()->expression_visits === 2)
 		&& ($program->body()->name_lookups === 1), 'Single-pass work counts');
-	$outputs[] = $emitter->emit($program);
+	$outputs[] = Lowered_Cpp_Program::standalone($program);
 	try {
-		$emitter->emit($parsed);
+		Lowered_Cpp_Program::standalone($parsed);
 		throw new RuntimeException('Emitter accepted unprepared syntax');
 	}
 	catch (TypeError $expected) {
@@ -80,10 +80,10 @@ foreach ([['int ret=ret; return ret;', 'during its initialization'],
 	}
 }
 $good = new source_file('good', 'int ret=8; return ret;', flavor::cpp);
-verify($emitter->emit($preparation->prepare($frontend->collect($good), $target)) === $stable,
+verify(Lowered_Cpp_Program::standalone($preparation->prepare($frontend->collect($good), $target)) === $stable,
 	'Failed preparation leaves no bindings in the next run');
 $leading = $frontend->prepare(new source_file('decimal', 'int ret=0008; return ret;', flavor::cpp), $target);
-verify(str_contains($emitter->emit($leading), '= 8;'), 'Leading zeros emit decimal, never octal');
+verify(Lowered_Cpp_Program::standalone($leading) === $stable, 'Leading zeros emit the same value as decimal 8');
 $maximum = $frontend->prepare(new source_file('max', 'int unused=9223372036854775807; return 8;', flavor::cpp), $target);
 verify($maximum->body()->statements[0]->initializer->constant() === \PHP_INT_MAX, 'Exact int64 maximum');
 $span = $parsed->main()->body()->statements[1];

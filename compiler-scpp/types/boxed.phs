@@ -32,7 +32,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 
 	###:migration_stub:class:boxed_type_definition:method:lower_cpp_store:trait:collection_keyed_store
 	public override function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
-		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+		?string $rhs_steps = null): string
 	{
 		return "";
 	}

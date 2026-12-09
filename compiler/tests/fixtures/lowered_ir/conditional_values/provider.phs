@@ -1,0 +1,42 @@
+function optional_quantity(int $mode): ?int {
+    if ($mode < 0) { return null; }
+    return $mode;
+}
+
+function fallback_quantity(int &$calls): int {
+    $calls++;
+    return 17;
+}
+
+function read_quantity(?int $value, int &$calls): int {
+    return $value ?? fallback_quantity($calls);
+}
+
+function optional_flag(bool $missing): result_or_false<bool> {
+    if ($missing) { return false_sentinel; }
+    return false;
+}
+
+function category_cycles(int $count): int {
+    $sum int = 0;
+    $box mixed = [];
+    for ($i int = 0; $i < $count; $i++) {
+        $box["rate"] = $i;
+        $amount = optional_quantity((int)$box["rate"]);
+        $sum += $amount ?? 17;
+    }
+    return $sum;
+}
+
+function replace_quantity(?int &$slot): void {
+    $slot = null;
+}
+
+function nullable_cycles(int $count): int {
+    $sum int = 0;
+    $calls int = 0;
+    for ($i int = 0; $i < $count; $i++) {
+        $sum += read_quantity(optional_quantity($i - 1), $calls);
+    }
+    return $sum + $calls;
+}

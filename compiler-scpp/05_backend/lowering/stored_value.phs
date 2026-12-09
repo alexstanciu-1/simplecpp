@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_native_member
+{
+	public private(set) string $spelling;
+	public private(set) uint8 $words;
+
+	public function __construct(set:$spelling, set:$words)
+	{
+	}
+}
+
+final class lowered_stored_value
+{
+	/** PHP NATIVE_MEMBERS contains the ABI spelling and reserved word count for each kind. */
+	public static function native_member(string $kind): ?lowered_native_member
+	{
+		switch ($kind) {
+			case 'string': return new lowered_native_member('scpp::string', 3);
+			case 'vector': return new lowered_native_member('scpp::vector_int64', 4);
+			case 'vector_string': return new lowered_native_member('scpp::vector_string', 4);
+			case 'vector_bool_t': return new lowered_native_member('scpp::vector_bool_t', 3);
+		}
+		return null;
+	}
+
+	public private(set) string $source_name;
+
+	public function __construct(set:$source_name)
+	{
+	}
+
+	###:migration_stub:lowered_stored_value:method:from
+	public static function from(record_type_definition $type): ?lowered_stored_value
+	{
+		return null;
+	}
+
+	###:migration_stub:lowered_stored_value:method:native_members
+	private static function native_members(record_type_definition $type): bool
+	{
+		return false;
+	}
+}

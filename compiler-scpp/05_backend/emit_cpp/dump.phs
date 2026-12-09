@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Cpp_Dumps
+{
+	###:migration_stub:Cpp_Dumps:method:structural_dump
+	private function structural_dump(lowered_dump $dump): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Dumps:method:dump_visit
+	private function dump_visit(lowered_structural_shape $shape, string $input, int $depth = 0): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Dumps:method:dump_optional
+	private function dump_optional(lowered_structural_shape $shape, string $input, int $depth): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Dumps:method:dump_sequence
+	private function dump_sequence(lowered_structural_shape $shape, string $input, int $depth): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Dumps:method:dump_mapping
+	private function dump_mapping(lowered_structural_shape $shape, string $input, int $depth): string
+	{
+		return "";
+	}
+}

@@ -597,18 +597,18 @@ final class ast_field_assignment extends ast_statement
 final class ast_ownership_expression extends ast_expression
 {
 	public private(set) ast_expression $operand;
-	public private(set) bool $lock;
+	public private(set) string $operation;
 
-	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand, bool $lock)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_expression $operand, string $operation)
 	{
 		parent::__construct($start, $end);
 		$this->operand = $operand;
-		$this->lock = $lock;
+		$this->operation = $operation;
 	}
 
-	public static function create(uint32 $start, uint32 $end, ast_expression $operand, bool $lock): ast_ownership_expression
+	public static function create(uint32 $start, uint32 $end, ast_expression $operand, string $operation): ast_ownership_expression
 	{
-		$node = new ast_ownership_expression($start, $end, $operand, $lock);
+		$node = new ast_ownership_expression($start, $end, $operand, $operation);
 		$node->operand->attach($node);
 		return $node;
 	}

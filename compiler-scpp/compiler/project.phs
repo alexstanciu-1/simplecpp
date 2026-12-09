@@ -8,15 +8,21 @@ final class Project_Compiler
 {
 	/** PROPERTIES */
 	private ?string $runtime;
+	private vector<string> $native_models;
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Project_Compiler:method:__construct
-	public function __construct(?string $runtime = null)
+	public function __construct(set:$runtime = null, set:$native_models = [])
 	{
-		throw new \Exception("Unported class:Project_Compiler:method:__construct");
 	}
 
 	/** METHODS */
+	public function emit(prepared_program $program, ?cpp_program_output $previous = null, ?hash<bool,string> $changed = null,
+		hash<hash<Destination_Plan,string>,string> $destination_plans = [], hash<cpp_partition,string> $prior_partitions = []): cpp_program_output
+	{
+		return Lowered_Cpp_Program::emit($program, $previous, $changed, $this->native_models, $destination_plans, $prior_partitions);
+	}
+
 	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
 	 * @param array<string,array<string,provider_source_cache>> $provider_sites */
 	###:migration_stub:class:Project_Compiler:method:frontend

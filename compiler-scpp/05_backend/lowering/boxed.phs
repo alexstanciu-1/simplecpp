@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_box_export implements lowered_operation
+{
+	public private(set) scalar_place $destination;
+	public private(set) scalar_place $source;
+	public private(set) lowered_structural_shape $shape;
+	public private(set) hash<lowered_structural_record,string> $records;
+
+	public function __construct(set:$destination, set:$source, set:$shape,
+		set:$records)
+	{
+	}
+
+	###:migration_stub:lowered_box_export:method:symbol
+	public function symbol(): string
+	{
+		return "";
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** A written name can be empty. An absent key at the call site selects append. */
+final class lowered_box_key
+{
+	public private(set) ?ast_expression $expression;
+	public private(set) ?string $name;
+
+	private function __construct(set:$expression, set:$name)
+	{
+	}
+
+	public static function computed(ast_expression $expression): lowered_box_key
+	{
+		return new lowered_box_key($expression, null);
+	}
+
+	public static function named(string $name): lowered_box_key
+	{
+		return new lowered_box_key(null, $name);
+	}
+}
+
+trait Lowered_Boxes
+{
+	###:migration_stub:Lowered_Boxes:method:box_kind
+	public static function box_kind(type_definition $type): ?builtin_drop
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Boxes:method:kind_test
+	private function kind_test(prepared_kind_predicate $predicate, ast_expression $source): ir_scalar_word
+	{
+		throw new Exception("Unported Lowered_Boxes::kind_test");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:box_loop
+	private function box_loop(ast_foreach_statement $s): void
+	{
+	}
+
+	###:migration_stub:Lowered_Boxes:method:keyed_box_literal
+	private function keyed_box_literal(builtin_drop $kind, ast_keyed_collection_expression $source): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::keyed_box_literal");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:box_local
+	private function box_local(ast_local_declaration $local, builtin_drop $kind): void
+	{
+	}
+
+	###:migration_stub:Lowered_Boxes:method:box_scalar
+	private function box_scalar(scalar_place $slot, ast_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Boxes:method:python_box_access
+	private function python_box_access(ast_index_expression|ast_index_assignment $site, ?scalar_place $value): ?scalar_place
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Boxes:method:empty_box
+	private function empty_box(builtin_drop $kind): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::empty_box");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:python_list
+	private function python_list(ast_collection_expression $source, builtin_drop $kind): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::python_list");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:python_dictionary
+	private function python_dictionary(ast_keyed_collection_expression $source, builtin_drop $kind): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::python_dictionary");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:python_tuple
+	private function python_tuple(ast_tuple_expression $source, builtin_drop $kind): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::python_tuple");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:append_boxed_item
+	private function append_boxed_item(scalar_place $list, builtin_drop $kind, ast_collection_expression $source, int $i): void
+	{
+	}
+
+	/** Callers supply an indexed or field write, update or append. Dispatch on the concrete statement before reading its operands. */
+	###:migration_stub:Lowered_Boxes:method:box_path_write
+	private function box_path_write(ast_statement $site,
+		ast_expression $root, ast_expression $receiver, ?lowered_box_key $leaf): void
+	{
+	}
+
+	###:migration_stub:Lowered_Boxes:method:store_box_path
+	private function store_box_path(boxed_type_definition $type, vector<cpp_adapter_parameter> $params, vector<lowered_runtime_argument> $args, vector<string> $parents, ?string $key, scalar_place $value, bool $compound): void
+	{
+	}
+
+	###:migration_stub:Lowered_Boxes:method:box_set
+	private function box_set(ast_index_assignment $statement): void
+	{
+	}
+
+	###:migration_stub:Lowered_Boxes:method:converted_carrier_box
+	private function converted_carrier_box(builtin_drop $kind, ast_expression $source, int $conversion): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::converted_carrier_box");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:boxed_input
+	private function boxed_input(builtin_drop $kind, ast_expression $source, int $conversion = value_conversion::identity): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::boxed_input");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:boxed_key_comparison
+	private function boxed_key_comparison(ast_key_comparison $test): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Boxes:method:box_export
+	private function box_export(ast_expression $source, builtin_drop $kind): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::box_export");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:box_operand
+	private function box_operand(ast_expression $operand): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::box_operand");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:boxed_binary
+	private function boxed_binary(ast_binary_expression $expr, builtin_drop $kind): scalar_place
+	{
+		throw new Exception("Unported Lowered_Boxes::boxed_binary");
+	}
+
+	###:migration_stub:Lowered_Boxes:method:boxed_operation
+	private function boxed_operation(ast_binary_expression $expr, scalar_place $out): void
+	{
+	}
+
+	###:migration_stub:Lowered_Boxes:method:write_boxed_integer
+	private function write_boxed_integer(scalar_place $destination, ast_expression $source, int $conversion): void
+	{
+	}
+
+	###:migration_stub:Lowered_Boxes:method:unbox_integer
+	private function unbox_integer(scalar_place $destination, type_definition $type, scalar_place $box, int $conversion): void
+	{
+	}
+
+	###:migration_stub:Lowered_Boxes:method:box_to_integer
+	private function box_to_integer(ast_expression $operand): string
+	{
+		return "";
+	}
+}

@@ -1,0 +1,44 @@
+symbol func:main
+@entry()
+  s0 = slot.i64
+  s1 = slot.i64
+  s2 = slot.i64
+  s3 = slot.i64
+  s4 = slot.i64
+  s5 = slot.vector
+  scope.enter
+  v0 = argument_count.i64()
+  store.i64 s0, v0
+  v1 = call.i64 mark(&s0, 2)
+  v2 = call.i64 mark(&s0, 3)
+  v3 = call.i64 pick(v2, v1)
+  store.i64 s1, v3
+  v4 = call.i64 observe(&s0, &s0)
+  store.i64 s2, v4
+  scope.enter
+  v5 = pack.i64()
+  v6 = call.i64 size_of(v5)
+  store.i64 s3, v6
+  scope.leave
+  scope.enter
+  v7 = pack.i64(3)
+  v8 = call.i64 size_of(v7)
+  store.i64 s4, v8
+  scope.leave
+  init.vector.i64(&s5)
+  live s5 drop vector at scope exit
+  v9 = load.i64 s4
+  append.vector.i64(&s5, v9) ; unwind to caller [s5:vector]
+  v10 = load.i64 s3
+  append.vector.i64(&s5, v10) ; unwind to caller [s5:vector]
+  v11 = load.i64 s1
+  v12 = load.i64 s2
+  v13 = mul.i64(v11, v12)
+  v14 = snapshot.vector.i64(&s5) ; unwind to caller [s5:vector]
+  v15 = call.i64 use_pack(v14) ; unwind to caller [s5:vector]
+  v16 = mul.i64(v13, v15)
+  v17 = call.i64 pick(1, 5) ; unwind to caller [s5:vector]
+  v18 = mul.i64(v16, v17)
+  return.checked_exit v18 ; drop or unwind to caller [s5:vector]
+  scope.leave ; drop [s5:vector]
+  unreachable

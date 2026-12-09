@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Llvm_Owners
+{
+	private bool $uses_owners = false;
+
+	###:migration_stub:Llvm_Owners:method:owner_write
+	private function owner_write(lowered_owner_write $op, Llvm_Control $flow, vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Owners:method:owner_declarations
+	private function owner_declarations(): string
+	{
+		return "";
+	}
+}

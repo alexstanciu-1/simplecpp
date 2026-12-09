@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Cpp_Parallel
+{
+	###:migration_stub:Cpp_Parallel:method:parallel_join
+	private function parallel_join(lowered_parallel_join $step): string
+	{
+		return "";
+	}
+}

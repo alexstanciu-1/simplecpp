@@ -30,6 +30,27 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_CXX_FLAGS": "-stdlib=libc++ -Wall -Wextra -Wpedantic -fsanitize=undefined -fno-sanitize-recover=all"
       }
+    },
+    {
+      "name": "category11",
+      "inherits": "default",
+      "displayName": "Lowered IR Category 11 with all runtime modules",
+      "binaryDir": "${sourceDir}/build/category11",
+      "cacheVariables": {
+        "SCPP_ON_DEMAND_TESTS": "ON",
+        "SCPP_ENABLE_NUMERIC": "ON",
+        "SCPP_ENABLE_DATETIME": "ON",
+        "SCPP_ENABLE_JSON": "ON",
+        "SCPP_ENABLE_REGEX": "ON",
+        "SCPP_ENABLE_FILESYSTEM": "ON",
+        "SCPP_ENABLE_IO": "ON",
+        "SCPP_ENABLE_PROCESS": "ON",
+        "SCPP_ENABLE_CURL": "ON",
+        "SCPP_ENABLE_MYSQLI": "ON",
+        "SCPP_ENABLE_UI": "ON",
+        "SCPP_ENABLE_WEBVIEW": "ON",
+        "SCPP_ENABLE_FCGI": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -42,6 +63,25 @@
       "name": "ubsan",
       "configurePreset": "ubsan",
       "jobs": 8
+    },
+    {
+      "name": "category11",
+      "configurePreset": "category11",
+      "jobs": 8,
+      "targets": [
+        "scpp_runtime",
+        "scpp_datetime",
+        "scpp_json",
+        "scpp_regex",
+        "scpp_filesystem",
+        "scpp_io",
+        "scpp_process",
+        "scpp_curl",
+        "scpp_mysqli",
+        "scpp_ui",
+        "scpp_webview",
+        "scpp_fcgi"
+      ]
     }
   ],
   "testPresets": [
@@ -57,6 +97,36 @@
       "configurePreset": "ubsan",
       "output": {
         "outputOnFailure": true
+      }
+    },
+    {
+      "name": "category11",
+      "configurePreset": "category11",
+      "output": {
+        "outputOnFailure": true
+      },
+      "filter": {
+        "include": {
+          "label": "^category11$"
+        }
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "category11-benchmark",
+      "configurePreset": "category11",
+      "output": {
+        "outputOnFailure": true
+      },
+      "filter": {
+        "include": {
+          "label": "^category11_benchmark$"
+        }
+      },
+      "execution": {
+        "noTestsAction": "error"
       }
     }
   ]

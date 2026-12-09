@@ -17,6 +17,13 @@ unset($publication->modules, $publication->cli_helpers, $publication->boxed->php
 $publication->text_helpers = array_values(array_diff($publication->text_helpers, ['stable_hash_string_u64']));
 // Exercise the standalone scalar runtime surface while deliberately varying its conversion policies.
 $publication->boxed->scalar_dispatch = false;
+// A reduced integer publication can request only carriers of its published widths.
+$publication->carriers->specializations = array_values(array_filter($publication->carriers->specializations,
+    static fn(object $carrier): bool => !isset($metadata->types->{$carrier->payload}) || in_array($carrier->payload, ['uint8', 'int64'], true)));
+$nullablePayloads = array_column(array_filter($publication->carriers->specializations,
+    static fn(object $carrier): bool => $carrier->family === 'nullable'), 'payload');
+$publication->hashes->specializations = array_values(array_filter($publication->hashes->specializations,
+    static fn(object $hash): bool => in_array($hash->value, $nullablePayloads, true)));
 $facts = targetFacts(decode(readFile($argv[1]), 'facts'), decode(readFile($argv[2]), 'context'));
 $plan = prepareRuntime($metadata, $publication, $facts);
 $files = render($plan);

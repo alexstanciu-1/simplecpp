@@ -96,6 +96,9 @@ set_tests_properties(compiler_keyed_initialization_native_full boxed_publication
 
 add_test(NAME compiler_keyed_initialization_incremental_full COMMAND ${Python3_EXECUTABLE} -B
   ${PROJECT_SOURCE_DIR}/compiler/tests/keyed_initialization_incremental.py --out ${CMAKE_CURRENT_BINARY_DIR}/keyed-incremental)
+add_test(NAME compiler_lowered_scanner_transfers COMMAND ${Python3_EXECUTABLE} -B
+  ${PROJECT_SOURCE_DIR}/compiler/tests/lowered_scanner_transfers.py)
+set_tests_properties(compiler_lowered_scanner_transfers PROPERTIES LABELS on_demand)
 add_test(NAME compiler_destination_append_full COMMAND ${Python3_EXECUTABLE} -B
   ${PROJECT_SOURCE_DIR}/compiler/tests/destination_append.py)
 set_tests_properties(compiler_keyed_initialization_incremental_full compiler_destination_append_full PROPERTIES LABELS on_demand)

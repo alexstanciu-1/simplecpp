@@ -1,0 +1,110 @@
+function check_rewrite_rules(): int {
+    $rules vector<string> = ["/a/", "/b/"];
+    $replacements vector<string> = ["b", "Z"];
+    $changes int = 1;
+    $rewritten string = preg_replace($rules, $replacements, "aa\0", $changes, $changes);
+    if ($rewritten !== "Za\0" || $changes !== 2) { return 144; }
+    $integerRules hash<string,int> = [9 => "/a/", 2 => "/b/"];
+    $namedRules hash<string,string> = ["late" => "/a/", "early" => "/b/"];
+    $changes = 1;
+    $rewritten = preg_replace($rules, $replacements, "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 151; }
+    $changes = 1;
+    $rewritten = preg_replace($rules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 152; }
+    $changes = 1;
+    $rewritten = preg_replace($rules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 153; }
+    $changes = 1;
+    $rewritten = preg_replace($integerRules, $replacements, "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 154; }
+    $changes = 1;
+    $rewritten = preg_replace($integerRules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 155; }
+    $changes = 1;
+    $rewritten = preg_replace($integerRules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 156; }
+    $changes = 1;
+    $rewritten = preg_replace($namedRules, $replacements, "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 157; }
+    $changes = 1;
+    $rewritten = preg_replace($namedRules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 158; }
+    $changes = 1;
+    $rewritten = preg_replace($namedRules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 159; }
+    $changes = 1;
+    $rewritten = preg_filter($rules, $replacements, "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 160; }
+    $changes = 1;
+    $rewritten = preg_filter($rules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 161; }
+    $changes = 1;
+    $rewritten = preg_filter($rules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 162; }
+    $changes = 1;
+    $rewritten = preg_filter($integerRules, $replacements, "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 163; }
+    $changes = 1;
+    $rewritten = preg_filter($integerRules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 164; }
+    $changes = 1;
+    $rewritten = preg_filter($integerRules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 165; }
+    $changes = 1;
+    $rewritten = preg_filter($namedRules, $replacements, "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 166; }
+    $changes = 1;
+    $rewritten = preg_filter($namedRules, [2 => "b", 9 => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 167; }
+    $changes = 1;
+    $rewritten = preg_filter($namedRules, ["early" => "b", "late" => "Z"], "aa", $changes, $changes);
+    if ($rewritten !== "Za" || $changes !== 2) { return 168; }
+    $rewritten = preg_filter($rules, ["b"], "a", -1, $changes);
+    if ($rewritten !== "" || $changes !== 2) { return 145; }
+    take($rewritten, $valid) = preg_replace(["/a/", "/[/"], "x", "aa", 1, $changes);
+    if ($valid || $rewritten !== "" || $changes !== 1) { return 146; }
+    {
+        $rows vector<string> = ["x", "miss", "x"];
+        $all vector<string> = preg_replace([7 => "/x/", 1 => "/a/"], ["a", "x"], $rows, -1, $changes);
+        if ($changes !== 4 || count($all) !== 3 || $all[2] !== "x") { return 169; }
+        $hits hash<string,int> = preg_filter(["first" => "/x/", "second" => "/a/"], ["a", "x"], $rows, -1, $changes);
+        if ($changes !== 4 || count($hits) !== 2 || $hits[2] !== "x") { return 170; }
+        take($hits, $valid) = preg_filter(["/x/", "/[/"], "!", $rows, -1, $changes);
+        if ($valid || $changes !== 1 || count($hits) !== 2 || $hits[2] !== "x") { return 171; }
+    }
+    {
+        $sparse hash<string,int> = [17 => "x", 2 => "miss", 9 => "x"];
+        $all hash<string,int> = preg_replace([7 => "/x/", 1 => "/a/"], ["a", "x"], $sparse, -1, $changes);
+        if ($changes !== 4 || count($all) !== 3 || $all[9] !== "x") { return 169; }
+        $hits hash<string,int> = preg_filter(["first" => "/x/", "second" => "/a/"], ["a", "x"], $sparse, -1, $changes);
+        if ($changes !== 4 || count($hits) !== 2 || $hits[9] !== "x") { return 170; }
+        take($hits, $valid) = preg_filter(["/x/", "/[/"], "!", $sparse, -1, $changes);
+        if ($valid || $changes !== 1 || count($hits) !== 2 || $hits[9] !== "x") { return 171; }
+    }
+    {
+        $named hash<string,string> = ["z" => "x", "b" => "miss", "a" => "x"];
+        $all hash<string,string> = preg_replace([7 => "/x/", 1 => "/a/"], ["a", "x"], $named, -1, $changes);
+        if ($changes !== 4 || count($all) !== 3 || $all["a"] !== "x") { return 169; }
+        $hits hash<string,string> = preg_filter(["first" => "/x/", "second" => "/a/"], ["a", "x"], $named, -1, $changes);
+        if ($changes !== 4 || count($hits) !== 2 || $hits["a"] !== "x") { return 170; }
+        take($hits, $valid) = preg_filter(["/x/", "/[/"], "!", $named, -1, $changes);
+        if ($valid || $changes !== 1 || count($hits) !== 2 || $hits["a"] !== "x") { return 171; }
+    }
+    $entries mixed = [];
+    $entries[17] = "x";
+    $entries["b"] = "miss";
+    $entries[9] = "x";
+    $matched mixed = preg_filter([7 => "/x/", 1 => "/a/"], ["a", "x"], $entries, -1, $changes);
+    if ($changes !== 4 || count($matched) !== 2 || (string)$matched[9] !== "x") { return 172; }
+
+    $sourceKey string = "before";
+    $snapshot hash<string,string> = [$sourceKey => replace_rule_key($sourceKey)];
+    if ($sourceKey !== "after" || $snapshot["before"] !== "value" || $snapshot->has("after")) { return 173; }
+    return 0;
+}
+
+function replace_rule_key(string &$key): string {
+    $key = "after";
+    return "value";
+}

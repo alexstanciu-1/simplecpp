@@ -1,4 +1,4 @@
-#pragma once
+@header_guard@
 
 @includes@
 #include <coroutine>

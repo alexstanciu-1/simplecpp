@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Llvm_Box_Export implements llvm_runtime_adapter
+{
+	private lowered_box_export $export;
+	private hash<lowered_layout,string> $layouts;
+
+	public function __construct(set:$export, set:$layouts)
+	{
+	}
+
+	###:migration_stub:Llvm_Box_Export:method:adapter
+	public function adapter(): string
+	{
+		return "";
+	}
+}

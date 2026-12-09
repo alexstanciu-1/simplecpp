@@ -28,6 +28,7 @@ def prove(work, sanitize, quick=False):
              profile, layout / 'facts.json', layout / 'context.json', generated])
     for compiler in (['clang++'] if quick else ['clang++', 'g++']):
         flags = ['-std=c++23', '-O0' if quick else '-O1', '-g0', '-Wall', '-Wextra', '-Werror', '-I'+str(generated/'public'), '-I'+str(ROOT/'runtime/src/sequence'), '-I'+str(ROOT/'runtime/src/hash')]
+        if quick: flags.append('-stdlib=libc++')  # Match the configured runtime archive in both probes.
         if sanitize and compiler == 'clang++': flags += ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
         run([compiler, *flags, source, '-o', work/'probe'])
         run([work/'probe'])
@@ -35,7 +36,7 @@ def prove(work, sanitize, quick=False):
         invalid.write_text(source.read_text().replace('Probe(Probe&& other) noexcept', 'Probe(Probe&& other) noexcept(false)'))
         rejected = subprocess.run([compiler, *flags, '-fsyntax-only', str(invalid)], capture_output=True, text=True)
         assert rejected.returncode != 0 and 'nothrow_move_constructible' in rejected.stderr, rejected.stderr
-        runtime_inputs = (['-stdlib=libc++', ROOT/'build/clang/libscpp_runtime.a'] if quick else
+        runtime_inputs = ([ROOT/'build/clang/libscpp_runtime.a'] if quick else
                           ['-I'+str(ROOT/'runtime/src/numeric'), generated/'src/runtime.cpp'])
         run([compiler, *flags, ROOT/'tests/vector_failure.cpp', *runtime_inputs, '-o', work/'failure'])
         run([work/'failure'])

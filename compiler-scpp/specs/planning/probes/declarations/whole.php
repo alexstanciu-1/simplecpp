@@ -66,6 +66,8 @@ foreach ($files as $path) {
     $result = preg_replace('/^throw new \\\\Exception\("Unported script"\);/m', '', $result);
     $result = preg_replace('/^(\s*namespace [\w\\\\]+);/m', '$1 {', $result, 1, $opened);
     if ($opened) $result .= "\n}\n";
+    // The declaration mirror has no executable compiler body yet. Supply its smoke entry.
+    if ($path === 'main.phs') $result .= "\nreturn 0;\n";
     $dest = "$work/module/$path";
     if (!is_dir(dirname($dest))) mkdir(dirname($dest), 0777, true);
     file_put_contents($dest, $result);
@@ -83,7 +85,7 @@ if ($focused) {
     exit($failed ? 1 : 0);
 }
 file_put_contents("$work/module/module.json", json_encode([
-    'sources' => $files, 'general_api' => true, 'dependencies' => ['runtime' => ['modules' => ['numeric', 'process', 'filesystem', 'io']]],
+    'entry' => 'main.phs', 'sources' => $files, 'general_api' => true, 'dependencies' => ['runtime' => ['modules' => ['numeric', 'process', 'filesystem', 'io']]],
 ], JSON_THROW_ON_ERROR));
 echo count($files)." files staged\n";
 // Keep the full diagnostics in machine-readable form, grouped by the compiler's exact wording.

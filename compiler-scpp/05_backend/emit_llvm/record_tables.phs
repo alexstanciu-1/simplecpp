@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Llvm_Record_Table implements llvm_runtime_adapter
+{
+	public private(set) lowered_record_table $table;
+	private hash<lowered_layout,string> $layouts;
+
+	public function __construct(set:$table, set:$layouts)
+	{
+	}
+
+	###:migration_stub:Llvm_Record_Table:method:adapter
+	public function adapter(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Record_Table:method:destructor
+	public function destructor(): string
+	{
+		return "";
+	}
+}

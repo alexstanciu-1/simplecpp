@@ -81,15 +81,24 @@ def prove(work, flavor, library, cxx_flags=()):
             assert 'error' not in got and artifacts(out) == artifacts(clean_out), got
             units = {Path(p).stem: u for p, u in json.loads((out/'manifest.json').read_text())['sources'].items()}
             if revision == 0:
-                headers = '\n'.join(p.read_text() for p in out.rglob('*.hpp'))
-                body = re.search(r'::get_or_null\([^{}]+\) const \{(.*?)\n\}', headers, re.S)
-                assert body and body[1].count('storage_->find(key)') == 1 and '.has(' not in body[1]
-                assert (out/units['main']).read_text().count('.get_or_null(') == 3
+                query_cpp = (out / units['query']).read_text()
+                assert query_cpp.count('.probe(') == 1
+                assert (out / units['main']).read_text().count('.probe(') == 3
                 probe = work / (flavor + '-empty.cpp')
-                probe.write_text('#include "' + str(out/units['query']) + '"\n'
-                                 'int main(){auto bag=App::owner_Bag::make();scpp::string key{"x",1};'
-                                 'bag->items.set(key,App::owner_Node{});'
-                                 'return !bag->items.has(key) || bool(App::lookup_(bag,key));}\n')
+                probe.write_text(f'#include "{out / units["query"]}"\n' + """
+int main() {
+    using namespace scpp_scalar;
+    r_Bag value{};
+    scpp::string key{"x", 1};
+    value.f_items.set(key, scpp_ir::strong_key(nullptr));
+    auto* bag = scpp_ir::own_record(value);
+    auto* selected = fn_lookup(bag, key);
+    const bool empty_hit = value.f_items.has(key) && selected == nullptr;
+    scpp_ir::drop_shared(selected);
+    scpp_ir::drop_shared(bag);
+    return !empty_hit;
+}
+""")
                 executable = work / (flavor + '-empty')
                 subprocess.run(['clang++', '-std=c++23', *cxx_flags, '-I', ROOT/'runtime/generated/public',
                                 probe, out/units['bag'], library, '-o', executable], check=True)

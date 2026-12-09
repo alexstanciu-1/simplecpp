@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../04_analyze/prepare/selector.php';
 require_once __DIR__ . '/../04_analyze/prepare/reflection.php';
-require_once __DIR__ . '/../05_backend/cpp/selector_writer.php';
+require_once __DIR__ . '/../05_backend/cpp_support/selector_writer.php';
 
 /** Build a native selector catalog against the target used to compile its model. */
 final class Selector_Command
@@ -56,20 +56,9 @@ final class Selector_Command
 	public static function run(array $args /** list<string> */): int
 	{
 		$flavor = flavor::tryFrom($args[2] ?? '');
-		$reflection_only = $args[1] === 'reflection';
-		$bundle = null;
-		if (!$reflection_only && str_starts_with(end($args), '--bundle=')) {
-			$bundle = substr(array_pop($args), strlen('--bundle='));
-			if ($bundle === '') throw new \RuntimeException('Expected selector model bundle directory');
-		}
-		$attribute = null;
-		$option = '--require-one=';
-		if ($reflection_only && str_starts_with(end($args), $option)) {
-			$attribute = substr(array_pop($args), strlen($option));
-		}
-		if (($attribute !== null && !isset($args[5])) || ($reflection_only ? (count($args) < 5 || count($args) > 7) : count($args) < 7) || ($flavor === null && $args[2] !== 'project')) {
-			if ($reflection_only) fwrite(\STDERR, "Usage: php main.php reflection <flavor|project> <model|module> <facts.json> [module [group] [--require-one=attribute.name]]\n");
-			else fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...] [--bundle=<generated-dir>]\n");
+		if (count($args) < 7 || ($flavor === null && $args[2] !== 'project')
+			|| array_any(array_slice($args, 6), static fn(string $path): bool => str_starts_with($path, '--'))) {
+			fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n");
 			return 2;
 		}
 		$frontend = new Source_Frontend();
@@ -81,24 +70,6 @@ final class Selector_Command
 			$namespace = $session->cpp_namespace;
 		} else {
 			$schemas = [$frontend->prepare(File_Loader::load($args[3], $flavor), $target)->file];
-		}
-		if (!($session->reflection ?? false)) Reflection_Preparation::bind($schemas);
-		if ($reflection_only) {
-			$header = Model_Reflection::support();
-			$prefix = $namespace === '' ? '::' : '::' . $namespace . '::';
-			$models = [];
-			foreach ($schemas as $schema) foreach ($schema->declarations as $decl) {
-				if ($decl instanceof ast_record_declaration && $decl->is_data) $models[$decl->definition->name] = $decl->definition;
-			}
-			ksort($models, SORT_STRING);
-			foreach ($models as $model) $header .= Model_Reflection::emit($model,$prefix);
-			if (isset($args[5])) {
-				require_once __DIR__ . '/../05_backend/cpp/metadata_visit.php';
-				$entry = $attribute === null ? null : Reflection_Preparation::require_one($models,$args[5],$attribute);
-				$header .= Metadata_Visit::emit($models,$prefix,$args[5],$args[6] ?? null,$entry);
-			}
-			fwrite(\STDOUT,$header);
-			return 0;
 		}
 		$name = $args[5];
 		if (!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $name)) throw new \RuntimeException('Invalid selector catalog name');
@@ -119,13 +90,7 @@ final class Selector_Command
 			throw new diagnostic($expression->source(), $expression->byte_start(), 'Expected a record selector root');
 		}
 		ksort($selections, SORT_STRING);
-		$headers = [];
-		if ($bundle !== null) {
-			$manifest = Cpp_Bundle::with_reader($bundle, static fn(bool $present): ?cpp_manifest_contents => $present ? Cpp_Bundle::read($bundle) : null);
-			if (!isset($manifest->document['artifact_names'])) throw new \RuntimeException('Expected a published model bundle with artifact names: ' . $bundle);
-			$headers = array_intersect($manifest->document['artifact_names'], $manifest->headers);
-		}
-		fwrite(\STDOUT, Selector_Writer::emit($selections, $name, $namespace, $headers));
+		fwrite(\STDOUT, Selector_Writer::emit($selections, $name, $namespace));
 		return 0;
 	}
 }

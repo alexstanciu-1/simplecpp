@@ -1,0 +1,27 @@
+struct Counter {public int $visits=0;}
+global $base int = 2;
+
+function total(int $limit): int {
+    $sum=$base;
+    for ($i=0; $i<$limit; $i++) {
+        $sum+=$i;
+    }
+    return $sum;
+}
+
+function nested(int $limit): int {
+    $counter Counter;
+    for ($outer=0; $outer<$limit; $outer++) {
+        $outer_values vector<int> = [$outer, 1];
+        for ($inner=0; $inner<2; $inner++) {
+            $inner_values vector<int> = [$inner, 2];
+            $counter->visits=$counter->visits+$outer_values[1]+$inner_values[1];
+            if ($inner===1) {continue 2;}
+        }
+        $counter->visits=$counter->visits+100;
+    }
+    return $counter->visits;
+}
+
+$key=cli_argc()-1;
+return total($key)+nested($key);

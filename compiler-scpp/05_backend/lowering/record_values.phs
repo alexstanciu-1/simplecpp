@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_record_begin implements lowered_operation
+{
+	public private(set) scalar_place $slot;
+
+	public function __construct(set:$slot)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+final class lowered_member_init implements lowered_operation
+{
+	public private(set) scalar_place $slot;
+	public private(set) ?string $element;
+
+	public function __construct(set:$slot, set:$element = null)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+trait Lowered_Record_Values
+{
+	###:migration_stub:Lowered_Record_Values:method:record_slot
+	private function record_slot(record_type_definition $type): scalar_place
+	{
+		throw new Exception("Unported Lowered_Record_Values::record_slot");
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:record_layout_slot
+	private function record_layout_slot(lowered_layout $layout): scalar_place
+	{
+		throw new Exception("Unported Lowered_Record_Values::record_layout_slot");
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:begin_record_members
+	private function begin_record_members(scalar_place $slot, lowered_layout $layout): void
+	{
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:copy_record
+	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false, ?string $move_sequence = null): void
+	{
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:copy_field
+	private function copy_field(lowered_layout $layout, string $field, scalar_place $to, scalar_place $from, bool $move_strings = false): void
+	{
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:initialize_record_value
+	private function initialize_record_value(scalar_place $slot, ast_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:record_source
+	private function record_source(ast_expression $source): scalar_place
+	{
+		throw new Exception("Unported Lowered_Record_Values::record_source");
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:coalesce_hash_record
+	private function coalesce_hash_record(scalar_place $slot, ast_binary_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:complete_record
+	private function complete_record(record_type_definition $type, scalar_place $slot, bool $fields_armed = false): void
+	{
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:arm_record_destructor
+	private function arm_record_destructor(record_type_definition $type, scalar_place $slot): void
+	{
+	}
+
+	###:migration_stub:Lowered_Record_Values:method:arm_completed_record
+	private function arm_completed_record(lowered_destructor $drop, scalar_place $slot): void
+	{
+	}
+}

@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_segment_slot implements lowered_operation
+{
+	public private(set) scalar_place $segment;
+	public private(set) ir_scalar_word $index;
+	public private(set) bool $readonly;
+	public private(set) scalar_place $slot;
+
+	public function __construct(set:$segment, set:$index, set:$readonly,
+		set:$slot)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+final class lowered_segment_value_slot implements lowered_operation
+{
+	public private(set) scalar_place $segment;
+	public private(set) string $position;
+	public private(set) scalar_place $slot;
+	public private(set) bool $readonly;
+
+	public function __construct(set:$segment, set:$position, set:$slot,
+		set:$readonly = false)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+final class lowered_segment_bounds
+{
+	public private(set) ir_scalar_word $offset;
+	public private(set) ir_scalar_word $length;
+
+	public function __construct(set:$offset, set:$length)
+	{
+	}
+}
+
+final class lowered_segment_grant
+{
+	public private(set) scalar_place $source;
+	public private(set) ir_scalar_word $offset;
+	public private(set) ir_scalar_word $length;
+	public private(set) bool $read_only;
+	public private(set) ?string $record;
+
+	public function __construct(set:$source, set:$offset, set:$length,
+		set:$read_only, set:$record)
+	{
+	}
+}
+
+final class lowered_parallel_job
+{
+	public private(set) scalar_signature $worker;
+	public private(set) vector<lowered_segment_grant> $grants;
+	public private(set) vector<ir_scalar_word> $values;
+
+	public function __construct(set:$worker, set:$grants, set:$values)
+	{
+	}
+}
+
+final class lowered_parallel_join implements lowered_operation
+{
+	public private(set) scalar_place $output;
+	public private(set) vector<lowered_parallel_job> $jobs;
+	public private(set) ir_scalar_word $workers;
+	public private(set) ?scalar_place $batch;
+
+	public function __construct(set:$output, set:$jobs, set:$workers,
+		set:$batch = null)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+
+	public static function container_kind(scalar_place $source): int
+	{
+		return match ($source->type) {
+			'hash_int64' => 1, 'hash_string' => 2, 'hash_record' => 3, 'hash_record_string' => 4, 'vector_float64' => 5, 'vector_bool_t' => 6, 'hash_byte' => 7, default => 0
+		};
+	}
+}
+
+final class lowered_batch_create implements lowered_operation
+{
+	public private(set) scalar_place $batch;
+
+	public function __construct(set:$batch)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+final class lowered_batch_entry implements lowered_operation
+{
+	public private(set) scalar_place $batch;
+	public private(set) ir_scalar_word $count;
+	public private(set) ir_scalar_word $workers;
+
+	public function __construct(set:$batch, set:$count, set:$workers)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+final class lowered_batch_finish implements lowered_operation
+{
+	public private(set) scalar_place $batch;
+	public private(set) scalar_place $output;
+	public private(set) ir_scalar_word $workers;
+	public private(set) bool $capped;
+
+	public function __construct(set:$batch, set:$output, set:$workers,
+		set:$capped)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+trait Lowered_Parallel
+{
+	###:migration_stub:Lowered_Parallel:method:supports_segment
+	public static function supports_segment(segment_type $segment): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Parallel:method:parallel_join
+	private function parallel_join(scalar_place $output, ast_call_expression $batch): void
+	{
+	}
+
+	###:migration_stub:Lowered_Parallel:method:batch_entry
+	private function batch_entry(scalar_place $batch, scalar_place $output, ast_call_expression $call): void
+	{
+	}
+
+	###:migration_stub:Lowered_Parallel:method:parallel_job
+	private function parallel_job(ast_call_expression $call, ?string $index = null): lowered_parallel_job
+	{
+		throw new Exception("Unported Lowered_Parallel::parallel_job");
+	}
+
+	###:migration_stub:Lowered_Parallel:method:inline_segment_worker
+	private function inline_segment_worker(ast_inline_job $job): scalar_signature
+	{
+		throw new Exception("Unported Lowered_Parallel::inline_segment_worker");
+	}
+
+	###:migration_stub:Lowered_Parallel:method:hash_segment_loop
+	private function hash_segment_loop(ast_foreach_statement $s, segment_type $type): void
+	{
+	}
+
+	###:migration_stub:Lowered_Parallel:method:segment_bounds
+	private function segment_bounds(ast_call_expression $grant): lowered_segment_bounds
+	{
+		throw new Exception("Unported Lowered_Parallel::segment_bounds");
+	}
+
+	###:migration_stub:Lowered_Parallel:method:range_layout
+	private function range_layout(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Parallel:method:range_place
+	private function range_place(ast_expression $range): scalar_place
+	{
+		throw new Exception("Unported Lowered_Parallel::range_place");
+	}
+}

@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** A native unwind edge captures its exception and enters this lowered destination. */
+final readonly class lowered_protection implements lowered_operation
+{
+	public function __construct(public scalar_place $pending, public lowered_label $handler, public bool $enter)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+/** Destinations crossing a single finally region. The caller resumes them after the finalizer. */
+final class finalizer_exits
+{
+	/** @var array<int,lowered_label> */
+	public array $jumps = [];
+	public ?scalar_return $return_kind = null;
+
+	public function __construct(public readonly lowered_label $entry, public readonly scalar_place $reason, public readonly ?scalar_place $saved)
+	{
+	}
+}
+
+/** Route exceptional and ordinary exits through active handlers and finalizers. */
+trait Lowered_Handlers
+{
+	/** @var list<finalizer_exits> */
+	private array $finalizers = [];
+	/** @var list<scalar_place> Original exception of each lexically enclosing catch. */
+	private array $caught = [];
+
+	private function protected_body(scalar_place $pending, lowered_label $handler, \Closure $body): void
+	{
+		$this->function->instructions[] = new lowered_protection($pending, $handler, true);
+		$this->scoped($body);
+		$this->function->instructions[] = new lowered_protection($pending, $handler, false);
+	}
+
+	/** Run pending finalizers before transferring to the resolved label. */
+	private function route_transfer(lowered_label $target): void
+	{
+		$frame = end($this->finalizers);
+		if (!$frame || $target->depth >= $frame->entry->depth) {
+			$this->jump($target);
+			return;
+		}
+		$key = array_search($target, $frame->jumps, true);
+		if ($key === false) {
+			$key = 3 + count($frame->jumps);
+			$frame->jumps[$key] = $target;
+		}
+		$this->function->store($frame->reason, $key);
+		$this->jump($frame->entry);
+	}
+
+	/** Reserve the slot that holds a return value across finalization. */
+	private function saved_result(): scalar_place
+	{
+		$type = $this->function->signature->output;
+		if (($table = $this->function->signature->record_table) !== null) {
+			$slot = $this->function->place($table->name);
+			$this->function->record_tables[$table->name] = $table;
+			$this->function->define(scalar_opcode::hash_init, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local($table->kind, $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if (lowered_hash_storage::tryFrom($type) !== null || lowered_weak_hash::tryFrom($type) !== null) {
+			$slot = $this->function->place($type);
+			$this->function->define(scalar_opcode::hash_init, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if (($element = $this->function->signature->sequence_element) !== null) {
+			$slot = $this->function->place('sequence');
+			$this->function->instructions[] = new lowered_sequence_op(sequence_action::initialize, $element, null, $slot, managed_element: $element !== 'shared');
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if ($this->function->signature->async && $this->function->signature->record_result)
+			return $this->record_layout_slot($this->function->layouts[$type]);
+		if ($this->function->signature->boxed_result()) {
+			$slot = $this->function->place($type);
+			$this->function->define(scalar_opcode::box_null, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if ($type === 'string') return $this->string_literal_slot('');
+		if (in_array($type, ['result_int64', 'exception', 'nullable_string'], true)) return $this->native_value_slot($type);
+		$slot = $this->function->place($type);
+		if ($this->function->signature->owner_result()) {
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
+			++$this->next_guard;
+		}
+		return $slot;
+	}
+
+	/** Preserve the selected return value while crossing active handlers. */
+	private function route_return(scalar_return $kind, int|string|scalar_place $value): void
+	{
+		$frame = end($this->finalizers);
+		if (!$frame) {
+			$this->function->instructions[] = new lowered_exit($kind, $value);
+			return;
+		}
+		if ($kind === scalar_return::string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $frame->saved, $value);
+		elseif ($kind === scalar_return::owner) $this->function->instructions[] = new lowered_owner_write($frame->saved, $value->type === 'unique' ? owner_opcode::take : owner_opcode::retain, $value, null, false);
+		elseif ($kind === scalar_return::result && ($element = $this->function->signature->sequence_element) !== null) {
+			$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $element, $frame->saved, $value);
+		}
+		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
+		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);
+		elseif ($kind === scalar_return::result && $this->function->signature->record_result) $this->copy_record($frame->saved, $value);
+		elseif ($kind === scalar_return::result) $this->function->define($this->function->signature->boxed_result() ? scalar_opcode::box_assign : scalar_opcode::error_assign, [$frame->saved, $value]);
+		elseif ($kind !== scalar_return::absent) {
+			if ($kind === scalar_return::checked) $value = $this->function->define(scalar_opcode::exit_check, [$value]);
+			$this->function->store($frame->saved, $value);
+		}
+		$frame->return_kind = $kind === scalar_return::checked ? scalar_return::proven : $kind;
+		$this->function->store($frame->reason, 2);
+		$this->jump($frame->entry);
+	}
+
+	/** Lower the catch dispatch and its enclosing cleanup boundaries. */
+	private function handlers(ast_try_statement $s): void
+	{
+		if (!$s->handlers) {
+			$this->scoped(fn() => $this->block_statements($s->body));
+			return;
+		}
+		$pending = $this->native_value_slot('pending');
+		$dispatch = $this->label('catch_dispatch');
+		$done = $this->label('catch_done');
+		$this->protected_body($pending, $dispatch, fn() => $this->block_statements($s->body));
+		$this->jump($done);
+		$this->function->instructions[] = $dispatch;
+		foreach ($s->handlers as $handler) {
+			$next = $this->label('next_catch');
+			$this->scoped(function () use ($handler, $pending, $done, $next) {
+				$type = $handler->binding->type_def();
+				if (self::error_type($type) !== 'exception') Scalar_Lowering::unsupported($handler);
+				$name = $type instanceof shared_record_type_definition ? $type->payload->declaration->name() : '';
+				$slot = $this->locals[spl_object_id($handler->binding)] = $this->native_value_slot('exception');
+				$match = $this->function->define(scalar_opcode::pending_matches, [$pending, $this->string_literal_slot($name), $slot]);
+				$arm = $this->label('catch_body');
+				$this->function->instructions[] = new lowered_branch('ne', $match, 0, $arm, $next);
+				$this->function->instructions[] = $arm;
+				$this->caught[] = $pending;
+				$this->scoped(fn() => $this->block_statements($handler->body));
+				array_pop($this->caught);
+				$this->jump($done);
+			});
+			$this->function->instructions[] = $next;
+		}
+		$this->function->define(scalar_opcode::pending_rethrow, [$pending]);
+		$this->function->instructions[] = $done;
+	}
+
+	/** Construct the protected region and its catch or finally destinations. */
+	private function try_statement(ast_try_statement $s): void
+	{
+		$this->begin_flow();
+		$this->scoped(function () use ($s) {
+			if ($s->finalizer === null) {
+				$this->handlers($s);
+				return;
+			}
+			$frame = new finalizer_exits($this->label('finally'), $this->function->place(), ($s->protected_completion & statement_completion::returns) && !$this->function->signature->void ? $this->saved_result() : null);
+			$pending = $this->native_value_slot('pending');
+			$failed = $this->label('unwind_finally');
+			$done = $this->label('finally_done');
+			$this->finalizers[] = $frame;
+			$this->protected_body($pending, $failed, fn() => $this->handlers($s));
+			array_pop($this->finalizers);
+			$this->function->store($frame->reason, 0);
+			$this->jump($frame->entry);
+			$this->function->instructions[] = $failed;
+			$this->function->store($frame->reason, 1);
+			$this->function->instructions[] = $frame->entry;
+			$this->scoped(fn() => $this->block_statements($s->finalizer));
+			$reason = $this->function->load($frame->reason);
+			$routes = [1 => fn() => $this->function->define(scalar_opcode::pending_rethrow, [$pending])];
+			if ($frame->return_kind !== null) $routes[2] = fn() => $this->route_return($frame->return_kind, match ($frame->return_kind) {
+				scalar_return::absent => 0,
+				scalar_return::owner, scalar_return::string, scalar_return::result => $frame->saved,
+				default => $this->function->load($frame->saved),
+			});
+			foreach ($frame->jumps as $i => $target) $routes[$i] = fn() => $this->route_transfer($target);
+			foreach ($routes as $i => $resume) {
+				$yes = $this->label('resume_exit');
+				$no = $this->label('next_exit');
+				$this->function->instructions[] = new lowered_branch('eq', $reason, $i, $yes, $no);
+				$this->function->instructions[] = $yes;
+				$this->scoped($resume);
+				$this->function->instructions[] = $no;
+			}
+			$this->function->instructions[] = $done;
+		});
+	}
+}

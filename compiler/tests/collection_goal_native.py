@@ -1,6 +1,7 @@
 """Shared collection-goal proof runner: incremental/fresh equivalence and native stage timings."""
 from source_suffix import source_suffix
 import json
+import subprocess
 from pathlib import Path
 from app_namespace_native import artifacts, invoke, service
 from application_vectors_native import measure
@@ -8,12 +9,12 @@ from extends_native import source_edit
 from entry_probe import raw_entry
 
 
-def revisions(work,flavor,sources,edits, *, unaffected_source=None, unaffected_revisions=None, support_sources=None):
+def revisions(work,flavor,sources,edits, *, unaffected_source=None, unaffected_revisions=None, support_sources=None, compiler_options=()):
     app=work/flavor;app.mkdir();out=work/(flavor+'-out');rows=[]
     source_edit(app/'module.json',json.dumps({'entry':'main.'+source_suffix(flavor)}))
     for name,text in (support_sources or {}).items():source_edit(app/name,text)
     for name,text in sources.items():source_edit(app/(name+'.'+source_suffix(flavor)),text)
-    proc=service(app,out)
+    proc=service(app,out,*compiler_options)
     try:
         for revision,(name,text,expected) in enumerate(edits):
             before=artifacts(out)
@@ -22,7 +23,7 @@ def revisions(work,flavor,sources,edits, *, unaffected_source=None, unaffected_r
                 if text is None:
                     if path.exists():path.unlink()
                 else:source_edit(path,text)
-            got=invoke(proc);fresh=work/f'{flavor}-fresh-{revision}';cleaner=service(app,fresh)
+            got=invoke(proc);fresh=work/f'{flavor}-fresh-{revision}';cleaner=service(app,fresh,*compiler_options)
             try:clean=invoke(cleaner)
             finally:cleaner.stdin.close();cleaner.wait()
             if expected is None or isinstance(expected, str):
@@ -58,3 +59,18 @@ def guard(work,flavor,label,source,error=None, *, retry_entry=False, expected_st
     entry.write_text(f'#include <{exception_header}>\n#include <string_view>\n' + text
                      + '\nint main() {try {tested_entry();} ' + handler + ' return 92;}\n')
     measure(out,work/(flavor+'-'+label+'-native'),expected_stdout)
+
+
+def check_static_table(native, name):
+    """Locate the table symbol even when the toolchain combines read-only sections."""
+    found = False
+    for obj in native.rglob('*.o'):
+        symbols = subprocess.check_output(['objdump', '-tC', obj], text=True)
+        for row in symbols.splitlines():
+            if 'scpp_table_' not in row or name not in row:
+                continue
+            assert '.rodata' in row or '.data.rel.ro' in row, row
+            sections = subprocess.check_output(['readelf', '-SW', obj], text=True)
+            assert '.init_array' not in sections, obj
+            found = True
+    assert found, name

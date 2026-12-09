@@ -1,0 +1,19 @@
+function via_callback(callback<int,vector<int>> $reader, vector<int> &$items): int {
+    return $reader($items);
+}
+
+function change_key(vector<int> &$items): int {
+    $items[1] = 9;
+    echo "M";
+    return 1;
+}
+
+$v vector<int> = [4,6];
+$h hash<int,int> = [];
+$h[1] = 8;
+try { echo width($v); } catch (Exception $error) { echo "E"; }
+echo ":";
+try { echo via_callback(width(...), $v); } catch (Exception $error) { echo "E"; }
+echo ":", at_key($v), at_key(key:1,items:$v), read_hash($h,1), ":";
+echo at_key(items:$v,key:change_key($v)), ":", $v[1];
+return 8;

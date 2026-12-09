@@ -1,0 +1,32 @@
+struct Line {
+    public int $id = 1;
+    public function __destruct() { echo "D", $this->id; }
+}
+function select_key(int $mode):string {
+    echo "K";
+    if ($mode === 2) { throw new Exception("key failed"); }
+    if ($mode === 3) { return "a"; }
+    return "b";
+}
+function probe(int $mode):void {
+    $a Line;
+    $b Line;
+    $b->id = 2;
+    $rows hash<Line,string> = ["a" => $a, select_key($mode) => $b];
+    echo "|";
+    $other = $rows;
+    $read = $other["a"];
+    $read->id = 9;
+    foreach ($other as $v) { echo $v->id; }
+    echo "|";
+    $other["a"] = $read;
+    foreach ($rows as $v) { echo $v->id; }
+    echo "|";
+    foreach ($other as $v) { echo $v->id; }
+    echo "|";
+    if ($mode === 4) { throw new Exception("after write"); }
+    $other->remove("a");
+    echo "|";
+}
+probe(cli_argc());
+return 0;

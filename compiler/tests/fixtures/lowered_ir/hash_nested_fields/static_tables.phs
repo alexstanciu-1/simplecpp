@@ -1,0 +1,26 @@
+enum TokenTag: int { case word = 19; }
+const int TABLE_SEED = 7;
+class StaticTables {
+    public static vector<int> $shared = [TABLE_SEED];
+    public vector<int> $items = [TABLE_SEED];
+    public hash<int,string> $counts = ["key" => TABLE_SEED];
+    public static hash<string,string> $patterns = [];
+    public static hash<hash<TokenTag,string>,string> $tags = [];
+}
+struct ParsedPath { public string $name; public TokenTag $tag = TokenTag::word; }
+class PathFactory {
+    public function make_path(string $name): ParsedPath {
+        $path ParsedPath;
+        $path->name = $name;
+        return $path;
+    }
+}
+struct ArgLabels {
+    public hash<string,uint32> $labels;
+    public function __construct(set:$labels) {}
+}
+class DeclarationRegistry {
+    private static ?Declaration $current = null;
+    public static function lookup(): ?Declaration { return self::$current; }
+    public static function publish(?Declaration $value): void { self::$current = $value; }
+}

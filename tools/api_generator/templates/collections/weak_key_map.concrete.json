@@ -6,5 +6,5 @@
   },
   "fragments": {},
   "application": "collections/weak_key_map",
-  "includes": ["scpp/detail/hash_storage.hpp"]
+  "includes": ["scpp/detail/weak_identity_table.hpp"]
 }

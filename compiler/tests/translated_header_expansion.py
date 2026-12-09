@@ -1,8 +1,7 @@
-"""Compare the compiled PHP-flavor expander with the inspection emitter byte for byte."""
+"""Compare the compiled PHP-flavor expander with the original inspection output byte for byte."""
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 
 from translated_preparation_recovery import ROOT, fresh_build, measure
@@ -24,14 +23,17 @@ def verify(work):
         ' #include "a.hpp"\n#include "a.hpp" \n#include "a.hpp"\r\n#include "sub/a.hpp"\n#include ".hpp"\n',
         '', 'plain\n', '#include "a.hpp"',
     ]
-    oracle = r'''
-require 'compiler/boot.php';
-$inline = new ReflectionMethod(scpp\compiler\Cpp_Emitter::class, 'inline_headers');
-[$files, $roots] = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
-foreach ($roots as $root) { $text = $inline->invoke(null, $root, $files); echo strlen($text), "\n", $text; }
-'''
-    expected = subprocess.run(['php', '-r', oracle], cwd=ROOT, input=json.dumps([files, roots]).encode(),
-                              stdout=subprocess.PIPE, check=True).stdout
+    # Exact output of the original expander, including cycle and duplicate suppression.
+    expanded = [
+        '\nB\n\nS\n\nA\n\n\n',
+        '#pragma once\n#include "unknown.hpp"\n',
+        '\nS\n\nA\nB\n\nprepost\n#pragma once\r\n',
+        roots[3],
+        roots[4],
+        roots[5],
+        '\nB\n\nS\n\nA',
+    ]
+    expected = b''.join(str(len(body)).encode() + b'\n' + body for body in map(str.encode, expanded))
     app = work/'app'
     app.mkdir()
     (app/'module.json').write_text('{}')

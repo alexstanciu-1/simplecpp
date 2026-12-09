@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 require_once __DIR__ . '/../host/syntax.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -108,25 +109,25 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$start=hrtime(true);$entry=$prepare($model.$helpers.$main);$before=serialize($entry);
 		scpp\compiler\Syntax_Inspection::file($entry->file);
 		scpp\compiler\Compilation_Inspection::program($entry);
-		$cpp=(new Cpp_Emitter())->emit($entry);verify($before===serialize($entry),'Lowering mutated facts');
+		$cpp=Lowered_Cpp_Program::standalone($entry);verify($before===serialize($entry),'Lowering mutated facts');
 		$name=$flavor->name.'_'.preg_replace('/[^a-z]+/','_',$type);
 		$fixtures[$name]=['cpp'=>$cpp,'stdout_hex'=>bin2hex($expected),'compiler_ms'=>(hrtime(true)-$start)/1e6];
 		foreach (['missing','empty_owner'] as $failure) {
 			$code=$model.$helpers.$decl('shared<Box>','p',$failure==='missing'?'new Box()':'null')
 				.$place('p').'['.$key.']'.$op.$rhs.';return 8;';
-			$fixtures[$name.'_'.$failure]=['cpp'=>(new Cpp_Emitter())->emit($prepare($code)),'stdout_hex'=>'',
+			$fixtures[$name.'_'.$failure]=['cpp'=>Lowered_Cpp_Program::standalone($prepare($code)),'stdout_hex'=>'',
 				'catch_'.($failure==='missing'?'out_of_range':'runtime_error')=>true];
 		}
 		if (!$string) {
 			foreach (['/='=>'0','<<='=>'64'] as $operator=>$literal) {
 				$bad=$prepare($model.$helpers.$decl('shared<Box>','p','make()').$place('p').'['.$key.']'.$operator.$literal.';return 8;');
-				$fixtures[$name.'_failure_'.($literal==='0'?'divide':'shift')]=['cpp'=>(new Cpp_Emitter())->emit($bad),'stdout_hex'=>'','catch_domain_error'=>true];
+				$fixtures[$name.'_failure_'.($literal==='0'?'divide':'shift')]=['cpp'=>Lowered_Cpp_Program::standalone($bad),'stdout_hex'=>'','catch_domain_error'=>true];
 			}
 		}
 		$empty_rhs = $function($element, 'erase', $ref($type, 'items'), $decl($type, 'fresh', '[]') . $v('items') . '=' . $v('fresh') . ';return ' . $rhs . ';');
 		$bad = $prepare($decl($type, 'items', '[]') . $insert($v('items'), $first) . $empty_rhs
 			. $v('items') . '[' . $key . ']' . $op . 'erase(' . $v('items') . ');return 8;');
-		$fixtures[$name . '_removed_by_rhs'] = ['cpp' => (new Cpp_Emitter())->emit($bad), 'stdout_hex' => '', 'catch_out_of_range' => true];
+		$fixtures[$name . '_removed_by_rhs'] = ['cpp' => Lowered_Cpp_Program::standalone($bad), 'stdout_hex' => '', 'catch_out_of_range' => true];
 		$private=match($flavor) {
 			flavor::php=>str_replace('public '.$type,'private '.$type,$model),
 			flavor::cpp=>$record('Box','private: '.$field($type,'items')),

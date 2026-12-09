@@ -1,0 +1,27 @@
+echo forward_fee(double_amount(...)), ":", forward_fee(half_fee(...)), ":", alias_test(change(...));
+$offset = 3;
+$snapshot = function(int $n) use ($offset): int { return $n + $offset; };
+$borrow = function(int $n) use (&$offset): int { $offset = $offset + $n; return $offset; };
+$offset = 10;
+echo ":", $snapshot(2), ":", $borrow(2), ":", $offset, ":", forward_fee(fn($n) => $n + 4);
+$first = make_adjust(7);
+$copy = $first;
+$first = make_adjust(12);
+echo ":", adjusted($copy), ":", $first(3);
+$change = make_change(4);
+$value = 3;
+$change($value, $value);
+echo ":", $value;
+if (cli_argc() === 2) {
+    $absent function<int(int)>;
+    return $absent(mark_operand());
+}
+{
+    $tracked = tracked_rate();
+    $saved = $tracked;
+    $tracked = make_adjust(0);
+    echo ":", adjusted($saved);
+    if (cli_argc() === 3) { return $saved(0); }
+}
+echo "E";
+return 0;

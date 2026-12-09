@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, Function_Preparation,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, Function_Preparation,
 	Preparation, Syntax_Inspection, Compilation_Inspection, ast_assignment_statement, binary_operator, token_kind};
 
 function verify(bool $ok, string $message): void
@@ -28,13 +29,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	verify(!$write->constant_known() && $write->constant() === null, 'Conditional write does not publish an unconditional RHS constant');
 	verify($entry->body()->expression_visits === 3, 'Single-pass preparation');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
-	verify(str_contains($cpp, 'if (!(') && str_contains($cpp, '.has_value()') && !str_contains($cpp, '[&]'), 'Direct guarded write without lambda');
+	$cpp = Lowered_Cpp_Program::standalone($entry);
+	verify(preg_match('/\.f_present;\s+if \(v\d+ != INT64_C\(0\)\) goto assigned\d+; else goto absent\d+;/', $cpp) === 1,
+		'The presence check must skip the RHS and write when a value exists');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());
 	verify(serialize($entry) === $before, 'Emission/inspection preserve facts');
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify($again->body()->expression_visits === 3 && (new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare equivalence');
+	verify($again->body()->expression_visits === 3 && Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare equivalence');
 }
 echo "Coalescing assignment syntax, ownership, preparation and emission passed\n";

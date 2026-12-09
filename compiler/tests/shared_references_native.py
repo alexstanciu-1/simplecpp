@@ -48,41 +48,49 @@ def memory_probe(output, work, memcheck):
     work.mkdir()
     manifest = json.loads((output / 'manifest.json').read_text())
     units = [output / name for name in manifest['translation_units'] if name != 'entry.cpp']
-    entry = next(p for p in units if 'int scpp_entry_body()\n{' in p.read_text())
+    entry = output / manifest['sources'][manifest['entry']]
     probe = work / 'probe.cpp'
     probe.write_text(f'#include "{entry.resolve()}"\n' + """
 #include <cassert>
 #include <cstring>
 #include <stdexcept>
-namespace App { void failAfterReplace_(owner_Point&); owner_Point copyFromSlot_(owner_Point&); }
+namespace scpp_scalar {
+void fn_failAfterReplace(scpp_ir::control*&);
+scpp_ir::control* fn_copyFromSlot(scpp_ir::control*&);
+}
 int main(int argc, char**) {
     if (argc == 2) {
         try { throw std::runtime_error("abi control"); }
         catch (const std::runtime_error&) { return 0; }
     }
-    using namespace App;
+    using namespace scpp_scalar;
+    const auto payload = [](scpp_ir::control* control) -> r_Point& {
+        return *static_cast<r_Point*>(scpp_ir::require(control));
+    };
     for (int i = 0; i < 4096; ++i) {
-        auto p = makePoint_();
-        auto q = copyFromSlot_(p);
-        p->x = 7;
-        p->next = makePoint_();
-        assert(q.ptr->count == 2);
+        auto* p = fn_makePoint();
+        auto* q = fn_copyFromSlot(p);
+        payload(p).f_x = 7;
+        payload(p).f_next = fn_makePoint();
+        assert(q->count == 2);
         try {
-            failAfterReplace_(p);
+            fn_failAfterReplace(p);
             return 1;
         } catch (const std::runtime_error& e) {
             assert(std::strcmp(e.what(), "ownership_empty_access") == 0);
         }
-        assert(q.ptr->count == 1 && q->x == 7 && q->next);
-        assert(p.ptr->count == 1 && p->x == 9 && !p->next);
-        aliasSlots_(p, p);
-        assert(p.ptr->count == 1 && p->x == 12);
-        clearOwner_(q);  // Last owner of the original parent and its child.
-        clearOwner_(q);  // Already empty.
-        q = p;
-        aliasSlots_(p, q);  // Distinct slots that initially share a payload.
-        assert(p.ptr != q.ptr && p.ptr->count == 1 && q.ptr->count == 1);
-        assert(p->x == 9 && q->x == 12);
+        assert(q->count == 1 && payload(q).f_x == 7 && payload(q).f_next);
+        assert(p->count == 1 && payload(p).f_x == 9 && !payload(p).f_next);
+        fn_aliasSlots(p, p);
+        assert(p->count == 1 && payload(p).f_x == 12);
+        fn_clearOwner(q);  // Last owner of the original parent and its child.
+        fn_clearOwner(q);  // Already empty.
+        q = scpp_ir::retain_shared(p);
+        fn_aliasSlots(p, q);  // Distinct slots that initially share a payload.
+        assert(p != q && p->count == 1 && q->count == 1);
+        assert(payload(p).f_x == 9 && payload(q).f_x == 12);
+        scpp_ir::drop_shared(q);
+        scpp_ir::drop_shared(p);
     }
 }
 """)

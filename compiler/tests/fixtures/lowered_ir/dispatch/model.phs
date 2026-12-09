@@ -1,0 +1,62 @@
+class Rate {
+    public int $amount = 4;
+    public virtual function audit(): void { echo "B"; }
+    public virtual function price(int $extra = 1): int { return $this->amount + $extra; }
+}
+class WeekendRate extends Rate {
+    public int $premium = 10;
+    public override function audit(): void { echo "W"; throw new Exception("weekend audit"); }
+    public override function price(int $extra = 2): int { return parent::price($extra) + $this->premium; }
+}
+class HolidayRate extends WeekendRate {}
+struct CurrentRate { public ?Rate $selected; }
+abstract class Discount {
+    abstract public function apply(int $price = 20): int;
+}
+abstract class RegionalDiscount extends Discount {
+    abstract public override function apply(int $price = 18): int;
+}
+class LocalDiscount extends RegionalDiscount {
+    public override function apply(int $price = 16): int { return $price - 3; }
+}
+class SmallRate { protected function baseline(): int { return 5; } }
+class LargeRate { protected function baseline(): int { return 10; } }
+class SmallService extends SmallRate { use Surcharge; }
+class LargeService extends LargeRate { use Surcharge; }
+interface Taxable { public function tax(int $units = 3): int; }
+interface LocalTaxable extends Taxable {}
+class CityTax extends TaxRegion implements LocalTaxable {
+    private int $factor = 7;
+    public override function tax(int $units = 1): int { return $units * $this->factor; }
+}
+class CountyTax extends CityTax {}
+class FlatTax extends TaxRegion implements Taxable {
+    public override function tax(int $units = 4): int { return $units + 2; }
+}
+class TaxRegion { public int $visits = 4; public virtual function region(): int { return $this->visits; } }
+struct TaxSelection { public ?Taxable $active; }
+interface Span { public function has_span(): bool; }
+class BaseSpan implements Span { public override function has_span(): bool { return false; } }
+class ChildSpan extends BaseSpan { public override function has_span(): bool { return true; } }
+enum SpanShape: int { case Empty = 0; case Full = 2; }
+interface ShapeReader { public function shape(): ?SpanShape; }
+class NoShape implements ShapeReader { public override function shape(): ?SpanShape { return null; } }
+class ZeroShape extends NoShape { public override function shape(): ?SpanShape { return SpanShape::Empty; } }
+interface LabelReader { public function label(string $text, SpanShape $shape): ?string; }
+class LabelBase implements LabelReader {
+    public override function label(string $text, SpanShape $shape): ?string { return null; }
+}
+class Label extends LabelBase {
+    public override function label(string $text, SpanShape $shape): ?string {
+        if ($shape === SpanShape::Full) { return $text; }
+        return null;
+    }
+}
+data struct SpanFact { public int $first; public int $last; }
+interface FactSource { public function fact(): SpanFact; }
+class BaseFacts implements FactSource {
+    public override function fact(): SpanFact { $fact SpanFact = {first: 1, last: 2}; return $fact; }
+}
+class ChildFacts extends BaseFacts {
+    public override function fact(): SpanFact { $fact SpanFact = {first: 3, last: 4}; return $fact; }
+}

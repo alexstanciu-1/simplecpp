@@ -30,10 +30,9 @@ def emit_scanner(work, flavor, method, driver):
     assert 'error' not in json.loads(run.stdout), run.stdout
     unit = out / json.loads((out / 'manifest.json').read_text())['sources'][f'{flavor}/scanner.{source_suffix(flavor)}']
     code = unit.read_text()
-    assert f').{method}(' in code and 'scpp_byte_view.read(' in code
-    assert code.count('.checked_bytes()') == 1
-    header = next(p for p in unit.parent.glob('*.hpp') if 'Scan scan_(' in p.read_text())
-    return unit, header
+    assert f'.{method}(' in code
+    assert '.read(' in code and code.count('.checked_bytes()') == 1
+    return unit
 
 
 def prove(root, facts, context, quick=False):
@@ -57,16 +56,17 @@ def prove(root, facts, context, quick=False):
             subprocess.run(['php', PROJECT / 'tools/api_generator/generate.php', 'emit-' + family,
                             config, runtime / 'metadata/publication.json', facts, context, root / family / 'generated'],
                            check=True)
-        scanners = [emit_scanner(work, flavor, method, driver) for flavor in (('php',) if quick else ('cpp', 'php', 'js'))]
+        flavors = ('php',) if quick else ('cpp', 'php', 'js')
+        scanners = [emit_scanner(work, flavor, method, driver) for flavor in flavors]
         cc = 'clang++'
         flags = [cc, '-std=c++23', '-O1', '-UNDEBUG', *['-I' + str(runtime / path) for path in
                  ('generated/public', 'generated/private', 'src/numeric', 'src/sequence', 'src/hash')]]
         obj = work / (cc + '.o')
         subprocess.run([*flags, '-c', runtime / 'generated/src/runtime.cpp', '-o', obj], check=True)
-        for unit, header in scanners:
+        for unit in scanners:
             exe = work / 'lifetime'
-            subprocess.run([*flags, '-I', header.parent, f'-DSCPP_SCANNER_HEADER="{header.name}"',
-                            PROJECT / 'compiler/tests/scoped_byte_view.cpp', unit, obj, '-o', exe], check=True)
+            subprocess.run([*flags, f'-DSCPP_SCANNER_UNIT="{unit}"',
+                            PROJECT / 'compiler/tests/scoped_byte_view.cpp', obj, '-o', exe], check=True)
             subprocess.run([exe], check=True)
 
 

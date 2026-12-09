@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Lowered_Control
+{
+	use Lowered_Selection;
+
+	private bool $has_flow = false;
+	private int $next_block = 0;
+	private int $depth = 0;
+	private hash<bool,int> $unplaced = [];
+	private hash<lowered_label,int> $breaks = [];
+	private hash<lowered_label,int> $continues = [];
+
+	###:migration_stub:Lowered_Control:method:begin_flow
+	private function begin_flow(): void
+	{
+	}
+
+	###:migration_stub:Lowered_Control:method:label
+	private function label(string $role): lowered_label
+	{
+		throw new Exception("Unported Lowered_Control::label");
+	}
+
+	###:migration_stub:Lowered_Control:method:jump
+	private function jump(lowered_label $target): void
+	{
+	}
+
+	###:migration_stub:Lowered_Control:method:scalar_initializer
+	private function scalar_initializer(ast_local_declaration $binding): void
+	{
+	}
+
+	###:migration_stub:Lowered_Control:method:scoped
+	private function scoped(function<void()> $body): void
+	{
+	}
+
+	###:migration_stub:Lowered_Control:method:control_statement
+	private function control_statement(ast_statement $s): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Control:method:update_local
+	private function update_local(ast_update_statement $s): ir_scalar_word
+	{
+		throw new Exception("Unported Lowered_Control::update_local");
+	}
+
+	###:migration_stub:Lowered_Control:method:updated_word
+	private function updated_word(update_operator $operator, ir_scalar_word $old): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Control:method:if_chain
+	private function if_chain(ast_if_statement $s): void
+	{
+	}
+
+	###:migration_stub:Lowered_Control:method:loop
+	private function loop(ast_loop_statement $s): void
+	{
+	}
+
+	###:migration_stub:Lowered_Control:method:switch_body
+	private function switch_body(ast_switch_statement $s): void
+	{
+	}
+}

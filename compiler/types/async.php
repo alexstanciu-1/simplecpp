@@ -37,7 +37,7 @@ final class async_task_binding
 
 	public function cpp_name(string $root): string
 	{
-		return 'scpp_async_task_' . Cpp_Emitter::qualified_path($this->identity);
+		return 'scpp_async_task_' . Cpp_Identifier::qualified_path($this->identity);
 	}
 
 	/** STATIC METHODS */

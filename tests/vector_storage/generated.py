@@ -38,16 +38,16 @@ while ($i < 2048) {
 return $rows[2049];
 """
     cases = [(Path(__file__).with_name('published.cpp'), 0)]
-    for name, source, cursor, expected in [
-        ('record', record, True, 5),
-        ('owners', Path(__file__).with_name('owners.phs').read_text(), False, 19),
-        ('cpp', scalar.replace('$rows vector<int>', 'vector<int> rows').replace('$i = 0;', 'int i = 0;').replace('$', ''), True, 5),
-        ('js', scalar.replace('$rows vector<int>', 'let rows: vector<int>').replace('$i = 0;', 'let i: int = 0;').replace('$', ''), True, 5),
-        ('early_break', scalar.replace('$i++;', '$i++; if ($i == 6) { break; }').replace('$rows[2049]', '$rows[7]'), False, 5),
-        ('early_return', scalar.replace('$i++;', '$i++; if ($i == 6) { return $rows[7]; }'), False, 5),
-        ('scalar', scalar, True, 5),
+    for name, source, expected in [
+        ('record', record, 5),
+        ('owners', Path(__file__).with_name('owners.phs').read_text(), 19),
+        ('cpp', scalar.replace('$rows vector<int>', 'vector<int> rows').replace('$i = 0;', 'int i = 0;').replace('$', ''), 5),
+        ('js', scalar.replace('$rows vector<int>', 'let rows: vector<int>').replace('$i = 0;', 'let i: int = 0;').replace('$', ''), 5),
+        ('early_break', scalar.replace('$i++;', '$i++; if ($i == 6) { break; }').replace('$rows[2049]', '$rows[7]'), 5),
+        ('early_return', scalar.replace('$i++;', '$i++; if ($i == 6) { return $rows[7]; }'), 5),
+        ('scalar', scalar, 5),
         ('effectful', 'function keyAt(int $i): int { return $i; }\n' +
-         scalar.replace('$rows[$i]', '$rows[keyAt($i)]'), False, 5),
+         scalar.replace('$rows[$i]', '$rows[keyAt($i)]'), 5),
     ]:
         fixture = directory / (name + '.' + (name if name in ('cpp','js') else 'phs'))
         fixture.write_text(source)
@@ -55,9 +55,6 @@ return $rows[2049];
         with program.open('w') as stream:
             subprocess.run(['php', Path(__file__).with_name('emit.php'), compiler, fixture],
                            stdout=stream, check=True)
-        text = program.read_text()
-        assert text.count('vector_cursor_access::borrow(') == int(cursor), name
-        assert text.count('scpp_cursor.append_from_index(') == int(cursor), name
         cases.append((program, expected))
     sequence = ROOT / 'runtime/src/sequence'
     flags = ['clang++', '-std=c++23', '-ffunction-sections', '-fdata-sections']

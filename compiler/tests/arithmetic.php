@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend,
 	Syntax_Inspection, Compilation_Inspection};
 
 function verify(bool $ok, string $message): void
@@ -84,16 +85,16 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (2 + 3 * 4 == 14) { echo "P"; } return 4 + 4;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	verify(str_contains($cpp, '#include <scpp/arithmetic.hpp>'), 'Missing arithmetic public include');
-	verify(!str_contains((new Cpp_Emitter())->emit($prepare('return 4 + 4;')), 'scpp/arithmetic.hpp'), 'Plain arithmetic added runtime include');
+	verify(!str_contains(Lowered_Cpp_Program::standalone($prepare('return 4 + 4;')), 'scpp/arithmetic.hpp'), 'Plain arithmetic added runtime include');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . 'R3LR613012P')];
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare differs');
 	foreach (['(byte)1 + true', 'true + 1', 'null * 1', '"a" - "b"'] as $invalid) {
 		rejects(fn() => $prepare('echo ' . $invalid . '; return 8;'), 'Unsupported binary');
 	}
@@ -102,12 +103,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$failure = $fn('left', '', 'int', 'echo "L"; return 8;')
 			. $fn('zero', '', 'int', 'echo "R"; return 0;')
 			. 'echo left() ' . $operator . ' zero(); return 8;';
-		$fixtures[$flavor->name . '_' . $error] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+		$fixtures[$flavor->name . '_' . $error] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 			'stdout_hex' => array_map('bin2hex', ['LR', 'RL']), 'catch_domain_error' => $error];
 		// Either sibling can start first; the checked failure must reach the caller.
 		$failure = $fn('later', '', 'int', 'echo "S"; return 2;')
 			. 'echo (1 ' . $operator . ' 0) + later(); return 8;';
-		$fixtures[$flavor->name . '_' . $error . '_left'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+		$fixtures[$flavor->name . '_' . $error . '_left'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 			'stdout_hex' => ['', bin2hex('S')], 'catch_domain_error' => $error];
 	}
 	$directory = sys_get_temp_dir() . '/scpp-arithmetic-' . bin2hex(random_bytes(8));
@@ -150,7 +151,7 @@ $multi = (new Program_Frontend())->prepare_sources('main', [
 	'main' => new source_file('main', 'echo value() * 2; return 4 + 4;', flavor::php),
 	'cpp' => new source_file('cpp', 'int64 value() { return 2 + 3; }', flavor::cpp),
 ], new entry_target(31));
-$native_files = Cpp_Program::emit($multi)->files;
+$native_files = Lowered_Cpp_Program::emit($multi)->files;
 $fixtures['multifile'] = ['files' => $native_files, 'stdout_hex' => bin2hex('10')];
 if (isset($argv[1])) {
 	file_put_contents($argv[1], json_encode($fixtures, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");

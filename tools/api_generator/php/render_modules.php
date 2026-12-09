@@ -17,7 +17,7 @@ function renderHashes(array $plan, array &$files, array &$groups): void {
     $files['src/hash.cpp'] = BANNER . includeHeader($hashes['header']) . includeHeader('concrete_index_impl.hpp')
         . includeHeader('new') . includeHeader('cstring') . includeHeader('scalar_semantics.hpp') . $d;
     $base = __DIR__ . '/../../../runtime/src/hash/';
-    foreach (['concrete_index', 'hash_storage'] as $header) {
+    foreach (['concrete_index', 'hash_storage', 'weak_identity_table'] as $header) {
         $files["public/scpp/detail/$header.hpp"] = BANNER . readFile($base . $header . '.hpp');
     }
     $keys = positionIndexKeys($plan);

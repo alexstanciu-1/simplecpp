@@ -1,0 +1,14 @@
+data struct Point {
+    public int $x;
+    public vector<int> $samples;
+    public function __destruct() { echo "D", $this->x; }
+}
+
+function produce_points(bool $fail):vector<Point> {
+    $point Point = {x:9,samples:[10,11]};
+    $points vector<Point> = [];
+    $points[] = $point;
+    echo "{produce}";
+    if ($fail) throw new Exception("export source");
+    return $points;
+}

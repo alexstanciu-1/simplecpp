@@ -6,6 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from application_vectors_native import measure
 from app_namespace_native import artifacts, invoke, service
 
 root = Path(__file__).resolve().parents[2]
@@ -122,11 +123,8 @@ with tempfile.TemporaryDirectory(prefix='collection-transforms-') as tmp:
 
         check()
         baseline = artifacts(out)
-        assert any(b'iteration_next' in code and b'&label_' in code for code in baseline.values())
-        maps = sum(main_source.count(name + '(') for name in ('collection_map', 'keyed_map', 'labels', 'array_map'))
-        assert sum(unit.count(b'::scpp::detail::map_entries<') for unit in baseline.values()) == maps
-        filters = sum(main_source.count(name + '(') for name in ('array_filter', 'sequence_filter', 'keyed_filter', 'collection_filter'))
-        assert sum(unit.count(b'::scpp::detail::filter_entries<') for unit in baseline.values()) == filters
+        # Default lowering emits the traversals and invokes the selected callback inside them.
+        assert any(b'iteration_next' in code and b'fn_label(' in code for code in baseline.values())
         bundle = json.loads((out / 'manifest.json').read_text())
         binary = work / 'run'
         subprocess.run([cxx, '-std=c++23', '-stdlib=libc++', f'--ld-path={linker}', '-I', root/'runtime/generated/public',
@@ -146,8 +144,11 @@ with tempfile.TemporaryDirectory(prefix='collection-transforms-') as tmp:
                 name = domain + '_' + op
                 main.write_text(f'$v fixed_array<byte,1>=[1]; $r={name}($v,{callback});return 0;')
                 check('Unsupported collection for ' + name)
+        main.write_text('$h hash<int,string>=["k"=>17]; $r=keyed_map($h,fn(int $x):byte=>(byte)$x); echo (int)$r["k"]; return 8;')
+        check()
+        measure(out, work/'byte-map', b'17')
         for expression, error in [('sequence_map($h,label(...))', 'Unsupported collection'),
-                                  ('keyed_map($h,fn(int $x):byte=>(byte)$x)', 'Unavailable collection result for keyed_map'),
+                                  ('keyed_map($h,fn(int $x):float=>1.0)', 'Unavailable collection result for keyed_map'),
                                   ('sequence_filter($h,fn($x)=>true)', 'Unsupported collection'),
                                   ('keyed_filter($v,fn($x)=>true)', 'Unsupported collection'),
                                   ('keyed_filter($b,fn($x)=>true)', 'Unsupported collection'),

@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+enum lowered_weak_hash: string
+{
+	case string_observers = 'hash_weak_string';
+	case integer_observers = 'hash_weak_integer';
+	case owner_observers = 'hash_weak_owner';
+	case owner_cache = 'hash_live_weak_owner';
+	case string_cache = 'hash_live_weak_string';
+	case integer_cache = 'hash_live_weak_integer';
+
+	/** Both source policies use weak value storage. The cache's prepared type publishes live traversal. */
+	###:migration_stub:lowered_weak_hash:method:from_type
+	public static function from_type(type_definition $type): ?self
+	{
+		return null;
+	}
+
+	/** Concrete storage types requiring the observer table definition. */
+	###:migration_stub:lowered_weak_hash:method:uses_storage
+	public static function uses_storage(string $kind): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:lowered_weak_hash:method:drop
+	public function drop(): builtin_drop
+	{
+		throw new Exception("Unported lowered_weak_hash::drop");
+	}
+
+	###:migration_stub:lowered_weak_hash:method:key_slot
+	public function key_slot(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:lowered_weak_hash:method:iteration_slot
+	public function iteration_slot(): builtin_drop
+	{
+		throw new Exception("Unported lowered_weak_hash::iteration_slot");
+	}
+}

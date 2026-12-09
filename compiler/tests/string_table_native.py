@@ -5,7 +5,7 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+from collection_goal_native import check_static_table, revisions
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -28,14 +28,7 @@ def prove(work):
         ('qualification', source.replace("'CPATH'", '42'), 'String table requires string literals'),
         ('qualification', source, expected + values[1].encode()),
     ])
-    units = work / 'php-out/units'
-    cpp = next(p for p in units.rglob('*.cpp') if 'inline constexpr std::array<std::string_view, 11>' in p.read_text())
-    native = work / 'php-native-0'
-    graph = (native / 'build.ninja').read_text()
-    obj = native / re.search(r'^build (\S+\.o): compile ' + re.escape(str(cpp)) + r' ', graph, re.M)[1]
-    sections = subprocess.check_output(['readelf', '-SW', obj], text=True)
-    assert any('scpp_table_' in row and 'ENVIRONMENT' in row for row in sections.splitlines()), sections
-    assert '.init_array' not in sections, sections
+    check_static_table(work / 'php-native-0', 'ENVIRONMENT')
 
 
 if __name__ == '__main__':

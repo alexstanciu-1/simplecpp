@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Cpp_Boxes
+{
+	###:migration_stub:Cpp_Boxes:method:box_instruction
+	private function box_instruction(scalar_instruction $step, vector<string> $args): string
+	{
+		return "";
+	}
+}

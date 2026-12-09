@@ -1,0 +1,6 @@
+function endpoint_port(mysqli $connection): int {
+    $rows mysqli_cursor = db_open_typed_cursor($connection, "SELECT @@port", db_cursor_layout("i"));
+    $connection = new mysqli("invalid\0host");
+    if (db_connect_errno($connection) === 0 || db_cursor_advance($rows) !== 1) { return -1; }
+    return db_cursor_get_int($rows, 0);
+}

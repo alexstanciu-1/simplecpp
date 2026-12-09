@@ -40,10 +40,13 @@ with tempfile.TemporaryDirectory() as temp:
     bad = subprocess.run(cmd+[invalid],capture_output=True,text=True)
     assert bad.returncode and 'No selectable public field Missing' in bad.stderr and not bad.stdout
     (work/'selected.hpp').write_text(header)
-    run(cli+['program',work,model.name,facts,work/'out','js',model.name])
+    (work/'module.json').write_text(json.dumps({'entry': model.name, 'sources': [model.name]}))
+    exports = [name for c in fields for name in (short(c), f'make{short(c)}()')]
+    run(cli+['project',work,facts,work/'out',*(f'--native-model={name}' for name in exports)])
     manifest=json.loads((work/'out/manifest.json').read_text())
-    unit=work/'out'/manifest['sources'][model.name]
-    setup = [f'#include "{unit}"','#include "selected.hpp"','#include <iostream>',
+    models=work/'out'/manifest['artifact_names']['units/native_models.hpp']
+    units=[work/'out'/path for path in manifest['translation_units'] if path != 'entry.cpp']
+    setup = ['#include "selected.hpp"','#include <iostream>',
              'namespace h=App::selectors::catalog_hotels;', 'using namespace App::selected;',
              'int main(){ std::unordered_map<const void*,::scpp::int64> ids_by_object;']
     for c in fields:
@@ -79,10 +82,23 @@ with tempfile.TemporaryDirectory() as temp:
                  'for(auto& c:batch.cells){std::cout<<"C "<<c.row<<" "<<c.field<<" "<<c.index<<" ";'
                  'std::visit([](const auto& v){using T=std::decay_t<decltype(v)>;if constexpr(std::is_same_v<T,::scpp::string>)std::cout.write(v.data(),v.size());'
                  'else if constexpr(std::is_same_v<T,std::nullptr_t>)std::cout<<"null";else std::cout<<v;},c.value);std::cout<<"\\n";}std::cout<<"END\\n";}')
-    (work/'test.cpp').write_text('#include <array>\n#include <unordered_map>\n'+'\n'.join(setup+clear+['}']))
+    rollback = r'''
+    const auto rows = batch.rows.size(), cells = batch.cells.size(), sequences = batch.sequences.size();
+    int calls = 0;
+    identity_reader fail{&calls, [](void* context, std::string_view, const void*) -> std::optional<scpp::int64> {
+        if (++*static_cast<int*>(context) == 3) throw std::runtime_error("identity unavailable");
+        return 17;
+    }};
+    try { h::bind_rows(*Hotel[0].operator->(), choices[1], 123, batch, fail); return 1; }
+    catch (const std::runtime_error& error) {
+        if (std::string_view(error.what()) != "identity unavailable") return 2;
+    }
+    if (calls != 3 || batch.rows.size() != rows || batch.cells.size() != cells || batch.sequences.size() != sequences) return 3;
+    '''
+    (work/'test.cpp').write_text('#include <array>\n#include <unordered_map>\n'+'\n'.join(setup+[rollback]+clear+['}']))
     exe=work/'test'
     run([cc,'-std=c++23','-stdlib=libc++','-fuse-ld=mold','-O2','-I',repo/'runtime/generated/public',
-         work/'test.cpp',build/'libscpp_json.a',build/'libscpp_runtime.a','-o',exe])
+         '-I',models.parent,work/'test.cpp',*units,build/'libscpp_json.a',build/'libscpp_runtime.a','-o',exe])
     output=run([exe]).split('END\n')
     assert output.pop()==''
     for case,block in zip(cases,output,strict=True):

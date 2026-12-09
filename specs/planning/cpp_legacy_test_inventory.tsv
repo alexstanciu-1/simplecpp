@@ -1,0 +1,116 @@
+file	first_direct_call	calls	wsl_default_ctest	status
+compiler/tests/application_collection_fields_native.py	90	Cpp_Emitter		migrated; dev002 Clang replay passed all three flavors
+compiler/tests/application_collection_iteration_native.py	94	Cpp_Emitter		migrated synchronous and suspended replay; Clang native lifetime verified on dev002
+compiler/tests/arithmetic.php	87	Cpp_Emitter, Cpp_Program::emit	compiler_arithmetic	migrated to IR C++
+compiler/tests/assignments.php	55	Cpp_Emitter	compiler_assignments	migrated to IR C++
+compiler/tests/ast_preparation.php	48	Cpp_Emitter, Cpp_Program::emit	compiler_ast_preparation	migrated to IR C++
+compiler/tests/async.php	47	Cpp_Emitter		migrated; explicit legacy mode retained for archived task-publication benchmarks
+compiler/tests/bitwise.php	108	Cpp_Emitter	compiler_bitwise	migrated to IR C++
+compiler/tests/boxed_record_decode.php	29	Cpp_Emitter	compiler_boxed_record_decode	migrated to IR C++ with native structural decoder
+compiler/tests/boxed_scalars.php	71	Cpp_Emitter, Cpp_Program::emit	compiler_boxed_scalars	migrated to IR C++
+compiler/tests/byte_alias.php	81	Cpp_Emitter	compiler_byte_alias	migrated to IR C++
+compiler/tests/carrier_participation.php	61	Cpp_Emitter	compiler_carrier_participation_native	migrated to IR C++
+compiler/tests/carrier_types.php	112	Cpp_Program::emit	compiler_carrier_types	migrated to IR C++
+compiler/tests/carrier_values.php	68	Cpp_Emitter, Cpp_Program::emit	compiler_carrier_values	migrated to IR C++
+compiler/tests/casts.php	115	Cpp_Emitter, Cpp_Program::emit	compiler_casts	migrated to IR C++
+compiler/tests/coalesce.php	28	Cpp_Emitter	compiler_coalesce	migrated to IR C++
+compiler/tests/coalesce_assignment.php	31	Cpp_Emitter	compiler_coalesce_assignment	migrated to IR C++
+compiler/tests/collection_clear.php	105	Cpp_Emitter	compiler_collection_clear	migrated to IR C++
+compiler/tests/collection_fields.php	114	Cpp_Emitter	compiler_collection_fields	migrated to IR C++
+compiler/tests/collection_has.php	119	Cpp_Emitter	compiler_collection_has	migrated to IR C++
+compiler/tests/collection_references.php	115	Cpp_Emitter	compiler_collection_references	migrated to IR C++
+compiler/tests/collection_remove.php	123	Cpp_Emitter	compiler_collection_remove	migrated to IR C++
+compiler/tests/comparisons.php	90	Cpp_Emitter, Cpp_Program::emit	compiler_comparisons	migrated to IR C++
+compiler/tests/compounds.php	62	Cpp_Emitter, Cpp_Program::emit	compiler_compounds	migrated to IR C++
+compiler/tests/conditions.php	61	Cpp_Emitter, Cpp_Program::emit	compiler_conditions	migrated to IR C++
+compiler/tests/constants.php	76	Cpp_Emitter, Cpp_Program::emit	compiler_constants	migrated to IR C++
+compiler/tests/declaration_facts.php	61	Cpp_Emitter	compiler_declaration_facts	migrated to IR C++
+compiler/tests/direct_lowering.php	58	Cpp_Emitter	compiler_direct_lowering	migrated to IR C++
+compiler/tests/echo_chain.php	68	Cpp_Emitter	compiler_echo_chain	migrated to IR C++
+compiler/tests/entry.php	19	Cpp_Emitter	compiler_entry	migrated to IR C++
+compiler/tests/entry_binding.php	61	Cpp_Emitter	compiler_entry_binding	migrated to IR C++
+compiler/tests/entry_scaling.php	50	Cpp_Emitter		migrated to IR C++
+compiler/tests/enum_fields.php	95	Cpp_Emitter	compiler_enum_fields	migrated to IR C++
+compiler/tests/enum_from_value.php	90	Cpp_Emitter	compiler_enum_from_value	migrated to IR C++
+compiler/tests/enum_methods.php	84	Cpp_Emitter	compiler_enum_methods	migrated to IR C++
+compiler/tests/enum_name.php	68	Cpp_Emitter	compiler_enum_name	migrated to IR C++
+compiler/tests/enum_strings.php	68	Cpp_Emitter	compiler_enum_strings	migrated to IR C++
+compiler/tests/enums.php	122	Cpp_Emitter	compiler_enums	migrated to IR C++
+compiler/tests/family_conversions.php	95	Cpp_Emitter	compiler_family_conversions	migrated to IR C++
+compiler/tests/float_arithmetic.php	76	Cpp_Emitter	compiler_float_arithmetic	migrated to IR C++
+compiler/tests/float_compounds.php	84	Cpp_Emitter	compiler_float_compounds	migrated to IR C++
+compiler/tests/float_updates.php	96	Cpp_Emitter	compiler_float_updates	migrated to IR C++
+compiler/tests/floating.php	79	Cpp_Emitter	compiler_floating	migrated to IR C++
+compiler/tests/for.php	104	Cpp_Emitter, Cpp_Program::emit	compiler_for	migrated to IR C++
+compiler/tests/foreach.php	72	Cpp_Emitter	compiler_foreach	migrated to IR C++
+compiler/tests/functions.php	76	Cpp_Emitter, Cpp_Program::emit	compiler_functions	migrated to IR C++
+compiler/tests/globals.php	106	Cpp_Program::emit	compiler_globals	migrated to IR C++
+compiler/tests/hash_contains.php	36	Cpp_Emitter	compiler_hash_contains	migrated to IR C++
+compiler/tests/hash_operations.php	65	Cpp_Emitter, Cpp_Program::emit	compiler_hash_operations	migrated to IR C++
+compiler/tests/hash_types.php	116	Cpp_Program::emit	compiler_hash_types	migrated to IR C++
+compiler/tests/imports.php	70	Cpp_Program::emit	compiler_imports	migrated to IR C++
+compiler/tests/indexed_compounds.php	111	Cpp_Emitter	compiler_indexed_compounds	migrated to IR C++
+compiler/tests/indexed_updates.php	112	Cpp_Emitter	compiler_indexed_updates	migrated to IR C++
+compiler/tests/inference.php	67	Cpp_Emitter	compiler_inference	migrated to IR C++
+compiler/tests/integer_compounds.php	88	Cpp_Emitter	compiler_integer_compounds	migrated to IR C++
+compiler/tests/integer_promotion.php	99	Cpp_Emitter	compiler_integer_promotion	migrated to IR C++
+compiler/tests/integer_unary_updates.php	88	Cpp_Emitter	compiler_integer_unary_updates	migrated to IR C++
+compiler/tests/interpolation.php	110	Cpp_Emitter, Cpp_Program::emit	compiler_interpolation	migrated to IR C++
+compiler/tests/iterator.php	82	Cpp_Emitter	compiler_iterator	migrated to IR C++
+compiler/tests/keyed_initialization.php	42	Cpp_Emitter, Cpp_Program::emit	compiler_keyed_initialization	migrated to IR C++
+compiler/tests/list_initialization.php	38	Cpp_Emitter, Cpp_Program::emit	compiler_list_initialization	migrated to IR C++
+compiler/tests/list_initialization_benchmark.php	30	Cpp_Emitter		legacy bulk versus append benchmark baseline
+compiler/tests/logical.php	86	Cpp_Emitter	compiler_logical	migrated to IR C++
+compiler/tests/loops.php	81	Cpp_Emitter, Cpp_Program::emit	compiler_loops	migrated to IR C++
+compiler/tests/lowering_catalog.php	17	Cpp_Program::emit	compiler_lowering_catalog	migrated to IR C++
+compiler/tests/manifests.php	67	Cpp_Program::emit	compiler_manifests	migrated to IR C++
+compiler/tests/match_conditions.php	30	Cpp_Emitter	compiler_match_conditions	migrated to IR C++
+compiler/tests/mixed_arithmetic.php	83	Cpp_Emitter	compiler_mixed_arithmetic	migrated to IR C++
+compiler/tests/mixed_carrier_equality.php	50	Cpp_Emitter	compiler_mixed_carrier_equality_native	migrated to IR C++
+compiler/tests/mixed_compounds.php	84	Cpp_Emitter	compiler_mixed_compounds	migrated to IR C++
+compiler/tests/mixed_equality.php	80	Cpp_Emitter	compiler_mixed_equality	migrated to IR C++
+compiler/tests/mixed_numeric_families.php	84	Cpp_Emitter	compiler_mixed_numeric_families	migrated to IR C++
+compiler/tests/mixed_ordering.php	75	Cpp_Emitter	compiler_mixed_ordering	migrated to IR C++
+compiler/tests/modules.php	64	Cpp_Program::emit	compiler_modules	migrated to IR C++
+compiler/tests/namespaces.php	72	Cpp_Program::emit	compiler_namespaces	migrated to IR C++
+compiler/tests/optional_integers.php	139	Cpp_Emitter	compiler_optional_integers	migrated to IR C++
+compiler/tests/output.php	34	Cpp_Emitter	compiler_output	migrated to IR C++
+compiler/tests/parameter_defaults.php	68	Cpp_Emitter, Cpp_Program::emit	compiler_parameter_defaults	migrated to IR C++
+compiler/tests/php_builtin_admission.php	9	Cpp_Emitter	compiler_php_builtin_admission_native	migrated to IR C++
+compiler/tests/php_carrier_casts.php	9	Cpp_Emitter	compiler_php_carrier_casts_native	migrated to IR C++
+compiler/tests/php_carrier_implicit.php	99	Cpp_Emitter	compiler_php_carrier_implicit_native	migrated to IR C++
+compiler/tests/php_carrier_implicit_matrix.php	18	Cpp_Emitter	compiler_php_carrier_implicit_matrix	prepared conversion matrix and lowered nullable text checks
+compiler/tests/php_carrier_operators.php	9	Cpp_Emitter	compiler_php_carrier_operators_native, compiler_php_carrier_operator_failures_native	migrated to IR C++
+compiler/tests/php_carrier_writes.php	9	Cpp_Emitter	compiler_php_carrier_writes_native, compiler_php_carrier_write_failures_native	migrated to IR C++
+compiler/tests/php_decimal_arguments.php	10	Cpp_Emitter	compiler_php_decimal_arguments	migrated to IR C++
+compiler/tests/php_reference_binding.php	9	Cpp_Emitter	compiler_php_reference_binding_native	migrated to IR C++
+compiler/tests/php_take.php	9	Cpp_Emitter	compiler_php_take_native	migrated to IR C++
+compiler/tests/populated_vectors.php	19	Cpp_Emitter	compiler_populated_vectors	migrated to IR C++
+compiler/tests/power.php	81	Cpp_Emitter	compiler_power	migrated to IR C++
+compiler/tests/prepared_index_roots.php	28	Cpp_Emitter	compiler_prepared_index_roots	migrated to IR C++
+compiler/tests/program.php	26	Cpp_Program::emit	compiler_program	migrated to IR C++
+compiler/tests/python_frontend.php	154	Cpp_Emitter	compiler_python_frontend	migrated to IR C++
+compiler/tests/reference_parameters.php	86	Cpp_Emitter, Cpp_Program::emit	compiler_reference_parameters	migrated to IR C++
+compiler/tests/retention/close_timing.php	43	Cpp_Program::emit		migrated to IR C++
+compiler/tests/retention/gates.php	89	Cpp_Program::emit	compiler_publication_gates	migrated to IR C++
+compiler/tests/scalars.php	82	Cpp_Emitter	compiler_scalars	migrated to IR C++
+compiler/tests/signature_dependency_visitor.php	33	legacy static method	compiler_signature_dependency_visitor	lowered contract publication
+compiler/tests/string_equality.php	68	Cpp_Emitter	compiler_string_equality	migrated to IR C++
+compiler/tests/string_index.php	59	Cpp_Emitter, Cpp_Program::emit	compiler_string_index	migrated to IR C++
+compiler/tests/strings.php	54	Cpp_Emitter	compiler_strings	migrated to IR C++
+compiler/tests/strlen.php	40	Cpp_Emitter, Cpp_Program::emit	compiler_strlen	migrated to IR C++
+compiler/tests/text_casts.php	49	Cpp_Emitter, Cpp_Program::emit	compiler_text_casts	migrated to IR C++
+compiler/tests/transfers.php	71	Cpp_Emitter	compiler_transfers	migrated to IR C++
+compiler/tests/typed_functions.php	93	Cpp_Emitter, Cpp_Program::emit	compiler_typed_functions	migrated to IR C++
+compiler/tests/unary.php	63	Cpp_Emitter, Cpp_Program::emit	compiler_unary	migrated to IR C++
+compiler/tests/updates.php	61	Cpp_Emitter, Cpp_Program::emit	compiler_updates	migrated to IR C++
+compiler/tests/value_passing.php	100	Cpp_Emitter	compiler_value_passing	migrated to IR C++
+compiler/tests/vector_copies.php	89	Cpp_Emitter	compiler_vector_copies	migrated to IR C++
+compiler/tests/vector_operations.php	57	Cpp_Emitter, Cpp_Program::emit	compiler_vector_operations	migrated to IR C++
+compiler/tests/vector_types.php	120	Cpp_Program::emit	compiler_vector_types	migrated to IR C++
+compiler/tests/yield.php	85	Cpp_Emitter	compiler_yield	migrated to IR C++
+compiler/tests/yield_foreach.php	30	Cpp_Emitter	compiler_yield_foreach	migrated to IR C++
+tests/strlen_benchmark/measure.php	10	Cpp_Emitter		legacy benchmark baseline
+tests/text_cast_benchmark/measure.php	19	Cpp_Emitter		legacy benchmark baseline
+tests/vector_storage/emit.php	16	Cpp_Emitter		legacy generated append-cursor baseline
+tools/api_generator/tests/collection_arguments.py	16	Cpp_Emitter	collection_argument_targets	IR emission and shared native bulk factory probe

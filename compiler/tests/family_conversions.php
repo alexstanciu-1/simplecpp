@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{Lowered_Cpp_Program, flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -92,7 +93,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (' . $var('global_byte') . '==255 && BOOL_BYTE==1) { echo "Y"; } return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated prepared facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('YYYYYYYY')];
 	$known = $prepare($decl('byte', '255.9') . 'return 8;');
@@ -113,19 +114,16 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $fn('byte_to_bool', $param('byte', 'v'), 'bool', 'return ' . $v . ';')
 		. $fn('bool_to_byte', $param('bool', 'v'), 'byte', 'return ' . $v . ';');
 	$observer = file_get_contents(__DIR__ . '/family_conversions_observer.cpp');
-	foreach (['float_to_byte', 'byte_to_float', 'byte_to_bool', 'bool_to_byte'] as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry',
-		(new Cpp_Emitter())->emit($prepare($source . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($source . 'return 8;'), $observer),
+		'stdout_hex' => ''];
 	$failure = $fn('outside', '', 'float', 'echo "X"; return 256.0;') . $decl('byte', 'outside()') . 'return 8;';
-	$fixtures[$flavor->name . '_once'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+	$fixtures[$flavor->name . '_once'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 		'stdout_hex' => bin2hex('X'), 'catch_out_of_range' => true];
 	foreach ([-1, 0, 255, 256] as $input) {
 		$source = $fn('number', '', 'int', 'echo "N"; return ' . $input . ';')
 			. $decl('byte', 'number()') . 'echo (int)' . $x . '; return 8;';
-		$cpp = (new Cpp_Emitter())->emit($prepare($source));
-		verify(str_contains($cpp, 'scpp::checked_int64_to_uint8(number_())'),
+		$cpp = Lowered_Cpp_Program::standalone($prepare($source));
+		verify(preg_match('/(v\d+) = fn_number\(\);\s*const int64_t v\d+ = scpp::checked_int64_to_uint8\(\1\);/', $cpp) === 1,
 			'Direct int return must feed the checked helper unchanged');
 		$outside = $input < 0 || $input > 255;
 		$fixtures[$flavor->name . '_checked_call_' . $input] = ['cpp' => $cpp,

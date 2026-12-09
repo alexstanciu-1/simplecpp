@@ -18,7 +18,7 @@ foreach ($session->entry->sources as $source) {
     if ($digest !== hash('sha256', file_get_contents($path))) throw new RuntimeException($path);
     $rows[$key] = ['flavor' => $source->flavor->value, 'sha256' => $digest];
 }
-$bundle = scpp\compiler\Cpp_Program::assemble($session->entry_key(), array_fill_keys(array_keys($rows), ''));
+$bundle = scpp\compiler\Cpp_Bundle_Assembly::assemble($session->entry_key(), array_fill_keys(array_keys($rows), ''));
 foreach ($bundle->source_units as $key => $unit) $rows[$key]['unit'] = $unit;
 echo json_encode($rows, JSON_THROW_ON_ERROR);
 '''

@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 repo = Path(__file__).resolve().parents[5]
-files = ('05_backend/cpp/strings.phs', 'host/regex.phs', 'host/fragment_worker.phs', 'types/conversion.phs')
+files = ('05_backend/cpp_support/strings.phs', 'host/regex.phs', 'host/fragment_worker.phs', 'types/conversion.phs')
 with tempfile.TemporaryDirectory(prefix='scpp-declarations-') as tmp:
     work = Path(tmp)
     app = work / 'app'

@@ -26,7 +26,8 @@ final class Incremental_Project
 
 	/** CONSTRUCTOR */
 	###:migration_stub:class:Incremental_Project:method:__construct
-	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null)
+	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null,
+		vector<string> $native_models = [])
 	{
 		throw new \Exception("Unported class:Incremental_Project:method:__construct");
 	}

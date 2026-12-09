@@ -1,0 +1,63 @@
+"""Compile each error-handling fixture through both IR emitters and compare all observable outputs."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--php', default='php')
+parser.add_argument('--clang', default='clang++-18')
+parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
+parser.add_argument('--check-leaks', action='store_true')
+parser.add_argument('--case', choices=('error_take', 'error_result', 'error_regions', 'error_exits'))
+args = parser.parse_args()
+
+
+def verify(mode, fixture, work, cases):
+    out = work / fixture / mode
+    source = root / 'compiler/tests/fixtures/lowered_ir' / fixture
+    subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, source, out], cwd=root,
+                   env={**os.environ, 'XDEBUG_MODE': 'off'}, check=True, stdout=subprocess.DEVNULL)
+    units = sorted(out.rglob('*.ll' if mode == 'llvm' else '*.cpp'))
+    if mode == 'llvm':
+        if fixture == 'error_regions':
+            dump = out / 'dump'
+            subprocess.run([args.php, 'compiler/tools/lowered_ir.php', 'dump', source, dump],
+                           cwd=root, check=True, stdout=subprocess.DEVNULL)
+            functions = (dump / 'provider.ir').read_text().split('symbol func:')
+            saved = next(body for body in functions if body.startswith('saved_price\n'))
+            assert 'symbol func:' + saved == (source / 'saved_price.ir').read_text()
+        for unit in units:
+            subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
+        native = root / 'compiler/05_backend/emit_llvm/native'
+        units += [native / 'entry.cpp', native / 'cleanup.cpp', native / 'errors.cpp']
+        if fixture == 'error_result':
+            units.append(native / 'owners.cpp')
+    app = out / 'app'
+    subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
+                    *units, args.archive, *(['-fsanitize=leak'] if args.check_leaks else []), '-o', app], check=True)
+    for argv, expected in cases:
+        run = subprocess.run([app, *argv], capture_output=True, timeout=5)
+        assert (run.returncode, run.stdout, run.stderr) == expected, (fixture, mode, run)
+
+
+with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
+    cases = {
+        'error_take': [([], (0, b'101:02', b''))],
+        'error_exits': [([], (0, b'DIO' + b'A\0B' * 24 + b':0117', b'')),
+                        (['guard'], (1, b'DF', b'sequence_index_out_of_range\n')),
+                        (['saved'] * 2, (0, b'DIOinstead', b'')),
+                        (['rethrow'] * 3, (0, b'Ffirst', b'')),
+                        (['range'] * 4, (1, b'F', b'Entry return is outside native int range\n'))],
+        'error_result': [([], (0, b'17:Exception:provider.phs:9:Exception:' + b'A\0B' * 24 + b':7D', b'')),
+                         (['constructor'], (0, b'17:Exception:provider.phs:9:ExceptionD:constructor failed', b''))],
+        'error_regions': [([], (0, b'17:Bsame:parent:DF17:DIODIO7', b'')),
+                          (['fail'], (0, b'17:Bsame:parent:DF17:DIOreplacement', b''))],
+    }
+    jobs = [pool.submit(verify, mode, case, Path(tmp), expected)
+            for case, expected in cases.items() if args.case in (None, case) for mode in ('cpp', 'llvm')]
+    for job in jobs:
+        job.result()

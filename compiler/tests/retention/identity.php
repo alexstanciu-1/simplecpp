@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use scpp\compiler\{Cpp_Emitter, Incremental_Preparation, Project_Compiler, Source_Frontend, Symbol_Publication, diagnostic, diagnostic_group,
+use scpp\compiler\{Lowered_Cpp_Program, Incremental_Preparation, Project_Compiler, Source_Frontend, Symbol_Publication, diagnostic, diagnostic_group,
 	ast_extent_reference, compilation_session, entry_target, fixed_array_type, flavor, source_file, type_registry};
 
 /** The old session remains a reader even when its registrations have been retired. */
@@ -67,24 +67,22 @@ function verify_identity_retirement(string $app): void
 	verify($check($current) === $message && $check($compiler->frontend($app)) === $message, 'Restored cycle diagnostics differ');
 }
 
-/** One emitter can outlive every binding that it named. */
+/** Emitting a later unit must neither reuse its predecessor's bindings nor retain its syntax. */
 function verify_identity_emission(): void
 {
 	$frontend = new Source_Frontend();
-	$emitter = new Cpp_Emitter();
-	$names = new ReflectionProperty($emitter, 'binding_names');
-	$previous = [];
-	$entries = [];
-	foreach (['first', 'second'] as $name) {
-		$source = new source_file('main', '$' . $name . '=7;return $' . $name . ';', flavor::php);
-		$entry = $frontend->prepare($source, new entry_target(31));
-		verify($emitter->emit($entry) === (new Cpp_Emitter())->emit($entry), 'Reused emitter differs from fresh emission');
-		$current = $names->getValue($emitter);
-		verify($current !== [] && array_intersect_key($previous, $current) === [], 'Emitter retained a prior unit binding');
-		$previous = $current;
-		// Keep prior syntax alive across the next emission so its IDs cannot be recycled.
-		$entries[] = $entry;
-	}
+	$prepare = static fn(string $name, int $value) => $frontend->prepare(new source_file('main',
+		'$' . $name . '=' . $value . ';return $' . $name . ';', flavor::php), new entry_target(31));
+	$first = $prepare('first', 7);
+	$old = WeakReference::create($first->file);
+	$original = Lowered_Cpp_Program::standalone($first);
+	$second = Lowered_Cpp_Program::standalone($prepare('second', 11));
+	verify($second !== $original && $second === Lowered_Cpp_Program::standalone($prepare('second', 11)),
+		'Second unit differs from fresh emission');
+	verify(Lowered_Cpp_Program::standalone($first) === $original, 'Later emission changed the retained unit');
+	unset($first);
+	gc_collect_cycles();
+	verify($old->get() === null, 'Lowering retained retired syntax');
 }
 
 /** Components stay alive throughout. A canonical specialization survives exactly as long as a caller holds it. */

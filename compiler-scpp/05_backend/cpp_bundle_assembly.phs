@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Native translation units followed by dependency archives in their original link order. */
+struct cpp_native_inputs
+{
+	public private(set) vector<string> $sources;
+	public private(set) vector<string> $links;
+
+	public function __construct(set:$sources, set:$links)
+	{
+	}
+}
+
+abstract class Cpp_Bundle_Assembly
+{
+	###:migration_map:class:Cpp_Bundle_Assembly:method:native_inputs:return:from:tuple:to:cpp_native_inputs
+	###:migration_stub:class:Cpp_Bundle_Assembly:method:native_inputs
+	public static function native_inputs(prepared_program $program): cpp_native_inputs
+	{
+		throw new Exception("Declaration stub");
+	}
+
+	###:migration_stub:class:Cpp_Bundle_Assembly:method:assemble
+	public static function assemble(string $entry_path, hash<string,string> $bodies, string $root = 'App', ?string $entry_adapter = null): cpp_program_output
+	{
+		throw new Exception("Declaration stub");
+	}
+
+	###:migration_stub:class:Cpp_Bundle_Assembly:method:main_adapter
+	public static function main_adapter(string $root, string $function = 'scpp_entry_body'): string
+	{
+		return "";
+	}
+}

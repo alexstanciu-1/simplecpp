@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend,
 	Syntax_Inspection, Compilation_Inspection, ast_cast_expression, value_conversion, type_int64};
 
 function verify(bool $ok, string $message): void
@@ -112,14 +113,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'return (int) (8.99);';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Cast lowering mutated prepared facts');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($matrix_output . "9-812558C8a\0b9YF")];
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare differs');
 	foreach (['(byte) 256' => 'outside uint8 range', '(byte) (int) -1.5' => 'outside uint8 range',
 		'(int) 1e100' => 'outside int64 range', '(void) 8' => 'Unsupported cast target',
 		'(bool) "yes"' => 'Unsupported explicit conversion'] as $invalid => $message) {
@@ -140,7 +141,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	foreach (['byte' => ['int', '300'], 'int' => ['float', '1e100']] as $target => [$source, $value]) {
 		$failure = $fn('outside', '', $source, 'echo "X"; return ' . $value . ';')
 			. $decl('bad', $target, '(' . $target . ') outside()') . 'return 8;';
-		$fixtures[$flavor->name . '_' . $target . '_range'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+		$fixtures[$flavor->name . '_' . $target . '_range'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 			'stdout_hex' => bin2hex('X'), 'catch_out_of_range' => true];
 	}
 	$directory = sys_get_temp_dir() . '/scpp-casts-' . bin2hex(random_bytes(8));
@@ -173,7 +174,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$sources[$path] = $file->source();
 		}
 		$program = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
-		$native_files = Cpp_Program::emit($program)->files;
+		$native_files = Lowered_Cpp_Program::emit($program)->files;
 		$fixtures[$flavor->name . '_recovery'] = ['files' => $native_files, 'stdout_hex' => bin2hex('8')];
 		$write('float', '98.75');
 		$session = $compiler->frontend($directory, $session);

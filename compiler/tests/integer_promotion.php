@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -96,13 +97,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	foreach ($checks as $expression) $code .= 'if (' . $expression . ') { echo "Y"; } else { echo "N"; }';
 	$entry = $prepare($code . 'return 8;');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex(str_repeat('Y', count($checks)))];
 	foreach (['/', '%'] as $operator) {
 		foreach (['(byte)0', '0'] as $zero) {
 			$entry = $prepare('return (int)((byte)8 ' . $operator . ' ' . $zero . ');');
-			$fixtures[$flavor->name . '_zero_' . count($fixtures)] = ['cpp' => (new Cpp_Emitter())->emit($entry),
+			$fixtures[$flavor->name . '_zero_' . count($fixtures)] = ['cpp' => Lowered_Cpp_Program::standalone($entry),
 				'stdout_hex' => '', 'catch_domain_error' => $operator === '/' ? 'division_by_zero' : 'modulo_by_zero'];
 		}
 	}

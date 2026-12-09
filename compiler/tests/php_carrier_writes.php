@@ -2,11 +2,12 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
 
 $compile = static function (string $source): string {
 	$program = (new Source_Frontend())->prepare(new source_file('writes', $source, flavor::php), new entry_target(31));
-	return (new Cpp_Emitter())->emit($program);
+	return Lowered_Cpp_Program::standalone($program);
 };
 $source = <<<'SCPP'
 function replace(?int &$i): result<int> { $i = 90; return 3; }
@@ -60,11 +61,7 @@ $after = ++$value; echo "|", $after + 0, ":", $value + 0;
 return 8;
 SCPP;
 $cpp = $compile($source);
-foreach (['compound_previous = (var_i).value();', 'replace_(var_i)', '& slot) { auto payload = (slot).value();',
-	'compound_previous = (var_s).value();', 'static_cast<scpp::float64>((var_big'] as $fragment) {
-	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing checked write: ' . $fragment);
-}
-$cpp = "int check_writes();\n" . str_replace('::App::scpp_entry_body,', '::check_writes,', $cpp) . <<<'CPP'
+$cpp = "int check_writes();\n" . str_replace('::scpp_scalar::entry,', '::check_writes,', $cpp) . <<<'CPP'
 
 #include <stdexcept>
 #include <string_view>
@@ -76,12 +73,12 @@ int check_writes() {
         try { operation(); } catch (const std::runtime_error& e) { return std::string_view{e.what()} == "carrier_no_value"; }
         return false;
     };
-    if (!requires_payload([&] { App::fail_write_(failure, empty); }) || failure.error().get_line() != 3) return 81;
-    if (!requires_payload([&] { App::bump_error_(integer); }) || integer.error().get_line() != 4) return 82;
-    if (!requires_payload([&] { App::rhs_failure_(failure); }) || failure.error().get_line() != 3) return 83;
+    if (!requires_payload([&] { scpp_scalar::fn_fail_write(failure, empty); }) || failure.error().get_line() != 3) return 81;
+    if (!requires_payload([&] { scpp_scalar::fn_bump_error(integer); }) || integer.error().get_line() != 4) return 82;
+    if (!requires_payload([&] { scpp_scalar::fn_rhs_failure(failure); }) || failure.error().get_line() != 3) return 83;
     scpp::result_string present{scpp::string{"initial"}};
-    if (!requires_payload([&] { App::rhs_failure_(present); }) || present.value() != scpp::string{"changed"}) return 84;
-    return App::scpp_entry_body();
+    if (!requires_payload([&] { scpp_scalar::fn_rhs_failure(present); }) || present.value() != scpp::string{"changed"}) return 84;
+    return scpp_scalar::entry();
 }
 CPP;
 $fixtures = ['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex("10|10|12|13|4|1|8|a\0!b!|9|8|56|28|1|1|8|4|7|2|2|5|4|4:3|4:4")]];

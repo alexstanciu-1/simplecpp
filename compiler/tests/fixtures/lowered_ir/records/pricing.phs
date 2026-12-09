@@ -1,0 +1,8 @@
+namespace Pricing {
+    use Billing\Invoice;
+    function seed(): int { return 1; }
+    function revise(Invoice $value): Invoice {
+        $value->factor = seed();
+        return $value;
+    }
+}

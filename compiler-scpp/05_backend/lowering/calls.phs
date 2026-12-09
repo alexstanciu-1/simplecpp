@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_staged_record
+{
+	public private(set) record_type_definition $type;
+	public private(set) scalar_place $staged;
+
+	public function __construct(set:$type, set:$staged)
+	{
+	}
+}
+
+trait Scalar_Calls
+{
+	###:migration_stub:Scalar_Calls:method:pack
+	private function pack(ast_expression $source): ir_scalar_operand
+	{
+		throw new Exception("Unported Scalar_Calls::pack");
+	}
+
+	###:migration_stub:Scalar_Calls:method:awaited_operand
+	private function awaited_operand(ast_expression $expression): ast_expression
+	{
+		throw new Exception("Unported Scalar_Calls::awaited_operand");
+	}
+
+	###:migration_stub:Scalar_Calls:method:suspending_operand
+	private function suspending_operand(ast_expression $e): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Scalar_Calls:method:pack_snapshot
+	private function pack_snapshot(ast_expression $source): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Calls:method:scoped_call_statement
+	private function scoped_call_statement(ast_call_expression $site): void
+	{
+	}
+
+	###:migration_stub:Scalar_Calls:method:call
+	private function call(ast_call_expression $site, ?scalar_place $destination = null): ir_scalar_operand
+	{
+		throw new Exception("Unported Scalar_Calls::call");
+	}
+
+	###:migration_stub:Scalar_Calls:method:file_once
+	private function file_once(ast_file_call $site): int
+	{
+		throw new Exception("Unported Scalar_Calls::file_once");
+	}
+
+	###:migration_stub:Scalar_Calls:method:call_value
+	private function call_value(ast_call_expression $site, ?scalar_place $destination): ir_scalar_operand
+	{
+		throw new Exception("Unported Scalar_Calls::call_value");
+	}
+
+	###:migration_stub:Scalar_Calls:method:collection_count
+	private function collection_count(ast_expression $source): ir_scalar_word
+	{
+		throw new Exception("Unported Scalar_Calls::collection_count");
+	}
+
+	###:migration_stub:Scalar_Calls:method:bound_call
+	private function bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination, ?scalar_place $receiver = null, ?scalar_place $indirect = null, bool $blocking = false, ?scalar_place $control = null): ir_scalar_operand
+	{
+		throw new Exception("Unported Scalar_Calls::bound_call");
+	}
+
+	###:migration_stub:Scalar_Calls:method:discard_static_qualifier
+	private function discard_static_qualifier(ast_expression $qualifier): void
+	{
+	}
+
+	###:migration_stub:Scalar_Calls:method:observable_staging_copy
+	private function observable_staging_copy(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Scalar_Calls:method:staged_record_boundary
+	private function staged_record_boundary(ast_invocation_expression $site, scalar_signature $signature, ?ast_function_declaration $target): ?int
+	{
+		return null;
+	}
+
+	###:migration_stub:Scalar_Calls:method:move_staged_arguments
+	private function move_staged_arguments(hash<lowered_staged_record,int> &$staged_records, hash<ir_scalar_operand,int> &$args): void
+	{
+	}
+
+	###:migration_stub:Scalar_Calls:method:arguments
+	private function arguments(ast_invocation_expression $site, scalar_signature $signature, bool $has_receiver, ?ast_function_declaration $constructor = null): vector<ir_scalar_operand>
+	{
+		throw new Exception("Unported Scalar_Calls::arguments");
+	}
+
+	###:migration_stub:Scalar_Calls:method:default_operand
+	private function default_operand(scalar_signature $signature, int $slot, ?ast_parameter_declaration $parameter = null): ir_scalar_operand
+	{
+		throw new Exception("Unported Scalar_Calls::default_operand");
+	}
+
+	###:migration_stub:Scalar_Calls:method:callback_operand
+	private function callback_operand(ast_expression $operand): scalar_place
+	{
+		throw new Exception("Unported Scalar_Calls::callback_operand");
+	}
+}

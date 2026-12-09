@@ -1,0 +1,3 @@
+function width(vector<int> $items): int { return count($items); }
+function at_key(vector<int> $items, int $key = 0): int { return $items[$key]; }
+function read_hash(hash<int,int> $items, int $key): int { return $items[$key]; }

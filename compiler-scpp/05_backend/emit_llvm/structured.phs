@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Llvm_Structured
+{
+	/** Visit flattened instructions in order without allocating a second instruction vector. */
+	###:migration_stub:Llvm_Structured:method:instructions
+	public static function instructions(vector<lowered_step> $steps, function<void(lowered_step)> $visit): void
+	{
+	}
+}

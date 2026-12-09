@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Emit record descriptors and call the native buffer operations with resolved element lifetimes. */
+trait Llvm_Sequences
+{
+	private function uses_native_sequence_policy(string $type): bool
+	{
+		$layout = $this->layouts[$type] ?? null;
+		return $layout !== null && ($layout->stored_value !== null || $layout->owner_element_type() !== null);
+	}
+
+	/** Request one adapter per layout and publish the authored cleanup entry it calls. */
+	private function stored_value_functions(string $type): string
+	{
+		$prefix = 'scpp_stored_' . $type;
+		$this->runtime_calls[$prefix] ??= new Llvm_Stored_Value($this->layouts[$type], $this->layouts);
+		if ($this->layouts[$type]->stored_value !== null) $this->scalar_helpers[$prefix] = "define weak_odr void @${prefix}_drop(ptr %value) nounwind {\n  call void @drop_$type(ptr %value)\n  ret void\n}\n";
+		return $prefix;
+	}
+
+	private function initialize_stored_sequence(string $type, string $address): string
+	{
+		$prefix = $this->stored_value_functions($type);
+		$this->scalar_helpers[$prefix . '_init'] = "declare void @${prefix}_init(ptr) nounwind\n";
+		$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
+		return "  call void @${prefix}_init(ptr $address)\n";
+	}
+
+	/** Erased sequence slots store integer bits directly and records by their named layout. */
+	private static function sequence_ir_type(string $type): string
+	{
+		if ($type === 'i64') return 'i64';
+		return in_array($type, lowered_layout::NARROW_WORDS, true) ? 'i' . substr($type, 1) : "%$type";
+	}
+
+	/** Select the same element lifetime for a local vector and an embedded vector. */
+	private static function sequence_runtime_kind(string $type): string
+	{
+		return match ($type) {
+			'vector_string', 'hash_string_string', 'hash_string_int64', 'hash_string', 'hash_vector', 'hash_callable', 'hash_nested_string', 'hash_nested_integer' => $type, 'shared' => 'owner', 'weak' => 'weak', 'sequence' => 'nested', 'vector' => 'vector', default => 'record'
+		};
+	}
+
+	/** Describe trivially copied vector elements using their target size and alignment. */
+	private function record_elements(string $type, string $destroy): string
+	{
+		if (($this->layouts[$type] ?? null)?->managed_value) throw new \LogicException("LLVM vector element lifetime is unavailable for $type");
+		$layout = "@elements_$type";
+		$ir_type = self::sequence_ir_type($type);
+		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
+		$alignment = "ptrtoint (ptr getelementptr ({ i8, $ir_type }, ptr null, i32 0, i32 1) to i64)";
+		$this->scalar_helpers[$layout] = "$layout = linkonce_odr constant { i64, i64, ptr, ptr, ptr, ptr } { i64 $width, i64 $alignment, ptr null, ptr null, ptr $destroy, ptr null }\n";
+		return $layout;
+	}
+
+	/** Write already-evaluated scalar fields into spare capacity or a growth snapshot.
+	 * @param lowered_cleanup_local[] $actions
+	 */
+	private function destination_append(lowered_destination_append $append, Llvm_Control $flow, array $actions, string &$scratch): string
+	{
+		$this->scalar_helpers['seq_append_snapshot'] = "declare void @scpp_seq_append_snapshot(ptr, ptr)\n";
+		$this->scalar_helpers['seq_header'] = "%scpp.sequence.header = type { ptr, ptr, i32, i32 }\n";
+		$container = '%' . $append->container->name;
+		$type = '%' . $append->element;
+		$slot = $flow->name('append.slot');
+		$scratch .= "  %$slot.snapshot = alloca $type\n";
+		return "  %$slot.count.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 2\n"
+			. "  %$slot.capacity.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 3\n"
+			. "  %$slot.count = load i32, ptr %$slot.count.addr\n  %$slot.capacity = load i32, ptr %$slot.capacity.addr\n"
+			. "  %$slot.spare = icmp ult i32 %$slot.count, %$slot.capacity\n"
+			. "  br i1 %$slot.spare, label %$slot.write, label %$slot.grow\n$slot.grow:\n"
+			. $this->append_fields($append, "$slot.snapshot", $flow)
+			. $flow->call("void @scpp_seq_append_snapshot(ptr $container, ptr %$slot.snapshot)", '', $actions)
+			. "  br label %$slot.done\n$slot.write:\n"
+			. "  %$slot.data.addr = getelementptr %scpp.sequence.header, ptr $container, i32 0, i32 1\n"
+			. "  %$slot.data = load ptr, ptr %$slot.data.addr\n  %$slot.index = zext i32 %$slot.count to i64\n"
+			. "  %$slot = getelementptr $type, ptr %$slot.data, i64 %$slot.index\n"
+			. $this->append_fields($append, $slot, $flow)
+			. "  %$slot.next = add nuw i32 %$slot.count, 1\n  store i32 %$slot.next, ptr %$slot.count.addr\n"
+			. "  br label %$slot.done\n$slot.done:\n";
+	}
+
+	/** Store the evaluated fields into either the growth snapshot or the reserved element slot. */
+	private function append_fields(lowered_destination_append $append, string $slot, Llvm_Control $flow): string
+	{
+		$text = '';
+		foreach ($append->fields as $index => $value) {
+			$field = $flow->name('append.field');
+			$text .= "  %$field = getelementptr %$append->element, ptr %$slot, i32 0, i32 $index\n";
+			$text .= '  store i64 ' . self::operand($value) . ", ptr %$field\n";
+		}
+		return $text;
+	}
+
+	/**
+	 * Emit the selected operation using the sequence element's storage contract.
+	 * @param lowered_cleanup_local[] $actions
+	 */
+	private function sequence_instruction(lowered_sequence_op|lowered_sequence_assignment $s, Llvm_Control $flow, array $actions): string
+	{
+		if ($s instanceof lowered_sequence_assignment) {
+			$args = "ptr %{$s->destination->name}, ptr %{$s->source->name}";
+			switch ($s->mode) {
+				case sequence_assignment::copy:
+					$this->scalar_helpers['scpp_seq_assign'] = "declare void @scpp_seq_assign(ptr, ptr)\n";
+					return $flow->call("void @scpp_seq_assign($args)", '', $actions);
+				case sequence_assignment::move:
+					$this->scalar_helpers['seq_replace'] = "declare void @scpp_seq_replace(ptr, ptr) nounwind\n";
+					return "  call void @scpp_seq_replace($args)\n";
+			}
+		}
+		$type = $s->element;
+		$slot = '%' . $s->container->name;
+		$item = '%' . ($s->item?->name ?? '');
+		$index = self::operand($s->index);
+		if ($this->uses_native_sequence_policy($type)) {
+			if ($s->action === sequence_action::initialize) return $this->initialize_stored_sequence($type, $slot);
+			if (in_array($s->action, [sequence_action::append, sequence_action::set], true)) {
+				$symbol = $this->stored_value_functions($type) . '_' . $s->action->value;
+				$indexed = $s->action === sequence_action::set;
+				$this->scalar_helpers[$symbol] = "declare void @$symbol(" . ($indexed ? 'ptr, i64, ptr' : 'ptr, ptr') . ")\n";
+				$args = "ptr $slot, " . ($indexed ? "i64 $index, " : '') . "ptr $item";
+				return $flow->call("void @$symbol($args)", '', $actions);
+			}
+		} elseif ($s->managed_element) throw new \LogicException("LLVM vector element lifetime is unavailable for $type");
+		$kind = self::sequence_runtime_kind($type);
+		$ir_type = self::sequence_ir_type($type);
+		$width = "ptrtoint (ptr getelementptr ($ir_type, ptr null, i32 1) to i64)";
+		$drop = $s->drop === null ? 'null' : '@drop_' . $type;
+		$prefix = '';
+		switch ($s->action) {
+			case sequence_action::initialize:
+				$layout = "@elements_$type";
+				if ($kind !== 'record') {
+					$layout = '%' . $flow->name('layout');
+					$this->scalar_helpers["layout_$kind"] = "declare ptr @scpp_seq_{$kind}_layout() nounwind\n";
+					$prefix = "  $layout = call ptr @scpp_seq_{$kind}_layout()\n";
+				} else {
+					$destroy = 'null';
+					if ($s->drop !== null) {
+						$destroy = "@drop_elements_$type";
+						$this->scalar_helpers[$destroy] = "define linkonce_odr void $destroy(ptr %data, i64 %count) nounwind {\nentry:\n  br label %test\ntest:\n  %n = phi i64 [%count, %entry], [%next, %body]\n  %empty = icmp eq i64 %n, 0\n  br i1 %empty, label %done, label %body\nbody:\n  %next = sub i64 %n, 1\n  %element = getelementptr %$type, ptr %data, i64 %next\n  call void $drop(ptr %element)\n  br label %test\ndone:\n  ret void\n}\n";
+					}
+					$layout = $this->record_elements($type, $destroy);
+				}
+				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
+				$name = 'init'; $args = ["ptr $slot", "ptr $layout"]; break;
+			case sequence_action::reserve:
+				$name = 'reserve'; $args = ["ptr $slot", "i64 $index", "i64 $width"]; break;
+			case sequence_action::compact:
+			case sequence_action::resize:
+				$name = $s->action->value;
+				$element_width = in_array($kind, ['owner', 'weak'], true) ? 'ptrtoint (ptr getelementptr (ptr, ptr null, i32 1) to i64)' : $width;
+				$args = ["ptr $slot", "i64 $index"];
+				if ($s->action === sequence_action::resize) $args[] = "ptr $item";
+				$args[] = "i64 $element_width";
+				break;
+			case sequence_action::clear:
+				$this->scalar_helpers['seq_clear'] = "declare void @scpp_seq_clear(ptr) nounwind\n";
+				return "  call void @scpp_seq_clear(ptr $slot)\n";
+			case sequence_action::copy:
+				$this->scalar_helpers['seq_drop'] = "declare void @scpp_seq_drop(ptr) nounwind\n";
+				$name = 'copy'; $args = ["ptr $slot", "ptr $item"]; break;
+			case sequence_action::select:
+				$name = $kind === 'record' ? 'at' : 'at_' . $kind;
+				$args = ["ptr $slot", "i64 $index"];
+				if ($kind === 'record') $args[] = "i64 $width";
+				break;
+			case sequence_action::append:
+			case sequence_action::set:
+				$name = $s->action->value . '_' . $kind;
+				$args = ["ptr $slot"];
+				if ($s->action === sequence_action::set) $args[] = "i64 $index";
+				$args[] = "ptr $item";
+				if ($kind === 'record') {
+					if ($s->action === sequence_action::set) $args[] = "i64 $width";
+					$args[] = "ptr $drop";
+				}
+				break;
+		}
+		$result = $s->action === sequence_action::select ? 'ptr' : 'void';
+		$symbol = "$result @scpp_seq_$name";
+		$this->scalar_helpers[$symbol] = "declare $symbol(" . implode(', ', array_map(static fn($v) => explode(' ', $v, 2)[0], $args)) . ")\n";
+		return $prefix . $flow->call("$symbol(" . implode(', ', $args) . ')', $s->action === sequence_action::select ? ($s->item?->name ?? '') : '', $actions);
+	}
+}

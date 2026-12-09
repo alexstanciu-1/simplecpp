@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -65,10 +66,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$binary = $entry->body()->statements[0]->value->operand;
 	verify($binary->type_def() === \scpp\compiler\type_bool::instance(), 'Wrong result type');
 	verify(!$binary->constant_known(), 'String comparison introduced folding');
-	$before_reset = (new Cpp_Emitter())->emit($entry);
+	$before_reset = Lowered_Cpp_Program::standalone($entry);
 	$binary->reset_preparation();
 	$binary->left->type_def()->prepare_binary($binary);
-	verify((new Cpp_Emitter())->emit($entry) === $before_reset, 'Reset/reprepare changed output');
+	verify(Lowered_Cpp_Program::standalone($entry) === $before_reset, 'Reset/reprepare changed output');
 
 	$code = '';
 	$expected = '';
@@ -157,7 +158,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 
 	$entry = $prepare($code . 'return 8;');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected)];
 	foreach (['"a" < 1', '"1" == 1', 'true != "1"', 'null == ""', 'null == false', 'null != 0', '0.0 == null', '(byte)0 == null', '(byte)1 == "a"'] as $invalid) {
@@ -171,11 +172,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$source .= $fn($name, $params, $name === 'compare' ? 'int' : 'bool', 'return ' . $var('a') . $op . $var('b') . ';');
 	}
 	$observer = file_get_contents(__DIR__ . '/string_equality_observer.cpp');
-	foreach (['equal', 'not_equal', 'less', 'less_equal', 'greater', 'greater_equal', 'compare'] as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry',
-		(new Cpp_Emitter())->emit($prepare($source . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($source . 'return 8;'), $observer), 'stdout_hex' => ''];
 
 	$float_params = match ($flavor) {
 		flavor::php => 'float $a, float $b', flavor::cpp => 'float a, float b', flavor::js => 'a: float, b: float',
@@ -187,11 +184,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $fn('identity_fail_left', '', 'bool', 'return (1 / 0) === null_effect();')
 		. $fn('null_effect', '', 'null', 'echo "UNREACHED"; return null;') . 'return 8;';
 	$observer = file_get_contents(__DIR__ . '/identity_observer.cpp');
-	foreach (['same_float', 'different_float', 'identity_fail_right', 'identity_fail_left', 'compare_float'] as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name . '_identity_float'] = ['cpp' => rename_fixture_main('tested_entry',
-		(new Cpp_Emitter())->emit($prepare($float_code))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_identity_float'] = ['cpp' => observed_scalar_fixture($prepare($float_code), $observer), 'stdout_hex' => ''];
 
 	$directory = sys_get_temp_dir() . '/scpp-string-equality-' . bin2hex(random_bytes(8));
 	mkdir($directory);

@@ -1,0 +1,1 @@
+{"name":"numeric_widths","general_api":true,"sources":["main.phs","operators.phs"],"dependencies":{"runtime":{"modules":["numeric"]}}}

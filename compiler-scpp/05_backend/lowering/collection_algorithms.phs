@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Lowered_Collection_Algorithms
+{
+	###:migration_stub:Lowered_Collection_Algorithms:method:uses_lowered_hash_cursor
+	private static function uses_lowered_hash_cursor(collection_transform_function $fn): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Collection_Algorithms:method:transform_hash_entries
+	private function transform_hash_entries(ast_call_expression $site, collection_transform_function $fn, scalar_place $out): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collection_Algorithms:method:collection_transform_call
+	private function collection_transform_call(collection_transform_function $fn, vector<lowered_runtime_argument> $args, ?scalar_place $destination): lowered_runtime_call
+	{
+		throw new Exception("Unported Lowered_Collection_Algorithms::collection_transform_call");
+	}
+
+	###:migration_stub:Lowered_Collection_Algorithms:method:collection_membership_call
+	private function collection_membership_call(collection_membership_function $fn, vector<lowered_runtime_argument> $args, ?scalar_place $destination): lowered_runtime_call
+	{
+		throw new Exception("Unported Lowered_Collection_Algorithms::collection_membership_call");
+	}
+}

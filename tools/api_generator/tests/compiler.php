@@ -601,6 +601,7 @@ try {
     require $work . '/types/float64.php';
     require $work . '/types/string.php';
     require $work . '/types/registry.php';
+    require_once $root . '/compiler/compiler/dependencies.php';
     require $root . '/compiler/03_parse/structures/abstract.php';
     require $root . '/compiler/03_parse/structures/common.php';
     $type = \scpp\compiler\type_int64::instance();

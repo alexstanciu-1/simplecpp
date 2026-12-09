@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Scalar_Cpp_Packs
+{
+	###:migration_stub:Scalar_Cpp_Packs:method:pack_instruction
+	private static function pack_instruction(scalar_instruction $step, vector<string> $args): string
+	{
+		return "";
+	}
+}

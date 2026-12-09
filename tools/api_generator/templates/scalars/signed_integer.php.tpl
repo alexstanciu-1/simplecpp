@@ -95,7 +95,7 @@ final class type_@name@ extends type_definition@reset_interface@
 	}
 
 	/** Emit target-native literals only at exact overload boundaries. Fold literal conversions after preparation. */
-	public function lower_cpp_exact_argument(ast_expression $syntax, int $conversion /** uint16 */, string $operand, ?Cpp_Adapters $adapters = null): string
+	public function lower_cpp_exact_argument(ast_expression $syntax, int $conversion /** uint16 */, string $operand): string
 	{
 		if ($syntax instanceof ast_integer_expression || $syntax instanceof ast_float_expression || $syntax instanceof ast_keyword_expression) {
 			$value = $this->evaluate_constant($conversion, $syntax);
@@ -116,7 +116,7 @@ final class type_@name@ extends type_definition@reset_interface@
 			// An inlined constant or arithmetic subtree can still carry the ordinary literal suffix.
 			return 'static_cast<' . $this->cpp_type() . '>(' . $operand . ')';
 		}
-		return parent::lower_cpp_exact_argument($syntax, $conversion, $operand, $adapters);
+		return parent::lower_cpp_exact_argument($syntax, $conversion, $operand);
 	}
 
 @conversion_methods@

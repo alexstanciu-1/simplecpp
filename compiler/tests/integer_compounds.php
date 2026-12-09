@@ -3,9 +3,10 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -85,7 +86,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify(!$write->constant_known(), 'Compound result incorrectly folded');
 	$view = \scpp\compiler\Compilation_Inspection::body($entry->body())['statements'][1];
 	verify($view['execution_type'] === 'int64' && $view['write_back'] === 'integer_checked', 'Inspection lost compound decisions');
-	$beforeReset = (new Cpp_Emitter())->emit($entry);
+	$beforeReset = Lowered_Cpp_Program::standalone($entry);
 	$write->reset_preparation();
 	foreach ([fn() => $write->execution_type(), fn() => $write->left_conversion(), fn() => $write->write_back()] as $read) {
 		$failed = false;
@@ -98,7 +99,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		verify($failed, 'Reset retained compound facts');
 	}
 	$write->prepare_local_compound($entry->body()->statements[0]);
-	verify((new Cpp_Emitter())->emit($entry) === $beforeReset, 'Reset/reprepare changed output');
+	verify(Lowered_Cpp_Program::standalone($entry) === $beforeReset, 'Reset/reprepare changed output');
 	$code = '';
 	$expected = '';
 	foreach (['byte', 'int'] as $destination) {
@@ -130,12 +131,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (' . $x . '==15) { echo "R"; } return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . 'R')];
 	foreach (['/=' => 'division_by_zero', '%=' => 'modulo_by_zero'] as $operator => $message) {
 		$failure = $prepare($decl('byte', '8') . $x . $operator . '(byte)0; return 8;');
-		$fixtures[$flavor->name . '_same_zero_' . count($fixtures)] = ['cpp' => (new Cpp_Emitter())->emit($failure),
+		$fixtures[$flavor->name . '_same_zero_' . count($fixtures)] = ['cpp' => Lowered_Cpp_Program::standalone($failure),
 			'stdout_hex' => '', 'catch_domain_error' => $message];
 	}
 
@@ -153,11 +154,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $fn('header_init', $params, 'void', 'for (' . $v . '+=' . $var('rhs') . '; false; ' . $v . '=' . $v . ') {} return;')
 		. $fn('header_update', $params, 'void', 'for (' . $v . '=' . $v . '; ' . $v . '<256; ' . $v . '+=' . $var('rhs') . ') {} return;');
 	$observer = file_get_contents(__DIR__ . '/integer_compounds_observer.cpp');
-	foreach (['add', 'subtract', 'multiply', 'divide', 'remainder', 'mutate_then_fail', 'rhs_failure', 'header_init', 'header_update'] as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry',
-		(new Cpp_Emitter())->emit($prepare($source . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($source . 'return 8;'), $observer), 'stdout_hex' => ''];
 	$directory = sys_get_temp_dir() . '/scpp-integer-compounds-' . bin2hex(random_bytes(8));
 	mkdir($directory);
 	try {

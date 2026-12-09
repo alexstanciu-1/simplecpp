@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Cpp_Scalar_Uses
+{
+	private hash<int,string> $counts = [];
+
+	###:migration_stub:Cpp_Scalar_Uses:method:__construct
+	public function __construct(scalar_function $fn)
+	{
+	}
+
+	###:migration_stub:Cpp_Scalar_Uses:method:count
+	private function count(ir_scalar_operand $value): void
+	{
+	}
+
+	###:migration_stub:Cpp_Scalar_Uses:method:body
+	private function body(vector<lowered_step> $steps): void
+	{
+	}
+
+	###:migration_stub:Cpp_Scalar_Uses:method:result_attribute
+	public function result_attribute(string $name): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Scalar_Uses:method:fold
+	public function fold(string $result, ?lowered_step $next): bool
+	{
+		return false;
+	}
+}

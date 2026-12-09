@@ -1,0 +1,54 @@
+enum Flavor:string { case disk = "disk"; case memory = ""; }
+function flavors(hash<Flavor,string> $entries): hash<Flavor,string> {
+    $entries["backend"] = Flavor::memory;
+    return $entries;
+}
+interface FlagWriter {
+    public function apply(hash<bool,string> &$flags): void;
+}
+class BaseFlagWriter implements FlagWriter {
+    public override function apply(hash<bool,string> &$flags): void { $flags["base"] = true; }
+}
+class DerivedFlagWriter extends BaseFlagWriter {
+    public override function apply(hash<bool,string> &$flags): void { $flags["derived"] = true; }
+}
+function apply_flags(FlagWriter $writer, hash<bool,string> &$flags): void { $writer->apply($flags); }
+function apply_base(BaseFlagWriter $writer, hash<bool,string> &$flags): void { $writer->apply($flags); }
+class FlagState { public hash<bool,string> $flags = []; }
+function mark(hash<bool,string> &$flags): void { $flags["ready"] = true; }
+function changed(hash<bool,string> $flags): hash<bool,string> {
+    $flags["ready"] = false;
+    return $flags;
+}
+
+$initial hash<Flavor,string> = ["backend" => Flavor::disk];
+$updated = flavors($initial);
+if ($updated["backend"] !== Flavor::memory || $initial["backend"] !== Flavor::disk) { return 64; }
+$flags hash<bool,string> = [];
+mark($flags);
+apply_flags(new DerivedFlagWriter(), $flags);
+if (!$flags["derived"] || hash_contains($flags, "base")) { return 62; }
+$state = new FlagState();
+apply_base(new DerivedFlagWriter(), $state->flags);
+if (!$state->flags["derived"] || hash_contains($state->flags, "base")) { return 63; }
+$other hash<bool,string> = changed($flags);
+if (!$flags["ready"] || $other["ready"] || !hash_contains($other, "ready")) { return 61; }
+$tax hash<int,string> = [];
+$tax["A\0B"] = 4;
+$tax["A"] = 7;
+$tax["A\0B"] = 9;
+echo $tax["A\0B"], ":";
+foreach ($tax as $key => $price) { echo $key, "=", $price, ";"; }
+$rates hash<int,int> = [];
+$rates[18] = 3;
+$rates[7] = 5;
+foreach ($rates as $key => &$rate) {
+    $rate++;
+    $rate += $key;
+    echo $rates[$key], ":";
+}
+$copy hash<int,string> = $tax;
+$copy["A"] = 31;
+echo $tax["A"], "/", $copy["A"], ":";
+if (cli_argc() > 1) { echo $tax["absent"]; }
+return 0;

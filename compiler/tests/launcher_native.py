@@ -33,12 +33,18 @@ function host_write_error(string $message): void { throw Exception::make("Host a
     manifest = json.loads((bundle / 'manifest.json').read_text())
     host_unit = next(unit for source, unit in manifest['sources'].items() if source.endswith('/host.phs'))
     units = [bundle / unit for unit in manifest['translation_units'] if unit != host_unit]
-    # Include the compiler-published prototypes in the adapter TU so signature drift fails the build.
-    header = (bundle / host_unit).with_suffix('.hpp')
+    # Substitute a native implementation at the default emitter's private call boundary.
+    # Linking the generated caller verifies the exact name and parameter convention.
+    adapter = work / 'adapter.cpp'
+    adapter.write_text(
+        '#include <scpp/string.hpp>\n'
+        f'#include "{EXAMPLE / "host.cpp"}"\n'
+        'namespace scpp_scalar { void fn_host_write_error(scpp::string& message) { App::host_write_error_(message); } }\n'
+    )
     host = work / 'adapter.o'
     flags = [CXX, '-std=c++23', '-stdlib=libc++', '-Wall', '-Wextra', '-Werror',
              '-I', ROOT / 'runtime/generated/public']
-    subprocess.run([*flags, '-include', header, '-c', EXAMPLE / 'host.cpp', '-o', host], check=True)
+    subprocess.run([*flags, '-c', adapter, '-o', host], check=True)
     executable = work / 'compiler'
     subprocess.run([*flags, f'--ld-path={LINKER}', *units, host, RUNTIME, '-o', executable], check=True)
 

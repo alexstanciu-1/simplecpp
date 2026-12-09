@@ -1,0 +1,400 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** An i64 projected from the receiver during destruction. */
+final readonly class lowered_drop_field
+{
+	public function __construct(public string $field, public int $index)
+	{
+	}
+}
+
+/** An application record's nonthrowing destructor. */
+final readonly class lowered_destructor
+{
+	/** PROPERTIES */
+	public string $record;
+	public bool $has_fields;
+	public bool $after_constructor;
+	public ?scalar_signature $callable;
+	/** @var list<string|lowered_drop_field> */
+	public array $outputs;
+	/** @var array<string,lowered_layout> Layouts needed by receiver projections. */
+	public array $receiver_layouts;
+
+	/** CONSTRUCTOR */
+	/** Publish the identity before lowering the destructor body. */
+	public function __construct(ast_record_declaration $record)
+	{
+		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true) || ($record->base_reference !== null && $record->kind !== record_kind::class_type)
+			|| ($record->kind === record_kind::structure && $record->definition->constructor() !== null && !Lowered_Declarations::word_and_string_fields($record->definition))) Scalar_Lowering::unsupported($record);
+		$this->has_fields = (bool)$record->fields || $record->base_reference !== null;
+		$this->after_constructor = $record->kind === record_kind::class_type && $record->definition->constructor() !== null;
+		$this->record = 'r_' . Lowered_Declarations::symbol($record->name());
+	}
+
+	/** METHODS */
+	/** Lower the prepared destructor body when materializing this generation. @param array<string,lowered_layout> $layouts */
+	public function lower(ast_function_declaration $method, array $layouts): void
+	{
+		$outputs = [];
+		$layout = $layouts[$this->record] ?? null;
+		$reads_receiver = false;
+		$body = $method->body();
+		$body->require_prepared();
+		foreach ($body->statements as $s) {
+			if (!$s instanceof ast_echo_statement) {
+				$this->use_method_body($method, $layouts);
+				return;
+			}
+			foreach ($s->values as $v) {
+				if ($v instanceof ast_string_expression) $outputs[] = $v->bytes();
+				elseif ($v instanceof ast_field_expression && $v->receiver instanceof ast_this_expression
+					&& ($layout->fields[$v->field] ?? null) === 'i64') {
+					$outputs[] = new lowered_drop_field($v->field, $layout->indices[$v->field]);
+					$reads_receiver = true;
+				} else {
+					$this->use_method_body($method, $layouts);
+					return;
+				}
+			}
+		}
+		$this->callable = null;
+		$this->receiver_layouts = $reads_receiver ? $layouts : [];
+		$this->outputs = $outputs;
+	}
+
+	/** Delegate general bodies to ordinary function lowering with their concrete receiver.
+	 * @param array<string,lowered_layout> $layouts */
+	private function use_method_body(ast_function_declaration $method, array $layouts): void
+	{
+		if (!$this->has_fields) Scalar_Lowering::unsupported($method);
+		$this->callable = Scalar_Lowering::signature($method);
+		$this->receiver_layouts = $layouts;
+		$this->outputs = [];
+	}
+
+	public function dump(): string
+	{
+		if ($this->callable !== null) return "destructor $this->record(ref self) noexcept\n  call " . $this->callable->name . "(ref self)\n";
+		return "destructor $this->record(ref self) noexcept\n" . implode('', array_map(static fn($v) => $v instanceof lowered_drop_field ? "  echo.i64 self.$v->field\n" : '  echo.bytes ' . bin2hex($v) . "\n", $this->outputs));
+	}
+}
+
+/** Native lifetime operations for built-in storage. */
+enum builtin_drop: string
+{
+	case result_or_bool_string = 'result_or_bool_string';
+	case nullable_hash_bool_t_string = 'nullable_hash_bool_t_string';
+	case nullable_hash_uint16_string = 'nullable_hash_uint16_string';
+	case nullable_hash_int64_string = 'nullable_hash_int64_string';
+	case nullable_hash_string_string = 'nullable_hash_string_string';
+	case nullable_vector_string = 'nullable_vector_string';
+	case result_or_false_string = 'result_or_false_string';
+	case job_batch = 'job_batch';
+	case vector_string = 'vector_string';
+	case result_dynamic = 'result_dynamic';
+	case regex_nullable_offset_capture = 'regex_nullable_offset_capture';
+	case vector_vector_nullable_string = 'vector_vector_nullable_string';
+	case vector_hash_nullable_string_string = 'vector_hash_nullable_string_string';
+	case vector_vector_regex_offset_capture = 'vector_vector_regex_offset_capture';
+	case vector_hash_regex_offset_capture_string = 'vector_hash_regex_offset_capture_string';
+	case vector_vector_regex_nullable_offset_capture = 'vector_vector_regex_nullable_offset_capture';
+	case vector_hash_regex_nullable_offset_capture_string = 'vector_hash_regex_nullable_offset_capture_string';
+	case hash_vector_nullable_string_string = 'hash_vector_nullable_string_string';
+	case hash_vector_regex_offset_capture_string = 'hash_vector_regex_offset_capture_string';
+	case hash_vector_regex_nullable_offset_capture_string = 'hash_vector_regex_nullable_offset_capture_string';
+	case vector_nullable_string = 'vector_nullable_string';
+	case vector_regex_nullable_offset_capture = 'vector_regex_nullable_offset_capture';
+	case hash_nullable_string_string = 'hash_nullable_string_string';
+	case hash_regex_nullable_offset_capture_string = 'hash_regex_nullable_offset_capture_string';
+	case hash_regex_offset_capture_string = 'hash_regex_offset_capture_string';
+	case regex_offset_capture = 'regex_offset_capture';
+	case vector_regex_offset_capture = 'vector_regex_offset_capture';
+	case result_or_false_vector_regex_offset_capture = 'result_or_false_vector_regex_offset_capture';
+	case result_or_false_mixed = 'result_or_false_mixed';
+	case result_mixed = 'result_mixed';
+	case result_or_false_vector_string = 'result_or_false_vector_string';
+	case vector_vector_string = 'vector_vector_string';
+	case vector_hash_string_string = 'vector_hash_string_string';
+	case hash_vector_string_string = 'hash_vector_string_string';
+	case result_or_false_vector_vector_string = 'result_or_false_vector_vector_string';
+	case result_or_false_vector_hash_string_string = 'result_or_false_vector_hash_string_string';
+	case hash_string_int64 = 'hash_string_int64';
+	case hash_string_string = 'hash_string_string';
+	case result_or_false_hash_string_int64 = 'result_or_false_hash_string_int64';
+	case result_or_false_hash_string_string = 'result_or_false_hash_string_string';
+	case result_vector_string = 'result_vector_string';
+	case json_parse_error = 'json_parse_error';
+	case function_fragment = 'function_fragment';
+	case fragment_session = 'fragment_session';
+	case process_channel = 'process_channel';
+	case nullable_process_channel = 'nullable_process_channel';
+	case process_handle = 'process_handle';
+	case process_output = 'process_output';
+	case result_process_handle = 'result_process_handle';
+	case result_process_output = 'result_process_output';
+	case fcgi_listener = 'fcgi_listener';
+	case fcgi_request = 'fcgi_request';
+	case mysqli_transaction_state = 'mysqli_transaction_state';
+	case mysqli_result = 'mysqli_result';
+	case result_or_bool_mysqli_result = 'result_or_bool_mysqli_result';
+	case result_or_false_mysqli_result = 'result_or_false_mysqli_result';
+	case mysqli_stmt = 'mysqli_stmt';
+	case result_or_false_mysqli_stmt = 'result_or_false_mysqli_stmt';
+	case mysqli_cursor = 'mysqli_cursor';
+	case result_or_false_mysqli_cursor = 'result_or_false_mysqli_cursor';
+	case vector_bool_t = 'vector_bool_t';
+	case vector_float64 = 'vector_float64';
+	case mysqli_batch = 'mysqli_batch';
+	case mysqli_layout = 'mysqli_layout';
+	case mysqli = 'mysqli';
+	case result_mysqli = 'result_mysqli';
+	case ui_app = 'ui_app';
+	case ui_window = 'ui_window';
+	case ui_event = 'ui_event';
+	case webview = 'webview';
+	case result_ui_app = 'result_ui_app';
+	case result_ui_window = 'result_ui_window';
+	case result_webview = 'result_webview';
+	case nullable_ui_window = 'nullable_ui_window';
+	case nullable_ui_event = 'nullable_ui_event';
+	case nullable_webview = 'nullable_webview';
+	case fcgi_exchange = 'fcgi_exchange';
+	case nullable_fcgi_exchange = 'nullable_fcgi_exchange';
+	case curl_handle = 'curl_handle';
+	case curl_response = 'curl_response';
+	case result_curl_handle = 'result_curl_handle';
+	case result_or_false_curl_handle = 'result_or_false_curl_handle';
+	case result_curl_response = 'result_curl_response';
+	case file_stream = 'file_stream';
+	case result_or_false_file_stream = 'result_or_false_file_stream';
+	case text_builder = 'text_builder';
+	case string_parts_builder = 'string_parts_builder';
+	case unix_listener = 'unix_listener';
+	case unix_connection = 'unix_connection';
+	case file_pin_handle = 'file_pin_handle';
+	case result_file_pin_handle = 'result_file_pin_handle';
+	case file_lock_handle = 'file_lock_handle';
+	case result_file_lock_handle = 'result_file_lock_handle';
+	case json_document = 'json_document';
+	case json_node = 'json_node';
+	case result_json_document = 'result_json_document';
+	case result_json_node = 'result_json_node';
+	case nullable_json_parse_error = 'nullable_json_parse_error';
+	case json_pull_reader = 'json_pull_reader';
+	case result_bool_t = 'result_bool_t';
+	case optional_sequence = 'optional_sequence';
+	case optional_owner_hash = 'optional_owner_hash';
+	case nullable_string = 'nullable_string';
+	case result_or_bool_vector_string = 'result_or_bool_vector_string';
+	case result_string = 'result_string';
+	case result_int64 = 'result_int64';
+	case exception = 'exception';
+	case pending = 'pending';
+	case mixed = 'mixed';
+	case dynamic = 'dynamic';
+	case string = 'string';
+	case vector = 'vector';
+	case sequence = 'sequence';
+	case hash_string_vector_string = 'hash_string_vector_string';
+	case hash_string_vector = 'hash_string_vector';
+	case hash_integer_sequence = 'hash_integer_sequence';
+	case hash_string_sequence = 'hash_string_sequence';
+	case hash_nested_string = 'hash_nested_string';
+	case hash_nested_integer = 'hash_nested_integer';
+	case hash_string_integer_table_map = 'hash_string_integer_table_map';
+	case hash_string_text_table = 'hash_string_text_table';
+	case hash_optional_text = 'hash_optional_text';
+	case hash_optional_text_table = 'hash_optional_text_table';
+	case hash_string_observer_table = 'hash_string_observer_table';
+	case hash_string_integer_owner_table = 'hash_string_integer_owner_table';
+	case hash_integer_observer_table = 'hash_integer_observer_table';
+	case hash_integer_grouped_owner_table = 'hash_integer_grouped_owner_table';
+	case hash_integer_name_owner_table = 'hash_integer_name_owner_table';
+	case hash_integer_flag_table = 'hash_integer_flag_table';
+	case hash_identity_cursor = 'hash_identity_cursor';
+	case weak_identity_flags = 'weak_identity_flags';
+	case weak_identity_owners = 'weak_identity_owners';
+	case hash_string_owner_table = 'hash_string_owner_table';
+	case hash_string_vector_table = 'hash_string_vector_table';
+	case hash_nested = 'hash_nested';
+	case hash_weak_owner = 'hash_weak_owner';
+	case hash_live_weak_owner = 'hash_live_weak_owner';
+	case hash_weak_string = 'hash_weak_string';
+	case hash_weak_integer = 'hash_weak_integer';
+	case hash_live_weak_string = 'hash_live_weak_string';
+	case hash_live_weak_integer = 'hash_live_weak_integer';
+	case hash_identity_owner = 'hash_identity_owner';
+	case hash_integer_owner = 'hash_integer_owner';
+	case hash_callable = 'hash_callable';
+	case hash_owner = 'hash_owner';
+	case hash_record_string = 'hash_record_string';
+	case hash_record = 'hash_record';
+	case hash_vector = 'hash_vector';
+	case hash_string = 'hash_string';
+	case hash_byte = 'hash_byte';
+	case hash_int64 = 'hash_int64';
+	case weak = 'weak';
+	case shared = 'shared';
+	case file_invocation = 'file_leave';
+	case file_attempt = 'file_retry';
+	case construction = 'construction';
+	case unique = 'unique';
+}
+
+/** Activate a destructor after default construction at this position in the lexical body. */
+final readonly class lowered_cleanup_local
+{
+	public string $name;
+
+	public function __construct(public lowered_destructor|builtin_drop|lowered_cursor_contract $destructor, public scalar_place $receiver, public bool $finish_members = false)
+	{
+		$this->name = $receiver->name;
+	}
+
+	public function type_name(): string
+	{
+		if ($this->destructor instanceof lowered_cursor_contract) return 'cursor.' . $this->destructor->name;
+		return $this->destructor instanceof builtin_drop ? $this->destructor->value : ($this->finish_members ? 'finish.' : '') . $this->destructor->record;
+	}
+}
+
+/** Throw a new root exception with its prepared literal message and authored construction origin. */
+final readonly class lowered_throw implements lowered_operation
+{
+	public string $message;
+	public string $file;
+	public int $line /** uint32 */;
+
+	/** Preserve the exception construction site even when the throw spans multiple lines. */
+	public function __construct(ast_throw_statement $s)
+	{
+		$e = $s->operation->operand;
+		if (!$e instanceof ast_new_expression || $e->type_def() !== type_registry::exception() || count($e->arguments) !== 1
+			|| !$e->arguments[0] instanceof ast_string_expression) Scalar_Lowering::unsupported($s);
+		$this->message = $e->arguments[0]->bytes();
+		$this->file = $e->source()->logical_path ?? $e->source()->path;
+		$this->line = $e->source()->location($e->byte_start())->line;
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Persistent lexical stack. Edges share the prefix of guards that was live at their origin. */
+final readonly class lowered_live_guard
+{
+	public function __construct(public lowered_cleanup_local $local, public ?self $previous)
+	{
+	}
+}
+
+/** An exit describes the live guards down to (but excluding) each destination's stack. */
+final readonly class lowered_cleanup_edge
+{
+	public function __construct(public object $step, private ?lowered_live_guard $live,
+		private ?lowered_live_guard $stop, private ?lowered_live_guard $other_stop, public ?lowered_label $unwind)
+	{
+	}
+
+	private function transfers(lowered_cleanup_local $local): bool
+	{
+		return $local->destructor instanceof lowered_destructor
+			&& ($local->receiver === $this->step->value || $local->receiver->aggregate === $this->step->value);
+	}
+
+	/** Guards disarmed when ownership of the returned record leaves this frame. */
+	public function transferred(): \Generator
+	{
+		for ($node = $this->live; $node !== $this->stop; $node = $node->previous) {
+			if ($this->transfers($node->local)) yield $node->local;
+		}
+	}
+
+	/** Expand ordered destruction only for consumers that explicitly emit or inspect it.
+	 * @return lowered_cleanup_local[]
+	 */
+	public function actions(bool $otherwise = false): array
+	{
+		$actions = [];
+		$stop = $otherwise ? $this->other_stop : $this->stop;
+		$kind = !$otherwise && $this->step instanceof lowered_exit ? $this->step->kind : null;
+		for ($node = $this->live; $node !== $stop; $node = $node->previous) {
+			if ($kind === scalar_return::record_transfer_out && $this->transfers($node->local)) continue;
+			if ($kind === scalar_return::record_transfer && $node->local->receiver === $this->step->value) continue;
+			$actions[] = $node->local;
+		}
+		return $actions;
+	}
+
+	/** @param lowered_cleanup_local[] $actions */
+	public static function names(array $actions): string
+	{
+		return '[' . implode(', ', array_map(static fn($v) => $v->name . ':' . $v->type_name(), $actions)) . ']';
+	}
+}
+
+/** Resolve the live guard range for each exit before either target runs. */
+final class Cleanup_Planner
+{
+	private ?lowered_live_guard $live = null;
+	/** @var list<?lowered_live_guard> Live stack at entry to each lexical region. */
+	private array $regions = [];
+	/** @var list<lowered_label> Innermost exceptional successor retains its enclosing scope. */
+	private array $handlers = [];
+
+	/** A transfer within the current region leaves all its guards live. */
+	private function destination(int $depth): ?lowered_live_guard
+	{
+		return $depth >= count($this->regions) ? $this->live : $this->regions[$depth];
+	}
+
+	/** @param object[] $steps @return object[] Attach obligations at the execution point where the edge originates. */
+	public function body(array $steps): array
+	{
+		foreach ($steps as $i => $step) {
+			$live = $stop = $other_stop = $this->live;
+			$unwind = null;
+			if ($step instanceof structured_for) $step->body = $this->body($step->body);
+			elseif ($step instanceof structured_region) $steps[$i] = new structured_region($step->role, $this->body($step->steps));
+			elseif ($step instanceof structured_logical) $steps[$i] = new structured_logical($step->and, $this->body($step->left),
+				$this->body($step->right), $step->rhs, $step->yes, $step->no);
+			elseif ($step instanceof structured_if) {
+				$test = $step->test instanceof structured_logical ? $this->body([$step->test])[0] : $step->test;
+				$steps[$i] = new structured_if($test, $this->body($step->body));
+			}
+			elseif ($step instanceof lowered_protection) {
+				if ($step->enter) $this->handlers[] = $step->handler;
+				else array_pop($this->handlers);
+			}
+			elseif ($step instanceof lowered_region) $this->regions[] = $live;
+			elseif ($step instanceof lowered_cleanup_local) $this->live = new lowered_live_guard($step, $live);
+			elseif ($step === lowered_scope::leave) $this->live = $stop = array_pop($this->regions);
+			elseif ($step instanceof structured_continue) $stop = $this->destination($step->update->depth);
+			elseif ($step instanceof lowered_jump) $stop = $this->destination($step->target->depth);
+			elseif ($step instanceof lowered_branch) {
+				$stop = $this->destination($step->yes->depth);
+				$other_stop = $this->destination($step->no->depth);
+			} elseif ($step instanceof lowered_exit || ($step instanceof lowered_operation && $step->may_throw())) {
+				$unwind = $step->may_throw() ? (end($this->handlers) ?: null) : null;
+				$stop = $this->destination($step instanceof lowered_exit ? 0 : ($unwind?->depth ?? 0));
+				if ($step instanceof lowered_exit && $unwind !== null) $other_stop = $this->destination($unwind->depth);
+				// A nonthrowing transfer needs no edge if every remaining guard belongs to its receiver.
+				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {
+					while ($stop !== $live && $live->local->receiver === $step->value && $other_stop === $live) {
+						$other_stop = $live = $live->previous;
+					}
+				}
+			} elseif (!$step instanceof lowered_operation && !$step instanceof lowered_label) {
+				throw new \LogicException('Unclassified cleanup effect: ' . $step::class);
+			}
+			if ($live !== $stop || $live !== $other_stop || $unwind !== null) $steps[$i] = new lowered_cleanup_edge($step, $live, $stop, $other_stop, $unwind);
+		}
+		return $steps;
+	}
+}

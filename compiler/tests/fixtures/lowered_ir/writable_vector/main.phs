@@ -1,0 +1,22 @@
+function bump(int &$x, const int &$view): int { $x += 2; return $view; }
+function packed(int ...$values): int {
+    $sum int = 0;
+    foreach ($values as &$item) { $sum += bump($item, $item); }
+    return $sum;
+}
+struct Visit { public function __destruct() { echo "D"; } }
+$prices vector<int> = [2,3,4,5];
+foreach ($prices as $i => &$price) {
+    $visit Visit;
+    $price += 10;
+    echo $i, "=", $prices[$i];
+    if ($i === 0) { continue; }
+    $prices[$i] = 7;
+    $price++;
+    echo "/", $price;
+    if (cli_argc() > 1) { throw new Exception("iteration"); }
+    break;
+}
+echo "|", $prices[0], "/", $prices[1], "/", $prices[2];
+echo "/", packed(2, 4), "/", packed();
+return 0;

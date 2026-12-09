@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+interface lowered_step
+{
+}
+
+interface lowered_condition extends lowered_step
+{
+}
+
+/** Exceptional successor of an executable IR operation. */
+interface lowered_operation extends lowered_step
+{
+	public function may_throw(): bool;
+}

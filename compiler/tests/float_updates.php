@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -93,7 +94,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated prepared facts');
 	verify(!str_contains($cpp, 'scpp/arithmetic.hpp'), 'Updates added an unnecessary helper');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('ABFFFHHH')];
@@ -102,7 +103,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	// A previous literal must not survive the update as a known-value conversion fact.
 	$entry = $prepare($decl('9223372036854775808.0') . $x . '++; echo (int)' . $x . '; return 8;');
-	$fixtures[$flavor->name . '_stale_fact'] = ['cpp' => (new Cpp_Emitter())->emit($entry),
+	$fixtures[$flavor->name . '_stale_fact'] = ['cpp' => Lowered_Cpp_Program::standalone($entry),
 		'stdout_hex' => '', 'catch_out_of_range' => true];
 	$source = '';
 	$forms = ['pre_inc' => '++' . $v, 'post_inc' => $v . '++', 'pre_dec' => '--' . $v, 'post_dec' => $v . '--'];
@@ -110,11 +111,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$source .= $fn($name, $ref, 'void', $form . '; return;');
 	}
 	$observer = file_get_contents(__DIR__ . '/float_updates_observer.cpp');
-	foreach (array_keys($forms) as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry',
-		(new Cpp_Emitter())->emit($prepare($source . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($source . 'return 8;'), $observer), 'stdout_hex' => ''];
 	$inferred = match ($flavor) {
 		flavor::php => '$x=value();',
 		flavor::cpp => 'auto x=value();',

@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_selector_hop
+{
+	public private(set) string $field;
+	public private(set) int $index;
+
+	public function __construct(set:$field, set:$index)
+	{
+	}
+}
+
+final class lowered_selector_field
+{
+	public private(set) lowered_layout $parent;
+	public private(set) vector<lowered_selector_hop> $path;
+	public private(set) string $name;
+	public private(set) string $type;
+	public private(set) vector<lowered_selector_field> $children;
+	public private(set) string $symbol;
+	public private(set) bool $optional;
+	public private(set) bool $boolean;
+	public private(set) bool $nullable_scalar;
+	public private(set) string $model;
+	public private(set) string $declared_type;
+	public private(set) string $selected_type;
+	public private(set) int $slot;
+	public private(set) ?string $integer_width;
+	public private(set) ?string $sequence_element;
+
+	###:migration_stub:lowered_selector_field:method:__construct
+	public function __construct(lowered_layout $parent, vector<lowered_selector_hop> $path, string $name,
+		string $type, vector<lowered_selector_field> $children, string $prefix,
+		bool $optional, string $model, string $declared_type,
+		string $selected_type, int $slot, bool $boolean,
+		?string $integer_width, ?string $sequence_element)
+	{
+		throw new Exception("Unported lowered_selector_field::__construct");
+	}
+}
+
+final class Lowered_Selector
+{
+	public private(set) string $catalog;
+	public private(set) hash<lowered_layout,string> $layouts;
+	public private(set) vector<lowered_selector_field> $fields;
+	public private(set) string $model;
+	public private(set) hash<hash<bool,string>,string> $input_fields;
+
+	###:migration_stub:Lowered_Selector:method:__construct
+	public function __construct(string $path, prepared_program $program, hash<structured_unit,string> $units)
+	{
+		throw new Exception("Unported Lowered_Selector::__construct");
+	}
+
+	###:migration_stub:Lowered_Selector:method:children
+	private function children(vector<prepared_selector_node> $nodes, int $at, lowered_layout $parent): vector<lowered_selector_field>
+	{
+		throw new Exception("Unported Lowered_Selector::children");
+	}
+
+	###:migration_stub:Lowered_Selector:method:projections
+	public function projections(): hash<lowered_selector_field,string>
+	{
+		throw new Exception("Unported Lowered_Selector::projections");
+	}
+}

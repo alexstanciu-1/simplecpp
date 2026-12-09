@@ -1,0 +1,368 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/native_fields.php';
+require_once __DIR__ . '/native_values.php';
+require_once __DIR__ . '/collection_algorithms.php';
+
+/** Resolved native passing mode with an already evaluated operand. */
+final readonly class lowered_runtime_argument
+{
+	/** @param list<int|string|scalar_place> $captures */
+	public function __construct(public string $kind, public int|string|scalar_place $value, public array $captures = [])
+	{
+	}
+}
+
+/** Operation selected at a published native API boundary. */
+enum native_access
+{
+	case function_call;
+	case method;
+	case construct;
+	case field;
+	case borrow;
+}
+
+/** Freeze the native adapter recipe while its prepared types are available. */
+final readonly class lowered_native_adapter
+{
+	/** @var string[] */
+	public array $headers;
+	public string $lambda;
+
+	/** Freeze the native parameter spellings and result conversion for both emitters. */
+	public function __construct(cpp_inline_adapter $adapter, ?type_definition $table = null, ?type_definition $callable = null)
+	{
+		$headers = $adapter->headers;
+		$parameters = [];
+		$alias = '';
+		foreach ($adapter->parameters as $p) {
+			if ($p->type === $callable) {
+				$parameters[] = "auto $p->name";
+				continue;
+			}
+			if ($p->type instanceof fixed_array_type && $p->type->element === type_uint8::instance()) {
+				$parameters[] = "const unsigned char* $p->name";
+				continue;
+			}
+			if ($p->type === $table) {
+				$view = 'scpp_ir::callback_table_view<' . $table->value_type->signature->inputs[0]->cpp_type() . '>';
+				$parameters[] = "const $view& table";
+				$alias = 'using ' . $table->cpp_type() . " = $view;" . "\n";
+				continue;
+			}
+			$parameters[] = $p->declaration();
+			array_push($headers, ...$p->type->cpp_headers());
+		}
+		$this->headers = array_unique($headers);
+		$result = !$adapter->pointer_result && $adapter->result instanceof carrier_type_definition ? ' -> ' . $adapter->result->cpp_type() : '';
+		$this->lambda = '[](' . implode(', ', $parameters) . ")$result {\n" . $alias . $adapter->body . '}';
+	}
+}
+
+/** Native binding with its arguments in parameter order and an explicit destination. */
+final readonly class lowered_runtime_call implements lowered_operation
+{
+	/** @param lowered_runtime_argument[] $arguments */
+	public function __construct(public string $operation, public string $header, public array $arguments, public ?scalar_place $result, public native_access $access = native_access::function_call, public ?lowered_native_adapter $adapter = null, public bool $float_result_bits = false, public ?string $policy_argument = null)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Bind prepared library signatures to typed operands shared by both emitters. */
+trait Lowered_Runtime_Calls
+{
+	use Lowered_Native_Fields, Lowered_Native_Values, Lowered_Collection_Algorithms;
+
+	/** Select a published operation with supported argument conversions and passing modes. */
+	private function runtime_binding(ast_call_expression|ast_new_expression $site, type_definition $output): ?runtime_function
+	{
+		if ($site instanceof ast_new_expression) {
+			if (!$output instanceof runtime_handle_type || $site->unpacked) return null;
+			$fn = runtime_functions::resolve($site->source()->flavor->name . ':new:' . $output->name);
+			$receiver = null;
+		} else {
+			if (!$site->has_direct_signature()) return null;
+			$receiver = $site->receiver;
+			$fn = $site->runtime_binding();
+		}
+		if (!$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
+		if ($fn->type_qualified) $receiver = null;
+		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition
+			&& ($fn->parameters[0] ?? null) === $receiver->type_def() && in_array($fn->name(), ['has', 'remove', 'clear'], true);
+		if ($receiver !== null && ((!$boxed_method && !in_array($receiver->type_def(), [type_string::instance(), type_vector_string::instance()], true) && !$receiver->type_def() instanceof type_json_pull_reader && !($fn instanceof runtime_function && $fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
+		if (($fn->receiver_method && !$boxed_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
+			|| $fn->symbol === '' || $fn->header === '' || ($fn->overloaded_first && !in_array($fn->parameters[0], [type_int64::instance(), type_float64::instance()], true))) return null;
+		if ($fn instanceof collection_transform_function) {
+			$source = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
+			if (self::box_kind($source) !== null) return $fn;
+			if (!$source instanceof vector_type_definition && !$source instanceof hash_type_definition && !($source instanceof fixed_array_type && $source->element === type_uint8::instance())) return null;
+			if (count($fn->parameters) === 2 && (!in_array($source->iteration_value_type(), [type_int64::instance(), type_string::instance(), type_uint8::instance()], true)
+				|| !in_array($output->iteration_value_type(), [type_int64::instance(), type_string::instance(), type_uint8::instance()], true))) return null;
+			return self::native_integer_hash($output) !== null || self::string_hash($output) || in_array($output, [type_vector_int64::instance(), type_vector_string::instance()], true) ? $fn : null;
+		}
+		if ($fn instanceof collection_membership_function) {
+			$source = $fn->parameters[1];
+			return self::native_integer_hash($source) !== null || self::string_hash($source)
+				|| in_array($source, [type_vector_int64::instance(), type_vector_string::instance(), type_vector_bool_t::instance(), type_vector_float64::instance()], true) ? $fn : null;
+		}
+		$operands = $site instanceof ast_call_expression ? $site->runtime_operands($fn) : $site->arguments;
+		foreach ($operands as $i => $argument) {
+			$slot = $site->named->slots[$i] ?? $i;
+			if (!isset($fn->parameters[$slot]) || $slot >= count($operands)) return null;
+			$type = $fn->parameters[$slot];
+			if ($fn instanceof regex_callback_function && $type instanceof hash_type_definition && $type->value_type === $fn->callback && $site->conversion($i) === value_conversion::identity) continue;
+			if ($fn instanceof regex_callback_function && $type === $fn->callback && (($argument instanceof ast_call_expression && $argument->type_def() instanceof owned_callable_type) || $argument instanceof ast_lambda_expression || ($argument instanceof ast_name_expression && $argument->local_binding() !== null))) continue;
+			if ($type instanceof callback_type_definition && $type->result === type_bool::instance() && $type->inputs === [type_int64::instance()] && $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null && !$fn->is_reference($slot)) continue;
+			if ($type instanceof type_nullable_string && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
+			if (in_array(self::carrier_name($type), ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true) && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
+			if (self::native_handle($type) && $fn->is_const_reference($slot) && !$fn->is_reference($slot) && self::native_extract($type, $argument, $site->conversion($i))) continue;
+			if ($type === type_string::instance() && !$fn->is_reference($slot) && self::box_kind($argument->type_def()) !== null && $site->conversion($i) === value_conversion::unbox_typed) continue;
+			if ($type === type_string::instance() && !$fn->is_reference($slot) && $argument->type_def() instanceof carrier_type_definition
+				&& $argument->type_def()->payload_type === $type && $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
+			if ($type === type_int64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+				&& $argument->type_def() instanceof carrier_type_definition && $argument->type_def()->payload_type === $type
+				&& $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
+			if ($type === type_float64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+				&& $site->conversion($i) === value_conversion::numeric_floating) continue;
+			if ($fn->name() === 'vector_filled' && $slot === 0 && $type === type_int64::instance()
+				&& in_array($site->conversion($i), [value_conversion::boolean_integer, value_conversion::integer_widen, value_conversion::integer_proven], true)) continue;
+			if ($site->conversion($i) !== value_conversion::identity) return null;
+			if ($fn instanceof borrowed_slot_function && $fn->is_reference($slot)) continue;
+			if (self::native_handle($type) && $fn->is_const_reference($slot)) continue;
+			if (self::native_integer_hash($type) !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
+			if (($type instanceof text_builder_type || $type instanceof type_file_lock_handle || self::native_collection($type) || $type === type_vector_string::instance()) && $fn->is_reference($slot)) continue;
+			if ($type instanceof type_nullable_json_parse_error && $fn->is_reference($slot)) continue;
+			if ($fn->receiver_method && (($slot === 0 && $type instanceof type_json_pull_reader) || $type === type_string::instance())) continue;
+			if (($type === type_string::instance() || $type === type_vector_int64::instance() || $type === type_vector_string::instance()) && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
+			if ($type === type_string::instance() && !$fn->is_reference($slot) && (!$fn->is_const_reference($slot) || isset($fn->value_tail_types[$type::class]))) continue;
+			if ($type === type_null::instance() && $argument instanceof ast_keyword_expression && !$fn->is_reference($slot)) continue;
+			if ($type === type_float64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot) continue;
+			if (self::box_kind($type) !== null && $fn->is_reference($slot)) continue;
+			if (self::box_kind($type) !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
+			if ($type === type_int64::instance() && (!$fn->is_const_reference($slot) || $fn->borrowed_local !== $slot)) continue;
+			if ($type !== type_bool::instance() || ($fn->is_const_reference($slot) && $fn->borrowed_local === $slot) || $fn->is_reference($slot)) return null;
+		}
+		return $fn;
+	}
+
+	/** Reader copies retain the native cursor shared by both source handles. */
+	private function reader_copy(type_json_pull_reader $type, scalar_place $source): scalar_place
+	{
+		$place = $this->function->place('json_pull_reader');
+		$this->function->instructions[] = new lowered_runtime_call(ltrim($type->cpp_type(), ':'), $type->cpp_headers()[0],
+			[new lowered_runtime_argument('json_pull_reader', $source)], $place);
+		$this->reader_live($place);
+		return $place;
+	}
+
+	private function reader_live(scalar_place $place): void
+	{
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::json_pull_reader, $place);
+		++$this->next_guard;
+	}
+
+	/** Snapshot arguments in written order before placing them in native parameter order. */
+	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call
+	{
+		$args = [];
+		$operands = $site instanceof ast_call_expression ? $site->runtime_operands($fn) : $site->arguments;
+		foreach ($operands as $i => $argument) {
+			$slot = $site->named->slots[$i] ?? $i;
+			$type = $fn->parameters[$slot];
+			if ($fn instanceof collection_transform_function && $type instanceof fixed_array_type) {
+				$args[$slot] = new lowered_runtime_argument('fixed_bytes', $this->fixed_source($argument));
+				continue;
+			}
+			if (($fn instanceof collection_transform_function || $fn instanceof collection_membership_function)
+				&& ($type instanceof vector_type_definition || $type instanceof hash_type_definition || self::box_kind($type) !== null)) {
+				// Traversal borrows the live field even if the callback replaces the source owner.
+				$place = null;
+				if ($argument instanceof ast_name_expression) $place = $this->reference($argument);
+				elseif ($argument instanceof ast_field_expression && $argument->receiver->type_def() instanceof shared_record_type_definition) {
+					$owner = $this->owner_snapshot(builtin_drop::shared, $argument->receiver);
+					$base = $this->function->require_owner($owner, $this->declarations->layout($argument->receiver->type_def()->payload, $this->function, true));
+					$place = $this->function->field($base, $argument->field);
+				}
+				if ($place !== null) {
+					$args[$slot] = new lowered_runtime_argument(substr($type->cpp_type(), strlen('scpp::')), $place);
+					continue;
+				}
+			}
+			if ($fn instanceof collection_transform_function && count($fn->parameters) === 2 && $slot === ($fn->name() === 'array_map' ? 0 : 1)) {
+				$closure = match (true) {
+					$argument instanceof ast_lambda_expression => $this->closure($argument),
+					$argument->type_def() instanceof owned_callable_type => $this->runtime_renderer($argument, $argument->type_def()),
+					$argument instanceof ast_name_expression && $argument->type_def() instanceof lambda_type_definition => $this->locals[spl_object_id($argument->local_binding())],
+					default => null,
+				};
+				$input = $fn->parameters[1 - $slot]->iteration_value_type();
+				$string_input = $input === type_string::instance();
+				$string_output = !$fn->filter && $fn->return_type_def()->iteration_value_type() === type_string::instance();
+				$kind = $string_input ? ($string_output ? 'callback_string' : 'string_word_callback')
+					: ($string_output ? 'word_string_callback' : 'word_callback');
+				if (($box = self::box_kind($input)) !== null) $kind = $fn->filter ? $box->value . '_word_callback' : 'callback_box_' . $box->value;
+				$args[$slot] = $closure instanceof lowered_closure
+					? new lowered_runtime_argument($kind, new scalar_place($closure->entry->name, 'function'), $closure->captures)
+					: new lowered_runtime_argument($kind, $this->callback_operand($argument));
+				continue;
+			}
+			if ($fn instanceof borrowed_slot_function && $fn->is_reference($slot)) {
+				$kind = match (true) {
+					$type === type_float64::instance() => 'float_ref',
+					$type === type_int64::instance() => 'int_ref',
+					$type === type_string::instance() => 'string_ref',
+					$type instanceof type_mixed => 'mixed_ref',
+					default => Scalar_Lowering::unsupported($argument),
+				};
+				$args[$slot] = new lowered_runtime_argument($kind, $this->reference($argument));
+				continue;
+			}
+			if ($type === type_null::instance()) {
+				if (!$argument instanceof ast_keyword_expression) Scalar_Lowering::unsupported($argument);
+				$args[$slot] = new lowered_runtime_argument('null', 0);
+				continue;
+			}
+			if ($fn instanceof regex_callback_function && $type instanceof hash_type_definition && $type->value_type === $fn->callback) {
+				$table = $this->function->place('hash_callable');
+				$this->initialize_hash($table, builtin_drop::hash_callable, $argument);
+				$renderer = $this->runtime_renderer($argument, $fn->callback, $table);
+				$args[$slot] = new lowered_runtime_argument('table_' . $renderer->contract->parameter_types[0], new scalar_place($renderer->entry->name, 'function'), [$table]);
+				continue;
+			}
+			if ($fn instanceof regex_callback_function && $type === $fn->callback) {
+				$closure = match (true) {
+					$argument instanceof ast_lambda_expression => $this->closure($argument),
+					$argument->type_def() instanceof owned_callable_type => $this->runtime_renderer($argument, $argument->type_def()),
+					default => $this->locals[spl_object_id($argument->local_binding())] ?? null,
+				};
+				if (!$closure instanceof lowered_closure || !$closure->entry->string_result()) Scalar_Lowering::unsupported($argument);
+				$row = $closure->entry->parameter_types[0] ?? '';
+				if (!Lowered_Callables::capture_row($row)) Scalar_Lowering::unsupported($argument);
+				$args[$slot] = new lowered_runtime_argument('callback_' . $row, new scalar_place($closure->entry->name, 'function'), $closure->captures);
+				continue;
+			}
+			if ($type instanceof callback_type_definition) {
+				$args[$slot] = new lowered_runtime_argument('byte_predicate', $this->callback_operand($argument));
+				continue;
+			}
+			if ($type instanceof type_nullable_string) {
+				if ($site->conversion($i) === value_conversion::identity && ($i === array_key_last($operands) || $fn->borrowed_local === $slot)) $place = $this->reference($argument);
+				else {
+					$place = $this->native_value_slot('nullable_string');
+					$this->write_nullable_string($place, $argument, $site->conversion($i));
+				}
+				$args[$slot] = new lowered_runtime_argument('nullable_string', $place);
+				continue;
+			}
+			if (self::native_handle($type) || $type instanceof type_nullable_json_parse_error) {
+				$conversion = $site instanceof ast_call_expression && $argument === $site->receiver && $argument->member_borrow !== null
+					? value_conversion::EXTRACT | value_conversion::identity : $site->conversion($i);
+				if (self::native_hash_literal($type, $argument) || (($type instanceof type_vector_float64 || $type instanceof type_vector_bool_t) && $argument instanceof ast_collection_expression) || self::native_extract($type, $argument, $conversion)
+					|| (self::native_handle($type) && !$fn->is_reference($slot) && ($argument instanceof ast_new_expression || ($argument instanceof ast_call_expression && $argument->reference_origin() === null)))) {
+					$place = $this->opaque_slot($type);
+					$this->write_native_value($place, $type, $argument, $conversion);
+				} else {
+					$place = $this->reference($argument);
+					if (!$fn->is_reference($slot) && $i !== array_key_last($operands) && $fn->borrowed_local !== $slot) $place = $this->opaque_slot($type, $place);
+				}
+				$args[$slot] = new lowered_runtime_argument($fn->is_reference($slot) && ($type instanceof text_builder_type || self::native_collection($type)) ? $place->type . '_ref' : ($type instanceof type_file_lock_handle && $fn->is_reference($slot) ? 'file_lock_ref' : $place->type), $place);
+				continue;
+			}
+			if ($type instanceof type_json_pull_reader) {
+				$reader = $this->reference($argument);
+				if ($i !== array_key_last($operands)) $reader = $this->reader_copy($type, $reader);
+				$args[$slot] = new lowered_runtime_argument('json_pull_reader', $reader);
+				continue;
+			}
+			$carrier = self::carrier_name($type);
+			if (in_array($carrier, ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64'], true)) {
+				$slot_value = $this->function->place($carrier);
+				$this->function->store($slot_value, $this->carrier_value($carrier, $argument, $site->conversion($i)));
+				$args[$slot] = new lowered_runtime_argument(substr($carrier, 3), $slot_value);
+				continue;
+			}
+			if (($box = self::box_kind($type)) !== null && !$fn->is_reference($slot)) {
+				$source = $this->box_operand($argument);
+				if ($i !== array_key_last($operands) && $fn->borrowed_local !== $slot) {
+					$copy = $this->function->place($box->value);
+					$this->function->define(scalar_opcode::box_copy, [$copy, $source]);
+					$this->function->instructions[] = new lowered_cleanup_local($box, $copy);
+					++$this->next_guard;
+					$source = $copy;
+				}
+				$args[$slot] = new lowered_runtime_argument($box->value, $source);
+				continue;
+			}
+			if (($hash = self::native_integer_hash($type)) !== null) {
+				if ($argument instanceof ast_name_expression && ($i === array_key_last($operands) || $fn->borrowed_local === $slot)) $place = $this->reference($argument);
+				else {
+					$place = $this->function->place($hash->value);
+					$this->initialize_hash($place, $hash, $argument);
+				}
+				$args[$slot] = new lowered_runtime_argument(substr($type->cpp_type(), strlen('scpp::')), $place);
+				continue;
+			}
+			if ($type === type_vector_int64::instance()) {
+				if ($fn->borrowed_local === $slot || ($argument instanceof ast_name_expression && $i === array_key_last($operands))) $place = $this->reference($argument);
+				else {
+					$place = $this->function->place('vector');
+					$this->initialize_vector($place, $argument);
+				}
+				$args[$slot] = new lowered_runtime_argument('vector_int64', $place);
+				continue;
+			}
+			if ($type === type_vector_string::instance()) {
+				if ($fn->is_reference($slot)) {
+					$args[$slot] = new lowered_runtime_argument('vector_string_ref', $this->reference($argument));
+					continue;
+				}
+				$copy = $i !== array_key_last($operands) && $slot !== $fn->borrowed_local;
+				$args[$slot] = new lowered_runtime_argument('vector_string', $this->string_vector_operand($argument, $copy));
+				continue;
+			}
+			if ($type === type_float64::instance()) {
+				$args[$slot] = new lowered_runtime_argument('float64_bits', $this->word_operand($type, $argument, $site->conversion($i)));
+				continue;
+			}
+			if ($type !== type_string::instance()) {
+				if ($fn->is_reference($slot)) {
+					$kind = (self::box_kind($type)?->value ?? 'int') . '_ref';
+					$args[$slot] = new lowered_runtime_argument($kind, $this->reference($argument));
+				} else {
+					$kind = match (true) {
+						$type === type_bool::instance() => 'bool',
+						($fn->overloaded_first && $slot === 0) || $fn->exact_arguments => 'exact_int',
+						default => 'int',
+					};
+					$args[$slot] = new lowered_runtime_argument($kind, $type === type_int64::instance() ? $this->word_operand($type, $argument, $site->conversion($i)) : $this->value($argument));
+				}
+				continue;
+			}
+			// Complete the checked conversion, or snapshot an earlier borrow, before later operands run.
+			if ($site->conversion($i) !== value_conversion::identity
+				|| ($i !== array_key_last($operands) && $slot !== $fn->borrowed_local && $this->borrowed_string($argument))) {
+				$place = $this->function->place('string');
+				$this->initialize_string($place, $argument, $site->conversion($i));
+			} else $place = $this->string_operand($argument);
+			$args[$slot] = new lowered_runtime_argument('string', $place);
+		}
+		ksort($args);
+		if ($fn instanceof collection_transform_function) return $this->collection_transform_call($fn, $args, $destination);
+		if ($fn instanceof collection_membership_function) return $this->collection_membership_call($fn, $args, $destination);
+		if ($fn instanceof regex_callback_function) {
+			return new lowered_runtime_call($fn->name(), $fn->header, $args, $destination, adapter: new lowered_native_adapter($fn->adapter(count($args)), str_starts_with($args[0]->kind, 'table_') ? $fn->parameters[0] : null));
+		}
+		return new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, $args, $destination, $fn->receiver_method ? native_access::method : native_access::function_call,
+			float_result_bits: $fn->return_type_def() === type_float64::instance(),
+			policy_argument: count($args) === count($fn->parameters) ? $fn->full_arity_argument : null);
+	}
+}

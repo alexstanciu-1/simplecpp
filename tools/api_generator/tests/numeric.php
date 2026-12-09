@@ -7,6 +7,13 @@ $core = decode(readFile($root . '/runtime/metadata/publication.json'), 'core');
 $core->types = ['byte', 'int64'];
 unset($core->modules);
 $meta = decode($metadata, 'metadata');
+// A reduced integer publication can request only carriers of its published widths.
+$core->carriers->specializations = array_values(array_filter($core->carriers->specializations,
+    static fn(object $carrier): bool => !isset($meta->types->{$carrier->payload}) || in_array($carrier->payload, ['uint8', 'int64'], true)));
+$nullablePayloads = array_column(array_filter($core->carriers->specializations,
+    static fn(object $carrier): bool => $carrier->family === 'nullable'), 'payload');
+$core->hashes->specializations = array_values(array_filter($core->hashes->specializations,
+    static fn(object $hash): bool => in_array($hash->value, $nullablePayloads, true)));
 rejects(fn() => prepareRuntime($meta, $core, $facts), 'requires a published type: uint64');
 $core->text_helpers = array_values(array_diff($core->text_helpers, ['stable_hash_string_u64']));
 $plan = prepareRuntime($meta, $core, $facts);

@@ -1,0 +1,20 @@
+struct Price { public int $hidden = 111; public int $amount = 17; }
+class Entity { public int $hidden_id = 123; public int $id = 4; }
+class Document extends Entity { public int $revision = 1; }
+class Invoice extends Document { public Price $price; public shared<Price> $discount; public shared<Price> $same_discount; public int $internal = 999; public bool $booked = false; public ?int $credit; public ?bool $approved; public ?float $factor; }
+function make_invoice(): Invoice { return new Invoice(); }
+function make_discounted(): Invoice {
+    $invoice = new Invoice();
+    $invoice->discount = new Price();
+    $invoice->discount->amount = 23;
+    $invoice->booked = true;
+    $invoice->approved = false;
+    $invoice->factor = 1.25;
+    $invoice->credit = 0;
+    $saved = $invoice->credit;
+    $invoice->credit = null;
+    $invoice->credit = $saved;
+    $invoice->same_discount = $invoice->discount;
+    return $invoice;
+}
+function make_price(): shared<Price> { return new Price(); }

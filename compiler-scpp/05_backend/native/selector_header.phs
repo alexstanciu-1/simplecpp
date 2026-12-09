@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Selector_Handle_Header
+{
+	###:migration_stub:Selector_Handle_Header:method:emit
+	public static function emit(Lowered_Selector $selection): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Selector_Handle_Header:method:decoder
+	private static function decoder(Lowered_Selector $selection): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Selector_Handle_Header:method:projection
+	private static function projection(Lowered_Selector $selection, string $model, vector<lowered_selector_field> $fields, hash<int,string> &$shapes, vector<string> &$definitions): int
+	{
+		throw new Exception("Unported Selector_Handle_Header::projection");
+	}
+
+	###:migration_stub:Selector_Handle_Header:method:fields
+	private static function fields(vector<lowered_selector_field> $fields, string $object, string $indent): string
+	{
+		return "";
+	}
+}

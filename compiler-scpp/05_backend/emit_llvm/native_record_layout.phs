@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Llvm_Native_Record_Layout
+{
+	###:migration_stub:Llvm_Native_Record_Layout:method:declarations
+	public static function declarations(vector<string> $names, hash<lowered_layout,string> $layouts): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Native_Record_Layout:method:collect
+	private static function collect(string $name, hash<lowered_layout,string> $layouts, hash<string,string> &$rows): void
+	{
+	}
+}

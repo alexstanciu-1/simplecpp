@@ -70,7 +70,7 @@ final class Type_Resolution
 
 	/** Inline values and intersection projection are outside the fixed by-value callback ABI. */
 	###:migration_stub:class:Type_Resolution:method:callback_component
-	public static function callback_component(?type_definition $type): bool
+	public static function callback_component(?type_definition $type, passing_mode $mode = passing_mode::value): bool
 	{
 		return false;
 	}

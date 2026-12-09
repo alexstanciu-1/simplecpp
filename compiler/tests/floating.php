@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Cpp_Emitter, type_registry, type_float64,
+use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Lowered_Cpp_Program, type_registry, type_float64,
 	type_int64, type_bool, value_conversion, diagnostic, diagnostic_group, Syntax_Inspection, Compilation_Inspection,
 	Project_Compiler, Incremental_Preparation};
 
@@ -76,8 +77,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($inspection['statements'][0]['initializer']['kind'] === 'floating', 'Float syntax inspection');
 	verify(str_starts_with(Compilation_Inspection::program($entry)['statements'][1]['initializer']['constant'], '-0x0.'), 'Inspection lost signed zero');
 	$before = serialize($entry);
-	$literal_cpp = (new Cpp_Emitter())->emit($entry);
+	Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Floating lowering mutated facts');
+	$literal_functions = '';
+	foreach (array_keys($literal_cases) as $index => $literal) {
+		$name = 'literal_bits' . $index;
+		$signature = $flavor === flavor::cpp ? "float $name()" : "function $name():float";
+		$literal_functions .= $signature . '{' . $decl('float', 'value', $literal) . 'return ' . $var('value') . ';}';
+	}
+	$literal_cpp = Lowered_Cpp_Program::standalone($prepare($literal_functions . 'return 8;'));
 	$source = 'global ' . $decl('float', 'external', '8.75')
 		. 'global ' . $decl('float64', 'tiny', '-1e-400')
 		. 'global ' . $decl('int', 'global_int', '8.75')
@@ -86,6 +94,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $decl('bool', 'from_nonzero', '5e-324') . $decl('int', 'truncated', '-8.75')
 		. $decl('int', 'checked', $var('external'))
 		. $decl('bool', 'runtime_bool', $var('external')) . $decl('int', 'bool_int', $var('runtime_bool'))
+		. 'if (' . $var('from_int') . ' != 9007199254740992.0 || ' . $var('from_bool') . ' != 1.0 || '
+		. $var('from_zero') . ' || !' . $var('from_nonzero') . ') { return 93; }'
 		. 'echo ' . $var('truncated') . '; echo ' . $var('bool_int') . '; return ' . $var('checked') . ';';
 	$converted = $prepare($source);
 	$values = array_values($converted->body()->locals);
@@ -94,7 +104,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($values[4]->constant() === -8, 'Truncation toward zero');
 	verify($values[5]->initialization() === value_conversion::floating_integer_checked, 'Runtime check missing');
 	verify(!$values[5]->constant_known(), 'Unknown storage incorrectly folded');
-	$cpp = (new Cpp_Emitter())->emit($converted);
+	$cpp = Lowered_Cpp_Program::standalone($converted);
 	verify(str_contains($cpp, '#include <scpp/conversions.hpp>'), 'Missing public float runtime boundary');
 	foreach (['1e309', '-1e309', '1.7976931348623159e308'] as $literal) {
 		rejects(fn() => $prepare($decl('float', 'bad', $literal) . 'return 8;'), 'finite range');

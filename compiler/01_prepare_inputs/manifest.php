@@ -222,6 +222,10 @@ final class Module_Loader
 
 	private function register(string $path, array $document /** array<string,mixed> */): string
 	{
+		if (array_key_exists('reflection', $document)) {
+			if (!is_bool($document['reflection'])) throw new \RuntimeException('reflection must be a boolean');
+			if ($document['reflection']) throw new \RuntimeException(compilation_session::REFLECTION_DISABLED . ': ' . $path);
+		}
 		$root = dirname($path);
 		$name = array_key_exists('name', $document) ? $document['name'] : basename($root);
 		$type = array_key_exists('type', $document) ? $document['type'] : 'default';

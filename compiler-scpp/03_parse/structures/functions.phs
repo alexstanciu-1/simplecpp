@@ -1172,6 +1172,16 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	{
 	}
 
+	/** Hidden receiver operand used by owning methods and observing constructor chains. */
+	public function takes_receiver_control(): bool
+	{
+		if ($this->needs_receiver_control) { return true; }
+		if ($this->short_name !== "__construct") { return false; }
+		$parent = $this->parent_node();
+		if ($parent instanceof ast_record_declaration) { return $parent->definition->needs_construction_control(); }
+		return false;
+	}
+
 	public function is_constructor(): bool
 	{
 		return $this->short_name === "__construct" && $this->parent_node() instanceof ast_record_declaration;

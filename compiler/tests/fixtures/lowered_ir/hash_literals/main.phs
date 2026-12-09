@@ -1,0 +1,19 @@
+function mark(int $n): int { echo $n; return $n; }
+function price(int $n): int {
+    if (cli_argc() === 3) { throw new Exception("price failed"); }
+    return mark($n);
+}
+$second int = 2;
+if (cli_argc() > 1) { $second = 1; }
+$rates hash<int,int> = [mark(1) => mark(4), mark($second) => price(5), mark(3) => mark(6)];
+echo "|", $rates[2];
+$row vector<int> = [7];
+$rows hash<vector<int>,int> = [1 => $row];
+$row[0] = 9;
+$saved = $rows[1];
+echo "/", $saved[0];
+$rooms hash<hash<int,int>,int> = [1 => $rates];
+$rates[2] = 8;
+$old = $rooms[1];
+echo "/", $old[2];
+return 0;

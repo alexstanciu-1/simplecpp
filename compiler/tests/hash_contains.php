@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter,
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program,
 	Function_Preparation, Preparation, key_presence_type, key_lookup_type, runtime_function, diagnostic, diagnostic_group};
 
 function verify(bool $ok, string $message): void
@@ -33,13 +34,13 @@ function prove_query(flavor $flavor, string $query, string $method, string $resu
 	verify($binding->is_const_reference(0) && $binding->is_const_reference(1) && !$binding->is_reference(0), 'Const borrowing modes');
 	verify($entry->body()->expression_visits === 8, 'Prepare each call, receiver and key only once: ' . $entry->body()->expression_visits);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering must not mutate canonical bindings or syntax');
 	verify(substr_count($cpp, '.' . $method . '(') === 2 && !str_contains($cpp, '.at(')
 		&& !str_contains($cpp, $method === 'has' ? '.find(' : '.has('), 'Emit one published query, never probe then read');
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify($again->body()->expression_visits === 8 && (new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare equivalence');
+	verify($again->body()->expression_visits === 8 && Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare equivalence');
 	foreach (['true', '1.0', '(byte)1'] as $key) {
 		$prefix = match ($flavor) {
 			flavor::php => '$h hash<int,int> = []; hash_contains($h,',

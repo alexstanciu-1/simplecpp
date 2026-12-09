@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/preparation_snapshot.php';
 require_once __DIR__ . '/../host/syntax.php';
 
 use scpp\compiler\{flavor, source_file, Source_Frontend, Program_Frontend, Project_Compiler,
-	Incremental_Preparation, entry_target, Cpp_Program, Symbol_Publication, Syntax_Inspection,
+	Incremental_Preparation, entry_target, Lowered_Cpp_Program, Symbol_Publication, Syntax_Inspection,
 	diagnostic, diagnostic_group};
 
 function verify(bool $condition, string $message): void
@@ -67,7 +68,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify(Syntax_Inspection::file($file)['imports'][0]['local_name'] === 'run', 'Inspection lost import');
 	$snapshot = new Preparation_Snapshot();
 	$before = $snapshot->capture($program);
-	$output = Cpp_Program::emit($program);
+	$output = Lowered_Cpp_Program::emit($program);
 	verify($snapshot->capture($program) === $before, 'Emission mutated imported facts');
 	$outputs[] = $output->files;
 	if (isset($argv[1])) {
@@ -95,7 +96,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			. $root . $target . '(); Tools' . $separator . 'show(); '
 			. $root . $namespace . $separator . 'shadow(); Tools' . $separator . 'show(); echo imported, "\n"; return 8;';
 		$case['main'] = new source_file('main', str_replace('run(); pong(); return 8;', $entry, $main), $flavor);
-		foreach (Cpp_Program::emit($prepare($case))->files as $path => $text) {
+		foreach (Lowered_Cpp_Program::emit($prepare($case))->files as $path => $text) {
 			$dest = $argv[1] . '/' . $flavor->value . '/' . $path;
 			if (!is_dir(dirname($dest))) {
 				mkdir(dirname($dest), 0777, true);
@@ -265,8 +266,8 @@ try {
 		}
 		Incremental_Preparation::prepare($session, $target);
 		$program = new \scpp\compiler\prepared_program($session->entry_key(), $files, new \scpp\compiler\prepared_entry($file, $target), $session);
-		$cpp = Cpp_Program::emit($program)->files;
-		verify($cpp === Cpp_Program::emit($fresh())->files, 'Import edit differs from fresh C++');
+		$cpp = Lowered_Cpp_Program::emit($program)->files;
+		verify($cpp === Lowered_Cpp_Program::emit($fresh())->files, 'Import edit differs from fresh C++');
 		if ($revision === 0) $initial_cpp = $cpp;
 		if ($revision === 4) verify($cpp === $initial_cpp, 'Restoring imports changed C++');
 	}

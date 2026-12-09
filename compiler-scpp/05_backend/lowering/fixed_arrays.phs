@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Lowered_Fixed_Arrays
+{
+	###:migration_stub:Lowered_Fixed_Arrays:method:constant_table_source
+	private function constant_table_source(ast_expression $receiver): lowered_constant_table
+	{
+		throw new Exception("Unported Lowered_Fixed_Arrays::constant_table_source");
+	}
+
+	###:migration_stub:Lowered_Fixed_Arrays:method:constant_table_read
+	private function constant_table_read(lowered_constant_table $table, ir_scalar_word $index, scalar_place $out): lowered_runtime_call
+	{
+		throw new Exception("Unported Lowered_Fixed_Arrays::constant_table_read");
+	}
+
+	###:migration_stub:Lowered_Fixed_Arrays:method:fixed_local
+	private function fixed_local(ast_local_declaration $local): void
+	{
+	}
+
+	###:migration_stub:Lowered_Fixed_Arrays:method:fixed_initialize
+	private function fixed_initialize(scalar_place $place, fixed_array_type $type, ast_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Fixed_Arrays:method:fixed_source
+	private function fixed_source(ast_expression $e): scalar_place
+	{
+		throw new Exception("Unported Lowered_Fixed_Arrays::fixed_source");
+	}
+
+	###:migration_stub:Lowered_Fixed_Arrays:method:fixed_loop
+	private function fixed_loop(ast_foreach_statement $s): void
+	{
+	}
+
+	###:migration_stub:Lowered_Fixed_Arrays:method:fixed_element
+	private function fixed_element(scalar_place $base, fixed_array_type $type, ir_scalar_word $index): scalar_place
+	{
+		throw new Exception("Unported Lowered_Fixed_Arrays::fixed_element");
+	}
+}

@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication};
 
 function verify(bool $condition, string $message): void
@@ -87,11 +88,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	foreach ([PHP_INT_MIN, PHP_INT_MAX] as $value) $source .= 'echo enum_value(enum_from_value(Wide' . $sep . 'class,' . ($value === PHP_INT_MIN ? '(-9223372036854775807 - 1)' : $value) . ')),"|";';
 	$source .= 'return 8;';
 	$start = hrtime(true);
-	$cpp = (new Cpp_Emitter())->emit($prepare($source));
+	$cpp = Lowered_Cpp_Program::standalone($prepare($source));
 	$fixtures[$flavor->name . '_widths'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('11111111255|-128|-32768|-2147483648|65535|4294967295|' . PHP_INT_MIN . '|' . PHP_INT_MAX . '|'),
 		'compiler_ms' => (hrtime(true) - $start) / 1e6];
 	foreach ([-1, 2, 256, 257, PHP_INT_MIN, PHP_INT_MAX] as $index => $value) {
-		$fixtures[$flavor->name . '_miss_' . $index] = ['cpp' => (new Cpp_Emitter())->emit($prepare($definition . $call($value === PHP_INT_MIN ? '(-9223372036854775807 - 1)' : (string)$value) . ';return 8;')),
+		$fixtures[$flavor->name . '_miss_' . $index] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($definition . $call($value === PHP_INT_MIN ? '(-9223372036854775807 - 1)' : (string)$value) . ';return 8;')),
 			'stdout_hex' => '', 'catch_runtime_error' => 'Invalid value for enum helper'];
 	}
 	foreach (['true', '1.0', '"1"', 'null', 'Kind' . $sep . 'One'] as $value) {
@@ -111,7 +112,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		flavor::cpp => 'int enum_from_value(int x){return x;}',
 		flavor::js => 'function enum_from_value(x:int):int{return x;}',
 	};
-	$fixtures[$flavor->name . '_shadow'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($shadow . 'echo enum_from_value(9);return 8;')), 'stdout_hex' => bin2hex('9')];
+	$fixtures[$flavor->name . '_shadow'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($shadow . 'echo enum_from_value(9);return 8;')), 'stdout_hex' => bin2hex('9')];
 	$counter = match ($flavor) {
 		flavor::php => 'function next_value(int &$n):int{$n+=1;return $n;}',
 		flavor::cpp => 'int next_value(int &n){n+=1;return n;}',
@@ -122,9 +123,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	};
 	$once = 'namespace Lib {' . $definition . 'use Lib' . $namespace . 'Kind;' . $counter . $decl('int', 'n', '0')
 		. 'echo (int)enum_value(' . $call('next_value(' . $var('n') . ')') . '),":",' . $var('n') . ';return 8;}';
-	$fixtures[$flavor->name . '_once_import'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($once)), 'stdout_hex' => bin2hex('1:1')];
+	$fixtures[$flavor->name . '_once_import'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($once)), 'stdout_hex' => bin2hex('1:1')];
 	// Unused declarations do not get a checked-construction helper.
-	verify(!str_contains((new Cpp_Emitter())->emit($prepare($definition . 'return 8;')), 'scpp_enum_from_value_'), 'Unused helper emitted');
+	verify(!str_contains(Lowered_Cpp_Program::standalone($prepare($definition . 'return 8;')), 'scpp_enum_from_value_'), 'Unused helper emitted');
 
 	$directory = sys_get_temp_dir() . '/scpp-enum-from-value-' . bin2hex(random_bytes(8));
 	mkdir($directory);
@@ -157,7 +158,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$caller = $project->session()->entry->entry->ast;
 			$files = artifacts($directory . '/out');
 			verify($files === artifacts($directory . '/fresh'), 'Incremental artifacts differ from fresh');
-			verify(str_contains(implode('', $files), 'scpp_enum_from_value_') === $construct, 'Stale/missing helper');
+			verify(str_contains(implode('', $files), 'Invalid value for enum helper') === $construct, 'Stale/missing helper');
 			foreach ($files as $path => $text) if (str_ends_with($path, '.hpp')) verify(!str_contains($text, 'stdexcept'), 'Helper implementation leaked into header');
 			$fixtures[$flavor->name . '_incremental_' . $index] = ['files' => $files, 'stdout_hex' => bin2hex((string)$value), 'compiler_ms' => $compiler_ms];
 			verify($project->run()['preparation']['prepared'] === 0, 'No-op prepares bodies');

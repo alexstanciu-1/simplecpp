@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend,
 	Syntax_Inspection, Compilation_Inspection, prepared_entry};
 
 function verify(bool $ok, string $message): void
@@ -84,14 +85,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify(($first->parent === $entry->file) && ($first->initializer->parent === $first), 'Constant ownership');
 	verify($first->symbol_key() === 'const:LIMIT', 'Constant identity');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	verify(count(Syntax_Inspection::file($entry->file)['constants']) === 8, 'Syntax inspection');
 	verify(count(Compilation_Inspection::program($entry)['constants']) === 8, 'Prepared inspection');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("8a\0bY-9223372036854775808a\0b8")];
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare differs');
 	$ref = match ($flavor) {
 		flavor::php => 'int &$v',
 		flavor::cpp => 'int &v',
@@ -103,7 +104,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	$fold = $prepare($const('VALUE', 'int', '-(BASE + 1) * 3 / 2 % 5') . $const('BASE', 'int64', '8') . 'echo VALUE; return 8;');
 	verify($fold->file->constants()[0]->constant() === -3, 'Signed integer arithmetic');
-	$fixtures[$flavor->name . '_computed'] = ['cpp' => (new Cpp_Emitter())->emit($fold), 'stdout_hex' => bin2hex('-3')];
+	$fixtures[$flavor->name . '_computed'] = ['cpp' => Lowered_Cpp_Program::standalone($fold), 'stdout_hex' => bin2hex('-3')];
 	foreach (['OTHER' => 'Unknown namespace integer constant', 'read()' => 'Unsupported integer constant expression',
 		'1 << 2' => 'Unsupported integer constant expression', '1 / 0' => 'Division by zero',
 		'9223372036854775807 + 1' => 'out of range', '-9223372036854775808 / -1' => 'out of range',
@@ -112,7 +113,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	$limits = $prepare($const('MIN', 'int64', '-9223372036854775807 - 1') . $const('ONE', 'int', '- -1')
 		. 'echo MIN, ONE; return 8;');
-	$fixtures[$flavor->name . '_computed_min'] = ['cpp' => (new Cpp_Emitter())->emit($limits), 'stdout_hex' => bin2hex('-92233720368547758081')];
+	$fixtures[$flavor->name . '_computed_min'] = ['cpp' => Lowered_Cpp_Program::standalone($limits), 'stdout_hex' => bin2hex('-92233720368547758081')];
 	rejects(fn() => $prepare($const('FLAG', 'bool', 'true') . $const('VALUE', 'int', 'FLAG + 1') . 'return 8;'), 'Integer constant operand required');
 	if ($flavor === flavor::php) {
 		rejects(fn() => $prepare($const('BASE', 'int', '2') . $const('VALUE', 'int', '$BASE + 1') . 'return 8;'), 'Unsupported integer constant expression');
@@ -125,7 +126,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	// A PHP variable spelling stays separate; cpp/js locals shadow bare constant references.
 	$shadow = $const('VALUE', 'int', '8') . $decl('VALUE', 'int', '9')
 		. 'echo ' . $var('VALUE') . '; return 8;';
-	$fixtures[$flavor->name . '_shadow'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($shadow)), 'stdout_hex' => bin2hex('9')];
+	$fixtures[$flavor->name . '_shadow'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($shadow)), 'stdout_hex' => bin2hex('9')];
 	$global = match ($flavor) {
 		flavor::php => 'global $VALUE int=9;',
 		flavor::cpp => 'global int VALUE=9;',
@@ -135,7 +136,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	if ($flavor === flavor::php) {
 		$coexist = $const('VALUE', 'int', '8') . $global . 'echo $VALUE; echo VALUE; return 8;';
 	}
-	$fixtures[$flavor->name . '_global'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($coexist)),
+	$fixtures[$flavor->name . '_global'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($coexist)),
 		'stdout_hex' => bin2hex($flavor === flavor::php ? '98' : '9')];
 	$sep = match ($flavor) {
 		flavor::php => '\\',
@@ -149,13 +150,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$program = (new Program_Frontend())->prepare_sources('main', [
 		'main' => new source_file('main', $main, $flavor), 'lib' => new source_file('lib', $library, $flavor),
 	], new entry_target(31));
-	$native_files = Cpp_Program::emit($program)->files;
+	$native_files = Lowered_Cpp_Program::emit($program)->files;
 	$fixtures[$flavor->name . '_imports'] = ['files' => $native_files, 'stdout_hex' => bin2hex('ok8')];
 	$plain = str_replace('use const ', 'use ', $main);
 	$plain_program = (new Program_Frontend())->prepare_sources('main', [
 		'main' => new source_file('main', $plain, $flavor), 'lib' => new source_file('lib', $library, $flavor),
 	], new entry_target(31));
-	verify(Cpp_Program::emit($plain_program)->files === Cpp_Program::emit($program)->files, 'Plain symbol imports differ');
+	verify(Lowered_Cpp_Program::emit($plain_program)->files === Lowered_Cpp_Program::emit($program)->files, 'Plain symbol imports differ');
 	rejects(fn() => $prepare('echo UNKNOWN; return 8;'), 'Unknown');
 	rejects(fn() => $prepare($const('VALUE', 'int', '"bad"') . 'return 8;'), $flavor === flavor::php ? 'Invalid decimal integer text' : 'conversion');
 	$duplicates = (new Source_Frontend())->collect(new source_file('duplicates',
@@ -190,7 +191,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$session = $compiler->frontend($directory, $session);
 		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Value change did not invalidate reader');
 		verify($caller->main()->body()->statements[0]->values[0]->constant() === 888, 'Stale constant value');
-		verify(str_contains((new Cpp_Emitter())->emit(new prepared_entry($caller, $target)), 'var_x += 888LL;'),
+		$emit = static fn(\scpp\compiler\compilation_session $session): array => Lowered_Cpp_Program::emit(
+			new \scpp\compiler\prepared_program($session->entry_key(), $session->files(),
+				new prepared_entry($session->entry->entry->ast, $target), $session))->files;
+		verify(str_contains(implode('', $emit($session)), '+ INT64_C(888)'),
 			'Compound retained the previous imported constant');
 		file_put_contents($lib, $const('VALUE', 'bool', 'false'));
 		$session = $compiler->frontend($directory, $session);
@@ -207,11 +211,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		verify(Incremental_Preparation::prepare($session, $target)->prepared === 1, 'Removal recovery');
 		verify(($session->scope->entry('const:VALUE') === $handle) && ($handle->declaration() !== null), 'Stable handle changed');
 		verify(($session->entry->entry->ast === $caller) && ($caller->tokens === $tokens), 'Caller syntax replaced');
-		$recovered = (new Cpp_Emitter())->emit(new prepared_entry($caller, $target));
+		$recovered = $emit($session);
 		$fresh = $compiler->frontend($directory);
 		Incremental_Preparation::prepare($fresh, $target);
-		verify(str_contains($recovered, 'var_x += 88LL;') && $recovered === (new Cpp_Emitter())->emit(
-			new prepared_entry($fresh->entry->entry->ast, $target)), 'Recovered constant compound differs from fresh output');
+		verify(str_contains(implode('', $recovered), '+ INT64_C(88)') && $recovered === $emit($fresh),
+			'Recovered constant compound differs from fresh output');
 		file_put_contents($lib, $const('VALUE', 'int', '88') . $const('OTHER', 'int', '999'));
 		$session = $compiler->frontend($directory, $session);
 		verify(Incremental_Preparation::prepare($session, $target)->reused === 1, 'Unrelated constant invalidated reader');
@@ -230,7 +234,7 @@ $program = (new Program_Frontend())->prepare_sources('main', [
 	'int' => new source_file('int', 'namespace Lib { const int VALUE=8; }', flavor::cpp),
 	'text' => new source_file('text', 'namespace Lib { const TEXT: string="mixed"; }', flavor::js),
 ], new entry_target(31));
-$native_files = Cpp_Program::emit($program)->files;
+$native_files = Lowered_Cpp_Program::emit($program)->files;
 $fixtures['mixed'] = ['files' => $native_files, 'stdout_hex' => bin2hex('mixed')];
 
 if (isset($argv[1])) {

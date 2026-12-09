@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
 use scpp\compiler\{ast_binary_expression, ast_not_expression, binary_operator, diagnostic, entry_target,
 	flavor, source_file, Source_Frontend, token_kind};
@@ -151,7 +152,7 @@ $prepared = $frontend->prepare($source, new entry_target(31));
 check($fraction->initializer->type_def() === scpp\compiler\type_float64::instance()
 	&& $mixed->initializer->type_def() === scpp\compiler\type_float64::instance()
 	&& $floor->initializer->type_def() === scpp\compiler\type_int64::instance(), 'Python division result types');
-$cpp = (new scpp\compiler\Cpp_Emitter())->emit($prepared);
+$cpp = scpp\compiler\Lowered_Cpp_Program::standalone($prepared);
 foreach (['#include <scpp/arithmetic.hpp>', 'scpp::int64_true_divide(', 'scpp::float64_divide(',
 	'scpp::int64_floor_divide(', 'scpp::int64_floor_remainder('] as $expected) {
 	check(str_contains($cpp, $expected), 'Missing generated division binding: ' . $expected);

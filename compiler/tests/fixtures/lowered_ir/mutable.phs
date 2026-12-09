@@ -1,0 +1,7 @@
+function weigh(int $quantity): int {
+    $price int = $quantity;
+    $before int = $price;
+    $price = $price * 3;
+    return $before * $price;
+}
+return weigh(cli_argc());

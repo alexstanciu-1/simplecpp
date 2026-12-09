@@ -1,0 +1,406 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_cursor_contract implements lowered_drop_action
+{
+	public private(set) string $name;
+	public private(set) ?string $capture_type;
+	public private(set) ?string $key_type;
+	public private(set) string $value_type;
+	public private(set) vector<string> $capture_types;
+	public private(set) ?generator_record_collection $record_collection;
+
+	public function __construct(set:$name, set:$capture_type, set:$key_type,
+		set:$value_type = 'i64', set:$capture_types = [], set:$record_collection = null)
+	{
+	}
+
+	public function owns_capture_and_words(): bool
+	{
+		return $this->capture_type === "shared" && count($this->capture_types) > 1;
+	}
+}
+
+interface generator_key_value
+{
+}
+
+interface generator_owner_source
+{
+}
+
+final class generator_owner_value implements generator_owner_source, generator_state_step
+{
+	public private(set) ?generator_owner_slot $slot;
+	public private(set) bool $require;
+
+	public function __construct(set:$slot, set:$require)
+	{
+	}
+
+	###:migration_stub:generator_owner_value:method:name
+	public function name(): string
+	{
+		return "";
+	}
+}
+
+final class generator_weak_value implements generator_state_step
+{
+	public private(set) generator_owner_source $source;
+
+	public function __construct(set:$source)
+	{
+	}
+}
+
+final class generator_owner_slot implements generator_frame_drop
+{
+	public private(set) int $index;
+
+	public function __construct(set:$index)
+	{
+	}
+}
+
+final class generator_owner_write implements generator_state_step
+{
+	public private(set) generator_owner_slot $target;
+	public private(set) generator_owner_source $source;
+	public private(set) int $live;
+
+	public function __construct(set:$target, set:$source, set:$live)
+	{
+	}
+}
+
+final class generator_key implements generator_state_step
+{
+	public private(set) generator_key_value $value;
+	public private(set) bool $format_integer;
+
+	public function __construct(set:$value, set:$format_integer = false)
+	{
+	}
+}
+
+final class generator_advance implements generator_state_step
+{
+	public int $exhausted;
+
+	public private(set) ?generator_iteration_pin $field_loop;
+	public private(set) ?scalar_signature $method;
+	public private(set) bool $keyed;
+
+	public function __construct(set:$field_loop = null, set:$method = null, set:$keyed = false)
+	{
+	}
+}
+
+final class generator_capture_field implements generator_state_step
+{
+	public private(set) lowered_layout $layout;
+	public private(set) string $field;
+
+	public function __construct(set:$layout, set:$field)
+	{
+	}
+}
+
+final class generator_box_key implements generator_key_value
+{
+	public private(set) string $kind;
+	public private(set) bool $temporary;
+
+	public function __construct(set:$kind, set:$temporary)
+	{
+	}
+}
+
+final class generator_capture_replace implements generator_state_step
+{
+	public private(set) scalar_signature $factory;
+
+	public function __construct(set:$factory)
+	{
+	}
+}
+
+final class generator_field_end implements generator_state_step
+{
+	public private(set) generator_iteration_pin $loop;
+
+	public function __construct(set:$loop)
+	{
+	}
+}
+
+final class generator_string_value implements generator_state_step
+{
+	public private(set) ?string $bytes;
+	public private(set) ?generator_text_slot $slot;
+
+	public function __construct(set:$bytes, set:$slot = null)
+	{
+	}
+}
+
+final class generator_iteration_write implements generator_state_step
+{
+	public private(set) generator_word_slot $slot;
+
+	public function __construct(set:$slot)
+	{
+	}
+}
+
+final class generator_text_slot implements generator_frame_drop
+{
+	public private(set) int $index;
+
+	public function __construct(set:$index)
+	{
+	}
+}
+
+final class generator_text_write implements generator_state_step
+{
+	public private(set) generator_text_slot $target;
+	public private(set) generator_string_value $value;
+	public private(set) ?int $activate;
+
+	public function __construct(set:$target, set:$value, set:$activate)
+	{
+	}
+}
+
+final class generator_backedge implements generator_state_step
+{
+	public private(set) int $target;
+	public private(set) vector<generator_frame_drop> $drops;
+	public private(set) int $live;
+
+	public function __construct(set:$target, set:$drops, set:$live)
+	{
+	}
+}
+
+final class generator_key_text implements generator_key_value
+{
+	public private(set) string $bytes;
+
+	public function __construct(set:$bytes)
+	{
+	}
+}
+
+abstract class generator_iteration_pin implements generator_frame_drop, generator_state_step
+{
+	public private(set) int $live;
+	public private(set) int $parent;
+
+	public function __construct(set:$live, set:$parent)
+	{
+	}
+}
+
+final class generator_record_range extends generator_iteration_pin
+{
+	public private(set) generator_record_collection $collection;
+	public private(set) ?lowered_layout $receiver;
+	public private(set) ?string $field;
+	public private(set) ?generator_record_local $destination;
+
+	public function __construct(set:$collection, int $live, int $parent, set:$receiver, set:$field, set:$destination)
+	{
+		parent::__construct($live, $parent);
+	}
+}
+
+final class generator_field_loop extends generator_iteration_pin
+{
+	public private(set) lowered_layout $layout;
+	public private(set) string $field;
+
+	public function __construct(set:$layout, set:$field, int $live, int $parent)
+	{
+		parent::__construct($live, $parent);
+	}
+}
+
+final class generator_collection_temporary extends generator_iteration_pin
+{
+	public private(set) scalar_signature $factory;
+	public private(set) ?generator_word_slot $item;
+
+	public function __construct(set:$factory, set:$item, int $live, int $parent)
+	{
+		parent::__construct($live, $parent);
+	}
+}
+
+final class generator_record_temporary extends generator_iteration_pin
+{
+	public private(set) scalar_signature $factory;
+
+	public function __construct(set:$factory, int $live, int $parent)
+	{
+		parent::__construct($live, $parent);
+	}
+}
+
+enum generator_scalar_step: uint8
+{
+	case capture = 0;
+	case clear_owner = 1;
+}
+
+final class generator_scalar_step_value implements generator_state_step
+{
+	public private(set) generator_scalar_step $kind;
+
+	public function __construct(set:$kind)
+	{
+	}
+}
+
+enum generator_vector_step: uint8
+{
+	case start = 0;
+	case yield_current = 1;
+	case current_key = 2;
+	case temporary_hash_key = 3;
+	case clear_capture = 4;
+}
+
+final class generator_vector_step_value implements generator_state_step, generator_key_value
+{
+	public private(set) generator_vector_step $kind;
+
+	public function __construct(set:$kind)
+	{
+	}
+}
+
+final class generator_resume_state
+{
+	public private(set) vector<generator_state_step> $steps;
+
+	public function __construct(set:$steps)
+	{
+	}
+}
+
+final class lowered_generator implements structured_symbol
+{
+	use Generator_Records, Generator_Words, Generator_Control;
+
+	public vector<generator_resume_state> $states = [];
+	public hash<lowered_layout,string> $layouts = [];
+	public vector<generator_frame_drop> $locals = [];
+	public vector<int> $parents = [];
+	private hash<generator_text_slot,int> $text_slots = [];
+	private hash<generator_owner_slot,int> $owner_slots = [];
+	private function<scalar_signature(ast_new_expression)> $factory;
+	private bool $temporary_box = false;
+	private ?ast_local_binding $boxed_element = null;
+	private ?ast_local_binding $iteration_key = null;
+	private ?ast_local_binding $temporary_hash_key = null;
+	private ?ast_local_binding $record_element = null;
+	private ?lowered_layout $record_element_layout = null;
+
+	public private(set) lowered_cursor_contract $contract;
+
+	public function __construct(set:$contract)
+	{
+	}
+
+	###:migration_stub:lowered_generator:method:lower
+	public function lower(ast_function_declaration $fn, Lowered_Declarations $declarations, function<scalar_signature(ast_new_expression)> $factory): void
+	{
+	}
+
+	###:migration_stub:lowered_generator:method:owner_count
+	public function owner_count(): int
+	{
+		throw new Exception("Unported lowered_generator::owner_count");
+	}
+
+	###:migration_stub:lowered_generator:method:owner_value
+	private function owner_value(ast_expression $e, int $conversion, ?ast_parameter_declaration $capture): generator_owner_value
+	{
+		throw new Exception("Unported lowered_generator::owner_value");
+	}
+
+	###:migration_stub:lowered_generator:method:text_count
+	public function text_count(): int
+	{
+		throw new Exception("Unported lowered_generator::text_count");
+	}
+
+	###:migration_stub:lowered_generator:method:text_value
+	private function text_value(ast_expression $e, ?ast_parameter_declaration $capture): generator_string_value
+	{
+		throw new Exception("Unported lowered_generator::text_value");
+	}
+
+	###:migration_stub:lowered_generator:method:dump
+	public function dump(): string
+	{
+		return "";
+	}
+
+	private function captured_vector_loop(ast_foreach_statement $s, ast_parameter_declaration $capture, Lowered_Declarations $declarations, vector<generator_state_step> &$state, int $live): void
+	{
+	}
+
+	private function steps(vector<ast_statement> $statements, ?ast_parameter_declaration $capture, ?ast_local_binding $element, Lowered_Declarations $declarations, vector<generator_state_step> &$state, int $live): int
+	{
+		throw new Exception("Unported lowered_generator::steps");
+	}
+}
+
+final class lowered_cursor_open implements lowered_operation
+{
+	public private(set) scalar_place $frame;
+	public private(set) ?ir_scalar_operand $capture;
+	public private(set) lowered_cursor_contract $contract;
+	public private(set) vector<ir_scalar_operand> $words;
+
+	public function __construct(set:$frame, set:$capture, set:$contract,
+		set:$words = [])
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return count($this->words) > 0 || $this->contract->capture_type === "vector" || $this->contract->capture_type === "hash" || $this->contract->capture_type === "mixed" || $this->contract->capture_type === "dynamic" || $this->contract->capture_type === "string";
+	}
+}
+
+trait Lowered_Cursors
+{
+	###:migration_stub:Lowered_Cursors:method:cursor_record_snapshot
+	private function cursor_record_snapshot(ast_expression $argument): scalar_place
+	{
+		throw new Exception("Unported Lowered_Cursors::cursor_record_snapshot");
+	}
+
+	###:migration_stub:Lowered_Cursors:method:open_cursor
+	private function open_cursor(ast_expression $call): scalar_place
+	{
+		throw new Exception("Unported Lowered_Cursors::open_cursor");
+	}
+
+	###:migration_stub:Lowered_Cursors:method:iterator_method_loop
+	private function iterator_method_loop(ast_foreach_statement $s, ast_function_declaration $next): void
+	{
+	}
+
+	###:migration_stub:Lowered_Cursors:method:cursor_loop
+	private function cursor_loop(ast_foreach_statement $s): void
+	{
+	}
+}

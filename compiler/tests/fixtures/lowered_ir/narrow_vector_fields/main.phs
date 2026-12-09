@@ -1,0 +1,84 @@
+class ConversionSlots {
+    public vector<uint16> $conversions = [];
+    public function __construct(set:$conversions) {}
+}
+class ForwardedSlots extends ConversionSlots {
+    public function __construct(vector<uint16> $items) { parent::__construct($items); }
+}
+function snapshot(ConversionSlots $call): vector<uint16> { return $call->conversions; }
+$words vector<uint16> = [65535, 32768];
+$call = new ConversionSlots($words);
+$forwarded = new ForwardedSlots($words);
+$saved = snapshot($call);
+$words[0] = 9;
+$forwarded_word int = $forwarded->conversions[0];
+if ($forwarded_word !== 65535) { return 12; }
+$signed vector<int32> = [-12345];
+$first int = $saved[0];
+$negative int = $signed[0];
+$second int = $call->conversions[1];
+$changed int = $words[0];
+echo $first, ":", $negative, ":", $second, ":", $changed;
+class OptionalOffset { public ?uint16 $value = null; }
+function optional_offset(int $value): ?uint16 { return $value; }
+$offset = new OptionalOffset();
+if ($offset->value !== null) { return 1; }
+$offset->value = optional_offset(0);
+if ($offset->value === null) { return 2; }
+$offset->value = optional_offset(65535);
+$present uint16 = $offset->value;
+$present_word int = $present;
+if ($present_word !== 65535) { return 3; }
+if (cli_argc() === 2) { $offset->value = optional_offset(65536); return 4; }
+$offset->value = null;
+if ($offset->value !== null) { return 6; }
+class Levels { public vector<uint32> $levels = [0,4294967295]; }
+$firstLevels = new Levels();
+$nextLevels = new Levels();
+$firstLevels->levels[0] = 17;
+$initialLevel int = $nextLevels->levels[0];
+$lastLevel int = $nextLevels->levels[1];
+$changedLevel int = $firstLevels->levels[0];
+if ($initialLevel !== 0 || $lastLevel !== 4294967295 || $changedLevel !== 17) { return 7; }
+enum Marker: int { case open = -3; case close = 71; }
+class Delimiters { public vector<Marker> $stack = []; }
+function saved_stack(Delimiters $d): vector<Marker> { return $d->stack; }
+$layout = new Delimiters();
+$layout->stack[] = Marker::open;
+$layout->stack[] = Marker::close;
+$markers = saved_stack($layout);
+$layout->stack[0] = Marker::close;
+if ($markers[0] !== Marker::open || $layout->stack[0] !== Marker::close || $markers[1] !== Marker::close) { return 9; }
+enum Label: string { case empty = ""; case literal = "text"; }
+class Labels { public vector<Label> $values = []; }
+$labels = new Labels();
+$labels->values[] = Label::literal;
+$labels->values[] = Label::empty;
+if ($labels->values[0] !== Label::literal || enum_value($labels->values[1]) !== "") { return 10; }
+class Catalog {
+    public const fixed_array<Marker,3> PICKS = [Marker::close,Marker::open,Marker::close];
+    public const fixed_array<string,2> NAMES = ["long text to retain after traversal",""];
+}
+$sum = 0;
+foreach (Catalog::PICKS as $i => $marker) { $sum += $i + enum_value($marker); }
+$savedName = "";
+foreach (Catalog::NAMES as $i => $name) { if ($i === 0) { $savedName = $name; } }
+if ($sum !== 142 || Catalog::PICKS[1] !== Marker::open || Catalog::NAMES[1] !== "" || $savedName !== Catalog::NAMES[0]) { return 11; }
+class ConversionFlags {
+    public const uint16 DIRECT = 65535;
+    public uint16 $flag = self::DIRECT;
+}
+function selected_flag(bool $first, uint16 $left, uint16 $right): uint16 {
+    return $first ? $left : $right;
+}
+$flags = new ConversionFlags();
+$flag int = selected_flag(true, $flags->flag, 0);
+$zero int = selected_flag(false, $flags->flag, 0);
+if ($flag !== 65535 || $zero !== 0) { return 13; }
+function read_offset(?uint16 $value, uint16 $fallback): uint16 {
+    return $value ?? $fallback;
+}
+$missingOffset int = read_offset(null, 65535);
+$presentOffset int = read_offset(0, 65535);
+if ($missingOffset !== 65535 || $presentOffset !== 0) { return 14; }
+return 0;

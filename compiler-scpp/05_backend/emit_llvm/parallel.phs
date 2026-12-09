@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Llvm_Parallel
+{
+	###:migration_stub:Llvm_Parallel:method:parallel_join
+	private function parallel_join(lowered_parallel_join $step, Llvm_Control $flow, vector<lowered_cleanup_local> $actions, string &$scratch): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Parallel:method:descriptor_array
+	private function descriptor_array(vector<vector<string>> $rows, string $type, Llvm_Control $flow, string &$scratch, string &$text): string
+	{
+		return "";
+	}
+}

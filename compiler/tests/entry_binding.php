@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, entry_target, diagnostic, diagnostic_group, Incremental_Project, Source_Frontend, source_file, Cpp_Emitter, Cpp_Exit, Compilation_Inspection, exit_conversion};
+use scpp\compiler\{flavor, entry_target, diagnostic, diagnostic_group, Incremental_Project, Source_Frontend, source_file, Lowered_Cpp_Program, Cpp_Exit, Compilation_Inspection, exit_conversion};
 
 function verify(bool $condition, string $message): void
 {
@@ -58,23 +59,22 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$function = static fn(string $type, string $value): string =>
 		($flavor === flavor::cpp ? "$type result()" : "function result(): $type") . '{ return ' . $value . '; }';
 	$prepare = static fn(string $text) => (new Source_Frontend())->prepare(new source_file('entry', $text, $flavor), new entry_target(31));
-	$emitter = new Cpp_Emitter();
-	$literal = $emitter->emit($prepare('return 0008;'));
-	verify(str_contains($literal, "\treturn 8;") && !str_contains($literal, '#include <scpp/core/scalars.hpp>'),
+	$literal = Lowered_Cpp_Program::standalone($prepare('return 0008;'));
+	verify(str_contains($literal, 'return INT64_C(8);') && !str_contains($literal, '#include <scpp/core/scalars.hpp>'),
 		'Proven entry literal should use plain decimal and only the entry header');
 	$fixtures[$flavor->name . '_proven'] = ['cpp' => $literal, 'stdout_hex' => ''];
 	foreach ([15, 31, 63] as $digits) {
 		$target = new entry_target($digits);
 		$maximum = $target->maximum;
 		$entry = (new Source_Frontend())->prepare(new source_file('maximum', "return $maximum;", $flavor), $target);
-		verify(str_contains($emitter->emit($entry), "\treturn $maximum;"), 'Target maximum should emit in plain decimal');
+		verify(str_contains(Lowered_Cpp_Program::standalone($entry), "return INT64_C($maximum);"), 'Target maximum should emit in plain decimal');
 	}
-	$sum = $emitter->emit($prepare('return 3 + 5;'));
-	verify(str_contains($sum, '(3LL + 5LL)'), 'Entry literal spelling leaked into nested arithmetic');
+	$sum = Lowered_Cpp_Program::standalone($prepare('return 3 + 5;'));
+	verify(str_contains($sum, '(INT64_C(3) + INT64_C(5))'), 'Entry literal spelling leaked into nested arithmetic');
 	$checked = $prepare($function('int', '8') . 'return result();');
 	verify($checked->body()->statements[0]->conversion() === exit_conversion::checked->value, 'Unknown exit lost runtime check');
-	$cpp = $emitter->emit($checked);
-	verify(str_contains($cpp, 'return scpp::entry_exit_checked(result_());') && str_contains($cpp, 'return 8LL;'),
+	$cpp = Lowered_Cpp_Program::standalone($checked);
+	verify(str_contains($cpp, 'scpp::entry_exit_checked(') && str_contains($cpp, 'return INT64_C(8);'),
 		'Entry check and ordinary function return must use their prepared bindings');
 	// Both destinations narrow an unknown integer using the same code, including inside nested blocks.
 	$byte = match ($flavor) {
@@ -88,7 +88,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	verify($ordinary->statements[0]->conversion() === $entry->statements[0]->conversion(), 'Expected a shared narrowing code');
 	verify(Compilation_Inspection::body($ordinary)['statements'][0]['conversion'] === 'integer_checked'
 		&& Compilation_Inspection::body($entry)['statements'][0]['conversion'] === 'checked', 'Nested return inspection lost its destination');
-	$nested_cpp = $emitter->emit($nested);
+	$nested_cpp = Lowered_Cpp_Program::standalone($nested);
 	verify(str_contains($nested_cpp, 'scpp::checked_int64_to_uint8(') && str_contains($nested_cpp, 'scpp::entry_exit_checked('),
 		'Shared narrowing code selected the wrong runtime binding');
 	$fixtures[$flavor->name . '_nested'] = ['cpp' => $nested_cpp, 'stdout_hex' => ''];
@@ -97,7 +97,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		if ($outside === '2147483648') {
 			rejects(fn() => $prepare('return ' . $outside . ';'), 'Entry return is outside native int range');
 		}
-		$fixtures[$flavor->name . '_outside_' . $outside] = ['cpp' => (new Cpp_Emitter())->emit($prepare($function('int', $outside) . 'return result();')),
+		$fixtures[$flavor->name . '_outside_' . $outside] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($function('int', $outside) . 'return result();')),
 			'stdout_hex' => '', 'catch_out_of_range' => true];
 	}
 	$directory = sys_get_temp_dir() . '/scpp-entry-binding-' . bin2hex(random_bytes(8));

@@ -959,7 +959,7 @@ final class Preparation
 			throw new diagnostic($source, $statement->source_value->byte_start(),
 				$paired ? 'Python items traversal requires a typed hash' : 'JS for-in requires a typed hash');
 		}
-		if ($python && !$hash && !($source_type instanceof vector_type_definition || $source_type instanceof boxed_type_definition)) {
+		if ($python && !$hash && !($source_type instanceof vector_type_definition || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(), 'Python for requires a typed vector or hash, or a boxed collection');
 		}
 		if ($type === null && !$segment) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
@@ -995,6 +995,7 @@ final class Preparation
 			$this->dependencies?->watch($this->symbols->entry($output->declaration->symbol_key()), $this->owner);
 			$this->reserve_array_bytes($output->array_bytes(), $statement->value);
 		}
+		if ($output instanceof fixed_array_type && $destination === null) $this->reserve_array_bytes($output->bytes, $statement->value);
 		$statement->value->settle_type($output);
 		$statement->destination = $destination ?? $statement->value;
 		$statement->conversion = $statement->destination->type_def()->prepare_conversion($statement->value,
@@ -1909,7 +1910,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_ownership_expression) {
-			if (!$syntax->lock && $syntax->operand instanceof ast_this_expression && $this->enclosing_lambda === null
+			if ($syntax->operation === 'weak' && $syntax->operand instanceof ast_this_expression && $this->enclosing_lambda === null
 				&& $this->owner->parent->is_constructor()) {
 				$record = $this->receiver_owner($syntax);
 				if ($record instanceof ast_record_declaration && $record->kind === record_kind::class_type) {
@@ -1989,7 +1990,7 @@ final class Preparation
 			if (!($payload instanceof record_type_definition)) {
 				throw new diagnostic($syntax->source(), $syntax->target->byte_start(), 'Shared construction requires a record: ' . $syntax->target->name);
 			}
-			$this->construction($syntax, $payload->required, $initializing);
+			$this->construction($syntax, $destination instanceof unique_record_type_definition && $destination->payload === $payload ? $destination : $payload->required, $initializing);
 			return;
 		}
 		if ($syntax instanceof ast_nullsafe_member) {
@@ -2037,7 +2038,7 @@ final class Preparation
 				$syntax->settle_field($this->enum_projection($type, $guard->enum_property)->return_type_def());
 				return;
 			}
-			if ($type instanceof shared_record_type_definition) $type = $type->payload;
+			if ($type instanceof shared_record_type_definition || $type instanceof unique_record_type_definition) $type = $type->payload;
 			if ($type instanceof runtime_field_type) {
 				$field = $type->runtime_field($syntax->field);
 				if ($field === null || ($type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php)) throw $syntax->unknown_field($type);
@@ -2255,6 +2256,10 @@ final class Preparation
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Python identity requires two shared handles or a literal None on the right');
 				}
 				$syntax->settle_binary(type_bool::instance(), $left);
+				return;
+			}
+			if ($left instanceof unique_record_type_definition || $right instanceof unique_record_type_definition) {
+				($left instanceof unique_record_type_definition ? $left : $right)->prepare_binary($syntax);
 				return;
 			}
 			if ($left instanceof shared_record_type_definition || $right instanceof shared_record_type_definition) {
@@ -2549,7 +2554,7 @@ final class Preparation
 			|| $target->parent instanceof ast_method_owner || $target->is_async || $target->returns_reference)) {
 			throw new diagnostic($argument->source(), $argument->byte_start(), $label . 'Writable foreach element cannot bind a reference parameter');
 		}
-		if ($storage->type_def() !== $type) {
+		if (!$storage->type_def()->matches($type)) {
 			throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? 'Reference argument requires exact storage type ' . $type->name : $label . 'requires writable ' . $type->name . ' storage')
 				. ', received ' . $storage->type_def()->name);
 		}
@@ -3089,10 +3094,10 @@ final class Preparation
 				? ($expected?->inputs[$index] ?? $transform_element ?? throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires an explicit parameter type without a callback context'))
 				: Type_Resolution::signature($syntax, $this->symbols, $function, $this->dependencies, watcher: $this->owner);
 			if ($index === $variadic) Function_Preparation::require_pack_type($parameter, $type);
-			if ($parameter->mode === passing_mode::readonly_reference && !Type_Resolution::readonly_collection_input($type)) {
-				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Read-only callable references require a borrowable collection input');
+			if ($parameter->mode === passing_mode::readonly_reference && $type === type_void::instance()) {
+				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Read-only callable references require a value input');
 			}
-			if (!Type_Resolution::callback_component($type) && !($transform_element !== null && $type instanceof record_type_definition)) {
+			if (!Type_Resolution::callback_component($type, $parameter->mode) && !($transform_element !== null && $type instanceof record_type_definition)) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires supported value or mutable reference parameters');
 			}
 			$parameter->settle_type($type);
@@ -3745,7 +3750,7 @@ final class Preparation
 		?symbol_entry $target = null): void
 	{
 		$shared = $site instanceof ast_new_expression || $site instanceof ast_call_expression || ($site instanceof ast_data_construction && $type instanceof shared_record_type_definition);
-		$payload = $type instanceof shared_record_type_definition && $shared ? $type->payload : $type;
+		$payload = $type instanceof record_handle_definition && $shared ? $type->payload : $type;
 		if ($payload instanceof record_type_definition && !($site instanceof ast_base_initialization)) $payload->require_complete_value($site, $shared);
 		$constructor = $payload instanceof record_type_definition ? $payload->constructor() : null;
 		if ($constructor === null && $site instanceof ast_data_construction) {

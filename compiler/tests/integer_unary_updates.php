@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -82,10 +83,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	$source .= $fn('compound', $ref, 'void', $v . '+=1; return;');
 	$observer = file_get_contents(__DIR__ . '/integer_unary_updates_observer.cpp');
-	foreach (['positive', 'negative', 'nested', 'truth', 'logical', 'pre_inc', 'post_inc', 'pre_dec', 'post_dec', 'compound'] as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry', (new Cpp_Emitter())->emit($prepare($source . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($source . 'return 8;'), $observer), 'stdout_hex' => ''];
 	$source .= $fn('effect', '', 'byte', 'echo "E"; return 1;');
 	$code = $source . $decl('byte', '255') . $x . '++; if (!' . $x . ') { echo "A"; }'
 		. '--' . $x . '; if (' . $x . '==255) { echo "B"; }'
@@ -100,17 +98,17 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'post_dec(' . $x . '); if (' . $x . '==255) { echo "R"; } return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('ABCDSETEUEVWWFFR')];
 	$entry = $prepare('return (int)(- +(byte)1);');
 	verify($entry->body()->expression_visits === 5, 'Unary operand revisited');
 	$unary = $entry->body()->statements[0]->value->operand;
 	verify($unary->type_def() === \scpp\compiler\type_uint8::instance() && !$unary->constant_known(), 'Unary facts lost identity or added folding');
-	$before = (new Cpp_Emitter())->emit($entry);
+	$before = Lowered_Cpp_Program::standalone($entry);
 	$unary->reset_preparation();
 	$unary->operand->type_def()->prepare_unary($unary);
-	verify((new Cpp_Emitter())->emit($entry) === $before, 'Unary reset/reprepare changed output');
+	verify(Lowered_Cpp_Program::standalone($entry) === $before, 'Unary reset/reprepare changed output');
 	$entry = $prepare($decl('byte', '255') . $x . '++; return 8;');
 	verify($entry->body()->expression_visits === 2, 'Update synthesized expression work');
 	$entry = $prepare($decl('byte', '255') . $x . '++; return (int)' . $x . ';');

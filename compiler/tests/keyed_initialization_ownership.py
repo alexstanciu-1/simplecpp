@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 from list_initialization_native import ROOT, includes, run
-from list_initialization_ownership import PRELUDE, expression
+from list_initialization_ownership import PRELUDE
 
 
 def prove(out, fixtures, cxx, sanitize, quick=False):
@@ -14,9 +14,8 @@ def prove(out, fixtures, cxx, sanitize, quick=False):
     header = out / 'scpp/hashes.hpp'
     header.parent.mkdir(exist_ok=True)
     header.write_text((runtime / 'generated/public/scpp/hashes.hpp').read_text().replace('private:', 'public:'))
-    emitted = expression(fixtures['php-copies']).replace('var_text', 'source')
-    large = expression(fixtures['php-heap-input']).replace('var_text', 'source')
     source = '#include <cstddef>\n' + PRELUDE + '\n#include "' + str(runtime / 'generated/src/hash.cpp') + '"\n#include <cstring>\n'
+    source += fixtures['php-heap-input']['ownership_cpp'].replace('int main(', 'int keyed_probe_main(', 1)
     source += r'''
 static bool equal(const scpp::string& a, const scpp::string& b) {
     return a.size() == b.size() && std::memcmp(a.data(), b.data(), static_cast<std::size_t>(a.size())) == 0;
@@ -89,7 +88,7 @@ int main() {
             auto previous = moved;
             auto baseline = live;
             budget = fail;
-            try { moved = EMITTED; succeeded = true; }
+            try { moved = scpp_scalar::fn_copy_entries(source); succeeded = true; }
             catch (const std::bad_alloc&) {}
             budget = -1;
             assert(equal(source, expected));
@@ -100,20 +99,25 @@ int main() {
     {
         scpp::string source("heap backed value with embedded\0bytes for copy", 45);
         const auto expected = source;
-        bool succeeded = false;
-        for (long fail = 0; fail < 400 && !succeeded; ++fail) {
+        long initializer_allocations;
+        {
+            const auto start = allocations;
+            auto value = scpp_scalar::fn_copy_large(source);
+            initializer_allocations = allocations - start;
+            assert(value.size() == 65 && equal(value.at(scpp::string("long heap-backed key number 64")), expected));
+        }
+        for (long fail = 0; fail < initializer_allocations; ++fail) {
             auto before = live;
             budget = fail;
-            try { auto value = LARGE; assert(value.size() == 65 && equal(value.at(scpp::string("long heap-backed key number 64")), expected)); succeeded = true; }
+            try { (void)scpp_scalar::fn_copy_large(source); assert(false); }
             catch (const std::bad_alloc&) {}
             budget = -1;
-            assert(live == before);
+            assert(live == before && equal(source, expected));
         }
-        assert(succeeded);
     }
     assert(live == initial);
 }
-'''.replace('EMITTED', emitted).replace('LARGE', large)
+'''
     unit = out / 'proof.cpp'
     unit.write_text(source)
     flags = ['-std=c++23', '-O0' if quick else '-O1', '-g0' if quick else '-g', '-Wall', '-Wextra', '-Werror', '-I', out, *includes(runtime)]

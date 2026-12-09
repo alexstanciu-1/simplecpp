@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Scalar_Llvm_Function
+{
+	use Llvm_Parallel, Llvm_Boxes;
+
+	###:migration_stub:Scalar_Llvm_Function:method:definition
+	private function definition(scalar_function $fn): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Function:method:exit_code
+	private static function exit_code(scalar_function $fn, scalar_return $kind, ir_scalar_operand $operand, string $exit): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Function:method:result_type
+	private static function result_type(scalar_signature $signature): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Function:method:call
+	private static function call(scalar_instruction $step): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Function:method:callback_view
+	private function callback_view(lowered_callback_view $step): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Function:method:storage_type
+	private static function storage_type(scalar_place $place): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Function:method:value_type
+	private static function value_type(string $type): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Function:method:parameters
+	private static function parameters(scalar_signature $signature): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Function:method:record_parameter
+	private static function record_parameter(string $kind, string $type): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Function:method:operand
+	private static function operand(ir_scalar_operand $value): string
+	{
+		return "";
+	}
+}

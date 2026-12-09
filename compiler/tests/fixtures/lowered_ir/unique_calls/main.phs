@@ -1,0 +1,12 @@
+$direct unique<Product> = relay_product(new Product());
+if ($direct->price !== 5) { return 90; }
+if (cli_argc() > 2) { return tracked_case(cli_argc()); }
+$product unique<Product> = new Product();
+$replacement unique<Product> = make_product();
+$replacement->price = 17;
+replace_product($product, $replacement);
+replace_product($product, $product);
+$returned unique<Product> = relay_product(move($product));
+if ($product !== null || $replacement !== null || $returned === null) { return 81; }
+if (cli_argc() === 2) { return $product->price; }
+return $returned->price;

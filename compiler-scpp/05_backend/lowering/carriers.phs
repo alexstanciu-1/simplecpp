@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_nullable_string_write implements lowered_operation
+{
+	public private(set) scalar_place $destination;
+	public private(set) ?scalar_place $source;
+
+	public function __construct(set:$destination, set:$source)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return $this->source !== null;
+	}
+}
+
+trait Lowered_Carriers
+{
+	###:migration_stub:Lowered_Carriers:method:owner_optional
+	public static function owner_optional(type_definition $type): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Carriers:method:optional_operand
+	private function optional_operand(ast_expression $e, string $kind, int $conversion): scalar_place
+	{
+		throw new Exception("Unported Lowered_Carriers::optional_operand");
+	}
+
+	###:migration_stub:Lowered_Carriers:method:boxed_carrier
+	public static function boxed_carrier(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Carriers:method:extracted_cast
+	private static function extracted_cast(ast_expression $expr): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Carriers:method:write_carrier_conversion
+	private function write_carrier_conversion(scalar_place $out, type_definition $target, ast_expression $source, int $conversion): void
+	{
+	}
+
+	###:migration_stub:Lowered_Carriers:method:converted_carrier_word
+	private function converted_carrier_word(ast_cast_expression $cast): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Carriers:method:append_carried_string
+	private function append_carried_string(ast_assignment_statement $statement, carrier_type_definition $type): void
+	{
+	}
+
+	###:migration_stub:Lowered_Carriers:method:nullable_string_operand
+	private function nullable_string_operand(ast_expression $source): scalar_place
+	{
+		throw new Exception("Unported Lowered_Carriers::nullable_string_operand");
+	}
+
+	###:migration_stub:Lowered_Carriers:method:write_nullable_string
+	private function write_nullable_string(scalar_place $destination, ast_expression $source, int $conversion): void
+	{
+	}
+
+	###:migration_stub:Lowered_Carriers:method:extract_string
+	private function extract_string(scalar_place $destination, ast_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Carriers:method:carrier_name
+	public static function carrier_name(type_definition $type): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Carriers:method:carrier_layout
+	private function carrier_layout(string $name): void
+	{
+	}
+
+	###:migration_stub:Lowered_Carriers:method:native_carrier_presence
+	private function native_carrier_presence(ast_expression $source): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Carriers:method:carrier_presence
+	private function carrier_presence(scalar_place $place, bool $include_true): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Carriers:method:carrier_operand
+	private function carrier_operand(ast_expression $source): scalar_place
+	{
+		throw new Exception("Unported Lowered_Carriers::carrier_operand");
+	}
+
+	###:migration_stub:Lowered_Carriers:method:prepared_carrier_comparison
+	private function prepared_carrier_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no): void
+	{
+	}
+
+	###:migration_stub:Lowered_Carriers:method:carrier_comparison
+	private function carrier_comparison(ast_binary_expression $e, string $predicate, lowered_label $yes, lowered_label $no): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Carriers:method:carrier_value
+	private function carrier_value(string $name, ast_expression $source, int $conversion): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Carriers:method:take_scalar
+	private function take_scalar(ast_take_expression $take): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Carriers:method:carrier_extract
+	private function carrier_extract(ast_expression $source): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Carriers:method:checked_payload
+	private function checked_payload(scalar_place $place, scalar_opcode $check = scalar_opcode::carrier_checked): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Carriers:method:write_absent_carrier
+	private function write_absent_carrier(scalar_place $slot, function<void()> $write): void
+	{
+	}
+
+	###:migration_stub:Lowered_Carriers:method:coalesce_scalar
+	private function coalesce_scalar(ast_binary_expression $source): string
+	{
+		return "";
+	}
+}

@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Scalar_Function_Lowering
+{
+	use Scalar_Expressions, Lowered_String_Output, Lowered_Owners;
+	use Lowered_Runtime_Calls, Scalar_Calls, Lowered_Methods, Lowered_Object_Views, Lowered_Closures;
+	use Structured_Lowering, Lowered_Parallel, Lowered_Foreach;
+	use Lowered_Control, Lowered_Cursors, Lowered_Collections, Lowered_Hashes, Lowered_Sequences, Lowered_Fixed_Arrays;
+	use Lowered_Returns, Lowered_Records, Lowered_Carriers, Lowered_Errors, Lowered_Handlers, Lowered_Boxes;
+	use Lowered_Storage, Lowered_Dumps;
+	private ?scalar_function $function = null;
+	private ?Destination_Plan $destination = null;
+	private ?type_definition $native_return_storage = null;
+	private ?type_definition $word_result = null;
+	private ?scalar_place $receiver = null;
+	private ?scalar_place $receiver_control = null;
+	private ?scalar_place $exception_receiver = null;
+	private ?ast_local_declaration $byte_view_length = null;
+	private ?string $byte_view = null;
+	private ?ast_return_statement $transfer_return = null;
+	private uint32 $next_guard = 0;
+	private hash<ir_scalar_operand,int> $locals = [];
+	private hash<scalar_place,string> $aliases = [];
+
+	private hash<scalar_signature,int> $signatures;
+	private Lowered_Declarations $declarations;
+	private hash<int,int> $file_slots;
+
+	public function __construct(set:$signatures, set:$declarations, set:$file_slots = [])
+	{
+	}
+
+	###:migration_stub:Scalar_Function_Lowering:method:owner_factory
+	public function owner_factory(scalar_signature $signature, ast_new_expression $init): scalar_function
+	{
+		throw new Exception("Unported Scalar_Function_Lowering::owner_factory");
+	}
+
+	###:migration_stub:Scalar_Function_Lowering:method:body
+	public function body(ast_function_declaration $fn, ?Destination_Plan $destination = null, ?scalar_signature $signature = null): scalar_function
+	{
+		throw new Exception("Unported Scalar_Function_Lowering::body");
+	}
+
+	###:migration_stub:Scalar_Function_Lowering:method:block_statements
+	private function block_statements(ast_statement_block $block, ?vector<ast_statement> $statements = null): void
+	{
+	}
+
+	###:migration_stub:Scalar_Function_Lowering:method:statements
+	private function statements(vector<ast_statement> $statements): void
+	{
+	}
+
+	###:migration_stub:Scalar_Function_Lowering:method:initialize
+	private function initialize(ast_local_binding $binding, ir_scalar_word $value): void
+	{
+	}
+}

@@ -1,0 +1,8 @@
+data struct Packet {
+    public Point $left;
+    public int $version = 1;
+    public vector<int> $data;
+    public Point $right;
+    public string $label;
+    public vector<string> $tags;
+}

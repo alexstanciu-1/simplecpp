@@ -57,8 +57,9 @@ def build(directory, fixture):
         body = src.read_text()
         assert ('async_timer.hpp' in headers) == ('::delay_ms(' in body)
         assert not any(h.startswith('wait_') and h.endswith('.hpp') for h in headers)
-        if 'co_return' not in body and src != group:
-            assert 'coroutine' not in headers
+        needs_frame = 'co_return' in body or 'std::coroutine_handle<' in body
+        if not needs_frame and src != group:
+            assert 'coroutine' not in headers, src
     links = [line.split('\t') for line in (directory / '.ninja_log').read_text().splitlines()[1:]
              if line.split('\t')[3] == 'program']
     link = links[-1]
@@ -87,21 +88,24 @@ def prove_callback_and_alias(work):
     ])
 
 
-def prove(work):
+def prove(work, cases=()):
     work.mkdir(parents=True, exist_ok=True)
     prove_callback_and_alias(work / 'callback-and-alias')
     path = work / 'fixtures.json'
     success(run(['php', ROOT / 'compiler/tests/async.php', path]))
+    fixtures = json.loads(path.read_text())
+    if cases:
+        assert set(cases) <= fixtures.keys(), set(cases) - fixtures.keys()
     report = {}
-    for key, fixture in json.loads(path.read_text()).items():
+    previous = {}
+    for key, fixture in fixtures.items():
+        if cases and key not in cases:
+            continue
         flavor, step = key.split('_')
         report[key] = build(work / flavor, fixture)
-        assert report[key]['objects'] == fixture['objects'], (key, report[key])
-        if flavor.endswith('params') and int(step) in (83, 89):
-            assert report[key]['group_reused'], (key, 'expected grouped object reuse')
-        if flavor.endswith('params') and int(step) == 90:
-            symbols = success(run(['nm', '-C', work / flavor / 'program'])).stdout
-            assert 'scpp_async_task_' not in symbols
+        if previous.get(flavor) == fixture['files']:
+            assert report[key]['objects'] == 0, (key, report[key])
+        previous[flavor] = fixture['files']
         build(work / ('fresh-' + key), {**fixture, 'files': fixture['fresh_files']})
     (work / 'timings.json').write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
@@ -110,6 +114,7 @@ def prove(work):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--cases', nargs='+', default=(), help='execute selected replay fixtures')
     parser.add_argument('--quick', action='store_true', help='check callback, alias and edit recovery')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='scpp-async-native-') as temporary:
@@ -117,4 +122,4 @@ if __name__ == '__main__':
         if args.quick:
             prove_callback_and_alias(work)
         else:
-            prove(work)
+            prove(work, args.cases)

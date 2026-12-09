@@ -1,0 +1,45 @@
+function check_predicates(): int {
+    $mixed_null mixed = null;
+    if (!is_null($mixed_null) || is_bool($mixed_null) || is_int($mixed_null) || is_float($mixed_null) || is_string($mixed_null) || is_array($mixed_null)) { return 1; }
+    $mixed_bool mixed = false;
+    if (is_null($mixed_bool) || !is_bool($mixed_bool) || is_int($mixed_bool) || is_float($mixed_bool) || is_string($mixed_bool) || is_array($mixed_bool)) { return 2; }
+    $mixed_int mixed = 0;
+    if (is_null($mixed_int) || is_bool($mixed_int) || !is_int($mixed_int) || is_float($mixed_int) || is_string($mixed_int) || is_array($mixed_int)) { return 3; }
+    $mixed_float mixed = 0.0;
+    if (is_null($mixed_float) || is_bool($mixed_float) || is_int($mixed_float) || !is_float($mixed_float) || is_string($mixed_float) || is_array($mixed_float)) { return 4; }
+    $mixed_string mixed = "0";
+    if (is_null($mixed_string) || is_bool($mixed_string) || is_int($mixed_string) || is_float($mixed_string) || !is_string($mixed_string) || is_array($mixed_string)) { return 5; }
+    $mixed_array mixed = [];
+    if (is_null($mixed_array) || is_bool($mixed_array) || is_int($mixed_array) || is_float($mixed_array) || is_string($mixed_array) || !is_array($mixed_array)) { return 6; }
+    $dynamic_null dynamic = null;
+    if (!is_null($dynamic_null) || is_bool($dynamic_null) || is_int($dynamic_null) || is_float($dynamic_null) || is_string($dynamic_null) || is_array($dynamic_null)) { return 1; }
+    $dynamic_bool dynamic = false;
+    if (is_null($dynamic_bool) || !is_bool($dynamic_bool) || is_int($dynamic_bool) || is_float($dynamic_bool) || is_string($dynamic_bool) || is_array($dynamic_bool)) { return 2; }
+    $dynamic_int dynamic = 0;
+    if (is_null($dynamic_int) || is_bool($dynamic_int) || !is_int($dynamic_int) || is_float($dynamic_int) || is_string($dynamic_int) || is_array($dynamic_int)) { return 3; }
+    $dynamic_float dynamic = 0.0;
+    if (is_null($dynamic_float) || is_bool($dynamic_float) || is_int($dynamic_float) || !is_float($dynamic_float) || is_string($dynamic_float) || is_array($dynamic_float)) { return 4; }
+    $dynamic_string dynamic = "0";
+    if (is_null($dynamic_string) || is_bool($dynamic_string) || is_int($dynamic_string) || is_float($dynamic_string) || !is_string($dynamic_string) || is_array($dynamic_string)) { return 5; }
+    $dynamic_array dynamic = [];
+    if (is_null($dynamic_array) || is_bool($dynamic_array) || is_int($dynamic_array) || is_float($dynamic_array) || is_string($dynamic_array) || !is_array($dynamic_array)) { return 6; }
+    $calls int = 0;
+    if (!is_int(predicate_step($calls)) || is_bool(predicate_step($calls)) || $calls !== 2) { return 7; }
+    if (!is_array(cli_args()) || !is_float(1.0) || !is_string("tag") || !is_null(null)) { return 8; }
+    if (!is_array([predicate_step($calls)]) || $calls !== 3 || is_float([])) { return 10; }
+    try { if (is_int(predicate_failure())) { return 11; } return 12; }
+    catch (Exception $expected) { if ($expected->get_message() !== "predicate") { return 13; } }
+    $row mixed = [];
+    $row[17] = "A\0B";
+    if (!is_string($row[17]) || is_int($row[17])) { return 9; }
+    return 0;
+}
+
+function predicate_step(int &$calls): int {
+    $calls += 1;
+    return 0;
+}
+
+function predicate_failure(): int {
+    throw new Exception("predicate");
+}

@@ -3,8 +3,9 @@
 declare(strict_types=1);
 $startup = hrtime(true);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{Cpp_Emitter, Cpp_Publication, Parser, Preparation, Tokenizer, entry_target, flavor, source_file};
+use scpp\compiler\{Lowered_Cpp_Program, Cpp_Publication, Parser, Preparation, Tokenizer, entry_target, flavor, source_file};
 
 /**
  * $start: monotonic nanoseconds.
@@ -47,7 +48,7 @@ try
 			$program = (new Preparation())->prepare($collection, $target);
 			$prepare_ms = milliseconds($start);
 			$start = hrtime(true);
-			$output = (new Cpp_Emitter())->emit($program);
+			$output = Lowered_Cpp_Program::standalone($program);
 			$render_ms = milliseconds($start);
 			$start = hrtime(true);
 			Cpp_Publication::write($publication, $output);

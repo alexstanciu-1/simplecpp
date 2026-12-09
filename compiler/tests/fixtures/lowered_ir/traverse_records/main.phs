@@ -1,0 +1,18 @@
+struct Price {
+    public int $cents = 4;
+    public function __destruct() { echo "D", $this->cents; }
+}
+$p Price;
+$rows vector<Price> = [];
+$rows[] = $p;
+$p->cents = 7;
+$rows[] = $p;
+echo "|";
+foreach ($rows as $i => $item) {
+    echo $i, "=", $item->cents;
+    $item->cents = 9;
+    if (cli_argc() === 2) { break; }
+    if (cli_argc() === 3) { throw new Exception("iteration failed"); }
+}
+echo "|";
+return 0;

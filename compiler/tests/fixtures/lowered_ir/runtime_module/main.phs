@@ -1,0 +1,178 @@
+if (cli_argc() === 9) { return reject_absent_predicate(); }
+if (cli_argc() >= 7) { return reject_builder_reserve(cli_argc() === 7); }
+if (cli_argc() === 6) {
+    $byteMap hash<uint8,int> = [5 => 255];
+    try { $byteMap[5] = cli_argc() + 250; }
+    finally { echo http_build_query($byteMap); }
+    return 127;
+}
+if (cli_argc() === 5) { return check_cli_bindings(); }
+if (cli_argc() === 4) {
+    $escaped = "original";
+    try { $escaped = htmlspecialchars("<",3,"UTF-8",false); }
+    finally { echo $escaped; }
+    return 41;
+}
+if (cli_argc() === 3) {
+    echo js_negative_position("x\0Ab"), "|";
+    try { echo cpp_negative_position("x\0Ab"); }
+    finally { echo "done"; }
+    return 40;
+}
+echo fs_dirname("bookings/invoice.csv"), ":", fs_basename("bookings/invoice.csv"), ":", filename("second/receipt.csv");
+$dir = "bookings";
+if (fs_exists($dir)) { return 7; }
+if (!fs_mkdir($dir)) { return 8; }
+if (fs_is_dir($dir)) { echo ":dir"; }
+if (fs_is_file("receipt.csv")) { echo ":file"; }
+if (fs_is_windows() || !fs_is_link("receipt.link") || fs_is_link("receipt.csv")) { return 14; }
+if (!fs_touch("receipt.csv") || !fs_touch("new.csv")) { return 15; }
+take($stamp, $error, $ok) = fs_mtime("new.csv");
+if ($ok) {
+    if ($stamp <= 0) { return 16; }
+} else { return 16; }
+echo ":", string_utf8_codepoint_count("A\0B"), ":", ord("Z");
+if (!fs_rmdir($dir)) { return 9; }
+take($size, $error, $ok) = fs_size("receipt.csv");
+if ($ok) { echo ":bytes=", $size; }
+take($size, $error, $ok) = fs_size("missing.csv");
+if (!$ok) { echo ":", $error->get_message(); }
+$path = "original.bin";
+take($written, $error, $ok) = fs_put($path, contents($path));
+if (!$ok) { return 10; }
+echo ":wrote=", $written, ":", $path;
+if (!fs_copy("original.bin", "duplicate.bin")) { return 11; }
+if (!fs_rename("duplicate.bin", "moved.bin")) { return 12; }
+if (!fs_remove("original.bin")) { return 13; }
+$count = 9;
+$text = str_replace("a", "Z", "a\0aba", $count);
+echo "|", $text, "/", $count, "/", nl2br("A\nB", false), "/", chunk_split("abc", 2, "."), "/", chunk_split("a", 1);
+take($data, $error, $ok) = fs_get("receipt.csv");
+if ($ok) { echo "|", $data; } else { return 17; }
+take($data, $error, $ok) = fs_get("missing.csv");
+if ($ok) { return 18; }
+echo "|", $data;
+take($canonical, $error, $ok) = fs_realpath("receipt.link");
+if ($ok) { echo "|", fs_basename($canonical); } else { return 19; }
+take($staged, $error, $ok) = fs_stage(".");
+if ($ok) {
+    if (!fs_is_file($staged) || !fs_remove($staged)) { return 20; }
+} else { return 21; }
+take($stamp, $error, $ok) = fs_mtime("receipt.csv");
+if ($ok) {
+    take($data, $error, $ok) = fs_read_snapshot("receipt.csv", $stamp, 3);
+    if ($ok) { echo "|", $data; } else { return 22; }
+    take($data, $error, $ok) = fs_read_snapshot("receipt.csv", $stamp, 4);
+    if ($ok) { return 23; }
+    echo "|", $data;
+} else { return 24; }
+take($data, $error, $ok) = fs_get("large.bin");
+if (!$ok) { return 25; }
+take($data, $error, $ok) = fs_get("missing.csv");
+if ($ok) { return 26; }
+if (!$error) { return 27; }
+echo "|", $data;
+$query mixed = [];
+parse_str("a=first&b=second", $query);
+if (count($query) !== 2) { return 28; }
+$query["marker"] = 37;
+try {
+    parse_str("ok=new&a[-1]=x", $query);
+    return 29;
+} catch (Exception $failure) {
+    if (count($query) !== 3 || (int)$query["marker"] !== 37) { return 30; }
+}
+parse_str("", $query);
+if (count($query) !== 0) { return 31; }
+$line = "old";
+$formatted = nl2br(use_xhtml: replace_line($line) === 0, string: $line);
+echo "|", $formatted;
+try {
+    echo nl2br(use_xhtml: reject_option() === 0, string: contents($line));
+    return 32;
+} catch (Exception $failure) {
+    echo "|", $line;
+}
+$piece = "keep";
+take($piece, $ok) = strstr(needle: "missing", haystack: "A\0B");
+if ($ok) { return 33; }
+echo "|", $piece;
+take($piece, $ok) = strstr(before_needle: true, needle: "A", haystack: "A\0B");
+if (!$ok) { return 34; }
+echo "|", $piece;
+take($piece, $ok) = stristr("A\0B", "a");
+if (!$ok) { return 35; }
+echo "|", $piece;
+take($piece, $ok) = hex2bin("410042");
+if (!$ok) { return 36; }
+echo "|", $piece;
+take($piece, $ok) = strpbrk("cabin", "ba");
+if (!$ok) { return 37; }
+echo "|", $piece;
+take($piece, $ok) = strrchr("abac", "a");
+if (!$ok) { return 38; }
+echo "|", $piece;
+take($entries, $error, $ok) = fs_scan("listing");
+if ($ok) {
+    if (count($entries) !== 2) { return 39; }
+    echo "|", $entries[0], ":", $entries[1];
+} else { return 40; }
+take($entries, $error, $ok) = fs_scan("missing-directory");
+if ($ok) { return 41; }
+echo "|", $entries[1];
+take($entries, $error, $ok) = fs_scan("empty-listing");
+if ($ok) {
+    if (count($entries) !== 0) { return 42; }
+} else { return 43; }
+$fields = explode(":", "a:b\0c:d", 2);
+if (count($fields) !== 2) { return 44; }
+echo "|", $fields[1];
+$csv = str_getcsv("first,\"second,field\"");
+if (count($csv) !== 2) { return 45; }
+echo "|", $csv[1];
+echo "|", implode("/", $fields);
+echo "|", implode("+", explode(":", "a:b:c"));
+echo "|", implode(":", ["X", "Y"]);
+$checked = check_locks(false);
+if ($checked !== 0) { return $checked; }
+try { $checked = check_locks(true); return 72; }
+catch (Exception $failure) { if ($failure->get_message() !== "release on exit") { return 73; } }
+$checked = check_locks(false);
+if ($checked !== 0) { return $checked; }
+$checked = check_string_bindings();
+if ($checked !== 0) { return $checked; }
+if (cli_argc() > 1) {
+    try {
+        echo $fields[2];
+    } finally {
+        echo "|", $fields[0];
+    }
+}
+return 0;
+
+function check_cli_bindings(): int {
+    $args vector<string> = cli_arguments();
+    $boxed mixed = cli_args();
+    $other mixed = cli_argv();
+    if (cli_argument_count() !== 5 || count($args) !== 5 || count($boxed) !== 5 || count($other) !== 5) { return 81; }
+    $boxed[2] = "changed";
+    if ($args[2] !== "two words" || (string)$other[2] !== "two words" || (string)$boxed[2] !== "changed") { return 82; }
+    if ($args[3] !== "" || (string)$other[4] !== "é") { return 83; }
+    $prior string = "prior";
+    take($prior, $found) = getenv("SCPP_CATEGORY11_ABSENT");
+    if ($found || $prior !== "prior") { return 84; }
+    take($prior, $found) = env_get("SCPP_CATEGORY11_EMPTY");
+    if (!$found || $prior !== "") { return 85; }
+    take($prior, $found) = getenv("SCPP_CATEGORY11_VALUE");
+    if (!$found) { return 86; }
+    $predicate int = check_predicates();
+    if ($predicate !== 0) { return $predicate; }
+    $text int = check_text_helpers();
+    if ($text !== 0) { return $text; }
+    $membership int = check_collection_helpers();
+    if ($membership !== 0) { return $membership; }
+    $query int = check_query_bindings();
+    if ($query !== 0) { return $query; }
+    echo $prior;
+    return 0;
+}

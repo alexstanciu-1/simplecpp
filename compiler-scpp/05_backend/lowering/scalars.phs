@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Consume exact prepared scalar facts. Unsupported source has no fallback to another emitter. */
+final class Scalar_Lowering
+{
+	###:migration_stub:method:unsupported
+	public static function unsupported(ast_node $node): never
+	{
+		throw new Exception("Unported unsupported");
+	}
+
+	/** Translate a prepared free-function signature, including the returned borrow origin. */
+	###:migration_stub:method:signature
+	public static function signature(ast_function_declaration $fn): scalar_signature
+	{
+		throw new Exception("Unported signature");
+	}
+
+}

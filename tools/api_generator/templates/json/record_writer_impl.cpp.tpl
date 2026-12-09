@@ -19,6 +19,7 @@ public:
         output.append("\":");
         comma = false;
     }
+    void write_unsigned(std::uint64_t value) override { next_value(); output.append(std::to_string(value)); }
     void write_null() override { next_value(); output.write(nullptr); }
 @methods@};
 result_string encode_fields(const void* value, Encoder::visit emit) {

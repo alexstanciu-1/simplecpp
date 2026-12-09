@@ -15,7 +15,7 @@ namespace {
     require_once __DIR__ . '/../../compiler/boot.php';
     use scpp\compiler\{Module_Loader, Project_Compiler, Program_Loader, Tokenizer, Parser,
         Symbol_Publication, change_status, Program_Frontend, entry_target,
-        Program_Preparation, Incremental_Preparation, Cpp_Program};
+        Program_Preparation, Incremental_Preparation};
 
     function check(bool $condition, string $message): void
     {
@@ -84,7 +84,7 @@ namespace {
                 $prepared = Program_Preparation::prepare('main.phs', $files, new entry_target(31), $symbols);
                 $totals['prepare'] = (hrtime(true) - $start) / 1e6;
                 $start = hrtime(true);
-                $output = Cpp_Program::emit($prepared);
+                $output = (new Project_Compiler())->emit($prepared);
                 $totals['cpp_text'] = (hrtime(true) - $start) / 1e6;
                 check(count($output->source_units) === 257, 'Missing emitted source units');
                 check(count($output->translation_units()) === 258, 'Missing source text or entry adapter');

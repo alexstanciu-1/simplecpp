@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project, type_float64, binary_operator};
 
 function verify(bool $condition, string $message): void
@@ -81,7 +82,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$write = $entry->body()->statements[1];
 	verify(!$write->constant_known(), 'Compound write retained a stale constant');
 	verify($write->local_def() === $entry->body()->statements[0], 'Lost destination binding');
-	verify(!str_contains((new Cpp_Emitter())->emit($entry), 'scpp/arithmetic.hpp'), 'Addition requires no runtime helper');
+	verify(!str_contains(Lowered_Cpp_Program::standalone($entry), 'scpp/arithmetic.hpp'), 'Addition requires no runtime helper');
 	$code = $decl('8.0');
 	foreach (['+=2.0', '-=4.0', '*=3.0', '/=2.0'] as $update) {
 		$code .= $x . $update . ';';
@@ -99,7 +100,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated prepared facts');
 	verify(str_contains($cpp, 'scpp::float64_divide('), 'Division bypassed checked helper');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('ABCDFFFHH')];
@@ -119,11 +120,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $fn('mutate_then_fail', $ref, 'void', $v . '/=zero(' . $v . '); return;')
 		. $fn('rhs_failure', $ref, 'void', $v . '+=zero(' . $v . ')/0.0; return;');
 	$observer = file_get_contents(__DIR__ . '/float_compounds_observer.cpp');
-	foreach (['add', 'subtract', 'multiply', 'divide', 'mutate_then_fail', 'rhs_failure'] as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry',
-		(new Cpp_Emitter())->emit($prepare($source . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($source . 'return 8;'), $observer), 'stdout_hex' => ''];
 	$directory = sys_get_temp_dir() . '/scpp-float-arithmetic-' . bin2hex(random_bytes(8));
 	mkdir($directory);
 	try {

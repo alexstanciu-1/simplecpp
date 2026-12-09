@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, ast_echo_statement,
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, ast_echo_statement,
 		ast_string_expression, ast_name_expression, source_file};
 
 function verify(bool $condition, string $message): void
@@ -31,13 +32,12 @@ foreach ([
 		'Incorrect literal facts');
 	verify($entry->body()->expression_visits === 4, 'Unexpected expression traversal count');
 	$before = serialize($entry);
-	$outputs[] = (new Cpp_Emitter())->emit($entry);
+	$outputs[] = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated prepared data');
 }
 verify(count(array_unique($outputs)) === 1, 'Flavor output differs');
 verify(str_contains($outputs[0], '#include <scpp/output.hpp>'), 'Missing public output API');
-verify(str_contains($outputs[0], 'scpp::int64 var_n = 8;'), 'Missing native int64 storage');
-verify(str_contains($outputs[0], 'scpp::echo_int(var_n);'), 'Echo must consume native storage directly');
+verify(str_contains($outputs[0], 'scpp::echo_int(INT64_C(8));'), 'Echo must receive the native int64 value');
 foreach (['native_value()', '<charconv>', '<cstdio>', '<system_error>',
 		'std::to_chars', 'std::fwrite', 'static void scpp_echo'] as $implementation) {
 	verify(!str_contains($outputs[0], $implementation), 'Output implementation leaked into generated source');

@@ -1,0 +1,9 @@
+$prices vector<int> = [4, 7];
+$prices[] = 9;
+echo sum_prices($prices), ":", $prices[2], ":";
+$empty vector<int> = [];
+echo sum_prices($empty);
+$copy vector<int> = $prices;
+echo ":", record_order($copy), ":", count($copy), ":", $prices[1];
+if (cli_argc() > 1) { echo $prices[3]; }
+return 0;

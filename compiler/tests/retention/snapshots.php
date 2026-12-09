@@ -1,8 +1,9 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/../../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{Cpp_Program, Incremental_Preparation, Program_Preparation, Project_Compiler, Project_Changes, compilation_session,
+use scpp\compiler\{Lowered_Cpp_Program, Incremental_Preparation, Program_Preparation, Project_Compiler, Project_Changes, compilation_session,
 	diagnostic, diagnostic_group, entry_target, native_build_report, project_build_report, prepared_kind_predicate, type_int64, type_string, value_kind};
 
 /** Updating a digest replaces the path to one stamp and preserves the other identities. */
@@ -73,7 +74,7 @@ function verify_session_snapshots(string $app): void
 		&& $replacement->body()->parent === $replacement, 'Live and retired private bodies lost their owners');
 	$emit = static function (compilation_session $session) use ($target): array {
 		$program = Program_Preparation::prepare($session->entry_key(), $session->files(), $target, $session->scope);
-		return Cpp_Program::emit($program)->files;
+		return Lowered_Cpp_Program::emit($program)->files;
 	};
 	verify($emit($current) === $emit($compiler->frontend($app)), 'Recovered program differs from fresh output');
 }

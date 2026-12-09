@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Lowered_Cpp_Program
+{
+	###:migration_stub:Lowered_Cpp_Program:method:standalone
+	public static function standalone(prepared_entry $entry): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Cpp_Program:method:native_structural_decoder
+	public static function native_structural_decoder(prepared_entry $entry, vector<record_type_definition> $schemas, vector<Lowered_Selector> $selectors = [], bool $json = false): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Cpp_Program:method:emit
+	public static function emit(prepared_program $program, ?cpp_program_output $previous = null, ?hash<bool,string> $changed = null, vector<string> $native_models = [], hash<hash<Destination_Plan,string>,string> $destination_plans = [], hash<cpp_partition,string> $prior_partitions = []): cpp_program_output
+	{
+		throw new Exception("Unported Lowered_Cpp_Program::emit");
+	}
+
+	###:migration_stub:Lowered_Cpp_Program:method:partitionable
+	private static function partitionable(structured_unit $unit): bool
+	{
+		return false;
+	}
+}

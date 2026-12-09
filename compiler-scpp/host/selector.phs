@@ -7,7 +7,7 @@ include as (): void;
 
 require_once __DIR__ . '/../04_analyze/prepare/selector.phs';
 require_once __DIR__ . '/../04_analyze/prepare/reflection.phs';
-require_once __DIR__ . '/../05_backend/cpp/selector_writer.phs';
+require_once __DIR__ . '/../05_backend/cpp_support/selector_writer.phs';
 
 /** Build a native selector catalog against the target used to compile its model. */
 final class Selector_Command

@@ -1,0 +1,154 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+interface structured_symbol
+{
+}
+
+final class structured_unit
+{
+	public hash<structured_symbol,string> $symbols = [];
+}
+
+
+final class structured_record_symbol implements structured_symbol
+{
+	public private(set) lowered_layout $layout;
+	public private(set) hash<lowered_layout,string> $layouts;
+
+	public function __construct(set:$layout, set:$layouts)
+	{
+	}
+
+	###:migration_stub:structured_record_symbol:method:dump
+	public function dump(): string
+	{
+		return "";
+	}
+}
+
+final class structured_function_symbol implements structured_symbol
+{
+	public ?scalar_function $body = null;
+	public private(set) scalar_signature $contract;
+	public private(set) bool $abstract;
+
+	public function __construct(set:$contract, set:$abstract = false)
+	{
+	}
+}
+
+final class structured_for implements lowered_step
+{
+	public vector<lowered_step> $body = [];
+	public bool $needs_update_label = false;
+	public private(set) lowered_label $update;
+	public private(set) scalar_place $index;
+	public private(set) ir_scalar_operand $initial;
+	public private(set) ir_scalar_operand $limit;
+
+	public function __construct(set:$update, set:$index, set:$initial,
+		set:$limit)
+	{
+	}
+}
+
+final class structured_logical implements lowered_condition
+{
+	public private(set) bool $and;
+	public private(set) vector<lowered_step> $left;
+	public private(set) vector<lowered_step> $right;
+	public private(set) lowered_label $rhs;
+	public private(set) lowered_label $yes;
+	public private(set) lowered_label $no;
+
+	public function __construct(set:$and, set:$left, set:$right,
+		set:$rhs, set:$yes, set:$no)
+	{
+	}
+}
+
+final class structured_if implements lowered_step
+{
+	public private(set) lowered_condition $test;
+	public private(set) vector<lowered_step> $body;
+
+	public function __construct(set:$test, set:$body)
+	{
+	}
+}
+
+final class structured_continue implements lowered_step
+{
+	public private(set) lowered_label $update;
+	public private(set) bool $nearest;
+	public private(set) vector<lowered_region> $leaves;
+
+	public function __construct(set:$update, set:$nearest, set:$leaves)
+	{
+	}
+}
+
+final class structured_region implements lowered_step
+{
+	public private(set) string $role;
+	public private(set) vector<lowered_step> $steps;
+
+	public function __construct(set:$role, set:$steps)
+	{
+	}
+}
+
+trait Structured_Lowering
+{
+	private hash<structured_for,int> $active_loops = [];
+	private vector<lowered_region> $regions = [];
+
+	###:migration_stub:Structured_Lowering:method:header_value
+	private function header_value(ast_expression $e): ir_scalar_operand
+	{
+		throw new Exception("Unported Structured_Lowering::header_value");
+	}
+
+	###:migration_stub:Structured_Lowering:method:counted_loop
+	private function counted_loop(ast_for_statement $s): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Structured_Lowering:method:simple_header
+	private function simple_header(ast_expression $e): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Structured_Lowering:method:part
+	private function part(string $role, function<void()> $lower): void
+	{
+	}
+
+	###:migration_stub:Structured_Lowering:method:structured_body
+	private function structured_body(ast_block $block): vector<lowered_step>
+	{
+		throw new Exception("Unported Structured_Lowering::structured_body");
+	}
+
+	###:migration_stub:Structured_Lowering:method:predicate_steps
+	private function predicate_steps(ast_expression $e, lowered_label $yes, lowered_label $no): vector<lowered_step>
+	{
+		throw new Exception("Unported Structured_Lowering::predicate_steps");
+	}
+
+	###:migration_stub:Structured_Lowering:method:structured_if
+	private function structured_if(ast_if_statement $s): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Structured_Lowering:method:structured_transfer
+	private function structured_transfer(ast_continue_statement $s): void
+	{
+	}
+}

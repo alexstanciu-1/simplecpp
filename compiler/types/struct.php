@@ -39,6 +39,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Required class/interface value; structs reuse their explicit shared identity without another allocation. */
 	public private(set) shared_record_type_definition $required;
 	public private(set) weak_record_type_definition $weak;
+	private ?unique_record_type_definition $unique = null;
 
 	/** Native non-owning publication context for relaying layout changes to embedding types and body readers. */
 	private ?Dependency_Watches $dependencies = null;
@@ -84,6 +85,11 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** METHODS */
+	public function unique(): unique_record_type_definition
+	{
+		return $this->unique ??= new unique_record_type_definition($this);
+	}
+
 	public function structural_encoding(): ?encoding_shape
 	{
 		return $this->declaration->data_constructor !== null && $this->constructor() === null ? encoding_shape::record : null;
@@ -318,6 +324,9 @@ final class record_type_definition extends inheritable_type_definition implement
 					continue;
 				}
 				$type = Type_Resolution::storage($field->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
+				if ($type instanceof unique_record_type_definition) {
+					throw new diagnostic($field->source(), $field->type_reference->byte_start(), 'Instance fields with unique owners require move-only aggregate support');
+				}
 				if ($type instanceof shared_record_type_definition && $type->required) {
 					if ($this->declaration->kind === record_kind::structure) {
 						// Struct storage retains the bootstrap exception.
@@ -788,7 +797,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	public function handle_name(string $family): string
 	{
 		$prefix = $this->declaration->namespace === null ? '' : Cpp_Identifier::application_namespace($this->declaration->namespace) . '::';
-		return $prefix . $family . '_' . Cpp_Emitter::qualified_path($this->declaration->short_name);
+		return $prefix . $family . '_' . Cpp_Identifier::qualified_path($this->declaration->short_name);
 	}
 
 	/** STATIC METHODS */
@@ -830,6 +839,56 @@ abstract class record_handle_definition extends type_definition
 	public function supports_inferred_local(): bool
 	{
 		return true;
+	}
+}
+
+/** Move-only ownership of one concrete payload; borrowing does not transfer the allocation. */
+final class unique_record_type_definition extends record_handle_definition
+{
+	public function __construct(record_type_definition $payload)
+	{
+		parent::__construct('unique', $payload);
+	}
+
+	public function prepare_binary(ast_binary_expression $value): void
+	{
+		$other = $value->left->type_def() === $this ? $value->right : $value->left;
+		if ($other->type_def() !== type_null::instance() || !in_array($value->operator, [binary_operator::equal, binary_operator::not_equal,
+			binary_operator::identical, binary_operator::not_identical], true)) throw new diagnostic($value->source(), $value->byte_start(), 'Unique owner supports equality against null');
+		$value->settle_binary(type_bool::instance(), $this);
+	}
+
+	public function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
+		bool $bare_comparison = false): string
+	{
+		$first = $expr->left->type_def() === $this;
+		return $this->lower_null_presence_comparison($expr, '((' . ($first ? $left : $right) . ').ptr != nullptr)', $first ? $right : $left);
+	}
+
+	public function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
+	{
+		return true;
+	}
+
+	public function cpp_type(): string
+	{
+		return $this->payload->handle_name('unique');
+	}
+
+	public function concrete_storage_support(string $requirement): ?bool
+	{
+		return $requirement === 'copy_constructible' ? false : parent::concrete_storage_support($requirement);
+	}
+
+	/** Owned temporaries can initialize a destination directly. Named sources require move. */
+	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int
+	{
+		if ($value->type_def() === $this && !($value instanceof ast_struct_default || $value instanceof ast_new_expression
+			|| ($value instanceof ast_ownership_expression && $value->operation === 'move')
+			|| ($value instanceof ast_call_expression && $value->reference_origin() === null))) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Transferring a named unique owner requires move');
+		}
+		return parent::prepare_scalar_conversion($value, $context);
 	}
 }
 

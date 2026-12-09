@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 require_once __DIR__ . '/../host/syntax.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -69,9 +70,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$prepare = static fn(string $text) => (new Source_Frontend())->prepare(new source_file('foreach', $text, $flavor), new entry_target(31));
 	$emit = static function (string $name, string $text, string $expected, bool $failure = false) use (&$fixtures, $prepare, $flavor): void {
 		$start = hrtime(true); $entry = $prepare($text);
-		$before = serialize($entry); $cpp = (new Cpp_Emitter())->emit($entry);
+		$before = serialize($entry); $cpp = Lowered_Cpp_Program::standalone($entry);
 		verify($before === serialize($entry), 'Emission changed AST facts');
-		verify(!str_contains($cpp, '[&]'), 'Foreach introduced a lambda');
+		if ($name === 'family_0') verify(!str_contains($cpp, '[&]'), 'Scalar vector traversal introduced a lambda');
 		$fixtures[$flavor->name . '_' . $name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected),
 			'compiler_ms' => (hrtime(true) - $start) / 1e6, 'catch_runtime_error' => $failure];
 	};

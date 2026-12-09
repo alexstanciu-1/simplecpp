@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class cpp_partition_source
+{
+	public private(set) string $preamble;
+	public private(set) vector<string> $definitions;
+	public private(set) hash<string,int> $keys;
+	public private(set) hash<string,int> $scopes;
+	public private(set) hash<string,int> $names;
+
+	public function __construct(set:$preamble, set:$definitions, set:$keys,
+		set:$scopes = [], set:$names = [])
+	{
+	}
+}
+
+/** Split only at emitter-owned definition boundaries. All parts include one source-private preamble. */
+final class Cpp_Partitions
+{
+	/** Generated C++ literals escape NUL. Raw NUL delimits an internal line operand. */
+	public const int MINIMUM_BYTES = 131072;
+	private const int COLD_BYTES = 262144;
+	private const string LINE = '/\x00L([0-9]+)\x00/';
+
+	###:migration_stub:class:Cpp_Partitions:method:literal_lines
+	public static function literal_lines(string $definition): string
+	{
+		return "";
+	}
+
+	###:migration_stub:method:restore
+	public static function restore(mixed $row): ?cpp_partition
+	{
+		return null;
+	}
+
+	/** Decode usable partition hints once at the manifest boundary. */
+	public static function restore_plans(mixed $rows): hash<cpp_partition,string>
+	{
+		return [];
+	}
+
+	/** Preserve existing groups and place new signatures in the lightest group.
+	 * @param int[] $previous
+	 * @param string[] $files
+	 * @return mixed[]
+	 */
+	###:migration_stub:class:Cpp_Partitions:method:split
+	###:migration_map:class:Cpp_Partitions:method:split:parameter:previous:from:array:to:hash<int,string> Preserve string keys and insertion order.
+	###:migration_map:class:Cpp_Partitions:method:split:parameter:files:from:array:to:hash<string,string> Preserve string keys and insertion order.
+	public static function plan(string $path, string $root, string &$unit, ?cpp_partition_source $source,
+		?cpp_partition $previous, hash<string,string> &$files): ?cpp_partition
+	{
+		return null;
+	}
+
+	private static function split(string $path, string $root, string &$unit, cpp_partition_source $source,
+		hash<int,string> $previous, hash<string,string> &$files): cpp_split_partition
+	{
+		throw new \Exception("Declaration stub");
+	}
+}

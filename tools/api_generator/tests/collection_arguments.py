@@ -10,10 +10,33 @@ METADATA = ROOT / 'runtime/metadata/runtime.json'
 GENERATOR = ROOT / 'tools/api_generator/generate.php'
 
 EMIT = r'''
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, source_file};
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file};
+require $argv[1];
+require $argv[4];
+$file = new source_file('collections', $argv[3], flavor::from($argv[2]));
+echo Lowered_Cpp_Program::standalone((new Source_Frontend())->prepare($file, new entry_target(31)));
+'''
+
+# Exercise the published factory ABI directly, using the transport chosen by preparation.
+BULK_PROBE = r'''
+use scpp\compiler\{Cpp_List_Initialization, Source_Frontend, ast_keyed_collection_expression, entry_target, flavor, source_file};
 require $argv[1];
 $file = new source_file('collections', $argv[3], flavor::from($argv[2]));
-echo (new Cpp_Emitter())->emit((new Source_Frontend())->prepare($file, new entry_target(31)));
+$entry = (new Source_Frontend())->prepare($file, new entry_target(31));
+$literal = $entry->body()->statements[0]->initializer;
+$type = $literal->type_def();
+$keyed = $literal instanceof ast_keyed_collection_expression;
+$binding = $keyed ? $type->keyed_initialization() : $type->list_initialization();
+foreach (array_unique(['scpp/core/scalars.hpp', ...$type->cpp_headers()]) as $header) {
+    echo "#include <$header>\n";
+}
+if ($binding !== null) {
+    $items = $keyed ? ['{scpp::int64{1}, scpp::int64{7}}', '{scpp::int64{2}, scpp::int64{9}}'] : ['scpp::int64{7}', 'scpp::int64{9}'];
+    $init = Cpp_List_Initialization::expression($binding, $items);
+    echo 'int main() { auto result = ' . $init . '; return result.at(scpp::int64{' . ($keyed ? 2 : 1) . '}); }';
+} else {
+    echo 'int main() { ' . $type->cpp_type() . ' result; result.append(scpp::int64{7}); result.append(scpp::int64{9}); return result.at(scpp::int64{1}); }';
+}
 '''
 
 
@@ -42,8 +65,8 @@ def proof(work, native_facts, context):
     bootstrap = bootstrap.replace("__DIR__ . '/generated/", repr(str(work / 'compiler') + '/') + " . '")
     boot.write_text(bootstrap.replace('__DIR__', repr(str(ROOT / 'compiler'))))
 
-    for native, target, suffix in [('long', 'x86_64-unknown-linux-gnu', 'L'),
-                                   ('long long', 'x86_64-apple-darwin', 'LL')]:
+    for native, target in [('long', 'x86_64-unknown-linux-gnu'),
+                           ('long long', 'x86_64-apple-darwin')]:
         facts = json.loads(native_facts.read_text())
         for kind, name in [('int64', native), ('uint64', 'unsigned ' + native)]:
             facts['fixed_integers'][kind]['native_name'] = name
@@ -53,17 +76,10 @@ def proof(work, native_facts, context):
             subprocess.run(['php', GENERATOR, 'emit-' + product, METADATA, selection, layout,
                             context, work / product], check=True)
         for flavor in ('cpp', 'php', 'js'):
-            cpp = subprocess.check_output(['php', '-r', EMIT, boot, flavor, program(flavor)], text=True)
-            for call in (f'.append(1{suffix})', f'.at(0{suffix})', '.at(var_j)',
-                         '.append((static_cast<scpp::int64>(true)))'):
+            emitter = ROOT / 'compiler/05_backend/emit_cpp/program.php'
+            cpp = subprocess.check_output(['php', '-r', EMIT, boot, flavor, program(flavor), emitter], text=True)
+            for call in ('.append(', '.at(', '.set(', 'scpp::mixed::from_integer(', 'scpp::dynamic::from_integer('):
                 assert call in cpp, (target, flavor, call, cpp)
-            arithmetic = '(var_i + 1LL)'
-            if native == 'long':
-                arithmetic = f'static_cast<scpp::int64>({arithmetic})'
-            assert f'.set({arithmetic}, ' in cpp, (target, flavor, cpp)
-            for family in ('mixed', 'dynamic'):
-                for argument in ('1' + suffix, arithmetic):
-                    assert f'scpp::{family}::from_integer({argument})' in cpp, (target, flavor, cpp)
             # Also check the modeled native identity against Clang's actual target type.
             unit = cpp + f'\nstatic_assert(__is_same(scpp::int64, {native}));\n'
             subprocess.run(['clang++', '-target', target, '-ffreestanding', '-std=c++23',

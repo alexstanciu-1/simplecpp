@@ -46,11 +46,13 @@ return 8;
 
 if __name__ == '__main__':
     with TemporaryDirectory(prefix='collection-map-') as directory:
-        unsupported = '$h hash<int,string>=["k"=>1]; $r=array_map(fn(int $n):byte=>(byte)$n,$h); return 8;'
+        byte_map = '$h hash<int,string>=["k"=>1]; $r=array_map(fn(int $n):byte=>(byte)$n,$h); echo (int)$r["k"]; return 8;'
         revisions(Path(directory), 'php', {'main': source}, [
             ('main', '$a fixed_array<fixed_array<byte,2>,2>; $r=array_map(fn($row):string=>"x",$a); return 8;',
              'Unavailable mapped result builder'),
-            ('main', unsupported, 'Unavailable mapped result builder for array_map'),
+            ('main', '$h hash<int,string>=[]; $r=array_map(fn(int $n):float=>1.0,$h); return 8;',
+             'Unavailable mapped result builder for array_map'),
+            ('main', byte_map, b'1'),
             ('main', source, b'121221/19two/2one21/05two/5one212')])
         generated = ''.join(p.read_text() for p in (Path(directory) / 'php-out').rglob('*.cpp'))
-        assert generated.count('::scpp::detail::map_entries<') == source.count('array_map(')
+        assert '::scpp::detail::map_entries<' in generated and 'fn_makeItem(' in generated

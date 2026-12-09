@@ -1,0 +1,14 @@
+function pass_int8(int8 $value): int8 { return $value; }
+function pass_int16(int16 $value): int16 { return $value; }
+function pass_int32(int32 $value): int32 { return $value; }
+function pass_uint8(uint8 $value): uint8 { return $value; }
+function pass_uint16(uint16 $value): uint16 { return $value; }
+function pass_uint32(uint32 $value): uint32 { return $value; }
+function pass_float64(float64 $value): float64 { return $value; }
+function pass_bool(bool $value): bool { return $value; }
+
+function set_marker(segment<int> $cell, int $value): void { $cell[0] = $value; }
+function return_checked(int $value): int8 { return $value; }
+function floating_from_int(int $value): float64 { return $value; }
+function truth_from_rate(float64 $value): bool { return $value; }
+function integer_from_byte(uint8 $value): int { return $value; }

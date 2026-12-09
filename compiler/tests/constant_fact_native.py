@@ -38,9 +38,28 @@ NATIVE = r'''
 #include <type_traits>
 
 int main() {
+#ifdef LOWERED_IR
+    using namespace scpp_scalar;
+    using Fact = r_constant_fact;
+    const auto make_float = [](double value) { return fn_floatFact(std::bit_cast<std::int64_t>(value)); };
+    if (entry() != 8) return 1;
+    auto unknown = fn_evaluateFact(fn_unavailableFact(), true);
+    auto none = fn_evaluateFact(fn_nullFact(), true);
+    auto f = fn_evaluateFact(fn_boolFact(false), true);
+    auto zero = fn_evaluateFact(fn_intFact(0), true);
+    auto max = fn_evaluateFact(fn_intFact(std::numeric_limits<std::int64_t>::max()), true);
+    auto negative = fn_evaluateFact(make_float(-0.0), true);
+    auto declined = fn_evaluateFact(none, false);
+    auto copy = max;
+    copy.f_integerValue = 1;
+    constexpr auto kind = &Fact::f_kind;
+    constexpr auto integer = &Fact::f_integerValue;
+    constexpr auto boolean = &Fact::f_booleanValue;
+    constexpr auto floating = &Fact::f_floatValue;
+    decltype(&fn_evaluateFact) volatile evaluate = &fn_evaluateFact;
+#else
     using namespace App;
     using Fact = scpp_records::constant_fact;
-    static_assert(std::is_trivially_copyable_v<Fact>);
     if (scpp_entry_body() != 8) return 1;
     auto unknown = evaluateFact_(unavailableFact_(), true);
     auto none = evaluateFact_(nullFact_(), true);
@@ -48,17 +67,22 @@ int main() {
     auto zero = evaluateFact_(intFact_(0), true);
     auto max = evaluateFact_(intFact_(std::numeric_limits<std::int64_t>::max()), true);
     auto negative = evaluateFact_(floatFact_(-0.0), true);
-    if (unknown.kind != 0 || none.kind != 1 || f.kind != 2 || f.booleanValue) return 2;
-    if (zero.kind != 3 || zero.integerValue != 0 || max.kind != 3 ||
-        max.integerValue != std::numeric_limits<std::int64_t>::max()) return 3;
-    if (negative.kind != 4 || std::bit_cast<std::uint64_t>(negative.floatValue) != (UINT64_C(1) << 63)) return 4;
     auto declined = evaluateFact_(none, false);
     auto copy = max;
     copy.integerValue = 1;
-    if (declined.kind != 0 || none.kind != 1 || copy.integerValue == max.integerValue) return 5;
-    std::printf("sizeof=%zu alignof=%zu\n", sizeof(Fact), alignof(Fact));
-    // Indirect calls keep the translated evaluator ABI visible to the optimizer.
+    constexpr auto kind = &Fact::kind;
+    constexpr auto integer = &Fact::integerValue;
+    constexpr auto boolean = &Fact::booleanValue;
+    constexpr auto floating = &Fact::floatValue;
     decltype(&evaluateFact_) volatile evaluate = &evaluateFact_;
+#endif
+    static_assert(std::is_trivially_copyable_v<Fact>);
+    if (unknown.*kind != 0 || none.*kind != 1 || f.*kind != 2 || f.*boolean) return 2;
+    if (zero.*kind != 3 || zero.*integer != 0 || max.*kind != 3 ||
+        max.*integer != std::numeric_limits<std::int64_t>::max()) return 3;
+    if (negative.*kind != 4 || std::bit_cast<std::uint64_t>(negative.*floating) != (UINT64_C(1) << 63)) return 4;
+    if (declined.*kind != 0 || none.*kind != 1 || copy.*integer == max.*integer) return 5;
+    std::printf("sizeof=%zu alignof=%zu\n", sizeof(Fact), alignof(Fact));
     std::array<Fact, 6> inputs{unknown, none, f, zero, max, negative};
     constexpr int calls = 240000;
     std::array<double, 11> samples{};
@@ -66,7 +90,7 @@ int main() {
         unsigned checksum = 0;
         auto start = std::chrono::steady_clock::now();
         for (int i = 0; i < calls; ++i) {
-            checksum += evaluate(inputs[i % inputs.size()], (i % 12) < 6).kind;
+            checksum += evaluate(inputs[i % inputs.size()], (i % 12) < 6).*kind;
         }
         auto elapsed = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start);
         if (checksum != (calls / 12) * (0 + 1 + 2 + 3 + 3 + 4)) return 6;
@@ -91,9 +115,10 @@ def prove(work):
         assert invoke(proc)['preparation']['prepared'] == 0
         proc.stdin.close()
     units = [out / u for u in json.loads((out / 'manifest.json').read_text())['translation_units']]
-    body, = [u for u in units if 'int scpp_entry_body()\n{' in u.read_text()]
+    body, = [u for u in units if 'fn_evaluateFact(' in u.read_text() or 'int scpp_entry_body()\n{' in u.read_text()]
     probe = work / 'probe.cpp'
-    probe.write_text(f'#include "{body}"\n' + NATIVE)
+    selection = '#define LOWERED_IR\n' if 'fn_evaluateFact(' in body.read_text() else ''
+    probe.write_text(f'#include "{body}"\n' + selection + NATIVE)
     cmd = write_build(work, [probe, *(u for u in units if u != body and u.name != 'entry.cpp')])
     subprocess.run(cmd, cwd=work, check=True)
     subprocess.run([work / 'program'], check=True)

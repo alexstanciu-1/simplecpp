@@ -1,0 +1,7 @@
+function &select_slot(int &$slot): int {
+    return $slot;
+}
+$quantity = cli_argc();
+$selected =& select_slot($quantity);
+$selected = $selected * 3;
+return $quantity;

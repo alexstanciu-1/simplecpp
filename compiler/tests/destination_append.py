@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from app_namespace_native import ROOT, artifacts, service
+from app_namespace_native import ROOT, artifacts
 from extends_native import runtime, source_edit
 from inline_adapters_native import incremental_native_build
 
@@ -63,7 +63,8 @@ def prove(work, flavor, library, *, quick=False):
         main[flavor] += 'echo ' + ','.join(local + access + field for field in ('offset', 'length', 'kind')) + ';'
     source_edit(app / ('main.' + source_suffix(flavor)), main[flavor] + 'return 8;')
     output, fresh = work / ('out-' + flavor), work / ('fresh-' + flavor)
-    resident = service(app, output)
+    resident = subprocess.Popen(['php', ROOT / 'compiler/tests/incremental_executable.php', app, output],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
     def run(selection, expected_users, changed=None, expected=b'2233113311'):
         resident.stdin.write(json.dumps({'optimize_functions': selection}) + '\n')
@@ -71,13 +72,14 @@ def prove(work, flavor, library, *, quick=False):
         report = json.loads(resident.stdout.readline())
         assert 'error' not in report, report
         current = artifacts(output)
-        helpers = [p for p, text in current.items() if p.suffix == '.hpp' and b'static void append(' in text and b'struct destination_' in text]
-        assert len(helpers) == bool(expected_users), (flavor, selection, helpers, report)
         relative = lambda n: f'{app.name}/{n}.{source_suffix(flavor)}'
         published = json.loads((output / 'manifest.json').read_text())['sources']
         unit = lambda n: published[relative(n)]
         for name in names:
-            assert (b'::append(' in current[Path(unit(name))] and b'destination_' in current[Path(unit(name))]) == (name in expected_users)
+            text = current[Path(unit(name))]
+            direct = b'scpp_ir::append_fields<' in text
+            assert direct == (name in expected_users)
+            assert (b'inline void append_fields(' in text) == direct
         rebuilt = incremental_native_build(output, work / ('native-' + flavor), 'clang++', library, expected, cxx_flags=('-stdlib=libc++',) if quick else ())
         if changed is not None:
             assert set(report['emitted_sources']) == {relative(n) for n in changed}, report
@@ -93,13 +95,21 @@ def prove(work, flavor, library, *, quick=False):
         selected = run(['scan'], ['scan'], ['scan'])
         assert all(selected[p] == text for p, text in baseline.items() if p.suffix == '.hpp')
         # Exercise allocation failure in the helper used by this production bundle.
-        helper, = [p for p, data in selected.items() if b'struct destination_' in data and b'static void append(' in data]
-        spelling = re.search(rb'struct (destination_\w+) final', selected[helper])[1].decode()
-        records_header, = [p for p, data in selected.items() if p.suffix == '.hpp' and b'struct Scan {' in data]
-        adapter = work / 'adapter.hpp'
-        adapter.write_text(f'#include "{output / records_header}"\n#include "{output / helper}"\n'
-                           f'using Result=App::scpp_records::Scan;\n'
-                           f'#define APPEND(items, ...) App::{spelling}::append(items, __VA_ARGS__)\n')
+        sources = json.loads((output / 'manifest.json').read_text())['sources']
+        scan = next(output / unit for name, unit in sources.items() if Path(name).stem == 'scan')
+        (work / 'adapter.hpp').write_text(f'#include "{scan}"\n' + """
+#define TEST_IR_SCANNER 1
+struct Tokens {
+    scpp_ir::sequence storage{scpp::detail::vector_element_layout<scpp_scalar::r_Token>};
+    size_t size() const { return storage.size(); }
+    void reserve(size_t n) { storage.reserve(n); }
+    bool empty() const { return size() == 0; }
+    struct Token { int64_t offset; };
+    Token at(size_t i) const { return {scpp_ir::sequence_slot<scpp_scalar::r_Token>(storage,i).f_offset}; }
+};
+struct Result { Tokens tokens; };
+#define APPEND(items, ...) scpp_ir::append_fields<scpp_scalar::r_Token>(items.storage, __VA_ARGS__)
+""")
         binary = work / 'failure'
         subprocess.run(['clang++', *(['-stdlib=libc++'] if quick else []), '-std=c++23', '-I', ROOT / 'runtime/generated/public', '-I', work,
                         SCANNER / 'destination/failure.cpp', library, '-o', binary], check=True)
@@ -107,6 +117,16 @@ def prove(work, flavor, library, *, quick=False):
         run(['scan'], ['scan'], [])
         if quick:
             assert run([], [], ['scan']) == baseline
+            # Reuse the same object directory with fresh compiler processes and unchanged input files.
+            args = ['php', ROOT / 'compiler/main.php', 'project', app, work / 'facts.json', output]
+            native = work / ('native-' + flavor)
+            for selection, target, changed in [([], baseline, False), (['--optimize-function=scan'], selected, True),
+                                              (['--optimize-function=scan'], selected, False), ([], baseline, True)]:
+                subprocess.run([*args, *selection], check=True, stdout=subprocess.DEVNULL)
+                assert artifacts(output) == target
+                rebuilt = incremental_native_build(output, native, 'clang++', library, b'2233113311',
+                                                   cxx_flags=('-stdlib=libc++',))
+                assert {Path(unit).stem for unit in rebuilt} == ({'scan'} if changed else set()), rebuilt
             return
         run(names, names, ['again'])
         run(['again'], ['again'], ['scan'])

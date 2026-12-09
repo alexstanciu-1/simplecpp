@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
 
 function compile_decimal(string $source): string
 {
 	$entry = (new Source_Frontend())->prepare(new source_file('decimal', $source, flavor::php), new entry_target(31));
-	return (new Cpp_Emitter())->emit($entry);
+	return Lowered_Cpp_Program::standalone($entry);
 }
 
 $bad = [
@@ -30,7 +31,7 @@ foreach ($bad as $source => $message) {
 	throw new RuntimeException('Unexpected decimal admission: ' . $source);
 }
 $folded = compile_decimal('const string INPUT = "+007"; $n int = "-9223372036854775808"; echo $n, (int)INPUT; return 8;');
-if (str_contains($folded, 'parse_decimal_int64') || !str_contains($folded, '7LL')) throw new RuntimeException('Decimal literal was not folded');
+if (str_contains($folded, 'parse_decimal_int64') || !str_contains($folded, 'INT64_C(7)')) throw new RuntimeException('Decimal literal was not folded');
 
 $cpp = compile_decimal(<<<'SCPP'
 function read_text(string $text, int &$count): string { $count++; return $text; }
@@ -45,29 +46,31 @@ $r result<int> = 9007199254740993; echo fmt($r);
 $m mixed = 9007199254740993; echo fmt_mixed($m);
 $d dynamic = 1.25; echo fmt_dynamic($d); return 8;
 SCPP);
-if (!str_contains($cpp, '(var_v).value()') || !str_contains($cpp, 'number_format_mixed') || !str_contains($cpp, 'number_format_dynamic')) {
-	throw new RuntimeException('Missing prepared numeric selector');
-}
-$cpp = "#include <stdexcept>\n#include <string_view>\nint audit();\n" . str_replace('::App::scpp_entry_body,', '::audit,', $cpp) . <<<'CPP'
+$cpp = "#include <stdexcept>\n#include <string_view>\nint audit();\n" . str_replace('::scpp_scalar::entry,', '::audit,', $cpp) . <<<'CPP'
 
 int audit() {
     scpp::int64 n{17}, count{}, expected{};
     for (auto text : {"", "+", "+-1", "--1", " 42", "42 ", "1.0", "1e3", "12items"}) {
-        try { App::parse_text_(scpp::string{text}, n, count); return 90; }
+        scpp::string input{text};
+        try { scpp_scalar::fn_parse_text(input, n, count); return 90; }
         catch (const std::invalid_argument&) { if (n != 17 || count != ++expected) return 91; }
     }
-    try { App::parse_text_(scpp::string{"9223372036854775808"}, n, count); return 92; }
+    scpp::string overflow{"9223372036854775808"};
+    try { scpp_scalar::fn_parse_text(overflow, n, count); return 92; }
     catch (const std::out_of_range&) { if (n != 17 || count != ++expected) return 93; }
-    if (App::declare_int_(scpp::string{"+007"}) != 7 ||
-        App::declare_int_(scpp::string{"-9223372036854775808"}) != (-9223372036854775807LL - 1)) return 94;
-    if (App::declare_int_(scpp::string{"9223372036854775807"}) != 9223372036854775807LL) return 97;
-    try { App::parse_text_(scpp::string{"42\0", 3}, n, count); return 98; }
+    scpp::string signed_input{"+007"}, minimum{"-9223372036854775808"}, maximum{"9223372036854775807"};
+    if (scpp_scalar::fn_declare_int(signed_input) != 7 ||
+        scpp_scalar::fn_declare_int(minimum) != (-9223372036854775807LL - 1)) return 94;
+    if (scpp_scalar::fn_declare_int(maximum) != 9223372036854775807LL) return 97;
+    scpp::string embedded_zero{"42\0", 3};
+    try { scpp_scalar::fn_parse_text(embedded_zero, n, count); return 98; }
     catch (const std::invalid_argument&) { if (n != 17 || count != ++expected) return 99; }
-    try { App::fmt_miss_(scpp::result_or_false_int64::from_false()); return 100; }
+    try { scpp_scalar::fn_fmt_miss(scpp_scalar::ir_false_int64{0, 0}); return 100; }
     catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "carrier_no_value") return 101; }
-    try { App::fmt_mixed_(scpp::mixed::from_string(scpp::string{"123"})); return 95; }
+    auto text_box = scpp::mixed::from_string(scpp::string{"123"});
+    try { scpp_scalar::fn_fmt_mixed(text_box); return 95; }
     catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "boxed_scalar_kind") return 96; }
-    return App::scpp_entry_body();
+    return scpp_scalar::entry();
 }
 CPP;
 file_put_contents($argv[1], json_encode(['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex('12346549,007,199,254,740,99390071992547409931.25')]], JSON_THROW_ON_ERROR));

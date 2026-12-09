@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Start a lexical record object before constructing its owned members. */
+final readonly class lowered_record_begin implements lowered_operation
+{
+	public function __construct(public scalar_place $slot)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+/** Default construct one owning member in storage already supplied by its record. */
+final readonly class lowered_member_init implements lowered_operation
+{
+	public function __construct(public scalar_place $slot, public ?string $element = null)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+/** Member-wise lifetime and copy operations for inline records with collection storage. */
+trait Lowered_Record_Values
+{
+	private function record_slot(record_type_definition $type): scalar_place
+	{
+		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true));
+	}
+
+	private function record_layout_slot(lowered_layout $layout): scalar_place
+	{
+		$slot = $this->function->place($layout->name);
+		$this->function->instructions[] = new lowered_record_begin($slot);
+		$this->begin_record_members($slot, $layout);
+		return $slot;
+	}
+
+	/** Initialize managed member storage and register cleanup in construction order. */
+	private function begin_record_members(scalar_place $slot, lowered_layout $layout): void
+	{
+		foreach ($layout->fields as $field => $kind) {
+			if (($nested = $this->function->layouts[$kind] ?? null)?->managed_value) {
+				$this->begin_record_members($this->function->field($slot, $field), $nested);
+				continue;
+			}
+			if ($kind === 'sequence') {
+				$member = $this->function->field($slot, $field);
+				$this->function->instructions[] = new lowered_member_init($member, $layout->sequence_elements[$field]);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $member);
+				++$this->next_guard;
+				continue;
+			}
+			$record_table = $layout->record_tables[$kind] ?? null;
+			if ($record_table === null && !in_array($kind, ['shared', 'weak', 'string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...lowered_layout::BOX_MEMBERS], true)) continue;
+			$member = $this->function->field($slot, $field);
+			$this->function->instructions[] = in_array($kind, ['shared', 'weak'], true) ? new lowered_empty_field($member) : new lowered_member_init($member);
+			$this->function->instructions[] = new lowered_cleanup_local($record_table?->kind ?? builtin_drop::from($kind), $member);
+			++$this->next_guard;
+		}
+	}
+
+	/** Populate initialized storage. A proven last-use sequence transfers after all field copies succeed. */
+	private function copy_record(scalar_place $target, scalar_place $source, bool $move_strings = false, ?string $move_sequence = null): void
+	{
+		foreach ($this->function->layouts[$target->type]->fields as $field => $kind) {
+			if ($field === $move_sequence) continue;
+			$to = $this->function->field($target, $field);
+			$from = $this->function->field($source, $field);
+			$this->copy_field($this->function->layouts[$target->type], $field, $to, $from, $move_strings);
+		}
+		// Commit the nonthrowing transfer only after every potentially throwing copy succeeded.
+		if ($move_sequence !== null) {
+			$element = $this->function->layouts[$target->type]->sequence_elements[$move_sequence];
+			$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $element,
+				$this->function->field($target, $move_sequence), $this->function->field($source, $move_sequence));
+		}
+	}
+
+	/** Copy into an initialized field using its published storage and element contract. */
+	private function copy_field(lowered_layout $layout, string $field, scalar_place $to, scalar_place $from, bool $move_strings = false): void
+	{
+		$kind = $to->type;
+		if (in_array($kind, ['shared', 'weak'], true)) $this->function->instructions[] = new lowered_owner_write($to, owner_opcode::retain, $from, null, false);
+		elseif (in_array($kind, lowered_layout::BOX_MEMBERS, true)) $this->function->define(scalar_opcode::box_assign, [$to, $from]);
+		elseif ($kind === 'sequence') $this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $layout->sequence_elements[$field], $to, $from);
+		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer($move_strings ? string_transfer::move : string_transfer::replace, $to, $from);
+		elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind]) || $kind === 'nullable_string') $this->function->define(scalar_opcode::error_assign, [$to, $from]);
+		elseif (isset(lowered_layout::NATIVE_POINTER_FIELDS[$kind]) || isset($this->function->record_tables[$kind]) || in_array($kind, ['vector', 'vector_string', 'vector_bool_t', ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) $this->function->define(scalar_opcode::collection_assign, [$to, $from]);
+		elseif (($this->function->layouts[$kind] ?? null)?->managed_value) $this->copy_record($to, $from, $move_strings);
+		else $this->function->store($to, $this->function->load($from));
+	}
+
+	/** Materialize a prvalue in the destination and copy a selected lvalue. */
+	private function initialize_record_value(scalar_place $slot, ast_expression $source): void
+	{
+		$source = $this->awaited_operand($source);
+		if ($source instanceof ast_ternary_expression) {
+			$this->write_conditional($source, function ($arm, $conversion) use ($slot) {
+				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
+				$this->initialize_record_value($slot, $arm);
+			});
+		} elseif ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference) {
+			$this->call($source, $slot);
+		} elseif ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
+		elseif ($source instanceof ast_struct_default || (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression) && $source->record_call !== null)) $this->initialize_record($slot, $source);
+		else $this->copy_record($slot, $this->record_source($source));
+	}
+
+	/** The caller owns a direct call's result storage even if argument evaluation unwinds. */
+	private function record_source(ast_expression $source): scalar_place
+	{
+		$source = $this->awaited_operand($source);
+		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce && $source->left instanceof ast_index_expression
+			&& $source->left->coalescing_lookup !== null && self::record_hash($source->left->receiver->type_def()) !== null) {
+			$slot = $this->record_slot($source->type_def());
+			$this->coalesce_hash_record($slot, $source);
+			return $slot;
+		}
+		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_this_expression || $source instanceof ast_index_expression && $source->receiver->type_def() instanceof vector_type_definition) return $this->reference($source);
+		$slot = $this->record_slot($source->type_def());
+		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
+		elseif ($source instanceof ast_call_expression) {
+			$this->scoped(function () use ($source, $slot) {
+				if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
+				else $this->function->store($slot, $this->call($source));
+			});
+		}
+		elseif ($source instanceof ast_struct_default) $this->initialize_record($slot, $source);
+		elseif (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression)
+			&& $source->record_call !== null && !$this->function->layouts[$slot->type]->subobject_drops) $this->initialize_record($slot, $source);
+		else Scalar_Lowering::unsupported($source);
+		$this->complete_record($source->type_def(), $slot, $source instanceof ast_struct_default);
+		return $slot;
+	}
+
+	/** A trivial stored record is copied out of the selected slot before evaluating the fallback. */
+	private function coalesce_hash_record(scalar_place $slot, ast_binary_expression $source): void
+	{
+		$type = $source->type_def();
+		if (Lowered_Declarations::managed_record($type) || $type->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($source);
+		$this->begin_flow();
+		$this->scoped(function () use ($slot, $source) {
+			$present = $this->probe_application_hash($source->left, $slot);
+			$fallback = $this->label('absent');
+			$done = $this->label('selected');
+			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $fallback);
+			$this->function->instructions[] = $fallback;
+			$this->scoped(function () use ($slot, $source) {
+				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				else $this->initialize_record_value($slot, $source->right);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+		});
+	}
+
+	/** Default construction arms each subobject as it completes. Copies acquire their guards here. */
+	private function complete_record(record_type_definition $type, scalar_place $slot, bool $fields_armed = false): void
+	{
+		if (!$fields_armed) $this->arm_copied_fields($slot);
+		$this->arm_record_destructor($type, $slot);
+	}
+
+	/** Arm authored destruction only after construction or copying succeeds. */
+	private function arm_record_destructor(record_type_definition $type, scalar_place $slot): void
+	{
+		$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
+		if ($drop === null) return;
+		$this->function->destructors[$drop->record] = $drop;
+		$this->arm_completed_record($drop, $slot);
+	}
+
+	private function arm_completed_record(lowered_destructor $drop, scalar_place $slot): void
+	{
+		$aggregate = $slot->aggregate;
+		$finish = $aggregate !== null && isset($this->function->layouts[$aggregate->type]->completed_members[$slot->type]);
+		$this->function->instructions[] = new lowered_cleanup_local($drop, $slot, $finish);
+		++$this->next_guard;
+	}
+}

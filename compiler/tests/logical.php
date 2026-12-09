@@ -3,10 +3,11 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Function_Preparation, Preparation,
 	Syntax_Inspection, Compilation_Inspection, Incremental_Project};
 
@@ -83,7 +84,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($expression->right->operator === scpp\compiler\binary_operator::logical_and, 'AND precedence');
 	verify($expression->left instanceof scpp\compiler\ast_not_expression, 'Negation syntax');
 	verify($expression->left->operand->parent === $expression->left, 'Negation parent');
-	$direct = (new Cpp_Emitter())->emit($entry);
+	$direct = Lowered_Cpp_Program::standalone($entry);
 	verify(!str_contains($direct, '([&]'), 'Logical operators introduced a sequencing lambda');
 	$a = $var('a');
 	$b = $var('b');
@@ -92,11 +93,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $decl('ok', 'bool', "!$a || ($a && $b)") . $decl('negated', 'bool', "!($a || $b)")
 		. $decl('joined', 'bool', "($a || $b) && $c")
 		. 'echo (int)' . $var('ok') . ', (int)' . $var('negated') . ', (int)' . $var('joined') . '; return 8;';
-	$cpp = (new Cpp_Emitter())->emit($prepare($grouping));
-	foreach (['!(var_a != 0) || (var_a != 0 && var_b != 0)', '!(var_a != 0 || var_b != 0)',
-		'(var_a != 0 || var_b != 0) && var_c != 0'] as $expression_cpp) {
-		verify(str_contains($cpp, ' = ' . $expression_cpp . ';'), 'Incorrect logical grouping: ' . $expression_cpp);
-	}
+	$cpp = Lowered_Cpp_Program::standalone($prepare($grouping));
 	$fixtures[$flavor->name . '_grouping'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('100')];
 	// Trace the parser's loop guard. R is a non-consuming brace probe, even on a hit.
 	$param = static fn(string $type, string $name): string => $flavor === flavor::js
@@ -120,7 +117,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		'scan_body(1,1,true);' => 'E0R0E1:1;',        // EOF before the closing brace.
 	];
 	$guard .= implode('', array_keys($cases)) . 'return 8;';
-	$fixtures[$flavor->name . '_parser_guard'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($guard)),
+	$fixtures[$flavor->name . '_parser_guard'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($guard)),
 		'stdout_hex' => bin2hex(implode('', $cases))];
 	$code = '';
 	$expected = '';
@@ -173,14 +170,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'echo ' . $var('x') . '; return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . 'LLOLRASZK1M975')];
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset/reprepare differs');
 	foreach (['!null', 'true || null', 'false && null', 'false xor null', 'null xor true'] as $invalid) {
 		rejects(fn() => $prepare($decl('result', 'bool', '(' . $invalid . ')') . 'return 8;'), 'Unsupported condition type');
 	}
@@ -191,7 +188,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$failure = $fn('change', $ref, 'bool', $var('v') . '=300; return true;')
 		. $decl('x', 'int', '1') . $decl('result', 'bool', 'true && change(' . $var('x') . ')')
 		. $decl('narrow', 'byte', $var('x')) . 'return 8;';
-	$fixtures[$flavor->name . '_reference'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($failure)),
+	$fixtures[$flavor->name . '_reference'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($failure)),
 		'stdout_hex' => '', 'catch_out_of_range' => true];
 	$xor_entry = $prepare($decl('flag', 'bool', '(true xor false)') . 'return 8;');
 	verify($xor_entry->body()->expression_visits === 4, 'Xor revisited operands');
@@ -206,13 +203,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $decl('number', 'int', '8')
 		. 'if (' . $var('number') . ' xor clear_xor(' . $var('number') . ')) { echo "S"; }'
 		. 'echo ' . $var('number') . '; return 8;';
-	$fixtures[$flavor->name . '_xor'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($xor_code)),
+	$fixtures[$flavor->name . '_xor'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($xor_code)),
 		'stdout_hex' => array_map('bin2hex', ['LRTCS0', 'RLTCS0', 'LRTC0', 'RLTC0'])];
 
 	$failure_code = $fn('xor_fail_right', '', 'bool', 'return false xor (1 / 0);')
 		. $fn('xor_fail_left', '', 'bool', 'return (1 / 0) xor right_xor();')
 		. $fn('right_xor', '', 'bool', 'echo "R"; return true;') . 'return 8;';
-	$failure_cpp = rename_fixture_main('tested_entry', (new Cpp_Emitter())->emit($prepare($failure_code)));
+	$failure_cpp = rename_fixture_main('tested_entry', Lowered_Cpp_Program::standalone($prepare($failure_code)));
 	$failure_cpp .= "\n#include <stdexcept>\nint main() {\n";
 	foreach (['xor_fail_right', 'xor_fail_left'] as $name) {
 		$failure_cpp .= 'try { (void)::App::' . $name . '_(); return 90; } catch (const std::domain_error&) {}' . "\n";

@@ -35,5 +35,5 @@ with tempfile.TemporaryDirectory(prefix='scpp-string-append-scopes-') as tmp:
               [(None, None, b'MCDRFDEseedreset!B13original!changed"A\0""B"xR')])
     unit = next((Path(tmp) / 'php-out/units').rglob('main.cpp'))
     emitted = unit.read_text()
-    assert 'concat_left_0' in emitted and 'append_text' in emitted
-    assert '.equals_bool(false)' in emitted
+    assert '.append(' in emitted and 'fn_replace_input(' in emitted
+    assert emitted.count('= fn_flag();') == 1, emitted

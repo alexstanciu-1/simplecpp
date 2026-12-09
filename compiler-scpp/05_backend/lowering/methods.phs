@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Lowered_Methods
+{
+	private hash<scalar_place,int> $guarded_receivers = [];
+
+	###:migration_stub:Lowered_Methods:method:with_present_receiver
+	private function with_present_receiver(ast_nullsafe_member $site, function<void(scalar_place)> $emit): void
+	{
+	}
+
+	###:migration_stub:Lowered_Methods:method:method_call
+	private function method_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination): ir_scalar_operand
+	{
+		throw new Exception("Unported Lowered_Methods::method_call");
+	}
+
+	###:migration_stub:Lowered_Methods:method:construct_owner
+	private function construct_owner(scalar_place $slot, ast_invocation_expression $source, ast_function_declaration $constructor, bool $initialize): void
+	{
+	}
+
+	###:migration_stub:Lowered_Methods:method:zero_payload
+	private function zero_payload(scalar_place $place): void
+	{
+	}
+
+	###:migration_stub:Lowered_Methods:method:invoke_constructor
+	private function invoke_constructor(record_type_definition $type, scalar_place $slot, scalar_signature $signature, vector<ir_scalar_operand> $args, ?scalar_place $control = null): void
+	{
+	}
+
+	###:migration_stub:Lowered_Methods:method:default_constructor_arguments
+	private function default_constructor_arguments(ast_function_declaration $constructor, scalar_signature $signature): vector<ir_scalar_operand>
+	{
+		throw new Exception("Unported Lowered_Methods::default_constructor_arguments");
+	}
+
+	###:migration_stub:Lowered_Methods:method:constructor_entry
+	private function constructor_entry(record_type_definition $type, ?ast_base_initialization $site): void
+	{
+	}
+}

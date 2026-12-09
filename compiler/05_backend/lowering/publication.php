@@ -1,0 +1,297 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/private_readers.php';
+
+require_once __DIR__ . '/record_decoder.php';
+
+/** An embedded integer can be referenced by identity without emitting storage. */
+final readonly class lowered_constant
+{
+	public function __construct(public int $value, public ?string $backing_bytes = null, public string $type = 'i64')
+	{
+	}
+
+	public function cpp_word(): string
+	{
+		return $this->value === PHP_INT_MIN ? 'INT64_MIN' : $this->value . 'LL';
+	}
+
+	public function dump(): string
+	{
+		return "constant.$this->type $this->value" . ($this->backing_bytes === null ? '' : ' bytes=' . bin2hex($this->backing_bytes)) . "\n";
+	}
+
+	public static function enum_case(ast_enum_case $case, ?int $ordinal = null): self
+	{
+		if ($case->initializer instanceof ast_string_expression) {
+			$ordinal ??= array_search($case->short_name, array_keys($case->parent->cases), true);
+			return new self($ordinal, $case->initializer->bytes());
+		}
+		return new self($case->initializer->constant());
+	}
+}
+
+/** Prepared immutable member table, including the ordered values used in incremental publication. */
+final readonly class lowered_constant_table
+{
+	private function __construct(public cpp_inline_adapter $reader)
+	{
+	}
+
+	public function dump(): string
+	{
+		return "constant.table " . $this->reader->body . "\n";
+	}
+
+	/** Publish a fixed table reader with the prepared backing values in declaration order. */
+	public static function from(ast_member_table_constant $decl): self
+	{
+		$text = $decl->type_def()->element === type_string::instance();
+		$entries = [];
+		foreach ($decl->initializer->elements as $item) {
+			if ($text) {
+				$bytes = $item->bytes();
+				$entries[] = 'std::string_view{' . Cpp_String_Literals::bytes($bytes) . ', ' . strlen($bytes) . '}';
+			} else {
+				$case = $item->declaration();
+				$entries[] = lowered_constant::enum_case($case)->cpp_word();
+			}
+		}
+		$count = count($entries);
+		$name = 'scpp_table_' . Lowered_Declarations::symbol(substr($decl->symbol_key(), strlen('const:')));
+		$storage = $text ? 'std::string_view' : 'scpp::int64';
+		$body = "static constexpr std::array<$storage, $count> $name = {" . implode(', ', $entries) . "}; ";
+		$read = $name . "[scpp::fixed_array_index(index, $count)]";
+		$body .= $text ? "auto text = $read; return scpp::string{text.data(), static_cast<scpp::int64>(text.size())};" : "return $read;";
+		$headers = $decl->type_def()->cpp_headers();
+		if ($text) $headers[] = 'scpp/string.hpp';
+		return new self(new cpp_inline_adapter('constant_table_read', [new cpp_adapter_parameter(type_int64::instance(), 'index', cpp_adapter_mode::value)],
+			$text ? type_string::instance() : type_int64::instance(), $body, false, headers: $headers));
+	}
+}
+
+/** Prepared-generation owner of pending bodies. The units handed to emitters contain only lowered contracts and bodies. */
+final class Lowering_Publication
+{
+	/** PROPERTIES */
+	/** @var array<string,structured_unit> */
+	public array $units = [];
+	/** @var array<string,array<string,ast_function_declaration>> */
+	private array $pending = [];
+	/** @var array<int,int> Prepared file body identity to invocation-local marker. */
+	private array $file_slots = [];
+	/** @var array<int,scalar_signature> */
+	private array $signatures = [];
+	/** @var array<string,array{string,ast_function_declaration}> */
+	private array $destructors = [];
+	private Lowered_Declarations $layouts;
+	/** @var array<string,ast_function_declaration> */
+	private array $generators = [];
+
+	/** @var array<string,array<string,Destination_Plan>> */
+	private readonly array $destination_plans;
+
+	/** CONSTRUCTOR */
+	/** Publish every contract before a caller can request a body. @param array<string,array<string,Destination_Plan>> $destination_plans */
+	public function __construct(private readonly prepared_entry|prepared_program $prepared, array $destination_plans = [])
+	{
+		$this->destination_plans = $destination_plans;
+		$prepared->require_prepared();
+		$entry = $prepared instanceof prepared_entry ? $prepared : $prepared->entry;
+		if (($main = $entry->file->main()) !== null && !$main->is_implicit_entry) throw new \LogicException('Expected implicit entry');
+		$this->layouts = new Lowered_Declarations($prepared instanceof prepared_program ? $prepared->session?->entry->root : null);
+		foreach ($prepared instanceof prepared_entry ? ['' => $entry->file] : $prepared->files as $path => $file) {
+			foreach ($file->file_calls as $call) {
+				if ($call->once) $this->file_slots[spl_object_id($call->function_def())] ??= count($this->file_slots);
+			}
+			$unit = $this->units[$path] = new structured_unit();
+			foreach ($file->declaration_nodes as $decl) {
+				// Preparation publishes composed members on each consumer with their lexical bindings.
+				if ($decl instanceof ast_trait_declaration || $decl->parent instanceof ast_trait_declaration) continue;
+				if ($decl instanceof ast_function_declaration) {
+					if ($decl->is_destructor()) continue;
+					if (($type = $decl->return_type_def()) instanceof generator_type_definition) {
+						$value_type = match (true) {
+							$type->iteration_value_type() === type_int64::instance() => 'i64',
+							$type->iteration_value_type() === type_string::instance() => 'string',
+							$type->iteration_value_type() === type_uint8::instance() => 'u8',
+							$type->iteration_value_type() instanceof shared_record_type_definition => 'shared',
+							$type->iteration_value_type() instanceof weak_record_type_definition => 'weak',
+							default => Scalar_Lowering::unsupported($decl),
+						};
+						if (!in_array($type->iteration_key_type(), [null, type_int64::instance(), type_string::instance()], true)
+							|| (in_array($value_type, ['u8', 'weak'], true) && $type->iteration_key_type() !== null)
+							|| $decl->parent instanceof ast_method_owner) Scalar_Lowering::unsupported($decl);
+						$captures = [];
+						foreach ($decl->parameters as $index => $p) {
+							$input = $p->type_def();
+							if ($p->mode !== passing_mode::value || (count($decl->parameters) > 1 && $input !== type_int64::instance()
+								&& !($index === 0 && $input instanceof shared_record_type_definition))) Scalar_Lowering::unsupported($p);
+							$captures[] = $p->type_def()->name;
+						}
+						$parameter = $decl->parameters[0] ?? null;
+
+						$capture = $parameter?->type_def();
+						$record_collection = $capture === null ? null : generator_record_collection::from($capture);
+						$kind = match (true) {
+							$capture === null => null,
+							$record_collection !== null => 'record_collection',
+							$capture === type_vector_int64::instance() => 'vector',
+							$capture !== null && Scalar_Function_Lowering::native_integer_hash($capture) === builtin_drop::hash_string => 'hash',
+							$capture === type_int64::instance() => 'i64',
+							$capture === type_string::instance() => 'string',
+							$capture instanceof type_mixed => 'mixed',
+							$capture instanceof type_dynamic => 'dynamic',
+							$capture instanceof shared_record_type_definition => 'shared',
+							$capture instanceof record_type_definition => 'record',
+							default => Scalar_Lowering::unsupported($decl),
+						};
+						$key = $decl->symbol_key();
+						$contract = $this->layouts->cursors[$key] = new lowered_cursor_contract(Lowered_Declarations::symbol($decl->name()), $kind, match ($type->iteration_key_type()) {
+							type_int64::instance() => 'i64',
+							type_string::instance() => 'string',
+							default => null,
+						}, $value_type, $captures, $record_collection);
+						$unit->symbols[$key] = new lowered_generator($contract);
+						$this->generators[$key] = $decl;
+						continue;
+					}
+					if ($decl->has_receiver() && !$decl->parent instanceof ast_enum_declaration) {
+						$result = $decl->return_type_def();
+						if (!$decl->parent instanceof ast_record_declaration || $decl->returns_reference
+							|| ($decl->has_virtual_dispatch() && !$result instanceof type_never && !Lowered_Declarations::dispatch_result($result))) Scalar_Lowering::unsupported($decl);
+					}
+					foreach ($decl->is_static ? $file->static_implementations($decl) : [$decl] as $fn) {
+						$signature = $this->signatures[spl_object_id($fn)] = Scalar_Lowering::signature($fn);
+						if (($reader = Lowered_Private_Readers::signature($fn, $signature)) !== null) {
+							$this->layouts->private_readers[spl_object_id($fn)] = $reader;
+						}
+						$called = $fn->instance?->called->declaration();
+						$key = $called === null || $called === $fn->parent ? $fn->symbol_key() : 'method-body:' . $signature->name;
+						$unit->symbols[$key] = new structured_function_symbol($signature, $fn->is_abstract);
+						if ($fn->is_abstract) continue;
+						$this->pending[$path][$key] = $fn;
+					}
+				} elseif ($decl instanceof ast_record_declaration) {
+					if ($decl->kind === record_kind::interface_type) {
+						// Interface handles carry the concrete owner; the contract has no instance storage.
+						$this->layouts->required_layouts['r_' . Lowered_Declarations::symbol($decl->name())] = [];
+						continue;
+					}
+					$required = [];
+					$method = $decl->method('__destruct');
+					if ($method !== null) {
+						$symbol = $this->layouts->destructors[$decl->name()] = new lowered_destructor($decl);
+						$this->destructors[$decl->name()] = [$path, $method];
+						if ($symbol->has_fields) {
+							$layout = $this->layouts->collect_layout($decl->definition, $required);
+							$this->layouts->required_layouts[$layout->name] = $required;
+						}
+					} else {
+						$layout = $this->layouts->collect_layout($decl->definition, $required);
+						$this->layouts->required_layouts[$layout->name] = $required;
+						$symbol = new structured_record_symbol($layout, $required);
+					}
+					$unit->symbols[$decl->symbol_key()] = $symbol;
+				} elseif ($decl instanceof ast_global_declaration) $unit->symbols[$decl->symbol_key()] = Lowered_Declarations::storage($decl);
+				elseif ($decl instanceof ast_member_table_constant) {
+					$key = $decl->symbol_key();
+					$unit->symbols[$key] = $this->layouts->constant_tables[$key] = lowered_constant_table::from($decl);
+				} elseif ($decl instanceof ast_constant_declaration) {
+					$key = $decl->symbol_key();
+					$unit->symbols[$key] = $this->layouts->constants[$key] = match (true) {
+						$decl->type_def() === type_string::instance() && $decl->initializer instanceof ast_string_expression => new lowered_constant(0, $decl->initializer->bytes(), 'string'),
+						is_int($value = $decl->constant()) => new lowered_constant($value),
+						is_float($value) => new lowered_constant(Scalar_Function_Lowering::float_bits($value), type: 'f64'),
+						is_bool($value) => new lowered_constant((int)$value, type: 'bool'),
+						$decl->type_def() === type_null::instance() => new lowered_constant(0, type: 'null'),
+						default => Scalar_Lowering::unsupported($decl),
+					};
+				}
+				elseif ($decl instanceof ast_enum_declaration) {
+					foreach (array_values($decl->cases) as $ordinal => $case) {
+						$key = 'case:' . $decl->name() . '::' . $case->short_name;
+						$unit->symbols[$key] = $this->layouts->constants[$key] = lowered_constant::enum_case($case, $ordinal);
+					}
+				} else Scalar_Lowering::unsupported($decl);
+			}
+		}
+	}
+
+	/** METHODS */
+	/** Request one body from this exact prepared generation. */
+	public function body(string $path, string $key): scalar_function
+	{
+		$this->prepared->require_prepared();
+		return $this->lower($path, $key);
+	}
+
+	/** Lower a native decoder requested through preparation's checked structural schema. */
+	public function native_decoder(record_type_definition $type): lowered_record_decoder
+	{
+		return Record_Decode_Publication::publish($type, $this->layouts);
+	}
+
+	/** Materialize a callable definition from the current prepared generation. */
+	private function lower(string $path, string $key): scalar_function
+	{
+		$symbol = $this->units[$path]->symbols[$key];
+		if ($symbol->abstract) throw new \LogicException("Abstract method $key has no body");
+		if (!isset($symbol->body)) {
+			$fn = $this->pending[$path][$key];
+			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))->body($fn, $this->destination_plans[$path][$fn->name()] ?? null);
+			if (($reader = $this->layouts->private_readers[spl_object_id($fn)] ?? null) !== null) {
+				$companion = new structured_function_symbol($reader);
+				$companion->body = $fn->body()->reads_parameter_without_copy($fn->parameters[0], $fn->parameters[1] ?? null)
+					? (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))->body($fn, signature: $reader)
+					: Lowered_Private_Readers::copying_body($reader, $symbol->contract);
+				$this->units[$path]->symbols['reader:' . $key] = $companion;
+			}
+		}
+		return $symbol->body;
+	}
+
+	/** Materialize the selected units against one verified generation; destructors publish shared contracts first.
+	 * @param array<string,bool>|null $selected
+	 * @return array<string,structured_unit>
+	 */
+	public function finish(?array $selected = null): array
+	{
+		$this->prepared->require_prepared();
+		foreach ($this->destructors as $name => [$path, $method]) {
+			$drop = $this->layouts->destructors[$name];
+			if (isset($drop->outputs)) continue;
+			$drop->lower($method, $this->layouts->required_layouts[$drop->record] ?? []);
+			if ($drop->callable !== null) {
+				$key = $method->symbol_key();
+				$this->signatures[spl_object_id($method)] = $drop->callable;
+				$this->units[$path]->symbols[$key] = new structured_function_symbol($drop->callable, false);
+				$this->pending[$path][$key] = $method;
+			}
+		}
+		$units = $selected === null ? $this->units : array_intersect_key($this->units, $selected);
+		foreach ($units as $unit) {
+			$factories = [];
+			foreach ($unit->symbols as $key => $symbol) if ($symbol instanceof lowered_generator) {
+				$symbol->lower($this->generators[$key], $this->layouts, function (ast_new_expression $init) use ($unit, &$factories, $symbol): scalar_signature {
+					$payload = $init->type_def()->payload->name;
+					if (isset($factories[$payload])) return $factories[$payload];
+					$name = 'Q_cursor_construct_' . $symbol->contract->name . '_' . Lowered_Declarations::symbol($payload);
+					$signature = new scalar_signature($name, [], null, false, output: 'shared', owner_result_payload: $payload);
+					$helper = new structured_function_symbol($signature);
+					$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots))->owner_factory($signature, $init);
+					$unit->symbols[$name] = $helper;
+					return $factories[$payload] = $signature;
+				});
+			}
+		}
+		foreach ($units as $path => $_unit) {
+			$functions = $this->pending[$path] ?? [];
+			foreach ($functions as $key => $_) $this->lower($path, $key);
+		}
+		return $units;
+	}
+}

@@ -1,0 +1,21 @@
+$reason = new BookingFailure();
+take($price, $error, $ok) = reservation_price(false, $reason);
+if ($ok) { echo $price, ":"; }
+take($price, $error, $ok) = reservation_price(true, $reason);
+if (!$ok) {
+    try {
+        try { throw $error; }
+        catch (BookingFailure $caught) { echo "B"; $caught = new BookingFailure(); throw; }
+        catch (Exception $other) { echo "wrong"; }
+    } catch (BookingFailure $original) {
+        if ($original === $reason) { echo "same:"; }
+    }
+}
+try { throw new CardFailure(); }
+catch (NetworkFailure $network) { echo "wrong"; }
+catch (BookingFailure $booking) { echo "parent:"; }
+catch (Exception $root) { echo "wrong"; }
+echo saved_price(), ":";
+try { echo reserve_loop(cli_argc() > 1); }
+catch (Exception $replacement) { echo $replacement->get_message(); }
+return 0;

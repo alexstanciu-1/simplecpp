@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication};
 
 function verify(bool $condition, string $message): void
@@ -97,7 +98,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$start = hrtime(true);
 		$entry = $prepare($provider . $model . $main);
 		$before = serialize($entry);
-		$cpp = (new Cpp_Emitter())->emit($entry);
+		$cpp = Lowered_Cpp_Program::standalone($entry);
 		verify($before === serialize($entry), 'Lowering mutated prepared facts');
 		$name = $flavor->name . '_' . preg_replace('/[^a-z]+/', '_', $type);
 		$fixtures[$name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($bytes . '|' . $changed . '|' . $changed), 'compiler_ms' => (hrtime(true)-$start)/1e6];

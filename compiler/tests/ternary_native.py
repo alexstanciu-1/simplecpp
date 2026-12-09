@@ -68,7 +68,10 @@ def prove(work, flavor, library, cxx_flags=()):
             units = json.loads((out / 'manifest.json').read_text())['sources']
             unit = next(u for p, u in units.items() if Path(p).stem == 'choose')
             generated = (out / unit).read_text()
-            assert ' ? leftArm_() : ' in generated and '[&]' not in generated, generated
+            # The generated branch should call each arm directly, without a lambda.
+            assert '[&]' not in generated, generated
+            for arm in ('leftArm', 'rightArm'):
+                assert generated.count(f'= fn_{arm}();') == 1, generated
             stdout = expected.replace(b'PR7', b'PR8') if revision == 2 else expected
             changed = incremental_native_build(out, native, 'clang++', library, stdout, cxx_flags=cxx_flags)
             if revision in (1, 6):

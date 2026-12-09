@@ -22,7 +22,7 @@
 		return $syntax->type_def() === type_int64::instance() ? 'scpp::boxed_text_key{' . $normalized . ', {}}' : $normalized;
 	}
 
-	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value, ?Cpp_Adapters $adapters = null): string
+	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value): string
 	{
 		throw new \LogicException('Boxed literals use ordered input');
 	}

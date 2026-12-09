@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_reader_positions
+{
+	public private(set) int $collection;
+	public private(set) ?int $key;
+
+	public function __construct(set:$collection, set:$key)
+	{
+	}
+}
+
+final class Lowered_Private_Readers
+{
+	###:migration_stub:Lowered_Private_Readers:method:signature
+	public static function signature(ast_function_declaration $fn, scalar_signature $ordinary): ?scalar_signature
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Private_Readers:method:copying_body
+	public static function copying_body(scalar_signature $entry, scalar_signature $ordinary): scalar_function
+	{
+		throw new Exception("Unported Lowered_Private_Readers::copying_body");
+	}
+
+	###:migration_stub:Lowered_Private_Readers:method:operands
+	public static function operands(ast_call_expression $site, ast_function_declaration $fn): ?lowered_reader_positions
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Private_Readers:method:local_read
+	private static function local_read(ast_expression $expression, bool $collection = false): bool
+	{
+		return false;
+	}
+}

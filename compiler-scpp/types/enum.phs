@@ -81,7 +81,7 @@ final class enum_type_definition extends type_definition
 		$owner->lookup_input = $strings ? $backing : $integer_input;
 		unset($owner->from_value_function);
 		unset($owner->try_from_value_function);
-		$path = Cpp_Emitter::qualified_path($owner->name);
+		$path = Cpp_Identifier::qualified_path($owner->name);
 		$owner->value_function = new runtime_function("enum_value", [$owner], $backing,
 			$strings ? "scpp_enum_value_" . $path : "static_cast<" . $backing->cpp_type() . ">", $backing->cpp_headers()[0]);
 		$owner->name_function = new runtime_function("enum_name", [$owner], $string_type,
@@ -196,7 +196,7 @@ final class enum_type_definition extends type_definition
 		$result type_definition = $owner;
 		if ($nullable) { $result = self::nullable_type($owner); }
 		$helper = new runtime_function($name, [$input], $result,
-			"scpp_" . $name . "_" . Cpp_Emitter::qualified_path($owner->name), $input->cpp_headers()[0]);
+			"scpp_" . $name . "_" . Cpp_Identifier::qualified_path($owner->name), $input->cpp_headers()[0]);
 		if ($nullable) { $owner->try_from_value_function = weak($helper); }
 		else { $owner->from_value_function = weak($helper); }
 		return $helper;

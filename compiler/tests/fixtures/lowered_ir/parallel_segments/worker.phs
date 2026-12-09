@@ -1,0 +1,111 @@
+function increase(segment<int> $s, read_segment<int> $bonus): int { $s[0] = $s[0] + $bonus[0]; return $s[count($s) - 1]; }
+function first_value(read_segment<int> $s): int { return $s[0]; }
+function observe(read_segment<int> $s): int { return first_value($s); }
+function fail_left(segment<int> $s): int {
+    $s[0] = 51;
+    return $s[1];
+}
+function fail_right(segment<int> $s): int {
+    $s[0] = 72;
+    $byte byte = $s[0] + 256;
+    return 72;
+}
+function window_for(int $size, int $parts, int $part): segment_range {
+    return balanced_range(part: $part, length: $size, parts: $parts);
+}
+function range_end(segment_range $window): int {
+    return $window->offset + $window->length;
+}
+struct Room {
+    public int $price = 8;
+    public int $tax = 2;
+}
+function adjust_room(segment<Room> $rooms): int {
+    $rooms[0]->tax = $rooms[0]->price + 3;
+    return $rooms[0]->tax;
+}
+function read_room(read_segment<Room> $rooms): int {
+    return $rooms[0]->price + $rooms[0]->tax;
+}
+function inspect_rates(read_hash_segment<int,int> $rates): int {
+    $sum = 0;
+    foreach ($rates as $key => $value) {
+        $sum = $sum * 100 + $key * 10 + $value;
+    }
+    return $sum;
+}
+function change_rates(hash_segment<int,int> $rates): int {
+    $sum = 0;
+    foreach ($rates as $key => $value) {
+        $value += 10;
+        $sum += $value;
+    }
+    return $sum;
+}
+function change_named_rates(hash_segment<int,string> $rates): int {
+    foreach ($rates as $key => $value) {
+        if ($key === "room\0suite") { $value += 11; }
+    }
+    return count($rates);
+}
+function read_named_rates(read_hash_segment<int,string> $rates): int {
+    $sum = 0;
+    foreach ($rates as $key => $value) {
+        if ($key === "bad") { $bad byte = $value + 256; return 0; }
+        $sum += $value;
+    }
+    return $sum;
+}
+function change_room_rows(hash_segment<Room,int> $rooms): int {
+    foreach ($rooms as $key => $room) {
+        $room->tax = $room->price + $key;
+        if ($key === 19) { $bad byte = $room->tax + 256; }
+    }
+    return count($rooms);
+}
+function inspect_room_rows(read_hash_segment<Room,int> $rooms): int {
+    $sum = 0;
+    foreach ($rooms as $key => $room) {
+        $sum += $room->price + $room->tax;
+        if ($key === 19) { $bad byte = $sum + 256; }
+    }
+    return $sum;
+}
+function change_named_rooms(hash_segment<Room,string> $rooms): int {
+    foreach ($rooms as $key => $room) {
+        if ($key === "room\0suite") { $room->tax = $room->price + 5; }
+    }
+    return count($rooms);
+}
+function inspect_named_rooms(read_hash_segment<Room,string> $rooms): int {
+    $sum = 0;
+    foreach ($rooms as $key => $room) {
+        $sum += $room->tax;
+        if ($key === "bad") { $bad byte = $room->price + 256; }
+    }
+    return $sum;
+}
+
+struct Offer { public int $id = 3; public Room $room; }
+function update_offer(segment<Offer> $offers): int {
+    $offers[0]->room->tax = $offers[0]->room->price + $offers[0]->id;
+    return $offers[0]->room->tax;
+}
+function inspect_offer(read_segment<Offer> $offers): int {
+    return $offers[0]->room->price + $offers[0]->room->tax;
+}
+
+function update_offer_rows(hash_segment<Offer,string> $offers): int {
+    foreach ($offers as $key => $offer) {
+        if ($key === "A\0B") { $offer->room->tax = $offer->room->price + $offer->id; }
+    }
+    return count($offers);
+}
+function inspect_offer_rows(read_hash_segment<Offer,string> $offers): int {
+    $sum = 0;
+    foreach ($offers as $key => $offer) {
+        $sum += $offer->room->price;
+        if ($key === "bad") { $byte byte = $sum + 256; }
+    }
+    return $sum;
+}

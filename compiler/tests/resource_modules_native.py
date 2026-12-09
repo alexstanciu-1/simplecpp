@@ -287,10 +287,20 @@ if sys.argv[2] == 'channel':
         assert (run.returncode, run.stdout, run.stderr) == (0, b'', b'channel stderr'), run
 
     prove('process', r'''
-class Holder { public ?process_channel $channel = null; }
+class Holder {
+    public ?process_channel $channel = null;
+    public ?vector<string> $arguments = null;
+}
 $holder = new Holder();
 $args vector<string> = ["worker.php"];
-$c = new process_channel(PHP_BIN,$args,"");
+if (isset($holder->channel) || isset($holder->arguments)) { return 3; }
+$holder->arguments = $args;
+$args[0] = "changed";
+$saved vector<string> = $holder->arguments;
+if ($saved[0] !== "worker.php") { return 4; }
+$holder->arguments = null;
+if (isset($holder->arguments)) { return 5; }
+$c = new process_channel(PHP_BIN,$saved,"");
 $holder->channel = $c;
 $wire = str_repeat("q",1048576);
 $pending = "";
@@ -300,7 +310,10 @@ while (strlen($pending) < 1048577) {
     $pending .= $c->step($wire,$sent);
 }
 if ($sent !== 1048576 || $pending !== str_repeat("r",1048576)."!") { return 1; }
-$c->close();
+$retained process_channel = $holder->channel;
+$holder->channel = null;
+if (isset($holder->channel)) { return 6; }
+$retained->close();
 $c->close();
 try { $c->renew(100); return 2; } catch (Exception $closed) {}
 return 0;

@@ -43,6 +43,8 @@ function skeleton(string $source): string
     $result = without_bodies($source);
     $result = preg_replace('/\b((?:(?:public|private|protected|final|abstract)\s+)*)(override|virtual)\s+(?=function\b)/', '#[Native_$2] $1', $result);
     $result = preg_replace('/^[ \t]*include as \(\): void;/m', '', $result);
+    // Explicit trait overrides select the existing method and add no declaration.
+    $result = preg_replace('/\boverride\s+[a-zA-Z_]\w*\s*;/', '', $result);
     // Keep field-backed inputs distinct when parsing the native declarations with ext-ast.
     $result = preg_replace('/\bset:\s*(?=\$)/', '#[NativeFieldParameter] ', $result);
     $result = preg_replace('/^struct (\w+)(\s*)\{/m', '#[NativeStruct] class $1$2{', $result);

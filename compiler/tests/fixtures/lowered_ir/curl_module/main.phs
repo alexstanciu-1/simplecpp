@@ -1,0 +1,45 @@
+$handle curl_handle = curl_request_init("file:///proc/self/cwd/receipt.bin");
+$alias = $handle;
+$response curl_response = curl_request_exec($alias);
+echo $response->body, "|", $response->status_code;
+if ($response->effective_url !== "file:///proc/self/cwd/receipt.bin") { return 1; }
+$closed bool = false;
+take($closed, $error, $ok) = curl_request_close($alias);
+if (!$ok || !$closed) { return 2; }
+take($response, $error, $ok) = curl_request_exec($handle);
+if ($ok) { return 3; }
+echo "|", $response->body;
+$php curl_handle = curl_init("file:///proc/self/cwd/empty.bin");
+$url string = "file:///proc/self/cwd/empty.bin";
+$value mixed = $url;
+take($closed, $error, $ok) = curl_request_setopt($php, CURLOPT_URL, $url);
+if (!$ok || !$closed) { return 10; }
+if (!curl_setopt($php, CURLOPT_URL, $url)) { return 14; }
+take($closed, $error, $ok) = curl_request_setopt($php, CURLOPT_CONNECTTIMEOUT, 1);
+if (!$ok || !$closed) { return 11; }
+if (!curl_setopt($php, CURLOPT_CONNECTTIMEOUT, 1)) { return 15; }
+take($closed, $error, $ok) = curl_request_setopt($php, CURLOPT_RETURNTRANSFER, true);
+if (!$ok || !$closed) { return 12; }
+if (!curl_setopt($php, CURLOPT_RETURNTRANSFER, true)) { return 16; }
+take($closed, $error, $ok) = curl_request_setopt($php, CURLOPT_HTTPHEADER, ["X-Probe: yes"]);
+if (!$ok || !$closed) { return 13; }
+if (!curl_setopt($php, CURLOPT_HTTPHEADER, ["X-Probe: yes"])) { return 17; }
+if (!curl_setopt($php, CURLOPT_URL, $value)) { return 18; }
+$text string = "previous";
+take($text, $ok) = curl_exec($php);
+if (!$ok || $text !== "") { return 4; }
+$status mixed = curl_getinfo($php, CURLINFO_RESPONSE_CODE);
+$code int = (int)$status;
+if ($code !== 0) { return 21; }
+take($status, $error, $ok) = curl_request_getinfo($php, CURLINFO_HTTP_CODE);
+if (!$ok) { return 22; }
+$again int = (int)$status;
+if ($again !== 0) { return 23; }
+if (!curl_reset($php)) { return 5; }
+take($text, $ok) = curl_exec($php);
+if ($ok || curl_errno($php) === 0 || curl_error($php) === "") { return 6; }
+if (curl_strerror(curl_errno($php)) === "") { return 19; }
+take($closed, $error, $ok) = curl_request_reset($php);
+if (!$ok || !$closed) { return 20; }
+if (!curl_close($php)) { return 7; }
+return 0;

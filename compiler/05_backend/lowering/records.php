@@ -1,0 +1,296 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/record_values.php';
+
+/** Inline record construction and field selection over stable, prepared value storage. */
+trait Lowered_Records
+{
+	use Lowered_Record_Values;
+	/** Arm authored cleanup only after all fields have been initialized. */
+	private function record_local(ast_local_declaration $local): void
+	{
+		$type = $local->type_def();
+		$record = $type->declaration;
+		$drop = $this->declarations->destructors[$record->name()] ?? null;
+		if (Lowered_Declarations::managed_record($type)) {
+			$place = $this->locals[spl_object_id($local)] = $this->record_slot($type);
+			if ($local->initializer instanceof ast_struct_default) $this->initialize_record($place, $local->initializer);
+			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer));
+			$this->complete_record($type, $place, $local->initializer instanceof ast_struct_default);
+			return;
+		} elseif ($record->fields || $drop === null) {
+			$layout = $this->declarations->layout($type, $this->function, $drop !== null);
+			if ($drop !== null && in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($local);
+			$place = $this->locals[spl_object_id($local)] = $this->function->place($layout->name);
+			$init = $local->initializer;
+			if ($init instanceof ast_binary_expression && $init->operator === binary_operator::coalesce
+				&& $init->left instanceof ast_index_expression && $init->left->coalescing_lookup !== null && self::record_hash($init->left->receiver->type_def()) !== null) {
+				$this->coalesce_hash_record($place, $init);
+			} else $this->initialize_record($place, $init);
+		} else {
+			if (!$local->initializer instanceof ast_struct_default) Scalar_Lowering::unsupported($local);
+			$place = new scalar_place('guard' . $this->next_guard, $drop->record);
+		}
+		if ($drop !== null) {
+			if ($this->function->region === null) Scalar_Lowering::unsupported($local);
+			$this->arm_record_destructor($type, $place);
+		}
+	}
+
+	/** The copied subobjects now belong to the destination's lexical scope. */
+	private function arm_copied_fields(scalar_place $slot): void
+	{
+		foreach ($this->function->layouts[$slot->type]->subobject_drops as $step) {
+			$member = $slot;
+			foreach ($step->path as $field) $member = $this->function->field($member, $field);
+			$drop = $this->declarations->destructors[$step->record];
+			$this->arm_completed_record($drop, $member);
+		}
+	}
+
+	/** Register the layouts used by this definition or direct call. */
+	private function signature_layouts(ast_function_declaration $fn): void
+	{
+		if (($table = $this->function->signature->record_table) !== null) {
+			$this->register_record_table($table, $fn->return_type_def());
+		}
+		if ($this->function->signature->sequence_element !== null && $fn->return_type_def()->element_type instanceof record_type_definition)
+			$this->declarations->layout($fn->return_type_def()->element_type, $this->function, true);
+		if ($fn->return_type_def() === type_segment_range::instance()) $this->range_layout();
+		if (($name = self::carrier_name($fn->return_type_def())) !== null) $this->carrier_layout($name);
+		foreach ($fn->parameters as $index => $p) {
+			if (($table = lowered_record_table::from($p->type_def())) !== null) {
+				$this->register_record_table($table, $p->type_def());
+			}
+			if ($p->type_def() === type_segment_range::instance()) $this->range_layout();
+			if (($name = self::carrier_name($p->type_def())) !== null) $this->carrier_layout($name);
+			if ($p->type_def() instanceof record_type_definition) {
+				$record = $p->type_def();
+				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
+				$layout = $this->declarations->layout($record, $this->function, $destructible || Lowered_Declarations::managed_record($record));
+				$snapshot = !$fn->is_async && $this->function->signature->inputs[$index] === 'snapshot';
+				if (!$snapshot && $layout->subobject_drops && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
+				if (!$snapshot && $destructible && !$layout->scalar_fields_only($this->function->layouts) && ($fn->is_async || !Lowered_Declarations::word_and_string_fields($record))) Scalar_Lowering::unsupported($p);
+			}
+		}
+		if (($result = $fn->return_type_def()) instanceof record_type_definition) {
+			$destructible = isset($this->declarations->destructors[$result->declaration->name()]);
+			$layout = $this->declarations->layout($result, $this->function, $destructible || Lowered_Declarations::managed_record($result));
+			if ($destructible && !$layout->scalar_fields_only($this->function->layouts)
+				&& !Lowered_Declarations::word_and_string_fields($result)) Scalar_Lowering::unsupported($fn);
+		}
+	}
+
+	/** Construct in local storage or assign a previously snapshotted whole value. */
+	private function initialize_record(scalar_place $place, ast_expression $source): void
+	{
+		$call = $source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression ? $source->record_call : null;
+		if ($call === null && !$source instanceof ast_struct_default) {
+			$this->function->store($place, $this->value($source));
+			return;
+		}
+		$type = $source->type_def();
+		if ($type instanceof shared_record_type_definition) $type = $type->payload;
+		if (($construction = $call ?? ($source instanceof ast_struct_default ? $source : null)) !== null
+			&& ($constructor = $type->constructor()) !== null) {
+			$signature = $this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($source);
+			$this->scoped(function () use ($construction, $signature, $place, $type, $constructor) {
+				$arguments = $this->arguments($construction, $signature, true, $constructor);
+				$this->invoke_constructor($type, $place, $signature, $arguments);
+			});
+			return;
+		}
+		$this->initialize_fields($place, $type, $this->record_arguments($type, $source, $call));
+	}
+
+	/** Evaluate written constructor arguments in order and index their snapshots by field. @return array<string,int|string|scalar_place> */
+	private function record_arguments(record_type_definition $type, ast_expression $source, ?ast_expression $call): array
+	{
+		$values = [];
+		$construction = $call ?? $source;
+		$fields = $call === null ? array_values($type->declaration->fields) : $type->declaration->data_constructor->parameters;
+		foreach ($construction->arguments as $i => $argument) {
+			$slot = $construction->named->slots[$i] ?? $i;
+			$field = $fields[$slot];
+			$field_type = $field->type_def();
+			$storage = $this->function->layouts['r_' . Lowered_Declarations::symbol($field->parent->name())]->fields[$field->short_name] ?? null;
+			if ($field_type instanceof hash_type_definition) Scalar_Lowering::unsupported($argument);
+			if (($kind = self::box_kind($field->type_def())) !== null) {
+				$values[$field->short_name] = $this->boxed_input($kind, $argument, $construction->conversion($i));
+			} elseif ($storage === 'vector') {
+				$value = $this->function->place('vector');
+				$this->initialize_vector($value, $argument);
+				$values[$field->short_name] = $value;
+			} elseif ($storage === 'vector_string') {
+				// Hold an owned snapshot until every written argument has finished evaluating.
+				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
+				$values[$field->short_name] = $this->string_vector_operand($argument, true);
+			} elseif ($storage === 'vector_bool_t' || isset(lowered_layout::NATIVE_POINTER_FIELDS[$storage])) {
+				$value = $this->opaque_slot($field_type);
+				$this->write_native_value($value, $field_type, $argument, $construction->conversion($i));
+				$values[$field->short_name] = $value;
+			} elseif ($field_type instanceof vector_type_definition) {
+				if ($storage !== 'sequence' || !$field_type->element_type instanceof record_type_definition || $construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
+				$values[$field->short_name] = $this->sequence_snapshot($field_type, $argument);
+			} elseif ($field->type_def() === type_string::instance()) {
+				$value = $this->function->place('string');
+				$this->initialize_string($value, $argument, $construction->conversion($i));
+				$values[$field->short_name] = $value;
+			} elseif ($field->type_def() instanceof type_nullable_string) {
+				$value = $this->native_value_slot('nullable_string');
+				$this->write_nullable_string($value, $argument, $construction->conversion($i));
+				$values[$field->short_name] = $value;
+			} elseif ($field->type_def() instanceof shared_record_type_definition && in_array($construction->conversion($i), [value_conversion::identity, value_conversion::require_owner], true)) {
+				$values[$field->short_name] = $this->shared_argument($argument, $construction->conversion($i));
+			} elseif ($field->type_def() instanceof weak_record_type_definition && $construction->conversion($i) === value_conversion::identity) {
+				$values[$field->short_name] = $this->owner_snapshot(builtin_drop::weak, $argument);
+			} elseif (Lowered_Declarations::managed_record($field_type) && $construction->conversion($i) === value_conversion::identity) {
+				$value = $this->record_slot($field_type);
+				$this->initialize_record_value($value, $argument);
+				$this->complete_record($field_type, $value, $argument instanceof ast_struct_default);
+				$values[$field->short_name] = $value;
+			} elseif ($field_type instanceof record_type_definition && $construction->conversion($i) === value_conversion::identity
+				&& ($argument instanceof ast_keyed_collection_expression || $argument instanceof ast_collection_expression) && $argument->record_call !== null) {
+				$value = $this->function->place($this->declarations->layout($field_type, $this->function)->name);
+				$this->initialize_record($value, $argument);
+				$values[$field->short_name] = $this->function->load($value);
+			} elseif (($carrier = self::carrier_name($field->type_def())) !== null) $values[$field->short_name] = $this->carrier_value($carrier, $argument, $construction->conversion($i));
+			elseif (self::narrow_integer($field->type_def())) $values[$field->short_name] = $this->narrow_operand($field->type_def(), $argument, $construction->conversion($i));
+			elseif ($field->type_def() === type_uint8::instance()) $values[$field->short_name] = $this->byte_operand($argument, $construction->conversion($i));
+			elseif (in_array($field->type_def(), [type_float64::instance(), type_int64::instance(), type_bool::instance()], true)) $values[$field->short_name] = $this->word_operand($field->type_def(), $argument, $construction->conversion($i));
+			elseif ($construction->conversion($i) === value_conversion::identity) $values[$field->short_name] = $this->value($argument);
+			else Scalar_Lowering::unsupported($argument);
+		}
+		return $values;
+	}
+
+	/** Initialize in field order after snapshotting written arguments in their evaluation order. @param array<string,int|string|scalar_place> $values */
+	private function initialize_fields(scalar_place $base, record_type_definition $type, array $values): void
+	{
+		if (($parent = $type->base()) !== null) {
+			$parent_slot = $this->function->field($base, lowered_layout::BASE);
+			$this->initialize_fields($parent_slot, $parent, $values);
+			$this->arm_record_destructor($parent, $parent_slot);
+		}
+		$this->declared_fields($base, $type, $values);
+	}
+
+	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string|scalar_place> $values @param array<string,int|string|scalar_place> $parameters */
+	private function declared_fields(scalar_place $base, record_type_definition $type, array $values, array $parameters = []): void
+	{
+		foreach ($type->declaration->methods as $method) {
+			if (!$method->has_virtual_dispatch()) continue;
+			$slot = $this->function->field($base, '@method_' . $method->short_name);
+			if ($method->is_abstract) {
+				$this->function->instructions[] = new lowered_empty_field($slot);
+				continue;
+			}
+			$target = $this->publish_method_target($method);
+			$this->function->instructions[] = new lowered_method_binding($slot, $target);
+		}
+		foreach ($type->declaration->fields as $field) {
+			if (array_key_exists($field->short_name, $parameters)) {
+				$place = $this->function->field($base, $field->short_name);
+				$from = $parameters[$field->short_name];
+				if ($from instanceof scalar_place) $this->copy_field($this->function->layouts[$base->type], $field->short_name, $place, $from);
+				else $this->function->store($place, $from);
+				continue;
+			}
+			if ((self::string_hash($field->type_def()) || self::word_hash_storage($field->type_def()) !== null || self::application_hash_field($field->type_def()) !== null || self::record_hash($field->type_def()) !== null) && Lowered_Declarations::default_hash_storage($field) && !isset($values[$field->short_name])) continue;
+			if ($field->initializer === null && !isset($values[$field->short_name]) && in_array($field->type_def(), [type_string::instance(), type_vector_string::instance(), type_vector_int64::instance()], true)) continue;
+			$place = $this->function->field($base, $field->short_name);
+			if ($field->type_def() instanceof fixed_array_type) {
+				if (isset($values[$field->short_name])) Scalar_Lowering::unsupported($field);
+				if ($field->initializer !== null) $this->fixed_initialize($place, $field->type_def(), $field->initializer);
+				else $this->function->define(scalar_opcode::bytes_zero, [$place, $field->type_def()->bytes]);
+				continue;
+			}
+			if (in_array($place->type, lowered_layout::BOX_MEMBERS, true)) {
+				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::box_assign, [$place, $values[$field->short_name]]);
+				continue;
+			}
+			if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type]) || isset(lowered_layout::NATIVE_POINTER_FIELDS[$place->type]) || $place->type === 'vector_bool_t' || ($place->type === 'vector' && isset($values[$field->short_name]))) {
+				if (isset($values[$field->short_name])) $this->function->define(scalar_opcode::collection_assign, [$place, $values[$field->short_name]]);
+				continue;
+			}
+			if ($field->initializer instanceof ast_keyed_collection_expression && ($hash = self::word_hash_storage($field->type_def())) !== null) {
+				$this->scoped(function () use ($field, $hash, $place) {
+					$initial = $this->hash_snapshot($field->type_def(), $hash, $field->initializer);
+					$this->function->define(scalar_opcode::collection_move_replace, [$place, $initial]);
+				});
+				continue;
+			}
+			if ($place->type === 'vector' && $field->initializer instanceof ast_collection_expression) {
+				if ($field->initializer->elements) $this->scoped(function () use ($field, $place) {
+					$initial = $this->function->place('vector');
+					$this->initialize_vector($initial, $field->initializer);
+					$this->function->define(scalar_opcode::collection_move_replace, [$place, $initial]);
+				});
+				continue;
+			}
+			if ($place->type === 'sequence') {
+				if (isset($values[$field->short_name])) {
+					$element = $this->function->layouts[$base->type]->sequence_elements[$field->short_name];
+					$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $element, $place, $values[$field->short_name]);
+				} elseif ($field->initializer instanceof ast_collection_expression && $field->initializer->elements) {
+					$this->scoped(function () use ($field, $place) {
+						$vector = $field->type_def();
+						$initial = $this->sequence_snapshot($vector, $field->initializer);
+						$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $this->sequence_type($vector), $place, $initial);
+					});
+				}
+				continue;
+			}
+			if ($place->type === 'nullable_string') {
+				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_nullable_string_write($place, $values[$field->short_name]);
+				elseif ($field->initializer !== null) $this->scoped(fn() => $this->write_nullable_string($place, $field->initializer, $field->conversion));
+				continue;
+			}
+			if (in_array($place->type, ['string', 'vector_string'], true)) {
+				if (isset($values[$field->short_name])) {
+					if ($place->type === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $place, $values[$field->short_name]);
+					else $this->function->define(scalar_opcode::collection_move_replace, [$place, $values[$field->short_name]]);
+				} elseif ($field->initializer !== null) $this->scoped(fn() => $this->assign_native_field($place, $field->initializer));
+			} elseif ($place->type === 'weak') {
+				if (isset($values[$field->short_name])) {
+					$this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
+				} elseif ($field->initializer !== null) {
+					if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);
+					$this->scoped(fn() => $this->write_owner($place, $field->initializer, false));
+				}
+			} elseif ($place->type === 'shared') {
+				if ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance()) Scalar_Lowering::unsupported($field);
+				$this->function->instructions[] = new lowered_empty_field($place);
+				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
+			} elseif (isset($values[$field->short_name]) && Lowered_Declarations::managed_record($field->type_def())) {
+				$this->copy_record($place, $values[$field->short_name], true);
+			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
+			elseif (lowered_layout::carrier_layout_name($place->type)) {
+				if ($field->initializer !== null) $this->function->store($place, $this->carrier_value($place->type, $field->initializer, $field->conversion));
+				else {
+					$this->function->store($this->function->field($place, 'present'), 0);
+					$this->function->store($this->function->field($place, 'payload'), 0);
+				}
+			} elseif ($field->initializer !== null && self::narrow_integer($field->type_def())) {
+				$this->function->store($place, $this->narrow_operand($field->type_def(), $field->initializer, $field->conversion));
+			} elseif ($field->initializer !== null && $field->type_def() === type_uint8::instance()) {
+				$this->function->store($place, $this->byte_operand($field->initializer, $field->conversion));
+			} elseif ($field->initializer !== null) {
+				if ($field->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($field);
+				$this->function->store($place, $place->type === 'f64' ? $this->float_operand($field->initializer) : $this->value($field->initializer));
+			} elseif ($field->type_def() instanceof record_type_definition) {
+				$nested = $field->type_def();
+				if (($constructor = $nested->constructor()) === null) $this->initialize_fields($place, $nested, []);
+				else $this->scoped(function () use ($nested, $place, $constructor) {
+					$signature = $this->signatures[spl_object_id($constructor)];
+					$this->invoke_constructor($nested, $place, $signature, $this->default_constructor_arguments($constructor, $signature));
+				});
+				$this->arm_record_destructor($nested, $place);
+			}
+			else $this->function->store($place, 0);
+		}
+	}
+}

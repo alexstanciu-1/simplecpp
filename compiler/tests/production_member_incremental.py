@@ -106,8 +106,8 @@ def prove(work, category, compiler, library):
                 assert 'control' not in emitted | cpp | rebuilt, (category, i, emitted, cpp, rebuilt)
             if i and name:
                 if category == 'properties':
-                    assert cpp == {'reader'} and headers == 1
-                    assert rebuilt == {'node', 'reader', 'writer'}, rebuilt
+                    # IR stores both int and byte fields in the same word layout.
+                    assert not (cpp or headers or rebuilt), (cpp, headers, rebuilt)
                 elif category == 'methods':
                     # Changing the override also changes the caller's direct payload include.
                     assert cpp == ({'child'} if i == 1 else {'child', 'main'})
@@ -119,10 +119,9 @@ def prove(work, category, compiler, library):
                         assert rebuilt == cpp == {'reader'}
                 elif category == 'construction':
                     if i == 2:
-                        assert not cpp and headers == 1
-                        assert rebuilt == {'base', 'child', 'explicit', 'omitted'}
+                        assert cpp == rebuilt == {'base'} and not headers
                     elif i == 1:
-                        assert cpp == rebuilt == {'base', 'omitted'}
+                        assert cpp == rebuilt == {'omitted'} and not headers
             if i == len(edits)-1:
                 assert not (emitted or delta or rebuilt or got['preparation']['prepared'])
                 incremental_native_build(clean, work/'clean-objects', compiler, library, expected,

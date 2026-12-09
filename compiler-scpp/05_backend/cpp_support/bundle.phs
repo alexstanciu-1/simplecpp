@@ -1,0 +1,214 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+include as (): void;
+
+require_once __DIR__ . '/artifact_names.phs';
+require_once __DIR__ . '/reservation.phs';
+
+/** An expectation checked under the exclusive publication lock. */
+interface cpp_bundle_prior
+{
+	public function contents(): cpp_manifest_contents;
+	public function checked_manifest(string $directory): cpp_manifest_contents;
+}
+
+/** Preserve the decoded wire values for strict comparison and optional cache restoration.
+ * The reader validates the artifact inventory before handing it to publication. */
+final class cpp_manifest_contents implements cpp_bundle_prior
+{
+	###:migration_map:class:cpp_manifest_contents:property:document:from:array:to:mixed Retain ordered wire fields for strict comparison and versioned restore.
+	public private(set) mixed $document;
+	public private(set) ?string $format;
+	public private(set) ?string $source_root;
+	public private(set) vector<string> $translation_units;
+	public private(set) vector<string> $headers;
+
+	###:migration_map:class:cpp_manifest_contents:method:__construct:parameter:document:from:array:to:mixed Decoded manifest at the persistence boundary.
+	public function __construct(mixed $document)
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	public override function contents(): cpp_manifest_contents
+	{
+		return $this;
+	}
+
+	public override function checked_manifest(string $directory): cpp_manifest_contents
+	{
+		throw new \Exception("Declaration stub");
+	}
+}
+
+/** Keeps the validated manifest and pins its inode until a candidate writer checks it. */
+final class cpp_bundle_snapshot implements cpp_bundle_prior
+{
+	public private(set) cpp_manifest_contents $manifest;
+	private file_pin_handle $pin;
+
+	public function __construct(set:$manifest, set:$pin)
+	{
+	}
+
+	/** METHODS */
+	public override function contents(): cpp_manifest_contents
+	{
+		return $this->manifest;
+	}
+
+	/** Called under the exclusive bundle lock. The pinned inode cannot be reused while this handle is open. */
+	public function matches(string $path): bool
+	{
+		return fs_pin_matches($this->pin, $path);
+	}
+
+	public override function checked_manifest(string $directory): cpp_manifest_contents
+	{
+		if (!$this->matches($directory . "/manifest.json")) {
+			throw Exception::make("Program bundle changed during compilation: retry the build");
+		}
+		return $this->manifest;
+	}
+}
+
+/** Publishes a generated program and its manifest, retiring only obsolete artifacts owned by the previous manifest. */
+final class Cpp_Bundle
+{
+	private const string FORMAT = 'scpp-cpp-program-v3';
+	/** Existing v3 bundles stay readable while a compiler upgrade republishes the new native ABI once. */
+	private const string LOWERING = 'lowered-ir-cpp-v27';
+
+	// Native callers hold cpp_bundle_reservation::acquire() around their typed operation.
+
+	/** Accept only the artifact paths owned by this bounded publication layout. */
+	###:migration_stub:class:Cpp_Bundle:method:require_path
+	private static function require_path(string $path): void
+	{
+	}
+
+	/** Nested unit directories must stay inside the reserved output tree. */
+	private static function check_parents(string $directory, string $path): void
+	{
+		$part = fs_dirname($path);
+		while ($part !== "" && $part !== ".") {
+			if (fs_is_link($directory . "/" . $part)) { throw Exception::make("Symlink in program output path: " . $path); }
+			$part = fs_dirname($part);
+		}
+	}
+
+	/** Read and pin the same validated manifest while the caller holds its reservation. */
+	public static function snapshot(string $directory): cpp_bundle_snapshot
+	{
+		if (fs_is_link($directory) || fs_is_link($directory . "/units")) {
+			throw Exception::make("Expected a dedicated nonsymlink program output directory");
+		}
+		$pin file_pin_handle = fs_pin_open($directory . "/manifest.json");
+		if (!fs_pin_present($pin)) { return new cpp_bundle_snapshot(new cpp_manifest_contents((mixed)[]), $pin); }
+		$text string = fs_pin_read($pin);
+		$data = self::decode_manifest($text);
+		foreach ($data->translation_units as $path) { self::check_parents($directory, $path); }
+		foreach ($data->headers as $path) { self::check_parents($directory, $path); }
+		return new cpp_bundle_snapshot($data, $pin);
+	}
+
+	/** Return the validated inventory without retaining a pin. */
+	public static function read(string $directory): cpp_manifest_contents
+	{
+		return self::snapshot($directory)->manifest;
+	}
+
+	/** A corrupt inventory cannot authorize deletion. */
+	###:migration_stub:class:Cpp_Bundle:method:decode_manifest
+	private static function decode_manifest(string $text): cpp_manifest_contents
+	{
+		throw new \Exception("Declaration stub");
+	}
+
+	/**
+	 * Extract a validated baseline from the already loaded manifest.
+	 *
+	 * $previous: validated manifest.
+	 * Return: captured state.
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:baseline
+	public static function baseline(cpp_manifest_contents $previous): ?project_input_snapshot
+	{
+		return null;
+	}
+
+	/** Canonical model selection persisted with the lowered bundle. */
+	###:migration_stub:class:Cpp_Bundle:method:export_set
+	private static function export_set(vector<string> $names): vector<string>
+	{
+		return [];
+	}
+
+	/**
+	 * Reuse only a successful matching build whose complete generated artifacts are still intact.
+	 *
+	 * $state: Project_Changes captured state.
+	 * $previous: validated manifest.
+	 * Return: manifest object shape.
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:reuse
+	public static function reuse(string $directory, project_input_snapshot $state,
+		cpp_manifest_contents $previous, vector<string> $native_models = []): ?cpp_published_inventory
+	{
+		return null;
+	}
+
+	/** Retire confirmed source digests without touching generated C++ or acknowledging another writer's build.
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:confirm_inputs
+	public static function partition_history(?cpp_manifest_contents $snapshot): hash<cpp_partition,string>
+	{
+		return [];
+	}
+
+	public static function confirm_inputs(string $directory, cpp_bundle_snapshot $previous, project_input_snapshot $state): void
+	{
+	}
+
+	/**
+	 * Publish a complete candidate and retire only previously inventoried units; manifest is written
+	 * last.
+	 *
+	 * $inputs: protected source and target-facts paths.
+	 * $state: Project_Changes captured state.
+	 * $previous: pinned snapshot or validated inventory; null loads it for standalone publication.
+	 *
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites
+	 * @param string[] $inputs
+	 * @param mixed[]|null $state
+	 * @param cpp_bundle_prior|null $previous
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:write
+	###:migration_map:class:Cpp_Bundle:method:write:parameter:inputs:from:array:to:vector<string> Preserve occurrence order.
+	public static function write(string $directory, cpp_program_output $output,
+		vector<string> $inputs, ?project_input_snapshot $state = null,
+		?cpp_bundle_prior $previous = null, hash<hash<provider_source_cache,string>,string> $provider_sites = []): void
+	{
+	}
+
+	###:migration_stub:method:write_expected
+	public static function write_expected(string $directory, cpp_program_output $output, vector<string> $inputs,
+		?project_input_snapshot $state, ?cpp_bundle_prior $previous, hash<hash<provider_source_cache,string>,string> $provider_sites): void
+	{
+	}
+
+	/**
+	 * The exclusive reservation spans staging, manifest commit, and cleanup of the previous files.
+	 * @param array<string,array<string,provider_source_cache>> $provider_sites
+	 * @param list<string> $inputs
+	 */
+	###:migration_stub:class:Cpp_Bundle:method:write_locked
+	###:migration_map:class:Cpp_Bundle:method:write_locked:parameter:inputs:from:array:to:vector<string> Preserve occurrence order.
+	private static function write_locked(string $directory, cpp_program_output $output,
+		vector<string> $inputs, ?project_input_snapshot $state,
+		cpp_manifest_contents $previous, hash<hash<provider_source_cache,string>,string> $provider_sites): void
+	{
+	}
+}

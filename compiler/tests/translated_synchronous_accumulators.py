@@ -9,10 +9,6 @@ from app_namespace_native import ROOT
 from application_vectors_native import measure
 from exceptions_native import fresh_build
 
-MODEL = 'class Box {public int $id=1;}'
-STREAM = ('function stream(vector<Box> $items):Iterator<Box> {$a=1; '
-          'foreach ($items as $x) {$b=2; yield $x;} }')
-ENTRY = '$v vector<Box> = []; foreach(stream($v) as $n) {echo $n->id;} return 8;'
 WORKER = '''function batch(vector<int> &$cells):vector<int> {
     return parallel { job (each: $part in 0 ..< 1, write: $a = segment($cells,$part,1),
         value: $v = $part) { $a[0] = $v; return $part; } };
@@ -24,23 +20,14 @@ def quote(text):
     return json.dumps(text).replace('\\u0000', '\\0')
 
 
-def section(text, start, end):
-    return text.split(start, 1)[1].split(end, 1)[0]
-
-
 def verify(work):
-    app = work/'oracle'
-    app.mkdir()
-    for path, text in [('module.json', '{}'), ('main.phs', ENTRY), ('model.phs', MODEL), ('stream.phs', STREAM)]:
-        (app/path).write_text(text)
-    out = work/'oracle-out'
-    result = fresh_build(app, out)
-    assert 'error' not in result, result
-    header = next(out.rglob('stream.hpp')).read_text()
-    unit = next(out.rglob('stream.cpp')).read_text()
-    bindings, layout, table, partition, locations = json.loads(subprocess.run(
+    # Inputs and expected frame from the pre-IR compiler at 459446283.
+    bindings = [('local', '1', 'scpp::int64'),
+                ('iteration', 29, 'scpp_vector_Box::iteration_output output{};scpp::int64 iteration_limit{}; scpp::int64 iteration_position{}; '),
+                ('local', '3', 'scpp::int64')]
+    table, partition, locations = json.loads(subprocess.run(
         ['php', Path(__file__).with_name('synchronous_accumulator_oracle.php')],
-        input=json.dumps([MODEL + STREAM + ENTRY, MARKERS, WORKER]), text=True, capture_output=True, check=True).stdout)
+        input=json.dumps([MARKERS, WORKER]), text=True, capture_output=True, check=True).stdout)
     source = ['$frame = new Generator_Frame();']
     for kind, storage_id, decl in bindings:
         source.append(f'$frame->{kind}({json.dumps(storage_id)}, {quote(decl)});')
@@ -64,11 +51,11 @@ def verify(work):
         f'echo $text, "\\nextern const unsigned {table}[] = {{", implode(", ",$lines), "}};\\n";',
         'worker_revisions(); return 8;',
     ]
-    expected = layout
-    expected += section(header, '#pragma once\n', 'namespace App {')
-    unit_include = '#include "../support/scpp_vector_Box.hpp"'
-    assert unit_include in unit.splitlines()
-    expected += unit_include + '\n'
+    expected = (Path(__file__).parent / 'fixtures/translated_generator_frame.txt').read_text()
+    expected += ('#include <new>\n#include <scpp/core/scalars.hpp>\n#include <scpp/owner_access.hpp>\n'
+                 '#include "../support/application_handles.hpp"\n#include "../support/handle_Box.hpp"\n'
+                 '#include "../support/record_Box.hpp"\n#include "../support/scpp_vector_Box.hpp"\n'
+                 '#include "../support/scpp_vector_Box.hpp"\n')
     expected += partition.split('[];\n\n', 1)[1] + locations
     native = work/'native-app'
     shutil.copytree(ROOT/'compiler/examples/synchronous_accumulators', native)

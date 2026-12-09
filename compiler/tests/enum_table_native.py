@@ -1,11 +1,9 @@
 """Member enum tables preserve nominal cases and order through edits, and have static read-only storage."""
 from pathlib import Path
-import re
-import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import revisions
+from collection_goal_native import check_static_table, revisions
 
 KIND = 'enum Kind:int {case first=7; case next=11;}'
 OWNER = '''final class Owner {
@@ -47,14 +45,5 @@ with TemporaryDirectory() as work:
     else:
         edits = [edits[0], edits[2], edits[3], edits[7], edits[8], edits[-1]]
     revisions(root, 'php', sources, edits)
-    units = root / 'php-out/units'
     for name in ('PICKS', 'ITEMS'):
-        cpp = next(p for p in units.rglob('*.cpp') if name in p.read_text() and
-                   ('pick_group_' if name == 'ITEMS' else 'scpp_table_Owner') in p.read_text())
-        native = root / 'php-native-0'
-        graph = (native / 'build.ninja').read_text()
-        obj = native / re.search(r'^build (\S+\.o): compile ' + re.escape(str(cpp)) + r' ', graph, re.M)[1]
-        sections = subprocess.check_output(['readelf', '-SW', obj], text=True)
-        assert any('.rodata.' in row and 'scpp_table_' in row and name in row
-                   for row in sections.splitlines()), sections
-        assert '.init_array' not in sections, sections
+        check_static_table(root / 'php-native-0', name)

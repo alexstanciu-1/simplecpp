@@ -1,0 +1,30 @@
+struct stream_cursor {
+    struct arguments { scpp_vector_Box var_items; };
+    unsigned int state = 0;
+    union { arguments storage; };
+    bool live_1 = false;
+bool live_iteration_29 = false;
+bool live_3 = false;
+    using local_1_type = scpp::int64; struct local_1_slot { union { local_1_type value; }; local_1_slot() {} ~local_1_slot() {} }; local_1_slot local_1;
+struct iteration_29_type { scpp_vector_Box::iteration_output output{};scpp::int64 iteration_limit{}; scpp::int64 iteration_position{};  }; struct iteration_29_slot { union { iteration_29_type value; }; iteration_29_slot() {} ~iteration_29_slot() {} }; iteration_29_slot iteration_29;
+using local_3_type = scpp::int64; struct local_3_slot { union { local_3_type value; }; local_3_slot() {} ~local_3_slot() {} }; local_3_slot local_3;
+    explicit stream_cursor(scpp_vector_Box&& var_items) : storage{ static_cast<scpp_vector_Box&&>(var_items) } {}
+    stream_cursor(const stream_cursor&) = delete;
+    stream_cursor& operator=(const stream_cursor&) = delete;
+    stream_cursor(stream_cursor&& other) : state(other.state) {
+        if (state != ~0u) {
+            new (&storage) arguments(static_cast<arguments&&>(other.storage));
+            try { if (other.live_1) { new (&local_1.value) local_1_type(static_cast<local_1_type&&>(other.local_1.value)); live_1 = true; }
+if (other.live_iteration_29) { new (&iteration_29.value) iteration_29_type(static_cast<iteration_29_type&&>(other.iteration_29.value)); live_iteration_29 = true; }
+if (other.live_3) { new (&local_3.value) local_3_type(static_cast<local_3_type&&>(other.local_3.value)); live_3 = true; } } catch (...) { close(); throw; }
+            other.close();
+        }
+    }
+    ~stream_cursor() { close(); }
+    void close() noexcept {
+        if (state != ~0u) { state = ~0u; if (live_3) { live_3 = false; local_3.value.~local_3_type(); }
+if (live_iteration_29) { live_iteration_29 = false; iteration_29.value.~iteration_29_type(); }
+if (live_1) { live_1 = false; local_1.value.~local_1_type(); } storage.~arguments(); }
+    }
+    bool next([[maybe_unused]] owner_Box& yield_value);
+};

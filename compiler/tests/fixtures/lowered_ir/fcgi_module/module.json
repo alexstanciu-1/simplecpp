@@ -1,0 +1,1 @@
+{"name":"local_fcgi","general_api":true,"sources":["main.phs"],"dependencies":{"runtime":{"modules":["fcgi"]}}}

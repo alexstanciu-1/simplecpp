@@ -1,4 +1,4 @@
-"""Application vector/hash traversal and construction-aware output lifetime, including suspended loops."""
+"""Replay synchronous and suspended traversal over application records using IR C++."""
 from source_suffix import source_suffix
 import argparse
 import json
@@ -14,7 +14,7 @@ from inline_adapters_native import incremental_native_build
 ROOT=Path(__file__).resolve().parents[2]
 
 
-def prove(work,flavor,libraries):
+def prove(work,flavor,libraries,*,suspended=True):
     s=fixture(flavor);v,a=s['v'],s['access']
     def empty(name,t):
         return {'php':f'${name} {t} = [];','cpp':f'{t} {name} = [];','js':f'let {name}:{t} = [];'}[flavor]
@@ -50,19 +50,36 @@ def prove(work,flavor,libraries):
     body+=loop(v+'owners',f'{v}value{a}x=11;',value='value')+f'echo {v}n{a}x,":";'
     body+=s['infer']('box','new Box()')+f'{v}box{a}items=make();'
     body+=loop(v+'box'+a+'items',f'{v}box=new Box(); echo {v}value{a}x;',value='value')+'echo ":";'
-    for expr in ['stream(make())','mapped(table())','streamExisting(make())','mappedExisting(table())']:
-        body+=loop(expr,f'echo {v}number;',value='number')+'echo ":";'
-    body+=f'{v}box{a}items=make();'+loop('owned('+v+'box)',f'echo {v}number;',value='number')+'return 8;'
-    expected=b'99:0:7;1:8;7:3:7;1:8;-2:7;2:7:7:11:78:78:78:788:788:78'
+    expected=b'99:0:7;1:8;7:3:7;1:8;-2:7;2:7:7:11:78:'
+    if suspended:
+        for expr in ['stream(make())','mapped(table())','streamExisting(make())','mappedExisting(table())']:
+            body+=loop(expr,f'echo {v}number;',value='number')+'echo ":";'
+        body+=f'{v}box{a}items=make();'+loop('owned('+v+'box)',f'echo {v}number;',value='number')
+        body+=s['infer']('snapshotItems','make()')+s['infer']('snapshotTable','table()')+'echo "|";'
+        body+=loop(f'stream({v}snapshotItems)',f'{v}snapshotItems=vacant(); echo {v}number;',value='number')+'echo ":";'
+        body+=loop(f'mapped({v}snapshotTable)',f'{v}snapshotTable=vacantHash(); echo {v}number;',value='number')
+        expected+=b'78:78:788:788:78|78:78'
+    else:
+        producers=''
+        body+=loop('make()',f'{v}item{a}x++;')+f'echo {v}item{a}x,":";'
+        body+=loop('table()',f'{v}item{a}x+=2;')+f'echo {v}item{a}x;'
+        expected+=b'9:10'
+    body+='return 8;'
     app=work/flavor;out=work/(flavor+'-out');app.mkdir()
     source_edit(app/'module.json',json.dumps({'entry':'main.'+source_suffix(flavor)}))
     for name,text in dict(types=types,factory=make+table+vacant,producer=producers,main=body).items():source_edit(app/(name+'.'+source_suffix(flavor)),text)
-    edits=[(None,None,expected),(None,None,expected),
-           ('producer',producers.replace(f'yield {v}item{a}x;',f'yield {v}item{a}x+1;'),expected.replace(b':78:78:788:788:78',b':89:89:899:899:89')),
-           ('producer',producers,expected),('types',None,None),(None,None,None),('types',types,expected),
+    edits=[(None,None,expected),(None,None,expected)]
+    if suspended:
+        edits.extend([
+            ('producer',producers.replace(f'yield {v}item{a}x;',f'yield {v}item{a}x+1;'),
+             expected.replace(b':78:78:788:788:78|78:78',b':89:89:899:899:89|89:89')),
+            ('producer',producers,expected)])
+    edits.extend([('types',None,None),(None,None,None),('types',types,expected),
            ('types',types.replace(s['field']('x','int','0'),s['field']('x','int','0')+s['field']('extra','string','"extra heap-backed layout"')),expected),
-           ('types',types,expected),('factory',(make+table+vacant).replace('vector<Point>','vector<Node>'),None),('factory',make+table+vacant,expected),
-           ('producer',None,None),('producer',producers,expected),('namespace','acme::walk',expected),('namespace',None,expected),('namespace','App',expected)]
+           ('types',types,expected),('factory',(make+table+vacant).replace('vector<Point>','vector<Node>'),None),('factory',make+table+vacant,expected)])
+    if suspended:
+        edits.extend([('producer',None,None),('producer',producers,expected)])
+    edits.extend([('namespace','acme::walk',expected),('namespace',None,expected),('namespace','App',expected)])
     proc=service(app,out);times=[]
     try:
         for rev,(name,text,wanted) in enumerate(edits):
@@ -90,9 +107,14 @@ def prove(work,flavor,libraries):
             print(flavor,rev,'application traversal passed',flush=True)
     finally:proc.stdin.close();proc.wait()
     (work/(flavor+'-timings.json')).write_text(json.dumps(times,indent=2)+'\n')
-    single=work/(flavor+'-single.source');single.write_text(types+make+table+vacant+producers+body);cpp=work/(flavor+'-single.cpp')
-    code='require $argv[1]; $p=(new scpp\\compiler\\Source_Frontend())->prepare(new scpp\\compiler\\source_file("single",file_get_contents($argv[2]),scpp\\compiler\\flavor::from($argv[3])),new scpp\\compiler\\entry_target(31)); file_put_contents($argv[4],(new scpp\\compiler\\Cpp_Emitter())->emit($p));'
-    subprocess.run(['php','-r',code,ROOT/'compiler/boot.php',single,flavor,cpp],check=True)
+    single=app/('single.'+source_suffix(flavor))
+    single.write_text(types+make+table+vacant+producers+body)
+    cpp=work/(flavor+'-single.generated.cpp')
+    command=['php',ROOT/'compiler/main.php','cpp',flavor,single,ROOT/'build/clang/native-layout/facts.json',cpp]
+    try:
+        subprocess.run(command,check=True)
+    finally:
+        single.unlink()
     exe=work/(flavor+'-single');subprocess.run(['clang++','-std=c++23','-O1','-g0','-I',ROOT/'runtime/generated/public',cpp,libraries['clang++'],'-o',exe],check=True,capture_output=True)
     run=subprocess.run([exe],capture_output=True);assert (run.returncode,run.stdout,run.stderr)==(8,expected,b''),run
 
@@ -100,38 +122,74 @@ def prove(work,flavor,libraries):
 def lifetime_probe(work, flavor, libraries, sanitize=False):
     s=fixture(flavor);v,a=s['v'],s['access'];app=work/flavor;out=work/(flavor+'-out')
     path=app/('producer.'+source_suffix(flavor))
-    if 'failing(' not in path.read_text(): source_edit(path,path.read_text()+s['function']('failing','Iterator<int>',[('box','shared<Box>'),('zero','int')],
-        f'foreach ({v}box{a}items as {v}value) {{yield {v}value{a}x; yield 1/{v}zero;}}'))
+    original=path.read_text()
+    if 'failing(' not in original:
+        make_box=s['infer']('box','new Box()')+f'{v}box{a}items=make(); return {v}box;'
+        invoke_failing=s['infer']('box','cursor_box()')+s['infer']('sum','0')
+        invoke_failing+=f'foreach (failing({v}box,{v}zero) as {v}number) {{{v}sum+={v}number;}} return {v}sum;'
+        source_edit(path,original+s['function']('cursor_box','shared<Box>',[],make_box)
+            +s['function']('failing','Iterator<int>',[('box','shared<Box>'),('zero','int')],
+                f'foreach ({v}box{a}items as {v}value) {{yield {v}value{a}x; yield 1/{v}zero;}}')
+            +s['function']('invoke_failing','int',[('zero','int')],invoke_failing))
     proc=service(app,out)
     try:result=invoke(proc);assert 'error' not in result,result
     finally:proc.stdin.close();proc.wait()
-    producer=next(p for p in (out/'units').rglob('*.cpp') if 'failing_cursor::next' in p.read_text())
+    producer=next(p for p in (out/'units').rglob('*.cpp') if 'fn_Q_cursor_next_failing(cursor_frame& frame' in p.read_text())
     source=work/(flavor+'-lifetime.cpp')
     source.write_text('#include "'+str(producer)+'"\n#include <cassert>\n#include <exception>\n'+r"""
-namespace App { decltype(owner_Box::make()->items) make_(); }
+using namespace scpp_scalar;
+using scpp_ir::control;
+
+bool live(control* weak) {
+    auto* held = scpp_ir::lock(weak);
+    const bool present = held != nullptr;
+    scpp_ir::drop_shared(held);
+    return present;
+}
+
 int main() {
     scpp::int64 value=0;
-    auto box=App::owner_Box::make(); box->items=App::make_();
-    App::weak_Box weak(box);
+    auto* box=fn_cursor_box();
+    auto* weak=scpp_ir::retain_weak(box);
     {
-        auto original=App::owned_(box); box={};
-        assert(original.next(value) && value==7 && weak.lock());
-        auto moved=static_cast<App::owned_cursor&&>(original);
-        assert(!original.next(value));
-        assert(moved.next(value) && value==8);
-        moved.close(); assert(!weak.lock());
+        cursor_frame original;
+        original.open(cursor_close_owned, scpp_ir::take(box));
+        assert(fn_Q_cursor_next_owned(original, value) && value==7 && live(weak));
+        cursor_frame moved(static_cast<cursor_frame&&>(original));
+        assert(!fn_Q_cursor_next_owned(original, value));
+        assert(fn_Q_cursor_next_owned(moved, value) && value==8 && live(weak));
+        moved.reset();
+        assert(!live(weak));
     }
-    box=App::owner_Box::make(); box->items=App::make_(); weak=App::weak_Box(box);
+    scpp_ir::drop_weak(weak);
+    box=fn_cursor_box(); weak=scpp_ir::retain_weak(box);
     {
-        auto early=App::owned_(box); box={}; assert(early.next(value));
+        cursor_frame early;
+        early.open(cursor_close_owned, scpp_ir::take(box));
+        assert(fn_Q_cursor_next_owned(early, value));
     }
-    assert(!weak.lock());
-    box=App::owner_Box::make(); box->items=App::make_(); weak=App::weak_Box(box);
+    assert(!live(weak));
+    scpp_ir::drop_weak(weak);
+    box=fn_cursor_box(); weak=scpp_ir::retain_weak(box);
     {
-        auto failing=App::failing_(box,0); box={}; assert(failing.next(value));
-        try { failing.next(value); assert(false); } catch (const std::exception&) {}
-        assert(!weak.lock() && !failing.next(value));
+        cursor_frame unstarted;
+        unstarted.open(cursor_close_owned, scpp_ir::take(box));
+        assert(live(weak));
     }
+    assert(!live(weak));
+    scpp_ir::drop_weak(weak);
+    box=fn_cursor_box(); weak=scpp_ir::retain_weak(box);
+    {
+        cursor_frame failing;
+        auto* arguments = new int64_t[]{0};
+        failing.open(cursor_close_failing, scpp_ir::take(box), 0, arguments);
+        assert(fn_Q_cursor_next_failing(failing, value) && value==7);
+        try { fn_Q_cursor_next_failing(failing, value); assert(false); } catch (const std::exception&) {}
+        assert(!live(weak) && !fn_Q_cursor_next_failing(failing, value));
+    }
+    scpp_ir::drop_weak(weak);
+    assert(fn_invoke_failing(2)==15);
+    try { (void)fn_invoke_failing(0); assert(false); } catch (const std::exception&) {}
 }
 """)
     units=[out/u for u in json.loads((out/'manifest.json').read_text())['translation_units'] if u!='entry.cpp' and out/u!=producer]
@@ -145,13 +203,15 @@ int main() {
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path);p.add_argument('--runtime-dir',type=Path);args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path);p.add_argument('--runtime-dir',type=Path)
+    p.add_argument('--sync-only',action='store_true',help='Run synchronous traversal through the normal IR C++ path')
+    args=p.parse_args()
     with tempfile.TemporaryDirectory(prefix='scpp-app-traversal-') as temporary:
         work=(args.output or Path(temporary)).resolve();work.mkdir(exist_ok=True)
         libs={cc:args.runtime_dir/cc/'runtime.a' if args.runtime_dir else runtime(work,cc,[ROOT/'runtime/generated/src/hash.cpp']) for cc in ['clang++','g++']}
         for flavor in ['php','cpp','js']:
-            prove(work,flavor,libs)
-            lifetime_probe(work,flavor,libs)
+            prove(work,flavor,libs,suspended=not args.sync_only)
+            if not args.sync_only:lifetime_probe(work,flavor,libs)
 
 
 if __name__=='__main__':main()

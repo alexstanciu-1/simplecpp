@@ -1,0 +1,30 @@
+struct Charge { public int $amount = 17; public function __destruct() { echo "D", $this->amount; } }
+$owner = new Charge();
+$empty shared<Charge> = null;
+$values vector<shared<Charge>> = [$owner,$empty,$owner];
+$i int = 0;
+while ($i < 40) {
+    $values[] = $owner;
+    $i += 1;
+}
+$copy = $values;
+$owner = null;
+$i = 0;
+while ($i < 43) {
+    $values[$i] = $empty;
+    $i += 1;
+}
+$first = $copy[0];
+$first->amount = 23;
+$last = $copy[2];
+echo $last->amount, "|";
+$missing = $copy[1];
+if ($missing !== null) { return 1; }
+if (cli_argc() > 1) {
+    try {
+        $copy[99] = new Charge();
+    } finally {
+        echo "F";
+    }
+}
+return 0;

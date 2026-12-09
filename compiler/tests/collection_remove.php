@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 require_once __DIR__ . '/../host/syntax.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -120,7 +121,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$expected = '0|123|' . ($is_string ? 'a,c' : '10,30') . '|32|RK1|23|K1|11|23|00|11100|12';
 		$start = hrtime(true); $entry = $prepare($model . $helpers . $main); $before = serialize($entry);
 		scpp\compiler\Syntax_Inspection::file($entry->file); scpp\compiler\Compilation_Inspection::program($entry);
-		$cpp = (new Cpp_Emitter())->emit($entry); verify($before === serialize($entry), 'Lowering mutated facts');
+		$cpp = Lowered_Cpp_Program::standalone($entry); verify($before === serialize($entry), 'Lowering mutated facts');
 		$name = $flavor->name . '_' . preg_replace('/[^a-z]+/', '_', $type);
 		$fixtures[$name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected), 'compiler_ms' => (hrtime(true) - $start) / 1e6];
 		foreach (['', $keys[0] . ',' . $keys[1]] as $args) {
@@ -134,7 +135,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		};
 		rejects(fn() => $prepare($private . $decl('shared<Box>', 'p', 'new Box()') . $remove($path('p'), $keys[0]) . ';return 8;'), 'private');
 		$bad = $prepare($model . $helpers . $decl('shared<Box>', 'p', 'null') . $remove($path('p'), 'key_replace(' . $v('p') . ')') . ';return 8;');
-		$fixtures[$name . '_empty_owner'] = ['cpp' => (new Cpp_Emitter())->emit($bad), 'stdout_hex' => '', 'catch_runtime_error' => true];
+		$fixtures[$name . '_empty_owner'] = ['cpp' => Lowered_Cpp_Program::standalone($bad), 'stdout_hex' => '', 'catch_runtime_error' => true];
 		if (!in_array($type, ['vector<int>', 'hash<int,string>'], true)) continue;
 		$directory = sys_get_temp_dir() . '/scpp-remove-' . bin2hex(random_bytes(8)); mkdir($directory);
 		try {

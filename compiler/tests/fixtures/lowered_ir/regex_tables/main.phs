@@ -1,0 +1,86 @@
+$rules hash<function<string(vector<string>)>,string> = [
+    "/a/" => fn($row) => $row[0] . "!",
+    "/!/" => fn($row) => "B"
+];
+$output string = "prior";
+$ok bool = false;
+take($output, $ok) = regex_replace_callback_array($rules, "aa", 1);
+if (!$ok || $output !== "aBa") { return 1; }
+
+$steps hash<function<string(mixed)>,string> = [
+    "/a/" => fn($row) => "b",
+    "/b/" => fn($row) => "z"
+];
+$count int = 71;
+take($output, $ok) = preg_replace_callback_array($steps, "aa", 1, $count);
+if (!$ok || $output !== "za" || $count !== 2) { return 2; }
+
+$bad hash<function<string(mixed)>,string> = [
+    "/a/" => function(mixed $row): string { echo "A"; return "x"; },
+    "/[/" => fn($row) => ""
+];
+$count = 71;
+take($output, $ok) = preg_replace_callback_array($bad, "a", -1, $count);
+if ($ok || $output !== "za" || $count !== 71) { return 3; }
+$throws hash<function<string(mixed)>,string> = [
+    "/a/" => fn($row) => "b",
+    "/b/" => function(mixed $row): string { throw new Exception("second rule"); }
+];
+$caught bool = false;
+try { take($output, $ok) = preg_replace_callback_array($throws, "a", -1, $count); }
+catch (Exception $failure) { $caught = $failure->get_message() === "second rule"; }
+if (!$caught || $count !== 71 || $output !== "za") { return 4; }
+$empty hash<function<string(mixed)>,string> = [];
+take($output, $ok) = preg_replace_callback_array($empty, "A\0B", -1, $count);
+if (!$ok || $count !== 0 || $output !== "A\0B") { return 5; }
+{
+    $original hash<function<string(vector<string>)>,string> = ["/q/" => owned_rule()];
+    $saved = $original;
+    $original["/q/"] = fn($row) => "new";
+    $rewritten string = regex_replace_callback_array($saved, "q");
+    if ($rewritten !== "held") { return 6; }
+    $rewritten = regex_replace_callback_array($original, "q");
+    if ($rewritten !== "new") { return 7; }
+    echo "|before:";
+    if (!$saved->remove("/q/") || count($saved) !== 0) { return 8; }
+    echo ":after|";
+}
+{
+    $selected function<string(vector<string>)>;
+    {
+        $byPattern hash<function<string(vector<string>)>,string> = ["/q/" => owned_rule()];
+        $selected = $byPattern["/q/"];
+        if (!$byPattern->remove("/q/")) { return 10; }
+    }
+    $one vector<string> = ["q"];
+    $answer string = $selected($one);
+    if ($answer !== "held") { return 11; }
+    echo "|selected:";
+}
+if (cli_argc() > 2) {
+    $selected = owned_rule();
+    try { $selected = $rules["missing"]; }
+    finally { echo "|missing"; }
+}
+if (cli_argc() > 1) {
+    try { $output = preg_replace_callback_array($bad, "a", -1, $count); }
+    finally { echo "|retained:", $output, ":", $count; }
+}
+$collection vector<string> = ["aba", "a", "x"];
+$changed vector<string> = [];
+take($changed, $ok) = preg_replace_callback_array($steps, $collection, 1, $count);
+if (!$ok || $count !== 4 || $changed[0] !== "zba" || $changed[1] !== "z" || $changed[2] !== "x" || $collection[0] !== "aba") { return 9; }
+echo $output;
+return 0;
+
+struct RuleToken {
+    public int $id = 7;
+    public function __destruct() { echo "D"; }
+}
+function owned_rule(): function<string(vector<string>)> {
+    $token = new RuleToken();
+    return function(vector<string> $row) use ($token): string {
+        if ($token->id === 7) { return "held"; }
+        return $row[0];
+    };
+}

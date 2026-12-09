@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project, Program_Preparation, Symbol_Publication};
 
 function verify(bool $condition, string $message): void
@@ -92,7 +93,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$entry = Program_Preparation::prepare('entry', ['entry' => $file], new entry_target(31),
 		$publication->publish(['entry' => $file]))->entry;
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Emission changed field facts');
 	$fixtures[$flavor->name . '_single'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('1:300:300:1')];
 	$construct = match ($flavor) {
@@ -109,7 +110,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $construct . 'return 8;', $flavor), $publication);
 	$entry = Program_Preparation::prepare('entry', ['entry' => $file], new entry_target(31),
 		$publication->publish(['entry' => $file]))->entry;
-	$fixtures[$flavor->name . '_constructor'] = ['cpp' => (new Cpp_Emitter())->emit($entry), 'stdout_hex' => bin2hex('11300:300:300')];
+	$fixtures[$flavor->name . '_constructor'] = ['cpp' => Lowered_Cpp_Program::standalone($entry), 'stdout_hex' => bin2hex('11300:300:300')];
 	$directory = sys_get_temp_dir() . '/scpp-enum-fields-' . bin2hex(random_bytes(8));
 	mkdir($directory);
 	try {

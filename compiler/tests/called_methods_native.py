@@ -9,6 +9,12 @@ from collection_goal_native import revisions
 from protected_static_native import sources
 
 
+def lowered_method(owner, method, called):
+    """Spell the generated identifier of one prepared called-type implementation."""
+    parts = (owner, method) if called == owner else (called, owner, method)
+    return 'fn_Q_' + '_member_'.join(f'{len(part)}_{part}' for part in parts)
+
+
 def prove(work, flavor, *, quick=False):
     _, (s, klass, _, static, sep) = sources(flavor)
     # The recursive edge is never executed. It proves that an internal cycle cannot keep itself live.
@@ -41,11 +47,15 @@ def prove(work, flavor, *, quick=False):
                                   (7, True, False), (8, False, False), (11, True, True)]
     for revision, left, right in demands:
         units = work / f'{flavor}-fresh-{revision}' / 'units'
-        cpp = ''.join(p.read_text() for p in units.rglob('*.cpp'))
-        headers = ''.join(p.read_text() for p in units.rglob('*.hpp'))
-        for name, active in [('Left', left), ('Right', right)]:
-            native = f'called_{name}_m_Base_m_read('
-            assert (native in cpp) == active and (native in headers) == active, (revision, name, active)
+        for stem, called, active in [('caller', 'Left', left), ('main', 'Right', right)]:
+            candidates = list(units.rglob(f'{stem}.cpp'))
+            declaration = f'int64_t {lowered_method("Base", "read", called)}();'.encode()
+            assert any(declaration in path.read_bytes() for path in candidates) == active, (revision, stem)
+        body, = units.rglob('base.cpp')
+        definitions = body.read_bytes()
+        for called, active in [('Left', left), ('Right', right)]:
+            signature = f'int64_t {lowered_method("Base", "read", called)}() {{'.encode()
+            assert definitions.count(signature) == int(active), (revision, called)
 
     if quick:
         return
@@ -87,8 +97,7 @@ def forwarding(work, flavor):
         cpp = ''.join(p.read_text() for p in units.rglob('*.cpp'))
         for owner, method, wanted in [('Middle', 'hop', hops), ('Base', 'step', steps), ('Base', 'tag', steps)]:
             for called in ('Left', 'Right', 'Middle', 'Base'):
-                prefix = 'method_' if called == owner else f'called_{called}_m_'
-                symbol = f'{prefix}{owner}_m_{method}('
+                symbol = lowered_method(owner, method, called) + '('
                 assert (symbol in cpp) == (called in wanted), (flavor, revision, symbol)
 
 

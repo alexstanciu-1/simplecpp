@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_protection implements lowered_operation
+{
+	public private(set) scalar_place $pending;
+	public private(set) lowered_label $handler;
+	public private(set) bool $enter;
+
+	public function __construct(set:$pending, set:$handler, set:$enter)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+final class finalizer_exits
+{
+	public hash<lowered_label,int> $jumps = [];
+	public ?scalar_return $return_kind = null;
+	public private(set) lowered_label $entry;
+	public private(set) scalar_place $reason;
+	public private(set) ?scalar_place $saved;
+
+	public function __construct(set:$entry, set:$reason, set:$saved)
+	{
+	}
+}
+
+trait Lowered_Handlers
+{
+	private vector<finalizer_exits> $finalizers = [];
+	private vector<scalar_place> $caught = [];
+
+	###:migration_stub:Lowered_Handlers:method:protected_body
+	private function protected_body(scalar_place $pending, lowered_label $handler, function<void()> $body): void
+	{
+	}
+
+	###:migration_stub:Lowered_Handlers:method:route_transfer
+	private function route_transfer(lowered_label $target): void
+	{
+	}
+
+	###:migration_stub:Lowered_Handlers:method:saved_result
+	private function saved_result(): scalar_place
+	{
+		throw new Exception("Unported Lowered_Handlers::saved_result");
+	}
+
+	###:migration_stub:Lowered_Handlers:method:route_return
+	private function route_return(scalar_return $kind, ir_scalar_operand $value): void
+	{
+	}
+
+	###:migration_stub:Lowered_Handlers:method:handlers
+	private function handlers(ast_try_statement $s): void
+	{
+	}
+
+	###:migration_stub:Lowered_Handlers:method:try_statement
+	private function try_statement(ast_try_statement $s): void
+	{
+	}
+}

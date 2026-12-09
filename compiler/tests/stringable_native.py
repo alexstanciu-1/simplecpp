@@ -48,7 +48,11 @@ string_parts_builder make_parts() { auto b=string_parts_builder_create(); string
                               'public override function to_string():string {$this->text="new";return "X";}}'
                               'final class Bad implements Stringable {public override function to_string():string {throw new Exception("stop");}}'),
                   edits if '--edits' in sys.argv else edits[:1], support_sources=support)
-        lowered = '\n'.join(p.read_text() for p in (work/'php-out').rglob('*.cpp'))
-        assert 'scpp_virtual_to_string()' in lowered and '::scpp::to_string(' in lowered
+        bundle = work/'php-out'
+        lowered = '\n'.join(p.read_text() for p in bundle.rglob('*.cpp'))
+        assert '::scpp::to_string(' in lowered
         assert '.to_string()' in lowered
-        assert ')->scpp_virtual_to_string()' in lowered and 'const auto scpp_text_' in lowered
+        if 'Stringable_member_9_to_string' in lowered:
+            assert 'scpp_ir::lookup(' in lowered and 'Stringable_member_9_to_string' in lowered
+        else:
+            assert ')->scpp_virtual_to_string()' in lowered and 'const auto scpp_text_' in lowered

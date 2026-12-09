@@ -1,0 +1,63 @@
+function check_pull_reader(): int {
+    $text string = "";
+    $flagValue bool = false;
+    $number int = 0;
+    $reader = json_pull_reader_create();
+    $alias = $reader;
+    $input string = "{\"lines\":[1e9999,false,null,\"row\"],\"n\":42}";
+    take($flagValue, $error, $ok) = $reader->start($input, "invoice.json", 32);
+    if (!$ok || !$flagValue) { return 20; }
+    $input = "changed";
+    take($text, $error, $ok) = $alias->kind();
+    if (!$ok) { return 21; } echo "|", $text;
+    take($flagValue, $error, $ok) = $reader->begin_object();
+    if (!$ok || !$flagValue) { return 22; }
+    take($flagValue, $error, $ok) = $alias->next_property();
+    if (!$ok || !$flagValue) { return 23; }
+    take($text, $error, $ok) = $reader->property_name();
+    if (!$ok) { return 24; } echo "|", $text;
+    take($flagValue, $error, $ok) = $reader->begin_array();
+    if (!$ok || !$flagValue) { return 25; }
+    take($flagValue, $error, $ok) = $alias->next_element();
+    if (!$ok || !$flagValue) { return 26; }
+    take($text, $error, $ok) = $reader->read_number();
+    if (!$ok) { return 27; } echo "|", $text;
+    take($flagValue, $error, $ok) = $reader->next_element();
+    if (!$ok || !$flagValue) { return 28; }
+    take($flagValue, $error, $ok) = $alias->read_boolean();
+    if (!$ok || $flagValue) { return 29; }
+    take($flagValue, $error, $ok) = $reader->next_element();
+    if (!$ok || !$flagValue) { return 30; }
+    take($flagValue, $error, $ok) = $reader->read_null();
+    if (!$ok || !$flagValue) { return 31; }
+    take($flagValue, $error, $ok) = $reader->next_element();
+    if (!$ok || !$flagValue) { return 32; }
+    take($text, $error, $ok) = $reader->read_string();
+    if (!$ok) { return 33; } echo "|", $text;
+    take($flagValue, $error, $ok) = $reader->next_element();
+    if (!$ok || $flagValue) { return 34; }
+    take($flagValue, $error, $ok) = $reader->next_property();
+    if (!$ok || !$flagValue) { return 35; }
+    take($number, $error, $ok) = $reader->read_integer();
+    if (!$ok) { return 36; } echo "|", $number;
+    take($flagValue, $error, $ok) = $reader->next_property();
+    if (!$ok || $flagValue) { return 37; }
+    take($flagValue, $error, $ok) = $alias->finish_document();
+    if (!$ok || !$flagValue) { return 38; }
+    $bad = json_pull_reader_create();
+    take($flagValue, $error, $ok) = $bad->start("[}", "bad.json", 32);
+    if ($ok) {
+        take($flagValue, $error, $ok) = $bad->begin_array();
+        if ($ok) { take($flagValue, $error, $ok) = $bad->next_element(); }
+        if ($ok) { take($number, $error, $ok) = $bad->read_integer(); }
+    }
+    if ($ok || !$error || $number !== 42) { return 39; }
+    $rejected = json_pull_reader_create();
+    take($flagValue, $error, $ok) = $rejected->start("[]", "", 32);
+    if (!$ok || !$flagValue) { return 40; }
+    take($flagValue, $error, $ok) = $rejected->reject("schema failure");
+    if ($ok || !$error || !$flagValue) { return 41; }
+    take($text, $error, $ok) = $rejected->kind();
+    if ($ok || !$error || $text !== "row") { return 42; }
+    return 0;
+}

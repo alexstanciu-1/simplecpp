@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Cpp_Conditions
+{
+	###:migration_stub:Cpp_Conditions:method:logical
+	private function logical(structured_logical $test): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Conditions:method:condition_operand
+	private function condition_operand(vector<lowered_step> $steps, lowered_label $yes, lowered_label $no): string
+	{
+		return "";
+	}
+}

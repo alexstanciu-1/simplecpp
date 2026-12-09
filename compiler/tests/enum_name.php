@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{Lowered_Cpp_Program, flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication};
 
 function verify(bool $condition, string $message): void
@@ -65,7 +66,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		flavor::js => 'function pick(&n:int):Kind{n+=1;return Kind.First;}let n:int=0;',
 	};
 	$start = hrtime(true);
-	$cpp = (new Cpp_Emitter())->emit($prepare($enum('Long_Case_Name_Over_Inline_Storage') . $counter
+	$cpp = Lowered_Cpp_Program::standalone($prepare($enum('Long_Case_Name_Over_Inline_Storage') . $counter
 		. 'echo enum_name(pick(' . $var . ')),":",' . $var . ',":",enum_name(Kind' . $sep . 'Long_Case_Name_Over_Inline_Storage);return 8;'));
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('First:1:Long_Case_Name_Over_Inline_Storage'), 'compiler_ms' => (hrtime(true)-$start)/1e6];
 	foreach (['1','true','"First"','null'] as $arg) rejects(fn() => $prepare('echo enum_name(' . $arg . ');return 8;'), 'enum_name requires an enum');
@@ -75,10 +76,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		flavor::cpp => 'int enum_name(int v){return v;}',
 		flavor::js => 'function enum_name(v:int):int{return v;}',
 	};
-	$fixtures[$flavor->name . '_shadow'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($shadow . 'echo enum_name(9);return 8;')), 'stdout_hex' => bin2hex('9')];
-	$bad = (new Cpp_Emitter())->emit($prepare($enum('Last') . 'echo enum_name(Kind' . $sep . 'First);return 8;'));
-	$bad = str_replace('scpp_enum_name_Kind(scpp_records::Kind::First)', 'scpp_enum_name_Kind(static_cast<scpp_records::Kind>(2))', $bad);
-	verify(str_contains($bad, 'static_cast<scpp_records::Kind>(2)'), 'Invalid-native-value injection failed');
+	$fixtures[$flavor->name . '_shadow'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($shadow . 'echo enum_name(9);return 8;')), 'stdout_hex' => bin2hex('9')];
+	$native_argument = match ($flavor) {
+		flavor::php => 'function show(Kind $value):void {echo enum_name($value);}',
+		flavor::cpp => 'void show(Kind value) {echo enum_name(value);}',
+		flavor::js => 'function show(value:Kind):void {echo enum_name(value);}',
+	};
+	$bad = Lowered_Cpp_Program::standalone($prepare($enum('Last') . $native_argument . 'return 8;'));
+	$bad = str_replace('int entry() {', "int entry() {\n    void fn_show(int64_t);\n    fn_show(INT64_C(2));", $bad, $count);
+	verify($count === 1, 'Expected one native entry for the invalid-value probe');
 	$fixtures[$flavor->name . '_invalid_native'] = ['cpp' => $bad, 'stdout_hex' => '', 'catch_runtime_error' => 'Invalid value for enum helper'];
 	$directory = sys_get_temp_dir() . '/scpp-enum-name-' . bin2hex(random_bytes(8)); mkdir($directory);
 	try {
@@ -102,7 +108,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			if ($index===1) verify($caller===$project->session()->entry->entry->ast,'Caller reparsed');
 			$caller=$project->session()->entry->entry->ast;
 			$files=artifacts($directory.'/out');verify($files===artifacts($directory.'/fresh'),'Fresh differs');
-			verify(str_contains(implode('', $files),'scpp_enum_name_')===($name!==false),'Stale helper use');
+			verify(substr_count(implode('', $files), 'Invalid value for enum helper') === ($name === false ? 1 : 2),'Stale helper use');
 			$fixtures[$flavor->name.'_edit_'.$index]=['files'=>$files,'stdout_hex'=>bin2hex($name===false?'300':$name)];
 			verify($project->run()['preparation']['prepared']===0,'No-op prepares');
 		}

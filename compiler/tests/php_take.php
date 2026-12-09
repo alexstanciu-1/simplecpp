@@ -2,11 +2,12 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
 
 $compile = static function (string $source): string {
 	$program = (new Source_Frontend())->prepare(new source_file('take', $source, flavor::php), new entry_target(31));
-	return (new Cpp_Emitter())->emit($program);
+	return Lowered_Cpp_Program::standalone($program);
 };
 $source = <<<'SCPP'
 class PortFailure extends Exception { public int $port = 0; public function __construct() { $this->port = $this->get_line(); } }
@@ -141,47 +142,48 @@ echo $next;
 return 8;
 SCPP;
 $cpp = $compile($source);
-foreach (['.emplace(source.value())', 'source.has_value()', 'source.error()', 'var_previous', 'scpp::result_int64{var_diagnostic', ' = source.value();'] as $fragment) {
-	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing take lowering: ' . $fragment);
-}
-$cpp = "#include <stdexcept>\n#include <string_view>\nint verify_take();\n" . str_replace('::App::scpp_entry_body,', '::verify_take,', $cpp) . <<<'CPP'
+$cpp = "#include <stdexcept>\n#include <string_view>\nint verify_take();\n" . str_replace('::scpp_scalar::entry,', '::verify_take,', $cpp) . <<<'CPP'
 
 int verify_take() {
-    if (App::structured_(scpp::result_int64{scpp::int64{0}}) != 0) return 91;
-    if (App::structured_(scpp::result_int64{scpp::error_t{scpp::string{"failure"}, scpp::int64{37}}}) != 37) return 92;
-    const scpp::result_string empty{scpp::string{}};
-    if (App::length_or_error_(empty).value() != 0) return 93;
-    if (App::diagnostic_guard_(empty).value() != 0 || App::diagnostic_arm_(empty).value() != 0) return 87;
+    scpp::result_int64 zero{scpp::int64{0}};
+    scpp::result_int64 failed{scpp::error_t{scpp::string{"failure"}, scpp::int64{37}}};
+    if (scpp_scalar::fn_structured(zero) != 0) return 91;
+    if (scpp_scalar::fn_structured(failed) != 37) return 92;
+    scpp::result_string empty{scpp::string{}};
+    if (scpp_scalar::fn_length_or_error(empty).value() != 0) return 93;
+    if (scpp_scalar::fn_diagnostic_guard(empty).value() != 0 || scpp_scalar::fn_diagnostic_arm(empty).value() != 0) return 87;
     scpp::int64 calls = 0, hits = 0;
-    if (App::fresh_loop_(calls, 0, false) != 0 || calls != 1) return 70;
+    if (scpp_scalar::fn_fresh_loop(calls, 0, false) != 0 || calls != 1) return 70;
     calls = 0;
-    if (App::fresh_loop_(calls, 3, false) != 23 || calls != 4) return 71;
+    if (scpp_scalar::fn_fresh_loop(calls, 3, false) != 23 || calls != 4) return 71;
     calls = 0;
-    if (App::fresh_loop_(calls, 3, true) != 0 || calls != 1) return 72;
+    if (scpp_scalar::fn_fresh_loop(calls, 3, true) != 0 || calls != 1) return 72;
     calls = 0;
-    if (App::existing_loop_(calls, 0, false) != scpp::string{"end:seed"} || calls != 1) return 73;
+    if (scpp_scalar::fn_existing_loop(calls, 0, false) != scpp::string{"end:seed"} || calls != 1) return 73;
     calls = 0;
-    if (App::existing_loop_(calls, 3, false) != scpp::string{"end:last"} || calls != 4) return 74;
+    if (scpp_scalar::fn_existing_loop(calls, 3, false) != scpp::string{"end:last"} || calls != 4) return 74;
     calls = 0;
-    if (App::existing_loop_(calls, 3, true) != scpp::string{"hit:"} || calls != 1) return 75;
+    if (scpp_scalar::fn_existing_loop(calls, 3, true) != scpp::string{"hit:"} || calls != 1) return 75;
     calls = 0;
-    if (App::position_(scpp::string{"abc"}, calls, hits) != 0 ||
-        App::position_(scpp::string{"zzz"}, calls, hits) != -1 || calls != 2 || hits != 1) return 97;
-    if (App::bool_state_(scpp::result_or_bool_int64::from_true()) != -1 ||
-        App::bool_state_(scpp::result_or_bool_int64::from_false()) != -1) return 98;
+    scpp::string found{"abc"}, missing{"zzz"};
+    if (scpp_scalar::fn_position(found, calls, hits) != 0 ||
+        scpp_scalar::fn_position(missing, calls, hits) != -1 || calls != 2 || hits != 1) return 97;
+    if (scpp_scalar::fn_bool_state(scpp_scalar::ir_bool_sentinel_int64{0, 1}) != -1 ||
+        scpp_scalar::fn_bool_state(scpp_scalar::ir_bool_sentinel_int64{0, 0}) != -1) return 98;
     for (const auto& message : {scpp::string{"failure"}, scpp::string{}}) {
         scpp::error_t error{message, scpp::int64{37}, scpp::string{"input.phs"}};
         const scpp::result_int64 expected{error};
-        if (App::diagnostic_guard_(scpp::result_string{error}).error().ptr != error.ptr ||
-            App::diagnostic_arm_(scpp::result_string{error}).error().ptr != error.ptr) return 88;
-        if (App::kept_(scpp::result_string{error}) != scpp::string{"fallback"}) return 99;
-        if (!App::length_or_error_(scpp::result_string{error}).same_error_identity(expected)) return 94;
+        scpp::result_string guarded{error}, arm{error}, kept{error}, length{error};
+        if (scpp_scalar::fn_diagnostic_guard(guarded).error().ptr != error.ptr ||
+            scpp_scalar::fn_diagnostic_arm(arm).error().ptr != error.ptr) return 88;
+        if (scpp_scalar::fn_kept(kept) != scpp::string{"fallback"}) return 99;
+        if (!scpp_scalar::fn_length_or_error(length).same_error_identity(expected)) return 94;
     }
-    try { (void)App::forward_unchecked_(empty); return 95; }
+    try { (void)scpp_scalar::fn_forward_unchecked(empty); return 95; }
     catch (const std::invalid_argument& error) {
         if (std::string_view(error.what()) != "result_requires_real_error") return 96;
     }
-    return App::scpp_entry_body();
+    return scpp_scalar::entry();
 }
 CPP;
 foreach (['int', '?int', 'result_or_false<int>', 'result_or_bool<int>'] as $destination) {

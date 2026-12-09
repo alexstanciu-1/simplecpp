@@ -355,6 +355,36 @@ def sources_for(flavor):
     return sources
 
 
+def ir_probe_adapter(path, *, each=False):
+    """Call the emitter's private symbols from the existing native test probes."""
+    if each:
+        body = """
+namespace scpp_scalar { Vector fn_each_batch(Vector&, Vector&, Int, Int, Int); }
+namespace App {
+Vector each_batch_(Vector& entries, Vector& output, Int parts, Int cap, Int width) {
+    return scpp_scalar::fn_each_batch(entries, output, parts, cap, width);
+}
+}
+"""
+    else:
+        body = """
+namespace scpp_scalar {
+Vector fn_capped_batch(Vector&, Int, Int, Int&);
+Vector fn_independent_caps(Vector&);
+}
+namespace App {
+Int note_entry_(Int);
+Vector capped_batch_(Vector& ids, Int parts, Int limit, Int& calls) {
+    return scpp_scalar::fn_capped_batch(ids, parts, limit, calls);
+}
+Vector independent_caps_(Vector& ids) { return scpp_scalar::fn_independent_caps(ids); }
+}
+namespace scpp_scalar { Int fn_note_entry(Int id) { return App::note_entry_(id); } }
+"""
+    path.write_text('#include <scpp/vectors.hpp>\nusing Vector = scpp::vector_int64;\nusing Int = scpp::int64;\n' + body)
+    return path
+
+
 def prove_each(work):
     app = work / 'app'
     app.mkdir()
@@ -363,7 +393,7 @@ def prove_each(work):
     manifest = compile_source(app, out, sources)
     units = [out / unit for unit in manifest['translation_units'] if unit != 'entry.cpp']
     binary = work / 'probe'
-    subprocess.run([*FLAGS, Path(__file__).with_name('mt_each_probe.cpp'), *units, LIBRARY, '-o', binary], check=True)
+    subprocess.run([*FLAGS, Path(__file__).with_name('mt_each_probe.cpp'), ir_probe_adapter(work / 'adapter.cpp', each=True), *units, LIBRARY, '-o', binary], check=True)
     for policy in ('sleep', 'active'):
         subprocess.run([binary], env=dict(os.environ, SCPP_MT_WAIT=policy), check=True, timeout=10)
     sources['batch.phs'] = EACH_BATCH.replace('return $part;', 'return observe();')
@@ -400,7 +430,8 @@ def prove_native_contract(work, name):
     driver = work / 'probe.cpp'
     driver.write_text(f'#include "mt_{name}_probe.hpp"\nint main() {{ check_{name}(); }}\n')
     binary = work / 'probe'
-    subprocess.run([*FLAGS, '-I', Path(__file__).parent, driver, *units, LIBRARY, '-o', binary], check=True)
+    adapters = [ir_probe_adapter(work / 'adapter.cpp')] if name == 'job_caps' else []
+    subprocess.run([*FLAGS, '-I', Path(__file__).parent, driver, *adapters, *units, LIBRARY, '-o', binary], check=True)
     for policy in ('sleep', 'active'):
         subprocess.run([binary], env=dict(os.environ, SCPP_MT_WAIT=policy), check=True, timeout=15)
 

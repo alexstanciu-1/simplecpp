@@ -1,0 +1,24 @@
+struct Line {
+    public int $quantity;
+    public function __destruct() { echo "D", $this->quantity; }
+}
+function keep_line(Line $line): bool {
+    $q = $line->quantity;
+    $line->quantity = $q + 10;
+    echo "F", $q;
+    if ($q === 3 && cli_argc() > 1) { throw Exception::make("filter failed"); }
+    return $q !== 2;
+}
+$empty vector<Line> = [];
+$none = collection_filter($empty, keep_line(...));
+if (count($none) !== 0) { return 1; }
+$line Line;
+$lines vector<Line> = [];
+$line->quantity = 1; $lines[] = $line;
+$line->quantity = 2; $lines[] = $line;
+$line->quantity = 3; $lines[] = $line;
+echo "|";
+$selected = collection_filter($lines, keep_line(...));
+$last = $selected[1];
+echo "|", count($selected), ":", $last->quantity, "|";
+return 0;

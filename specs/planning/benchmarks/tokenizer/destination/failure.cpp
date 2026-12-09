@@ -18,7 +18,36 @@ void* operator new(std::size_t n) {
 void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
+#ifdef TEST_IR_SCANNER
+// Fail each allocation in a real scan, including growth after earlier tokens were appended.
+static void scanner_allocation_failure() {
+    scpp::string input("if === while xyz if === while xyz");
+    const auto original = input;
+    bool complete = false;
+    bool failed = false;
+    for (int fail = 0; fail < 64 && !complete; ++fail) {
+        scpp_scalar::r_Scan result{};
+        budget = fail;
+        try {
+            scpp_scalar::fn_scan(result, input, 0);
+            complete = true;
+        } catch (const std::bad_alloc&) {
+            failed = true;
+        }
+        budget = -1;
+        assert(input.size() == original.size());
+        for (scpp::int64 i = 0; i < input.size(); ++i) assert(input.byte_at(i) == original.byte_at(i));
+        if (complete) assert(result.f_error == -1 && result.f_tokens.size() == 8);
+        else assert(result.f_tokens.size() == 0);
+    }
+    assert(failed && complete);
+}
+#endif
+
 int main() {
+#ifdef TEST_IR_SCANNER
+    scanner_allocation_failure();
+#endif
     decltype(Result::tokens) items;
     bool success = false;
     for (int fail = 0; fail < 8 && !success; ++fail) {

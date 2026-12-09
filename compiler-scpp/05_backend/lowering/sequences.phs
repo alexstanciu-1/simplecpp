@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+enum sequence_action: string
+{
+	case initialize = 'init';
+	case copy = 'copy';
+	case clear = 'clear';
+	case select = 'slot';
+	case append = 'append';
+	case reserve = 'reserve';
+	case compact = 'compact';
+	case resize = 'resize';
+	case set = 'set';
+}
+
+enum sequence_assignment: string
+{
+	case copy = 'copy_assign';
+	case move = 'move_assign';
+}
+
+interface lowered_sequence_instruction extends lowered_operation
+{
+}
+
+final class lowered_sequence_assignment implements lowered_sequence_instruction
+{
+	public private(set) sequence_assignment $mode;
+	public private(set) string $element;
+	public private(set) scalar_place $destination;
+	public private(set) scalar_place $source;
+
+	public function __construct(set:$mode, set:$element, set:$destination,
+		set:$source)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return $this->mode === sequence_assignment::copy;
+	}
+}
+
+final class lowered_sequence_op implements lowered_sequence_instruction
+{
+	public private(set) sequence_action $action;
+	public private(set) string $element;
+	public private(set) ?lowered_destructor $drop;
+	public private(set) scalar_place $container;
+	public private(set) ?scalar_place $item;
+	public private(set) ir_scalar_word $index;
+	public private(set) bool $managed_element;
+
+	public function __construct(set:$action, set:$element, set:$drop,
+		set:$container, set:$item = null, ?ir_scalar_word $index = null,
+		set:$managed_element = false)
+	{
+		$this->index = self::index_or_zero($index);
+	}
+
+	private static function index_or_zero(?ir_scalar_word $index): ir_scalar_word
+	{
+		if ($index === null) { return ir_scalar_word::literal(0); }
+		return $index;
+	}
+
+	public override function may_throw(): bool
+	{
+		return $this->action !== sequence_action::initialize && $this->action !== sequence_action::clear;
+	}
+}
+
+final class lowered_destination_append implements lowered_operation
+{
+	public private(set) scalar_place $container;
+	public private(set) string $element;
+	public private(set) vector<ir_scalar_word> $fields;
+
+	public function __construct(set:$container, set:$element, set:$fields)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+final class lowered_record_callback
+{
+	public private(set) scalar_signature $signature;
+	public private(set) vector<ir_scalar_operand> $captures;
+
+	public function __construct(set:$signature, set:$captures)
+	{
+	}
+}
+
+final class lowered_transform_operands
+{
+	public private(set) scalar_place $source;
+	public private(set) lowered_record_callback $callback;
+
+	public function __construct(set:$source, set:$callback)
+	{
+	}
+}
+
+trait Lowered_Sequences
+{
+	###:migration_stub:Lowered_Sequences:method:destination_append
+	private function destination_append(ast_append_statement $append, vector<ast_field_assignment> $writes): void
+	{
+	}
+
+	###:migration_stub:Lowered_Sequences:method:nested_sequence
+	public static function nested_sequence(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_collection_element
+	public static function sequence_collection_element(type_definition $element): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_word_kind
+	public static function sequence_word_kind(type_definition $element): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_type
+	private function sequence_type(vector_type_definition $type): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Sequences:method:staged_hash_element
+	private function staged_hash_element(string $kind, ast_expression $value): scalar_place
+	{
+		throw new Exception("Unported Lowered_Sequences::staged_hash_element");
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_result_element
+	public static function sequence_result_element(type_definition $element, bool $include_scalar_record): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_source
+	private function sequence_source(ast_expression $e): scalar_place
+	{
+		throw new Exception("Unported Lowered_Sequences::sequence_source");
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_present
+	private function sequence_present(scalar_place $base, ir_scalar_word $index, lowered_label $done): void
+	{
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_callable_presence
+	private function sequence_callable_presence(ast_index_expression $entry): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Sequences:method:record_vector_loop
+	private function record_vector_loop(ast_foreach_statement $s): void
+	{
+	}
+
+	###:migration_stub:Lowered_Sequences:method:record_callback
+	private function record_callback(ast_expression $callback): lowered_record_callback
+	{
+		throw new Exception("Unported Lowered_Sequences::record_callback");
+	}
+
+	###:migration_stub:Lowered_Sequences:method:record_transform_operands
+	private function record_transform_operands(ast_call_expression $site, int $source_index): lowered_transform_operands
+	{
+		throw new Exception("Unported Lowered_Sequences::record_transform_operands");
+	}
+
+	###:migration_stub:Lowered_Sequences:method:map_record_strings
+	private function map_record_strings(ast_call_expression $site, vector_type_definition $type): scalar_place
+	{
+		throw new Exception("Unported Lowered_Sequences::map_record_strings");
+	}
+
+	###:migration_stub:Lowered_Sequences:method:map_record_vector
+	private function map_record_vector(ast_call_expression $site, collection_transform_function $fn, vector_type_definition $type, scalar_place $result): void
+	{
+	}
+
+	###:migration_stub:Lowered_Sequences:method:record_transform
+	private function record_transform(ast_call_expression $site, collection_transform_function $fn, vector_type_definition $type, scalar_place $result): void
+	{
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_local
+	private function sequence_local(ast_local_declaration $local): void
+	{
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_snapshot
+	private function sequence_snapshot(vector_type_definition $type, ast_expression $src): scalar_place
+	{
+		throw new Exception("Unported Lowered_Sequences::sequence_snapshot");
+	}
+
+	###:migration_stub:Lowered_Sequences:method:sequence_op
+	private function sequence_op(sequence_action $action, vector_type_definition $type, scalar_place $container,
+		?scalar_place $item = null, ?ir_scalar_word $index = null): void
+	{
+	}
+
+	###:migration_stub:Lowered_Sequences:method:write_sequence_item
+	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
+		ast_expression $value, ?ir_scalar_word $index = null, int $conversion = value_conversion::identity): void
+	{
+	}
+
+	###:migration_stub:Lowered_Sequences:method:writable_record_loop
+	private function writable_record_loop(ast_foreach_statement $s, vector_type_definition $type, scalar_place $table,
+		scalar_place $position, string $limit): void
+	{
+	}
+
+	###:migration_stub:Lowered_Sequences:method:publish_record_element
+	private function publish_record_element(vector_type_definition $type, scalar_place $table, ir_scalar_word $index,
+		scalar_place $output): void
+	{
+	}
+}

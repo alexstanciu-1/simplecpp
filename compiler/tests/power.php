@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -78,17 +79,17 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$expected .= '4256';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Power lowering mutated facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected)];
 	$entry = $prepare('return 2 ** 3;');
 	verify($entry->body()->expression_visits === 3, 'Power revisited operands');
 	$binary = $entry->body()->statements[0]->value;
 	verify(!$binary->constant_known(), 'Power introduced folding');
-	$before = (new Cpp_Emitter())->emit($entry);
+	$before = Lowered_Cpp_Program::standalone($entry);
 	$binary->reset_preparation();
 	$binary->left->type_def()->prepare_binary($binary);
-	verify((new Cpp_Emitter())->emit($entry) === $before, 'Power reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($entry) === $before, 'Power reset/reprepare differs');
 	foreach (['((byte)2) ** 3', '2 ** (byte)3', '2.0 ** 3', 'true ** 2', '"2" ** 3', 'null ** 0'] as $invalid) {
 		rejects(fn() => $prepare('echo (' . $invalid . '); return 8;'), 'Unsupported binary');
 	}
@@ -108,10 +109,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. 'return 8;';
 	$observer = file_get_contents(__DIR__ . '/power_observer.cpp');
 	foreach (['power_value', 'power_write', 'power_effect'] as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
+		$observer = str_replace('@' . $name . '@', '::scpp_scalar::fn_' . $name, $observer);
 	}
 	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry',
-		(new Cpp_Emitter())->emit($prepare($source))) . $observer, 'stdout_hex' => ''];
+		Lowered_Cpp_Program::standalone($prepare($source))) . $observer, 'stdout_hex' => ''];
 	$directory = sys_get_temp_dir() . '/scpp-power-' . bin2hex(random_bytes(8));
 	mkdir($directory);
 	try {

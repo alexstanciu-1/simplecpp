@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (app/'module.json').write_text(json.dumps({
         'general_api': True, 'dependencies': {'runtime': {'modules': ['filesystem']}}
     }))
-    source = (root/'compiler-scpp/05_backend/cpp/reservation.phs').read_text()
+    source = (root/'compiler-scpp/05_backend/cpp_support/reservation.phs').read_text()
     body = source.split('namespace scpp\\compiler;', 1)[1]
     (app/'reservation.phs').write_text('namespace scpp\\compiler {' + body + '}')
     (app/'main.phs').write_bytes((root/'compiler/tests/fixtures/resource_modules/bundle_reservation.phs').read_bytes())
@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory() as tmp:
     $probe = fopen($dir . "/.scpp-bundle.lock", "r+");
     if (!flock($probe, LOCK_EX | LOCK_NB)) exit(4);
     """
-    subprocess.run(['php', '-r', php, root/'compiler/05_backend/cpp/bundle.php', bundle],
+    subprocess.run(['php', '-r', php, root/'compiler/05_backend/cpp_support/bundle.php', bundle],
                    check=True, timeout=5)
     lock_path = bundle/'.scpp-bundle.lock'
     lock_path.unlink()

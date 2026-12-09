@@ -7,13 +7,16 @@ import tempfile
 php, compiler, facts, runtime = sys.argv[1:]
 here = Path(__file__).resolve().parent
 repo = here.parents[1]
-node, source = (here / "weak_hash.phs").read_text().split("\n", 1)
+fixture = here / "fixtures/lowered_ir/weak_hash"
+node = (fixture / "node.phs").read_text()
+source = (fixture / "main.phs").read_text()
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     app, out = root / "app", root / "out"
     app.mkdir()
     (app / "module.json").write_text('{"name":"Probe","dependencies":{"runtime":{"modules":["numeric"]}}}')
     (app / "node.phs").write_text(node)
+    (app / "keys.js").write_bytes((fixture / "keys.js").read_bytes())
 
     def prepare(body, error=None):
         (app / "main.phs").write_text(body)
@@ -32,4 +35,9 @@ with tempfile.TemporaryDirectory() as tmp:
     prepare(source)
     subprocess.run([compiler, "-std=c++23", "-stdlib=libc++", "-Iruntime/generated/public",
                     *out.rglob("*.cpp"), runtime, "-o", root / "run"], cwd=repo, check=True)
-    subprocess.run([root / "run"], check=True)
+    result = subprocess.run([root / "run"], capture_output=True)
+    expected = (b"firstlast:2:3:1:1|raw:gone,last,|live:first,last,"
+                b"|raw:gone,last,expired,tail,|live:first,last,expired,tail,"
+                b"|raw:gone,last,expired,tail,|live:first,last,tail,"
+                b"|raw:17,23,|live:1,23,")
+    assert (result.returncode, result.stdout, result.stderr) == (0, expected, b""), result

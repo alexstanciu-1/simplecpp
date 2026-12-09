@@ -1,0 +1,13 @@
+struct Mark {
+    public int $value = 7;
+    public function __destruct() { echo "D"; }
+}
+
+function inspect(vector<Mark> $items, int $mode):int {
+    if ($mode === 1) {
+        echo "C";
+        throw new Exception("callee");
+    }
+    if ($mode === 2) { $items->clear(); }
+    return count($items);
+}

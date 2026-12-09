@@ -138,7 +138,7 @@ def measure(work, fixture, variant, cache, expected_count=23, publication=None):
 def main(output):
     output.mkdir(parents=True)
     snapshots = output / 'fixtures.json'
-    subprocess.run(['php', ROOT / 'compiler/tests/async.php', snapshots], check=True)
+    subprocess.run(['php', ROOT / 'compiler/tests/async.php', snapshots, '--legacy-cpp'], check=True)
     fixtures = json.loads(snapshots.read_text())
     for flavor in ['php', 'cpp', 'js']:
         transitions(output / ('edits-' + flavor), fixtures, flavor)

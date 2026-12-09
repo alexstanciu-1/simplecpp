@@ -1,0 +1,22 @@
+struct Capture { public function __destruct() { echo "C"; } }
+struct Local { public function __destruct() { echo "L"; } }
+
+function numbers(shared<Capture> $capture): Iterator<int,int> {
+    $local Local;
+    echo "S";
+    yield 7=>11;
+    echo "R";
+    yield 4=>22;
+    echo "E";
+}
+
+$cursor = numbers(new Capture());
+echo "A";
+if (cli_argc() === 1) { return 0; }
+foreach ($cursor as $key => $value) { echo $key, ":", $value; break; }
+echo "B";
+if (cli_argc() === 2) { return 0; }
+foreach ($cursor as $key => $value) { echo $key, ":", $value; }
+echo "X";
+foreach ($cursor as $key => $value) { echo "unexpected"; }
+return 0;

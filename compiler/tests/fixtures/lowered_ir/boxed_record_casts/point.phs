@@ -1,0 +1,1 @@
+data struct Point { public int $x; public vector<int> $samples; }

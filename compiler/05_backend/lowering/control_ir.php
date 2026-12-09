@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/effects.php';
+
+/** Destinations remember their lexical depth so an escaping edge can end intervening lifetimes. */
+final readonly class lowered_label
+{
+	public function __construct(public string $name, public int $depth)
+	{
+	}
+}
+
+/** Unconditional transfer to a resolved destination. */
+final readonly class lowered_jump
+{
+	public function __construct(public lowered_label $target)
+	{
+	}
+}
+
+/** Compare two evaluated i64 operands and transfer to exactly one successor. */
+final readonly class lowered_branch
+{
+	public function __construct(public string $predicate, public int|string $left, public int|string $right,
+		public lowered_label $yes, public lowered_label $no)
+	{
+	}
+}
+
+/** Bound lifetimes of temporaries within a lexical region. */
+final class lowered_region
+{
+	public bool $allocates_pack = false;
+}
+
+/** End of the current lexical region. */
+enum lowered_scope
+{
+	case leave;
+}
+
+/** A function return from inside a control-flow region. */
+final readonly class lowered_exit implements lowered_operation
+{
+	public function __construct(public scalar_return $kind, public int|string|scalar_place $value)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return $this->kind === scalar_return::result || $this->kind === scalar_return::checked || $this->kind === scalar_return::string;
+	}
+}

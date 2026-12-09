@@ -1,0 +1,12 @@
+{
+    "generated": true,
+    "modules": {
+        "boxed_record_casts": {
+            "export_dynamic.js": "js",
+            "export_mixed.cpp": "cpp",
+            "main.phs": "php",
+            "packet.phs": "php",
+            "point.phs": "php"
+        }
+    }
+}

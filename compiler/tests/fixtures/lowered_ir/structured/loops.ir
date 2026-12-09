@@ -1,0 +1,83 @@
+symbol func:main
+@entry()
+  v0 = argument_count.i64()
+  v1 = sub.i64(v0, 1)
+  v2 = call.i64 total(v1)
+  v3 = call.i64 nested(v1)
+  v4 = add.i64(v2, v3)
+  return.checked_exit v4
+symbol class:Counter
+record r_Counter { visits }
+symbol var:base
+global.i64 g_base = 2
+symbol func:total
+total(i64 p0)
+  uses storage g_base
+  s0 = slot.i64
+  s1 = slot.i64
+  s2 = slot.i64
+  v0 = load.i64 g_base
+  store.i64 s0, p0
+  store.i64 s1, v0
+  for.i64 advance0 (s2 = 0; < s0; +1) {
+    scope.enter
+    v1 = load.i64 s1
+    v2 = load.i64 s2
+    v3 = add.i64(v1, v2)
+    store.i64 s1, v3
+    scope.leave
+  }
+  v4 = load.i64 s1
+  return.i64 v4
+symbol func:nested
+nested(i64 p0)
+  layout r_Counter { visits:i64 }
+  s0 = slot.r_Counter
+  s1 = slot.i64
+  s2 = slot.i64
+  s3 = slot.vector
+  s4 = slot.i64
+  s5 = slot.vector
+  v0 = field s0.visits
+  store.i64 v0, 0
+  store.i64 s1, p0
+  for.i64 advance0 (s2 = 0; < s1; +1) {
+    scope.enter
+    init.vector.i64(&s3)
+    live s3 drop vector at scope exit
+    v1 = load.i64 s2
+    append.vector.i64(&s3, v1) ; unwind to caller [s3:vector]
+    append.vector.i64(&s3, 1) ; unwind to caller [s3:vector]
+    for.i64 advance1 (s4 = 0; < 2; +1) {
+      scope.enter
+      init.vector.i64(&s5)
+      live s5 drop vector at scope exit
+      v2 = load.i64 s4
+      append.vector.i64(&s5, v2) ; unwind to caller [s5:vector, s3:vector]
+      append.vector.i64(&s5, 2) ; unwind to caller [s5:vector, s3:vector]
+      v3 = field s0.visits
+      v4 = field s0.visits
+      v5 = load.i64 v4
+      v6 = at.vector.i64(&s3, 1) ; unwind to caller [s5:vector, s3:vector]
+      v7 = add.i64(v5, v6)
+      v8 = at.vector.i64(&s5, 1) ; unwind to caller [s5:vector, s3:vector]
+      v9 = add.i64(v7, v8)
+      store.i64 v3, v9
+      v10 = load.i64 s4
+      if.eq v10, 1 {
+        scope.enter
+        continue advance0 leave 3 regions (0 pack regions) ; drop [s5:vector, s3:vector]
+        scope.leave
+      }
+      scope.leave ; drop [s5:vector]
+    }
+    v11 = field s0.visits
+    v12 = field s0.visits
+    v13 = load.i64 v12
+    v14 = add.i64(v13, 100)
+    store.i64 v11, v14
+    scope.leave ; drop [s3:vector]
+  }
+  v15 = field s0.visits
+  v16 = load.i64 v15
+  return.i64 v16

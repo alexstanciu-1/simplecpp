@@ -3,8 +3,20 @@
 Doc Status: supporting
 
 The boundary is body preparation, source-unit lowering/emission, and native object
-rebuilding. The existing emitter and Ninja build writer remain the implementations;
-there is no second lowering pipeline or function-level output cache.
+rebuilding. The `project` and `build` commands emit source units through Lowered IR → C++
+and accept `--ir-cpp` as an explicit spelling. Repeat `--native-model=NAME` to export
+concrete models for supported native consumers. The bundle records the emitter
+version and export set so switching either revalidates the generated output.
+Pass `--native-model=NAME()` to publish a synchronous free function in the same native
+model header. The boundary accepts by-value integers, booleans and shared class
+handles, and returns those values or `void`. A handle for an unexported class is
+opaque and remains typed by its declared class. Its native owner can be copied
+or moved, and exposes `identity()` and `use_count()`. The caller includes the
+published header and links the bundle's translation units with its own entry.
+Both emitters accept `--optimize-function=NAME` for direct construction of eligible
+vector entries in the selected free function. They use the same prepared destination
+proof. A missing provider capability or an ineligible body uses ordinary append.
+Generated reflection is disabled for every emitter. Both drivers reject a module requesting it before publishing output.
 
 ## Ownership and use
 
@@ -16,6 +28,9 @@ $report = $project->run();
 $report = $project->run();
 // Host updates the graph if membership changed and invokes Ninja again.
 ```
+
+For a resident IR session, pass `lowering: cpp_bundle_lowering::lowered_ir` to the
+constructor. Supply exported names through `native_models` when needed.
 
 `Incremental_Project` owns one current session and the last successfully published
 `cpp_program_output`. App path, output directory and native target are fixed for its

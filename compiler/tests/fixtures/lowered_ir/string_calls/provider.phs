@@ -1,0 +1,33 @@
+function decorate_copy(string $value): void {
+    $value .= "copy";
+    echo $value;
+}
+function show_borrow(const string &$value): void { echo $value; }
+function decorate_slot(string &$value): void { $value .= "slot"; }
+function make_label(string $value): string {
+    $label string = $value . "returned";
+    return $label;
+}
+function maybe_label(string $value, int $mode): string {
+    $local string = $value . "held";
+    if ($mode > 1) { throw new Exception("in provider"); }
+    return $local;
+}
+function length_of_copy(string $value): int { return strlen($value); }
+function length_of_temporary(): int { return length_of_copy(str_repeat("X", 48)); }
+struct ByteVisit { public function __destruct() { echo "D"; } }
+function inspect_bytes(string $value, int $mode): void {
+    $visit ByteVisit;
+    $value[1] = (byte)255;
+    $value[2] = $value[1];
+    echo (int)$value[0], ":", (int)$value[2], ":", (int)"A\0B"[1], ":";
+    if ($mode === 3) { echo (int)$value[strlen($value)]; }
+    if ($mode === 4) { $value[strlen($value)] = 253 + $mode; }
+}
+function &select_message(string &$slot): string { return $slot; }
+function fail_suffix(): string { echo "S"; throw new Exception("in suffix"); }
+function partial_label(): string {
+    $guard ByteVisit;
+    $label string = str_repeat("A\0B", 64) . fail_suffix();
+    return $label;
+}

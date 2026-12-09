@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Cpp_Sequences
+{
+	###:migration_stub:Cpp_Sequences:method:sequence_record_type
+	private function sequence_record_type(string $type): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Sequences:method:sequence_instruction
+	private function sequence_instruction(lowered_sequence_instruction $s): string
+	{
+		return "";
+	}
+}

@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication, type_registry};
 
 function verify(bool $condition, string $message): void
@@ -136,7 +137,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$expected .= '1|';
 	$entry = $prepare($code . 'return 8;');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering changed retained facts');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected)];
 	// Runtime checked narrowing must leave the destination unchanged on failure.
@@ -144,18 +145,18 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$source = $fn('bad', 'int', 'return ' . $bad . ';') . $decl($type, 'x', '1')
 			. $var('x') . '+=bad();return 8;';
 		$fixtures[$flavor->name . '_overflow_' . $type] = [
-			'cpp' => (new Cpp_Emitter())->emit($prepare($source)), 'stdout_hex' => '', 'catch_out_of_range' => true];
+			'cpp' => Lowered_Cpp_Program::standalone($prepare($source)), 'stdout_hex' => '', 'catch_out_of_range' => true];
 	}
 
 	foreach ($widths as $type => [$minimum, $maximum]) {
 		$source = $fn('below', 'int', 'return ' . ($minimum - 1) . ';')
 			. $decl($type, 'x', 'below()') . 'return 8;';
 		$fixtures[$flavor->name . '_negative_' . $type] = [
-			'cpp' => (new Cpp_Emitter())->emit($prepare($source)), 'stdout_hex' => '', 'catch_out_of_range' => true];
+			'cpp' => Lowered_Cpp_Program::standalone($prepare($source)), 'stdout_hex' => '', 'catch_out_of_range' => true];
 		$source = $fn('number', 'float', 'return 12.75;') . $decl($type, 'x', 'number()')
 			. $decl($type, 'b', 'true') . 'echo (int)' . $var('x') . ',(int)' . $var('b') . ';return 8;';
 		$fixtures[$flavor->name . '_float_' . $type] = [
-			'cpp' => (new Cpp_Emitter())->emit($prepare($source)), 'stdout_hex' => bin2hex('121')];
+			'cpp' => Lowered_Cpp_Program::standalone($prepare($source)), 'stdout_hex' => bin2hex('121')];
 	}
 	// Independent retained projects, signature edits, deletion, failure retries and module changes.
 	$directory = sys_get_temp_dir() . '/scpp-widths-' . bin2hex(random_bytes(8));

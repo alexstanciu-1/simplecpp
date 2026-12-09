@@ -30,7 +30,8 @@ final class Compiler_Cli
 		if (in_array($command, ['program', 'project', 'build', 'selector-writer', 'reflection'], true))
 		{
 			try {
-				if ($command === 'selector-writer' || $command === 'reflection') {
+				if ($command === 'reflection') throw new \RuntimeException(compilation_session::REFLECTION_DISABLED);
+				if ($command === 'selector-writer') {
 					require_once __DIR__ . '/selector.php';
 					return Selector_Command::run($arguments);
 				}
@@ -128,15 +129,14 @@ final class Compiler_Cli
 	{
 		return "Append --diagnostics=json for structured compiler errors on stderr.\n"
 			. "Usage: php main.php <tokens|parse|collect> <cpp|php|js|py> <file>\n"
-			. "       php main.php reflection <flavor|project> <model|module> <facts.json> [module [group] [--require-one=attribute.name]]\n"
 			. "       php main.php selector-tree <selection.phs> [...]\n"
 			. "       php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...] [--bundle=<generated-dir>]\n"
 			. "       php main.php frontend <app-dir> [status|stop]\n"
 			. "       php main.php prepare <flavor> <file> <native-facts.json>\n"
 			. "       php main.php cpp <flavor> <file> <native-facts.json> <output.cpp>\n"
-			. "       php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--optimize-function=NAME ...]\n"
-			. "       php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--optimize-function=NAME ...]\n"
-			. "       php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...]\n";
+			. "       php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n"
+			. "       php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n"
+			. "       php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...] [--ir-cpp]\n";
 	}
 
 	/**
@@ -169,7 +169,8 @@ final class Compiler_Cli
 					|| (realpath($output) === realpath($arguments[4]))) {
 					throw new \RuntimeException('Output must not replace an input file');
 				}
-				$text = (new Cpp_Emitter())->emit($program);
+				require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+				$text = Lowered_Cpp_Program::standalone($program);
 				Cpp_Publication::write($output, $text);
 				$data = ['output' => $output];
 			}

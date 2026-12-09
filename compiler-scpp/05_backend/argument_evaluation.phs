@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Literal initialization cannot observe a sibling when the prepared scalar conversion cannot fail. */
+###:migration_stub:function:inert_literal_argument
+function inert_literal_argument(ast_expression $argument, type_definition $type, uint16 $conversion): bool
+{
+	return false;
+}
+
+/** Only plain, nonthrowing scalar conversions can move across an old-value read. */
+###:migration_stub:function:inert_scalar_conversion
+function inert_scalar_conversion(type_definition $type, uint16 $conversion): bool
+{
+	return false;
+}

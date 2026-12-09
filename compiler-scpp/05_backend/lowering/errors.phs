@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_exception_fields implements lowered_operation
+{
+	public private(set) scalar_place $exception;
+	public private(set) scalar_place $result;
+
+	public function __construct(set:$exception, set:$result)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+final class lowered_field_exception implements lowered_operation
+{
+	public private(set) scalar_place $out;
+	public private(set) lowered_layout $layout;
+	public private(set) scalar_place $message;
+	public private(set) scalar_place $file;
+	public private(set) int $line;
+	public private(set) scalar_place $ancestry;
+
+	public function __construct(set:$out, set:$layout, set:$message,
+		set:$file, set:$line, set:$ancestry)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+
+	###:migration_stub:lowered_field_exception:method:has_managed_fields
+	public function has_managed_fields(): bool
+	{
+		return false;
+	}
+}
+
+trait Lowered_Errors
+{
+	###:migration_stub:Lowered_Errors:method:string_result_carrier
+	public static function string_result_carrier(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Errors:method:error_type
+	public static function error_type(type_definition $type): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Errors:method:exception_operand
+	private function exception_operand(ast_expression $operand): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Errors:method:native_value_slot
+	private function native_value_slot(string $type): scalar_place
+	{
+		throw new Exception("Unported Lowered_Errors::native_value_slot");
+	}
+
+	###:migration_stub:Lowered_Errors:method:observe_result
+	private function observe_result(ast_expression $source, scalar_opcode $operation): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Errors:method:error_value
+	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity): scalar_place
+	{
+		throw new Exception("Unported Lowered_Errors::error_value");
+	}
+}

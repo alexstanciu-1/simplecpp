@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, diagnostic, diagnostic_group,
+	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Lowered_Cpp_Program,
 	Syntax_Inspection, Compilation_Inspection, ast_update_statement, ast_update_expression, update_operator,
 	prepared_entry, prepared_program};
 
@@ -58,8 +59,8 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify(($update instanceof ast_update_statement) && ($update->operator === update_operator::increment) && !$update->postfix, 'Prefix syntax intent');
 	verify($update->local_def() === $entry->body()->statements[0], 'Shared storage binding');
 	verify($entry->body()->expression_visits === 2, 'Update fabricated an expression traversal');
-	$direct = (new Cpp_Emitter())->emit($entry);
-	verify(str_contains($direct, '++var_x;') && !str_contains($direct, 'compound_previous') && !str_contains($direct, '([&]'), 'Update must lower directly');
+	$direct = Lowered_Cpp_Program::standalone($entry);
+	verify(str_contains($direct, 'INT64_C(10) + INT64_C(1)') && !str_contains($direct, '([&]'), 'Update must lower directly');
 	$ref = match ($flavor) {
 		flavor::php => 'int &$v',
 		flavor::cpp => 'int &v',
@@ -109,25 +110,25 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $x . '=--' . $x . '; echo ","; echo ' . $x . '; return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated update facts');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . '2120230151510234,10,11,11,10,10,10,11,11,10,10,11,10')];
-	$postfix_entry = $prepare($decl('x', 'int64', '10') . $decl('escape', 'int64', $x . '++') . 'return 8;');
+	$postfix_entry = $prepare($decl('x', 'int64', '10') . $decl('escape', 'int64', $x . '++') . 'echo ' . $var('escape') . ',",",' . $x . '; return 8;');
 	$postfix = $postfix_entry->body()->statements[1]->initializer;
 	verify($postfix instanceof ast_update_expression && $postfix->update->local_def() === $postfix_entry->body()->statements[0]
 		&& $postfix->update->postfix && !$postfix->constant_known(), 'Postfix result must bind the initialized local without publishing a constant');
-	verify(str_contains((new Cpp_Emitter())->emit($postfix_entry), '= var_x++;'), 'Postfix RHS should lower directly');
-	$prefix_entry = $prepare($decl('x', 'int64', '10') . $decl('result', 'int64', '--' . $x) . 'return 8;');
+	$fixtures[$flavor->name . '_postfix'] = ['cpp' => Lowered_Cpp_Program::standalone($postfix_entry), 'stdout_hex' => bin2hex('10,11')];
+	$prefix_entry = $prepare($decl('x', 'int64', '10') . $decl('result', 'int64', '--' . $x) . 'echo ' . $var('result') . ',",",' . $x . '; return 8;');
 	$prefix_update = $prefix_entry->body()->statements[1]->initializer;
 	verify($prefix_update instanceof ast_update_expression && !$prefix_update->update->postfix
 		&& $prefix_update->update->local_def() === $prefix_entry->body()->statements[0]
 		&& !$prefix_update->constant_known(), 'Prefix result must bind the initialized local without publishing a constant');
-	verify(str_contains((new Cpp_Emitter())->emit($prefix_entry), '= --var_x;'), 'Prefix RHS should lower directly');
+	$fixtures[$flavor->name . '_prefix'] = ['cpp' => Lowered_Cpp_Program::standalone($prefix_entry), 'stdout_hex' => bin2hex('9,9')];
 	Function_Preparation::reset_body($entry->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Update reset/reprepare differs');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Update reset/reprepare differs');
 	foreach (['bool' => 'true', 'string' => '"a"', 'null' => 'null'] as $type => $value) {
 		foreach ($forms as $form) {
 			rejects(fn() => $prepare($decl('x', $type, $value) . $form . '; return 8;'), 'Unsupported update type');
@@ -166,12 +167,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	foreach (['255' => $x . '++', '0' => $x . '--'] as $initial => $form) {
 		$source = $decl('x', 'int', (string) $initial) . $decl('old', 'byte', $form)
 			. 'echo (int)' . $var('old') . ';' . $decl('narrow', 'byte', $x) . 'return 8;';
-		$fixtures[$flavor->name . '_range_' . $initial] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source)),
+		$fixtures[$flavor->name . '_range_' . $initial] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)),
 			'stdout_hex' => bin2hex((string) $initial), 'catch_out_of_range' => true];
 	}
 	foreach (['255' => '++', '0' => '--'] as $initial => $operator) {
 		$source = $decl('x', 'int', (string) $initial) . $decl('updated', 'byte', $operator . $x) . 'return 8;';
-		$fixtures[$flavor->name . '_prefix_range_' . $initial] = ['cpp' => (new Cpp_Emitter())->emit($prepare($source)),
+		$fixtures[$flavor->name . '_prefix_range_' . $initial] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($source)),
 			'stdout_hex' => '', 'catch_out_of_range' => true];
 	}
 	$directory = sys_get_temp_dir() . '/scpp-updates-' . bin2hex(random_bytes(8));
@@ -207,9 +208,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 			$sources[$path] = $file->source();
 		}
 		$program = (new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target);
-		$native_files = Cpp_Program::emit($program)->files;
+		$native_files = Lowered_Cpp_Program::emit($program)->files;
 		$recovered = new prepared_program($session->entry_key(), $files, new prepared_entry($caller, $target), $session);
-		verify(Cpp_Program::emit($recovered)->files === $native_files, 'Recovered postfix lowering differs from fresh');
+		verify(Lowered_Cpp_Program::emit($recovered)->files === $native_files, 'Recovered postfix lowering differs from fresh');
 		$fixtures[$flavor->name . '_recovery'] = ['files' => $native_files, 'stdout_hex' => bin2hex('10,11')];
 		file_put_contents($lib, $fn('source', '', 'int64', 'return 100;'));
 		$session = $compiler->frontend($directory, $session);

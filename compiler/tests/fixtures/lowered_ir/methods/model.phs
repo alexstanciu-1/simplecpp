@@ -1,0 +1,67 @@
+struct Charge {
+    public int $amount = 4;
+    public function __construct(int $initial = 4) {
+        if ($initial < 0) { throw new Exception("negative charge"); }
+        $this->amount = $initial;
+    }
+    public function add(int $delta): void { $this->amount = $this->amount + $delta; }
+    public function total(int $scale = 2): int { return $this->amount * $scale; }
+    public static function fee(): int { return 3; }
+}
+struct Room {
+    private int $number = 5;
+    public int $rate = 3;
+    public function __construct(int $rate = 3) { echo "B"; if ($rate === 0) { throw new Exception("base failed"); } $this->rate = $rate; }
+    public function room_number(): int { return $this->number; }
+}
+struct Suite extends Room {
+    private int $number = 7;
+    public int $base = 2;
+    public function __construct(int $rate = 6) { parent::__construct($rate); echo "C"; }
+    public function both_numbers(): int { return parent::room_number() + $this->number; }
+    public function suite_number(): int { return $this->number; }
+}
+struct Penthouse extends Suite { public int $floor = 8; }
+enum Reading_Kind: int { case Actual = 2; }
+struct Meter_Reading {
+    public Reading_Kind $kind = Reading_Kind::Actual;
+    public int $value = 0;
+}
+class Meter {
+    private int $reading = 3;
+    public function __construct(int $reading) { $this->reading = $reading; }
+    public function reading(): int { return $this->reading; }
+    private function capture(int $offset): Meter_Reading {
+        $snapshot Meter_Reading;
+        $snapshot->value = $this->reading + $offset;
+        return $snapshot;
+    }
+    public function snapshot(int $offset): Meter_Reading { return $this->capture($offset); }
+}
+class RoomMeter extends Meter {
+    public function verified(): int { return parent::reading(); }
+}
+function read_meter(Meter $meter): int { return $meter->reading(); }
+function inspect_meter(Meter $meter, int $token): int { return $token; }
+function mark_meter_argument(): int { echo "A"; return 1; }
+class ReadingObserver {
+    public int $id;
+    public function __construct(set:$id) {}
+    public function __destruct() { echo $this->id; }
+}
+class ReadingBase {
+    public ?ReadingObserver $base_value = null;
+    public function __construct() { $this->base_value = new ReadingObserver(1); }
+}
+class ReadingChild extends ReadingBase {
+    public ?ReadingObserver $child_value = null;
+    public function __construct(bool $fail) {
+        parent::__construct();
+        $this->child_value = new ReadingObserver(2);
+        if ($fail) { throw new Exception("incomplete reading"); }
+    }
+    public function __destruct() { echo "D"; }
+}
+function inspect_lifetime(bool $fail): void {
+    $base ReadingBase = new ReadingChild($fail);
+}

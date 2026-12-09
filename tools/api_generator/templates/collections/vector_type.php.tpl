@@ -35,9 +35,9 @@ final class @class@ extends vector_type_definition@interfaces@@segment_interface
 		return $this->cpp_type() . '{}';
 	}
 
-	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value, ?Cpp_Adapters $adapters = null): string
+	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value): string
 	{
-		$value = @element@->lower_cpp_exact_argument($element, $conversion, $value, $adapters);
+		$value = @element@->lower_cpp_exact_argument($element, $conversion, $value);
 		return $this->lower_cpp_append_value($receiver, $value);
 	}
 

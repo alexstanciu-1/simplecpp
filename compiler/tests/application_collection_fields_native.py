@@ -84,12 +84,12 @@ def prove(work, flavor, libraries):
             times.append({'revision':rev,'php_ms':got['php_ms'],'prepared':got['preparation']['prepared']})
             if rev==0:
                 times[-1].update(measure(out,work/(flavor+'-timing'),wanted))
-                single=work/(flavor+'-single.source')
+                single=work/(flavor+'-single.'+source_suffix(flavor))
                 single.write_text(''.join((app/(name+'.'+source_suffix(flavor))).read_text() for name in ['point','node','bag','box','wrap','api','main']))
-                cpp=work/(flavor+'-single.cpp')
-                code='require $argv[1]; $p=(new scpp\\compiler\\Source_Frontend())->prepare(new scpp\\compiler\\source_file("single",file_get_contents($argv[2]),scpp\\compiler\\flavor::from($argv[3])),new scpp\\compiler\\entry_target(31)); file_put_contents($argv[4],(new scpp\\compiler\\Cpp_Emitter())->emit($p));'
+                cpp=work/(flavor+'-single.generated.cpp')
                 root=Path(__file__).resolve().parents[2]
-                subprocess.run(['php','-r',code,root/'compiler/boot.php',single,flavor,cpp],check=True)
+                facts=root/'build/clang/native-layout/facts.json'
+                subprocess.run(['php', root/'compiler/main.php', 'cpp', flavor, single, facts, cpp], check=True)
                 exe=work/(flavor+'-single')
                 subprocess.run(['clang++','-std=c++23','-O2','-g0','-I',root/'runtime/generated/public',cpp,libraries['clang++'],'-o',exe],check=True,capture_output=True)
                 run=subprocess.run([exe],capture_output=True);assert (run.returncode,run.stdout,run.stderr)==(8,wanted,b''),run

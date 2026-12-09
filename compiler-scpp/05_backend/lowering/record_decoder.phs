@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class ir_boolean_default implements ir_decode_default
+{
+	public private(set) bool $value;
+
+	public function __construct(set:$value)
+	{
+	}
+}
+
+final class lowered_decode_field
+{
+	public private(set) string $name;
+	public private(set) string $storage;
+	public private(set) ?string $reader;
+	public private(set) bool $sequence;
+	public private(set) bool $required;
+	public private(set) ir_decode_default $default;
+	public private(set) ?string $record_element;
+
+	public function __construct(set:$name, set:$storage, set:$reader,
+		set:$sequence, set:$required, set:$default,
+		set:$record_element = null)
+	{
+	}
+}
+
+final class lowered_record_decoder
+{
+	public private(set) lowered_layout $layout;
+	public private(set) hash<lowered_layout,string> $layouts;
+	public private(set) vector<lowered_decode_field> $fields;
+	public private(set) bool $authored_drop;
+
+	public function __construct(set:$layout, set:$layouts, set:$fields,
+		set:$authored_drop)
+	{
+	}
+}
+
+final class Record_Decode_Publication
+{
+	###:migration_stub:Record_Decode_Publication:method:publish
+	public static function publish(record_type_definition $type, Lowered_Declarations $declarations): lowered_record_decoder
+	{
+		throw new Exception("Unported Record_Decode_Publication::publish");
+	}
+}

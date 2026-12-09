@@ -4,65 +4,79 @@
 #include <stdexcept>
 #include <string_view>
 
-using App::scpp_records::Packet;
+using namespace scpp_scalar;
 
 template<class Box>
-void decode(const Box& box, std::optional<Packet>& out) {
+void decode(const Box& box, std::optional<decoded_r_Packet>& out) {
     box.with_decoder(&out, [](void* slot, scpp::Decoder& reader) {
-        static_cast<std::optional<Packet>*>(slot)->emplace(Packet::decode(reader));
+        static_cast<std::optional<decoded_r_Packet>*>(slot)->emplace(decode_r_Packet(reader));
     });
 }
 
 template<class Box>
-void check(Box (*export_packet)(Packet)) {
+void check(Box (*export_packet)(r_Packet&)) {
     using scpp::int64;
-    const scpp::string data{"data"}, id{"id"}, version{"version"};
+    const scpp::string data{"data"}, id{"id"};
     scpp::vector_int64 values;
     for (int64 n : {2, 4, 6}) values.append(n);
-    auto source = Packet::scpp_escape_from_data(std::move(values), 3, 9);
-    auto boxed = export_packet(source);
-    std::optional<Packet> full;
+    auto source = decoded_r_Packet(r_Packet{std::move(values), 3, 9});
+    auto snapshot = decoded_r_Packet(r_Packet{source.value});
+    auto boxed = export_packet(snapshot.value);
+    std::optional<decoded_r_Packet> full;
     decode(boxed, full);
-    assert(full->version == 9 && full->id == 3 && full->data.size() == 3 && full->data.at(1) == 4);
+    assert(full->value.f_version == 9 && full->value.f_id == 3 && full->value.f_data.size() == 3 && full->value.f_data.at(1) == 4);
 
     auto envelope = Box::container();
     envelope.set(scpp::string{"packet"}, boxed);
+    const auto nested_before = g_Q_6_Packet_member_5_drops;
     envelope.with_decoder(nullptr, [](void*, scpp::Decoder& reader) {
-        const auto nested = App::scpp_records::Envelope::decode(reader);
-        assert(nested.packet.version == 9 && nested.packet.data.at(1) == 4);
+        const auto nested = decode_r_Envelope(reader);
+        assert(nested.value.f_packet.f_version == 9 && nested.value.f_packet.f_data.at(1) == 4);
     });
+    assert(g_Q_6_Packet_member_5_drops == nested_before + 1);
+
+    envelope.set(scpp::string{"unknown"}, Box::from_integer(int64{1}));
+    try {
+        envelope.with_decoder(nullptr, [](void*, scpp::Decoder& reader) {
+            (void)decode_r_Envelope(reader);
+        });
+        assert(false);
+    } catch (const std::invalid_argument& error) {
+        assert(std::string_view(error.what()).find("unknown field") != std::string_view::npos);
+    }
+    assert(g_Q_6_Packet_member_5_drops == nested_before + 2);
 
     auto reversed = Box::container();
     reversed.set(id, boxed.read(id));
     reversed.set(data, boxed.read(data));
-    std::optional<Packet> restored;
+    std::optional<decoded_r_Packet> restored;
     decode(reversed, restored);
-    assert(restored->id == 3 && restored->version == 7);
+    assert(restored->value.f_id == 3 && restored->value.f_version == 7);
     auto list = reversed.read(data);
     list.set(int64{1}, Box::from_integer(int64{99}));
     reversed.set(data, list);
-    source.data.clear();
+    source.value.f_data.clear();
     assert(reversed.read(data).read(int64{1}).get_integer() == 99);
-    assert(restored->data.size() == 3 && restored->data.at(0) == 2 && restored->data.at(1) == 4 && restored->data.at(2) == 6);
-    restored->data.set(int64{0}, 8);
+    assert(restored->value.f_data.size() == 3 && restored->value.f_data.at(0) == 2 && restored->value.f_data.at(1) == 4 && restored->value.f_data.at(2) == 6);
+    restored->value.f_data.set(int64{0}, 8);
     assert(reversed.read(data).read(int64{0}).get_integer() == 2);
 
     list.set(int64{1}, Box::from_string(scpp::string{"bad"}));
     reversed.set(data, list);
-    const auto drops = Packet::drops;
-    std::optional<Packet> failed;
+    const auto drops = g_Q_6_Packet_member_5_drops;
+    std::optional<decoded_r_Packet> failed;
     try {
         decode(reversed, failed);
         assert(false);
     } catch (const std::invalid_argument& error) {
         assert(std::string_view(error.what()) == "$.data[1]: expected integer");
     }
-    assert(!failed && Packet::drops == drops);
+    assert(!failed && g_Q_6_Packet_member_5_drops == drops);
     restored.reset();
-    assert(Packet::drops == drops + 1);
+    assert(g_Q_6_Packet_member_5_drops == drops + 1);
 }
 
 int main() {
-    check(App::exportMixed_);
-    check(App::exportDynamic_);
+    check(fn_exportMixed);
+    check(fn_exportDynamic);
 }

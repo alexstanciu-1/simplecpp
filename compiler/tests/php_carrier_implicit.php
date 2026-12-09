@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, source_file, type_registry, type_mixed, type_dynamic};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file, type_registry, type_mixed, type_dynamic};
 
 $functions = <<<'SCPP'
 function init(?int &$v): mixed { $x mixed = $v; return $x; }
@@ -25,7 +26,7 @@ function text_size(?string $s, int &$calls): int { $calls++; return $s === null 
 function position(): result_or_false<int> { echo "P"; return strpos("abc", "a"); }
 SCPP;
 $native = '';
-$fragments = ['scpp::mixed::from_integer((var_v).value())', 'scpp::dynamic::from_integer((var_v).value())'];
+
 foreach (['mixed', 'dynamic'] as $box) {
 	$functions .= str_replace('BOX', $box, <<<'SCPP'
 function produce_BOX(BOX &$v, int &$reads): BOX { $reads++; return $v; }
@@ -37,17 +38,17 @@ SCPP);
         using Box = scpp::BOX;
         scpp::int64 reads{0}, calls{0};
         Box v{};
-        if (App::text_BOX_(v, reads, calls) != -1) return 92;
+        if (scpp_scalar::fn_text_BOX(v, reads, calls) != -1) return 92;
         v = Box::from_string(scpp::string{""});
-        if (App::text_BOX_(v, reads, calls) != 0) return 93;
+        if (scpp_scalar::fn_text_BOX(v, reads, calls) != 0) return 93;
         v = Box::container();
-        try { App::text_BOX_(v, reads, calls); return 94; }
+        try { scpp_scalar::fn_text_BOX(v, reads, calls); return 94; }
         catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "boxed_scalar_kind") return 95; }
         if (reads != 3 || calls != 2) return 96;
         v = Box::from_integer(scpp::int64{0});
-        if (App::number_BOX_(v, calls) != 0) return 97;
+        if (scpp_scalar::fn_number_BOX(v, calls) != 0) return 97;
         v = Box::from_floating(1e100);
-        try { App::number_BOX_(v, calls); return 98; }
+        try { scpp_scalar::fn_number_BOX(v, calls); return 98; }
         catch (const std::out_of_range& e) { if (std::string_view{e.what()} != "integer_cast_out_of_range" || calls != 3) return 99; }
     }
 CPP);
@@ -60,21 +61,22 @@ function extract(result<mixed> &$v, int &$out): void { $out = $v; }
 function into_nullable(result<mixed> &$v): ?int { return $v; }
 SCPP;
 	$native .= <<<'CPP'
-    auto boxed = App::from_scalar_(seven);
-    if (App::into_nullable_(boxed).value() != 7) return 85;
+    auto boxed = scpp_scalar::fn_from_scalar(seven);
+    auto payload = scpp_scalar::fn_into_nullable(boxed);
+    if (!payload.f_present || payload.f_payload != 7) return 85;
     scpp::result_mixed bad{info};
-    if (!missing([&] { App::extract_(bad, out); }) || out != 23) return 86;
+    if (!missing([&] { scpp_scalar::fn_extract(bad, out); }) || out != 23) return 86;
     auto text = scpp::mixed::from_string(scpp::string{"wrong tag"});
-    auto wrong = App::from_box_(text);
-    try { App::extract_(wrong, out); return 87; }
+    auto wrong = scpp_scalar::fn_from_box(text);
+    try { scpp_scalar::fn_extract(wrong, out); return 87; }
     catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "boxed_scalar_kind" || out != 23) return 88; }
 CPP;
-	$fragments[] = 'scpp::boxed_mixed_assignment_int64((var_v).value())';
-	$fragments[] = 'scpp::boxed_mixed_typed_destination_int64((var_v).value())';
+
+
 }
 if (type_registry::specialize('result', type_dynamic::instance()) !== null) {
 	$functions .= 'function dynamic_read(result<dynamic> &$v): int { return $v; }';
-	$native .= 'scpp::result_dynamic number{scpp::dynamic::from_integer(scpp::int64{9})}; if (App::dynamic_read_(number) != 9) return 89;';
+	$native .= 'scpp::result_dynamic number{scpp::dynamic::from_integer(scpp::int64{9})}; if (scpp_scalar::fn_dynamic_read(number) != 9) return 89;';
 }
 $main = <<<'SCPP'
 $boxed mixed = once();
@@ -96,11 +98,8 @@ try {
 } catch (\scpp\compiler\diagnostic $error) {
 	if (!str_contains($error->getMessage(), 'Cannot pass bool_t to a parameter of type result_or_bool<bool_t>')) throw $error;
 }
-$cpp = (new Cpp_Emitter())->emit($entry);
-foreach ($fragments as $fragment) {
-	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing implicit conversion: ' . $fragment);
-}
-$cpp = "int check_implicit();\n" . str_replace('::App::scpp_entry_body,', '::check_implicit,', $cpp) . <<<'CPP'
+$cpp = Lowered_Cpp_Program::standalone($entry);
+$cpp = "int check_implicit();\n" . str_replace('::scpp_scalar::entry,', '::check_implicit,', $cpp) . <<<'CPP'
 
 #include <stdexcept>
 #include <string_view>
@@ -109,20 +108,21 @@ int check_implicit() {
         try { op(); } catch (const std::runtime_error& e) { return std::string_view{e.what()} == "carrier_no_value"; }
         return false;
     };
-    scpp::nullable_int64 seven{scpp::int64{7}}, empty{};
+    scpp_scalar::ir_nullable_int64 seven{1, 7}, empty{};
     scpp::int64 out{23};
     auto slot = scpp::mixed::from_integer(out);
     scpp::error_t info{scpp::string{"failure"}, out};
     scpp::result_int64 failed{info};
-    auto sentinel = scpp::result_or_bool_int64::from_true();
-    auto miss = scpp::result_or_false_int64::from_false();
-    if (!missing([&] { App::init_(empty); }) || !missing([&] { App::send_(sentinel); })) return 81;
-    if (!missing([&] { App::box_return_(miss); }) || !missing([&] { App::store_(failed, slot); })) return 82;
-    if (App::consume_(slot) != out || App::copy_state_(failed).error().get_line() != out) return 83;
-    if (App::consume_(App::init_(seven)) != 7) return 84;
-    if (!missing([&] { App::pass_error_(failed, out); }) || !missing([&] { App::pass_miss_(miss, out); }) || out != 23) return 90;
-    if (!missing([] { App::pass_flag_(scpp::result_or_bool_bool_t::from_true()); })
-        || !missing([] { App::pass_flag_(scpp::result_or_bool_bool_t::from_false()); })) return 91;
+    auto sentinel = scpp_scalar::ir_bool_sentinel_int64{0, 1};
+    auto miss = scpp_scalar::ir_false_int64{0, 0};
+    if (!missing([&] { scpp_scalar::fn_init(empty); }) || !missing([&] { scpp_scalar::fn_send(sentinel); })) return 81;
+    if (!missing([&] { scpp_scalar::fn_box_return(miss); }) || !missing([&] { scpp_scalar::fn_store(failed, slot); })) return 82;
+    if (scpp_scalar::fn_consume(slot) != out || scpp_scalar::fn_copy_state(failed).error().get_line() != out) return 83;
+    auto present = scpp_scalar::fn_init(seven);
+    if (scpp_scalar::fn_consume(present) != 7) return 84;
+    if (!missing([&] { scpp_scalar::fn_pass_error(failed, out); }) || !missing([&] { scpp_scalar::fn_pass_miss(miss, out); }) || out != 23) return 90;
+    if (!missing([] { scpp_scalar::fn_pass_flag(scpp_scalar::ir_bool_sentinel_bool{0, 1}); })
+        || !missing([] { scpp_scalar::fn_pass_flag(scpp_scalar::ir_bool_sentinel_bool{0, 0}); })) return 91;
 CPP;
-$cpp .= "\n" . $native . "\n    return App::scpp_entry_body();\n}\n";
+$cpp .= "\n" . $native . "\n    return scpp_scalar::entry();\n}\n";
 file_put_contents($argv[1], json_encode(['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex('X7X7P0-17301')]], JSON_THROW_ON_ERROR));

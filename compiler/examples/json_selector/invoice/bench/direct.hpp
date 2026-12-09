@@ -11,7 +11,7 @@ static auto encode(const Invoice& invoice, Selection selection) {
             out.field("Currency"); out.write(v.Currency);
             out.field("BillingEmail"); out.write(v.BillingEmail);
             out.field("PaymentTerms"); out.write(v.PaymentTerms);
-            out.field("Paid"); out.write(v.Paid);
+            out.field("Paid"); out.write(v.Paid != 0);
             if (s == Selection::recursive) {
                 out.field("RecipientIds"); out.sequence(v.RecipientIds.size());
                 for (scpp::int64 i=0; i<v.RecipientIds.size(); ++i)
@@ -30,7 +30,7 @@ static auto encode(const Invoice& invoice, Selection selection) {
             if (s == Selection::recursive) {
                 out.field("Items"); out.sequence(v.Items.size());
                 for (scpp::int64 i=0; i<v.Items.size(); ++i) {
-                    const auto& item=v.Items.scpp_escape_read_slot(i);
+                    const auto& item=v.Items.at(i);
                     out.begin_object();
                     out.field("Description"); out.write(item->Description);
                     out.field("Quantity"); out.write(item->Quantity);

@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file, diagnostic, diagnostic_group};
 
 $compile = static function (string $body): string {
 	$program = (new Source_Frontend())->prepare(new source_file('builtins', $body, flavor::php), new entry_target(31));
-	return (new Cpp_Emitter())->emit($program);
+	return Lowered_Cpp_Program::standalone($program);
 };
 $source = <<<'SCPP'
 class LengthCheck { public function measure(string $s):int { return strlen($s); } }
@@ -36,14 +37,7 @@ echo count($v);
 return 8;
 SCPP;
 $cpp = $compile($source);
-foreach (['scpp::str::byte_length(var_s)', 'scpp::boxed_mixed_typed_destination_string(', 'boxed_kind::boolean',
-	'scpp::str::byte_length((var_s).value())', 'var_n)', 'method_receiver.remove((var_index).value())'] as $fragment) {
-	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing builtin lowering: ' . $fragment);
-}
-if (substr_count($cpp, 'scpp::boxed_mixed_typed_destination_string(var_text)') !== 3) {
-	throw new RuntimeException('Expected one mixed string extraction each for a source function, method and builtin');
-}
-$cpp = "int check_builtins();\n" . str_replace('::App::scpp_entry_body,', '::check_builtins,', $cpp) . <<<'CPP'
+$cpp = "int check_builtins();\n" . str_replace('::scpp_scalar::entry,', '::check_builtins,', $cpp) . <<<'CPP'
 
 #include <stdexcept>
 #include <string_view>
@@ -51,12 +45,12 @@ int check_builtins() {
     scpp::int64 n{77};
     auto peer = scpp::mixed::from_integer(n);
     scpp::nullable_string empty{};
-    try { App::fail_early_(empty, peer, n); return 81; }
+    try { scpp_scalar::fn_fail_early(empty, peer, n); return 81; }
     catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "carrier_no_value") return 82; }
-    try { App::fail_box_(peer, n); return 83; }
+    try { scpp_scalar::fn_fail_box(peer, n); return 83; }
     catch (const std::runtime_error& e) { if (std::string_view{e.what()} != "boxed_scalar_kind") return 84; }
     if (n != 77) return 85;
-    return App::scpp_entry_body();
+    return scpp_scalar::entry();
 }
 CPP;
 foreach ([

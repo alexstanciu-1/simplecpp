@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication};
 
 function verify(bool $condition, string $message): void
@@ -81,7 +82,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $v . $member . 'number(),":",' . $v . $member . 'number(9);return 8;';
 	$prepare = static fn(string $source) => (new Source_Frontend())->prepare(new source_file('enum-methods', $source, $flavor), new entry_target(31));
 	$start = hrtime(true);
-	$cpp = (new Cpp_Emitter())->emit($prepare($definition() . $main));
+	$cpp = Lowered_Cpp_Program::standalone($prepare($definition() . $main));
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('Last:Last:307:309'), 'compiler_ms' => (hrtime(true)-$start)/1e6];
 	rejects(fn() => $prepare($definition(7, false, true) . $main), 'Duplicate');
 	rejects(fn() => $prepare($definition() . 'Kind' . $sep . 'label();return 8;'), 'Instance method requires a receiver');
@@ -90,20 +91,20 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		flavor::cpp => 'enum Token {First=1,Last=2; Token change(Token &target){target=Self::First;return this;} string name(){return enum_name(this);}} Token t=Token::Last;echo enum_name(t->change(t)),":",t->name();return 8;',
 		flavor::js => 'enum Token {First=1,Last=2; change(&target:Token):Token{target=class.First;return this;} name():string{return enum_name(this);}} let t:Token=Token.Last;echo enum_name(t.change(t)),":",t.name();return 8;',
 	};
-	$fixtures[$flavor->name . '_replace'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($replacement)), 'stdout_hex' => bin2hex('Last:First')];
+	$fixtures[$flavor->name . '_replace'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($replacement)), 'stdout_hex' => bin2hex('Last:First')];
 	$mutator = match ($flavor) {
 		flavor::php => 'function replace(Kind &$slot):int{$slot=Kind::First;return 9;}',
 		flavor::cpp => 'int replace(Kind &slot){slot=Kind::First;return 9;}',
 		flavor::js => 'function replace(&slot:Kind):int{slot=Kind.First;return 9;}',
 	};
 	$selected = $definition() . $mutator . $decl . 'echo ' . $v . $member . 'number(replace(' . $v . ')),":",enum_name(' . $v . ');return 8;';
-	$fixtures[$flavor->name . '_argument_replaces_receiver'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($selected)), 'stdout_hex' => bin2hex('309:First')];
+	$fixtures[$flavor->name . '_argument_replaces_receiver'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($selected)), 'stdout_hex' => bin2hex('309:First')];
 	$text = match ($flavor) {
 		flavor::php => 'enum Text:string {case Word="word"; public function label(string $suffix="!"):string{return enum_value($this).$suffix;} public function relay():string{return $this->label();}} $t Text=Text::Word;echo $t->relay();return 8;',
 		flavor::cpp => 'enum Text:string {Word="word"; string label(string suffix="!"){return enum_value(this)+suffix;} string relay(){return this->label();}} Text t=Text::Word;echo t->relay();return 8;',
 		flavor::js => 'enum Text:string {Word="word"; label(suffix:string="!"):string{return enum_value(this)+suffix;} relay():string{return this.label();}} let t:Text=Text.Word;echo t.relay();return 8;',
 	};
-	$fixtures[$flavor->name . '_string'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($text)), 'stdout_hex' => bin2hex('word!')];
+	$fixtures[$flavor->name . '_string'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($text)), 'stdout_hex' => bin2hex('word!')];
 	$restricted = match ($flavor) {
 		flavor::php => 'enum Bad {case A=1;private function hidden():void{}}',
 		flavor::cpp => 'enum Bad {A=1;private: void hidden(){}}',

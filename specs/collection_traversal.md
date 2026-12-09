@@ -110,6 +110,10 @@ sequence is preserved. Independent loops have independent integer positions.
 This value traversal protocol excludes concurrent mutation and escaping element
 references. These methods do not make arbitrary dangling native references safe.
 
+## Fixed arrays
+
+By-value traversal evaluates the receiver once and visits its logical extent in index order. Each iteration copies the current byte or the entire selected inline row before running the body. Changes to the copied row are independent. Writes to a later source element are visible when traversal reaches it. An empty dimension runs zero iterations. A requested positional key is an int64 index. A fresh row binding counts toward the ordinary inline frame limit. Writable element bindings remain restricted to their existing collection types.
+
 ## PHP writable vector and hash foreach
 
 In a synchronous body, `foreach ($items as &$item)` and
@@ -273,7 +277,11 @@ The generated concrete output slot starts empty. Advancement selects and copies 
 leaves the previous output, key and position unchanged. No element-storage pointer escapes
 the advance call. Exhaustion leaves outputs unchanged. Existing bounds, holes, mutation
 and receiver-lifetime rules apply equally to reference outputs and construction-aware slots.
-The slot owns its copied value through normal loop completion and suspended-cursor cleanup.
+A by-value loop owns one published output. Selecting the first element starts its lifetime.
+Further advances assign that same output. Internal staging and cursor moves introduce
+no authored destructor calls. Break, return, throw, exhaustion and cursor close destroy
+the active output once, using its current fields. An empty traversal has no output to destroy.
+Stored collection elements retain their own lifetimes.
 
 ## Python indexed reads
 
@@ -352,6 +360,9 @@ hash storage and key policy. Assign a slot with `$cache[$key] = weak($owner)`.
 `empty` scan physical slots without deleting entries. By-value foreach locks
 each target on arrival, skips expired targets and yields a strong handle in
 insertion order. Later targets can expire during the loop.
+Key-only traversal, such as JavaScript `for (key in cache)` or Python
+`for key in cache`, checks liveness on arrival and yields the key without
+retaining the target or removing the entry.
 
 Use `$cache->lock($key)` for reads. It returns an optional owner and erases
 an expired hit using the same lookup. `$cache->prune_expired()` removes all

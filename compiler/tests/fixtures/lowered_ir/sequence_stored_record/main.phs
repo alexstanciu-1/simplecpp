@@ -1,0 +1,36 @@
+$a Point = {id: 1, label:"a", samples:[10]};
+$b Point = {id: 2, label:"b", samples:[20,21]};
+$points = make_empty();
+$points[] = $a;
+$points[] = $b;
+echo "|grow|";
+$points->reserve(32);
+echo "|";
+if (cli_argc() === 2) { $points[9] = $a; return 90; }
+if (cli_argc() === 3) { throw new Exception("stop"); }
+{
+    $packet Packet = {points:$points};
+    $copy = $packet->points;
+    $item = $copy[0];
+    $item->label = "x";
+    $item->samples = [30,31,32];
+    $copy[0] = $item;
+    $old = $points[0];
+    $changed = $copy[0];
+    $prior = $packet->points;
+    $entry = $prior[0];
+    echo $old->label, $entry->label, $changed->label, ":";
+    $before = $old->samples;
+    $after = $changed->samples;
+    echo $before[0], ":", $after[0], "|";
+    $packet->points = $copy;
+    $points = $copy;
+    echo "|";
+}
+echo "|end|";
+{
+    $returned = make_one();
+    $size = read_items($returned);
+    echo "|return:", $size, "|";
+}
+return 0;

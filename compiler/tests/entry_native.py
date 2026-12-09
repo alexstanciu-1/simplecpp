@@ -1,4 +1,4 @@
-"""All-flavor source-to-executable proof and the isolated dynamic exit boundary."""
+"""Exercise the standalone C++ publication, entry conversion and diagnostics."""
 import json
 import os
 from pathlib import Path
@@ -73,6 +73,37 @@ with tempfile.TemporaryDirectory(prefix='scpp-entry-') as directory:
             assert not absent.parent.exists(), 'Preparation failure created publication output'
         print('entry executable and failure publication passed:', flavor, flush=True)
     assert len(set(emitted)) == 1, 'Flavor grammars diverged after preparation'
+
+    # The published Python example exercises a class and key-only hash iteration.
+    # A PHP file containing only declarations still supplies a zero-exit adapter.
+    for flavor, text in [
+        ('py', (root / 'compiler/examples/python/main.py').read_text()),
+        ('php', 'function marker():int { return 7; }'),
+    ]:
+        single = work / f'standalone-{flavor}'
+        single.mkdir()
+        source, cpp = work / f'{flavor}.source', single / 'output.cpp'
+        source.write_text(text)
+        published = success(cli('cpp', flavor, source, facts, cpp))
+        assert json.loads(published.stdout) == {'output': str(cpp)} and not published.stderr, published
+        assert list(single.iterdir()) == [cpp]
+        assert 'namespace scpp_scalar {' in cpp.read_text()
+        binary = work / f'standalone-{flavor}.exe'
+        success(run('clang++', '-std=c++23', '-stdlib=libc++', '-Wall', '-Wextra', '-Werror',
+                    '-I', include, cpp, library, '-o', binary))
+        success(run(binary))
+
+    before = cpp.read_bytes()
+    source.write_text('return $missing;')
+    failure = cli('cpp', flavor, source, facts, cpp, '--diagnostics=json')
+    assert failure.returncode == 1 and not failure.stdout, failure
+    diagnostic, = json.loads(failure.stderr)['diagnostics']
+    assert diagnostic['path'] == str(source) and 'missing' in diagnostic['message'], diagnostic
+    assert cpp.read_bytes() == before
+    source.write_text('return 9;')
+    success(cli('cpp', flavor, source, facts, cpp))
+    success(run('clang++', '-std=c++23', '-stdlib=libc++', '-I', include, cpp, library, '-o', binary))
+    assert run(binary).returncode == 9
 
     # The source slice has no runtime input expression yet. Exercise the exact
     # public runtime boundary with a native test driver, without claiming new source syntax.

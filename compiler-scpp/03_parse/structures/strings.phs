@@ -12,7 +12,7 @@ namespace scpp\compiler;
  * ```
  * The expression retains quoted source spelling; preparation decodes the newline.
  */
-class ast_string_expression extends ast_expression
+class ast_string_expression extends ast_key_literal
 {
 	/** Prepared fact: decoded bytes; null means unprepared, empty string is valid. */
 	protected ?string $decoded_bytes = null;

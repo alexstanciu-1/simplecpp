@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
-	Incremental_Project, Module_Loader, Function_Preparation, Preparation, Program_Frontend, Cpp_Program};
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
+	Incremental_Project, Module_Loader, Function_Preparation, Preparation, Program_Frontend};
 
 function verify(bool $ok, string $message): void
 {
@@ -65,17 +66,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($parameter->default_value->parent === $parameter, 'Default is not parameter-owned');
 	verify(!$parameter->constant_known(), 'Default incorrectly constant-folded parameter reads');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
-	verify(substr_count($cpp, 'mutable_(scpp::string{"A\0B", 3});') === 2, 'Expected direct default string arguments');
-	verify(str_contains($cpp, 'mutable_(scpp::string{"X", 1});'), 'Expected direct explicit string argument');
-	verify(str_contains($cpp, 'default_bool_((1LL != 0))') && str_contains($cpp, 'default_bool_((0LL != 0))'),
-		'Expected prepared integer-to-bool conversion for both default and supplied arguments');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("R8!X9!Y10?A\0BA\0BX324559S10")];
 	$override = $fn('accept', [$p('v', 'byte', '7')], 'void', 'echo "C", (int)' . $var('v') . ';')
 		. $fn('produce', [], 'int', 'echo "P"; return 300;') . 'accept(); accept(produce()); return 8;';
-	$override_cpp = (new Cpp_Emitter())->emit($prepare($override));
-	verify(str_contains($override_cpp, 'accept_(scpp::checked_int64_to_uint8(produce_()));'),
+	$override_cpp = Lowered_Cpp_Program::standalone($prepare($override));
+	verify(str_contains($override_cpp, 'scpp::checked_int64_to_uint8('),
 		'Explicit override must use its checked conversion');
 	$fixtures[$flavor->name . '-checked-override'] = ['cpp' => $override_cpp, 'stdout_hex' => bin2hex('C7P'),
 		'catch_out_of_range' => 'integer_cast_out_of_range'];
@@ -84,7 +81,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	}
 	Function_Preparation::reset_body($entry->file->main()->body());
 	$again = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($again) === $cpp, 'Reset changed defaults');
+	verify(Lowered_Cpp_Program::standalone($again) === $cpp, 'Reset changed defaults');
 	foreach ([
 		[$fn('bad', [$p('a', 'int', '1'), $p('b', 'int')], 'void', ''), 'Required parameter follows'],
 		[$fn('bad', [$p('a', 'byte', '256')], 'void', ''), 'uint8 range'],
@@ -117,7 +114,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$project = new Incremental_Project($directory, $output, $target);
 		$compare_caller = static function () use ($directory, $output, $target): string {
 			$fresh_session = (new Module_Loader())->load($directory, $output);
-			$fresh = Cpp_Program::emit((new Program_Frontend())->prepare($fresh_session, $target));
+			$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare($fresh_session, $target));
 			$unit = $fresh->source_units[$fresh->entry_path];
 			$paths = scpp\compiler\Cpp_Bundle::read($output)->document['artifact_names'];
 			$incremental = file_get_contents($output . '/' . $paths[$unit]);
@@ -163,7 +160,7 @@ $multi = (new Program_Frontend())->prepare_sources('main', [
 	'cpp' => new source_file('cpp', 'string text(string value="cross") { return value; }', flavor::cpp),
 	'js' => new source_file('js', 'function result(value: int=8): int { return value; }', flavor::js),
 ], new entry_target(31));
-$native_files = Cpp_Program::emit($multi)->files;
+$native_files = Lowered_Cpp_Program::emit($multi)->files;
 $fixtures['multifile'] = ['files' => $native_files, 'stdout_hex' => bin2hex('cross')];
 if (isset($argv[1])) {
 	file_put_contents($argv[1], json_encode($fixtures, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n");

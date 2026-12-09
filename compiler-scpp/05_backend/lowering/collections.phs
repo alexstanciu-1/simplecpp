@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_vector_binding implements lowered_operation
+{
+	public private(set) ir_scalar_operand $source;
+	public private(set) string $index;
+	public private(set) scalar_place $slot;
+
+	public function __construct(set:$source, set:$index, set:$slot)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+trait Lowered_Collections
+{
+	###:migration_stub:Lowered_Collections:method:vector_capacity_call
+	private function vector_capacity_call(ast_call_expression $site, vector_type_definition $type): ir_scalar_word
+	{
+		throw new Exception("Unported Lowered_Collections::vector_capacity_call");
+	}
+
+	###:migration_stub:Lowered_Collections:method:resize_sequence
+	private function resize_sequence(vector_type_definition $type, scalar_place $slot, ir_scalar_word $count, ast_expression $value, int $conversion): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:scalar_collection_operand
+	private function scalar_collection_operand(ast_expression $src): scalar_place
+	{
+		throw new Exception("Unported Lowered_Collections::scalar_collection_operand");
+	}
+
+	###:migration_stub:Lowered_Collections:method:collection_place
+	private function collection_place(ast_expression $source): scalar_place
+	{
+		throw new Exception("Unported Lowered_Collections::collection_place");
+	}
+
+	###:migration_stub:Lowered_Collections:method:nested_collection_mutation
+	private function nested_collection_mutation(ast_statement $site, ast_expression $row): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:published_checked_slot
+	private function published_checked_slot(indexed_mutation_type $type, scalar_place $table, ir_scalar_operand $key): scalar_place
+	{
+		throw new Exception("Unported Lowered_Collections::published_checked_slot");
+	}
+
+	###:migration_stub:Lowered_Collections:method:append_indexed_text
+	private function append_indexed_text(ast_index_compound $site, ir_scalar_operand $key, function<scalar_place()> $select, bool $hash): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:nested_coalesce_store
+	private function nested_coalesce_store(ast_index_compound $site, indexed_mutation_type $leaf, ir_scalar_operand $key, function<scalar_place()> $select): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:indexed_mutation
+	private function indexed_mutation(ast_statement $site): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:text_hash_compound
+	private function text_hash_compound(ast_index_compound $site, hash_type_definition $type): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:string_vector_slot
+	private function string_vector_slot(?scalar_place $source = null): scalar_place
+	{
+		throw new Exception("Unported Lowered_Collections::string_vector_slot");
+	}
+
+	###:migration_stub:Lowered_Collections:method:write_string_vector
+	private function write_string_vector(scalar_place $slot, ast_expression $source, int $conversion): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:coalesce_string_vector
+	private function coalesce_string_vector(ast_binary_expression $source): scalar_place
+	{
+		throw new Exception("Unported Lowered_Collections::coalesce_string_vector");
+	}
+
+	###:migration_stub:Lowered_Collections:method:string_vector_operand
+	private function string_vector_operand(ast_expression $argument, bool $copy): scalar_place
+	{
+		throw new Exception("Unported Lowered_Collections::string_vector_operand");
+	}
+
+	###:migration_stub:Lowered_Collections:method:native_scalar_vector_read
+	private function native_scalar_vector_read(ast_index_expression $source): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Collections:method:write_native_scalar_vector
+	private function write_native_scalar_vector(scalar_place $slot, ast_expression $value, int $conversion, ?ir_scalar_word $index = null): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:vector_local
+	private function vector_local(ast_local_declaration $local): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:initialize_vector
+	private function initialize_vector(scalar_place $place, ast_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:publish_iteration_value
+	private function publish_iteration_value(ast_foreach_statement $s, scalar_place $out): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:string_vector_loop
+	private function string_vector_loop(ast_foreach_statement $s): void
+	{
+	}
+
+	###:migration_stub:Lowered_Collections:method:scalar_vector_loop
+	private function scalar_vector_loop(ast_foreach_statement $s, ir_scalar_operand $source): void
+	{
+	}
+}

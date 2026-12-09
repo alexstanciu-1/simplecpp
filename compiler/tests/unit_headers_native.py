@@ -1,4 +1,4 @@
-"""Usage-based headers: first/last foreign watcher, private declarations, and header-only dependent rebuilds."""
+"""Direct declarations and native rebuilds as foreign call dependencies change."""
 from source_suffix import source_suffix
 import argparse
 import json
@@ -48,19 +48,12 @@ def prove(work):
             assert response['preparation']['prepared'] == prepared, response
             assert len(response['emitted_sources']) == emitted, response
             manifest = json.loads((generated / 'manifest.json').read_text())
-            assert len(manifest['headers']) == int(exported), manifest
-            assert {str(p.relative_to(generated)) for p in generated.rglob('*.hpp')} == set(manifest['headers'])
+            assert manifest['headers'] == [] and not list(generated.rglob('*.hpp')), manifest
             paths = {key.split('/')[-1]: generated / value for key, value in manifest['sources'].items()}
             main = paths['main.' + source_suffix(flavor)]; library = paths['provider.' + source_suffix(flavor)]
-            visible = 'visible_'
-            hidden = 'hidden_'
-            if exported:
-                header = generated / manifest['headers'][0]
-                assert visible in header.read_text() and hidden not in header.read_text(), 'Header exposed private function'
-                assert '#include "' + header.name + '"' in main.read_text(), 'Consumer lacks owning header'
-                assert '#include "' + header.name + '"' in library.read_text(), 'Provider lacks its declaration header'
-                assert f'void {hidden}();' in library.read_text(), 'Private prototype not in .cpp'
-                assert not any(line.endswith(');') and visible in line for line in library.read_text().splitlines()), 'Exported prototype duplicated'
+            caller, definition = main.read_text(), library.read_text()
+            assert ('fn_visible();' in caller) == exported
+            assert 'fn_hidden' not in caller and 'void fn_hidden()' in definition
             command = write_build(native, [generated / p for p in manifest['translation_units']]); command[2] = '8'
             graph = native / 'build.ninja'; graph.write_text(graph.read_text().replace(' -MD ', ' -ftime-trace -MD '))
             start = time.perf_counter(); result = run(command, native); elapsed = (time.perf_counter()-start)*1000
@@ -85,35 +78,29 @@ def prove(work):
         try:
             step('local_only', 3, 2, 3, False)
             write('main', 'visible(); return 8;')
-            main, library, manifest = step('first_external_use', 1, 2, 2, True)
+            main, library, manifest = step('first_external_use', 1, 1, 1, True)
+            # Both scalar signatures use the same word return representation.
             original_main = (main.read_bytes(), main.stat().st_mtime_ns)
-            # bool and int use the same scalar include: only the exported prototype changes.
             write('provider', provider('int', 'return 8;'))
-            step('signature_header', 3, 2, 2, True)
-            assert original_main == (main.read_bytes(), main.stat().st_mtime_ns), 'Consumer C++ changed for a discarded return value'
-            header = generated / manifest['headers'][0]
-            header_snapshot = (header.read_bytes(), header.stat().st_mtime_ns)
+            step('scalar_signature', 3, 2, 1, True)
+            assert original_main == (main.read_bytes(), main.stat().st_mtime_ns)
             write('provider', provider('int', 'return 9;'))
             step('body_only', 2, 1, 1, True)
-            assert header_snapshot == (header.read_bytes(), header.stat().st_mtime_ns), 'Body edit rewrote header'
+            assert original_main == (main.read_bytes(), main.stat().st_mtime_ns)
             write('provider', provider('string', 'return "hello";'))
             step('string_signature', 3, 2, 2, True)
-            assert '#include <scpp/' in header.read_text(), 'Missing runtime type include'
-            # Compile the header alone: it must supply its own signature type requirements.
-            check = run(['clang++', '-std=c++23', '-stdlib=libc++', '-g0', '-Werror', '-x', 'c++-header',
-                         '-fsyntax-only', '-I', ROOT / 'runtime/generated/public', header])
-            assert check.returncode == 0, check.stderr
+            assert 'scpp::string fn_visible();' in main.read_text()
+            assert '#include <scpp/string/type.hpp>' in main.read_text()
             write('main', 'return 8;')
-            step('last_external_use_removed', 1, 2, 2, False)
-            assert not header.exists(), 'Obsolete header survived'
+            step('last_external_use_removed', 1, 1, 1, False)
             write('main', 'visible(); return 8;')
-            step('external_use_restored', 1, 2, 2, True)
+            step('external_use_restored', 1, 1, 1, True)
             step('noop', 0, 0, 0, True)
         finally:
             process.stdin.close(); process.wait(timeout=10)
             assert process.returncode == 0, process.stderr.read()
         reports[flavor] = rows
-        print(flavor + ': usage-based headers, header depfiles, private declarations and transitions passed', flush=True)
+        print(flavor + ': direct declarations, native rebuilds and dependency transitions passed', flush=True)
     (work / 'results.json').write_text(json.dumps(reports, indent=2))
 
 

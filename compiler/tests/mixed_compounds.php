@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/native_entry_fixture.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project, type_float64, binary_operator};
 
 function verify(bool $condition, string $message): void
@@ -81,7 +82,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$write = $entry->body()->statements[1];
 	verify(!$write->constant_known(), 'Compound write retained a stale constant');
 	verify($write->local_def() === $entry->body()->statements[0], 'Lost destination binding');
-	verify(!str_contains((new Cpp_Emitter())->emit($entry), 'scpp/arithmetic.hpp'), 'Addition requires no runtime helper');
+	verify(!str_contains(Lowered_Cpp_Program::standalone($entry), 'scpp/arithmetic.hpp'), 'Addition requires no runtime helper');
 	verify($write->conversion() === \scpp\compiler\value_conversion::numeric_floating, 'Missing compound RHS conversion');
 	$write->reset_preparation();
 	try {
@@ -109,7 +110,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (' . $x . '==9007199254740992.0) { echo "R"; } return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated prepared facts');
 	verify(str_contains($cpp, 'scpp::float64_divide('), 'Division bypassed checked helper');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('ABCDFFFHHR')];
@@ -126,7 +127,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. "if ($x !== 1.0 || $i !== 0) { return 9; }"
 		. "for ($x += 0.5; $i < 2; $i += step($i)) { continue; }"
 		. "if ($x !== 1.5 || $i !== 2) { return 9; } return 8;";
-	$fixtures[$flavor->name . '_loop_snapshots'] = ['cpp' => (new Cpp_Emitter())->emit($prepare($loops)), 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_loop_snapshots'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($loops)), 'stdout_hex' => ''];
 	foreach (['-=true', '/=null', '%=2.0'] as $invalid) {
 		rejects(fn() => $prepare($decl('1.0') . $x . $invalid . '; return 8;'), 'Unsupported compound');
 	}
@@ -144,11 +145,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. $fn('mutate_then_fail', $ref, 'void', $v . '/=zero(' . $v . '); return;')
 		. $fn('rhs_failure', $ref, 'void', $v . '+=zero(' . $v . ')/0; return;');
 	$observer = file_get_contents(__DIR__ . '/mixed_compounds_observer.cpp');
-	foreach (['add', 'subtract', 'multiply', 'divide', 'mutate_then_fail', 'rhs_failure'] as $name) {
-		$observer = str_replace('@' . $name . '@', '::App::' . $name . '_', $observer);
-	}
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry',
-		(new Cpp_Emitter())->emit($prepare($source . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($source . 'return 8;'), $observer), 'stdout_hex' => ''];
 	$directory = sys_get_temp_dir() . '/scpp-mixed-compounds-' . bin2hex(random_bytes(8));
 	mkdir($directory);
 	try {

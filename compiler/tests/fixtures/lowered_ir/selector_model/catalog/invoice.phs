@@ -1,0 +1,1 @@
+return Invoice::{same_discount.{amount},discount.{amount},price.{amount},factor,approved,credit,booked,id};

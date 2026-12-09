@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Cpp_Emitter, type_string,
+use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Lowered_Cpp_Program, type_string,
 	type_registry, diagnostic, diagnostic_group, ast_string_expression, Project_Compiler, Incremental_Preparation};
 
 function verify(bool $condition, string $message): void
@@ -51,14 +52,12 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		verify(!$local->constant_known() && ($local->constant() === null), 'Bytes copied into scalar facts');
 	}
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated facts');
 	verify(str_contains($cpp, '#include <scpp/string/type.hpp>'), 'Missing public string API');
-	verify(str_contains($cpp, 'scpp::string var_copy = var_first;'), 'Copy is not owning storage');
-	$argument = '"A\0000\0007\08?\?/", 10';
-	verify(str_contains($cpp, 'scpp::string{' . $argument . '}') && str_contains($cpp, 'scpp::echo_bytes(' . $argument . ')'),
-		'Expected byte-exact C++ spelling for both string construction and echo');
-	$direct = (new Cpp_Emitter())->emit($prepare('echo "direct"; return 8;'));
+	verify(preg_match('/\bscpp::string s\d+ = s\d+;/', $cpp) === 1, 'Copy is not owning storage');
+	verify(preg_match('/scpp::echo_bytes\("[^"\n]*", 10\);/', $cpp) === 1, 'Missing the explicit byte count for literal echo');
+	$direct = Lowered_Cpp_Program::standalone($prepare('echo "direct"; return 8;'));
 	verify(!str_contains($direct, 'scpp::string') && !str_contains($direct, '<scpp/string/type.hpp>'), 'Direct echo allocated storage');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("héllo\0world\nhéllo\0world\na\\nb!" . $boundary . $boundary . $escape_output)];
 	foreach ([

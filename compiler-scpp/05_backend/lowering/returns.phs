@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Lowered_Returns
+{
+	###:migration_stub:Lowered_Returns:method:returned_sequence_field
+	private function returned_sequence_field(ast_return_statement $statement): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Returns:method:return_value
+	private function return_value(ast_return_statement $statement): void
+	{
+	}
+}

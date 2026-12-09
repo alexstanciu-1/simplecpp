@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/syntax.php';
 use scpp\compiler\{flavor, source_file, Source_Frontend, Program_Frontend, Project_Compiler,
-	Incremental_Preparation, entry_target, Cpp_Program, Syntax_Cursor, Tokenizer, Namespace_Syntax, diagnostic_group, diagnostic, change_status};
+	Incremental_Preparation, entry_target, Lowered_Cpp_Program, Syntax_Cursor, Tokenizer, Namespace_Syntax, diagnostic_group, diagnostic, change_status};
 
 function verify(bool $condition, string $message): void
 {
@@ -74,7 +75,7 @@ foreach ([
 	[[$first, $second, $first], '', $one . "\n" . $two . "\n" . $one],
 	[[$first, new \scpp\compiler\cpp_scoped_declaration('', 'int global;'), $first], '', $one . "\nint global;\n\n" . $one],
 ] as [$fragments, $scope, $text]) {
-	$result = \scpp\compiler\Cpp_Emitter::join_scoped($fragments);
+	$result = \scpp\compiler\Cpp_Namespace::join($fragments);
 	verify([$result->scope, $result->declaration] === [$scope, $text], 'Scoped declaration changed');
 }
 
@@ -107,12 +108,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($entry->statements[2]->function_def()->namespace === 'Lib', 'Root lookup failed');
 	verify($entry->statements[2]->function_def()->short_name === 'ping', 'Short identity lost');
 	verify($entry->statements[2]->source_text() === $root_marker . 'Lib' . $separator . 'ping();', 'Original spelling lost');
-	$output = Cpp_Program::emit($program);
+	$output = Lowered_Cpp_Program::emit($program);
 	$outputs[] = $output->files;
 	$emitted = implode("\n", $output->files);
-	verify(str_contains($emitted, 'void LibZ5fns_ping_()'), 'A literal namespace separator must be escaped');
-	foreach (['App::Sub::fn_ping', 'Lib::fn_ping'] as $symbol) {
-		verify(str_contains($emitted, 'void fn_ping();') && str_contains($emitted, "\t" . $symbol . '();'),
+	$literal = 'fn_Lib_ns_ping';
+	$qualified = 'fn_Q_3_Lib_ns_4_ping';
+	verify(str_contains($emitted, "void $literal() {") && str_contains($emitted, "void $qualified() {"),
+		'A literal namespace separator collided with a qualified source name');
+	foreach (['fn_Q_3_App_ns_3_Sub_ns_4_ping', $qualified] as $symbol) {
+		verify(str_contains($emitted, "void $symbol();") && str_contains($emitted, "    $symbol();"),
 			'Missing qualified cross-unit name ' . $symbol);
 	}
 	if (isset($argv[1])) {
@@ -196,7 +200,7 @@ $mixed = $fixtures['php'];
 $mixed['app'] = $fixtures['cpp']['app'];
 $mixed['sub'] = $fixtures['js']['sub'];
 $mixed_program = (new Program_Frontend())->prepare_sources('main', $mixed, new entry_target(31));
-$mixed_output = Cpp_Program::emit($mixed_program);
+$mixed_output = Lowered_Cpp_Program::emit($mixed_program);
 verify($mixed_output->files === $outputs[0], 'Mixed-flavor namespace resolution differs');
 if (isset($argv[1])) {
 	foreach ($mixed_output->files as $path => $text) {
@@ -240,22 +244,19 @@ function exercise():int {
 PHS), flavor::php);
 verify(\scpp\compiler\Cpp_Identifier::artifact_key('A::B::vector_Product')
 	!== \scpp\compiler\Cpp_Identifier::artifact_key('A_ns_B::vector_Product'), 'Literal separator collided with a nested scope');
-$scoped_output = Cpp_Program::emit((new Program_Frontend())->prepare_sources('main', $scoped, new entry_target(31)));
+$scoped_output = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources('main', $scoped, new entry_target(31)));
 $exercise = $scoped_output->files[$scoped_output->source_units['exercise']];
-verify(str_contains($exercise, '(var_p)->value != var_position') && str_contains($exercise, 'const auto binary_left = (var_p)->value;'),
-	'Inert field/local comparison or ordered field/call snapshot changed');
-verify(str_contains($exercise, '"Billing::left"') && str_contains($exercise, '::App::Archive::fn_select_product('),
+verify(preg_match('/const int64_t (v\d+) = v\d+;.*?fn_Q_7_Billing_ns_13_replace_price\([^;]+;[^}]+}\s*if \(\1 == /s', $exercise) === 1,
+	'The field value must be captured before the mutating right operand');
+verify(str_contains($exercise, 'Billing\072\072left') && str_contains($exercise, ' = fn_Q_7_Archive_ns_14_select_product('),
 	'Scoped spelling corrupted a literal or changed a foreign call');
 $paths = \scpp\compiler\Cpp_Artifact_Names::paths($scoped_output, []);
 foreach (['Billing', 'Archive'] as $scope) {
 	$unit = $scoped_output->source_units[$scope];
 	verify($paths[$unit] === "units/$scope/$scope.cpp", 'Source directory lost namespace');
-	verify($paths['units/handle_' . $scope . '_ns_Product.hpp'] === "units/$scope/_support/handle_Product.hpp", 'Typed header location');
-	verify(str_contains($scoped_output->files[$unit], 'method_Product_price([[maybe_unused]] Product&'), 'Direct method lost its native scope');
-	$header = $scoped_output->files['units/handle_' . $scope . '_ns_Product.hpp'];
-	verify(str_contains($header, "namespace $scope {\nstruct Product;\nstruct owner_Product "), 'Scoped owner declaration');
-	$vector = $scoped_output->files['units/' . $scope . '_ns_vector_Product.hpp'];
-	verify(str_contains($vector, 'class vector_Product final') && !str_contains($vector, 'access_vector_Product'), 'Thin scoped vector');
+	$qualified = 'Q_7_' . $scope . '_ns_7_Product';
+	verify(str_contains($scoped_output->files[$unit], "struct r_$qualified {")
+		&& str_contains($scoped_output->files[$unit], "fn_{$qualified}_member_5_price("), 'Receiver layout or method lost its source scope');
 }
 if (isset($argv[1])) {
 	foreach ($scoped_output->files as $path => $text) {

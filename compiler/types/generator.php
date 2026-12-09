@@ -23,7 +23,7 @@ final class generator_type_definition extends type_definition implements iterabl
 	{
 		$name = Source_Names::resolve($function->short_name, $function->namespace);
 		parent::__construct('cursor:func:' . $name);
-		$this->cursor_name = Cpp_Emitter::qualified_path($name) . '_cursor';
+		$this->cursor_name = Cpp_Identifier::qualified_path($name) . '_cursor';
 		self::$functions ??= new \WeakMap();
 		self::$functions[$this] = \WeakReference::create($function);
 		$this->element = $element;

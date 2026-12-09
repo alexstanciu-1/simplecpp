@@ -1,0 +1,59 @@
+symbol func:main
+@entry()
+  v0 = argument_count.i64()
+  v1 = call.i64 show(v0)
+  return.checked_exit v1
+symbol func:show
+show(i64 p0)
+  s0 = slot.i64
+  s1 = slot.string
+  s2 = slot.i64
+  s3 = slot.string
+  s4 = slot.string
+  s5 = slot.string
+  s6 = slot.string
+  store.i64 s0, p0
+  scope.enter
+  init.string s1 bytes 410042 repeat 64
+  live s1 drop string at scope exit
+  store.i64 s2, 64
+  v0 = load.i64 s0
+  if.eq v0, 2 {
+    scope.enter
+    v1 = sub.i64(0, 1)
+    store.i64 s2, v1
+    scope.leave
+  }
+  v2 = load.i64 s2
+  init.string s3 bytes 430044 repeat v2 ; unwind to caller [s1:string]
+  live s3 drop string at scope exit
+  v3 = load.i64 s0
+  if.eq v3, 3 {
+    scope.enter
+    throw Exception "after initialization" ; unwind to caller [s3:string, s1:string]
+    scope.leave
+  }
+  echo.string s1 ; unwind to caller [s3:string, s1:string]
+  echo.string s3 ; unwind to caller [s3:string, s1:string]
+  copy.string s4, s1 ; unwind to caller [s3:string, s1:string]
+  live s4 drop string at scope exit
+  scope.enter
+  init.string s5 bytes 6e6577 ; unwind to caller [s4:string, s3:string, s1:string]
+  live s5 drop string at scope exit
+  move.string s1, s5
+  scope.leave ; drop [s5:string]
+  scope.enter
+  append.string s1, s4 ; unwind to caller [s4:string, s3:string, s1:string]
+  scope.leave
+  scope.enter
+  append.string s1, s1 ; unwind to caller [s4:string, s3:string, s1:string]
+  scope.leave
+  copy.string s6, s4 ; unwind to caller [s4:string, s3:string, s1:string]
+  live s6 drop string at scope exit
+  scope.enter
+  append.string s6, s1 ; unwind to caller [s6:string, s4:string, s3:string, s1:string]
+  scope.leave
+  echo.string s6 ; unwind to caller [s6:string, s4:string, s3:string, s1:string]
+  return.i64 17 ; drop [s6:string, s4:string, s3:string, s1:string]
+  scope.leave ; drop [s6:string, s4:string, s3:string, s1:string]
+  unreachable

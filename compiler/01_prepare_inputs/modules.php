@@ -14,6 +14,9 @@ enum change_status: int {
 /** Owns the selected graph; entry references a module owned by modules. */
 final class compilation_session
 {
+	/** CONSTANTS */
+	public const string REFLECTION_DISABLED = 'Generated reflection is disabled';
+
 	/** PROPERTIES */
 	/** @var module[] Native owning index. */
 	public private(set) array $modules /** array<string,module> */;
@@ -52,6 +55,7 @@ final class compilation_session
 	/** @param module[] $modules */
 	public function __construct(array $modules /** array<string,module> */, module $entry, string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, public private(set) bool $reflection = false)
 	{
+		if ($reflection) throw new \RuntimeException(self::REFLECTION_DISABLED);
 		$this->dependency_watches = new Dependency_Watches();
 		$this->preparation_work = new preparation_work();
 		$this->modules = $modules;

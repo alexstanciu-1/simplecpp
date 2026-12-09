@@ -1,0 +1,51 @@
+function once(Packet $p):Packet {echo "!";return $p;}
+function packet_tag(string $text, string $step, bool $fail): string {
+    echo $step;
+    if ($fail) throw new Exception("packet tag");
+    return $text;
+}
+function packet_data(): int { echo "C"; return 2; }
+
+interface ReplyConsumer { public function accept(mixed $reply): int; }
+class FirstField implements ReplyConsumer {
+    public override function accept(mixed $reply): int {
+        $before = (int)$reply["id"];
+        $reply["id"] = 0;
+        return $before;
+    }
+}
+function accept_reply(ReplyConsumer $consumer, mixed $reply): int {
+    return $consumer->accept($reply);
+}
+$reply mixed = ["id" => 73];
+if (accept_reply(new FirstField(), $reply) !== 73 || (int)$reply["id"] !== 73) { return 61; }
+$p Packet = {
+    right:{samples:[8],x:9},
+    left:{samples:[5],x:4},
+    tags:[packet_tag("long text beyond inline string capacity", "A", false), packet_tag("z", "B", cli_argc() === 2)],
+    data:[packet_data(),7]
+};
+$p->version = 3; $p->label = "old";
+$m = (mixed)once($p); $d = (dynamic)once($p);
+$p->left = {x:44,samples:[55]}; $p->right = {x:99,samples:[]};
+$p->version = 4; $p->data = [99]; $p->label = "new"; $p->tags = [];
+
+foreach ($m as $key => $value) {echo (string)$key, "|";}
+$left = $m["left"]; $right = $m["right"];
+foreach ($left as $ck => $cv) {echo (string)$ck, "|";}
+$lv = $left["samples"]; $rv = $right["samples"];
+echo (int)$left["x"], (int)$lv[0], (int)$right["x"], (int)$rv[0];
+$left["x"] = 70; echo (int)$right["x"];
+$data = $m["data"]; $tags = $m["tags"];
+echo (int)$m["version"], (string)$m["label"], (int)$data[0], (int)$data[1], (string)$tags[0], (string)$tags[1];
+
+foreach ($d as $second_key => $second_value) {echo (string)$second_key, "|";}
+$second_left = $d["left"]; $second_right = $d["right"];
+foreach ($second_left as $second_ck => $second_cv) {echo (string)$second_ck, "|";}
+$second_lv = $second_left["samples"]; $second_rv = $second_right["samples"];
+echo (int)$second_left["x"], (int)$second_lv[0], (int)$second_right["x"], (int)$second_rv[0];
+$second_left["x"] = 70; echo (int)$second_right["x"];
+$second_data = $d["data"]; $second_tags = $d["tags"];
+echo (int)$d["version"], (string)$d["label"], (int)$second_data[0], (int)$second_data[1], (string)$second_tags[0], (string)$second_tags[1];
+$a = asMixed($p); $b = asDynamic($p);
+$last_tags = $a["tags"]; echo count($last_tags), (int)$b["version"]; return 8;

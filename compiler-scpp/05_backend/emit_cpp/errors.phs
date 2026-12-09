@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Cpp_Errors
+{
+	###:migration_stub:Cpp_Errors:method:error_instruction
+	private function error_instruction(scalar_instruction $step, vector<string> $a): string
+	{
+		return "";
+	}
+}

@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Lowered_Native_Fields
+{
+	###:migration_stub:Lowered_Native_Fields:method:property_binding
+	private static function property_binding(ast_field_expression $field): ?runtime_function
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Native_Fields:method:published_field
+	private static function published_field(ast_field_expression $field): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Fields:method:native_field
+	private function native_field(ast_field_expression $field, scalar_place $out): lowered_runtime_call
+	{
+		throw new Exception("Unported Lowered_Native_Fields::native_field");
+	}
+}

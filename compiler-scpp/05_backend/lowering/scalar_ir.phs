@@ -1,0 +1,479 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Scalar instructions produce i64 values. Direct calls can also borrow i64 places. */
+enum scalar_opcode: string
+{
+	case file_enter = 'file.enter';
+	case file_try = 'file.try';
+	case file_finish = 'file.finish';
+	case is_zero = 'zero.i64';
+	case each_bound = 'check.each_bound';
+	case worker_limit = 'check.worker_limit';
+	case segment_next = 'advance.segment';
+	case segment_string_key = 'string_key.segment';
+	case segment_key = 'key.segment';
+	case segment_value = 'value.segment';
+	case segment_size = 'count.segment';
+	case segment_read = 'read.segment';
+	case segment_write = 'write.segment';
+	case pending_matches = 'match.pending';
+	case pending_rethrow = 'rethrow.pending';
+	case exit_check = 'check.entry_exit';
+	case error_init = 'init.error_storage';
+	case error_assign = 'assign.error_storage';
+	case error_make = 'make.exception';
+	case error_same = 'same.exception';
+	case error_owner_same = 'same.exception.owner';
+	case error_throw = 'throw.exception';
+	case error_file = 'file.exception';
+	case error_line = 'line.exception';
+	case error_present = 'present.exception';
+	case error_observe = 'observe.exception';
+	case error_lock = 'lock.exception';
+	case error_message = 'message.exception';
+	case result_success = 'success.result';
+	case result_failure = 'failure.result';
+	case result_present = 'present.result';
+	case result_copy_payload = 'copy_payload.result';
+	case result_payload = 'payload.result';
+	case result_error = 'error.result';
+	case carrier_checked = 'extract.checked.carrier';
+	case coalesce_checked = 'coalesce.checked.fallback';
+	case box_append = 'append_integer.box';
+	case box_size = 'count.box';
+	case box_has_index = 'has_index.box';
+	case box_floating = 'float64_bits.box';
+	case box_lookup = 'lookup.box';
+	case box_lookup_index = 'lookup_index.box';
+	case box_to_string = 'extract_string.box';
+	case box_boolean = 'boolean.box';
+	case box_null = 'null.box';
+	case box_string = 'string.box';
+	case box_assign = 'assign.box';
+	case box_set_index = 'set_index.box';
+	case box_read_index = 'read_index.box';
+	case box_container = 'container.box';
+	case box_integer = 'integer.box';
+	case box_copy = 'copy.box';
+	case box_read = 'read_integer.box';
+	case box_set = 'set_integer.box';
+	case box_extract = 'extract_integer.box';
+	case owner_present = 'present.owner';
+	case owner_same = 'same.owner';
+	case echo_int = 'echo.i64';
+	case echo_php_bool = 'echo.php_bool';
+	case byte_view = 'borrow.bytes.string';
+	case view_size = 'size.bytes.view';
+	case view_at = 'at.bytes.view';
+	case string_at = 'at.byte.string';
+	case string_set = 'set.byte.string';
+	case checked_byte = 'checked.byte';
+	case string_size = 'size.string';
+	case string_compare = 'compare.string';
+	case bytes_zero = 'zero.bytes';
+	case bytes_copy = 'copy.bytes';
+	case bytes_contains = 'contains.bytes';
+	case bytes_index = 'select.checked.bytes';
+	case byte_store = 'store.byte';
+	case byte_load = 'load.byte';
+	case hash_init = 'init.hash';
+	case hash_copy = 'copy.hash';
+	case hash_read = 'read.hash';
+	case hash_probe = 'probe.hash';
+	case hash_append = 'append.hash';
+	case hash_remove = 'remove.hash';
+	case hash_lock = 'lock.hash';
+	case hash_begin_live = 'begin_live.hash';
+	case hash_next_live = 'next_live.hash';
+	case hash_prune = 'prune.hash';
+	case hash_size = 'size.hash';
+	case hash_has = 'has.hash';
+	case hash_at = 'at.hash';
+	case hash_insert_record = 'insert.hash';
+	case hash_reserve = 'reserve.hash';
+	case hash_take = 'take.hash';
+	case hash_select = 'select.hash';
+	case hash_absent = 'require_absent.hash';
+	case hash_set = 'set.hash';
+	case hash_limit = 'iteration_limit.hash';
+	case hash_next_value = 'iteration_value.hash';
+	case hash_next = 'iteration_next.hash';
+	case vector_init = 'init.vector.i64';
+	case vector_append = 'append.vector.i64';
+	case vector_read_string = 'read_string.vector';
+	case vector_at = 'at.vector.i64';
+	case vector_set = 'set.vector.i64';
+	case collection_assign = 'assign.collection';
+	/** Consume a private source and release the replaced value before the next operation. */
+	case collection_move_replace = 'move.replace.collection';
+	case sequence_size = 'size.sequence';
+	case sequence_capacity = 'capacity.sequence';
+	case sequence_remove = 'remove.sequence';
+	case vector_size = 'size.vector.i64';
+	case vector_next = 'next.vector.i64';
+	case vector_copy = 'copy.vector.i64';
+	case vector_pack = 'snapshot.vector.i64';
+	case pack = 'pack.i64';
+	case pack_copy = 'copy.pack.i64';
+	case pack_size = 'count.pack.i64';
+	case pack_at = 'at.pack.i64';
+	case pack_set = 'set.pack.i64';
+	case add = 'add.i64';
+	case subtract = 'sub.i64';
+	case multiply = 'mul.i64';
+	case bit_or = 'or.i64';
+	case bit_xor = 'xor.i64';
+	case call = 'call.i64';
+	case await_child = 'await.child.i64';
+	case wait_child = 'wait.child.i64';
+	case timer = 'await.timer';
+	case argument_count = 'argument_count.i64';
+
+	###:migration_stub:class:scalar_opcode:method:is_error_operation
+	public function is_error_operation(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:scalar_opcode:method:is_boxed
+	public function is_boxed(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:scalar_opcode:method:is_hash
+	public function is_hash(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:class:scalar_opcode:method:may_throw
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+final class scalar_instruction implements lowered_operation
+{
+	public private(set) scalar_opcode $op;
+	public private(set) string $result;
+	public private(set) vector<ir_scalar_operand> $arguments;
+	public private(set) ?scalar_signature $callee;
+	public private(set) ?scalar_place $indirect;
+	public private(set) ?lowered_destructor $record_drop;
+
+	public function __construct(set:$op, set:$result, set:$arguments,
+		set:$callee, set:$indirect = null, set:$record_drop = null)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return $this->op->may_throw();
+	}
+}
+
+/** Common operand for a word or the original storage place. */
+abstract class ir_scalar_operand
+{
+}
+
+/** An immediate word or a register name. A present name preserves even the empty string. */
+final class ir_scalar_word extends ir_scalar_operand
+{
+	public private(set) int $immediate;
+	public private(set) ?string $register_name;
+
+	private function __construct(set:$immediate, set:$register_name)
+	{
+	}
+
+	public static function literal(int $value): ir_scalar_word
+	{
+		return new ir_scalar_word($value, null);
+	}
+
+	public static function reg(string $name): ir_scalar_word
+	{
+		return new ir_scalar_word(0, $name);
+	}
+}
+
+/** Local or borrowed storage. A projection retains its aggregate place. */
+final class scalar_place extends ir_scalar_operand
+{
+	public private(set) string $name;
+	public private(set) string $type;
+	public private(set) bool $global;
+	public private(set) ?scalar_place $aggregate;
+
+	public function __construct(set:$name, set:$type = 'i64', set:$global = false, set:$aggregate = null)
+	{
+	}
+}
+
+final class scalar_load implements lowered_operation
+{
+	public private(set) string $result;
+	public private(set) scalar_place $place;
+
+	public function __construct(set:$result, set:$place)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+final class scalar_store implements lowered_operation
+{
+	public private(set) scalar_place $place;
+	public private(set) ir_scalar_word $value;
+
+	public function __construct(set:$place, set:$value)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+/** The entry boundary returns a native int. Ordinary scalar functions return i64. */
+enum scalar_return: string
+{
+	case record_transfer = 'return.transfer';
+	case record_transfer_out = 'return.transfer.out';
+	case unreachable = 'unreachable';
+	case absent = 'return.void';
+	case result = 'return.result';
+	case sequence_transfer = 'return.sequence.transfer';
+	case string = 'return.string';
+	case owner = 'return.owner';
+	case integer = 'return.i64';
+	case reference = 'return.ref.i64';
+	case checked = 'return.checked_exit';
+	case proven = 'return.proven_exit';
+}
+
+/** A published default is present even when its value is null. A missing map key means no default. */
+interface ir_decode_default
+{
+}
+
+final class ir_scalar_default implements ir_decode_default
+{
+	public private(set) ?int $integer;
+	public private(set) ?string $bytes;
+
+	private function __construct(set:$integer, set:$bytes)
+	{
+	}
+
+	public static function number(int $value): ir_scalar_default
+	{
+		return new ir_scalar_default($value, null);
+	}
+
+	public static function text(string $value): ir_scalar_default
+	{
+		return new ir_scalar_default(null, $value);
+	}
+
+	public static function null_value(): ir_scalar_default
+	{
+		return new ir_scalar_default(null, null);
+	}
+}
+
+final class ir_callback_parameter_writer
+{
+	public private(set) function<string(scalar_signature,string)> $format;
+
+	public function __construct(set:$format)
+	{
+	}
+}
+
+final class ir_record_parameter_writer
+{
+	public private(set) function<string(string,string)> $format;
+
+	public function __construct(set:$format)
+	{
+	}
+}
+
+final class scalar_signature implements generator_owner_source
+{
+	public private(set) string $name;
+	public private(set) vector<string> $inputs;
+	public private(set) ?int $return_origin;
+	public private(set) bool $void;
+	public private(set) hash<string,int> $parameter_types;
+	public private(set) string $output;
+	public private(set) hash<ir_scalar_default,int> $defaults;
+	public private(set) ?int $variadic;
+	public private(set) hash<string,int> $owner_payloads;
+	public private(set) ?string $owner_result_payload;
+	public private(set) bool $async;
+	public private(set) hash<scalar_signature,int> $callbacks;
+	public private(set) vector<string> $native_headers;
+	public private(set) bool $record_result;
+	public private(set) hash<string,int> $default_symbols;
+	public private(set) ?string $sequence_element;
+	public private(set) ?lowered_record_table $record_table;
+	public private(set) bool $native_task_carrier;
+	public private(set) bool $noreturn;
+	public private(set) bool $static_method;
+
+	public function __construct(set:$name, set:$inputs, set:$return_origin,
+		set:$void, set:$parameter_types = [], set:$output = 'i64',
+		set:$defaults = [], set:$variadic = null, set:$owner_payloads = [],
+		set:$owner_result_payload = null, set:$async = false, set:$callbacks = [],
+		set:$native_headers = [], set:$record_result = false, set:$default_symbols = [],
+		set:$sequence_element = null, set:$record_table = null, set:$native_task_carrier = false,
+		set:$noreturn = false, set:$static_method = false)
+	{
+	}
+
+	public function owner_result(): bool
+	{
+		return $this->owner_result_payload !== null && $this->return_origin === null;
+	}
+
+	###:migration_stub:scalar_signature:method:indirect_result
+	public function indirect_result(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:scalar_signature:method:owned_task_result
+	public function owned_task_result(): bool
+	{
+		return false;
+	}
+
+	public function boxed_result(): bool
+	{
+		return $this->return_origin === null && ($this->output === "mixed" || $this->output === "dynamic");
+	}
+
+	public function string_result(): bool
+	{
+		return $this->output === "string" && $this->return_origin === null;
+	}
+
+	###:migration_stub:scalar_signature:method:parameters
+	public function parameters(string $value, string $place, string $view, string $pack,
+		?ir_record_parameter_writer $record = null, ?ir_callback_parameter_writer $callback = null): vector<string>
+	{
+		return [];
+	}
+}
+
+final class scalar_function
+{
+	public private(set) scalar_signature $signature;
+	private int $next_value = 0;
+	public vector<scalar_function> $closures = [];
+	public vector<scalar_place> $places = [];
+	public vector<lowered_step> $instructions = [];
+	public hash<scalar_signature,string> $signatures = [];
+	public hash<lowered_layout,string> $layouts = [];
+	public hash<lowered_layout,string> $owned_layouts = [];
+	public hash<lowered_record_table,string> $record_tables = [];
+	public hash<scalar_place,string> $globals = [];
+	public hash<bool,string> $type_ids = [];
+	public hash<vector<string>,string> $type_sets = [];
+	public hash<bool,string> $interface_ids = [];
+	public hash<hash<scalar_signature,string>,string> $implementations = [];
+	public hash<int,string> $constants = [];
+	public hash<lowered_destructor,string> $destructors = [];
+	public bool $structured_control = false;
+	public ?lowered_region $region = null;
+	public ?scalar_return $return_kind = null;
+	public ?ir_scalar_operand $return_value = null;
+
+	public function __construct(set:$signature)
+	{
+	}
+
+	###:migration_stub:scalar_function:method:define
+	public function define(scalar_opcode $op, vector<ir_scalar_operand> $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
+	{
+		return "";
+	}
+
+	###:migration_stub:scalar_function:method:require_owner
+	public function require_owner(scalar_place $owner, ?lowered_layout $layout, bool $callable = false): scalar_place
+	{
+		throw new Exception("Unported scalar_function::require_owner");
+	}
+
+	###:migration_stub:scalar_function:method:interface_target
+	public function interface_target(scalar_place $owner, scalar_signature $contract): scalar_place
+	{
+		throw new Exception("Unported scalar_function::interface_target");
+	}
+
+	###:migration_stub:scalar_function:method:base_place
+	public function base_place(scalar_place $place, string $owner): scalar_place
+	{
+		throw new Exception("Unported scalar_function::base_place");
+	}
+
+	###:migration_stub:scalar_function:method:field
+	public function field(scalar_place $base, string $field): scalar_place
+	{
+		throw new Exception("Unported scalar_function::field");
+	}
+
+	###:migration_stub:scalar_function:method:temporary_place
+	public function temporary_place(string $type): scalar_place
+	{
+		throw new Exception("Unported scalar_function::temporary_place");
+	}
+
+	###:migration_stub:scalar_function:method:place
+	public function place(string $type = 'i64'): scalar_place
+	{
+		throw new Exception("Unported scalar_function::place");
+	}
+
+	###:migration_stub:scalar_function:method:load
+	public function load(scalar_place $place): string
+	{
+		return "";
+	}
+
+	###:migration_stub:scalar_function:method:store
+	public function store(scalar_place $place, ir_scalar_word $value): void
+	{
+	}
+
+	###:migration_stub:scalar_function:method:dump
+	public function dump(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:scalar_function:method:dump_steps
+	private function dump_steps(vector<lowered_step> $steps): string
+	{
+		return "";
+	}
+
+	###:migration_stub:scalar_function:method:dump_exit
+	private function dump_exit(scalar_return $kind, ir_scalar_operand $value): string
+	{
+		return "";
+	}
+}

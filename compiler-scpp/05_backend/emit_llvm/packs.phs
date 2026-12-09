@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Scalar_Llvm_Packs
+{
+	private const string PACK_DECLARATIONS = "%pack = type { ptr, i64 }\ndeclare ptr @scpp_scalar_element(ptr, i64, i64)\ndeclare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+	private int $next_access = 0;
+
+	###:migration_stub:Scalar_Llvm_Packs:method:fixed_instruction
+	private function fixed_instruction(scalar_instruction $step, vector<string> $args, Llvm_Control $flow, vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm_Packs:method:pack_instruction
+	private function pack_instruction(scalar_instruction $step, Llvm_Control $flow, vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+}

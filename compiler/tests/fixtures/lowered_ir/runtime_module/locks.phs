@@ -1,0 +1,49 @@
+function check_locks(bool $fail): int {
+    $held = fs_lock_empty();
+    $previous = $held;
+    $other = fs_lock_empty();
+    $value bool = false;
+    take($value, $error, $ok) = fs_lock_try($held, "receipt.csv");
+    if (!$ok || !$value) { return 61; }
+    try { replace_lock_snapshot($held); }
+    catch (Exception $expected) {
+        if ($expected->get_message() !== "snapshot") { return 72; }
+    }
+    take($value, $error, $ok) = fs_lock_try($other, "snapshot.lock");
+    if (!$ok || !$value) { return 73; }
+    take($value, $error, $ok) = fs_lock_release($other);
+    if (!$ok || !$value) { return 74; }
+    $alias = $held;
+    take($value, $error, $ok) = fs_lock_release($previous);
+    if (!$ok || !$value) { return 62; }
+    take($value, $error, $ok) = fs_lock_try($other, "receipt.csv", true);
+    if (!$ok || $value) { return 63; }
+    take($value, $error, $ok) = fs_lock_try($alias, "other.lock");
+    if ($ok || !$error || $value) { return 64; }
+    $moved = fs_lock_empty();
+    take($moved, $error, $ok) = fs_lock_transfer($alias);
+    if (!$ok) { return 65; }
+    take($moved, $error, $ok) = fs_lock_transfer($held);
+    if ($ok || !$error) { return 66; }
+    take($value, $error, $ok) = fs_lock_release($held);
+    if (!$ok || !$value) { return 67; }
+    take($value, $error, $ok) = fs_lock_try($other, "receipt.csv");
+    if (!$ok || $value) { return 68; }
+    $release = $moved;
+    take($value, $error, $ok) = fs_lock_release($release);
+    if (!$ok || !$value) { return 69; }
+    take($value, $error, $ok) = fs_lock_try($other, "receipt.csv", true);
+    if (!$ok || !$value) { return 70; }
+    take($value, $error, $ok) = fs_lock_try($previous, "receipt.csv", true);
+    if (!$ok || !$value) { return 71; }
+    if ($fail) { throw new Exception("release on exit"); }
+    return 0;
+}
+
+function replace_lock_snapshot(file_lock_handle $copy): void {
+    $copy = fs_lock_empty();
+    $held bool = false;
+    take($held, $error, $ok) = fs_lock_try($copy, "snapshot.lock");
+    if (!$ok || !$held) { throw new Exception("acquire"); }
+    throw new Exception("snapshot");
+}

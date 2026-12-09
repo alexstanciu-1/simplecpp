@@ -1,4 +1,4 @@
-"""Warm task and ownership-header caches must reproduce cold emission across edits."""
+"""Resident task and owner declarations must reproduce cold emission across edits."""
 import os
 from pathlib import Path
 import subprocess
@@ -23,8 +23,8 @@ def verify(work):
     app.mkdir()
     (app / 'module.json').write_text('{}')
     main = app / 'main.phs'
-    template = (ROOT / 'tools/api_generator/templates/ownership/application_handles.cpp.tpl').read_bytes()
-    header = Path('units/support/application_handles.hpp')
+    entry_unit = Path('units/app/main.cpp')
+    model_unit = Path('units/app/model.cpp')
     model = app / 'model.phs'
     original = '<?php\nasync function readValue():int {return 1;} $m=model(); return 8;'
     string_task = '<?php\nasync function readValue():string {return "ok";} return 8;'
@@ -49,16 +49,17 @@ def verify(work):
                     assert cold_errors.read() == (warning if i else '')
                 files = artifacts(output)
                 assert files == artifacts(cold_output), i
-                tasks = {p for p in files if p.name.startswith('scpp_async_task_') and p.suffix == '.hpp'}
+                entry = files[entry_unit]
                 if i == 0:
-                    assert not tasks and header not in files
+                    assert b'fn_readValue(' not in entry and model_unit not in files
                 elif i == 2:
-                    assert len(tasks) == 1 and tasks.isdisjoint(int_tasks) and header not in files, tasks
+                    assert b'scpp::string& task_result' in entry and b'fn_model(' not in entry
+                    assert model_unit not in files
                 else:
-                    assert header in files, list(files)
-                    assert len(tasks) == 1 and files[header] == template
+                    assert b'scpp_ir::task_i64 fn_readValue()' in entry
+                    assert b'scpp_ir::control* fn_model();' in entry
+                    assert b'scpp_ir::control* fn_model() {' in files[model_unit]
                     if i == 1:
-                        int_tasks = tasks
                         initial_output = files
                     else:
                         assert files == initial_output

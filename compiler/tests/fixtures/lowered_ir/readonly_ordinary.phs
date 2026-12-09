@@ -1,0 +1,27 @@
+struct Point { public int $n=2; }
+class Item { public int $n=3; }
+function point(const Point &$v):int {return $v->n;}
+function update(const Item &$v):void {$v->n=9;}
+function text(const string &$v,string &$writer):int {$writer="wxyz";return strlen($v);}
+function bytes(const fixed_array<byte,3> &$v):int {return (int)$v[1];}
+function apply(const function<int(int)> &$op,int $v):int {return $op($v);}
+function identity(int $v):int {return $v;}
+function replace_owner(const shared<Point> &$view, shared<Point> &$writer):int {
+    $writer = new Point();
+    $writer->n = 8;
+    return $view->n;
+}
+function weak_value(const weak<Point> &$view):int {
+    $owner = lock($view);
+    return $owner->n;
+}
+$owner = new Point();
+if (replace_owner($owner,$owner) !== 8) {return 1;}
+$watch = weak($owner);
+if (weak_value($watch) !== 8) {return 2;}
+$p Point; $item=new Item();update($item);$s="a";$a fixed_array<byte,3>=[1,2,3];
+$f function<int(int)>=identity(...);
+$read function<int(const Point&)> = point(...);
+if ($read($p) !== 2) {return 3;}
+if (point($p)*$item->n*text($s,$s)*bytes($a)*apply($f,1) !== 144) {return 4;}
+return 8;

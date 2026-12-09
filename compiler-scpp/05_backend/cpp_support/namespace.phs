@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Assemble C++ fragments in their assigned native namespaces. */
+final class Cpp_Namespace
+{
+	###:migration_stub:class:Cpp_Namespace:method:join
+	public static function join(vector<cpp_scoped_declaration> $fragments): cpp_scoped_declaration
+	{
+		throw new Exception("Declaration stub");
+	}
+
+	###:migration_stub:class:Cpp_Namespace:method:body
+	public static function body(string $root, string $body): string
+	{
+		return "";
+	}
+}

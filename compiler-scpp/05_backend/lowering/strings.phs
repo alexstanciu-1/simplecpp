@@ -1,0 +1,248 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Output one prepared byte string with its explicit length. */
+final class lowered_output implements lowered_operation, generator_state_step
+{
+	public private(set) string $bytes;
+
+	public function __construct(set:$bytes)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Repeat a byte literal and output its owned temporary within this full expression. */
+final class lowered_repeat_output implements lowered_operation
+{
+	public private(set) string $bytes;
+	public private(set) ir_scalar_word $count;
+
+	public function __construct(set:$bytes, set:$count)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Construct string storage from a byte literal, optionally repeating it before publication. */
+final class lowered_string_init implements lowered_operation
+{
+	public private(set) scalar_place $place;
+	public private(set) string $bytes;
+	public private(set) ?ir_scalar_word $count;
+
+	public function __construct(set:$place, set:$bytes, set:$count)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Construct the executable-relative path string for a prepared PHP source location. */
+final class lowered_source_path implements lowered_operation
+{
+	public private(set) scalar_place $place;
+	public private(set) string $path;
+
+	public function __construct(set:$place, set:$path)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** String-to-string operations on resolved places. Only construction starts a new lifetime. */
+enum string_transfer: string
+{
+	case copy = 'copy';
+	case replace = 'replace';
+	case move = 'move';
+	case append = 'append';
+}
+
+/** Transfer binary string contents between two resolved storage locations. */
+final class lowered_string_transfer implements lowered_operation
+{
+	public private(set) string_transfer $op;
+	public private(set) scalar_place $destination;
+	public private(set) scalar_place $source;
+
+	public function __construct(set:$op, set:$destination, set:$source)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return $this->op !== string_transfer::move;
+	}
+}
+
+/** Construct an owned string using the formatter selected during preparation. */
+final class lowered_string_format implements lowered_operation
+{
+	public private(set) scalar_place $place;
+	public private(set) string $formatter;
+	public private(set) ir_scalar_word $value;
+
+	public function __construct(set:$place, set:$formatter, set:$value)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Reserve the result across its argument evaluation scope. Its lifetime starts on successful return. */
+final class lowered_string_result implements lowered_operation
+{
+	public private(set) scalar_place $place;
+
+	public function __construct(set:$place)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+/** Read one initialized binary string for output. */
+final class lowered_string_echo implements lowered_operation
+{
+	public private(set) scalar_place $place;
+
+	public function __construct(set:$place)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Lower output operands in written order. A repeated literal owns its result through the echo call. */
+trait Lowered_String_Output
+{
+	/** Use the formatter preparation selected and hold a user receiver through dispatch. */
+	###:migration_stub:Lowered_String_Output:method:format_string
+	private function format_string(scalar_place $place, ast_expression $input, callable_signature $formatter): void
+	{
+	}
+
+	###:migration_stub:Lowered_String_Output:method:native_formatter_input
+	private function native_formatter_input(ast_expression $input): lowered_runtime_argument
+	{
+		throw new Exception("Unported native_formatter_input");
+	}
+
+	###:migration_stub:Lowered_String_Output:method:literal_repeat
+	private function literal_repeat(ast_expression $v): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_String_Output:method:string_literal_slot
+	private function string_literal_slot(string $bytes): scalar_place
+	{
+		throw new Exception("Unported string_literal_slot");
+	}
+
+	/** Use the conversion selected for a typed destination, cast or interpolation. */
+	###:migration_stub:Lowered_String_Output:method:converted_text
+	private function converted_text(scalar_place $place, ast_expression $input, int $conversion): lowered_runtime_call
+	{
+		throw new Exception("Unported converted_text");
+	}
+
+	/** Render the name or string backing of an already selected enum tag. */
+	###:migration_stub:Lowered_String_Output:method:enum_text
+	private function enum_text(scalar_place $place, enum_type_definition $type, ir_scalar_word $tag_value, bool $name): lowered_runtime_call
+	{
+		throw new Exception("Unported enum_text");
+	}
+
+	/** Publish a new lifetime immediately after successful construction, before later operands. */
+	###:migration_stub:Lowered_String_Output:method:initialize_string
+	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
+	{
+	}
+
+	###:migration_stub:Lowered_String_Output:method:string_comparison_operand
+	private static function string_comparison_operand(ast_expression $expression): bool
+	{
+		return false;
+	}
+
+	/** Stabilize both string payloads in evaluation order before comparing their bytes. */
+	###:migration_stub:Lowered_String_Output:method:compare_strings
+	private function compare_strings(ast_binary_expression $expr): string
+	{
+		return "";
+	}
+
+	/** Names and calls returning a reference designate live source storage. */
+	###:migration_stub:Lowered_String_Output:method:borrowed_string
+	private function borrowed_string(ast_expression $expr): bool
+	{
+		return false;
+	}
+
+	/** Reuse borrowed storage or materialize an owned expression in the active scope. */
+	###:migration_stub:Lowered_String_Output:method:string_operand
+	private function string_operand(ast_expression $expr, int $conversion = value_conversion::identity): scalar_place
+	{
+		throw new Exception("Unported string_operand");
+	}
+
+	/** Stabilize a temporary receiver until its checked read completes. */
+	###:migration_stub:Lowered_String_Output:method:string_byte
+	private function string_byte(ast_index_expression $expr): ir_scalar_word
+	{
+		throw new Exception("Unported string_byte");
+	}
+
+	/** Convert the assigned scalar before checking the destination byte index. */
+	###:migration_stub:Lowered_String_Output:method:byte_operand
+	private function byte_operand(ast_expression $expr, int $conversion): ir_scalar_word
+	{
+		throw new Exception("Unported byte_operand");
+	}
+
+	/** Select the destination once. An effectful RHS can replace its owner or change its contents. */
+	###:migration_stub:Lowered_String_Output:method:append_string_field
+	private function append_string_field(ast_property_compound $site): void
+	{
+	}
+
+	/** Keep RHS temporaries live through mutation and release them at the statement boundary. */
+	###:migration_stub:Lowered_String_Output:method:string_assignment
+	private function string_assignment(ast_assignment_statement $s): void
+	{
+	}
+
+	/** Accept a literal or a positional repeat with an already resolved scalar count. */
+	###:migration_stub:Lowered_String_Output:method:output
+	private function output(ast_echo_statement $statement): void
+	{
+	}
+}

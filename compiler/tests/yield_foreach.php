@@ -3,7 +3,8 @@
 declare(strict_types=1);
 // Reuse the baseline helpers and run its PHP contracts; native fixtures below focus on suspended foreach.
 require __DIR__ . '/yield.php';
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, Incremental_Project};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, flavor, source_file, Source_Frontend, entry_target, Incremental_Project};
 $fixtures = [];
 foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$v = static fn(string $name): string => ($flavor === flavor::php ? '$' : '') . $name;
@@ -27,7 +28,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$prepare = static fn(string $text) => (new Source_Frontend())->prepare(new source_file('yield_foreach', $text, $flavor), new entry_target(31));
 	$emit = static function (string $name, string $text, string $expected) use (&$fixtures, $prepare, $flavor): void {
 		$start = hrtime(true); $entry = $prepare($text); $elapsed = hrtime(true) - $start;
-		$before = serialize($entry); $start = hrtime(true); $cpp = (new Cpp_Emitter())->emit($entry);
+		$before = serialize($entry); $start = hrtime(true); $cpp = Lowered_Cpp_Program::standalone($entry);
 		$elapsed += hrtime(true) - $start;
 		verify(serialize($entry) === $before, 'Lowering mutated preparation');
 		$fixtures[$flavor->name . '_' . $name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected), 'compiler_ms' => $elapsed / 1e6];
@@ -59,13 +60,15 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$emit('existing_' . $family, $factory . $existing . $main, '1010');
 		// Move a suspended cursor: borrowed receiver access must use the destination frame.
 		$entry = $prepare($factory . $producer . 'return 8;');
-		$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+		$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+		$capture = ['vector', 'hash', 'mixed', 'dynamic'][$family];
+		$cpp = cursor_fixture($cpp, 'stream', 'int64_t', 'const auto& source', "new scpp_ir::generator_$capture(source)");
 		$cpp .= <<<'CPP'
 int main() {
-    auto original = App::stream_(App::make_());
+    auto original = cursor_test::cursor(scpp_scalar::fn_make());
     scpp::int64 out = 0;
     if (!original.next(out) || out != 10) return 1;
-    auto cursor = static_cast<App::stream_cursor&&>(original);
+    auto cursor = static_cast<cursor_test::cursor&&>(original);
     if (original.next(out) || !cursor.next(out) || out != 20 || cursor.next(out)) return 2;
     return 8;
 }
@@ -107,24 +110,26 @@ CPP;
 	$setup = $local('owner', 'new Box()') . $v('owner') . $member . 'items[]=5;' . $v('owner') . $member . 'items[]=6;';
 	$emit('shared_field', $box . $owner_stream . $setup . $loop('owners(' . $v('owner') . ')', 'echo ' . $v('value') . ';') . 'return 8;', '56');
 	$entry = $prepare($box . $owner_stream . 'return 8;');
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'owners', 'int64_t', 'scpp_ir::control* source', 'scpp_ir::retain_shared(source)') . weak_cursor_probe();
 	$cpp .= <<<'CPP'
 int main() {
-    auto owner = App::owner_Box::make();
-    owner->items.append(scpp::int64{5}); owner->items.append(scpp::int64{6});
-    App::weak_Box weak(owner);
+    auto fields = [](scpp_ir::control* ptr) { return static_cast<scpp_scalar::r_Box*>(scpp_ir::require(ptr)); };
+    auto owner = scpp_ir::own_record(scpp_scalar::r_Box{});
+    fields(owner)->f_items.append(scpp::int64{5}); fields(owner)->f_items.append(scpp::int64{6});
+    cursor_test::weak weak(owner);
     scpp::int64 value = 0;
     {
-        auto original = App::owners_(owner);
-        owner = {};
+        auto original = cursor_test::cursor(owner);
+        scpp_ir::drop_shared(scpp_ir::take(owner));
         if (!original.next(value) || value != 5) return 1;
-        auto cursor = static_cast<App::owners_cursor&&>(original);
+        auto cursor = static_cast<cursor_test::cursor&&>(original);
         if (original.next(value) || !cursor.next(value) || value != 6 || !weak.lock()) return 2;
         if (cursor.next(value) || weak.lock()) return 3;
     }
-    owner = App::owner_Box::make(); owner->items.append(scpp::int64{9}); weak = App::weak_Box(owner);
+    owner = scpp_ir::own_record(scpp_scalar::r_Box{}); fields(owner)->f_items.append(scpp::int64{9}); weak = cursor_test::weak(owner);
     {
-        auto cursor = App::owners_(owner); owner = {};
+        auto cursor = cursor_test::cursor(owner); scpp_ir::drop_shared(scpp_ir::take(owner));
         if (!cursor.next(value)) return 4;
     }
     if (weak.lock()) return 5;
@@ -137,10 +142,11 @@ CPP;
 
 	$checked = str_replace('Iterator<int>', 'Iterator<byte>', $vector_producer);
 	$entry = $prepare(str_replace('=20;', '=300;', $vector_factory) . $checked . 'return 8;');
-	$cpp = rename_fixture_main('source_main', (new Cpp_Emitter())->emit($entry));
+	$cpp = rename_fixture_main('source_main', Lowered_Cpp_Program::standalone($entry));
+	$cpp = cursor_fixture($cpp, 'stream', 'uint8_t', 'const scpp::vector_int64& source', 'new scpp_ir::generator_vector(source)');
 	$cpp .= <<<'CPP'
 int main() {
-    auto cursor = App::stream_(App::make_());
+    auto cursor = cursor_test::cursor(scpp_scalar::fn_make());
     scpp::uint8 value = 0;
     if (!cursor.next(value) || value != 10) return 1;
     bool caught = false;

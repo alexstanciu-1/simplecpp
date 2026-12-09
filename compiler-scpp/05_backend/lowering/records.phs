@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Lowered_Records
+{
+	use Lowered_Record_Values;
+
+	###:migration_stub:Lowered_Records:method:record_local
+	private function record_local(ast_local_declaration $local): void
+	{
+	}
+
+	###:migration_stub:Lowered_Records:method:arm_copied_fields
+	private function arm_copied_fields(scalar_place $slot): void
+	{
+	}
+
+	###:migration_stub:Lowered_Records:method:signature_layouts
+	private function signature_layouts(ast_function_declaration $fn): void
+	{
+	}
+
+	###:migration_stub:Lowered_Records:method:initialize_record
+	private function initialize_record(scalar_place $place, ast_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Records:method:record_arguments
+	private function record_arguments(record_type_definition $type, ast_expression $source, ?ast_expression $call): hash<ir_scalar_operand,string>
+	{
+		throw new Exception("Unported Lowered_Records::record_arguments");
+	}
+
+	###:migration_stub:Lowered_Records:method:initialize_fields
+	private function initialize_fields(scalar_place $base, record_type_definition $type, hash<ir_scalar_operand,string> $values): void
+	{
+	}
+
+	###:migration_stub:Lowered_Records:method:declared_fields
+	private function declared_fields(scalar_place $base, record_type_definition $type, hash<ir_scalar_operand,string> $values, hash<ir_scalar_operand,string> $parameters = []): void
+	{
+	}
+}

@@ -35,6 +35,7 @@ list(APPEND generator_sources ${php_generator_source}
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/position_index.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/concrete_index.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/hash_storage.hpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/weak_identity_table.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/boxed/value_kinds.def
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/shared_vector_storage.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/vector_element_layout.hpp
@@ -115,7 +116,8 @@ string(JSON hash_publication_type ERROR_VARIABLE hash_publication_error TYPE "${
 if(hash_publication_type STREQUAL "OBJECT")
   list(APPEND runtime_outputs ${runtime_generated}/src/hash.cpp
     ${runtime_generated}/public/scpp/detail/concrete_index.hpp
-    ${runtime_generated}/public/scpp/detail/hash_storage.hpp)
+    ${runtime_generated}/public/scpp/detail/hash_storage.hpp
+    ${runtime_generated}/public/scpp/detail/weak_identity_table.hpp)
 endif()
 if(hash_publication_type STREQUAL "OBJECT" OR vector_publication_type STREQUAL "OBJECT")
   list(APPEND runtime_outputs ${runtime_generated}/public/scpp/detail/collection_operations.hpp)
@@ -471,8 +473,12 @@ if(BUILD_TESTING)
   add_test(NAME compiler_last_use_transfer COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/last_use_transfer_quick.py)
   add_test(NAME compiler_collection_transfer COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/collection_transfer.py --quick)
   add_test(NAME compiler_destination_append COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/destination_append.py --quick-runtime $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_destination_append COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_destination_append.py $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_sequence_assignment COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_sequence_assignment.py --archive $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_vector_operations COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/vector_operations.php)
-  scpp_fixture_test(vector_operations php php-negative)
+  scpp_fixture_test(vector_operations php php-negative php-append-atomic-overflow php-replace-conversion-before-bounds)
   add_test(NAME compiler_carrier_values COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/carrier_values.php)
   scpp_fixture_test(carrier_values php php-false-guards php-false-pairs php-nullable-pairs php-false-equality php-nullable-equality php-peer-failure)
   add_test(NAME compiler_bool_sentinel_equality_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py
@@ -508,7 +514,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_boxed_scalars_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/strings_native.py
     --fixture boxed_scalars.php --cases php-mixed php-dynamic-mutating php-mixed-bad-pair php-container-incremental-1)
   add_test(NAME compiler_hash_operations COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/hash_operations.php)
-  scpp_fixture_test(hash_operations php php-missing)
+  scpp_fixture_test(hash_operations php php-missing php-atomic-replace php-atomic-miss)
   add_test(NAME compiler_weak_hash COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_hash.py
     ${PHP_EXECUTABLE} ${CMAKE_CXX_COMPILER} ${native_facts} $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_weak_key_map COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_map.py)
@@ -598,10 +604,10 @@ if(BUILD_TESTING)
   scpp_fixture_test(enum_from_value php_widths php_miss_1)
   set_tests_properties(compiler_enum_from_value compiler_enum_from_value_native PROPERTIES TIMEOUT 120)
   add_test(NAME compiler_enum_name COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/enum_name.php)
-  scpp_fixture_test(enum_name php)
+  scpp_fixture_test(enum_name php php_invalid_native)
   set_tests_properties(compiler_enum_name compiler_enum_name_native PROPERTIES TIMEOUT 120)
   add_test(NAME compiler_enum_strings COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/enum_strings.php)
-  scpp_fixture_test(enum_strings php)
+  scpp_fixture_test(enum_strings php php_nullable php_wide_tags)
   set_tests_properties(compiler_enum_strings compiler_enum_strings_native PROPERTIES TIMEOUT 120)
   add_test(NAME compiler_enum_methods COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/enum_methods.php)
   scpp_fixture_test(enum_methods php php_argument_replaces_receiver)
@@ -773,6 +779,112 @@ if(BUILD_TESTING)
   set_tests_properties(compiler_logical_native PROPERTIES TIMEOUT 60)
   scpp_fixture_test(arithmetic php php_division_by_zero)
   set_tests_properties(compiler_arithmetic_native PROPERTIES TIMEOUT 60)
+  add_test(NAME compiler_lowered_ir_scalar COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_mutable COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --mutable --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_reference COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --reference --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_reference_return COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --reference-return --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_cross_reference COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --cross-reference --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_function_calls COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --function-calls --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_records COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --records --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_record_edits COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --record-edits --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_flow COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --flow --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_flow_guards COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --flow-guards --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_flow_exhaust COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --flow-exhaust --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_flow_pack COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --flow-pack --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_publication COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_publication.php)
+  add_test(NAME compiler_lowered_ir_cleanup COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_cleanup.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  foreach(flavor IN ITEMS phs cpp js)
+    add_test(NAME compiler_lowered_ir_interpolation_${flavor} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_interpolation.py ${flavor} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
+  add_test(NAME compiler_lowered_ir_conditional COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_conditional.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  foreach(error_case IN ITEMS error_take error_result error_regions error_exits)
+    add_test(NAME compiler_lowered_ir_${error_case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_errors.py --case ${error_case} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
+  foreach(collection_case IN ITEMS narrow_vector_fields vector_prices fixed_bytes record_filter record_map record_transforms record_vectors record_vector_drop_order sequence_snapshot sequence_stored_record named_vector_callback private_readers weak_hash boxed_record_vectors boxed_record_casts hash_prices owner_hash value_hash hash_literals hash_nested_fields hash_authored_cleanup hash_record_string hash_record_vector hash_record_shared hash_record_shared_drop hash_record_two_shared hash_record_mixed hash_record_embedded hash_record_siblings lowering_audit traverse_records hash_named_record_values hash_record_values hash_record_cleanup writable_records writable_vector await_vector yield_vector yield_key_vector parallel_segments)
+    add_test(NAME compiler_lowered_ir_${collection_case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_collections.py --case ${collection_case} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
+  foreach(method_case IN ITEMS methods dispatch)
+    add_test(NAME compiler_lowered_ir_${method_case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py ${method_case} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
+  add_test(NAME compiler_lowered_ir_callables COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py callables --llvm-only --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_generator COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_suspension.py generator --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  set(selector_json_args)
+  if(TARGET scpp_json)
+    set(selector_json_args --json $<TARGET_FILE:scpp_json>)
+  endif()
+  add_test(NAME compiler_lowered_ir_selector_handle COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_selector_handle.py --quick --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime> ${selector_json_args})
+  if(TARGET scpp_filesystem)
+    add_test(NAME compiler_lowered_ir_runtime_module COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_modules.py --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime> --filesystem $<TARGET_FILE:scpp_filesystem>)
+  endif()
+  foreach(suspension_case IN ITEMS receiver await finally finally_transfer handler keyed keyed_text)
+    add_test(NAME compiler_lowered_ir_${suspension_case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_suspension.py ${suspension_case} --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  endforeach()
+  add_test(NAME compiler_unique_preparation COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/unique_preparation.php)
+  add_test(NAME compiler_lowered_ir_unique_calls COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_string_calls.py --unique --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_string_calls COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_string_calls.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_string_lifetime COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_cleanup.py --string-lifetime --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_owner_lifetime COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_cleanup.py --owner-lifetime --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_structured COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_structured.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
+  add_test(NAME compiler_lowered_ir_call_guards COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_scalar.py --call-guards --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_arithmetic_argument_order COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/arithmetic_argument_order.py --quick --cxx ${CMAKE_CXX_COMPILER})
   add_test(NAME arithmetic_runtime COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/arithmetic_runtime.py)
@@ -786,6 +898,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_conditions COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/conditions.php)
   scpp_fixture_test(conditions php php_checked_assignment)
   add_test(NAME compiler_reference_parameters COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reference_parameters.php)
+  add_test(NAME compiler_lowered_ir_private_reader_edits COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_private_readers.py)
   add_test(NAME compiler_count_reader_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/count_reader_native.py --quick)
   add_test(NAME compiler_readonly_parameters_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/readonly_parameters_native.py)
   add_test(NAME compiler_scoped_field_borrow_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scoped_field_borrow_native.py)
@@ -1531,9 +1644,18 @@ endif()
 if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
+    add_test(NAME compiler_lowered_ir_callables_all_backends COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_methods.py callables --optimize --php ${PHP_EXECUTABLE}
+      --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
     foreach(case terminal_index_call_recovery_vector terminal_index_call_recovery_hash)
       add_test(NAME compiler_php_nullsafe_call_${case} COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/php_nullsafe_call.py ${case})
     endforeach()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      add_test(NAME compiler_lowered_ir_driver COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_driver.py --php ${PHP_EXECUTABLE}
+        --clang ${CMAKE_CXX_COMPILER} --facts ${native_facts})
+      include(tests/on_demand/lowered_ir_category11.cmake)
+    endif()
     add_subdirectory(tests/on_demand)
   endif()
   add_subdirectory(tests/ownership)

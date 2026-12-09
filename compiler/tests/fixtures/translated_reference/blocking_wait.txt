@@ -1,0 +1,8 @@
+::scpp::int64 probe_()
+{
+	return job_wait(7LL);
+}
+::scpp::int64 probe_()
+{
+	return job_wait(9LL);
+}

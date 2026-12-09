@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_numeric_input
+{
+	public private(set) type_definition $type;
+	public private(set) uint16 $conversion;
+	public private(set) lowered_runtime_argument $value;
+
+	public function __construct(set:$type, set:$conversion, set:$value)
+	{
+	}
+}
+
+trait Lowered_Numeric
+{
+	###:migration_stub:Lowered_Numeric:method:word_scalar
+	public static function word_scalar(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Numeric:method:decimal_integer
+	private function decimal_integer(ast_expression $source, int $conversion): ir_scalar_word
+	{
+		throw new Exception("Unported Lowered_Numeric::decimal_integer");
+	}
+
+	###:migration_stub:Lowered_Numeric:method:word_operand
+	private function word_operand(type_definition $target, ast_expression $source, int $conversion): ir_scalar_word
+	{
+		throw new Exception("Unported Lowered_Numeric::word_operand");
+	}
+
+	###:migration_stub:Lowered_Numeric:method:narrow_integer
+	private static function narrow_integer(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Numeric:method:numeric_recipe
+	private function numeric_recipe(cpp_inline_adapter $recipe, vector<lowered_runtime_argument> $operands, scalar_place $out, bool $float_result_bits = false): void
+	{
+	}
+
+	###:migration_stub:Lowered_Numeric:method:lookup_string_enum
+	private function lookup_string_enum(enum_type_definition $type, ast_call_expression $site, bool $nullable): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Numeric:method:checked_enum_value
+	private function checked_enum_value(enum_type_definition $type, ast_call_expression $site): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Numeric:method:float_operand
+	private function float_operand(ast_expression $source): ir_scalar_word
+	{
+		throw new Exception("Unported Lowered_Numeric::float_operand");
+	}
+
+	###:migration_stub:Lowered_Numeric:method:narrow_operand
+	private function narrow_operand(type_definition $target, ast_expression $source, int $conversion): ir_scalar_word
+	{
+		throw new Exception("Unported Lowered_Numeric::narrow_operand");
+	}
+
+	###:migration_stub:Lowered_Numeric:method:narrow_compound
+	private function narrow_compound(ast_assignment_statement $site, scalar_place $slot): void
+	{
+	}
+
+	###:migration_stub:Lowered_Numeric:method:scalar_compound
+	private function scalar_compound(ast_assignment_statement $site, scalar_place $slot, type_definition $target, ?scalar_place $carrier = null): void
+	{
+	}
+
+	###:migration_stub:Lowered_Numeric:method:narrow_unary
+	private function narrow_unary(ast_unary_expression $site): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Numeric:method:scalar_update
+	private function scalar_update(ast_update_statement $site, ir_scalar_word $old, ?type_definition $payload = null): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Numeric:method:numeric_input
+	private function numeric_input(ast_expression $operand, int $conversion): lowered_numeric_input
+	{
+		throw new Exception("Unported Lowered_Numeric::numeric_input");
+	}
+
+	###:migration_stub:Lowered_Numeric:method:numeric_binary
+	private function numeric_binary(ast_binary_expression $site): string
+	{
+		return "";
+	}
+}

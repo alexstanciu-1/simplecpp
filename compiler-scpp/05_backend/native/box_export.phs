@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Native_Box_Export
+{
+	###:migration_stub:Native_Box_Export:method:visitors
+	public static function visitors(lowered_box_export $export, function<string(string,string)> $field): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Native_Box_Export:method:visit
+	private static function visit(lowered_structural_shape $shape, string $input, int $depth = 0): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Native_Box_Export:method:sequence
+	private static function sequence(lowered_structural_shape $shape, string $input, int $depth): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Native_Box_Export:method:literal
+	private static function literal(string $value): string
+	{
+		return "";
+	}
+}

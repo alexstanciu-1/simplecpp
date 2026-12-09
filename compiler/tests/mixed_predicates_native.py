@@ -54,8 +54,8 @@ return 0;
         lowered = '\n'.join(u.read_text() for u in units)
         for kind in ('boolean', 'integer', 'floating', 'container'):
             assert f'boxed_kind::{kind}' in lowered
-        assert 'static_cast<void>(integerOnce_' in lowered
-        assert 'static_cast<void>(vectorOnce_' in lowered
+        for callee in ('integerOnce', 'vectorOnce'):
+            assert lowered.count(f'fn_{callee}(s') == 1, lowered
         subprocess.run([clang, '-std=c++23', '-stdlib=libc++', '-I', root/'runtime/generated/public',
                         *units, *manifest['link_inputs'], '-o', work/'run'], check=True)
         subprocess.run([work/'run'], check=True)

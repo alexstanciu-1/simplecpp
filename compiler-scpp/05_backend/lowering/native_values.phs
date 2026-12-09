@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Lowered_Native_Values
+{
+	###:migration_stub:Lowered_Native_Values:method:string_hash
+	public static function string_hash(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:native_storage_type
+	public static function native_storage_type(type_definition $type): type_definition
+	{
+		throw new Exception("Unported Lowered_Native_Values::native_storage_type");
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:native_value_name
+	public static function native_value_name(type_definition $type): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:nullable_hash
+	public static function nullable_hash(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:published_text_collection
+	public static function published_text_collection(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:flagged_capture
+	private static function flagged_capture(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:native_collection
+	private static function native_collection(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:stored_native_handle
+	public static function stored_native_handle(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:native_handle
+	public static function native_handle(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:text_result
+	public static function text_result(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:native_payload_carrier
+	public static function native_payload_carrier(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:falseable_string_vector
+	private static function falseable_string_vector(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:opaque_falseable
+	private static function opaque_falseable(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:nullable_handle
+	private static function nullable_handle(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:native_value
+	private static function native_value(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:native_extract
+	private static function native_extract(type_definition $target, ast_expression $source, int $conversion): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:runtime_carrier_operand
+	private function runtime_carrier_operand(ast_expression $source): scalar_place
+	{
+		throw new Exception("Unported Lowered_Native_Values::runtime_carrier_operand");
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:opaque_slot
+	private function opaque_slot(type_definition $type, ?scalar_place $copy = null): scalar_place
+	{
+		throw new Exception("Unported Lowered_Native_Values::opaque_slot");
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:native_hash_literal
+	private static function native_hash_literal(type_definition $type, ast_expression $source): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:write_native_hash_literal
+	private function write_native_hash_literal(scalar_place $slot, hash_type_definition $type, ast_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Native_Values:method:write_native_value
+	private function write_native_value(scalar_place $slot, type_definition $target, ast_expression $source, int $conversion): void
+	{
+	}
+}

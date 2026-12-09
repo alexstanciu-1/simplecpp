@@ -301,7 +301,7 @@ interface writable_iteration_type
 interface key_iterable_type extends iterable_type
 {
 	public function lower_cpp_iteration_next_key(string $receiver, string $output, string $prefix = ''): string;
-	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): string;
+	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): ?string;
 }
 
 /** Unary observations on a published collection. Native uint8. */
@@ -331,9 +331,6 @@ interface indexed_presence_type
 {
 	public function supports_indexed_presence(): bool;
 	public function lower_cpp_key(ast_expression $syntax, string $key): string;
-	/** Publish the selected overload before emitting the caller. @param array<string,bool> $headers */
-	###:migration_map:class:indexed_presence_type:method:require_entry_probe:parameter:headers:from:array:to:hash<bool,string> Preserve string keys and insertion order.
-	public function require_entry_probe(Cpp_Concrete_Collections $collections, hash<bool,string> &$headers): void;
 }
 
 /** An application specialization supplies the associated key and native probe for a private overload. */
@@ -457,7 +454,7 @@ interface sequence_initializer_type extends indexed_collection_type
 	/** Null selects ordered append; a binding selects private bulk transport. */
 	public function list_initialization(): ?initialization_transport;
 	public function write_type(): type_definition;
-	public function lower_cpp_sequence_append(ast_expression $element, uint16 $conversion /** uint16 */, string $receiver, string $value, ?Cpp_Adapters $adapters = null): string;
+	public function lower_cpp_sequence_append(ast_expression $element, uint16 $conversion /** uint16 */, string $receiver, string $value): string;
 }
 
 /** Structural traversal selected by the canonical type and its publication. Native uint8. */
@@ -502,7 +499,7 @@ interface index_write_type
 	public function write_type(): type_definition;
 	/** Null permits direct lowering. A staged RHS (including a bare await with no prelude) follows key selection. */
 	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
-		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string;
+		?string $rhs_steps = null): string;
 }
 
 /** An ordinary indexed store may create a missing entry and structurally change the collection. */
@@ -561,7 +558,7 @@ trait collection_keyed_store
 	/** Borrow a local key only when evaluating the other operands cannot invalidate it. */
 	###:migration_stub:class:collection_keyed_store:method:lower_cpp_store
 	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
-		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+		?string $rhs_steps = null): string
 	{
 		return "";
 	}
@@ -582,7 +579,7 @@ trait ordered_keyed_store
 	abstract public function lower_cpp_write(string $receiver, string $key, string $value): string;
 
 	###:migration_stub:class:ordered_keyed_store:method:lower_cpp_store
-	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?string $rhs_steps = null): string
 	{
 		return "";
 	}
@@ -1065,7 +1062,7 @@ abstract class type_definition
 
 	/** Lower a prepared operand for an overload requiring this exact native representation. */
 	###:migration_stub:class:type_definition:method:lower_cpp_exact_argument
-	public function lower_cpp_exact_argument(ast_expression $syntax, uint16 $conversion /** uint16 */, string $operand, ?Cpp_Adapters $adapters = null): string
+	public function lower_cpp_exact_argument(ast_expression $syntax, uint16 $conversion /** uint16 */, string $operand): string
 	{
 		return "";
 	}
@@ -1079,7 +1076,7 @@ abstract class type_definition
 
 	/** Consume transport flags and the already-approved scalar operation; never re-decide admission. */
 	###:migration_stub:class:type_definition:method:lower_cpp_conversion
-	final public function lower_cpp_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null, ?Cpp_Adapters $adapters = null): string
+	final public function lower_cpp_conversion(uint16 $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		return "";
 	}

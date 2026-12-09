@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class cpp_partition_render
+{
+	public private(set) string $text;
+	public private(set) ?cpp_partition_source $source;
+
+	public function __construct(set:$text, set:$source)
+	{
+	}
+}
+
+final class Scalar_Cpp
+{
+	use Cpp_Dumps;
+	use Cpp_Sequences, Cpp_Hashes;
+	use Scalar_Cpp_Function, Scalar_Cpp_Packs, Cpp_Generators, Scalar_Cpp_Record_Decoder;
+
+	private hash<string,string> $declarations = [];
+
+	private hash<string,string> $module_headers = [];
+
+	private hash<string,string> $dump_visitors = [];
+
+	private hash<string,string> $record_tasks = [];
+
+	private hash<lowered_layout,string> $task_payloads = [];
+
+	private hash<lowered_record_table,string> $record_tables = [];
+
+	private hash<lowered_destructor,string> $defined_drops = [];
+	private string $definitions = '';
+
+	private hash<string,string> $partition_definitions = [];
+
+	private hash<lowered_layout,string> $layouts = [];
+
+	private hash<bool,string> $type_ids = [];
+
+	private hash<vector<string>,string> $type_sets = [];
+
+	private hash<bool,string> $interface_ids = [];
+
+	private hash<hash<scalar_signature,string>,string> $implementations = [];
+
+	private hash<lowered_layout,string> $owned_layouts = [];
+
+	private hash<scalar_place,string> $imports = [];
+
+	private hash<lowered_global,string> $storage = [];
+	private string $cleanup_types = '';
+	private bool $uses_errors = false;
+	private bool $uses_carriers = false;
+
+	private hash<bool,string> $box_types = [];
+	private bool $uses_tasks = false;
+	private bool $uses_owners = false;
+	private bool $uses_callable_check = false;
+	private bool $uses_byte_conversion = false;
+	private bool $uses_repeat = false;
+	private bool $uses_string_library = false;
+	private bool $uses_output = false;
+	private bool $throws = false;
+
+	private hash<string,string> $sequence_layouts = [];
+	private bool $uses_callback_tables = false;
+	private bool $uses_application_hashes = false;
+	private bool $uses_weak_hashes = false;
+	private bool $uses_callback_views = false;
+	private bool $uses_hashes = false;
+	private bool $uses_sequences = false;
+	private bool $uses_destination_append = false;
+	private bool $uses_fixed = false;
+	private bool $uses_pack = false;
+	private bool $uses_parallel = false;
+	private bool $has_entry = false;
+	private bool $uses_arguments = false;
+
+
+	public private(set) bool $cross_unit;
+	public private(set) ?Cpp_Native_Models $native_models;
+	public private(set) string $application_scope;
+	public private(set) bool $partitionable;
+	public private(set) uint8 $entry_digits;
+
+	public function __construct(set:$cross_unit = false, set:$native_models = null, set:$application_scope = 'scpp_scalar',
+		set:$partitionable = false, set:$entry_digits = 31)
+	{
+	}
+
+	###:migration_stub:Scalar_Cpp:method:unit
+	public function unit(structured_unit $unit): void
+	{
+	}
+
+	###:migration_stub:Scalar_Cpp:method:destructor
+	public function destructor(lowered_destructor $drop): void
+	{
+	}
+
+	###:migration_stub:Scalar_Cpp:method:selector
+	public function selector(Lowered_Selector $selector): void
+	{
+	}
+
+	###:migration_stub:Scalar_Cpp:method:storage
+	public function storage(lowered_global $global): void
+	{
+	}
+
+	###:migration_stub:Scalar_Cpp:method:function
+	public function function(scalar_function $fn): void
+	{
+	}
+
+	###:migration_stub:Scalar_Cpp:method:declarations
+	private function declarations(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp:method:task_payload
+	private function task_payload(lowered_layout $layout): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp:method:interface_tables
+	private function interface_tables(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp:method:finish
+	public function finish(bool $with_main = true): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp:method:finish_standalone
+	public function finish_standalone(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp:method:finish_partitionable
+	public function finish_partitionable(): cpp_partition_render
+	{
+		throw new Exception("Unported Scalar_Cpp::finish_partitionable");
+	}
+
+	###:migration_stub:Scalar_Cpp:method:preamble
+	private function preamble(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp:method:projected_field
+	private function projected_field(string $layout, string $field): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp:method:field_name
+	private static function field_name(string $field): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp:method:literal
+	private static function literal(string $bytes): string
+	{
+		return "";
+	}
+}

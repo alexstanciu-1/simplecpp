@@ -1,0 +1,14 @@
+struct Visit { public function __destruct() { echo "D"; } }
+async function report(int $mode): int {
+    $prices vector<int> = [4,7];
+    foreach ($prices as $price) {
+        $visit Visit;
+        echo $price;
+        await async_sleep_ms(2);
+        $prices[1] = 9;
+        echo "/";
+        if ($mode > 1) { throw new Exception("after await"); }
+    }
+    return 17;
+}
+return await report(cli_argc());

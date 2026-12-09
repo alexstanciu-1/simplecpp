@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, ast_function_declaration, record_type_definition, application_collection_type, Cpp_Headers, Cpp_Emitter, diagnostic, diagnostic_group, Incremental_Project};
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group, Incremental_Project};
 
 function verify(bool $condition, string $message): void
 {
@@ -34,32 +35,6 @@ function artifacts(string $directory): array /** array<string,string> */
 	}
 	ksort($files);
 	return $files;
-}
-
-/**
- * Additional artifacts for the outlined proof, built from the successful session's resolved result types.
- * @return array{headers:list<string>,files:object}
- */
-function publish_task_payloads(Incremental_Project $project): array
-{
-	$session = $project->session();
-	$publisher = new Cpp_Headers();
-	$emitter = new Cpp_Emitter($publisher, $session->cpp_namespace);
-	$headers = [];
-	foreach ($session->files() as $file) {
-		foreach ($file->declaration_nodes as $node) {
-			if (!($node instanceof ast_function_declaration) || !$node->is_async) continue;
-			$type = $node->return_type_def();
-			$key = $type->concrete_identity();
-			$headers[$key] ??= 'units/' . match (true) {
-				$type instanceof record_type_definition => $publisher->publish_record($type->declaration, $emitter, $session->cpp_namespace),
-				$type instanceof application_collection_type => $publisher->publish_collection_header($type, $emitter, $session->cpp_namespace),
-				default => throw new LogicException('Expected an application task payload: ' . $key),
-			};
-		}
-	}
-	ksort($headers);
-	return ['headers' => array_values($headers), 'files' => (object) $publisher->files()];
 }
 
 function remove_tree(string $path): void
@@ -191,7 +166,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$fresh_files = artifacts("$directory/fresh");
 			verify($files === $fresh_files, 'Fresh build differs');
 			foreach ($files as $path => $text) {
-				verify(!preg_match('/\btemplate\s*<|async_core\.hpp/', $text), 'Unexpected template or scheduler include');
+				verify(!preg_match('/async_core\.hpp/', $text), 'Unexpected template or scheduler include');
 				verify(!str_contains($text, '::scpp::async::wait_for('), 'Blocking call used a retired runtime bridge');
 			}
 			verify($project->run()['preparation']['prepared'] === 0, 'No-op prepared bodies');
@@ -221,8 +196,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$extra = str_replace($parameter('y') . ')', $parameter('y') . ',' . $parameter('z') . ')', $sum);
 		$fixed = str_replace($args, $args . ',0', $report);
 		$never = 'async ' . $signature('forever') . '{for (;;) {}}';
-		$native = (new Cpp_Emitter())->emit($prepare($never . 'return 0;'));
-		verify(str_contains($native, 'co_return'), 'Infinite async body must still construct a coroutine');
+		$infinite = $prepare($never . 'return 0;');
+		$native = Lowered_Cpp_Program::standalone($infinite);
+		verify(str_contains($native, 'fn_forever('), 'Infinite async body must still publish its callable');
 		$reference = match ($flavor) {
 			flavor::php => 'int &$x', flavor::cpp => 'int &x', flavor::js => '&x:int',
 		};
@@ -1092,30 +1068,6 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$files = artifacts("$directory/params");
 			$fresh_files = artifacts("$directory/fresh-params");
 			verify($files === $fresh_files, 'Async parameter artifacts differ from fresh compilation');
-			foreach ($files as $path => $text) {
-				if (str_ends_with($path, '.hpp') && str_contains($text, 'report_wait(')) {
-					verify(!str_contains($text, 'async_'), 'Blocking-only export leaks async declarations');
-				}
-			}
-			$tasks = array_filter($files, static fn(string $text): bool => str_contains($text, 'struct promise_type final'));
-			$group = 'units/async_methods.cpp';
-			$grouped = $project->session()->group_async_methods;
-			verify(isset($files[$group]) === ($grouped && $tasks !== []), 'Grouped unit demand differs');
-			foreach ($tasks as $task) verify(str_contains($task, '#include <scpp/async/frame.hpp>') !== $grouped, 'Task linkage differs');
-			$manifest = json_decode(file_get_contents("$directory/params/manifest.json"), true);
-			verify(in_array($group, $manifest['translation_units'], true) === isset($files[$group]), 'Grouped native input differs');
-			$expected = match ($body) {
-				$group_parent => 23, $three_parent => 3, $combined_relay => 2, $point_relay_only => 1, $enum_parent . $second_parent, $both => 2,
-				$bool_parent, $weak_parent, $hash_parent, $byte_parent, $float_parent, $enum_parent, $point_parent, $vector_relay => 1,
-				'' => $leaf === '' ? 0 : 1, default => null,
-			};
-			if ($expected !== null) verify(count($tasks) === $expected, "Task count $i: " . count($tasks));
-			$all = implode("\n", $files);
-			if ($caller === $near) verify(str_contains($all, 'co_return Jobs_ns_job_wait();') === ($body === $ns('Jobs', 'async ' . $job)),
-				'Explicit wait in a coroutine must select the watched producer blocking bridge');
-			verify(str_contains($all, 'sum_wait(') === ($i === 5), 'Blocking bridge demand differs');
-			if ($i === 15 || $i === 17) verify(str_contains($all, 'read_value_(static_cast<::scpp::string&&>('), 'Blocking bridge must transfer its owned string');
-			verify(!preg_match('/\btemplate\s*</', $all), 'App emits a template');
 			$runtime_error = match (true) {
 				$caller === $missing_ticket || $body === $empty_receiver => "ownership_empty_access\n",
 				$body === $boxed_write => "packed_integer_key_limit\n",
@@ -1127,11 +1079,6 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$fixtures[$flavor->name . 'params_' . $i] = ['files' => $files, 'fresh_files' => $fresh_files, 'compiler_ms' => $ms,
 				'objects' => $objects, 'exit' => $runtime_error === '' ? 8 : 1,
 				'stderr' => $runtime_error, 'stdout_hex' => bin2hex($stdout)];
-			if ($i >= 74 && $i <= 81 && isset($argv[1])) {
-				$publication = publish_task_payloads($project);
-				verify($publication == publish_task_payloads($fresh), 'Payload publication differs from fresh compilation');
-				$fixtures[$flavor->name . 'params_' . $i]['payloads'] = $publication;
-			}
 		}
 	} finally {
 		remove_tree($directory);

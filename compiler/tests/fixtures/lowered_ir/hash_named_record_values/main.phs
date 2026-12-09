@@ -1,0 +1,20 @@
+struct Price {
+    public int $cents = 4;
+    public function __destruct() { echo "D", $this->cents; }
+}
+$p Price;
+$q Price;
+$q->cents = 7;
+$key string = "suite";
+if (cli_argc() === 2) { $key = "room\0suite"; }
+$rows hash<Price,string> = ["room\0suite" => $p, $key => $q];
+echo "|";
+foreach ($rows as $name => $item) {
+    echo $name, "=", $item->cents;
+    $item->cents = 9;
+    if (cli_argc() === 3) { break; }
+}
+echo "|";
+foreach ($rows as $saved) { echo $saved->cents; }
+echo "|";
+return 0;

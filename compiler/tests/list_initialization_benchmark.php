@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 require $argv[1];
-use scpp\compiler\{Source_Frontend, source_file, flavor, entry_target, Cpp_Emitter};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Source_Frontend, source_file, flavor, entry_target, Lowered_Cpp_Program};
 
 $rows = [];
 foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
@@ -27,7 +28,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			$start = hrtime(true);
 			$entry = (new Source_Frontend())->prepare(new source_file('bench', $source, $flavor), new entry_target(31));
 			$prepared = hrtime(true);
-			$cpp = (new Cpp_Emitter())->emit($entry);
+			$cpp = Lowered_Cpp_Program::standalone($entry);
 			$end = hrtime(true);
 			$rows[$flavor->name . '-' . $case . '-' . $mode] = ['cpp' => $cpp, 'prepare_ms' => ($prepared - $start) / 1e6,
 				'emit_ms' => ($end - $prepared) / 1e6, 'flavor' => $flavor->name, 'case' => $case, 'element' => $element,

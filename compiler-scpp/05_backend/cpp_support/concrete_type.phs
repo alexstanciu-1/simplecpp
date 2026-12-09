@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+include as (): void;
+
+// The host loads the generator and ConcreteTypeArgument through the libphp bridge.
+final class cpp_concrete_type
+{
+	private weak<type_definition> $type;
+	private string $root;
+
+	public function __construct(type_definition $type, set:$root)
+	{
+		$this->type = weak($type);
+	}
+
+	private function prepared_type(): type_definition
+	{
+		$type = lock($this->type);
+		if ($type === null) {throw Exception::make("Expired concrete recipe type");}
+		return $type;
+	}
+
+	public function identity(): string
+	{
+		return $this->prepared_type()->concrete_identity();
+	}
+
+	public function cppType(string $namespace): string
+	{
+		$name = $this->prepared_type()->cpp_type();
+		if (str_starts_with($name, "scpp::")) {return "::" . $name;}
+		if ($namespace === $this->root) {return $name;}
+		$parts = Cpp_Identifier::split($name);
+		$prefix = $this->root === "" ? "" : $this->root . "::";
+		if ($parts->scope !== "" && $namespace === $prefix . $parts->scope) {return $parts->local_name;}
+		return "::" . $prefix . $name;
+	}
+
+	public function headers(): vector<string>
+	{
+		return $this->prepared_type()->cpp_headers();
+	}
+
+	public function hashExpression(string $key): ?string
+	{
+		return $this->prepared_type()->lower_cpp_hash_key($key);
+	}
+
+	public function equalityExpression(string $left, string $right): ?string
+	{
+		return $this->prepared_type()->lower_cpp_key_equal($left, $right);
+	}
+
+	public function supports(string $requirement): ?bool
+	{
+		return $this->prepared_type()->concrete_storage_support($requirement);
+	}
+}

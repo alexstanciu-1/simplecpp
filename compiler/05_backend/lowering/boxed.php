@@ -1,0 +1,694 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Publish a new box after a synchronous visit over the entire borrowed source. */
+final readonly class lowered_box_export implements lowered_operation
+{
+	/** @param array<string,lowered_structural_record> $records */
+	public function __construct(public scalar_place $destination, public scalar_place $source,
+		public lowered_structural_shape $shape, public array $records)
+	{
+	}
+
+	public function symbol(): string
+	{
+		$source = $this->shape->storage === 'sequence' ? 'sequence_' . $this->shape->element->record : $this->shape->record;
+		return "scpp_export_{$this->destination->type}_$source";
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Boxed locals use the prepared value family for copy, mutation and checked reads. */
+trait Lowered_Boxes
+{
+	public static function box_kind(type_definition $type): ?builtin_drop
+	{
+		return match (true) {
+			$type instanceof type_mixed => builtin_drop::mixed,
+			$type instanceof type_dynamic => builtin_drop::dynamic,
+			default => null,
+		};
+	}
+
+	/** Preparation resolves the kind for concrete types; effectful operands still run once. */
+	private function kind_test(prepared_kind_predicate $predicate, ast_expression $source): int|string
+	{
+		$type = $predicate->parameters[0];
+		if ($predicate->answer !== null) {
+			if ($source instanceof ast_name_expression && $source->local_binding() !== null) return (int)$predicate->answer;
+			$this->scoped(function () use ($type, $source) {
+				if ($type === type_string::instance()) $this->string_operand($source);
+				elseif ($type === type_float64::instance()) $this->float_operand($source);
+				elseif ($type === type_vector_string::instance()) $this->string_vector_operand($source, false);
+				elseif ($type === type_vector_int64::instance()) $this->initialize_vector($this->function->place('vector'), $source);
+				else $this->value($source);
+			});
+			return (int)$predicate->answer;
+		}
+		$out = $this->function->place();
+		$this->scoped(function () use ($predicate, $type, $source, $out) {
+			$kind = self::box_kind($type) ?? Scalar_Lowering::unsupported($source);
+			$box = $this->box_operand($source);
+			$recipe = new cpp_inline_adapter('kind_' . $predicate->name(),
+				[new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)], type_bool::instance(),
+				'return ' . $type->lower_cpp_kind_test('input', $predicate->kind) . ';', true, headers: $type->cpp_headers());
+			$this->numeric_recipe($recipe, [new lowered_runtime_argument($kind->value, $box)], $out);
+		});
+		return $this->function->load($out);
+	}
+
+	/** Retain a temporary receiver or observe the live slot, with one initial physical bound. */
+	private function box_loop(ast_foreach_statement $s): void
+	{
+		$type = $s->source_value->type_def();
+		if ($s->keys_only || $s->source()->flavor === flavor::python || $s->value instanceof ast_writable_element
+			|| ($s->conversion !== value_conversion::identity && !(in_array($s->conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true) && $s->destination->type_def() === type_int64::instance()))) Scalar_Lowering::unsupported($s);
+		$source = $s->source_value instanceof ast_field_expression ? $this->collection_place($s->source_value) : $this->box_operand($s->source_value);
+		$kind = builtin_drop::from($source->type);
+		$word = type_int64::instance();
+		$position = $this->function->place();
+		$this->function->store($position, 0);
+		$limit = $this->function->place();
+		$params = [new cpp_adapter_parameter($type, 'source', cpp_adapter_mode::const_reference)];
+		$args = [new lowered_runtime_argument($kind->value, $source)];
+		$iteration = $type->iteration();
+		$init = $iteration->lower_cpp_iteration_storage(false) . $iteration->lower_cpp_iteration_initialize('source') . ' (void)iteration_position; return iteration_limit;';
+		$recipe = new cpp_inline_adapter('iteration_limit', $params, $word, $init, false, headers: $type->cpp_headers());
+		$this->numeric_recipe($recipe, $args, $limit);
+		$limit_value = $this->function->load($limit);
+		$params[] = new cpp_adapter_parameter($word, 'iteration_position', cpp_adapter_mode::reference);
+		$args[] = new lowered_runtime_argument('int_ref', $position);
+		$params[] = new cpp_adapter_parameter($word, 'iteration_limit', cpp_adapter_mode::value);
+		$args[] = new lowered_runtime_argument('int', $limit_value);
+		foreach (['value' => $s->value, 'key' => $s->key] as $name => $binding) {
+			if ($binding === null) continue;
+			$output_type = $binding->type_def();
+			$output_kind = self::box_kind($output_type) ?? Scalar_Lowering::unsupported($s);
+			$slot = $this->locals[spl_object_id($binding)] = $this->function->place($output_kind->value);
+			$this->function->define(scalar_opcode::box_null, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local($output_kind, $slot);
+			++$this->next_guard;
+			$params[] = new cpp_adapter_parameter($output_type, $name, cpp_adapter_mode::reference);
+			$args[] = new lowered_runtime_argument($output_kind->value . '_ref', $slot);
+		}
+		$key = $s->key === null ? null : 'key';
+		$body = ($key === null ? '' : 'scpp::int64 iteration_key_index{}; scpp::string iteration_key_text{}; ')
+			. 'return ' . $iteration->lower_cpp_iteration_next('source', 'value', $key) . ';';
+		$recipe = new cpp_inline_adapter('iteration_next', $params, type_bool::instance(), $body, false, headers: array_merge($type->cpp_headers(), $s->key?->type_def()->cpp_headers() ?? []));
+		$id = spl_object_id($s);
+		$test = $this->continues[$id] = $this->label('next');
+		$end = $this->breaks[$id] = $this->label('exhausted');
+		$item = $this->label('item');
+		$this->function->instructions[] = $test;
+		$ready = $this->function->place();
+		$this->numeric_recipe($recipe, $args, $ready);
+		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($ready), 0, $item, $end);
+		$this->function->instructions[] = $item;
+		if ($s->destination !== $s->value) {
+			$dest = $this->locals[spl_object_id($s->destination)] ?? Scalar_Lowering::unsupported($s);
+			if (!$dest instanceof scalar_place) Scalar_Lowering::unsupported($s);
+			$out = $this->locals[spl_object_id($s->value)];
+			if ($s->conversion === value_conversion::identity && $dest->type === $out->type) $this->function->define(scalar_opcode::box_assign, [$dest, $out]);
+			elseif ($dest->type === 'i64' && $s->conversion !== value_conversion::identity) $this->unbox_integer($dest, $type, $out, $s->conversion);
+			else Scalar_Lowering::unsupported($s);
+		}
+		$this->scoped(fn() => $this->block_statements($s->body));
+		$this->jump($test);
+		$this->function->instructions[] = $end;
+		unset($this->breaks[$id], $this->continues[$id]);
+	}
+
+	/** Evaluate nonliteral values in source order and pass their snapshots to the keyed factory. */
+	private function keyed_box_literal(builtin_drop $kind, ast_keyed_collection_expression $source): scalar_place
+	{
+		$type = $source->type_def();
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($kind, $source, $type, $out) {
+			$params = $args = $entries = [];
+			$headers = $type->cpp_headers();
+			foreach ($source->entries as $entry) {
+				$key = $entry->key;
+				$value = $entry->value;
+				if (!$key instanceof ast_string_expression && !$key instanceof ast_integer_expression) Scalar_Lowering::unsupported($key);
+				$literal = match (true) {
+					$value instanceof ast_collection_expression && !$value->elements && $value->type_def() === $type => $type->lower_cpp_empty(),
+					$value instanceof ast_string_expression, $value instanceof ast_integer_expression,
+					$value instanceof ast_float_expression, $value instanceof ast_keyword_expression => $value->type_def()->lower_cpp_literal($value),
+					default => null,
+				};
+				if ($literal !== null) {
+					$operand = $type->lower_cpp_exact_argument($value, $entry->conversion, $literal);
+					array_push($headers, ...$type->conversion_headers($entry->conversion));
+				} else {
+					$operand = 'item' . count($args);
+					$params[] = new cpp_adapter_parameter($type, $operand, cpp_adapter_mode::const_reference);
+					$args[] = new lowered_runtime_argument($kind->value, $this->boxed_input($kind, $value, $entry->conversion));
+				}
+				$entries[] = '{' . $type->lower_cpp_key($key, $key->type_def()->lower_cpp_literal($key)) . ', ' . $operand . '}';
+			}
+			$expression = Cpp_List_Initialization::expression($type->keyed_initialization(), $entries);
+			$this->numeric_recipe(new cpp_inline_adapter('initialize_box', $params, $type, 'return ' . $expression . ';',
+				false, headers: array_values(array_unique($headers))), $args, $out);
+		});
+		return $out;
+	}
+
+	/** Initialize the local box and register its cleanup in the current scope. */
+	private function box_local(ast_local_declaration $local, builtin_drop $kind): void
+	{
+		$source = $local->initializer;
+		if (($source instanceof ast_cast_expression || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
+			|| $source instanceof ast_call_expression && $source->has_direct_signature() || $source instanceof ast_binary_expression
+			|| $source instanceof ast_keyed_collection_expression && $source->entries) && $source->type_def() === $local->type_def()) {
+			$this->locals[spl_object_id($local)] = $this->box_operand($source);
+			return;
+		}
+		if ($source instanceof ast_field_expression && $source->type_def() === $local->type_def()) {
+			$this->locals[spl_object_id($local)] = $this->boxed_input($kind, $source);
+			return;
+		}
+		if ($source instanceof ast_index_expression && $source->type_def() === $local->type_def() && self::box_kind($source->receiver->type_def()) === $kind) {
+			$this->locals[spl_object_id($local)] = $this->box_operand($source);
+			return;
+		}
+		$slot = $this->function->place($kind->value);
+		$binding = $source instanceof ast_call_expression ? $this->runtime_binding($source, $local->type_def()) : null;
+		$extract = self::opaque_falseable($source->type_def()) && self::native_extract($local->type_def(), $source, $local->initialization());
+		if (($local->initialization() & value_conversion::EXTRACT) && self::error_type($source->type_def()) === 'result_int64') {
+			$this->function->define(scalar_opcode::box_integer, [$slot, $this->observe_result($source, scalar_opcode::result_payload)]);
+		} elseif (($local->initialization() & value_conversion::EXTRACT) && self::carrier_name($source->type_def()) !== null) {
+			$op = match ($source->type_def()->payload_type) {
+				type_int64::instance() => scalar_opcode::box_integer, type_bool::instance() => scalar_opcode::box_boolean,
+				type_float64::instance() => scalar_opcode::box_floating, default => Scalar_Lowering::unsupported($source)
+			};
+			$this->function->define($op, [$slot, $this->carrier_extract($source)]);
+		} elseif ($binding !== null || $extract) $this->function->define(scalar_opcode::box_null, [$slot]);
+		elseif (($source instanceof ast_collection_expression && !$source->elements)
+			|| ($source instanceof ast_keyed_collection_expression && !$source->entries)) $this->function->define(scalar_opcode::box_container, [$slot]);
+		elseif ($source instanceof ast_name_expression && $source->type_def() === $local->type_def()) $this->function->define(scalar_opcode::box_copy, [$slot, $this->reference($source)]);
+		else $this->box_scalar($slot, $source);
+		$this->locals[spl_object_id($local)] = $slot;
+		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+		++$this->next_guard;
+		if ($extract) $this->scoped(fn() => $this->write_native_value($slot, $local->type_def(), $source, $local->initialization()));
+		elseif ($binding !== null) $this->scoped(function () use ($binding, $source, $slot) {
+			$this->function->instructions[] = $this->runtime_call($binding, $source, $slot);
+		});
+	}
+
+	/** Store the converted scalar payload in the selected box. */
+	private function box_scalar(scalar_place $slot, ast_expression $source): void
+	{
+		if ($source->type_def() === type_null::instance()) {
+			$this->value($source);
+			$this->function->define(scalar_opcode::box_null, [$slot]);
+		}
+		elseif ($source->type_def() === type_float64::instance()) $this->function->define(scalar_opcode::box_floating, [$slot, $this->float_operand($source)]);
+		elseif ($source->type_def() === type_bool::instance()) $this->function->define(scalar_opcode::box_boolean, [$slot, $this->value($source)]);
+		elseif ($source->type_def() === type_string::instance()) $this->function->define(scalar_opcode::box_string, [$slot, $this->string_operand($source)]);
+		elseif (in_array($source->type_def(), [type_int64::instance(), type_uint8::instance()], true)) $this->function->define(scalar_opcode::box_integer, [$slot, $this->value($source)]);
+		else Scalar_Lowering::unsupported($source);
+	}
+
+	/** Select a Python container before key effects; writes evaluate the RHS before that selection. */
+	private function python_box_access(ast_index_expression|ast_index_assignment $site, ?scalar_place $value): ?scalar_place
+	{
+		$type = $site->receiver->type_def();
+		$kind = self::box_kind($type);
+		$key_type = $site->index->type_def();
+		if (!in_array($key_type, [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($site);
+		$receiver = $value === null || $type->mutates_referenced_value()
+			? $this->boxed_input($kind, $site->receiver) : $this->reference($site->receiver);
+		$key = $this->hash_key($site->index);
+		$params = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
+			new cpp_adapter_parameter($key_type, 'key', $key instanceof scalar_place ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value)];
+		$args = [new lowered_runtime_argument($kind->value . '_ref', $receiver), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key)];
+		if ($value !== null) {
+			$params[] = new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::const_reference);
+			$args[] = new lowered_runtime_argument($kind->value, $value);
+		}
+		$out = $value === null ? $this->empty_box($kind) : null;
+		$body = $value === null ? 'return target.python_read(key);' : 'target.python_set(key, value);';
+		$recipe = new cpp_inline_adapter($value === null ? 'python_box_read' : 'python_box_set', $params,
+			$value === null ? $type : type_void::instance(), $body, false, headers: $type->cpp_headers());
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, $out, adapter: new lowered_native_adapter($recipe));
+		return $out;
+	}
+
+	private function empty_box(builtin_drop $kind): scalar_place
+	{
+		$slot = $this->function->place($kind->value);
+		$this->function->define(scalar_opcode::box_null, [$slot]);
+		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+		++$this->next_guard;
+		return $slot;
+	}
+
+	/** Construct the boxed list in source element order. */
+	private function python_list(ast_collection_expression $source, builtin_drop $kind): scalar_place
+	{
+		$type = $source->type_def();
+		$list = $this->empty_box($kind);
+		$factory = new cpp_inline_adapter('python_list', [], $type, 'return ' . $type->cpp_type() . '::python_list();', false, headers: $type->cpp_headers());
+		$this->numeric_recipe($factory, [], $list);
+		foreach ($source->elements as $i => $element) $this->scoped(fn() => $this->append_boxed_item($list, $kind, $source, $i));
+		return $list;
+	}
+
+	/** A Python dictionary selects each key before evaluating its value, including across suspension. */
+	private function python_dictionary(ast_keyed_collection_expression $source, builtin_drop $kind): scalar_place
+	{
+		$type = $source->type_def();
+		$table = $this->function->place($kind->value);
+		$this->function->define(scalar_opcode::box_container, [$table]);
+		$this->function->instructions[] = new lowered_cleanup_local($kind, $table);
+		++$this->next_guard;
+		foreach ($source->entries as $entry) $this->scoped(function () use ($entry, $kind, $type, $table) {
+			$key = $this->hash_key($entry->key);
+			$text = $key instanceof scalar_place;
+			$value = $this->boxed_input($kind, $entry->value, $entry->conversion);
+			$params = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
+				new cpp_adapter_parameter($entry->key->type_def(), 'key', $text ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value),
+				new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::const_reference)];
+			$args = [new lowered_runtime_argument($kind->value . '_ref', $table), new lowered_runtime_argument($text ? 'string' : 'int', $key),
+				new lowered_runtime_argument($kind->value, $value)];
+			$recipe = new cpp_inline_adapter('python_dict_set', $params, type_void::instance(), 'target.set(key, value);', false, headers: $type->cpp_headers());
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, null, adapter: new lowered_native_adapter($recipe));
+		});
+		return $table;
+	}
+
+	/** Snapshot tuple operands left to right before invoking the immutable tuple factory. */
+	private function python_tuple(ast_tuple_expression $source, builtin_drop $kind): scalar_place
+	{
+		$type = $source->type_def();
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($source, $kind, $type, $out) {
+			$params = $args = $names = [];
+			foreach ($source->elements as $i => $element) {
+				$names[] = $name = 'item' . $i;
+				$params[] = new cpp_adapter_parameter($type, $name, cpp_adapter_mode::const_reference);
+				$args[] = new lowered_runtime_argument($kind->value, $this->boxed_input($kind, $element, $source->element_conversion($i)));
+			}
+			$binding = $type->tuple_initialization();
+			$expression = $names ? Cpp_List_Initialization::expression($binding, $names) : "$binding->factory(nullptr, 0)";
+			$this->numeric_recipe(new cpp_inline_adapter('python_tuple', $params, $type, 'return ' . $expression . ';', false,
+				headers: $type->cpp_headers()), $args, $out);
+		});
+		return $out;
+	}
+
+	/** Evaluate one collection initializer and append its boxed result. */
+	private function append_boxed_item(scalar_place $list, builtin_drop $kind, ast_collection_expression $source, int $i): void
+	{
+		$type = $source->type_def();
+		$item = $this->boxed_input($kind, $source->elements[$i], $source->element_conversion($i));
+		$append = new cpp_inline_adapter('box_append_value', [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
+			new cpp_adapter_parameter($type, 'item', cpp_adapter_mode::const_reference)], type_void::instance(), 'target.append(item);', false, headers: $type->cpp_headers());
+		$this->function->instructions[] = new lowered_runtime_call($append->pattern, $append->headers[0],
+			[new lowered_runtime_argument($kind->value . '_ref', $list), new lowered_runtime_argument($kind->value, $item)], null, adapter: new lowered_native_adapter($append));
+	}
+
+	/** Save each key once. A compound reloads the same path after the RHS, before publishing. */
+	private function box_path_write(ast_index_assignment|ast_field_assignment|ast_index_compound|ast_index_update|ast_property_compound|ast_property_update|ast_append_statement $site, ast_expression $root,
+		ast_expression $receiver, ast_expression|string|null $leaf): void
+	{
+		$type = $root->type_def();
+		$kind = self::box_kind($type);
+		$place = $this->collection_place($root);
+		$keys = $leaf === null ? [] : [$leaf];
+		while ($receiver !== $root) {
+			if ($receiver instanceof ast_index_expression) $keys[] = $receiver->index;
+			elseif ($receiver instanceof ast_field_expression && $receiver->is_dynamic_key()) $keys[] = $receiver->field;
+			else Scalar_Lowering::unsupported($receiver);
+			$receiver = $receiver->receiver;
+		}
+		$params = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)];
+		$args = [new lowered_runtime_argument($kind->value . '_ref', $place)];
+		$parents = [];
+		foreach (array_reverse($keys) as $i => $key) {
+			$key_type = is_string($key) ? type_string::instance() : $key->type_def();
+			if (!in_array($key_type, [type_string::instance(), type_int64::instance()], true)) Scalar_Lowering::unsupported($key);
+			$operand = is_string($key) ? $this->string_literal_slot($key) : $this->hash_key($key);
+			$name = 'key' . $i;
+			$params[] = new cpp_adapter_parameter($key_type, $name, $operand instanceof scalar_place ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
+			$args[] = new lowered_runtime_argument($operand instanceof scalar_place ? 'string' : 'int', $operand);
+			$parents[] = is_string($key) ? 'scpp::boxed_key(' . $name . ')' : $type->lower_cpp_key($key, $name);
+		}
+		$key = $leaf === null ? null : array_pop($parents);
+		if ($site instanceof ast_index_update || $site instanceof ast_property_update) {
+			$body = 'auto item = ' . $type->lower_cpp_path_read('target', $parents, $key) . '; '
+				. $type->lower_cpp_update($site->operator, 'item', $site->postfix) . '; '
+				. $type->lower_cpp_path_store('target', $parents, $key, 'item', true);
+			$recipe = new cpp_inline_adapter('box_path_' . $site->operator->name, $params, type_void::instance(), $body, false, headers: $type->cpp_headers());
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, null, adapter: new lowered_native_adapter($recipe));
+			return;
+		}
+		$compound = $site instanceof ast_index_compound || $site instanceof ast_property_compound;
+		if ($compound && $site->operator === binary_operator::coalesce) {
+			$present = $this->function->place();
+			$probe = $parents ? $type->lower_cpp_path_presence('target', $parents, $key) : $type->lower_cpp_entry_presence('target', $key);
+			$recipe = new cpp_inline_adapter('box_path_presence', $params, type_bool::instance(), 'return ' . $probe . ';', false, headers: $type->cpp_headers());
+			$this->numeric_recipe($recipe, $args, $present);
+			$write = $this->label('missing');
+			$done = $this->label('present');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($present), 0, $done, $write);
+			$this->function->instructions[] = $write;
+			$this->scoped(function () use ($kind, $site, $type, $params, $args, $parents, $key) {
+				$value = $this->boxed_input($kind, $site->value, $site->conversion());
+				$this->store_box_path($type, $params, $args, $parents, $key, $value, false);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+			return;
+		}
+		if ($compound) {
+			$previous = $this->empty_box($kind);
+			$read = new cpp_inline_adapter('box_path_require', $params, $type, 'return ' . $type->lower_cpp_path_read('target', $parents, $key) . ';', false, headers: $type->cpp_headers());
+			$this->numeric_recipe($read, $args, $previous);
+		}
+		$value = $this->boxed_input($kind, $site->value, $site instanceof ast_field_assignment ? $site->conversion : $site->conversion());
+		if ($compound) {
+			$result = $this->empty_box($kind);
+			$op = new cpp_inline_adapter('box_path_' . $site->operator->name, [
+				new cpp_adapter_parameter($type, 'left', cpp_adapter_mode::const_reference), new cpp_adapter_parameter($type, 'right', cpp_adapter_mode::const_reference)
+			], $type, 'return ' . $type->lower_prepared_compound($site, 'left', 'right') . ';', false, headers: [...$type->cpp_headers(), ...$type->binary_headers($site->operator)]);
+			$this->numeric_recipe($op, [new lowered_runtime_argument($kind->value, $previous), new lowered_runtime_argument($kind->value, $value)], $result);
+			$value = $result;
+		}
+		$this->store_box_path($type, $params, $args, $parents, $key, $value, $compound);
+	}
+
+	/** Publish through the saved root and keys after the RHS succeeds.
+	 * @param cpp_adapter_parameter[] $params
+	 * @param lowered_runtime_argument[] $args
+	 * @param string[] $parents
+	 */
+	private function store_box_path(boxed_type_definition $type, array $params, array $args, array $parents, ?string $key, scalar_place $value, bool $compound): void
+	{
+		$params[] = new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::const_reference);
+		$args[] = new lowered_runtime_argument($value->type, $value);
+		$store = new cpp_inline_adapter('box_path_store', $params, type_void::instance(),
+			$type->lower_cpp_path_store('target', $parents, $key, 'value', $compound), false, headers: $type->cpp_headers());
+		$this->function->instructions[] = new lowered_runtime_call($store->pattern, $store->headers[0], $args, null, adapter: new lowered_native_adapter($store));
+	}
+
+	/** Lower an indexed write through the receiver's boxed storage. */
+	private function box_set(ast_index_assignment $statement): void
+	{
+		if ($statement instanceof ast_computed_member_assignment || $statement->prepared_root?->type_def() instanceof boxed_type_definition) {
+			$this->scoped(fn() => $this->box_path_write($statement, $statement->prepared_root ?? $statement->receiver, $statement->receiver, $statement->index));
+			return;
+		}
+		if ($statement->source()->flavor === flavor::python) {
+			$this->scoped(function () use ($statement) {
+				$value = $this->boxed_input(self::box_kind($statement->receiver->type_def()), $statement->value, $statement->conversion());
+				$this->python_box_access($statement, $value);
+			});
+			return;
+		}
+		$key_type = $statement->index->type_def();
+		if (!in_array($key_type, [type_string::instance(), type_int64::instance()], true)) Scalar_Lowering::unsupported($statement);
+		$this->scoped(function () use ($statement, $key_type) {
+			$slot = $this->reference($statement->receiver);
+			$target = $statement->receiver->type_def();
+			$input = $statement->value->type_def();
+			if (in_array($input, [type_int64::instance(), type_uint8::instance()], true)) {
+				// Complete the RHS before evaluating and validating the key as one argument.
+				$value = $this->value($statement->value);
+				$key = $this->hash_key($statement->index);
+				$this->function->define($key instanceof scalar_place ? scalar_opcode::box_set : scalar_opcode::box_set_index, [$slot, $key, $value]);
+				return;
+			}
+			if ($input === $target || in_array($input, [type_bool::instance(), type_float64::instance(), type_string::instance()], true) || $statement->value instanceof ast_keyword_expression && $input === type_null::instance()) {
+				$value = $this->function->place($target->name);
+				if ($input === $target) $this->function->define(scalar_opcode::box_copy, [$value, $this->box_operand($statement->value)]);
+				else $this->box_scalar($value, $statement->value);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($target->name), $value);
+				++$this->next_guard;
+				$key = $this->hash_key($statement->index);
+				$body = $target->lower_cpp_write('target', $target->lower_cpp_key($statement->index, 'key'), 'value');
+				$recipe = new cpp_inline_adapter($target->name . '_set_' . $input->name, [
+					new cpp_adapter_parameter($target, 'target', cpp_adapter_mode::reference),
+					new cpp_adapter_parameter($key_type, 'key', $key instanceof scalar_place ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value),
+					new cpp_adapter_parameter($target, 'value', cpp_adapter_mode::const_reference),
+				], type_void::instance(), $body . ';', false, headers: $target->cpp_headers());
+				$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [
+					new lowered_runtime_argument($target->name . '_ref', $slot),
+					new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
+					new lowered_runtime_argument($target->name, $value),
+				], null, adapter: new lowered_native_adapter($recipe));
+				return;
+			}
+			Scalar_Lowering::unsupported($statement);
+		});
+	}
+
+	/** A checked indexed read produces an owning value for its consumer. */
+	private function converted_carrier_box(builtin_drop $kind, ast_expression $source, int $conversion): scalar_place
+	{
+		$slot = $this->function->place($kind->value);
+		$this->function->define(scalar_opcode::box_null, [$slot]);
+		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+		++$this->next_guard;
+		$target = $kind === builtin_drop::mixed ? type_mixed::instance() : type_dynamic::instance();
+		$this->write_carrier_conversion($slot, $target, $source, $conversion);
+		return $slot;
+	}
+
+	/** Create a scoped boxed argument, applying the prepared extraction or scalar conversion. */
+	private function boxed_input(builtin_drop $kind, ast_expression $source, int $conversion = value_conversion::identity): scalar_place
+	{
+		if ($conversion & value_conversion::EXTRACT) return $this->converted_carrier_box($kind, $source, $conversion);
+		$slot = $this->function->place($kind->value);
+		if (self::box_kind($source->type_def()) === $kind) $this->function->define(scalar_opcode::box_copy, [$slot, $this->box_operand($source)]);
+		else $this->box_scalar($slot, $source);
+		$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+		++$this->next_guard;
+		return $slot;
+	}
+
+	/** Preserve the selected container across key evaluation, including writes through an alias. */
+	private function boxed_key_comparison(ast_key_comparison $test): string
+	{
+		$index = $test->left;
+		$type = $index->receiver->type_def();
+		$out = $this->function->place();
+		$this->scoped(function () use ($test, $index, $type, $out) {
+			$table = $this->boxed_input(self::box_kind($type), $index->receiver, value_conversion::identity);
+			$key = $this->hash_key($index->index);
+			$key_type = $index->index->type_def();
+			$body = $type->lower_cpp_key_presence('table', 'key');
+			if ($test->operator === binary_operator::identical) $body = '!(' . $body . ')';
+			$recipe = new cpp_inline_adapter('box_key_presence', [new cpp_adapter_parameter($type, 'table', cpp_adapter_mode::const_reference),
+				new cpp_adapter_parameter($key_type, 'key', $key instanceof scalar_place ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value)],
+				type_bool::instance(), "return $body;", false, headers: $type->cpp_headers());
+			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [
+				new lowered_runtime_argument($table->type, $table), new lowered_runtime_argument($key instanceof scalar_place ? 'string' : 'int', $key),
+			], $out, adapter: new lowered_native_adapter($recipe));
+		});
+		return $this->function->load($out);
+	}
+
+	/** Reuse the published structural shape and materialize an rvalue source only once. */
+	private function box_export(ast_expression $source, builtin_drop $kind): scalar_place
+	{
+		$out = $this->empty_box($kind);
+		$this->scoped(function () use ($source, $out) {
+			$records = $visited = [];
+			$shape = $this->structural_shape($source->type_def(), $source, $records, $visited);
+			foreach ($records as $name => $record) {
+				$layout = $this->function->layouts[$name];
+				if (array_diff_key($layout->fields, $record->fields)) Scalar_Lowering::unsupported($source);
+				foreach ($record->fields as $field => $member) {
+					$storage = $layout->fields[$field] ?? null;
+					$matches = match ($member->shape) {
+						encoding_shape::record, encoding_shape::sequence => $member->storage === $storage,
+						encoding_shape::leaf => $storage === ($member->storage === 'bool' ? 'i64' : $member->storage),
+						encoding_shape::signed_integer, encoding_shape::unsigned_integer => in_array($storage, ['i64', 'u64', 'i32', 'u32', 'i16', 'u16', 'i8', 'u8'], true),
+						default => false,
+					};
+					if (!$matches) Scalar_Lowering::unsupported($source);
+				}
+			}
+			$value = $shape->shape === encoding_shape::record ? $this->record_source($source) : $this->sequence_source($source);
+			$this->function->instructions[] = new lowered_box_export($out, $value, $shape, $records);
+		});
+		return $out;
+	}
+
+	/** Select or materialize storage for a boxed expression. */
+	private function box_operand(ast_expression $operand): scalar_place
+	{
+		$operand = $this->awaited_operand($operand);
+		$kind = self::box_kind($operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+		if ($operand instanceof ast_destructure_read && self::box_kind($operand->receiver->type_def()) === $kind) {
+			$base = $this->reference($operand->receiver);
+			$key = $this->hash_key($operand->index);
+			$slot = $this->function->place($kind->value);
+			$this->function->define($key instanceof scalar_place ? scalar_opcode::box_lookup : scalar_opcode::box_lookup_index, [$base, $key, $slot]);
+			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if ($operand instanceof ast_field_expression && $operand->is_dynamic_key()) {
+			$base = $this->box_operand($operand->receiver);
+			$slot = $this->function->place($kind->value);
+			$this->function->define(scalar_opcode::box_lookup, [$base, $this->string_literal_slot($operand->field), $slot]);
+			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+			++$this->next_guard;
+			return $slot;
+		}
+		if ($operand->source()->flavor === flavor::python) {
+			if ($operand instanceof ast_keyed_collection_expression) return $this->python_dictionary($operand, $kind);
+			if ($operand instanceof ast_tuple_expression) return $this->python_tuple($operand, $kind);
+			if ($operand::class === ast_collection_expression::class) return $this->python_list($operand, $kind);
+			if ($operand instanceof ast_index_expression && self::box_kind($operand->receiver->type_def()) === $kind) return $this->python_box_access($operand, null);
+		}
+		if (self::extracted_cast($operand)) return $this->converted_carrier_box($kind, $operand->operand, $operand->conversion());
+		if ($operand instanceof ast_cast_expression) {
+			$source = $operand->operand;
+			$type = $source->type_def();
+			if ($operand->conversion() === value_conversion::identity && self::box_kind($type) === $kind)
+				return $this->box_operand($source);
+			if ($operand->conversion() === value_conversion::export_record) return $this->box_export($source, $kind);
+			if ($operand->conversion() === value_conversion::export_list && in_array($type, [type_vector_int64::instance(), type_vector_string::instance()], true)) {
+				$out = $this->empty_box($kind);
+				$recipe = $operand->type_def()->cpp_conversion_adapter($operand->conversion(), $type);
+				$this->scoped(function () use ($type, $source, $recipe, $out) {
+					$place = $type === type_vector_int64::instance() ? $this->scalar_collection_operand($source) : $this->string_vector_operand($source, false);
+					$name = $type === type_vector_int64::instance() ? 'vector_int64' : 'vector_string';
+					$this->numeric_recipe($recipe, [new lowered_runtime_argument($name, $place)], $out);
+				});
+				return $out;
+			}
+		}
+		if ($operand::class === ast_binary_expression::class && $operand->execution_type() === $operand->type_def()
+			&& !$operand->operator->lazy() && $operand->left_conversion === value_conversion::identity && $operand->right_conversion === value_conversion::identity) {
+			return $this->boxed_binary($operand, $kind);
+		}
+		if ($operand instanceof ast_call_expression && $operand->has_direct_signature() && $operand->implementation() instanceof ast_function_declaration) {
+			$slot = $this->function->place($kind->value);
+			$this->function->define(scalar_opcode::box_null, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+			++$this->next_guard;
+			$this->call($operand, $slot);
+			return $slot;
+		}
+		if ($operand instanceof ast_keyed_collection_expression && $operand->entries && $operand->source()->flavor !== flavor::python) {
+			return $this->keyed_box_literal($kind, $operand);
+		}
+		$container = $operand instanceof ast_collection_expression;
+		$binding = $operand instanceof ast_call_expression ? $this->runtime_binding($operand, $operand->type_def()) : null;
+		if ($container || $binding !== null) {
+			$slot = $this->function->place($kind->value);
+			$this->function->define($container ? scalar_opcode::box_container : scalar_opcode::box_null, [$slot]);
+			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+			++$this->next_guard;
+			if ($container) {
+				foreach ($operand->elements as $i => $element) {
+					if ($element->type_def() === type_int64::instance()) $this->function->define(scalar_opcode::box_append, [$slot, $this->value($element)]);
+					else $this->scoped(fn() => $this->append_boxed_item($slot, $kind, $operand, $i));
+				}
+			} else $this->function->instructions[] = $this->runtime_call($binding, $operand, $slot);
+			return $slot;
+		}
+		if (!$operand instanceof ast_index_expression) return $this->reference($operand);
+		$source = $this->box_operand($operand->receiver);
+		$value = $this->function->place($kind->value);
+		$key = $this->hash_key($operand->index);
+		$this->function->define($key instanceof scalar_place ? scalar_opcode::box_lookup : scalar_opcode::box_lookup_index, [$source, $key, $value]);
+		$this->function->instructions[] = new lowered_cleanup_local($kind, $value);
+		++$this->next_guard;
+		return $value;
+	}
+
+	/** Evaluate both operands before invoking the prepared boxed operation; the RHS may replace the LHS. */
+	private function boxed_binary(ast_binary_expression $expr, builtin_drop $kind): scalar_place
+	{
+		$type = $expr->execution_type();
+		$out = $this->function->place($kind->value);
+		$this->function->define(scalar_opcode::box_null, [$out]);
+		$this->function->instructions[] = new lowered_cleanup_local($kind, $out);
+		++$this->next_guard;
+		$this->boxed_operation($expr, $out);
+		return $out;
+	}
+
+	/** Apply the prepared binary operation into the destination box. */
+	private function boxed_operation(ast_binary_expression $expr, scalar_place $out): void
+	{
+		$this->scoped(function () use ($expr, $out) {
+			$type = $expr->execution_type();
+			$params = $args = $names = [];
+			foreach (['left', 'right'] as $name) {
+				$source = $expr->$name;
+				$input = $source->type_def();
+				$names[] = $name;
+				$mode = cpp_adapter_mode::value;
+				if ($expr->source()->flavor === flavor::python && in_array($expr->operator, [binary_operator::equal, binary_operator::not_equal], true)) {
+					$place = $this->boxed_input(self::box_kind($type), $source, $name === 'left' ? $expr->left_conversion : $expr->right_conversion);
+					$args[] = new lowered_runtime_argument($type->name, $place);
+					$input = $type;
+					$mode = cpp_adapter_mode::const_reference;
+				} elseif (($kind = self::box_kind($input)) !== null) {
+					$place = $name === 'left' ? $this->boxed_input($kind, $source) : $this->box_operand($source);
+					$args[] = new lowered_runtime_argument($kind->value, $place);
+					$mode = cpp_adapter_mode::const_reference;
+				} elseif ($input === type_string::instance()) {
+					$place = $this->function->place('string');
+					$this->initialize_string($place, $source);
+					$args[] = new lowered_runtime_argument('string', $place);
+					$mode = cpp_adapter_mode::const_reference;
+				} elseif ($input === type_float64::instance()) $args[] = new lowered_runtime_argument('float64_bits', $this->float_operand($source));
+				elseif ($input === type_null::instance() && $source instanceof ast_keyword_expression) {
+					$names[array_key_last($names)] = 'nullptr';
+					continue;
+				} elseif ($input === type_int64::instance() || self::word_scalar($input)) $args[] = $this->value($source);
+				else Scalar_Lowering::unsupported($source);
+				$params[] = new cpp_adapter_parameter($input, $name, $mode);
+			}
+			$body = $type->lower_prepared_binary($expr, ...$names);
+			$recipe = new cpp_inline_adapter('boxed_' . $expr->operator->name, $params, $expr->type_def(), "return $body;", false,
+				headers: [...$type->cpp_headers(), ...$type->binary_headers($expr->operator)]);
+			$this->numeric_recipe($recipe, $args, $out);
+		});
+	}
+
+	/** Use the conversion context chosen by preparation for an integer destination. */
+	private function write_boxed_integer(scalar_place $destination, ast_expression $source, int $conversion): void
+	{
+		$this->unbox_integer($destination, $source->type_def(), $this->box_operand($source), $conversion);
+	}
+
+	private function unbox_integer(scalar_place $destination, type_definition $type, scalar_place $box, int $conversion): void
+	{
+		$target = type_int64::instance();
+		$expression = $target->lower_cpp_conversion($conversion, 'input', source_type: $type);
+		$recipe = new cpp_inline_adapter('unbox_integer', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
+			$target, "return $expression;", false);
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument($type->name, $box)], $destination);
+	}
+
+	/** Extract an integer from the selected boxed operand. */
+	private function box_to_integer(ast_expression $operand): string
+	{
+		if (!$operand instanceof ast_index_expression || !$operand->receiver instanceof ast_name_expression || $operand->source()->flavor === flavor::python) {
+			if ($operand instanceof ast_name_expression) return $this->function->define(scalar_opcode::box_extract, [$this->reference($operand)]);
+			$result = $this->function->place();
+			$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::box_extract, [$this->box_operand($operand)])));
+			return $this->function->load($result);
+		}
+		if ($operand->index->type_def() === type_int64::instance()) return $this->function->define(scalar_opcode::box_read_index, [$this->reference($operand->receiver), $this->value($operand->index)]);
+		if ($operand->index->type_def() !== type_string::instance()) Scalar_Lowering::unsupported($operand);
+		$result = $this->function->place();
+		$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::box_read, [$this->reference($operand->receiver), $this->hash_key($operand->index)])));
+		return $this->function->load($result);
+	}
+}

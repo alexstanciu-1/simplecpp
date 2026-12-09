@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\Lowered_Cpp_Program;
 
 use scpp\compiler\{flavor, source_file, Source_Frontend, Type_Resolution, type_registry, vector_type_definition,
-	Project_Compiler, Incremental_Preparation, Program_Frontend, Cpp_Program, prepared_program, prepared_entry,
+	Project_Compiler, Incremental_Preparation, Program_Frontend, prepared_program, prepared_entry,
 	entry_target, diagnostic, diagnostic_group};
 
 function verify(bool $ok, string $message): void
@@ -117,13 +119,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			&& ($slot->declaration()->parameters[0]->type_def() === $type), 'Re-added canonical identity');
 		verify(($session->entry->entry->ast === $root) && ($root->tokens === $tokens), 'Unchanged AST/tokens replaced');
 		$files = $session->files();
-		$incremental = Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
+		$incremental = Lowered_Cpp_Program::emit(new prepared_program($session->entry_key(), $files,
 			new prepared_entry($root, $target), $session))->files;
 		$sources = [];
 		foreach ($files as $key => $file) {
 			$sources[$key] = $file->source();
 		}
-		$fresh = Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
+		$fresh = Lowered_Cpp_Program::emit((new Program_Frontend())->prepare_sources($session->entry_key(), $sources, $target))->files;
 		verify($incremental === $fresh, 'Recovery differs from fresh compilation');
 		$fixtures[$flavor->name] = ['files' => $incremental, 'stdout_hex' => bin2hex('ok')];
 	}

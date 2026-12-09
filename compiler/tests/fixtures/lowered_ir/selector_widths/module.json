@@ -1,0 +1,1 @@
+{"name":"selector_widths","general_api":true,"sources":["main.phs","model.phs"],"dependencies":{"runtime":{"modules":["numeric"]}}}

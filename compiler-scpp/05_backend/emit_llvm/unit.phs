@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+interface llvm_runtime_adapter
+{
+}
+
+final class Scalar_Llvm
+{
+	use Llvm_Sequences, Llvm_Hashes;
+	use Scalar_Llvm_Function, Scalar_Llvm_Packs, Llvm_Cleanup_Unit, Llvm_Owners, Llvm_Generators, Llvm_Tasks;
+
+	private hash<bool,string> $defined = [];
+
+	private hash<scalar_signature,string> $called = [];
+
+	public hash<llvm_runtime_adapter,string> $runtime_calls = [];
+	private bool $uses_stack_scopes = false;
+	private bool $uses_pack = false;
+
+	private hash<lowered_destructor,string> $defined_drops = [];
+	private string $definitions = '';
+
+	private hash<lowered_layout,string> $layouts = [];
+
+	private hash<bool,string> $type_ids = [];
+
+	private hash<vector<string>,string> $type_sets = [];
+
+	private hash<bool,string> $interface_ids = [];
+
+	private hash<hash<scalar_signature,string>,string> $implementations = [];
+
+	private hash<lowered_layout,string> $owned_layouts = [];
+
+	private hash<scalar_place,string> $imports = [];
+
+	private hash<lowered_global,string> $storage = [];
+
+
+	public private(set) bool $cross_unit;
+
+	public function __construct(set:$cross_unit = false)
+	{
+	}
+
+	###:migration_stub:Scalar_Llvm:method:selector
+	public function selector(Lowered_Selector $selector): void
+	{
+	}
+
+	###:migration_stub:Scalar_Llvm:method:storage
+	public function storage(lowered_global $global): void
+	{
+	}
+
+	###:migration_stub:Scalar_Llvm:method:function
+	public function function(scalar_function $fn): void
+	{
+	}
+
+	###:migration_stub:Scalar_Llvm:method:declarations
+	private function declarations(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm:method:finish
+	public function finish(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm:method:runtime_adapters
+	public static function runtime_adapters(hash<llvm_runtime_adapter,string> $calls): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Llvm:method:storage_lifetime
+	private static function storage_lifetime(string $list, vector<string> $calls): string
+	{
+		return "";
+	}
+}

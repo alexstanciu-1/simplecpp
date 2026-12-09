@@ -9,7 +9,7 @@ repo = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(repo / 'compiler/tests'))
 from app_namespace_native import invoke, service
 
-bundle = (repo / 'compiler-scpp/05_backend/cpp/bundle.phs').read_text()
+bundle = (repo / 'compiler-scpp/05_backend/cpp_support/bundle.phs').read_text()
 snapshot = bundle[bundle.index('final class cpp_bundle_snapshot'):bundle.index('/** Publishes a generated program')]
 operations = bundle[bundle.index('private static function check_parents'):bundle.index('/** A corrupt inventory')]
 # The declaration mirror has no executable manifest decoder yet. Supply that dependency only.
@@ -109,9 +109,19 @@ with TemporaryDirectory() as tmp:
         compiler.wait()
     manifest = json.loads((out/'manifest.json').read_text())
     (work/'wrap.cpp').write_text(wrapper)
+    units = [out/file for file in manifest['translation_units']]
+    if '--llvm' in sys.argv[1:]:
+        llvm = work/'llvm'
+        subprocess.run(['php', repo/'compiler/tools/lowered_ir.php', 'llvm', app/'module.json', llvm], check=True)
+        units = sorted(llvm.rglob('*.ll'))
+        assert units
+        for unit in units:
+            subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
+        native = repo/'compiler/05_backend/emit_llvm/native'
+        units += [llvm/'runtime_bindings.cpp', *(native/(name+'.cpp') for name in
+                                                 ('entry', 'owners', 'cleanup', 'errors', 'packs', 'boxed'))]
     subprocess.run(['clang++','-std=c++23','-stdlib=libc++','-I',repo/'runtime/generated/public',
-                    *(out/file for file in manifest['translation_units']),work/'wrap.cpp',
-                    '-Wl,--wrap=close',*manifest['link_inputs'],'-o',work/'probe'],check=True)
+                    *units,work/'wrap.cpp','-Wl,--wrap=close',*manifest['link_inputs'],'-o',work/'probe'],check=True)
     (work/'manifest.json').write_bytes(b'same')
     (work/'replacement').write_bytes(b'same')
     subprocess.run([work/'probe'],cwd=work,check=True)

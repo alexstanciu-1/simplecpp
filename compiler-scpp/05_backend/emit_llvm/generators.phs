@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Llvm_Generators
+{
+	private bool $uses_cursors = false;
+	private hash<bool,string> $cursor_closes = [];
+
+	###:migration_stub:Llvm_Generators:method:cursor_declarations
+	private function cursor_declarations(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Generators:method:cursor_word_slot
+	private function cursor_word_slot(generator_word_slot $slot, string &$text, int &$serial): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Generators:method:cursor_word
+	private function cursor_word(generator_word $value, string &$text, int &$serial): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Generators:method:cursor_drop
+	private static function cursor_drop(generator_frame_drop $drop): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Generators:method:cursor_text_write
+	private function cursor_text_write(generator_string_value $value, string $dest, string &$text, int &$serial): void
+	{
+	}
+
+	###:migration_stub:Llvm_Generators:method:generator
+	public function generator(lowered_generator $generator): void
+	{
+	}
+}

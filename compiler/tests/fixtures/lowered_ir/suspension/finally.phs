@@ -1,0 +1,27 @@
+struct Marker { public function __destruct() { echo "D"; } }
+
+async function checkpoint(int $mode): int {
+    await async_sleep_ms($mode - 1);
+    echo "R";
+    if ($mode === 3) { throw new Exception("instead"); }
+    return 0;
+}
+
+async function saved_message(int $mode): string {
+    $text = str_repeat("A\0B", 24);
+    try {
+        try {
+            $inside Marker;
+            return $text;
+        } finally {
+            $text = "changed";
+            echo "I";
+            await checkpoint($mode);
+        }
+    } finally { echo "O"; }
+}
+
+$mode = cli_argc();
+try { echo async_wait(saved_message($mode)); }
+catch (Exception $caught) { echo $caught->get_message(); }
+return 0;

@@ -30,8 +30,8 @@ def native(output, binary, expected, library, *, cxx_flags=()):
     assert (result.returncode, result.stdout, result.stderr) == expected, result
 
 
-def fresh_build(app, output):
-    fresh = service(app, output)
+def fresh_build(app, output, *options):
+    fresh = service(app, output, *options)
     try:
         return invoke(fresh)
     finally:

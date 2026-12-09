@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Llvm_Cleanup
+{
+	public vector<lowered_protection> $handlers = [];
+	public bool $in_task = false;
+	public bool $has_landing_pad = false;
+
+	###:migration_stub:Llvm_Cleanup:method:drops
+	public function drops(vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Cleanup:method:call
+	public function call(string $invocation, string $result, vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+}
+
+trait Llvm_Cleanup_Unit
+{
+	private string $literal_definitions = '';
+	private uint32 $next_literal = 0;
+	private bool $uses_string_storage = false;
+	private bool $uses_repeat = false;
+	private hash<string,string> $scalar_helpers = [];
+	private bool $uses_output = false;
+	private bool $uses_echo = false;
+	private bool $uses_throw = false;
+	private bool $uses_personality = false;
+	private hash<bool,string> $finished_records = [];
+
+	###:migration_stub:Llvm_Cleanup_Unit:method:literal
+	private function literal(string $bytes): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Cleanup_Unit:method:destructor
+	public function destructor(lowered_destructor $drop): void
+	{
+	}
+
+	###:migration_stub:Llvm_Cleanup_Unit:method:completed_record
+	private function completed_record(lowered_layout $layout, hash<string,string> $members): void
+	{
+	}
+
+	###:migration_stub:Llvm_Cleanup_Unit:method:cleanup_declarations
+	private function cleanup_declarations(): string
+	{
+		return "";
+	}
+}

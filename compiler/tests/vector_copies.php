@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project, type_availability, Program_Preparation, Symbol_Publication};
 
 function verify(bool $condition, string $message): void
@@ -86,7 +87,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$compiler_ms = (hrtime(true)-$start)/1e6;
 		$before = serialize($entry);
 		$start = hrtime(true);
-		$cpp = (new Cpp_Emitter())->emit($entry);
+		$cpp = Lowered_Cpp_Program::standalone($entry);
 		$compiler_ms += (hrtime(true)-$start)/1e6;
 		verify($before === serialize($entry), 'Lowering mutated prepared facts');
 		verify(!str_contains($cpp, 'std::vector') && !str_contains($cpp, 'vector<'), 'Application contains templates');

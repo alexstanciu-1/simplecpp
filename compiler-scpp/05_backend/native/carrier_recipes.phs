@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Native_Carrier_Recipes
+{
+	###:migration_stub:Native_Carrier_Recipes:method:presence
+	public static function presence(type_definition $type): cpp_inline_adapter
+	{
+		throw new Exception("Unported Native_Carrier_Recipes::presence");
+	}
+
+	###:migration_stub:Native_Carrier_Recipes:method:comparison
+	public static function comparison(ast_binary_expression $site, hash<bool,string> $split): cpp_inline_adapter
+	{
+		throw new Exception("Unported Native_Carrier_Recipes::comparison");
+	}
+}

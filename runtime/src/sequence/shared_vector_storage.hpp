@@ -81,6 +81,7 @@ public:
     void clear() noexcept;
 
 private:
+    friend struct llvm_sequence_layout_check;
     const element_layout* layout_;
     unsigned char* data_ = nullptr;
     uint32_t size_ = 0, capacity_ = 0;

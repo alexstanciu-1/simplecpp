@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_dump implements lowered_operation
+{
+	public private(set) ir_scalar_operand $value;
+	public private(set) lowered_structural_shape $shape;
+	public private(set) hash<lowered_structural_record,string> $records;
+
+	public function __construct(set:$value, set:$shape, set:$records)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+final class lowered_structural_shape
+{
+	public private(set) encoding_shape $shape;
+	public private(set) string $storage;
+	public private(set) ?lowered_structural_shape $element;
+	public private(set) ?string $record;
+	public private(set) bool $text_key;
+
+	public function __construct(set:$shape, set:$storage, set:$element = null,
+		set:$record = null, set:$text_key = false)
+	{
+	}
+}
+
+final class lowered_structural_record
+{
+	public private(set) string $name;
+	public private(set) hash<lowered_structural_shape,string> $fields;
+
+	public function __construct(set:$name, set:$fields)
+	{
+	}
+}
+
+trait Lowered_Dumps
+{
+	###:migration_stub:Lowered_Dumps:method:dump_operand
+	private function dump_operand(ast_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Dumps:method:structural_shape
+	private function structural_shape(type_definition $type, ast_expression $site, hash<lowered_structural_record,string> &$records, hash<bool,string> &$visited): lowered_structural_shape
+	{
+		throw new Exception("Unported Lowered_Dumps::structural_shape");
+	}
+}

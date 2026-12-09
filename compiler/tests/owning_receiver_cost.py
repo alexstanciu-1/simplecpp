@@ -36,14 +36,16 @@ void* operator new(std::size_t n) {
 void operator delete(void* p) noexcept { std::free(p); }
 void scpp::throw_empty_owner() { std::abort(); }
 int main() {
-    auto owner = App::make_item_(73);
+    auto owner = scpp_scalar::fn_make_item(73);
+    auto* item = static_cast<scpp_scalar::r_Item*>(scpp_ir::require(owner));
     auto before = allocations;
     auto retains = scpp::test_retains;
-    assert(App::method_Item_m_relay(*owner.view) == 73);
+    assert(scpp_scalar::fn_Q_4_Item_member_5_relay(*item) == 73);
     assert(allocations == before && scpp::test_retains == retains);
-    assert(App::ordinary_(owner) == 73 && allocations == before);
-    std::printf("%zu %zu %u\\n", sizeof(*owner.view), sizeof(App::owner_Item::allocation),
+    assert(scpp_scalar::fn_ordinary(owner) == 73 && allocations == before);
+    std::printf("%zu %zu %u\\n", sizeof(*item), sizeof(scpp_ir::allocation),
                 scpp::test_retains - retains);
+    scpp_ir::drop_shared(owner);
 }
 '''
 with TemporaryDirectory() as tmp:
@@ -73,8 +75,8 @@ with TemporaryDirectory() as tmp:
             process.stdin.close()
             process.wait()
         unit = (out / 'units/app/main.cpp').read_text()
-        ordinary_bodies.append([re.search(r'(?m)^::scpp::int64 ' + name + r'\(\[\[maybe_unused\]\][^;]+?\n\{\n.*?^\}', unit, re.S | re.M)[0]
-                                for name in ('method_Item_m_relay', 'ordinary_')])
+        ordinary_bodies.append([re.search(r'^int64_t ' + symbol + r'\(\[\[maybe_unused\]\][^;]+?\) \{\n.*?^\}', unit, re.S | re.M)[0]
+                                for symbol in ('fn_Q_4_Item_member_5_relay', 'fn_ordinary')])
         if '--quick' in sys.argv:
             continue
         exe = work / 'check'

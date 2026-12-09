@@ -14,6 +14,8 @@ enum change_status: int {
 /** Owns the selected graph; entry references a module owned by modules. */
 final class compilation_session
 {
+	public const string REFLECTION_DISABLED = 'Generated reflection is disabled';
+
 	/** PROPERTIES */
 	/** @var module[] Native owning index. */
 	public private(set) hash<module,string> $modules /** array<string,module> */;

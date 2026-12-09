@@ -35,10 +35,19 @@ with tempfile.TemporaryDirectory() as directory:
     assert len(by_source) == 4, by_source
     companion = by_source['billing/main.phs#generated.phs']
     caller = by_source['billing/main.phs']
-    calls = re.findall(r'return \(?(scpp_expr_[a-f0-9]+_)\(', caller.read_text())
-    assert len(set(calls)) == 2 and all(name in companion.read_text() for name in calls)
-    assert re.search(r'return \(scpp_expr_\w+\(var_id\)\)\.Invoices;', caller.read_text())
-    assert re.search(r'return scpp_expr_\w+\(var_id\);', caller.read_text())
+    emitted = caller.read_text()
+    if 'fn_scpp_expr_' in emitted:
+        calls = re.findall(r'^    (fn_scpp_expr_[a-f0-9]+)\((\w+), .+\);$', emitted, re.M)
+        assert len({name for name, _ in calls}) == 2
+        assert all(re.search(rf'^void {name}\(.*\) \{{$', companion.read_text(), re.M) for name, _ in calls)
+        projected, = [slot for _, slot in calls if slot != 'result']
+        assert re.search(rf'= {projected}\.f_Invoices;', emitted)
+        assert any(slot == 'result' for _, slot in calls)
+    else:
+        calls = re.findall(r'return \(?(scpp_expr_[a-f0-9]+_)\(', emitted)
+        assert len(set(calls)) == 2 and all(name in companion.read_text() for name in calls)
+        assert re.search(r'return \(scpp_expr_\w+\(var_id\)\)\.Invoices;', emitted)
+        assert re.search(r'return scpp_expr_\w+\(var_id\);', emitted)
     subprocess.run([sys.argv[1], '-std=c++23', '-stdlib=libc++', '-fuse-ld=mold', '-I', repo/'runtime/generated/public',
                     *(out/path for path in bundle['translation_units']), *bundle['link_inputs'], '-o', work/'invoice'], check=True)
     assert subprocess.check_output([work/'invoice']).strip() == b'7 11 19'
@@ -100,7 +109,7 @@ $p->run();
         assert (work/'live'/path).read_bytes() == (out/path).read_bytes()
     source.write_text(original.replace('query { ROOT Invoices.{Id WHERE Id=$id} }', 'orm_read_invoices($id)'))
     assert compile_project()
-    assert len(set(re.findall(r'scpp_expr_[a-f0-9]+_',companion.read_text()))) == 1
+    assert len(set(re.findall(r'\b(?:fn_)?scpp_expr_[a-f0-9]+_?\b', companion.read_text()))) == 1
 
     # The provider spells the root model from global scope, just like an authored PHP return.
     model = r'Omi\OpenM3\InvoiceProject\App'

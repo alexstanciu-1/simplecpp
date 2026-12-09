@@ -1,0 +1,16 @@
+function fail_argument():int {
+    echo "A";
+    throw new Exception("argument");
+}
+
+$mark Mark;
+$marks vector<Mark> = [$mark];
+echo "|";
+
+if (cli_argc() === 2) { echo inspect($marks, fail_argument()); return 90; }
+if (cli_argc() === 3) { echo inspect($marks, 1); return 91; }
+
+echo "[";
+echo inspect($marks, 0);
+echo "]|", inspect($marks, 2), ":", count($marks), "|";
+return 0;

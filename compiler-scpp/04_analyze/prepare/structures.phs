@@ -81,12 +81,17 @@ final class entry_target
 	}
 }
 
+interface prepared_lowering_input
+{
+	public function require_prepared(): void;
+}
+
 /**
  * Completed entry context, without a second body or function list.
  * Example: return 8; selects this file's private main and the supplied native exit target.
  * The revision check prevents an old handle from observing a later preparation run.
  */
-final class prepared_entry
+final class prepared_entry implements prepared_lowering_input
 {
 	/** PROPERTIES */
 	/** Native shared-owning; retain source syntax for emission. */
@@ -104,7 +109,7 @@ final class prepared_entry
 
 	/** METHODS */
 	###:migration_stub:class:prepared_entry:method:require_prepared
-	public function require_prepared(): void
+	public override function require_prepared(): void
 	{
 	}
 
@@ -119,7 +124,7 @@ final class prepared_entry
  * Completed compilation inventory and selected entry; facts remain exclusively on its AST nodes.
  * Example: main calls ping from support; files retains both roots, entry selects main.
  */
-final class prepared_program
+final class prepared_program implements prepared_lowering_input
 {
 	/** PROPERTIES */
 	/**
@@ -154,7 +159,7 @@ final class prepared_program
 	/** METHODS */
 	/** Reject emission through a handle whose source facts were reset or replaced. */
 	###:migration_stub:class:prepared_program:method:require_prepared
-	public function require_prepared(): void
+	public override function require_prepared(): void
 	{
 	}
 }

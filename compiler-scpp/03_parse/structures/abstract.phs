@@ -370,7 +370,7 @@ interface local_scalar_fact
 }
 
 /** Shared mutable body storage contract for local declarations and by-value parameters. */
-interface ast_local_binding extends local_scalar_fact, ast_declaration_interface, ast_declaration_site, name_binding, prepared_call_target {
+interface ast_local_binding extends owned_invocation_source, local_scalar_fact, ast_declaration_interface, ast_declaration_site, name_binding, prepared_call_target {
 	public function storage_id(): uint32 /** uint32 */;
 	public function type_def(): type_definition;
 }
@@ -414,7 +414,7 @@ trait ast_declaration
  * ```
  * Only 8 is the expression; the enclosing return is a statement.
  */
-abstract class ast_expression extends ast_node implements ast_closure_body
+abstract class ast_expression extends ast_node implements owned_invocation_source, ast_closure_body
 {
 	/** Prepared fact: checked projection selected for this occurrence as an arrow receiver. */
 	public ?carrier_type_definition $member_borrow = null;
@@ -492,6 +492,11 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	{
 		return $this->end;
 	}
+}
+
+/** Integer or string literal supplying an enum backing value or a destructuring key. */
+abstract class ast_key_literal extends ast_expression
+{
 }
 
 /** A name, field or indexed expression that can receive an indexed assignment or append. */

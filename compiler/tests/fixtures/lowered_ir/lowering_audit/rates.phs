@@ -1,0 +1,4 @@
+function pick(?int $v = null):int {return $v ?? 17;}
+function flag(?bool $v = null):int {if ($v === null) {return 8;} if ($v) {return 1;} return 0;}
+function rates(int $lo, int $hi):Iterator<int> {yield $lo; yield $hi;}
+function mark(int $v):int {echo "M",$v;return $v;}

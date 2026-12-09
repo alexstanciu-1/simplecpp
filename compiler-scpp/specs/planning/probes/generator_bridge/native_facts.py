@@ -8,8 +8,8 @@ sys.path.insert(0, str(repo/'compiler/tests'))
 from collection_goal_native import revisions
 
 mirror = repo/'compiler-scpp'
-source = (mirror/'05_backend/cpp/concrete.phs').read_text()
-descriptor = source[source.index('final class cpp_concrete_type'):source.index('/** Source-private')]
+source = (mirror/'05_backend/cpp_support/concrete_type.phs').read_text()
+descriptor = source[source.index('final class cpp_concrete_type'):len(source)]
 names = (mirror/'compiler/names.phs').read_text()
 parts = names[names.index('final class cpp_name_parts'):names.index('/** Exact source')]
 split = names.split('public static function split(', 1)[1].split('\n\t}', 1)[0]

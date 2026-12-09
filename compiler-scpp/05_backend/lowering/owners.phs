@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+enum owner_opcode: string
+{
+	case empty = 'empty';
+	case allocate = 'allocate';
+	case retain = 'retain';
+	case take = 'take';
+	case observe = 'observe';
+	case lock = 'lock';
+}
+
+final class lowered_owner_write implements lowered_operation
+{
+	public private(set) scalar_place $slot;
+	public private(set) owner_opcode $op;
+	public private(set) ?scalar_place $source;
+	public private(set) ?lowered_destructor $drop;
+	public private(set) bool $initialize;
+	public private(set) ?scalar_place $initial_value;
+	public private(set) ?string $allocated_type;
+	public private(set) ?lowered_layout $default_layout;
+
+	public function __construct(set:$slot, set:$op, set:$source,
+		set:$drop, set:$initialize, set:$initial_value = null,
+		set:$allocated_type = null, set:$default_layout = null)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return $this->op === owner_opcode::allocate;
+	}
+}
+
+final class lowered_owner_constructed implements lowered_operation
+{
+	public private(set) scalar_place $owner;
+	public private(set) lowered_destructor $drop;
+
+	public function __construct(set:$owner, set:$drop)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+final class lowered_owner_require implements lowered_operation
+{
+	public private(set) scalar_place $owner;
+	public private(set) ?scalar_place $result;
+	public private(set) bool $callable;
+
+	public function __construct(set:$owner, set:$result = null, set:$callable = false)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+trait Lowered_Owners
+{
+	###:migration_stub:Lowered_Owners:method:register_owned_layout
+	private function register_owned_layout(lowered_layout $layout): void
+	{
+	}
+
+	###:migration_stub:Lowered_Owners:method:assign_native_field
+	private function assign_native_field(scalar_place $place, ast_expression $source): void
+	{
+	}
+
+	###:migration_stub:Lowered_Owners:method:assign_field
+	private function assign_field(ast_field_assignment $statement): void
+	{
+	}
+
+	###:migration_stub:Lowered_Owners:method:owner_local
+	private function owner_local(ast_local_declaration $s): void
+	{
+	}
+
+	###:migration_stub:Lowered_Owners:method:ownership_temporary
+	private static function ownership_temporary(ast_expression $expression): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Owners:method:owner_snapshot
+	private function owner_snapshot(builtin_drop $kind, ast_expression $value): scalar_place
+	{
+		throw new Exception("Unported Lowered_Owners::owner_snapshot");
+	}
+
+	###:migration_stub:Lowered_Owners:method:shared_argument
+	private function shared_argument(ast_expression $source, int $conversion): scalar_place
+	{
+		throw new Exception("Unported Lowered_Owners::shared_argument");
+	}
+
+	###:migration_stub:Lowered_Owners:method:initialize_owned_fields
+	private function initialize_owned_fields(scalar_place $slot, record_type_definition $type, lowered_layout $layout, bool $initialize, ?ast_expression $source = null): void
+	{
+	}
+
+	###:migration_stub:Lowered_Owners:method:write_owner
+	private function write_owner(scalar_place $slot, ast_expression $e, bool $initialize): void
+	{
+	}
+}

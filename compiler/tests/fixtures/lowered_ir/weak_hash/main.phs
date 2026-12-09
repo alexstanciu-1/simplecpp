@@ -1,0 +1,127 @@
+interface ast_interface { public function token():int; }
+interface alternate_view { public function token():int; }
+class SyntaxNode implements ast_interface, alternate_view {
+    public override function token():int { return 7; }
+}
+class Fact { public int $value = 42; }
+
+class Positions { public vector<weak<ast_interface>> $slots = []; }
+function save_positions(Positions $p):void {
+    $n ast_interface = new SyntaxNode();
+    $p->slots[] = weak($n);
+    $p->slots[] = weak($n);
+    if (lock($p->slots[0]) !== $n || lock($p->slots[1]) !== $n) { throw new Exception("slot identity"); }
+}
+function seed_interface(weak_hash<Fact,ast_interface> &$cache, Fact $fact):weak<SyntaxNode> {
+    $node = new SyntaxNode();
+    $key ast_interface = $node;
+    $cache[$key] = weak($fact);
+    $alternate alternate_view = $node;
+    $alias ast_interface = object_cast($alternate,ast_interface::class);
+    if ($cache->lock($alias) !== $fact) { throw new Exception("interface lookup"); }
+    $cache[$alias] = weak($fact);
+    return weak($node);
+}
+function interface_keys():int {
+    $cache weak_hash<Fact,ast_interface> = [];
+    $fact ?Fact = new Fact();
+    $observer = seed_interface($cache,$fact);
+    if (lock($observer) === null || count($cache) !== 1) { return 20; }
+    foreach ($cache as $key => $live) {
+        if ($key->token() !== 7 || $live !== $fact) { return 21; }
+    }
+    $fact = null;
+    if (count($cache) !== 0 || lock($observer) === null) { return 22; }
+    if ($cache->prune_expired() !== 1 || lock($observer) !== null) { return 23; }
+    return 0;
+}
+function seed(weak_hash<Node,string> &$cache, hash<weak<Node>,string> &$raw):void {
+    $gone = new Node();
+    $cache["gone"] = weak($gone);
+    $cache["stale"] = weak($gone);
+    $raw["gone"] = weak($gone);
+}
+function test():int {
+    $cache weak_hash<Node,string> = [];
+    $raw hash<weak<Node>,string> = [];
+    $a = new Node();
+    $later ?Node = new Node();
+    $cache["first"] = weak($a);
+    seed($cache,$raw);
+    $cache["later"] = weak($later);
+    $cache["last"] = weak($a);
+    if (count($cache) !== 3 || hash_contains($cache,"gone") || !hash_contains($cache,"first")) { return 1; }
+    if ($cache->lock("absent") !== null || $cache->lock("first") !== $a) { return 2; }
+    $order = "";
+    foreach ($cache as $key => $node) {
+        $later = null;
+        $order .= $key;
+        if ($node !== $a || $node->id !== 7) { return 3; }
+    }
+    if ($order !== "firstlast" || count($cache) !== 2) { return 4; }
+    $copy = copy_cache($cache);
+    $rawCopy = copy_observers($raw);
+    if ($cache->lock("gone") !== null || $cache->prune_expired() !== 2 || $cache->prune_expired() !== 0) { return 5; }
+    $copiedPruned = $copy->prune_expired();
+    if ($copiedPruned !== 3 || !hash_contains($rawCopy,"gone") || count($rawCopy) !== 1) { return 13; }
+    if (!hash_contains($raw,"gone") || count($raw) !== 1 || lock($raw["gone"]) !== null) { return 6; }
+    $ids weak_hash<Node,int> = [];
+    $ids[1] = weak($a);
+    $seen = 0;
+    foreach ($ids as $item) { $seen += $item->id; }
+    if ($seen !== 7 || $ids->lock(1) !== $a) { return 7; }
+    $rawCount = 0;
+    foreach ($raw as $observer) {
+        if (lock($observer) !== null) { return 9; }
+        $rawCount++;
+    }
+    if ($rawCount !== 1) { return 10; }
+    $temporary ?Node = new Node();
+    $ids[2] = weak($temporary);
+    $held = $ids->lock(2);
+    $temporary = null;
+    if ($held === null || $held->id !== 7 || count($ids) !== 2) { return 11; }
+    $held = null;
+    if (count($ids) !== 1 || $ids->prune_expired() !== 1) { return 12; }
+    $rawIds hash<weak<Node>,int> = [];
+    $temporary = new Node();
+    $rawIds[17] = weak($temporary);
+    $temporary = null;
+    $retainedKey = 0;
+    foreach ($rawIds as $key => $observer) {
+        if (lock($observer) !== null) { return 14; }
+        $retainedKey = $key;
+    }
+    if ($retainedKey !== 17 || count($rawIds) !== 1) { return 15; }
+    $ordinary hash<int,string> = [];
+    $ordinary["zero"] = 0;
+    if (!hash_contains($ordinary,"zero") || count($ordinary) !== 1 || $ordinary["zero"] !== 0) { return 8; }
+    echo $order, ":", count($cache), ":", $copiedPruned, ":", $rawCount, ":", count($ids);
+
+    $raw["last"] = weak($a);
+    show_string_keys($raw, $copy);
+    if ($copy->prune_expired() !== 0) { return 16; }
+    // Put an expired entry between live entries, then check that traversal leaves it available for pruning.
+    $temporary = new Node();
+    $cache["expired"] = weak($temporary);
+    $cache["tail"] = weak($a);
+    $raw["expired"] = weak($temporary);
+    $raw["tail"] = weak($a);
+    show_string_keys($raw, $cache);
+    $temporary = null;
+    show_string_keys($raw, $cache);
+    if ($cache->prune_expired() !== 1) { return 17; }
+
+    $ids[17] = $rawIds[17];
+    $rawIds[23] = weak($a);
+    $ids[23] = weak($a);
+    show_integer_keys($rawIds, $ids);
+    if ($ids->prune_expired() !== 1 || count($rawIds) !== 2) { return 18; }
+    return 0;
+}
+$positions = new Positions();
+save_positions($positions);
+if (count($positions->slots) !== 2 || lock($positions->slots[0]) !== null) { return 24; }
+$status = test();
+if ($status !== 0) { return $status; }
+return interface_keys();

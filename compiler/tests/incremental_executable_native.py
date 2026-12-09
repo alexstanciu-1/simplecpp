@@ -124,9 +124,10 @@ def prove(work, quick=False):
             write('provider', provider(c=9, gv='7', value='9'))
             step('global_initializer', '979', 1, 1, 1)
             write('provider', provider(c=9, gt='bool', gv='false', value='9'))
-            step('global_type', '909', 2, 2, 2)
+            # Lowered IR preserves the reader's word storage and reuses its object.
+            step('global_type', '909', 2, 2, 1)
             write('provider', provider(c=9, gt='bool', gv='false', ft='bool', value='true'))
-            step('signature', '901', 2, 2, 2)
+            step('signature', '901', 2, 2, 1)
             # Failed parsing and preparation must not publish any C++ or execute a stale binary as success.
             before = {str(p): p.read_bytes() for p in output.rglob('*') if p.is_file()}
             write('provider', fn('value', 'int') + '{')

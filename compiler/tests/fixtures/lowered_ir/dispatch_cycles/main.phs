@@ -1,0 +1,10 @@
+$tariff = new Tariff();
+$fee = fee_rule(3);
+$limit = 0;
+if (cli_argc() === 2) { $limit = 1000000; }
+$total = 0;
+for ($i = 0; $i < $limit; $i++) {
+    $total = $total + bill_cycle($tariff, $fee, $i);
+}
+echo $total;
+return 0;

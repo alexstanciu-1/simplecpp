@@ -113,10 +113,13 @@ final class Pipe_Provider implements expression_provider
 		} catch (\RuntimeException $error) {
 			$channel->close();
 			$reason = $error->getMessage();
-			if ($reason === 'timed out') {
-				throw new diagnostic($source, $offset, 'Provider request timed out: ' . $this->provider_id . ' ' . $request->operation->name());
-			}
-			throw new diagnostic($source, $offset, 'Provider ' . $this->provider_id . ': ' . $reason);
+			$message = match ($reason) {
+				'timed out' => 'Provider request timed out: ' . $this->provider_id . ' ' . $request->operation->name(),
+				'worker closed its input' => 'Provider closed its input: ' . $this->provider_id,
+				'worker closed its output' => 'Provider closed its output: ' . $this->provider_id,
+				default => 'Provider ' . $this->provider_id . ': ' . $reason,
+			};
+			throw new diagnostic($source, $offset, $message);
 		} catch (\Throwable $error) {
 			$channel->close();
 			throw $error;

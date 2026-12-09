@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Select the result storage and transfer for a prepared return value. */
+trait Lowered_Returns
+{
+	/** A private local published immediately before this final return cannot be observed again. */
+	private function returned_sequence_field(ast_return_statement $statement): ?string
+	{
+		$body = $statement->parent;
+		if (!$body instanceof ast_function_body || ($body->statements[array_key_last($body->statements)] ?? null) !== $statement) return null;
+		$write = $body->statements[count($body->statements) - 2] ?? null;
+		if (!$write instanceof ast_field_assignment || !$write->transfer
+			|| !$write->value->local_binding() instanceof ast_local_declaration
+			|| !$statement->value instanceof ast_name_expression
+			|| !$write->target->receiver->refers_to($statement->value->local_binding())) return null;
+		$layout = $this->function->layouts[$this->function->signature->output];
+		$field = $write->target->field;
+		if ($layout->subobject_drops || $statement->value->type_def()->declaration->method('__destruct') !== null) return null;
+		return isset($layout->sequence_elements[$field]) ? $field : null;
+	}
+
+	/** Select the return slot and transfer the result through active cleanup scopes. */
+	private function return_value(ast_return_statement $statement): void
+	{
+		if ($this->function->signature->async && $this->function->signature->record_result) {
+			$this->function->return_value = $this->record_source($statement->value);
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if ($this->function->signature->record_result) {
+			$result = new scalar_place('result', $this->function->signature->output);
+			$field = $this->returned_sequence_field($statement);
+			if ($field === null) $this->initialize_record_value($result, $statement->value);
+			else $this->copy_record($result, $this->reference($statement->value), move_sequence: $field);
+			if ($statement === $this->transfer_return) {
+				$this->function->return_kind = scalar_return::record_transfer_out;
+				$this->function->return_value = $this->reference($statement->value);
+			} else $this->function->return_kind = scalar_return::absent;
+			return;
+		}
+		if ($statement === $this->transfer_return) {
+			$this->function->return_kind = scalar_return::record_transfer;
+			$this->function->return_value = $this->reference($statement->value);
+			return;
+		}
+		if ($this->word_result !== null && ($this->word_result !== type_int64::instance() || self::word_scalar($statement->value->type_def()) || ($statement->conversion() & value_conversion::EXTRACT) || $statement->conversion() === value_conversion::unbox_typed)) {
+			$this->function->return_value = $this->word_operand($this->word_result, $statement->value, $statement->conversion());
+			$this->function->return_kind = scalar_return::integer;
+			return;
+		}
+		if ($this->function->signature->return_origin !== null) {
+			$this->function->return_value = $this->reference($statement->value);
+			$this->function->return_kind = scalar_return::reference;
+			return;
+		}
+		if (in_array($this->function->signature->output, ['optional_sequence', 'optional_owner_hash'], true)) {
+			$this->function->return_value = $this->optional_operand($statement->value, $this->function->signature->output, $statement->conversion());
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if ($this->native_return_storage !== null) {
+			$slot = $this->opaque_slot($this->native_return_storage);
+			$this->write_native_value($slot, $this->native_return_storage, $statement->value, $statement->conversion());
+			$this->function->return_value = $slot;
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if ($this->function->signature->output === 'nullable_string') {
+			$slot = $this->native_value_slot('nullable_string');
+			$this->write_nullable_string($slot, $statement->value, $statement->conversion());
+			$this->function->return_value = $slot;
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if (in_array($this->function->signature->output, ['result_int64', 'result_string', 'exception'], true)) {
+			$this->function->return_value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion());
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if (lowered_layout::carrier_layout_name($this->function->signature->output)) {
+			$this->function->return_value = $this->carrier_value($this->function->signature->output, $statement->value, $statement->conversion());
+			$this->function->return_kind = scalar_return::integer;
+			return;
+		}
+		if ($this->function->signature->owner_result()) {
+			$this->function->return_value = $this->owner_snapshot(builtin_drop::from($this->function->signature->output), $statement->value);
+			if (in_array($statement->conversion(), [value_conversion::require_owner, value_conversion::require_owner_view], true))
+				$this->function->instructions[] = new lowered_owner_require($this->function->return_value);
+			$this->function->return_kind = scalar_return::owner;
+			return;
+		}
+		if (self::string_hash($statement->value->type_def()) && in_array($this->function->signature->output, ['hash_string_int64', 'hash_string_string'], true)) {
+			$type = $statement->value->type_def();
+			$value = $this->opaque_slot($type);
+			$this->write_native_value($value, $type, $statement->value, $statement->conversion());
+			$this->function->return_value = $value;
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if ($this->function->signature->record_table !== null && !$this->function->signature->async
+			&& !$this->finalizers && $statement->value instanceof ast_name_expression
+			&& $statement->value->local_binding() !== null) {
+			$this->function->return_value = $this->reference($statement->value);
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if (($hash = self::word_hash_storage($statement->value->type_def()) ?? self::application_hash_result($statement->value->type_def()) ?? lowered_weak_hash::from_type($statement->value->type_def())?->drop() ?? self::record_hash($statement->value->type_def())) !== null && ($hash->value === $this->function->signature->output || $this->function->signature->record_table !== null)) {
+			$value = $this->hash_slot($statement->value->type_def(), $hash);
+			$this->initialize_hash($value, $hash, $statement->value);
+			$this->function->return_value = $value;
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if (($element = $this->function->signature->sequence_element) !== null) {
+			$source = $statement->value;
+			$slot = $source instanceof ast_collection_expression
+				? $this->sequence_snapshot($source->type_def(), $source) : $this->sequence_source($source);
+			$this->function->return_value = $slot;
+			// A top-level return of owned storage can transfer it before the local cleanup runs.
+			$local = $source instanceof ast_name_expression ? $source->local_binding() : null;
+			$owned = $local instanceof ast_local_declaration && ($this->locals[spl_object_id($local)] ?? null) === $slot
+				&& in_array($slot, $this->function->places, true);
+			$this->function->return_kind = $statement->parent instanceof ast_function_body && $owned
+				&& ($this->function->layouts[$element] ?? null)?->stored_value !== null
+				? scalar_return::sequence_transfer : scalar_return::result;
+			return;
+		}
+		if (in_array($this->function->signature->output, ['vector', 'vector_string'], true)) {
+			if ($this->function->signature->output === 'vector_string') $source = $this->string_vector_operand($statement->value, false);
+			elseif ($statement->value instanceof ast_name_expression && ($slot = $this->pack($statement->value)) instanceof scalar_place) $source = $slot;
+			else {
+				$source = $this->function->place('vector');
+				$this->initialize_vector($source, $statement->value);
+			}
+			$this->function->return_value = $source;
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if ($this->function->signature->boxed_result()) {
+			$kind = builtin_drop::from($this->function->signature->output);
+			$this->function->return_value = self::box_kind($statement->value->type_def()) === $kind
+				? $this->box_operand($statement->value) : $this->boxed_input($kind, $statement->value, $statement->conversion());
+			$this->function->return_kind = scalar_return::result;
+			return;
+		}
+		if ($this->function->signature->string_result()) {
+			$this->function->return_value = $this->string_operand($statement->value, $statement->conversion());
+			$this->function->return_kind = scalar_return::string;
+			return;
+		}
+		$this->function->return_value = $this->value($statement->value);
+		$this->function->return_kind = match ($statement->conversion()) {
+			value_conversion::identity => scalar_return::integer,
+			value_conversion::integer_checked => scalar_return::checked,
+			value_conversion::integer_proven => scalar_return::proven,
+			default => Scalar_Lowering::unsupported($statement),
+		};
+	}
+}

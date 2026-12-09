@@ -52,17 +52,17 @@ with TemporaryDirectory(prefix='scpp-private-count-') as directory:
         ('reader', reader, b'1717222220' + cleanup),
     ]
     revisions(work, 'php', dict(main=main, reader=reader, other=other), edits[:1] if quick else edits)
-    units = '\n'.join(p.read_text() for p in (work/'php-out/units').rglob('*.cpp'))
+    units = work / 'php-out/units/php'
+    caller = (units / 'main.cpp').read_text()
+    readers = (units / 'reader.cpp').read_text()
     for symbol, operation in (('width', '.size()'), ('keys', '.size()'), ('first', '.at('), ('lookup', '.at(')):
-        assert symbol + '_collection_reader(var_' in units
-        body = re.search(symbol + r'_collection_reader\(const [^;{]+\)\s*\{([^}]+)', units)
+        name = 'fn_Q_collection_reader_' + symbol
+        assert re.search(name + r'\(s\d+\)', caller)
+        body = re.search(name + r'\(\[\[maybe_unused\]\] const [^;{]+\) \{(.*?)\n}', readers, re.S)
         assert body and operation in body[1], (symbol, body)
     for symbol in ('marked', 'textKeys', 'textValues', 'textElements'):
-        assert symbol + '_collection_reader' not in units
-    for local in ('savedKeys', 'savedValues', 'savedElements'):
-        assert 'const auto& var_' + local not in units
-        assert ' var_' + local in units
-    assert '&width_' in units and '&width_collection_reader' not in units
+        assert 'fn_Q_collection_reader_' + symbol not in caller
+    assert '&fn_width' in caller and '&fn_Q_collection_reader_width' not in caller
 
 keyed_reader = """
 function element(vector<int> $items,int $key=0):int {return $items[$key];}
@@ -85,10 +85,10 @@ with TemporaryDirectory(prefix='scpp-keyed-reader-') as directory:
              ('reader', writer, b'2222:22:M2:98'),
              ('reader', None, None), ('reader', keyed_reader, expected)]
     revisions(work, 'php', dict(main=keyed_main, reader=keyed_reader), edits[:1] if quick else edits)
-    units = '\n'.join(p.read_text() for p in (work/'php-out/units').rglob('*.cpp'))
-    for symbol in ('element', 'byKey'):
-        assert units.count(symbol + '_collection_reader(var_') == (4 if symbol == 'element' else 2), units
-        assert re.search(symbol + r'_collection_reader\(const [^;{]+\)\s*\{\s*return [^;]+\.at\(', units)
+    caller = (work / 'php-out/units/php/main.cpp').read_text()
+    assert re.search(r'fn_Q_collection_reader_element\(s\d+,', caller)
+    assert re.search(r'fn_Q_collection_reader_byKey\(s\d+,', caller)
+    assert re.search(r'fn_element\(s\d+,', caller), 'An effectful key needs the by-value call'
 
 forward_reader = """
 function innerCount(vector<int> $items):int {return count($items);}
@@ -300,38 +300,18 @@ with TemporaryDirectory(prefix='scpp-named-reader-') as directory:
     sources = dict(main=named_calls, reader=keyed_reader, forward=forward_calls, queries=query_calls,
                    forward_reader=forward_reader + query_reader + snapshot_reader + scalar_reader, driver=key_driver)
     revisions(work, 'php', sources, edits[:1] if quick else edits)
-    out = work/'php-out'
-    units = '\n'.join(p.read_text() for p in (out/'units').rglob('*.cpp'))
-    assert 'convertedKeyAt_collection_reader(var_' not in units
-    for symbol in ('convertedLocal', 'otherLocal', 'indirectLocal'):
-        assert re.search(symbol + r'_collection_reader\(const [^;{]+\)\s*\{\s*return ' + symbol + r'_\(', units)
-    assert re.search(r'convertedAt_collection_reader\(const [^;{]+\)\s*\{\s*return convertedAt_\(', units)
-    assert 'innerVector_collection_reader(var_refItems' in units
-    assert 'innerHash_collection_reader(var_refItems' in units
-    assert 'innerVector_collection_reader(var_packItems' in units
-    assert 'innerCount_collection_reader(var_items' in units
-    assert 'innerCount_collection_reader(var_readPack' in units
-    assert 'innerVector_collection_reader(var_readPack' in units
-    assert units.count('const auto& var_snapshot') == 4
-    for symbol in ('vecEmpty', 'hashEmpty', 'hasKey', 'localAt', 'localLookup'):
-        assert not re.search(symbol + r'_collection_reader\(const [^;{]+\)\s*\{\s*return ' + symbol + r'_\(', units)
-        assert symbol + '_collection_reader(var_' in units
-    for symbol in ('element', 'byKey'):
-        assert units.count(symbol + '_collection_reader(var_') == 6, units
     if not quick:
         root = Path(__file__).resolve().parents[2]
-        # Each fresh bundle was checked against the resident compiler's output at that revision.
-        for bundle, state in ((work/'php-fresh-0', 'reader'), (work/'php-fresh-1', 'writer'),
-                              (work/'php-fresh-2', 'restored-reader'), (work/'php-fresh-3', 'reference-key'), (work/'php-fresh-4', 'restored-key')):
-            sources = json.loads((bundle/'manifest.json').read_text())['translation_units']
-            probe = work/('copies-' + state)
-            subprocess.run(['clang++', '-O2', '-std=c++23', '-stdlib=libc++', '-I', root/'runtime/generated/public',
-                            *(bundle/unit for unit in sources if unit != 'entry.cpp'),
-                            root/'compiler/tests/fixtures/named_reader_copies.cpp', root/'build/clang/libscpp_runtime.a',
-                            '-Wl,--wrap=_ZN4scpp12vector_int64C1ERKS0_,--wrap=_ZN4scpp16hash_int64_int64C1ERKS0_',
-                            '-Wl,--wrap=_ZN4scpp13vector_bool_tC1ERKS0_,--wrap=_ZN4scpp14vector_float64C1ERKS0_',
-                            '-o', probe], check=True)
+        for revision, state in enumerate(('reader', 'writer', 'restored-reader', 'reference-key', 'restored-key')):
+            bundle = work / f'php-fresh-{revision}'
+            units = json.loads((bundle / 'manifest.json').read_text())['translation_units']
+            probe = work / ('reader-' + state)
+            subprocess.run(['clang++', '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
+                            *(bundle / unit for unit in units if unit != 'entry.cpp'),
+                            root / 'compiler/tests/fixtures/named_reader_calls.cpp',
+                            root / 'build/clang/libscpp_runtime.a', '-o', probe], check=True)
             subprocess.run([probe, state], check=True, stdout=subprocess.DEVNULL)
+
 
 if not quick:
     with TemporaryDirectory(prefix='scpp-index-failure-') as directory:

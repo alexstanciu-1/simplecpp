@@ -10,8 +10,8 @@ final class program_options
 	/** @var string[] */
 	public private(set) array $functions /** list<string> */;
 
-	/** @param string[] $functions */
-	public function __construct(bool $force, array $functions /** list<string> */)
+	/** @param string[] $functions @param string[] $models */
+	public function __construct(bool $force, array $functions /** list<string> */, public private(set) array $models /** list<string> */ = [])
 	{
 		$this->force = $force;
 		$this->functions = $functions;
@@ -29,14 +29,14 @@ final class Program_Command
 	{
 		$options = self::options(array_slice($arguments, 7));
 		if (count($arguments) < 7 || $options === null || $options->force) {
-			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--optimize-function=NAME ...]\n");
+			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
 		require_once __DIR__ . '/native_build.php';
 		$config = Native_Build::configuration($arguments[6]);
 		$session = (new Module_Loader())->load($arguments[2], $arguments[4]);
 		Native_Build::check_dependencies($session);
-		$report = (new Project_Compiler())->project_report($session, $arguments[3], $arguments[4], false, $options->functions);
+		$report = (new Project_Compiler(native_models: $options->models))->project_report($session, $arguments[3], $arguments[4], false, $options->functions);
 		$native = Native_Build::report($arguments[4], $arguments[5], $config);
 		self::report($report->with_native($native));
 		return $native->process->exit_code === 0 ? 0 : 1;
@@ -54,10 +54,10 @@ final class Program_Command
 		$options = self::options(array_slice($arguments, 5));
 		if (count($arguments) < 5 || $options === null) {
 			fwrite(\STDERR,
-				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--optimize-function=NAME ...]\n");
+				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
-		return self::report((new Project_Compiler())->run_report($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions));
+		return self::report((new Project_Compiler(native_models: $options->models))->run_report($arguments[2], $arguments[3], $arguments[4], $options->force, $options->functions));
 	}
 
 	/** Parse optional body selections shared by both project entry points.
@@ -66,13 +66,16 @@ final class Program_Command
 	private static function options(array $flags /** list<string> */): ?program_options
 	{
 		$force = false;
-		$functions = [];
+		$functions = $models = [];
+		$explicit_ir = false;
 		foreach ($flags as $flag) {
 			if ($flag === '--force' && !$force) $force = true;
+			elseif ($flag === '--ir-cpp' && !$explicit_ir) $explicit_ir = true;
+			elseif (str_starts_with($flag, '--native-model=') && ($name = substr($flag, strlen('--native-model='))) !== '') $models[] = $name;
 			elseif (str_starts_with($flag, '--optimize-function=') && ($name = substr($flag, strlen('--optimize-function='))) !== '') $functions[] = $name;
 			else return null;
 		}
-		return new program_options($force, $functions);
+		return new program_options($force, $functions, $models);
 	}
 
 	/**
@@ -84,9 +87,12 @@ final class Program_Command
 	 */
 	public static function run(array $arguments /** list<string> */): int /** int32 */
 	{
+		if (count($arguments) % 2 === 1 && end($arguments) === '--ir-cpp') {
+			array_pop($arguments);
+		}
 		if ((count($arguments) < 8) || (((count($arguments) - 6) % 2) !== 0)) {
 			fwrite(\STDERR,
-				"Usage: php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...]\n");
+				"Usage: php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...] [--ir-cpp]\n");
 			return 2;
 		}
 		$requests = [];

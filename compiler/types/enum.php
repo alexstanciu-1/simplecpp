@@ -83,13 +83,13 @@ final class enum_type_definition extends type_definition
 	{
 		$this->backing = $backing;
 		$this->value_function = new runtime_function('enum_value', [$this], $backing,
-			$backing === type_string::instance() ? 'scpp_enum_value_' . Cpp_Emitter::qualified_path($this->name)
+			$backing === type_string::instance() ? 'scpp_enum_value_' . Cpp_Identifier::qualified_path($this->name)
 				: 'static_cast<' . $backing->cpp_type() . '>', $backing->cpp_headers()[0]);
 		$links = self::$links[$this];
 		$links->from_value = null;
 		$links->try_from_value = null;
 		$this->name_function = new runtime_function('enum_name', [$this], type_string::instance(),
-			'scpp_enum_name_' . Cpp_Emitter::qualified_path($this->name), type_string::instance()->cpp_headers()[0]);
+			'scpp_enum_name_' . Cpp_Identifier::qualified_path($this->name), type_string::instance()->cpp_headers()[0]);
 		$this->storage = $storage;
 	}
 
@@ -195,7 +195,7 @@ final class enum_type_definition extends type_definition
 		$name = $nullable ? 'enum_try_from_value' : 'enum_from_value';
 		$input = $backing === type_string::instance() ? $backing : type_int64::instance();
 		$function = new runtime_function($name, [$input], $nullable ? $this->nullable : $this,
-			'scpp_' . $name . '_' . Cpp_Emitter::qualified_path($this->name), $input->cpp_headers()[0]);
+			'scpp_' . $name . '_' . Cpp_Identifier::qualified_path($this->name), $input->cpp_headers()[0]);
 		if ($nullable) $links->try_from_value = \WeakReference::create($function);
 		else $links->from_value = \WeakReference::create($function);
 		return $function;

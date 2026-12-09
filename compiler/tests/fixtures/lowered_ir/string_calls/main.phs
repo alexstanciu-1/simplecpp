@@ -1,0 +1,48 @@
+if (verify_field_selection() !== 1) { return 90; }
+if (cli_argc() === 8) {
+    $original = make_held(0);
+    make_held(0);
+    echo "R";
+    $original = make_held(1);
+    return 89;
+}
+if (cli_argc() === 7) {
+    $missing shared<Seat>;
+    echo "prior", "unpublished {$missing->n}";
+    return 86;
+}
+if (cli_argc() === 6) { echo partial_label(); return 85; }
+if (cli_argc() === 5) { return accept_held(new Held(), fail_after_owner()); }
+$seat = make_seat(9);
+$before = watch_seat($seat);
+if (read_watch($before) !== 9) { return 87; }
+$seat_slot =& select_seat($seat);
+$seat_slot = make_seat(7);
+if (read_watch($before) !== 0 || $seat->n !== 7) { return 88; }
+$before = watch_seat($seat);
+if (replace_seat($seat, $seat) !== 8 || read_watch($before) !== 0) { return 83; }
+if (replace_snapshot($seat) !== 2 || $seat->n !== 8 || read_watch(weak($seat)) !== 8) { return 84; }
+if (length_of_temporary() !== 48) { return 82; }
+$message string = str_repeat("A\0B", 16);
+$alias =& select_message($message);
+$other string = "discard";
+$other = select_message($message);
+$alias .= "!";
+echo $other, $message;
+$alias = $other;
+inspect_bytes($message, cli_argc());
+decorate_copy($message);
+show_borrow($message);
+decorate_slot($message);
+show_borrow($message);
+$result string = make_label($message);
+echo $result;
+$count int = 0 - 17;
+$flag bool = false;
+echo $count, ":", $flag, ":", true, ":";
+$label string = "[$message][$count][$flag]";
+echo $label, "($count)";
+$final string = maybe_label($message, cli_argc());
+echo $final;
+if (strlen($message) !== 52 || $message === $final || $message >= $final) { return 81; }
+return 17;

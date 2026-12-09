@@ -58,6 +58,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	private weak<shared_record_type_definition> $shared;
 	private weak<shared_record_type_definition> $required;
 	private weak<weak_record_type_definition> $weak;
+	private weak<unique_record_type_definition> $unique;
 	private weak<record_result_type_definition> $result;
 
 	/** Native non-owning publication context for relaying layout changes to embedding types and body readers. */
@@ -127,6 +128,15 @@ final class record_type_definition extends inheritable_type_definition implement
 		if ($present !== null) { return $present; }
 		$type = new shared_record_type_definition($owner);
 		$owner->shared = weak($type);
+		return $type;
+	}
+
+	public function unique(): unique_record_type_definition
+	{
+		$present = lock($this->unique);
+		if ($present !== null) { return $present; }
+		$type = new unique_record_type_definition($this);
+		$this->unique = weak($type);
 		return $type;
 	}
 
@@ -503,7 +513,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		$ns = $this->namespace;
 		$prefix = $ns === null ? "" : Cpp_Identifier::application_namespace($ns) . "::";
-		return $prefix . $family . "_" . Cpp_Emitter::qualified_path($this->short_name);
+		return $prefix . $family . "_" . Cpp_Identifier::qualified_path($this->short_name);
 	}
 
 	/** STATIC METHODS */
@@ -546,6 +556,48 @@ abstract class record_handle_definition extends type_definition
 	public override function supports_inferred_local(): bool
 	{
 		return false;
+	}
+}
+
+final class unique_record_type_definition extends record_handle_definition
+{
+	public function __construct(record_type_definition $payload)
+	{
+		parent::__construct('unique', $payload);
+	}
+
+	###:migration_stub:unique_record_type_definition:method:prepare_binary
+	public override function prepare_binary(ast_binary_expression $value): void
+	{
+	}
+
+	###:migration_stub:unique_record_type_definition:method:lower_prepared_binary
+	public override function lower_prepared_binary(ast_binary_expression $expr, string $left, string $right, bool $typed_initializer = false,
+		bool $bare_comparison = false): string
+	{
+		return "";
+	}
+
+	public override function cpp_direct_binary(ast_binary_expression $expr, bool $operands_safe, bool $same_spelling): bool
+	{
+		return true;
+	}
+
+	public override function cpp_type(): string
+	{
+		return $this->payload->handle_name("unique");
+	}
+
+	public override function concrete_storage_support(string $requirement): ?bool
+	{
+		if ($requirement === 'copy_constructible') { return false; }
+		return parent::concrete_storage_support($requirement);
+	}
+
+	###:migration_stub:unique_record_type_definition:method:prepare_scalar_conversion
+	public override function prepare_scalar_conversion(ast_expression $value, conversion_context $context): uint16
+	{
+		throw new Exception("Unported unique_record_type_definition::prepare_scalar_conversion");
 	}
 }
 

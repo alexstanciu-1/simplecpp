@@ -1,0 +1,670 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/stored_value.php';
+
+/** One authored destructor in the construction order of an aggregate. */
+final readonly class lowered_subobject_drop
+{
+	/** @param list<string> $path */
+	public function __construct(public array $path, public string $record, public string $layout)
+	{
+	}
+}
+
+/** Concrete field types in storage order. Names are retained for symbolic projections. */
+final readonly class lowered_layout
+{
+	/** CONSTANTS */
+	/** Outside the source identifier alphabet; keeps a field named base independent. */
+	public const string BASE = '@base';
+	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
+	/** Packed payloads use the same checked conversion and word load as their scalar type. */
+	public const array NARROW_NULLABLE_PAYLOADS = [
+		'ir_nullable_i8' => type_int8::class, 'ir_nullable_u8' => type_uint8::class,
+		'ir_nullable_i16' => type_int16::class, 'ir_nullable_u16' => type_uint16::class,
+		'ir_nullable_i32' => type_int32::class, 'ir_nullable_u32' => type_uint32::class,
+	];
+
+	public const array BOX_MEMBERS = ['mixed', 'dynamic'];
+	public const array OPTIONAL_COLLECTION_WORDS = ['optional_sequence' => 4, 'optional_owner_hash' => 2];
+	public const array NATIVE_POINTER_FIELDS = [
+		'unix_listener' => 'scpp/io/unix_listener.hpp',
+		'unix_connection' => 'scpp/io/unix_connection.hpp',
+		'file_pin_handle' => 'scpp/filesystem/file_pin_handle.hpp',
+		'file_lock_handle' => 'scpp/filesystem/file_lock_handle.hpp',
+		'nullable_process_channel' => 'scpp/process/nullable_process_channel.hpp',
+		'nullable_vector_string' => 'scpp/carriers.hpp',
+		'nullable_hash_bool_t_string' => 'scpp/hashes.hpp',
+		'nullable_hash_uint16_string' => 'scpp/hashes.hpp',
+		'nullable_hash_int64_string' => 'scpp/hashes.hpp',
+		'nullable_hash_string_string' => 'scpp/hashes.hpp',
+	];
+	public const array APPLICATION_HASH_MEMBERS = ['hash_owner', 'hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_callable', 'hash_identity_owner', 'hash_integer_owner', 'hash_string_vector', 'hash_string_vector_string', 'hash_string_integer_table_map', 'hash_string_text_table', 'hash_optional_text', 'hash_optional_text_table', 'hash_string_observer_table', 'hash_string_integer_owner_table', 'hash_integer_observer_table', 'hash_integer_grouped_owner_table', 'hash_integer_name_owner_table', 'hash_integer_flag_table', 'weak_identity_flags', 'weak_identity_owners', 'hash_string_owner_table', 'hash_string_vector_table', 'hash_integer_sequence', 'hash_string_sequence', 'hash_weak_string', 'hash_weak_integer', 'hash_live_weak_string', 'hash_live_weak_integer', 'hash_weak_owner', 'hash_live_weak_owner'];
+	public const array HASH_MEMBERS = ['hash_int64', 'hash_string', 'hash_byte', 'hash_string_int64', 'hash_string_string', 'hash_record', 'hash_record_string'];
+
+	/** PROPERTIES */
+	/** @var array<string,int> */
+	public array $indices;
+	/** @var array<string,lowered_record_table> */
+	public array $record_tables;
+
+	/** CONSTRUCTOR */
+	/**
+	 * @param array<string,string> $fields @param array<string,scalar_signature> $slots
+	 * @param array<string,string> $sequence_elements @param list<lowered_subobject_drop> $subobject_drops
+	 * @param array<string,array<string,string>> $completed_members
+	 * @param array<string,lowered_record_table> $record_tables Storage contracts keyed by lowered table type.
+	 */
+	public function __construct(public string $name, public array $fields, public array $slots = [], public array $sequence_elements = [], public bool $managed_value = false, public array $subobject_drops = [], public array $completed_members = [], public bool $owned_base = false, public bool $owned_member = false, public ?lowered_stored_value $stored_value = null, array $record_tables = [])
+	{
+		$this->indices = array_flip(array_keys($fields));
+		$this->record_tables = $record_tables;
+	}
+
+	/** METHODS */
+	/** Native element policy for a scalar record containing owning or observing handle slots. */
+	public function owner_element_type(): ?string
+	{
+		$members = [];
+		foreach ($this->fields as $field => $kind) {
+			if ($kind === 'weak' || $kind === 'shared') {
+				$weak = $kind === 'weak' ? 'true' : 'false';
+				$members[] = "scpp_ir::record_owner_member<&$this->name::f_$field, $weak>";
+			} elseif (!in_array($kind, ['i64', 'u64', 'f64', ...self::NARROW_WORDS], true)) return null;
+		}
+		return $members ? "scpp_ir::owned_record_element<$this->name, " . implode(', ', $members) . '>' : null;
+	}
+
+	/** Native value fields whose lifetimes begin in the owned payload. */
+	public function has_native_fields(): bool
+	{
+		return $this->managed_value || $this->owned_base || $this->owned_member || $this->record_tables !== [] || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...self::BOX_MEMBERS, ...array_keys(self::OPTIONAL_COLLECTION_WORDS), ...array_keys(self::NATIVE_POINTER_FIELDS)]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true) || in_array('vector_bool_t', $this->fields, true) || in_array('weak', $this->fields, true);
+	}
+
+	/** Inline collection slots copy the complete payload, including any embedded scalar-only records.
+	 * @param array<string,lowered_layout> $layouts */
+	public function scalar_fields_only(array $layouts): bool
+	{
+		if (!$this->fields || $this->subobject_drops) return false;
+		foreach ($this->fields as $type) {
+			if (in_array($type, ['i64', 'u64', 'f64', ...self::NARROW_WORDS], true)) continue;
+			if (!isset($layouts[$type]) || !$layouts[$type]->scalar_fields_only($layouts)) return false;
+		}
+		return true;
+	}
+
+	/** Raw owner fields need explicit destruction in addition to the native record destructor. @param array<string,lowered_layout> $layouts */
+	public function has_raw_owner_members(array $layouts): bool
+	{
+		foreach ($this->fields as $type) {
+			if (in_array($type, ['shared', 'weak'], true) || (isset($layouts[$type]) && $layouts[$type]->has_raw_owner_members($layouts))) return true;
+		}
+		return false;
+	}
+
+	/** STATIC METHODS */
+	public static function carrier_layout_name(string $name): bool
+	{
+		return isset(self::NARROW_NULLABLE_PAYLOADS[$name]) || in_array($name, ['ir_nullable_int64', 'ir_nullable_bool_t', 'ir_nullable_float64', 'ir_false_bool', 'ir_bool_sentinel_bool', 'ir_bool_sentinel_int64', 'ir_false_int64'], true);
+	}
+
+	public static function scalar_carrier(string $name): self
+	{
+		if (isset(self::NARROW_NULLABLE_PAYLOADS[$name])) return new self($name, ['present' => 'u8', 'payload' => substr($name, strlen('ir_nullable_'))]);
+		return new self($name, ['present' => 'i64', 'payload' => 'i64']);
+	}
+}
+
+/** Install the selected implementation in the concrete subobject's method slot. */
+final readonly class lowered_method_binding implements lowered_operation
+{
+	public function __construct(public scalar_place $slot, public scalar_signature $target)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+/** An initialized definition in exactly one unit. Other units can import its address. */
+final readonly class lowered_global
+{
+	/** @param list<int> $words */
+	public function __construct(public string $name, public int|string|null $initial, public string $type = 'i64', public array $words = [])
+	{
+	}
+
+	public function dump(): string
+	{
+		if ($this->type === 'vector') return "global.vector $this->name = [" . implode(',', $this->words) . "]\n";
+		$value = is_string($this->initial) ? 'bytes(' . bin2hex($this->initial) . ')' : ($this->initial ?? 'null');
+		return "global.$this->type $this->name = $value\n";
+	}
+}
+
+/** Compute the address of a concrete field without reading its contents. */
+final readonly class lowered_projection implements lowered_operation
+{
+	public function __construct(public scalar_place $base, public lowered_layout $layout, public int $index, public string $field, public scalar_place $result)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+/** Initialize a raw owner field before its enclosing allocation takes responsibility. */
+final readonly class lowered_empty_field implements lowered_operation
+{
+	public function __construct(public scalar_place $field)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+/** Translate prepared declaration identities and memoize concrete layouts for this lowering pass. */
+final class Lowered_Declarations
+{
+	/** PROPERTIES */
+	/** @var array<string,lowered_layout> */
+	private array $layouts = [];
+	/** @var array<string,lowered_cursor_contract> */
+	public array $cursors = [];
+	/** @var array<string,array<string,lowered_layout>> Embedded layouts in declaration order. */
+	public array $required_layouts = [];
+	/** @var array<string,lowered_destructor> */
+	public array $destructors = [];
+	/** @var array<string,lowered_constant_table> */
+	public array $constant_tables = [];
+
+	/** @var array<string,lowered_constant> */
+	public array $constants = [];
+	/** @var array<int,scalar_signature> Body-independent borrowed entries keyed by prepared declaration identity. */
+	public array $private_readers = [];
+
+	/** CONSTRUCTOR */
+	/** Source location constants are relative to the application entry module. */
+	public function __construct(public readonly ?string $source_root = null)
+	{
+	}
+
+	/** METHODS */
+	/** Collect embedded layouts before their parent, recording only this body's actual dependencies. */
+	public function layout(record_type_definition $type, scalar_function $fn, bool $payload = false): lowered_layout
+	{
+		$name = 'r_' . self::symbol($type->declaration->name());
+		if (!$payload && ($type->declaration->method('__destruct') !== null || in_array('shared', $this->layouts[$name]->fields ?? [], true))) Scalar_Lowering::unsupported($type->declaration);
+		if (!isset($this->required_layouts[$name])) Scalar_Lowering::unsupported($type->declaration);
+		$fn->layouts += $this->required_layouts[$name];
+		foreach ($this->required_layouts[$name] as $layout) {
+			$fn->record_tables += $layout->record_tables;
+			if ($layout->stored_value === null) continue;
+			$drop = $this->destructors[$layout->stored_value->source_name];
+			$fn->destructors[$drop->record] = $drop;
+		}
+		foreach ($this->layouts[$name]->subobject_drops as $step) {
+			$drop = $this->destructors[$step->record];
+			$fn->destructors[$drop->record] = $drop;
+		}
+		return $this->layouts[$name];
+	}
+
+	/** @param array<string,lowered_layout> $layouts Collect the transitive layouts needed by a consumer in definition order. */
+	public function collect_layout(record_type_definition $type, array &$layouts): lowered_layout
+	{
+		$record = $type->declaration;
+		$name = 'r_' . self::symbol($record->name());
+		if (isset($layouts[$name])) return $layouts[$name];
+		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) Scalar_Lowering::unsupported($record);
+		$fields = [];
+		$drops = [];
+		$owned_base = false;
+		$owned_member = false;
+		if (($parent = $type->base()) !== null) {
+			$base = $this->collect_layout($parent, $layouts);
+			$authored_base_drop = $parent->declaration->method('__destruct') !== null;
+			$owned_base = $base->has_native_fields() || in_array('shared', $base->fields, true);
+			if (($owned_base && ($record->kind !== record_kind::class_type || $authored_base_drop || $base->subobject_drops))
+				|| ($authored_base_drop && ($parent->constructor() !== null || !$base->fields))) Scalar_Lowering::unsupported($record);
+			$fields[lowered_layout::BASE] = $base->name;
+			self::append_subobject_drops($drops, lowered_layout::BASE, $parent, $base);
+		}
+		$slots = [];
+		$elements = [];
+		$record_tables = [];
+		foreach ($record->methods as $method) {
+			if (!$method->has_virtual_dispatch()) continue;
+			if ($method->is_async || $method->returns_reference || !self::dispatch_result($method->return_type_def())) Scalar_Lowering::unsupported($method);
+			foreach ($method->parameters as $p) if (!self::dispatch_parameter($p)) Scalar_Lowering::unsupported($p);
+			$key = '@method_' . $method->short_name;
+			if ($method->is_override) {
+				$ancestor = $type->base();
+				while ($ancestor !== null && !isset($layouts['r_' . self::symbol($ancestor->name)]->slots[$key])) $ancestor = $ancestor->base();
+				if ($ancestor !== null) continue;
+			}
+			$fields[$key] = 'method';
+			$slots[$key] = Scalar_Lowering::signature($method);
+			$output = $slots[$key]->output;
+			if (lowered_layout::carrier_layout_name($output)) {
+				$layouts[$output] = $this->layouts[$output] ??= lowered_layout::scalar_carrier($output);
+			}
+		}
+		$managed = self::managed_record($type);
+		foreach ($record->fields as $field) {
+			$t = $field->type_def();
+			if (($optional = Scalar_Function_Lowering::owner_optional($t)) !== null) {
+				if ($record->kind !== record_kind::class_type || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = $optional;
+				continue;
+			}
+			if (Scalar_Function_Lowering::stored_native_handle($t) || $t instanceof type_nullable_process_channel || $t instanceof type_nullable_vector_string || Scalar_Function_Lowering::nullable_hash($t)) {
+				if ($record->kind !== record_kind::class_type || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = Scalar_Function_Lowering::native_value_name($t);
+				continue;
+			}
+			if ($t instanceof type_vector_bool_t && $field->initializer === null && $parent === null && !$slots) {
+				$fields[$field->short_name] = 'vector_bool_t';
+				continue;
+			}
+			if ($t instanceof weak_record_type_definition) {
+				if ($record->kind !== record_kind::class_type && !$managed) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = 'weak';
+				continue;
+			}
+			if (($boxed = Scalar_Function_Lowering::box_kind($t)) !== null) {
+				if ($field->initializer !== null || $parent !== null) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = $boxed->value;
+				continue;
+			}
+			if (($hash = Scalar_Function_Lowering::application_hash_field($t)) !== null) {
+				if (!self::default_hash_storage($field) || ($parent !== null && $record->kind !== record_kind::class_type)) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = $hash;
+				continue;
+			}
+			if (($hash = Scalar_Function_Lowering::word_hash_storage($t)) !== null || Scalar_Function_Lowering::string_hash($t)) {
+				if ((!self::default_hash_storage($field) && !($hash !== null && $field->initializer instanceof ast_keyed_collection_expression)) || ($record->kind !== record_kind::class_type && ($parent !== null || $slots))) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = $hash?->value ?? Scalar_Function_Lowering::native_value_name($t);
+				continue;
+			}
+			if (($hash = Scalar_Function_Lowering::record_hash($t)) !== null) {
+				if (!self::default_hash_storage($field) || ($record->kind !== record_kind::class_type && ($type->constructor() !== null || $parent !== null || $slots))) Scalar_Lowering::unsupported($field);
+				if (self::managed_record($t->value_type)) {
+					$table = lowered_record_table::from($t);
+					if ($table === null || $table->authored_drop) Scalar_Lowering::unsupported($field);
+					$this->collect_layout($t->value_type, $layouts);
+					$record_tables[$table->name] = $table;
+					$fields[$field->short_name] = $table->name;
+				} else {
+					if ($t->value_type->declaration->method('__destruct') !== null
+						|| !$this->collect_layout($t->value_type, $layouts)->scalar_fields_only($layouts)) Scalar_Lowering::unsupported($field);
+					$fields[$field->short_name] = $hash->value;
+				}
+				continue;
+			}
+			if ($t instanceof vector_type_definition && ($word = Scalar_Function_Lowering::sequence_word_kind($t->element_type)) !== null) {
+				if ($field->initializer !== null && !$field->initializer instanceof ast_collection_expression) Scalar_Lowering::unsupported($field);
+				$elements[$field->short_name] = $word;
+				$fields[$field->short_name] = 'sequence';
+				continue;
+			}
+			if ($managed) {
+				if (($parent !== null && !self::nested_drop_value($type)) || $slots) Scalar_Lowering::unsupported($field);
+				if ($t === type_string::instance() || $t instanceof type_nullable_string) {
+					$fields[$field->short_name] = $t instanceof type_nullable_string ? 'nullable_string' : 'string';
+					continue;
+				}
+				if ($t === type_vector_int64::instance() || $t === type_vector_string::instance()) {
+					if ($field->initializer !== null && !$field->initializer instanceof ast_collection_expression) Scalar_Lowering::unsupported($field);
+					$fields[$field->short_name] = $t === type_vector_int64::instance() ? 'vector' : 'vector_string';
+					continue;
+				}
+				if (!($t instanceof vector_type_definition && ($t->element_type instanceof record_type_definition || self::sequence_handle($t->element_type) !== null)) && !$t instanceof record_type_definition && !self::shared_slot($t) && Scalar_Function_Lowering::carrier_name($t) === null && !self::integer($t) && !self::narrow_integer($t) && !in_array($t, [type_uint8::instance(), type_bool::instance(), type_float64::instance()], true)) Scalar_Lowering::unsupported($field);
+			}
+			if ($t === type_vector_int64::instance() && $record->kind === record_kind::class_type
+				&& ($field->initializer === null || $field->initializer instanceof ast_collection_expression)) {
+				$fields[$field->short_name] = 'vector';
+				continue;
+			}
+			if ($t === type_string::instance() || $t === type_vector_string::instance() || $t instanceof type_nullable_string) {
+				if ($record->kind !== record_kind::class_type) Scalar_Lowering::unsupported($field);
+				$fields[$field->short_name] = match (true) {
+					$t instanceof type_nullable_string => 'nullable_string', $t === type_string::instance() => 'string', default => 'vector_string'
+				};
+				continue;
+			}
+			if ($t instanceof vector_type_definition && (Scalar_Function_Lowering::nested_sequence($t) || $t->element_type instanceof record_type_definition || self::sequence_handle($t->element_type) !== null || Scalar_Function_Lowering::native_integer_hash($t->element_type) === builtin_drop::hash_string)) {
+				if (($record->kind !== record_kind::class_type && !$managed) || ($field->initializer !== null && !($field->initializer instanceof ast_collection_expression && !$field->initializer->elements))) Scalar_Lowering::unsupported($field);
+				$element = $t->element_type;
+				if ($element instanceof record_type_definition) {
+					if ($element->declaration->kind !== record_kind::structure) Scalar_Lowering::unsupported($field);
+					$nested = $this->collect_layout($element, $layouts);
+					if ($nested->stored_value === null && ((!$nested->scalar_fields_only($layouts) && !self::vector_value_record($element))
+						|| $element->declaration->method('__destruct') !== null)) Scalar_Lowering::unsupported($field);
+					$elements[$field->short_name] = $nested->name;
+				} else $elements[$field->short_name] = match (true) {
+					($handle = self::sequence_handle($element)) !== null => $handle->value,
+					default => Scalar_Function_Lowering::sequence_collection_element($element) ?? Scalar_Lowering::unsupported($field),
+				};
+				$fields[$field->short_name] = 'sequence';
+				continue;
+			}
+			if ($t instanceof enum_type_definition) {
+				$fields[$field->short_name] = match ($t->storage()->name) {
+					'int8' => 'i8', 'uint8' => 'u8', 'int16' => 'i16', 'uint16' => 'u16',
+					'int32' => 'i32', 'uint32' => 'u32', 'int64' => 'i64',
+					default => Scalar_Lowering::unsupported($field),
+				};
+				continue;
+			}
+			if ($t instanceof fixed_array_type) {
+				$fields[$field->short_name] = 'bytes_' . $t->bytes;
+				continue;
+			}
+			if ($t === type_float64::instance() || $t instanceof type_uint64) {
+				$fields[$field->short_name] = $t instanceof type_uint64 ? 'u64' : 'f64';
+				continue;
+			}
+			if ($t instanceof carrier_type_definition && $t->family === 'nullable' && ($carrier = Scalar_Function_Lowering::carrier_name($t)) !== null) {
+				$layouts[$carrier] = $this->layouts[$carrier] ??= lowered_layout::scalar_carrier($carrier);
+				$fields[$field->short_name] = $carrier;
+				continue;
+			}
+			if ($t instanceof record_type_definition) {
+				$nested = $this->collect_layout($t, $layouts);
+				if ($nested->managed_value) {
+					if (!$managed && ($record->kind !== record_kind::class_type || $nested->has_raw_owner_members($layouts))) Scalar_Lowering::unsupported($field);
+					$owned_member = true;
+				}
+				$fields[$field->short_name] = $nested->name;
+				self::append_subobject_drops($drops, $field->short_name, $t, $nested);
+				continue;
+			}
+			$fields[$field->short_name] = (self::shared_slot($t)) ? 'shared' : ((self::integer($t) || self::narrow_integer($t) || $t === type_uint8::instance() || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field));
+		}
+		if ($drops && ($record->kind !== record_kind::structure || $type->constructor() !== null || $slots)) Scalar_Lowering::unsupported($record);
+		$completed = $drops ? self::subobject_cleanup($record, $fields, $layouts, $drops) : [];
+		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed, $owned_base, $owned_member,
+			$managed ? lowered_stored_value::from($type) : null, $record_tables);
+	}
+
+	/** STATIC METHODS */
+	/** A missing initializer and a written empty literal use the hash's default empty storage. */
+	public static function default_hash_storage(ast_instance_field $field): bool
+	{
+		return $field->initializer === null || ($field->initializer instanceof ast_collection_expression && !$field->initializer->elements);
+	}
+
+	/**
+	 * Publish reverse member cleanup for independently managed sibling subobjects.
+	 * Raw member guards remain responsible until the corresponding subobject completes.
+	 * @return array<string,array<string,string>> Layout => fields in destruction order.
+	 * @param array<string,string> $fields
+	 * @param array<string,lowered_layout> $layouts
+	 * @param lowered_subobject_drop[] $drops
+	 */
+	private static function subobject_cleanup(ast_record_declaration $record, array $fields, array $layouts, array $drops): array
+	{
+		$branches = [];
+		foreach ($fields as $field => $kind) {
+			if (self::plain_subobject_storage($kind, $layouts)) continue;
+			if (!($layouts[$kind]->managed_value ?? false)) Scalar_Lowering::unsupported($record);
+			$branches[$field] = $layouts[$kind];
+		}
+		if (!$branches) return [];
+		if (count($branches) === 1) {
+			foreach ($drops as $step) if (!isset($branches[$step->path[0]])) Scalar_Lowering::unsupported($record);
+			return reset($branches)->completed_members;
+		}
+		$completed = [];
+		$authored = [];
+		foreach ($drops as $step) if (count($step->path) === 1) $authored[$step->path[0]] = true;
+		foreach ($branches as $field => $layout) {
+			if (!isset($authored[$field]) || $layout->subobject_drops) Scalar_Lowering::unsupported($record);
+			$members = [];
+			foreach (array_reverse($layout->fields, true) as $member => $kind) {
+				if (in_array($kind, ['string', 'vector', 'shared'], true)) $members[$member] = $kind;
+				elseif (!self::plain_subobject_storage($kind, $layouts)) Scalar_Lowering::unsupported($record);
+			}
+			$completed[$layout->name] = $members;
+		}
+		return $completed;
+	}
+
+	/** Subobject transport currently supports words and fixed bytes throughout the payload.
+	 * @param array<string,lowered_layout> $layouts */
+	private static function plain_subobject_storage(string $kind, array $layouts): bool
+	{
+		if (!isset($layouts[$kind])) return in_array($kind, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS], true) || str_starts_with($kind, 'bytes_');
+		if (!$layouts[$kind]->fields) return false;
+		foreach ($layouts[$kind]->fields as $field) if (!self::plain_subobject_storage($field, $layouts)) return false;
+		return true;
+	}
+
+	/** Append nested and immediate destructors in construction order. @param list<lowered_subobject_drop> $drops */
+	private static function append_subobject_drops(array &$drops, string $field, record_type_definition $type, lowered_layout $layout): void
+	{
+		foreach ($layout->subobject_drops as $nested) $drops[] = new lowered_subobject_drop([$field, ...$nested->path], $nested->record, $nested->layout);
+		if ($type->declaration->method('__destruct') !== null) $drops[] = new lowered_subobject_drop([$field], $type->name, $layout->name);
+	}
+
+	/** These managed structures use native member-wise lifetime for every field. */
+	public static function native_member_record(type_definition $type): bool
+	{
+		return self::managed_record($type) && $type->declaration->method('__destruct') === null && self::word_and_string_fields($type);
+	}
+
+	/** Check whether native word and string fields cover the complete record. */
+	public static function word_and_string_fields(type_definition $type): bool
+	{
+		foreach ($type->declaration->fields as $field) {
+			$member = $field->type_def();
+			if ($member !== type_string::instance() && !Lowered_Declarations::integer($member)
+				&& !Scalar_Function_Lowering::word_scalar($member)) return false;
+		}
+		return true;
+	}
+
+	/** Scalar fields copy directly. Sequence storage can supply the element's own authored drop. */
+	public static function scalar_value_record(type_definition $type, bool $element_drop = false): bool
+	{
+		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure
+			|| (!$element_drop && $type->declaration->method('__destruct') !== null)) return false;
+		$base = $type->base();
+		if ($base !== null && !self::scalar_value_record($base)) return false;
+		foreach ($type->declaration->fields as $field) {
+			$member = $field->type_def();
+			if (!self::integer($member) && !Scalar_Function_Lowering::word_scalar($member)
+				&& !self::scalar_value_record($member)) return false;
+		}
+		return true;
+	}
+
+	/** Vector slots can retain direct strong or weak fields alongside plain scalar fields. */
+	public static function vector_value_record(type_definition $type): bool
+	{
+		if (self::native_member_record($type)) return true;
+		if (!self::managed_record($type) || $type->base() !== null || $type->constructor() !== null || $type->declaration->method('__destruct') !== null) return false;
+		$has_owner = false;
+		foreach ($type->declaration->fields as $field) {
+			$member = $field->type_def();
+			if ($member instanceof shared_record_type_definition || $member instanceof weak_record_type_definition) $has_owner = true;
+			elseif (!self::integer($member) && !Scalar_Function_Lowering::word_scalar($member)) return false;
+		}
+		return $has_owner;
+	}
+
+	/** Such value records need an owning snapshot at a by-value boundary. */
+	public static function nested_drop_value(type_definition $type): bool
+	{
+		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure) return false;
+		foreach ($type->declaration->fields as $field) {
+			$member = $field->type_def();
+			if ($member instanceof record_type_definition && ($member->declaration->method('__destruct') !== null || self::nested_drop_value($member))) return true;
+		}
+		$base = $type->base();
+		return $base !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base));
+	}
+
+	/** Published native vector storage shared by direct and named callback parameters. */
+	public static function native_vector_storage(type_definition $type): ?string
+	{
+		return match ($type) {
+			type_vector_int64::instance() => 'vector',
+			type_vector_string::instance() => 'vector_string',
+			default => null,
+		};
+	}
+
+	/** Identify structures requiring managed storage for a field or base subobject. */
+	public static function managed_record(type_definition $type): bool
+	{
+		if (!$type instanceof record_type_definition || $type->declaration->kind !== record_kind::structure) return false;
+		if (($base = $type->base()) !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base))) return true;
+		foreach ($type->declaration->fields as $field) {
+			$field_type = $field->type_def();
+			if (($field_type instanceof vector_type_definition && ($field_type->element_type instanceof record_type_definition || self::sequence_handle($field_type->element_type) !== null || Scalar_Function_Lowering::sequence_word_kind($field_type->element_type) !== null)) || self::shared_slot($field_type) || $field_type instanceof weak_record_type_definition || $field_type instanceof type_nullable_string || Scalar_Function_Lowering::application_hash_field($field_type) !== null || Scalar_Function_Lowering::box_kind($field_type) !== null || Scalar_Function_Lowering::word_hash_storage($field_type) !== null || Scalar_Function_Lowering::record_hash($field_type) !== null || Scalar_Function_Lowering::string_hash($field_type) || in_array($field_type, [type_string::instance(), type_vector_int64::instance(), type_vector_string::instance(), type_vector_bool_t::instance()], true)
+				|| ($field_type instanceof record_type_definition && (self::managed_record($field_type) || $field_type->declaration->method('__destruct') !== null))) return true;
+		}
+		return false;
+	}
+
+	/** Keep simple identifiers readable and encode all qualified names without collisions. */
+	public static function symbol(string $name): string
+	{
+		if (!str_contains($name, '\\') && !str_contains($name, ':') && !str_starts_with($name, 'Q_')) return $name;
+		$parts = preg_split('/(\\\\|::|:)/', $name, flags: PREG_SPLIT_DELIM_CAPTURE);
+		return 'Q_' . implode('_', array_map(static fn($part) => match ($part) {
+			'\\' => 'ns',
+			'::' => 'member',
+			':' => 'internal',
+			default => strlen($part) . '_' . $part,
+		}, $parts));
+	}
+
+	/** All prepared union and intersection views keep one strong owner of the selected allocation. */
+	public static function owner(type_definition $type): ?record_handle_definition
+	{
+		if ($type instanceof class_union_type_definition || $type instanceof intersection_type_definition) return $type->base;
+		return $type instanceof record_handle_definition ? $type : null;
+	}
+
+	/** These results use the same return convention for a direct call and a dispatch slot. */
+	public static function dispatch_result(type_definition $type): bool
+	{
+		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance(), type_nullable_string::instance(),
+			type_vector_int64::instance(), type_vector_string::instance()], true)
+			|| ($type instanceof vector_type_definition && !Scalar_Function_Lowering::published_text_collection($type) && Scalar_Function_Lowering::sequence_result_element($type->element_type, true))
+			|| Scalar_Function_Lowering::string_hash($type) || Scalar_Function_Lowering::application_hash_result($type) !== null
+			|| self::scalar_value_record($type) || Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::carrier_name($type) !== null
+			|| ($type instanceof enum_type_definition && self::integer_enum($type)) || $type instanceof owned_callable_type
+			|| Scalar_Function_Lowering::box_kind($type) !== null
+			|| ($type instanceof shared_record_type_definition && !$type->payload->exception_descendant());
+	}
+
+	/** Erased receivers share ordinary parameter storage for supported value arguments. */
+	public static function dispatch_parameter(ast_parameter_declaration $parameter): bool
+	{
+		$type = $parameter->type_def();
+		if (Scalar_Function_Lowering::word_hash_storage($type) !== null) return true;
+		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
+			|| $type instanceof type_nullable_string || Scalar_Function_Lowering::carrier_name($type) !== null
+			|| Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::box_kind($type) !== null || $type instanceof owned_callable_type
+			|| ($type instanceof shared_record_type_definition && !$type->payload->exception_descendant()));
+	}
+
+	/** Handle sequence slots have identical pointer storage and distinct retain policies. */
+	public static function sequence_handle(type_definition $element): ?builtin_drop
+	{
+		if ($element instanceof weak_record_type_definition) return builtin_drop::weak;
+		return self::shared_slot($element) ? builtin_drop::shared : null;
+	}
+
+	public static function shared_slot(type_definition $type): bool
+	{
+		return $type instanceof shared_record_type_definition || $type instanceof owned_callable_type;
+	}
+
+	public static function handle(type_definition $type): bool
+	{
+		return $type instanceof owned_callable_type || self::owner($type) !== null;
+	}
+
+	/** These optional widths fit exactly in a local i64 value after the prepared conversion. */
+	public static function narrow_integer(type_definition $type): bool
+	{
+		return $type instanceof type_int8 || $type instanceof type_int16 || $type instanceof type_int32
+			|| $type instanceof type_uint16 || $type instanceof type_uint32;
+	}
+
+	/** Exact integer keys identified by their 64-bit representation. */
+	public static function word_hash_key(type_definition $type): bool
+	{
+		return $type === type_int64::instance() || $type instanceof type_uint64 || $type === type_uint8::instance() || self::narrow_integer($type);
+	}
+
+	public static function integer_enum(enum_type_definition $type): bool
+	{
+		$backing = $type->backing();
+		return $backing === type_int64::instance() || $backing === type_uint8::instance() || self::narrow_integer($backing);
+	}
+
+	public static function integer(type_definition $type): bool
+	{
+		return $type === type_int64::instance() || ($type instanceof enum_type_definition && (self::integer_enum($type) || $type->backing() === type_string::instance()));
+	}
+
+	/** Emit a definition only for a storage shape we implement. */
+	public static function storage(ast_global_declaration $global): lowered_global
+	{
+		$type = $global->type_def();
+		if ($global->parent instanceof ast_record_declaration && $type === type_vector_int64::instance()
+			&& ($global->initializer === null || $global->initializer instanceof ast_collection_expression)) {
+			$words = [];
+			foreach ($global->initializer?->elements ?? [] as $i => $element) {
+				$value = $type->element_type->evaluate_constant($global->initializer->element_conversion($i), $element);
+				if (!is_int($value)) Scalar_Lowering::unsupported($element);
+				$words[] = $value;
+			}
+			return new lowered_global('g_' . self::symbol($global->name()), null, 'vector', $words);
+		}
+		if ($global->parent instanceof ast_record_declaration && $type instanceof hash_type_definition
+			&& ($global->initializer === null || ($global->initializer instanceof ast_collection_expression && !$global->initializer->elements))) {
+			$kind = Scalar_Function_Lowering::string_hash($type) ? Scalar_Function_Lowering::native_value_name($type)
+				: (Scalar_Function_Lowering::word_hash_storage($type)?->value ?? Scalar_Function_Lowering::application_hash_field($type) ?? (self::scalar_value_record($type->value_type) ? Scalar_Function_Lowering::record_hash($type)?->value : null));
+			if ($kind !== null) return new lowered_global('g_' . self::symbol($global->name()), null, $kind);
+		}
+		if ($global->parent instanceof ast_record_declaration && $type === type_string::instance()
+			&& ($global->initializer === null || ($global->initializer instanceof ast_string_expression && $global->initialization() === value_conversion::identity))) {
+			return new lowered_global('g_' . self::symbol($global->name()), $global->initializer?->bytes() ?? '', 'string');
+		}
+		if ($global->parent instanceof ast_record_declaration && $type === type_dynamic::instance() && ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))
+			return new lowered_global('g_' . self::symbol($global->name()), null, 'dynamic');
+		if ($global->parent instanceof ast_record_declaration && (($type instanceof owned_callable_type && $global->initializer === null)
+			|| ($type instanceof shared_record_type_definition && !$type->required
+				&& ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))))
+			return new lowered_global('g_' . self::symbol($global->name()), null, 'shared');
+		if ($global->initializer !== null && $type === type_float64::instance()) {
+			$value = $type->evaluate_constant($global->initialization(), $global->initializer);
+			if (!is_float($value)) Scalar_Lowering::unsupported($global);
+			return new lowered_global('g_' . self::symbol($global->name()), Scalar_Function_Lowering::float_bits($value), 'f64');
+		}
+		if ($global->initializer !== null && $type === type_null::instance()) {
+			return new lowered_global('g_' . self::symbol($global->name()), 0);
+		}
+		if ($global->initializer === null || !in_array($type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($global);
+		$value = $type->evaluate_constant($global->initialization(), $global->initializer);
+		if (!is_int($value) && !is_bool($value)) Scalar_Lowering::unsupported($global);
+		return new lowered_global('g_' . self::symbol($global->name()), (int)$value);
+	}
+}

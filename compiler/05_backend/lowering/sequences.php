@@ -1,0 +1,630 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Inline record and nested-vector storage operations. An indexed selection checks bounds and optionally designates the slot. */
+enum sequence_action: string
+{
+	case initialize = 'init';
+	case copy = 'copy';
+	case clear = 'clear';
+	case select = 'slot';
+	case append = 'append';
+	case reserve = 'reserve';
+	case compact = 'compact';
+	case resize = 'resize';
+	case set = 'set';
+}
+
+/** Assignment between initialized sequences with the same element layout. */
+enum sequence_assignment: string
+{
+	case copy = 'copy_assign';
+	case move = 'move_assign';
+}
+
+/** Copy builds an independent buffer before replacing the destination. A failed copy preserves both values.
+ * Move transfers the buffer, releases the old destination, and leaves the source valid for cleanup.
+ */
+final readonly class lowered_sequence_assignment implements lowered_operation
+{
+	public function __construct(public sequence_assignment $mode, public string $element,
+		public scalar_place $destination, public scalar_place $source)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return $this->mode === sequence_assignment::copy;
+	}
+}
+
+/** The item layout determines the lifetime operation for each typed slot. */
+final readonly class lowered_sequence_op implements lowered_operation
+{
+	public function __construct(public sequence_action $action, public string $element, public ?lowered_destructor $drop,
+		public scalar_place $container, public ?scalar_place $item = null, public int|string $index = 0, public bool $managed_element = false)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return !in_array($this->action, [sequence_action::initialize, sequence_action::clear], true);
+	}
+}
+
+/** Construct a proven scalar record at the end of a sequence. Growth can throw before publication. */
+final readonly class lowered_destination_append implements lowered_operation
+{
+	public scalar_place $container;
+	public string $element;
+	/** @var list<int|string> */
+	public array $fields;
+
+	/** @param list<int|string> $fields */
+	public function __construct(scalar_place $container, string $element, array $fields)
+	{
+		$this->container = $container;
+		$this->element = $element;
+		$this->fields = $fields;
+	}
+
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Lower checked selections and independent copies at application vector boundaries. */
+trait Lowered_Sequences
+{
+	/** @param list<ast_field_assignment> $writes Writes in the prepared record's field order. */
+	private function destination_append(ast_append_statement $append, array $writes): void
+	{
+		$base = $this->collection_place($append->receiver);
+		$element = $this->sequence_type($append->receiver->type_def());
+		$fields = [];
+		foreach ($writes as $write) $fields[] = $this->value($write->value);
+		$this->function->instructions[] = new lowered_destination_append($base, $element, $fields);
+	}
+
+	public static function nested_sequence(type_definition $type): bool
+	{
+		return $type instanceof vector_type_definition && !self::published_text_collection($type)
+			&& self::sequence_collection_element($type->element_type) !== null;
+	}
+
+	/** Derive nested storage from the resolved child collection contract. */
+	public static function sequence_collection_element(type_definition $element): ?string
+	{
+		if ($element === type_vector_int64::instance()) return 'vector';
+		if ($element === type_vector_string::instance()) return 'vector_string';
+		if (self::nested_sequence($element)) return 'sequence';
+		if (self::native_integer_hash($element) === builtin_drop::hash_string) return 'hash_string';
+		if ($element instanceof hash_type_definition) {
+			if (self::string_hash($element)) return self::native_value_name($element);
+			$kind = self::application_hash_field($element);
+			if (in_array($kind, ['hash_callable', 'hash_nested_string', 'hash_nested_integer'], true)) return $kind;
+		}
+		return null;
+	}
+
+	/** Integer sequence layouts shared by local, parameter and field storage. */
+	public static function sequence_word_kind(type_definition $element): ?string
+	{
+		if ($element instanceof enum_type_definition) {
+			$backing = $element->backing();
+			if ($backing === type_int64::instance() || $backing === type_string::instance()) return 'i64';
+			if ($backing === type_uint8::instance()) return 'u8';
+			$element = $backing;
+		}
+		if (!self::narrow_integer($element)) return null;
+		return strtr($element->name, ['uint' => 'u', 'int' => 'i']);
+	}
+
+	/** Identify the storage contract for the resolved vector element. */
+	private function sequence_type(vector_type_definition $type): string
+	{
+		$element = $type->element_type;
+		if (($word = self::sequence_word_kind($element)) !== null) return $word;
+		if (($handle = Lowered_Declarations::sequence_handle($element)) !== null) return $handle->value;
+		if (self::integer_vector_hash($element)) return 'hash_vector';
+		if (($kind = self::sequence_collection_element($element)) !== null) return $kind;
+		if ($element instanceof vector_type_definition) return 'sequence';
+		if (!$element instanceof record_type_definition) throw new \RuntimeException("Unsupported vector element: $element->name");
+		$layout = $this->declarations->layout($element, $this->function, true);
+		if ($layout->stored_value === null && $layout->fields && !$layout->scalar_fields_only($this->function->layouts) && !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
+		return $layout->name;
+	}
+
+	/** Record a sequence operation with its concrete element contract. */
+	private function sequence_op(sequence_action $action, vector_type_definition $type, scalar_place $container,
+		?scalar_place $item = null, int|string $index = 0): void
+	{
+		$element = $this->sequence_type($type);
+		$drop = $type->element_type instanceof record_type_definition ? ($this->declarations->destructors[$type->element_type->declaration->name()] ?? null) : null;
+		if ($drop !== null) $this->function->destructors[$element] = $drop;
+		if ($drop !== null && $this->function->layouts[$element]->stored_value === null && in_array($action, [sequence_action::append, sequence_action::set], true)) {
+			$argument = $this->function->place($element);
+			$this->function->store($argument, $this->function->load($item));
+			$item = $argument;
+		}
+		$this->function->instructions[] = new lowered_sequence_op($action, $element, $drop, $container, $item, $index, ($this->function->layouts[$element] ?? null)?->managed_value ?? false);
+	}
+
+	/** Materialize the element before mutating the destination sequence. */
+	private function write_sequence_item(sequence_action $action, vector_type_definition $type, scalar_place $base,
+		ast_expression $value, int|string $index = 0, int $conversion = value_conversion::identity): void
+	{
+		if (($word = self::sequence_word_kind($type->element_type)) !== null) {
+			$item = $this->function->place($word);
+			$this->function->store($item, $this->word_operand($type->element_type, $value, $conversion));
+			$this->sequence_op($action, $type, $base, $item, $index);
+			return;
+		}
+		if ($conversion !== value_conversion::identity && !($type->element_type instanceof shared_record_type_definition && in_array($conversion, [value_conversion::require_owner, value_conversion::empty_owner, value_conversion::owner_view, value_conversion::require_owner_view], true))) Scalar_Lowering::unsupported($value);
+		if (($handle = Lowered_Declarations::sequence_handle($type->element_type)) !== null) {
+			// A checked write or a reallocating append must keep its argument alive independently.
+			$this->scoped(function () use ($action, $type, $base, $value, $index, $conversion, $handle) {
+				$item = $handle === builtin_drop::weak ? $this->owner_snapshot($handle, $value) : $this->shared_argument($value, $conversion);
+				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
+		if (self::owner_hash_kind($type->element_type) === builtin_drop::hash_callable) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index) {
+				$item = $this->function->place(builtin_drop::hash_callable->value);
+				$this->initialize_hash($item, builtin_drop::hash_callable, $value);
+				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
+		if (in_array($kind = self::sequence_collection_element($type->element_type), ['hash_nested_string', 'hash_nested_integer'], true)) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index, $kind) {
+				$item = $this->staged_hash_element($kind, $value);
+				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
+		if ($type->element_type === type_vector_string::instance() || self::string_hash($type->element_type)) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index) {
+				$element = $type->element_type;
+				if ($element === type_vector_string::instance()) $item = $this->string_vector_operand($value, true);
+				else {
+					$item = $this->opaque_slot($element);
+					$this->write_native_value($item, $element, $value, value_conversion::identity);
+				}
+				if (self::published_text_collection($type)) {
+					$args = [new lowered_runtime_argument($base->type . '_ref', $base)];
+					if ($action === sequence_action::set) $args[] = new lowered_runtime_argument('exact_int', $index);
+					$args[] = new lowered_runtime_argument($item->type, $item);
+					$this->function->instructions[] = new lowered_runtime_call($action->value, $type->cpp_headers()[0], $args, null, native_access::method);
+				} else $this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
+		if (self::integer_vector_hash($type->element_type) || self::native_integer_hash($type->element_type) === builtin_drop::hash_string
+			|| ($type->element_type === type_vector_int64::instance() && ($value instanceof ast_collection_expression || $value instanceof ast_call_expression))) {
+			$item = $this->scalar_collection_operand($value);
+			$this->sequence_op($action, $type, $base, $item, $index);
+			return;
+		}
+		if ($type->element_type instanceof vector_type_definition && $value instanceof ast_collection_expression) {
+			$this->scoped(function () use ($action, $type, $base, $value, $index) {
+				$item = $this->sequence_snapshot($type->element_type, $value);
+				$this->sequence_op($action, $type, $base, $item, $index);
+			});
+			return;
+		}
+		$item = (Lowered_Declarations::vector_value_record($type->element_type)
+			|| ($type->element_type instanceof record_type_definition && lowered_stored_value::from($type->element_type) !== null))
+			? $this->record_source($value) : $this->sequence_source($value);
+		$this->sequence_op($action, $type, $base, $item, $index);
+	}
+
+	/** A nested table is fully initialized before the destination is selected again. */
+	private function staged_hash_element(string $kind, ast_expression $value): scalar_place
+	{
+		$item = $this->function->place($kind);
+		$this->initialize_hash($item, builtin_drop::from($kind), $value);
+		return $item;
+	}
+
+	/** Result storage is a typed sequence initialized by the caller before a direct call. */
+	public static function sequence_result_element(type_definition $element, bool $include_scalar_record): bool
+	{
+		return Lowered_Declarations::sequence_handle($element) !== null || Lowered_Declarations::vector_value_record($element)
+			|| ($include_scalar_record && (self::sequence_word_kind($element) !== null || Lowered_Declarations::scalar_value_record($element) || self::sequence_collection_element($element) !== null
+				|| ($element instanceof record_type_definition && lowered_stored_value::from($element) !== null)));
+	}
+
+	/** Select or materialize sequence storage for a prepared expression. */
+	private function sequence_source(ast_expression $e): scalar_place
+	{
+		$awaited = $e instanceof ast_await_expression;
+		$e = $this->awaited_operand($e);
+		if ($e instanceof ast_call_expression && $e->runtime_binding()?->name() === 'vector_filled' && $e->type_def() instanceof vector_type_definition) {
+			return $this->sequence_snapshot($e->type_def(), $e);
+		}
+		if ($e instanceof ast_call_expression && $e->reference_origin() === null
+			&& $e->type_def() instanceof vector_type_definition && self::sequence_result_element($e->type_def()->element_type, !$awaited && $e->runtime_binding() === null)) {
+			$slot = $this->function->place('sequence');
+			$this->sequence_op(sequence_action::initialize, $e->type_def(), $slot);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			$this->scoped(fn() => $this->call($e, $slot));
+			return $slot;
+		}
+		if (!$e instanceof ast_index_expression) return $this->collection_place($e);
+		if (lowered_hash_storage::tryFrom(self::application_hash_field($e->receiver->type_def()) ?? '')?->entry_lifetime() === builtin_drop::sequence) {
+			$slot = $this->function->place('sequence');
+			$this->sequence_op(sequence_action::initialize, $e->type_def(), $slot);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			$this->hash_read_into($e, $slot);
+			return $slot;
+		}
+		$type = $e->receiver->type_def();
+		if (!$type instanceof vector_type_definition || $type === type_vector_int64::instance()) Scalar_Lowering::unsupported($e);
+		$base = $this->sequence_source($e->receiver);
+		$result = $this->function->temporary_place($this->sequence_type($type));
+		$this->sequence_op(sequence_action::select, $type, $base, $result, $this->value($e->index));
+		return $result;
+	}
+
+	/** Enter the lookup only when its signed index names a live element. */
+	private function sequence_present(scalar_place $base, int|string $index, lowered_label $done): void
+	{
+		$nonnegative = $this->label('nonnegative');
+		$found = $this->label('present');
+		$count = $this->function->define(scalar_opcode::sequence_size, [$base]);
+		$this->function->instructions[] = new lowered_branch('sge', $index, 0, $nonnegative, $done);
+		$this->function->instructions[] = $nonnegative;
+		$this->function->instructions[] = new lowered_branch('slt', $index, $count, $found, $done);
+		$this->function->instructions[] = $found;
+	}
+
+	/** A callable vector entry is present only when both the index and owner are live. */
+	private function sequence_callable_presence(ast_index_expression $entry): string
+	{
+		$out = $this->function->place();
+		$this->function->store($out, 0);
+		$done = $this->label('tested');
+		$this->scoped(function () use ($entry, $out, $done) {
+			$base = $this->sequence_source($entry->receiver);
+			$index = $this->value($entry->index);
+			$this->sequence_present($base, $index, $done);
+			$this->scoped(function () use ($entry, $base, $index, $out) {
+				$selected = $this->function->temporary_place('shared');
+				$this->sequence_op(sequence_action::select, $entry->receiver->type_def(), $base, $selected, $index);
+				$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$selected]));
+			});
+			$this->function->instructions[] = $done;
+		});
+		return $this->function->load($out);
+	}
+
+	/** The published record survives successive advances and is destroyed once, even on break or throw. */
+	private function record_vector_loop(ast_foreach_statement $s): void
+	{
+		$type = $s->source_value->type_def();
+		$record = $type->element_type;
+		if ((!$record instanceof record_type_definition && (Lowered_Declarations::sequence_handle($record) === null || $s->value instanceof ast_writable_element))
+			|| $s->keys_only || ($s->destination !== $s->value && $s->value instanceof ast_writable_element)
+			|| $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		$table = $this->sequence_source($s->source_value);
+		$limit = $this->function->define(scalar_opcode::sequence_size, [$table]);
+		$position = $this->function->place();
+		$this->function->store($position, 0);
+		if ($s->value instanceof ast_writable_element) {
+			$this->writable_record_loop($s, $type, $table, $position, $limit);
+			return;
+		}
+		$enter = $this->label('nonempty');
+		$end = $this->label('exhausted');
+		$this->function->instructions[] = new lowered_branch('ne', $limit, 0, $enter, $end);
+		$this->function->instructions[] = $enter;
+		$this->scoped(function () use ($s, $type, $record, $table, $limit, $position) {
+			$id = spl_object_id($s);
+			$next = $this->continues[$id] = $this->label('advance');
+			$done = $this->breaks[$id] = $this->label('done');
+			$body = $this->label('item');
+			$output = Lowered_Declarations::managed_record($record) ? $this->record_slot($record) : $this->function->place($this->sequence_type($type));
+			$handle = Lowered_Declarations::sequence_handle($record);
+			$drop = $handle ?? ($this->declarations->destructors[$record->declaration->name()] ?? null);
+			if ($handle !== null) $this->function->instructions[] = new lowered_owner_write($output, owner_opcode::empty, null, null, true);
+			// The first checked selection precedes activation of the output lifetime.
+			$this->publish_record_element($type, $table, 0, $output);
+			if ($drop !== null) {
+				$this->function->instructions[] = new lowered_cleanup_local($drop, $output);
+				++$this->next_guard;
+			}
+			$this->jump($body);
+			$this->function->instructions[] = $next;
+			$this->scoped(function () use ($position, $limit, $table, $done, $type, $output) {
+				$index = $this->function->load($position);
+				$check = $this->label('check_size');
+				$select = $this->label('select');
+				$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $check, $done);
+				$this->function->instructions[] = $check;
+				$size = $this->function->define(scalar_opcode::sequence_size, [$table]);
+				$this->function->instructions[] = new lowered_branch('slt', $index, $size, $select, $done);
+				$this->function->instructions[] = $select;
+				$this->publish_record_element($type, $table, $index, $output);
+			});
+			$this->jump($body);
+			$this->function->instructions[] = $body;
+			$this->scoped(function () use ($s, $position, $output) {
+				$index = $this->function->load($position);
+				if ($s->key !== null) $this->initialize($s->key, $index);
+				$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+				$this->publish_iteration_value($s, $output);
+				$this->locals[spl_object_id($s->value)] = $output;
+				$this->block_statements($s->body);
+			});
+			$this->jump($next);
+			$this->function->instructions[] = $done;
+			unset($this->breaks[$id], $this->continues[$id]);
+		});
+		$this->jump($end);
+		$this->function->instructions[] = $end;
+	}
+
+	/** Preparation protects the wrapper against relocation for the lifetime of this binding. */
+	private function writable_record_loop(ast_foreach_statement $s, vector_type_definition $type, scalar_place $table,
+		scalar_place $position, string $limit): void
+	{
+		$id = spl_object_id($s);
+		$test = $this->continues[$id] = $this->label('advance');
+		$body = $this->label('item');
+		$end = $this->breaks[$id] = $this->label('exhausted');
+		$this->function->instructions[] = $test;
+		$index = $this->function->load($position);
+		$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $body, $end);
+		$this->function->instructions[] = $body;
+		$this->scoped(function () use ($s, $type, $table, $position, $index) {
+			if ($s->key !== null) $this->initialize($s->key, $index);
+			$slot = $this->function->temporary_place($this->sequence_type($type));
+			$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
+			$this->locals[spl_object_id($s->value)] = $slot;
+			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+			$this->block_statements($s->body);
+		});
+		$this->jump($test);
+		$this->function->instructions[] = $end;
+		unset($this->breaks[$id], $this->continues[$id]);
+	}
+
+	/** Bind the selected record element for access through its concrete layout. */
+	private function publish_record_element(vector_type_definition $type, scalar_place $table, int|string $index,
+		scalar_place $output): void
+	{
+		$slot = $this->function->temporary_place($output->type);
+		$this->sequence_op(sequence_action::select, $type, $table, $slot, $index);
+		if (Lowered_Declarations::sequence_handle($type->element_type) !== null) {
+			$this->function->instructions[] = new lowered_owner_write($output, owner_opcode::retain, $slot, null, false);
+			return;
+		}
+		if (Lowered_Declarations::managed_record($type->element_type)) {
+			$this->copy_record($output, $slot);
+			return;
+		}
+		$value = $this->function->load($slot);
+		$this->function->store($output, $value);
+	}
+
+	/**
+	 * Resolve the callback and its captured operands once before traversal.
+	 * @return array{scalar_signature,list<int|string|scalar_place>}
+	 */
+	private function record_callback(ast_expression $callback): array
+	{
+		$closure = $callback instanceof ast_lambda_expression ? $this->closure($callback)
+			: ($callback instanceof ast_name_expression && $callback->type_def() instanceof lambda_type_definition ? $this->locals[spl_object_id($callback->local_binding())] : null);
+		if ($closure === null && !$callback instanceof ast_callable_reference) Scalar_Lowering::unsupported($callback);
+		$signature = $closure?->entry ?? $this->function->signatures[$this->callback_operand($callback)->name];
+		$captures = $closure?->captures ?? [];
+		return [$signature, $captures];
+	}
+
+	/**
+	 * Select the live vector and evaluate captures in written argument order.
+	 * @return array{scalar_place|string,scalar_signature,list<int|string|scalar_place>}
+	 */
+	private function record_transform_operands(ast_call_expression $site, int $source_index): array
+	{
+		foreach ($site->arguments as $i => $argument) {
+			if (($site->named->slots[$i] ?? $i) !== $source_index) {
+				[$signature, $captures] = $this->record_callback($argument);
+			} elseif ($argument instanceof ast_field_expression && $argument->receiver->type_def() instanceof shared_record_type_definition) {
+				$type = $argument->receiver->type_def();
+				$owner = $this->owner_snapshot(builtin_drop::shared, $argument->receiver);
+				$base = $this->function->require_owner($owner, $this->declarations->layout($type->payload, $this->function, true));
+				$source = $this->function->field($base, $argument->field);
+			} elseif ($argument->type_def() !== type_vector_int64::instance()) {
+				$source = $this->sequence_source($argument);
+			} elseif ($argument instanceof ast_name_expression) {
+				$source = $this->pack($argument);
+				if (!$source instanceof scalar_place) Scalar_Lowering::unsupported($argument);
+			} else {
+				$source = $this->function->place('vector');
+				$this->initialize_vector($source, $argument);
+			}
+		}
+		return [$source, $signature, $captures];
+	}
+
+	/** Map records in order into a vector that owns its string results. */
+	private function map_record_strings(ast_call_expression $site, vector_type_definition $type): scalar_place
+	{
+		$element = $type->element_type;
+		if (Lowered_Declarations::managed_record($element) || $element->declaration->method('__destruct') !== null) Scalar_Lowering::unsupported($site);
+		$result = $this->string_vector_slot();
+		$this->scoped(function () use ($site, $type, $result) {
+			[$source, $signature, $captures] = $this->record_transform_operands($site, 1);
+			$limit = $this->function->define(scalar_opcode::sequence_size, [$source]);
+			$position = $this->function->place();
+			$this->function->store($position, 0);
+			$test = $this->label('map_next');
+			$check = $this->label('map_size');
+			$body = $this->label('map_item');
+			$done = $this->label('map_done');
+			$this->function->instructions[] = $test;
+			$index = $this->function->load($position);
+			$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $check, $done);
+			$this->function->instructions[] = $check;
+			$this->scoped(fn() => $this->function->instructions[] = new lowered_branch('slt', $index, $this->function->define(scalar_opcode::sequence_size, [$source]), $body, $done));
+			$this->function->instructions[] = $body;
+			$this->scoped(function () use ($source, $signature, $captures, $type, $index, $result) {
+				$item = $this->function->temporary_place($this->sequence_type($type));
+				$this->sequence_op(sequence_action::select, $type, $source, $item, $index);
+				$text = $this->function->place('string');
+				$this->function->instructions[] = new lowered_string_result($text);
+				$this->function->define(scalar_opcode::call, [$this->function->load($item), ...$captures], $signature, $text);
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $text);
+				++$this->next_guard;
+				$this->function->define(scalar_opcode::vector_append, [$result, $text]);
+			});
+			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+			$this->jump($test);
+			$this->function->instructions[] = $done;
+		});
+		return $result;
+	}
+
+	/** Map each visited integer into fresh application-record storage. */
+	private function map_record_vector(ast_call_expression $site, collection_transform_function $fn, vector_type_definition $type, scalar_place $result): void
+	{
+		$source_index = $fn->name() === 'array_map' ? 1 : 0;
+		if ($fn->parameters[$source_index] !== type_vector_int64::instance() || !$type->element_type instanceof record_type_definition) Scalar_Lowering::unsupported($site);
+		[$input, $signature, $captures] = $this->record_transform_operands($site, $source_index);
+		$limit = $this->function->define(scalar_opcode::vector_size, [$input]);
+		$position = $this->function->place();
+		$item = $this->function->place();
+		$this->function->store($position, 0);
+		$test = $this->label('map_next');
+		$body = $this->label('map_record');
+		$done = $this->label('map_done');
+		$this->function->instructions[] = $test;
+		$ready = $this->function->define(scalar_opcode::vector_next, [$input, $position, $limit, $item]);
+		$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $body, $done);
+		$this->function->instructions[] = $body;
+		$this->scoped(function () use ($signature, $captures, $item, $type, $result) {
+			$record = $this->function->place($this->sequence_type($type));
+			$this->function->store($record, $this->function->define(scalar_opcode::call, [$this->function->load($item), ...$captures], $signature));
+			$drop = $this->declarations->destructors[$type->element_type->declaration->name()] ?? null;
+			if ($drop !== null) {
+				$this->function->instructions[] = new lowered_cleanup_local($drop, $record);
+				++$this->next_guard;
+			}
+			$this->sequence_op(sequence_action::append, $type, $result, $record);
+		});
+		$this->jump($test);
+		$this->function->instructions[] = $done;
+	}
+
+	/** Visit a live record vector, keeping one iteration output across predicate calls. */
+	private function record_transform(ast_call_expression $site, collection_transform_function $fn, vector_type_definition $type, scalar_place $result): void
+	{
+		if (Lowered_Declarations::managed_record($type->element_type)) Scalar_Lowering::unsupported($site);
+		if (!$fn->filter) {
+			$this->map_record_vector($site, $fn, $type, $result);
+			return;
+		}
+		if ($fn->parameters[0] !== $type || count($fn->parameters) !== 2) Scalar_Lowering::unsupported($site);
+		[$source, $signature, $captures] = $this->record_transform_operands($site, 0);
+		$limit = $this->function->define(scalar_opcode::sequence_size, [$source]);
+		$start = $this->label('filter_first');
+		$end = $this->label('filter_done');
+		$this->function->instructions[] = new lowered_branch('ne', $limit, 0, $start, $end);
+		$this->function->instructions[] = $start;
+		$this->scoped(function () use ($type, $source, $signature, $captures, $limit, $result) {
+			$item = $this->function->place($this->sequence_type($type));
+			$this->publish_record_element($type, $source, 0, $item);
+			if (($drop = $this->function->destructors[$item->type] ?? null) !== null) {
+				$this->function->instructions[] = new lowered_cleanup_local($drop, $item);
+				++$this->next_guard;
+			}
+			$position = $this->function->place();
+			$this->function->store($position, 0);
+			$visit = $this->label('predicate');
+			$keep = $this->label('keep');
+			$next = $this->label('advance');
+			$check = $this->label('check_size');
+			$read = $this->label('read');
+			$done = $this->label('exhausted');
+			$this->function->instructions[] = $visit;
+			$accepted = $this->function->define(scalar_opcode::call, [$this->function->load($item), ...$captures], $signature);
+			$this->function->instructions[] = new lowered_branch('ne', $accepted, 0, $keep, $next);
+			$this->function->instructions[] = $keep;
+			$this->scoped(fn() => $this->sequence_op(sequence_action::append, $type, $result, $item));
+			$this->jump($next);
+			$this->function->instructions[] = $next;
+			$index = $this->function->define(scalar_opcode::add, [$this->function->load($position), 1]);
+			$this->function->store($position, $index);
+			$this->function->instructions[] = new lowered_branch('slt', $index, $limit, $check, $done);
+			$this->function->instructions[] = $check;
+			$this->scoped(function () use ($source, $index, $read, $done) {
+				$size = $this->function->define(scalar_opcode::sequence_size, [$source]);
+				$this->function->instructions[] = new lowered_branch('slt', $index, $size, $read, $done);
+			});
+			$this->function->instructions[] = $read;
+			$this->scoped(fn() => $this->publish_record_element($type, $source, $index, $item));
+			$this->jump($visit);
+			$this->function->instructions[] = $done;
+		});
+		$this->jump($end);
+		$this->function->instructions[] = $end;
+	}
+
+	/** Bind a produced sequence directly or make an owned snapshot for the local. */
+	private function sequence_local(ast_local_declaration $local): void
+	{
+		$type = $local->type_def();
+		$src = $local->initializer;
+		if (self::owner_optional($src->type_def()) === 'optional_sequence' && $local->initialization() === (value_conversion::EXTRACT | value_conversion::identity)) {
+			$slot = $this->locals[spl_object_id($local)] = $this->function->place('sequence');
+			$this->sequence_op(sequence_action::initialize, $type, $slot);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			$this->scoped(fn() => $this->function->define(scalar_opcode::result_copy_payload, [$slot, $this->optional_operand($src, 'optional_sequence', value_conversion::identity)]));
+			return;
+		}
+		$direct = $src instanceof ast_call_expression && $src->has_direct_signature() && $src->reference_origin() === null;
+		if (($direct || $src instanceof ast_await_expression)
+			&& self::sequence_result_element($type->element_type, $direct && $src->runtime_binding() === null)) {
+			$this->locals[spl_object_id($local)] = $this->sequence_source($src);
+			return;
+		}
+		$this->locals[spl_object_id($local)] = $this->sequence_snapshot($type, $src);
+	}
+
+	/** Initialize and guard the destination before populating elements that may throw. */
+	private function sequence_snapshot(vector_type_definition $type, ast_expression $src): scalar_place
+	{
+		if ($src instanceof ast_index_expression && lowered_hash_storage::tryFrom(self::application_hash_field($src->receiver->type_def()) ?? '')?->entry_lifetime() === builtin_drop::sequence) {
+			return $this->sequence_source($src);
+		}
+		$slot = $this->function->place('sequence');
+		$transform = $src instanceof ast_call_expression ? $src->runtime_binding() : null;
+		$filled = $transform?->name() === 'vector_filled';
+		if ($src instanceof ast_collection_expression || $transform instanceof collection_transform_function || $filled) $this->sequence_op(sequence_action::initialize, $type, $slot);
+		else $this->sequence_op(sequence_action::copy, $type, $slot, $this->sequence_source($src));
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+		++$this->next_guard;
+		if ($filled) {
+			$this->scoped(function () use ($type, $slot, $src) {
+				$count = $this->value($src->arguments[0]);
+				$this->resize_sequence($type, $slot, $count, $src->arguments[1], $src->conversion(1));
+			});
+		} elseif ($transform instanceof collection_transform_function) {
+			$this->scoped(fn() => $this->record_transform($src, $transform, $type, $slot));
+		} elseif ($src instanceof ast_collection_expression) {
+			foreach ($src->elements as $i => $element) {
+				$this->write_sequence_item(sequence_action::append, $type, $slot, $element, conversion: $src->element_conversion($i));
+			}
+		}
+		return $slot;
+	}
+}

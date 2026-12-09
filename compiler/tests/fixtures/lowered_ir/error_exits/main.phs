@@ -1,0 +1,15 @@
+if (cli_argc() === 2) { checked_read(); return 91; }
+if (cli_argc() === 3) {
+    try { echo saved_message(true); } catch (Exception $caught) { echo $caught->get_message(); }
+    return 0;
+}
+if (cli_argc() === 4) {
+    try { nested_rethrow(); } catch (Exception $caught) { echo $caught->get_message(); }
+    return 0;
+}
+if (cli_argc() === 5) {
+    $large = cli_argc() + 2147483648;
+    try { return $large; } finally { echo "F"; }
+}
+echo saved_message(false), ":", interrupted_break();
+return 0;

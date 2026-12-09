@@ -77,9 +77,10 @@ def prove(work, flavor, quick=False):
     revisions(work, flavor, sources, [edits[i] for i in selected], unaffected_source='idle.' + source_suffix(flavor))
     for original, checked in [(0, False), (15, True), (17, False)]:
         revision = selected.index(original)
-        units = (artifact for artifact in (work / f'{flavor}-fresh-{revision}' / 'units').rglob('*') if artifact.is_file())
-        emitted = '\n'.join(unit.read_text() for unit in units)
-        assert ('value_(owner_Node::require(' in emitted) == checked, (flavor, revision)
+        entry, = (work / f'{flavor}-fresh-{revision}' / 'units').rglob('main.cpp')
+        emitted = entry.read_text()
+        required_check = 'value_(owner_Node::require(' in emitted or '(void)scpp_ir::require(' in emitted
+        assert required_check == checked, (flavor, revision)
 
 
 if __name__ == '__main__':

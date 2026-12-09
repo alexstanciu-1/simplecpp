@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class cpp_native_bridge
+{
+	public private(set) string $declaration;
+	public private(set) string $definition;
+
+	public function __construct(set:$declaration, set:$definition)
+	{
+	}
+}
+
+final class Cpp_Native_Models
+{
+	public private(set) hash<string,string> $names;
+	public private(set) hash<hash<string,string>,string> $projections;
+	public private(set) hash<bool,string> $authored;
+	public private(set) string $header;
+	public private(set) string $constructors;
+
+	###:migration_stub:Cpp_Native_Models:method:__construct
+	public function __construct(prepared_program $program, vector<string> $requested, string $application_scope = 'scpp_scalar')
+	{
+		throw new Exception("Unported Cpp_Native_Models::__construct");
+	}
+
+	###:migration_stub:Cpp_Native_Models:method:function_bridge
+	private static function function_bridge(ast_function_declaration $fn, vector<string> $requested, string $module, string $application_scope,
+		hash<string,string> &$forward): cpp_native_bridge
+	{
+		throw new Exception("Unported Cpp_Native_Models::function_bridge");
+	}
+
+	###:migration_stub:Cpp_Native_Models:method:public_type
+	private static function public_type(type_definition $type, vector<string> $requested, string $module, hash<string,string> &$forward): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Native_Models:method:constructor_bridge
+	private static function constructor_bridge(ast_function_declaration $constructor, string $scope, string $local, string $name, string $application_scope): cpp_native_bridge
+	{
+		throw new Exception("Unported Cpp_Native_Models::constructor_bridge");
+	}
+}

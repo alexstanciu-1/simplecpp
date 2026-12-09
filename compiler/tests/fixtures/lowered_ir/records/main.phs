@@ -1,0 +1,10 @@
+use Billing\Invoice;
+use Billing\Status;
+use function Billing\seed;
+use const Billing\RATE;
+$invoice Invoice = {line:{units:cli_argc()}};
+$copy Invoice = \Pricing\revise($invoice);
+$copy->line->units = seed();
+$copy->line->status = Status::Issued;
+Invoice::$serial = enum_value($copy->line->status);
+return $invoice->line->units * enum_value($invoice->line->status) * RATE * Invoice::SCALE * Invoice::serial() * $copy->line->units * $copy->factor;

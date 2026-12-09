@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Native record codec names and ordered sequence traversal used by C++ value bindings. */
+final class Cpp_Record_Encoding
+{
+	###:migration_stub:class:Cpp_Record_Encoding:method:method
+	public static function method(record_type_definition $record): string
+	{
+		return "";
+	}
+
+	###:migration_stub:class:Cpp_Record_Encoding:method:vector_walk
+	public static function vector_walk(native_sequence_type $vector, string $source): string
+	{
+		return "";
+	}
+}

@@ -1,0 +1,11 @@
+if (cli_argc() === 4) {
+    $direct Line = make_line(8);
+    echo "|", $direct->quantity, "|";
+    return 0;
+}
+$quantities vector<int> = [1,2,3];
+$lines = collection_map($quantities, make_line(...));
+echo "|";
+$selected = collection_filter($lines, keep_line(...));
+echo "|", count($selected), ":", $selected[0]->quantity, ":", $selected[1]->quantity, "|";
+return 0;

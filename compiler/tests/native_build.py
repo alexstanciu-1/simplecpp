@@ -1,8 +1,8 @@
 """PHP in-process qualification and native host: retained checks, cold failure, warm reuse and standalone gate."""
 from source_suffix import source_suffix
+from native_build_client import ENV, HOST, host, run
 import argparse
 import copy
-from contextlib import contextmanager
 import fcntl
 import json
 import os
@@ -19,36 +19,6 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/layout_probe'))
 import qualification as q
-
-ENV = {**os.environ, 'XDEBUG_MODE': 'off'}
-HOST = ROOT / 'compiler/tests/native_build_host.php'
-
-
-def run(args, **kwargs):
-    return subprocess.run(list(map(str, args)), capture_output=True, text=True, env=ENV, timeout=90, **kwargs)
-
-
-@contextmanager
-def host(cache_only=False):
-    command = ['php']
-    if cache_only:
-        command += ['-d', 'disable_functions=proc_open,exec,shell_exec,system,passthru,popen,pcntl_exec']
-    p = subprocess.Popen(command + [str(HOST)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, text=True, env=ENV)
-    def request(data):
-        p.stdin.write(json.dumps(data) + '\n'); p.stdin.flush()
-        line = p.stdout.readline()
-        assert line, p.stderr.read()
-        result = json.loads(line)
-        assert 'error' not in result, result
-        return result
-    try:
-        yield request
-    finally:
-        p.stdin.close(); p.wait(timeout=5)
-        errors = p.stderr.read()
-        assert p.returncode == 0 and errors == '', errors
-        p.stdout.close(); p.stderr.close()
 
 
 def publish_fixture(cache, index, record):

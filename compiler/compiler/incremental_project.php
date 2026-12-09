@@ -25,12 +25,14 @@ final class Incremental_Project
 	private entry_target $target;
 
 	/** CONSTRUCTOR */
-	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null)
+	/** @param string[] $native_models */
+	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null,
+		array $native_models = [])
 	{
 		$this->application = $application;
 		$this->directory = $directory;
 		$this->target = $target;
-		$this->compiler = new Project_Compiler($runtime);
+		$this->compiler = new Project_Compiler($runtime, $native_models);
 	}
 
 	/** METHODS */
@@ -71,8 +73,8 @@ final class Incremental_Project
 			if (($plans[$path] ?? []) !== ($this->destination_plans[$path] ?? [])) $changed[$path] = true;
 		}
 		$prior_partitions = $this->output === null ? Cpp_Bundle::with_reader($this->directory,
-			fn(bool $present): array => $present ? Cpp_Partitions::restore_plans(Cpp_Bundle::read($this->directory)->document['partitions'] ?? null) : []) : [];
-		$output = Cpp_Program::emit($program, $this->output, $changed, $plans, $prior_partitions);
+			fn(bool $present): array => $present ? Cpp_Bundle::partition_history(Cpp_Bundle::read($this->directory)) : []) : [];
+		$output = $this->compiler->emit($program, $this->output, $changed, $plans, $prior_partitions);
 		$inputs = array_map(static fn(ast_file_node $file): string => $file->source()->path, $files);
 		Cpp_Bundle::write($this->directory, $output, array_values($inputs));
 		if ($session->previous === null) $this->provider_sites = $session->entry->expressions?->saved_sites() ?? [];

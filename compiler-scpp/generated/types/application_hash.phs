@@ -35,7 +35,7 @@ final class application_hash_type extends hash_type_definition implements applic
             'key_transfer' => 'static_cast<storage::key_type&&>(values[i].key)',
             'value_transfer' => 'static_cast<storage::value_type&&>(values[i].value)']; }
     public override function cpp_type(): string {
-        return 'scpp_hash_' . Cpp_Emitter::qualified_path($this->value_type->name) . '_by_' . Cpp_Emitter::qualified_path($this->key_type->name);
+        return 'scpp_hash_' . Cpp_Identifier::qualified_path($this->value_type->name) . '_by_' . Cpp_Identifier::qualified_path($this->key_type->name);
     }
     public override function cpp_headers(): vector<string> { return ['scpp/core/scalars.hpp']; }
     public override function presence_function(): runtime_function {

@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, Source_Frontend, source_file, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	ast_local_declaration, ast_assignment_statement, type_registry, Function_Preparation, Preparation,
 	Project_Compiler, Incremental_Preparation};
 
@@ -64,13 +65,13 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($entry->body()->statements[10] instanceof ast_assignment_statement, 'Later PHP write became another declaration');
 	verify($entry->body()->statements[11] instanceof ast_assignment_statement, 'String reassignment became another declaration');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated inferred facts');
 	verify(!str_contains($cpp, 'auto var_'), 'C++ was asked to infer source types');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex("47N\0W981")];
 	Function_Preparation::reset_body($entry->body());
 	$entry = (new Preparation())->prepare($entry->file, new entry_target(31));
-	verify((new Cpp_Emitter())->emit($entry) === $cpp, 'Inference changed after reset/repreparation');
+	verify(Lowered_Cpp_Program::standalone($entry) === $cpp, 'Inference changed after reset/repreparation');
 	rejects(fn() => $prepare($decl('bad', 'null') . 'return 8;'), 'Cannot infer a local type from null');
 	rejects(fn() => $prepare($decl('bad', 'null') . $var('bad') . ' = 8; return 8;'), 'Cannot infer');
 	rejects(fn() => $prepare($decl('n', 'null', 'null') . $decl('bad', $var('n')) . 'return 8;'), 'Cannot infer');

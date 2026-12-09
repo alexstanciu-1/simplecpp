@@ -1,0 +1,33 @@
+struct Ticket { public function __destruct() { echo "D"; } }
+struct Seat { public int $quantity = 3; }
+function test(int $mode): int {
+    $watch weak<Ticket>;
+    {
+        $owner = new Ticket();
+        $watch = weak($owner);
+        $copy = $owner;
+        $owner = new Ticket();
+        $locked = lock($watch);
+        if ($locked === null) { return 81; }
+        echo "L";
+        if ($mode === 2) { throw new Exception("owners live"); }
+    }
+    $expired = lock($watch);
+    if ($expired !== null) { return 82; }
+    echo "E";
+    $observer weak<Seat>;
+    {
+        $seat = new Seat();
+        $observer = weak($seat);
+        $alias = $seat;
+        $alias->quantity = $seat->quantity + 4;
+        $other = lock($observer);
+        if ($other->quantity !== 7) { return 83; }
+    }
+    if ($mode === 3) {
+        $empty = lock($observer);
+        return $empty->quantity;
+    }
+    return 17;
+}
+return test(cli_argc());

@@ -1,0 +1,37 @@
+function quoted(Rate $rate): int { return $rate->price(); }
+function replace_rate(shared<CurrentRate> $holder): int {
+    echo "R";
+    $holder->selected = new Rate();
+    return 3;
+}
+function audit_rate(Rate $rate): void { $rate->audit(); }
+function discount(Discount $rule): int { return $rule->apply(); }
+function regional_discount(RegionalDiscount $rule): int { return $rule->apply(); }
+function downcast(?Rate $rate): WeekendRate { return object_cast($rate, WeekendRate::class); }
+function weekend(?Rate $rate): int { if ($rate instanceof WeekendRate) { return 1; } return 0; }
+function tax_for(Taxable $tax): int { return $tax->tax(); }
+function city_tax(Taxable $tax): CityTax { return object_cast($tax, CityTax::class); }
+function regional_tax(TaxRegion&Taxable $rate): int {
+    $rate->visits = 8;
+    return $rate->visits + tax_for($rate);
+}
+function visit_tax(CityTax|FlatTax $rate): int {
+    if ($rate instanceof CityTax) { return $rate->tax() + $rate->visits; }
+    return $rate->tax();
+}
+function pick_tax(CityTax|FlatTax $rate): FlatTax|CityTax { return $rate; }
+function change_tax(shared<TaxSelection> $selection): int {
+    echo "S";
+    $selection->active = new FlatTax();
+    return 2;
+}
+function interface_has_span(Span $span): bool { return $span->has_span(); }
+function base_has_span(BaseSpan $span): bool { return $span->has_span(); }
+function interface_shape(ShapeReader $reader): ?SpanShape { return $reader->shape(); }
+function base_shape(NoShape $reader): ?SpanShape { return $reader->shape(); }
+function interface_label(LabelReader $reader, string $text): ?string { return $reader->label($text, SpanShape::Full); }
+function base_label(LabelBase $reader): ?string { return $reader->label("skip", SpanShape::Empty); }
+function interface_fact(FactSource $source): SpanFact { return $source->fact(); }
+function base_fact(BaseFacts $source): SpanFact { return $source->fact(); }
+
+function weekend_premium(Rate $rate): int { return object_cast($rate, WeekendRate::class)->premium; }

@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class generator_record_collection
+{
+	public private(set) string $element;
+	public private(set) ?builtin_drop $hash;
+	public private(set) ?lowered_record_table $table;
+
+	private function __construct(set:$element, set:$hash, set:$table)
+	{
+	}
+
+	###:migration_stub:generator_record_collection:method:from
+	public static function from(type_definition $type): ?generator_record_collection
+	{
+		return null;
+	}
+}
+
+final class generator_record_word implements generator_word
+{
+	public private(set) string $layout;
+	public private(set) string $field;
+	public private(set) ?int $slot;
+
+	public function __construct(set:$layout, set:$field, set:$slot = null)
+	{
+	}
+}
+
+final class generator_record_local extends generator_iteration_pin
+{
+	public private(set) int $slot;
+	public private(set) lowered_layout $layout;
+	public private(set) scalar_signature $constructor;
+	public private(set) hash<generator_word,int> $arguments;
+
+	public function __construct(set:$slot, set:$layout, set:$constructor, set:$arguments, int $live, int $parent)
+	{
+		parent::__construct($live, $parent);
+	}
+}
+
+trait Generator_Records
+{
+	private hash<generator_record_local,int> $record_slots = [];
+
+	###:migration_stub:Generator_Records:method:record_count
+	public function record_count(): int
+	{
+		throw new Exception("Unported Generator_Records::record_count");
+	}
+
+	###:migration_stub:Generator_Records:method:record_local
+	private function record_local(ast_local_declaration $local, ?ast_parameter_declaration $capture, Lowered_Declarations $declarations, int $live): ?generator_record_local
+	{
+		return null;
+	}
+
+	###:migration_stub:Generator_Records:method:record_range
+	private function record_range(ast_foreach_statement $loop, ?ast_parameter_declaration $capture, Lowered_Declarations $declarations, int $live): ?generator_record_range
+	{
+		return null;
+	}
+}

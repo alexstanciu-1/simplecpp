@@ -1,0 +1,7 @@
+$n = cli_argc();
+$ordered = pick(second:mark($n,2), first:mark($n,3));
+$live = observe($n, $n);
+$empty = size_of();
+$one = size_of(3);
+$pair vector<int> = [$one,$empty];
+return $ordered * $live * use_pack(...$pair) * pick(first:1);

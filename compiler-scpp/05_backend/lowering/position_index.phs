@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_position_index implements lowered_operation
+{
+	public private(set) scalar_place $result;
+	public private(set) scalar_place $ids;
+	public private(set) string $key;
+	public private(set) ir_scalar_word $strategy;
+	public private(set) ?ir_scalar_word $budget;
+
+	public function __construct(set:$result, set:$ids, set:$key, set:$strategy, set:$budget)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+final class lowered_position_lookup implements lowered_operation
+{
+	public private(set) scalar_place $result;
+	public private(set) scalar_place $index;
+	public private(set) string $key_type;
+	public private(set) ir_scalar_word $key;
+
+	public function __construct(set:$result, set:$index, set:$key_type, set:$key)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}

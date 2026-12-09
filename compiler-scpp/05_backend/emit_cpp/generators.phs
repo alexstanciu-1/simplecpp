@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Cpp_Generators
+{
+	private bool $uses_cursors = false;
+	private bool $uses_vector_cursor = false;
+	private bool $uses_box_cursor = false;
+	private bool $uses_hash_cursor = false;
+
+	###:migration_stub:Cpp_Generators:method:cursor_frame
+	private static function cursor_frame(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Generators:method:cursor_contract
+	private function cursor_contract(lowered_cursor_contract $contract): void
+	{
+	}
+
+	###:migration_stub:Cpp_Generators:method:cursor_collection_storage
+	private static function cursor_collection_storage(generator_record_collection $collection): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Generators:method:cursor_word
+	private function cursor_word(generator_word $value, string &$text, int &$serial): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Generators:method:cursor_text
+	private static function cursor_text(generator_string_value $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Generators:method:cursor_drop
+	private static function cursor_drop(generator_frame_drop $drop): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Generators:method:generator
+	public function generator(lowered_generator $generator): void
+	{
+	}
+
+	###:migration_stub:Cpp_Generators:method:cursor_record_local
+	private function cursor_record_local(generator_record_local $local, int &$serial): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Generators:method:cursor_record_start
+	private static function cursor_record_start(generator_record_range $range): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Cpp_Generators:method:cursor_record_next
+	private static function cursor_record_next(generator_advance $step, int $body): string
+	{
+		return "";
+	}
+}

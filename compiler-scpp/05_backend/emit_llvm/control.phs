@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Llvm_Control
+{
+	use Llvm_Cleanup;
+	public bool $open = true;
+	public bool $uses_stack = false;
+	private int $next = 0;
+	/** Empty denotes a region without a saved stack. Every generated mark includes a numeric suffix. */
+	private vector<string> $stack = [];
+	private hash<string,int> $marks = [];
+
+	###:migration_stub:Llvm_Control:method:name
+	public function name(string $prefix): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Control:method:unwind
+	private function unwind(lowered_label $target, vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Control:method:instruction
+	public function instruction(lowered_step $step, vector<lowered_cleanup_local> $actions, vector<lowered_cleanup_local> $otherwise): string
+	{
+		return "";
+	}
+}

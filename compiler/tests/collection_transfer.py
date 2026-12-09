@@ -1,7 +1,7 @@
 """Whole-value transfer, destination cleanup and live-source fallback for collection providers."""
 from source_suffix import source_suffix
 import argparse
-import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -70,16 +70,19 @@ def prove(work, flavor, libraries, quick=False):
     finally:
         resident.stdin.close()
         resident.wait()
-    manifest = json.loads((out / 'manifest.json').read_text())
-    code = (out / manifest['sources'][f'{flavor}/api.{source_suffix(flavor)}']).read_text()
+    ir = work / (flavor + '-ir')
+    subprocess.run(['php', ROOT / 'compiler/tools/lowered_ir.php', 'dump', app / 'module.json', ir],
+                   check=True, capture_output=True)
+    api, = ir.rglob('api.ir')
+    functions = dict(re.findall(r'^symbol func:(\w+)\n(.*?)(?=^symbol |\Z)', api.read_text(), re.M | re.S))
+    for label in ('Hash', 'Mixed', 'Dynamic', 'IntOwners', 'TextOwners'):
+        body = functions['move' + label]
+        assert len(re.findall(r'move\.replace\.collection\(&\w+, &p0\)', body)) == 1, body
+        assert not re.search(r'copy\.(hash|box)\(&\w+, &p0\)', body), body
     for label in ('Hash', 'Mixed', 'Dynamic'):
-        for mode in ('move', 'copy'):
-            function = code.split(mode + label + '_(', 1)[1].split('\n}', 1)[0]
-            rhs = 'std::move(var_input)' if mode == 'move' else 'var_input'
-            assert f'.items = {rhs};' in function, function
-    for label in ('IntOwners', 'TextOwners'):
-        function = code.split('move' + label + '_(', 1)[1].split('\n}', 1)[0]
-        assert '.items = std::move(var_input);' in function, function
+        body = functions['copy' + label]
+        assert 'move.replace.collection' not in body, body
+        assert re.search(r'copy\.(hash|box)\(&\w+, &p0\)', body), body
     if quick:
         measure(out, work / "native", expected.encode())
         return

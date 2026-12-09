@@ -1,0 +1,8 @@
+::scpp::int64 strlen_([[maybe_unused]] ::scpp::string var_s)
+{
+	return 9LL;
+}
+::scpp::int64 probe_()
+{
+	return strlen_(scpp::string{"abc", 3});
+}

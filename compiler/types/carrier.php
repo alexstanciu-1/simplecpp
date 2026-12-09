@@ -392,7 +392,7 @@ final class record_result_type_definition extends carrier_type_definition
 	public function cpp_type(): string
 	{
 		$record = $this->payload_type instanceof shared_record_type_definition ? $this->payload_type->payload : $this->payload_type;
-		return 'record_result_' . Cpp_Emitter::qualified_name($record->declaration);
+		return 'record_result_' . Cpp_Identifier::qualified_name($record->declaration);
 	}
 
 	/** @return string[] */

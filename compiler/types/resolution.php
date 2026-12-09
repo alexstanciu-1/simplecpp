@@ -57,11 +57,15 @@ final class Type_Resolution
 		?Dependency_Watches $dependencies, bool $allow_void = false, ?dependency_watcher $watcher = null): ?type_definition
 	{
 		$watcher ??= $function;
+		if ($syntax->first_child?->next_sibling instanceof ast_extent_reference && $syntax->parent instanceof ast_parameter_declaration
+			&& $syntax->parent->mode === passing_mode::readonly_reference) {
+			return self::storage($syntax, $symbols, $function->namespace, $watcher, $dependencies);
+		}
 		if ($syntax->name === 'function' && $syntax->first_child !== null) {
 			$parameter = $syntax->parent;
 			$is_parameter = $parameter instanceof ast_parameter_declaration && $parameter->parent === $function;
-			if ($is_parameter && ($parameter->mode !== passing_mode::value || $parameter->default_value !== null)) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Owned callable parameters must be required by-value parameters');
+			if ($is_parameter && ($parameter->mode === passing_mode::reference || $parameter->default_value !== null)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Owned callable parameters require a value or readonly input without a default');
 			}
 			if ($is_parameter || ($syntax === $function->return_type_reference && !$function->returns_reference)) {
 				$function->watch_signature($dependencies);
@@ -110,7 +114,7 @@ final class Type_Resolution
 			}
 			return new generator_type_definition($function, $element, $key);
 		}
-		if (in_array($syntax->name, ['shared', 'weak'], true) && $syntax->first_child !== null) {
+		if (in_array($syntax->name, ['shared', 'weak', 'unique'], true) && $syntax->first_child !== null) {
 			if ($watcher === $function) $function->watch_signature($dependencies);
 			return self::handle($syntax, $symbols, $function->namespace, $watcher, $dependencies);
 		}
@@ -169,12 +173,12 @@ final class Type_Resolution
 				}
 				$variadic = count($types) - 1;
 			}
-			if (!self::callback_component($type)) {
+			if (!self::callback_component($type, $part instanceof ast_callable_reference_component ? $part->mode : passing_mode::value)) {
 				throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
 			}
 			if ($part instanceof ast_callable_reference_component) {
-				if ($part->mode === passing_mode::readonly_reference && ($types === [] || !self::readonly_collection_input($type))) {
-					throw new diagnostic($part->source(), $part->byte_start(), 'Read-only callable references require a borrowable collection input');
+				if ($part->mode === passing_mode::readonly_reference && ($types === [] || $type === type_void::instance())) {
+					throw new diagnostic($part->source(), $part->byte_start(), 'Read-only callable references require a value input');
 				}
 				if ($types !== []) $modes[count($types) - 1] = $part->mode;
 			}
@@ -192,15 +196,10 @@ final class Type_Resolution
 		return new callback_type_definition($result, $types, $modes, $origin, $variadic);
 	}
 
-	public static function readonly_collection_input(?type_definition $type): bool
-	{
-		return $type instanceof readonly_collection_slot;
-	}
-
 	/** Inline values and intersection projection are outside the fixed by-value callback ABI. */
-	public static function callback_component(?type_definition $type): bool
+	public static function callback_component(?type_definition $type, passing_mode $mode = passing_mode::value): bool
 	{
-		return $type !== null && !($type instanceof generator_type_definition || $type instanceof record_type_definition
+		return $type !== null && !($type instanceof generator_type_definition || ($type instanceof record_type_definition && $mode !== passing_mode::readonly_reference)
 			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition);
 	}
 
@@ -212,11 +211,16 @@ final class Type_Resolution
 		if ($child->next_sibling === null) {
 			$payload = self::named($child, $symbols, $namespace, $watcher, $dependencies);
 			if ($payload instanceof shared_record_type_definition && $payload->payload->declaration->kind !== record_kind::structure) {
+				if ($syntax->name === 'unique') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique owner requires a concrete struct payload');
 				if ($syntax->name === 'shared') throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Classes already use shared storage');
 				if (!$payload->required) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Weak target requires a bare record type');
 				$payload = $payload->payload;
 			}
-			if ($payload instanceof record_type_definition) return $syntax->name === 'weak' ? $payload->weak : $payload->shared;
+			if ($payload instanceof record_type_definition) return match ($syntax->name) {
+				'weak' => $payload->weak,
+				'unique' => $payload->unique(),
+				default => $payload->shared,
+			};
 		}
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), ucfirst($syntax->name) . ' type requires one struct payload: ' . $syntax->spelling());
 	}
@@ -225,7 +229,7 @@ final class Type_Resolution
 	public static function named(ast_type_reference $syntax, scope $symbols, ?string $namespace, dependency_watcher $watcher,
 		?Dependency_Watches $dependencies, bool $allow_void = false): ?type_definition
 	{
-		if (in_array($syntax->name, ['shared', 'weak'], true) && $syntax->first_child !== null) {
+		if (in_array($syntax->name, ['shared', 'weak', 'unique'], true) && $syntax->first_child !== null) {
 			return self::handle($syntax, $symbols, $namespace, $watcher, $dependencies);
 		}
 		$optional = self::optional_type($syntax, $symbols, $namespace, $watcher, $dependencies);

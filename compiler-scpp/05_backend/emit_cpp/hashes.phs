@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Cpp_Hashes
+{
+	###:migration_stub:Cpp_Hashes:method:hash_instruction
+	private function hash_instruction(scalar_instruction $step, vector<string> $args): string
+	{
+		return "";
+	}
+}

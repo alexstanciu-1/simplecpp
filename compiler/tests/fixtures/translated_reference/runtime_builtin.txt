@@ -1,0 +1,4 @@
+::scpp::int64 probe_()
+{
+	return scpp::str::byte_length(scpp::string{"abc", 3});
+}

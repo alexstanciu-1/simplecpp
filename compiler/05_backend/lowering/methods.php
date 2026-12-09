@@ -1,0 +1,195 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Select the prepared receiver before evaluating the written arguments. */
+trait Lowered_Methods
+{
+	/** @var array<int,scalar_place> Already evaluated receivers inside the present arm of a nullsafe chain. */
+	private array $guarded_receivers = [];
+
+	/** Select the receiver once and skip the full member suffix when it is absent. */
+	private function with_present_receiver(ast_nullsafe_member $site, \Closure $emit): void
+	{
+		$operand = $site->guarded_member->receiver;
+		$id = spl_object_id($operand);
+		$this->begin_flow();
+		$this->scoped(function () use ($operand, $id, $emit) {
+			if ($operand->type_def() instanceof nullable_enum_type_definition) {
+				$carrier = $this->carrier_operand($operand);
+				$present = $this->function->load($this->function->field($carrier, 'present'));
+				$selected = $this->function->place();
+				$this->function->store($selected, $this->function->load($this->function->field($carrier, 'payload')));
+			} elseif ($operand->type_def() instanceof shared_record_type_definition) {
+				$selected = $this->owner_snapshot(builtin_drop::shared, $operand);
+				$present = $this->function->define(scalar_opcode::owner_present, [$selected]);
+			} else Scalar_Lowering::unsupported($operand);
+			$yes = $this->label('present');
+			$end = $this->label('end_nullsafe');
+			$this->function->instructions[] = new lowered_branch('ne', $present, 0, $yes, $end);
+			$this->function->instructions[] = $yes;
+			$this->guarded_receivers[$id] = $selected;
+			$this->scoped(fn() => $emit($selected));
+			unset($this->guarded_receivers[$id]);
+			$this->jump($end);
+			$this->function->instructions[] = $end;
+		});
+	}
+
+	/** A shared receiver needs a lifetime covering the call; an inline receiver supplies its existing place. */
+	private function method_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination): string|scalar_place
+	{
+		if ($site->implementation()->parent instanceof ast_enum_declaration) {
+			$receiver = $site->receiver ?? Scalar_Lowering::unsupported($site);
+			$snapshot = $this->function->place();
+			$selected = $this->guarded_receivers[spl_object_id($receiver)] ?? null;
+			$this->function->store($snapshot, $selected === null ? $this->value($receiver) : $this->function->load($selected));
+			return $this->bound_call($site, $signature, $destination, $snapshot);
+		}
+		$owner = $signature->parameter_types[count($signature->inputs) - 1];
+		if ($owner === 'exception') {
+			if ($site->implementation()->has_virtual_dispatch()) Scalar_Lowering::unsupported($site);
+			$source = $site->receiver ?? Scalar_Lowering::unsupported($site);
+			$selected = $this->native_value_slot('exception');
+			$this->function->define(scalar_opcode::error_assign, [$selected, $this->error_value($source, 'exception')]);
+			return $this->bound_call($site, $signature, $destination, $selected);
+		}
+		if ($site->ancestor_dispatch) {
+			$payload = $this->function->base_place($this->receiver ?? Scalar_Lowering::unsupported($site), $owner);
+			return $this->bound_call($site, $signature, $destination, $payload);
+		}
+		$receiver = $site->receiver ?? Scalar_Lowering::unsupported($site);
+		$result = $signature->void || $destination !== null ? null : $this->function->place($signature->output);
+		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner) {
+			$type = $receiver->type_def();
+			if ($type instanceof shared_record_type_definition) {
+				$selected = $this->owner_snapshot(builtin_drop::shared, $receiver);
+				if ($site->implementation()->parent->kind === record_kind::interface_type) {
+					$payload = $this->function->require_owner($selected, null);
+					$slot = $this->function->interface_target($selected, $signature);
+					$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $selected ?? null);
+					if ($result !== null) $this->function->store($result, $value);
+					return;
+				}
+				$payload = $this->function->require_owner($selected, $this->declarations->layout($type->payload, $this->function, true));
+			} elseif ($type instanceof record_type_definition) {
+				if ($receiver instanceof ast_call_expression && $receiver->reference_origin() === null) {
+					if (Lowered_Declarations::managed_record($type)) $payload = $this->record_source($receiver);
+					else {
+						$payload = $this->function->place($this->declarations->layout($type, $this->function)->name);
+						$this->function->store($payload, $this->value($receiver));
+					}
+				} else $payload = $this->reference($receiver);
+			}
+			else Scalar_Lowering::unsupported($receiver);
+			$payload = $this->function->base_place($payload, $owner);
+			$method = $site->implementation();
+			$slot = $method->has_virtual_dispatch() ? $this->function->field($payload, '@method_' . $method->short_name) : null;
+			$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $selected ?? null);
+			if ($result !== null) $this->function->store($result, $value);
+		});
+		return $result === null ? '' : $this->function->load($result);
+	}
+
+	/** Construct in private heap storage, then publish the owner after the constructor succeeds. */
+	private function construct_owner(scalar_place $slot, ast_construction_expression|ast_call_expression $source, ast_function_declaration $constructor, bool $initialize): void
+	{
+		$type = $source->type_def()->payload;
+		$layout = $this->declarations->layout($type, $this->function, true);
+		$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
+		if ($drop !== null) {
+			if (!$drop->after_constructor || !$drop->has_fields) Scalar_Lowering::unsupported($source);
+			$this->function->destructors[$drop->record] = $drop;
+			$this->register_owned_layout($layout);
+		}
+		$signature = $this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($source);
+		if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+		$this->scoped(function () use ($slot, $source, $type, $layout, $signature, $constructor, $drop) {
+			$arguments = $this->arguments($source, $signature, true, $constructor);
+			$tmp = $this->function->place($slot->type);
+			if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
+				$this->register_owned_layout($layout);
+				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true,
+					allocated_type: $this->allocated_type($type), default_layout: $layout);
+			} else {
+				$initial = $this->function->place($layout->name);
+				$this->zero_payload($initial);
+				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, $initial, $this->allocated_type($type));
+			}
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
+			++$this->next_guard;
+			$receiver = $this->function->require_owner($tmp, $layout);
+			if ($type->needs_construction_control()) {
+				// Weak locks must fail until every base and derived initializer has returned.
+				$this->scoped(function () use ($tmp, $type, $receiver, $signature, $arguments) {
+					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::construction, $tmp);
+					++$this->next_guard;
+					$this->invoke_constructor($type, $receiver, $signature, $arguments, $tmp);
+				});
+			} else $this->invoke_constructor($type, $receiver, $signature, $arguments);
+			if ($drop !== null) $this->function->instructions[] = new lowered_owner_constructed($tmp, $drop);
+			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
+		});
+	}
+
+	/** Supply initialized bytes to the plain payload allocator before invoking authored code. */
+	private function zero_payload(scalar_place $place): void
+	{
+		foreach ($this->function->layouts[$place->type]->fields as $name => $type) {
+			$field = $this->function->field($place, $name);
+			if ($type === 'method') $this->function->instructions[] = new lowered_empty_field($field);
+			elseif (in_array($type, ['i64', 'u64', 'bool', 'f64'], true)) $this->function->store($field, 0);
+			else $this->zero_payload($field);
+		}
+	}
+
+	/** Inherited constructors operate on their declaring base; initialize descendant fields on successful return. @param list<int|string|scalar_place> $args */
+	private function invoke_constructor(record_type_definition $type, scalar_place $slot, scalar_signature $signature, array $args, ?scalar_place $control = null): void
+	{
+		if ($type->declaration !== $type->constructor()->parent) {
+			$this->invoke_constructor($type->base(), $this->function->field($slot, lowered_layout::BASE), $signature, $args, $control);
+			$this->declared_fields($slot, $type, []);
+			return;
+		}
+		if ($type->constructor()->takes_receiver_control()) $args[] = $control ?? Scalar_Lowering::unsupported($type->constructor());
+		$args[] = $slot;
+		$this->function->define(scalar_opcode::call, $args, $signature);
+	}
+
+	/**
+	 * An implicit base or member constructor consumes the same published defaults as an explicit empty call.
+	 * @return list<int|string|scalar_place>
+	 */
+	private function default_constructor_arguments(ast_function_declaration $constructor, scalar_signature $signature): array
+	{
+		$args = [];
+		foreach ($constructor->parameters as $i => $parameter) {
+			if (!array_key_exists($i, $signature->defaults)) Scalar_Lowering::unsupported($parameter);
+			$args[] = $this->default_operand($signature, $i, $parameter);
+		}
+		return $args;
+	}
+
+	/** Bind explicit base arguments in the child's parameter context before initializing its own fields. */
+	private function constructor_entry(record_type_definition $type, ?ast_base_initialization $site): void
+	{
+		if (($parent = $type->base()) !== null) {
+			$base = $this->function->field($this->receiver, lowered_layout::BASE);
+			$constructor = $parent->constructor();
+			if ($constructor === null) $this->initialize_fields($base, $parent, []);
+			else $this->scoped(function () use ($parent, $base, $constructor, $site) {
+				$signature = $this->signatures[spl_object_id($constructor)];
+				$args = $site === null ? $this->default_constructor_arguments($constructor, $signature) : $this->arguments($site, $signature, true, $constructor);
+				if (count($args) !== count($constructor->parameters)) Scalar_Lowering::unsupported($constructor);
+				$this->invoke_constructor($parent, $base, $signature, $args, $this->receiver_control);
+			});
+		}
+		$parameters = [];
+		foreach ($type->constructor()->parameters as $parameter) {
+			if ($parameter instanceof ast_field_parameter) $parameters[$parameter->short_name] = $this->locals[spl_object_id($parameter)];
+		}
+		$this->declared_fields($this->receiver, $type, [], $parameters);
+	}
+
+}

@@ -1,0 +1,12 @@
+struct Line { public int $units; public int $total; }
+function make_line(int $units): Line {
+    echo "M", $units;
+    if ($units === 3 && cli_argc() > 1) { throw Exception::make("map failed"); }
+    $line Line;
+    $line->units = $units;
+    $line->total = $units * 17;
+    return $line;
+}
+function billable(Line $line): bool { return $line->units > 1; }
+
+class Ledger { public vector<Line> $lines; }

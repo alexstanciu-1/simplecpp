@@ -1,4 +1,4 @@
-#include "model.cpp"
+#include "native_models.hpp"
 using Invoice = App::scpp_records::InvoiceData;
 enum class Selection { id, shallow, recursive };
 #include <scpp/json/encode_fields.hpp>

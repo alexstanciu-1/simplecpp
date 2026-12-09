@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Scalar_Cpp_Function
+{
+	use Cpp_Parallel, Cpp_Conditions, Cpp_Boxes, Cpp_Errors;
+
+	private ?Cpp_Scalar_Uses $uses = null;
+	private ?string $task_output = null;
+	private hash<string,string> $expressions = [];
+
+	###:migration_stub:Scalar_Cpp_Function:method:value
+	private function value(ir_scalar_operand $v): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:model_slot
+	private function model_slot(scalar_place $place): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:exception_line
+	private function exception_line(uint32 $line): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:definition
+	private function definition(scalar_function $fn): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:steps
+	private function steps(vector<lowered_step> $steps, bool $enclosing_braces = false): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:comparison
+	private function comparison(lowered_branch $step, hash<string,string> $local = []): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:exit_code
+	private function exit_code(scalar_return $kind, ir_scalar_operand $value): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:result_type
+	private static function result_type(string $output): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:method_parameters
+	private static function method_parameters(scalar_signature $signature, bool $named): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:method_thunk
+	private static function method_thunk(scalar_signature $signature): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:signature
+	public static function signature(scalar_signature $signature, bool $definition = false, bool $blocking = false): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:callback_parameter
+	private static function callback_parameter(scalar_signature $contract, string $name): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:collection_value_parameter
+	private static function collection_value_parameter(string $type, bool $async): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:record_parameter
+	private static function record_parameter(string $kind, string $type, bool $async = false): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Scalar_Cpp_Function:method:operand
+	private static function operand(ir_scalar_operand $value): string
+	{
+		return "";
+	}
+}

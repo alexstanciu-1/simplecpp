@@ -105,7 +105,7 @@ final class Syntax_Cursor
 	public function enum_case_name(): string
 	{
 		if ($this->is(token_kind::keyword) && $this->tokens->source->flavor === flavor::php
-			&& in_array($this->tokens->text_at($this->index), ['public', 'protected', 'private', 'move', 'empty', 'null', 'string'], true)) {
+			&& in_array($this->tokens->text_at($this->index), ['public', 'protected', 'private', 'move', 'empty', 'null', 'string', 'weak', 'shared', 'unique', 'take', 'lock', 'set'], true)) {
 			return $this->name(token_kind::keyword);
 		}
 		return $this->name(token_kind::identifier);
@@ -114,7 +114,7 @@ final class Syntax_Cursor
 	/** Read a method name after its declaration or call context has been established. */
 	public function method_name(): string
 	{
-		return $this->name($this->tokens->source->flavor === flavor::php && $this->keyword('take')
+		return $this->name($this->tokens->source->flavor === flavor::php && ($this->keyword('take') || $this->keyword('function'))
 			? token_kind::keyword : token_kind::identifier);
 	}
 

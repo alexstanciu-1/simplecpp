@@ -1,0 +1,7 @@
+function triple(int &$quantity): int {
+    $quantity = $quantity * 3;
+    return 7;
+}
+$quantity = cli_argc();
+triple($quantity);
+return $quantity;

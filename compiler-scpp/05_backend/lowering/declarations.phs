@@ -1,0 +1,358 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_subobject_drop
+{
+	public private(set) vector<string> $path;
+	public private(set) string $record;
+	public private(set) string $layout;
+
+	public function __construct(set:$path, set:$record, set:$layout)
+	{
+	}
+}
+
+final class lowered_layout
+{
+	public const string BASE = '@base';
+	public const fixed_array<string,6> NARROW_NULLABLE_PAYLOADS = ['ir_nullable_i8', 'ir_nullable_u8', 'ir_nullable_i16', 'ir_nullable_u16', 'ir_nullable_i32', 'ir_nullable_u32'];
+	public static function narrow_nullable_payload_name(string $key): ?string
+	{
+		switch ($key) {
+			case 'ir_nullable_i8': return 'int8';
+			case 'ir_nullable_u8': return 'uint8';
+			case 'ir_nullable_i16': return 'int16';
+			case 'ir_nullable_u16': return 'uint16';
+			case 'ir_nullable_i32': return 'int32';
+			case 'ir_nullable_u32': return 'uint32';
+		}
+		return null;
+	}
+
+	public const fixed_array<string,2> OPTIONAL_COLLECTION_WORDS = ['optional_sequence', 'optional_owner_hash'];
+	public static function optional_collection_words(string $key): ?uint8
+	{
+		switch ($key) {
+			case 'optional_sequence': return 4;
+			case 'optional_owner_hash': return 2;
+		}
+		return null;
+	}
+
+	public const fixed_array<string,10> NATIVE_POINTER_FIELDS = ['unix_listener', 'unix_connection', 'file_pin_handle', 'file_lock_handle', 'nullable_process_channel', 'nullable_vector_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string'];
+	public static function native_pointer_header(string $key): ?string
+	{
+		switch ($key) {
+			case 'unix_listener': return 'scpp/io/unix_listener.hpp';
+			case 'unix_connection': return 'scpp/io/unix_connection.hpp';
+			case 'file_pin_handle': return 'scpp/filesystem/file_pin_handle.hpp';
+			case 'file_lock_handle': return 'scpp/filesystem/file_lock_handle.hpp';
+			case 'nullable_process_channel': return 'scpp/process/nullable_process_channel.hpp';
+			case 'nullable_vector_string': return 'scpp/carriers.hpp';
+			case 'nullable_hash_bool_t_string': return 'scpp/hashes.hpp';
+			case 'nullable_hash_uint16_string': return 'scpp/hashes.hpp';
+			case 'nullable_hash_int64_string': return 'scpp/hashes.hpp';
+			case 'nullable_hash_string_string': return 'scpp/hashes.hpp';
+		}
+		return null;
+	}
+	public const fixed_array<string,6> NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
+	public const fixed_array<string,2> BOX_MEMBERS = ['mixed', 'dynamic'];
+	public const fixed_array<string,31> APPLICATION_HASH_MEMBERS = ['hash_owner', 'hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_callable', 'hash_identity_owner', 'hash_integer_owner', 'hash_string_vector', 'hash_string_vector_string', 'hash_string_integer_table_map', 'hash_string_text_table', 'hash_optional_text', 'hash_optional_text_table', 'hash_string_observer_table', 'hash_string_integer_owner_table', 'hash_integer_observer_table', 'hash_integer_grouped_owner_table', 'hash_integer_name_owner_table', 'hash_integer_flag_table', 'weak_identity_flags', 'weak_identity_owners', 'hash_string_owner_table', 'hash_string_vector_table', 'hash_integer_sequence', 'hash_string_sequence', 'hash_weak_string', 'hash_weak_integer', 'hash_live_weak_string', 'hash_live_weak_integer', 'hash_weak_owner', 'hash_live_weak_owner'];
+	public const fixed_array<string,7> HASH_MEMBERS = ['hash_int64', 'hash_string', 'hash_byte', 'hash_string_int64', 'hash_string_string', 'hash_record', 'hash_record_string'];
+
+	public private(set) hash<int,string> $indices;
+	public private(set) string $name;
+	public private(set) hash<string,string> $fields;
+	public private(set) hash<scalar_signature,string> $slots;
+	public private(set) hash<string,string> $sequence_elements;
+	public private(set) bool $managed_value;
+	public private(set) vector<lowered_subobject_drop> $subobject_drops;
+	public private(set) hash<hash<string,string>,string> $completed_members;
+	public private(set) bool $owned_base;
+	public private(set) bool $owned_member;
+	public private(set) ?lowered_stored_value $stored_value;
+	public private(set) hash<lowered_record_table,string> $record_tables;
+
+	public function __construct(set:$name, set:$fields, set:$slots = [],
+		set:$sequence_elements = [], set:$managed_value = false, set:$subobject_drops = [],
+		set:$completed_members = [], set:$owned_base = false, set:$owned_member = false,
+		set:$stored_value = null, set:$record_tables = [])
+	{
+		$position = 0;
+		foreach ($fields as $field => $kind) {
+			$this->indices[$field] = $position;
+			++$position;
+		}
+	}
+
+	###:migration_stub:lowered_layout:method:owner_element_type
+	public function owner_element_type(): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:lowered_layout:method:has_native_fields
+	public function has_native_fields(): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:lowered_layout:method:scalar_fields_only
+	public function scalar_fields_only(hash<lowered_layout,string> $layouts): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:lowered_layout:method:has_raw_owner_members
+	public function has_raw_owner_members(hash<lowered_layout,string> $layouts): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:lowered_layout:method:carrier_layout_name
+	public static function carrier_layout_name(string $name): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:lowered_layout:method:scalar_carrier
+	public static function scalar_carrier(string $name): lowered_layout
+	{
+		throw new Exception("Unported lowered_layout::scalar_carrier");
+	}
+}
+
+final class lowered_method_binding implements lowered_operation
+{
+	public private(set) scalar_place $slot;
+	public private(set) scalar_signature $target;
+
+	public function __construct(set:$slot, set:$target)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+final class lowered_projection implements lowered_operation
+{
+	public private(set) scalar_place $base;
+	public private(set) lowered_layout $layout;
+	public private(set) int $index;
+	public private(set) string $field;
+	public private(set) scalar_place $result;
+
+	public function __construct(set:$base, set:$layout, set:$index,
+		set:$field, set:$result)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+final class lowered_empty_field implements lowered_operation
+{
+	public private(set) scalar_place $field;
+
+	public function __construct(set:$field)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return false;
+	}
+}
+
+final class lowered_global implements structured_symbol
+{
+	public private(set) string $name;
+	public private(set) ir_scalar_default $initial;
+	public private(set) string $type;
+	public private(set) vector<int> $words;
+
+	public function __construct(set:$name, set:$initial, set:$type = 'i64',
+		set:$words = [])
+	{
+	}
+
+	###:migration_stub:lowered_global:method:dump
+	public function dump(): string
+	{
+		return "";
+	}
+}
+
+final class Lowered_Declarations
+{
+	private hash<lowered_layout,string> $layouts = [];
+	public hash<lowered_cursor_contract,string> $cursors = [];
+	public hash<hash<lowered_layout,string>,string> $required_layouts = [];
+	public hash<lowered_destructor,string> $destructors = [];
+	public hash<lowered_constant_table,string> $constant_tables = [];
+	public hash<lowered_constant,string> $constants = [];
+	public hash<scalar_signature,int> $private_readers = [];
+	public private(set) ?string $source_root;
+
+	public function __construct(set:$source_root = null)
+	{
+	}
+
+	###:migration_stub:Lowered_Declarations:method:layout
+	public function layout(record_type_definition $type, scalar_function $fn, bool $payload = false): lowered_layout
+	{
+		throw new Exception("Unported Lowered_Declarations::layout");
+	}
+
+	###:migration_stub:Lowered_Declarations:method:collect_layout
+	public function collect_layout(record_type_definition $type, hash<lowered_layout,string> &$layouts): lowered_layout
+	{
+		throw new Exception("Unported Lowered_Declarations::collect_layout");
+	}
+
+	###:migration_stub:Lowered_Declarations:method:default_hash_storage
+	public static function default_hash_storage(ast_instance_field $field): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:subobject_cleanup
+	private static function subobject_cleanup(ast_record_declaration $record, hash<string,string> $fields, hash<lowered_layout,string> $layouts, vector<lowered_subobject_drop> $drops): hash<hash<string,string>,string>
+	{
+		throw new Exception("Unported Lowered_Declarations::subobject_cleanup");
+	}
+
+	###:migration_stub:Lowered_Declarations:method:plain_subobject_storage
+	private static function plain_subobject_storage(string $kind, hash<lowered_layout,string> $layouts): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:append_subobject_drops
+	private static function append_subobject_drops(vector<lowered_subobject_drop> &$drops, string $field, record_type_definition $type, lowered_layout $layout): void
+	{
+	}
+
+	###:migration_stub:Lowered_Declarations:method:native_member_record
+	public static function native_member_record(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:word_and_string_fields
+	public static function word_and_string_fields(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:scalar_value_record
+	public static function scalar_value_record(type_definition $type, bool $element_drop = false): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:vector_value_record
+	public static function vector_value_record(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:nested_drop_value
+	public static function nested_drop_value(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:native_vector_storage
+	public static function native_vector_storage(type_definition $type): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:managed_record
+	public static function managed_record(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:symbol
+	public static function symbol(string $name): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Declarations:method:owner
+	public static function owner(type_definition $type): ?record_handle_definition
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:dispatch_result
+	public static function dispatch_result(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:dispatch_parameter
+	public static function dispatch_parameter(ast_parameter_declaration $parameter): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:sequence_handle
+	public static function sequence_handle(type_definition $element): ?builtin_drop
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:shared_slot
+	public static function shared_slot(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:handle
+	public static function handle(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:narrow_integer
+	public static function narrow_integer(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:word_hash_key
+	public static function word_hash_key(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:integer_enum
+	public static function integer_enum(enum_type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:integer
+	public static function integer(type_definition $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Lowered_Declarations:method:storage
+	public static function storage(ast_global_declaration $global): lowered_global
+	{
+		throw new Exception("Unported Lowered_Declarations::storage");
+	}
+}

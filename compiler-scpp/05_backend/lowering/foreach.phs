@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Select the prepared traversal and enclose its source and loop-wide temporaries in one lifetime. */
+trait Lowered_Foreach
+{
+	/** Borrow a named source directly when neither source selection nor iteration needs a loop-wide guard. */
+	###:migration_stub:Lowered_Foreach:method:foreach_statement
+	private function foreach_statement(ast_foreach_statement $s): void
+	{
+	}
+
+	/** The chosen traversal owns its cursor, element bindings and per-iteration cleanup. */
+	###:migration_stub:Lowered_Foreach:method:traverse
+	private function traverse(ast_foreach_statement $s, type_definition $type): void
+	{
+	}
+
+	/** Snapshot weak identities once. Each visited owner lives only for the current loop body. */
+	###:migration_stub:Lowered_Foreach:method:weak_identity_loop
+	private function weak_identity_loop(ast_foreach_statement $s, weak_key_map_type $type): void
+	{
+	}
+
+}

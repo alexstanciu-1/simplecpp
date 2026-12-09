@@ -36,7 +36,8 @@ def translated_unit(work, reference):
         assert 'error' not in response, response
     unit, = [out / u for u in json.loads((out / 'manifest.json').read_text())['translation_units'] if u != 'entry.cpp']
     driver = work / 'probe.cpp'
-    driver.write_text(f'#include "{unit}"\n#include "{FIXTURE / "cast_driver.cpp"}"\n')
+    selection = '#define LOWERED_IR\n' if 'fn_evaluateIntegerFact(' in unit.read_text() else ''
+    driver.write_text(f'#include "{unit}"\n' + selection + f'#include "{FIXTURE / "cast_driver.cpp"}"\n')
     return driver
 
 

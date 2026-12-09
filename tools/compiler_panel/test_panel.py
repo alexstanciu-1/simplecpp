@@ -58,6 +58,16 @@ try:
     assert report['ok'] and report['stages'][-1]['stdout'] == 'support', report
     symbols = next(stage['data'] for stage in report['stages'] if stage['name'] == 'Global symbol publication')
     assert len(symbols['ping']) == 1 and symbols['ping'][0]['file'] == 'support', symbols
+    inspect = json.loads(request('/run', {**multi, 'mode':'inspect'}, allowed)[1])
+    assert inspect['ok'] and inspect['stages'][-1]['name'] == 'Lowered IR → C++ emission', inspect
+    generated = inspect['stages'][-1]['data']
+    units = {Path(path).name: unit for path, unit in generated['source_units'].items()}
+    assert set(units) == {'main', 'support'}, units
+    files = generated['files']
+    assert set(inspect['units']) == {'entry.cpp', *units.values()}
+    assert 'int main(' in files['entry.cpp']
+    assert 'namespace scpp_scalar' in files[units['main']] and 'fn_ping();' in files[units['main']]
+    assert 'void fn_ping()' in files[units['support']]
     duplicate = {**multi, 'files':multi['files'] + [{'name':'duplicate','flavor':'cpp','source':'void ping() {}'}]}
     duplicate_report = json.loads(request('/run', duplicate, allowed)[1])
     assert not duplicate_report['ok'], duplicate_report
@@ -87,12 +97,20 @@ try:
     assert not report['ok'] and len(report['stages'][-1]['diagnostics']) == 2, report
     assert report['stages'][-1]['name'].startswith('Preparation')
     assert len(report['stages'][2]['data']['ast']['functions']) == 2
-    for mode, final in [('inspect','C++ lowering + text emission'),('build','Native build · -O2')]:
+    for mode, final in [('inspect','Lowered IR → C++ emission'),('build','Native build · -O2')]:
         report = json.loads(request('/run', {**simple,'mode':mode}, allowed)[1])
         assert report['ok'] and report['stages'][-1]['name'] == final, report
     broken = {**simple,'files':[{'name':'main','flavor':'cpp','source':'return'}]}
     report = json.loads(request('/run', broken, allowed)[1])
     assert not report['ok'] and report['stages'][-1]['name'].startswith('Parse'), report
+    unsupported = {**simple,'files':[{'name':'main','flavor':'php',
+        'source':'function both(string $first, string $second): Iterator<string> { yield $first; } return 0;'}]}
+    report = json.loads(request('/run', unsupported, allowed)[1])
+    assert not report['ok'] and report['stages'][-2]['name'].startswith('Preparation'), report
+    failure = report['stages'][-1]
+    assert failure['name'] == 'Lowered IR → C++ emission' and failure['status'] == 'error', report
+    assert any('main:1:' in message and 'Unsupported scalar lowering' in message for message in failure['diagnostics']), failure
+    assert 'data' not in failure and 'units' not in report, report
     # Prove the subprocess timeout without depending on the source language supporting loops.
     spec = importlib.util.spec_from_file_location('panel', HERE / 'server.py')
     module = importlib.util.module_from_spec(spec)

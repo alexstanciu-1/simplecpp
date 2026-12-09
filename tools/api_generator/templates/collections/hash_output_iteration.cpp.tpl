@@ -13,10 +13,9 @@
     auto selected_position = position;
     const auto* selected = storage_ ? storage_->iteration_select(selected_position, limit) : nullptr;
     if (!selected) { position = selected_position; return false; }
-    auto selected_value = selected->value;
     auto selected_key = selected->key;
+    output.publish(selected->value);
     key = static_cast<@k@&&>(selected_key);
-    output.publish(static_cast<@v@&&>(selected_value));
     position = selected_position + 1;
     return true;
 }

@@ -1,0 +1,1 @@
+return Receipt::{label,lines,total.{amount,tax},memo};

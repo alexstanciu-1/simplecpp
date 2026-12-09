@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Llvm_Sequences
+{
+	###:migration_stub:Llvm_Sequences:method:uses_native_sequence_policy
+	private function uses_native_sequence_policy(string $type): bool
+	{
+		return false;
+	}
+
+	###:migration_stub:Llvm_Sequences:method:stored_value_functions
+	private function stored_value_functions(string $type): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Sequences:method:initialize_stored_sequence
+	private function initialize_stored_sequence(string $type, string $address): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Sequences:method:sequence_ir_type
+	private static function sequence_ir_type(string $type): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Sequences:method:sequence_runtime_kind
+	private static function sequence_runtime_kind(string $type): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Sequences:method:record_elements
+	private function record_elements(string $type, string $destroy): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Sequences:method:destination_append
+	private function destination_append(lowered_destination_append $append, Llvm_Control $flow, vector<lowered_cleanup_local> $actions, string &$scratch): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Sequences:method:append_fields
+	private function append_fields(lowered_destination_append $append, string $slot, Llvm_Control $flow): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Sequences:method:sequence_instruction
+	private function sequence_instruction(lowered_sequence_instruction $s, Llvm_Control $flow, vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+}

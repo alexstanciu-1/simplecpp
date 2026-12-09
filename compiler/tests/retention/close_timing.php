@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 require_once __DIR__ . '/../../boot.php';
+require_once __DIR__ . '/../../05_backend/emit_cpp/program.php';
 
 /**
  * Time successful close or failed-generation retirement at its gate, without production instrumentation.
@@ -40,7 +41,7 @@ function measure_close(string $app, string $flavor, bool $failed): array /** lis
 			$files = $session->files();
 			$key = $session->entry_key();
 			$program = new prepared_program($key, $files, new prepared_entry($files[$key], $target), $session);
-			$output = Cpp_Program::emit($program);
+			$output = Lowered_Cpp_Program::emit($program);
 			Cpp_Bundle::write($app . '/out', $output, array_map(static fn(ast_file_node $file): string => $file->source()->path, array_values($files)));
 			$session->preparation_work->complete_emission();
 		}

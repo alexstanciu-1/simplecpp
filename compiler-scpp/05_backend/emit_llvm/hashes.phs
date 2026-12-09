@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Llvm_Hashes
+{
+	###:migration_stub:Llvm_Hashes:method:text_hash_constructor
+	private function text_hash_constructor(string $type): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Hashes:method:hash_instruction
+	private function hash_instruction(scalar_instruction $step, Llvm_Control $flow, vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+}

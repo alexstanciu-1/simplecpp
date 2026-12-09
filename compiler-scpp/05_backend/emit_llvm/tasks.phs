@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Llvm_Tasks
+{
+	private bool $uses_tasks = false;
+
+	###:migration_stub:Llvm_Tasks:method:task_declarations
+	private function task_declarations(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Tasks:method:task_start
+	private static function task_start(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Tasks:method:task_end
+	private static function task_end(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Llvm_Tasks:method:task_operation
+	private function task_operation(scalar_instruction $step, Llvm_Control $flow, vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+}

@@ -1,0 +1,296 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_record_table
+{
+	public private(set) builtin_drop $kind;
+	public private(set) string $element;
+	public private(set) string $name;
+	public private(set) bool $authored_drop;
+	public private(set) vector<vector<string>> $shared_fields;
+	public private(set) vector<lowered_subobject_drop> $drops;
+
+	private function __construct(set:$kind, set:$element, set:$shared_fields, set:$drops)
+	{
+		$this->name = enum_value($kind) . '_' . $element;
+		$this->authored_drop = count($drops) !== 0;
+	}
+
+	###:migration_stub:lowered_record_table:method:from
+	public static function from(type_definition $type): ?lowered_record_table
+	{
+		return null;
+	}
+
+	###:migration_stub:lowered_record_table:method:members
+	private static function members(record_type_definition $type, vector<string> $path,
+		vector<vector<string>> &$owners, vector<lowered_subobject_drop> &$drops): bool
+	{
+		return false;
+	}
+}
+
+enum lowered_hash_storage: string
+{
+	case integer_vectors = 'hash_vector';
+	case string_integer_tables = 'hash_nested_integer';
+	case string_string_tables = 'hash_nested_string';
+	case string_vectors = 'hash_string_vector';
+	case word_sequences = 'hash_integer_sequence';
+	case string_sequences = 'hash_string_sequence';
+	case string_text_vectors = 'hash_string_vector_string';
+	case string_integer_table_maps = 'hash_string_integer_table_map';
+	case string_text_tables = 'hash_string_text_table';
+	case optional_text = 'hash_optional_text';
+	case optional_text_tables = 'hash_optional_text_table';
+	case string_observer_tables = 'hash_string_observer_table';
+	case integer_owner_tables = 'hash_string_integer_owner_table';
+	case word_observer_tables = 'hash_integer_observer_table';
+	case grouped_owner_tables = 'hash_integer_grouped_owner_table';
+	case word_owner_tables = 'hash_integer_name_owner_table';
+	case word_flag_tables = 'hash_integer_flag_table';
+	case string_owner_tables = 'hash_string_owner_table';
+	case string_vector_tables = 'hash_string_vector_table';
+	case string_owners = 'hash_callable';
+	case identity_owners = 'hash_identity_owner';
+	case integer_owners = 'hash_integer_owner';
+
+	/** Independent inner snapshots preserve the prepared outer key representation. */
+	###:migration_stub:lowered_hash_storage:method:nested_key
+	public function nested_key(): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:lowered_hash_storage:method:nested_table
+	public function nested_table(): bool
+	{
+		return false;
+	}
+
+	/** Copying a table copies these values. A shared slot retains its original pointee. */
+	###:migration_stub:lowered_hash_storage:method:entry_lifetime
+	public function entry_lifetime(): builtin_drop
+	{
+		throw new Exception("Unported lowered_hash_storage::entry_lifetime");
+	}
+}
+
+final class lowered_hash_slot implements lowered_operation
+{
+	public private(set) scalar_place $table;
+	public private(set) ir_scalar_operand $key;
+	public private(set) scalar_place $slot;
+
+	public function __construct(set:$table, set:$key, set:$slot)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+final class lowered_hash_binding implements lowered_operation
+{
+	public private(set) scalar_place $table;
+	public private(set) scalar_place $position;
+	public private(set) scalar_place $slot;
+
+	public function __construct(set:$table, set:$position, set:$slot)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+trait Lowered_Hashes
+{
+	/** Append under the integer-keyed table's existing next-key and overflow rules. */
+	###:migration_stub:Lowered_Hashes:method:hash_append
+	private function hash_append(ast_append_statement $statement): void
+	{
+	}
+
+	/** Use the prepared copied lookup once. An absent key leaves the returned carrier empty. */
+	###:migration_stub:Lowered_Hashes:method:copied_hash_binding
+	private function copied_hash_binding(ast_call_expression $call): ?runtime_function
+	{
+		return null;
+	}
+
+	/** Evaluate actual operands in written order before placing them in the lookup's parameter slots. */
+	###:migration_stub:Lowered_Hashes:method:copied_hash_lookup
+	private function copied_hash_lookup(ast_call_expression $call, scalar_place $out): bool
+	{
+		return false;
+	}
+
+	/** Snapshot a coalescing lookup before lowering either branch of its consumer. */
+	###:migration_stub:Lowered_Hashes:method:coalescing_hash_lookup
+	private function coalescing_hash_lookup(ast_index_expression $index): scalar_place
+	{
+		throw new Exception("Unported Lowered_Hashes::coalescing_hash_lookup");
+	}
+
+	/** Select a copied scalar hit or evaluate the prepared fallback in the absent branch. */
+	###:migration_stub:Lowered_Hashes:method:coalesce_hash_word
+	private function coalesce_hash_word(ast_binary_expression $source): string
+	{
+		return "";
+	}
+
+	/** Probe an application table once and snapshot the selected value before control branches. */
+	###:migration_stub:Lowered_Hashes:method:probe_application_hash
+	private function probe_application_hash(ast_index_expression $index, scalar_place $out): string
+	{
+		return "";
+	}
+
+	/** Select one owned result from an optional table hit or the lazy fallback. */
+	###:migration_stub:Lowered_Hashes:method:coalesce_hash_owner
+	private function coalesce_hash_owner(scalar_place $slot, ast_binary_expression $source, bool $initialize): void
+	{
+	}
+
+	/** Use the published collection method and its receiver passing mode. */
+	###:migration_stub:Lowered_Hashes:method:native_collection_call
+	private function native_collection_call(ast_expression $receiver, string $method, ?ast_expression $key, ?scalar_place $out, int $conversion = value_conversion::identity, bool $float_result_bits = false): lowered_runtime_call
+	{
+		throw new Exception("Unported Lowered_Hashes::native_collection_call");
+	}
+
+	/** These scalar tables have a concrete runtime ABI shared with native function parameters. */
+	###:migration_stub:Lowered_Hashes:method:native_integer_hash
+	public static function native_integer_hash(type_definition $type): ?builtin_drop
+	{
+		return null;
+	}
+
+	/** Select the builtin storage kind for an admitted record hash. */
+	###:migration_stub:Lowered_Hashes:method:record_hash
+	public static function record_hash(type_definition $type): ?builtin_drop
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Hashes:method:register_record_table
+	private function register_record_table(lowered_record_table $table, hash_type_definition $type): void
+	{
+	}
+
+	###:migration_stub:Lowered_Hashes:method:hash_slot
+	private function hash_slot(type_definition $type, builtin_drop $kind): scalar_place
+	{
+		throw new Exception("Unported Lowered_Hashes::hash_slot");
+	}
+
+	###:migration_stub:Lowered_Hashes:method:hash_snapshot
+	private function hash_snapshot(type_definition $type, builtin_drop $kind, ast_expression $source): scalar_place
+	{
+		throw new Exception("Unported Lowered_Hashes::hash_snapshot");
+	}
+
+	/** Prepared enum tags, booleans and exact integers fit the same internal word slots. */
+	###:migration_stub:Lowered_Hashes:method:word_hash_storage
+	public static function word_hash_storage(type_definition $type): ?builtin_drop
+	{
+		return null;
+	}
+
+	/** Select the owner table supported by the prepared key and value types. */
+	###:migration_stub:Lowered_Hashes:method:owner_hash_kind
+	public static function owner_hash_kind(type_definition $type): ?builtin_drop
+	{
+		return null;
+	}
+
+	/** Owning table results cross the call boundary through caller-provided storage. */
+	###:migration_stub:Lowered_Hashes:method:application_hash_result
+	public static function application_hash_result(type_definition $type): ?builtin_drop
+	{
+		return null;
+	}
+
+	/** Select the concrete table representation stored directly in a class field. */
+	###:migration_stub:Lowered_Hashes:method:application_hash_field
+	public static function application_hash_field(type_definition $type): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Hashes:method:integer_vector_hash
+	private static function integer_vector_hash(type_definition $type): bool
+	{
+		return false;
+	}
+
+	/** Initialize a hash local and arm its table cleanup. */
+	###:migration_stub:Lowered_Hashes:method:hash_local
+	private function hash_local(ast_local_declaration $local): void
+	{
+	}
+
+	/** Populate the destination using the resolved key and value operations. */
+	###:migration_stub:Lowered_Hashes:method:initialize_hash
+	private function initialize_hash(scalar_place $slot, builtin_drop $kind, ast_expression $src): void
+	{
+	}
+
+	/** Evaluate the key once in the representation required by lookup. */
+	###:migration_stub:Lowered_Hashes:method:hash_key
+	private function hash_key(ast_expression $e): ir_scalar_operand
+	{
+		throw new Exception("Unported Lowered_Hashes::hash_key");
+	}
+
+	/** Read the selected entry using the table's checked access operation. */
+	###:migration_stub:Lowered_Hashes:method:hash_read
+	private function hash_read(ast_index_expression $e): string
+	{
+		return "";
+	}
+
+	/** Copy a checked aggregate value into the caller's initialized destination. */
+	###:migration_stub:Lowered_Hashes:method:hash_read_into
+	private function hash_read_into(ast_index_expression $e, scalar_place $out): void
+	{
+	}
+
+	/** An indexed presence test never inserts and distinguishes an empty owner from a live one. */
+	###:migration_stub:Lowered_Hashes:method:hash_entry_presence
+	private function hash_entry_presence(ast_index_expression $entry): string
+	{
+		return "";
+	}
+
+	/** Check membership or probe an owned value once without inserting a missing key. */
+	###:migration_stub:Lowered_Hashes:method:probe_hash_entry
+	private function probe_hash_entry(scalar_place $table, ir_scalar_operand $key, scalar_place $out, bool $owner): void
+	{
+	}
+
+	/** Evaluate the indexed assignment and publish the replacement value. */
+	###:migration_stub:Lowered_Hashes:method:hash_store
+	private function hash_store(ast_index_assignment $s): void
+	{
+	}
+
+	/** Bind each selected entry in the source traversal order. */
+	###:migration_stub:Lowered_Hashes:method:hash_loop
+	private function hash_loop(ast_foreach_statement $s): void
+	{
+	}
+
+	/** Visit only the keys, without reading or copying the associated values. */
+	###:migration_stub:Lowered_Hashes:method:hash_key_loop
+	private function hash_key_loop(ast_foreach_statement $s, scalar_place $table, scalar_place $position, string $limit, scalar_place $key): void
+	{
+	}
+}

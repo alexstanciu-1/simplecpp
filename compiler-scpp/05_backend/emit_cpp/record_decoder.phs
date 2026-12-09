@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Scalar_Cpp_Record_Decoder
+{
+	###:migration_stub:Scalar_Cpp_Record_Decoder:method:record_decoder
+	public function record_decoder(lowered_record_decoder $schema): void
+	{
+	}
+
+	###:migration_stub:Scalar_Cpp_Record_Decoder:method:nominal_json_codec
+	public function nominal_json_codec(lowered_record_decoder $schema): void
+	{
+	}
+}

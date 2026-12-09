@@ -1,0 +1,71 @@
+class Ledger { public vector<int> $entries; }
+function prices(): vector<int> { return [7, 9]; }
+function labels(): vector<string> { return ["A\0B"]; }
+function amend(vector<int> $values): vector<int> { $values[0] = 2; return $values; }
+function replace_book(Ledger &$book): int { $book = new Ledger(); return 8; }
+$book = new Ledger();
+$rows = prices();
+$book->entries[] = $rows[1];
+$rows[1] = 4;
+$changed = amend($rows);
+echo $rows[0], $changed[0];
+$names = labels();
+$backup = $names;
+$names[0] = "changed";
+echo $book->entries[0], $rows[1], $backup[0];
+$previous = $book;
+$book->entries[] = replace_book($book);
+echo $previous->entries[1], count($book->entries);
+interface HeaderSource { public function headers(): vector<string>; }
+class EmptyHeaders implements HeaderSource {
+    public override function headers(): vector<string> { return []; }
+    public virtual function codes(): vector<int> { return []; }
+}
+class HeaderList extends EmptyHeaders {
+    public vector<string> $names;
+    public override function headers(): vector<string> { return $this->names; }
+    public override function codes(): vector<int> { return [5, 6]; }
+}
+function interface_headers(HeaderSource $source): vector<string> { return $source->headers(); }
+function virtual_codes(EmptyHeaders $source): vector<int> { return $source->codes(); }
+$headers = new HeaderList();
+$headers->names[] = "original";
+$snapshot = interface_headers($headers);
+$snapshot[0] = "changed";
+$codes = virtual_codes($headers);
+$original = $headers->headers();
+if ($original[0] !== "original" || $codes[1] !== 6) { return 1; }
+class Watched { public int $id; public function __construct(set:$id) {} }
+interface WatchSource { public function snapshot(): vector<Watched>; }
+class WatchList implements WatchSource {
+    public vector<Watched> $items = [];
+    public override function snapshot(): vector<Watched> { return $this->items; }
+}
+function snapshot_watch(WatchSource $source): vector<Watched> { return $source->snapshot(); }
+class Observers { public vector<weak<Watched>> $slots = []; }
+function saved_observers(Observers $source): vector<weak<Watched>> { return $source->slots; }
+$watch = new Observers();
+$one = new Watched(1);
+$two = new Watched(2);
+$list = new WatchList();
+$list->items[] = $one;
+$owners = snapshot_watch($list);
+$list->items[0] = $two;
+if ($owners[0] !== $one || $list->items[0] !== $two) { return 7; }
+clean($owners);
+$list = new WatchList();
+$watch->slots[] = weak($one);
+$copy = saved_observers($watch);
+$watch->slots[0] = weak($two);
+if (lock($copy[0]) !== $one || lock($watch->slots[0]) !== $two) { return 2; }
+$one = new Watched(3);
+if (lock($copy[0]) !== null) { return 3; }
+$watch->slots[] = weak($two);
+$count = 0;
+foreach ($watch->slots as $observer) {
+    if (lock($observer) === $two) { $count += 1; }
+}
+if ($count !== 2) { return 5; }
+$two = new Watched(4);
+if (lock($watch->slots[0]) !== null) { return 4; }
+return 0;

@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Reset an existing local or alias through its lowered storage operations. */
+trait Lowered_Storage
+{
+	/** Capture the destructuring receiver once before the ordered destination writes. */
+	###:migration_stub:Lowered_Storage:method:destructure_source
+	private function destructure_source(ast_destructure_source $statement): scalar_place
+	{
+		throw new Exception("Unported destructure_source");
+	}
+
+	/** Replace the value in its original place with the prepared reset state. */
+	###:migration_stub:Lowered_Storage:method:reset_local
+	private function reset_local(ast_reset_statement $statement): void
+	{
+	}
+}

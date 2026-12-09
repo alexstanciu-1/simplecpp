@@ -67,7 +67,7 @@ final class Cpp_Identifier
 
 	public static function application_component(string $name): string
 	{
-		if (preg_match('/^(?:scpp|std|detail|bool_t)$|^(?:owner|weak|vector|hash|destination|scpp|var|method|fn)_/', $name)) {
+		if (preg_match('/^(?:scpp|std|detail|bool_t)$|^(?:owner|weak|unique|vector|hash|destination|scpp|var|method|fn)_/', $name)) {
 			return 'scpp_escape_app_' . bin2hex($name);
 		}
 		return self::source($name);
@@ -79,9 +79,9 @@ final class Cpp_Identifier
 		$record = $value instanceof record_handle_definition ? $value->payload : $value;
 		if ($record instanceof record_type_definition && $record->declaration->namespace !== null) {
 			$suffix = str_replace($record->name, $record->declaration->short_name, $value->name);
-			return self::application_namespace($record->declaration->namespace) . '::' . $family . '_' . Cpp_Emitter::qualified_path($suffix);
+			return self::application_namespace($record->declaration->namespace) . '::' . $family . '_' . Cpp_Identifier::qualified_path($suffix);
 		}
-		return 'scpp_' . $family . '_' . Cpp_Emitter::qualified_path($value->name);
+		return 'scpp_' . $family . '_' . Cpp_Identifier::qualified_path($value->name);
 	}
 
 	/** Split at the final native namespace separator. */
@@ -96,13 +96,13 @@ final class Cpp_Identifier
 	{
 		$parts = self::split($name);
 		if ($parts->scope === '') return $parts->local_name;
-		return Cpp_Emitter::qualified_path(str_replace('::', '\\', $parts->scope)) . '_ns_' . $parts->local_name;
+		return Cpp_Identifier::qualified_path(str_replace('::', '\\', $parts->scope)) . '_ns_' . $parts->local_name;
 	}
 
 	public static function forward(string $kind, string $name): string
 	{
 		$parts = self::split($name);
-		return Cpp_Emitter::namespace_body($parts->scope, "$kind $parts->local_name;\n");
+		return Cpp_Namespace::body($parts->scope, "$kind $parts->local_name;\n");
 	}
 
 	/** Preserve source spelling unless C++ reserves it or it could collide with an escape or runtime macro. */
@@ -110,5 +110,57 @@ final class Cpp_Identifier
 	{
 		return self::portable($name, true) && !str_starts_with($name, 'scpp_escape_') && !str_starts_with($name, 'SCPP_')
 			&& $name !== 'NULL' ? $name : 'scpp_escape_' . bin2hex($name);
+	}
+
+	/** Escape individual bytes as Zhh. Keep C++ reserved underscores and our namespace delimiter out of components. */
+	public static function name_component(string $name): string
+	{
+		return preg_replace_callback('/Z|[^A-Za-z0-9_]|^[_0-9]|_(?=_|$|(?:ns|m|by)(?:_|$))/',
+			static fn(array $match): string => 'Z' . bin2hex($match[0]), $name);
+	}
+
+	public static function qualified_name(ast_declaration_interface $declaration): string
+	{
+		return self::qualified_path($declaration->name());
+	}
+
+	public static function qualified_path(string $name): string
+	{
+		return implode('_ns_', array_map(self::name_component(...), explode('\\', $name)));
+	}
+
+	/** Ordinary direct calls can use the owning namespace; generated cursor and task entry points have their own ABI. */
+	public static function function_scope(ast_function_declaration $method): string
+	{
+		$parent = $method->parent;
+		if (!($parent instanceof ast_record_declaration)) {
+			return !($parent instanceof ast_enum_declaration) && $method->namespace !== null && !$method->is_async && !($method->return_type_def() instanceof generator_type_definition)
+				? self::application_namespace($method->namespace) : '';
+		}
+		if ($parent->namespace === null
+			|| $method->is_constructor() || $method->is_destructor() || $method->has_virtual_dispatch()
+			|| $method->is_async || $method->return_type_def() instanceof generator_type_definition
+			|| ($method->instance !== null && $method->instance->called->declaration() !== $parent)) return '';
+		return self::application_namespace($parent->namespace);
+	}
+
+	/** Encode the native callable identity once for declarations, definitions and references. */
+	public static function function_name(ast_function_declaration $declaration): string
+	{
+		if ($declaration->parent instanceof ast_record_declaration) {
+			$scope = self::function_scope($declaration);
+			if ($scope !== '') {
+				$owner = str_replace('_', 'Z5f', self::name_component($declaration->parent->short_name));
+				return $scope . '::method_' . $owner . '_' . self::name_component($declaration->short_name);
+			}
+			$owner = self::qualified_name($declaration->parent);
+			if ($declaration->instance !== null && $declaration->instance->called->declaration() !== $declaration->parent) {
+				$called = self::qualified_name($declaration->instance->called->declaration());
+				return 'called_' . $called . '_m_' . $owner . '_m_' . self::name_component($declaration->short_name);
+			}
+			return 'method_' . $owner . '_m_' . self::name_component($declaration->short_name);
+		}
+		$scope = self::function_scope($declaration);
+		return $scope === '' ? self::qualified_name($declaration) . '_' : $scope . '::fn_' . self::name_component($declaration->short_name);
 	}
 }

@@ -1,0 +1,10 @@
+$items vector<int> = [1,2];
+$text vector<string> = ["A\0B"];
+echo call_text_width(text_width(...), $text), ":", $text[0], "|";
+try {
+    echo call_width(width(...), $items, cli_argc() - 1);
+} catch (Exception $error) {
+    echo $error->get_message();
+}
+echo "|", $items[0];
+return 8;

@@ -14,6 +14,18 @@ final class assignment_target
 	}
 }
 
+/** One PHP destructuring destination with its written or positional key. */
+final class destructure_binding
+{
+	public private(set) uint32 $token;
+	public private(set) string $name;
+	public private(set) ast_key_literal $key;
+
+	public function __construct(set:$token, set:$name, set:$key)
+	{
+	}
+}
+
 /** Operands in written order, sparse labels by operand position, and the trailing unpack marker. */
 struct parsed_arguments
 {

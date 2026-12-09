@@ -12,7 +12,7 @@ namespace scpp\compiler;
  * ```
  * The node retains the token spelling 0008; preparation later checks and normalizes it to 8.
  */
-class ast_integer_expression extends ast_expression
+class ast_integer_expression extends ast_key_literal
 {
 	###:migration_stub:class:ast_integer_expression:method:settle_integer
 	public function settle_integer(int $value /** int64 */): void

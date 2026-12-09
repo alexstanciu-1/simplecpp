@@ -1,0 +1,33 @@
+class BookingFailure extends Exception {}
+struct Guard { public function __destruct() { echo "D"; } }
+
+function reservation_price(bool $bad, BookingFailure $reason): result<int> {
+    if ($bad) { return $reason; }
+    return 17;
+}
+
+function make_error(): Exception { return Exception::make("bad"); }
+function forward(result<int> $input): result<int> { return $input; }
+
+class ErrorNote { public function __destruct() { echo "D"; } }
+
+final class DetailedFailure extends BookingFailure {
+    public readonly ErrorNote $note;
+    public readonly string $detail;
+    public readonly int $offset;
+    public function __construct(string $detail, int $offset, bool $fail) {
+        $this->note = new ErrorNote();
+        $this->detail = $detail;
+        if ($fail) { throw new Exception("constructor failed"); }
+        $this->offset = $offset;
+    }
+}
+
+abstract class LocatedFailure extends Exception {
+    abstract public function offset_value(): int;
+}
+final class ParseFailure extends LocatedFailure {
+    public ?int $start;
+    public function __construct(set:$start = null) {}
+    public override function offset_value(): int { return $this->start ?? 0; }
+}

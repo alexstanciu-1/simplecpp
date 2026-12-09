@@ -1,0 +1,39 @@
+struct Price { public int $currency = 2; public int $cents = 4; }
+$p Price;
+$prices hash<Price,int> = [];
+$prices[1] = $p;
+$copy = $prices[1];
+$copy->cents = 7;
+$before = $prices[1];
+echo $before->cents, "/";
+$prices[1] = $copy;
+$after = $prices[1];
+echo $after->cents, ":", $after->currency, "|";
+$rows hash<vector<int>,int> = [];
+$row vector<int> = [2,3];
+$rows[1] = $row;
+$changed = $rows[1];
+$changed[0] = 9;
+$old = $rows[1];
+echo $old[0], "/";
+$rows[1] = $changed;
+$new = $rows[1];
+echo $new[0], "|";
+$totals hash<int,int> = [];
+$totals[3] = 15;
+$rooms hash<hash<int,int>,int> = [];
+$rooms[8] = $totals;
+$rooms_copy = $rooms;
+$billed = $rooms_copy[8];
+$billed[3] = 26;
+$rooms_copy[8] = $billed;
+$original = $rooms[8];
+$updated = $rooms_copy[8];
+echo $original[3], "/", $updated[3], "|";
+foreach ($prices as $i => $item) { $item->cents = 12; echo $i, $item->cents; }
+foreach ($rows as $itemRow) { $itemRow[0] = 33; echo $itemRow[0]; }
+foreach ($rooms as $i => $subtotal) { $subtotal[3] = 22; echo $i, $subtotal[3]; }
+$untouched = $prices[1];
+echo ":", $untouched->cents, "|";
+if (cli_argc() > 1) { $missing = $rooms[0]; }
+return 0;

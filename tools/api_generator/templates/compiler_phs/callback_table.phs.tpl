@@ -12,7 +12,7 @@ final class application_hash_type extends hash_type_definition implements applic
     public static function concrete_recipe(): string { return @recipe@; }
     public override function recipe_arguments(): hash<string,string> { return @arguments@; }
     public override function cpp_type(): string {
-        return 'scpp_hash_' . Cpp_Emitter::qualified_path($this->value_type->name) . '_by_' . Cpp_Emitter::qualified_path($this->key_type->name);
+        return 'scpp_hash_' . Cpp_Identifier::qualified_path($this->value_type->name) . '_by_' . Cpp_Identifier::qualified_path($this->key_type->name);
     }
     public override function cpp_headers(): vector<string> { return [@header@]; }
     public override function presence_function(): runtime_function {

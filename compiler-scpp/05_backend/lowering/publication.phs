@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_constant implements structured_symbol
+{
+	public private(set) int $value;
+	public private(set) ?string $backing_bytes;
+	public private(set) string $type;
+
+	public function __construct(set:$value, set:$backing_bytes = null, set:$type = 'i64')
+	{
+	}
+
+	###:migration_stub:lowered_constant:method:cpp_word
+	public function cpp_word(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:lowered_constant:method:dump
+	public function dump(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:lowered_constant:method:enum_case
+	public static function enum_case(ast_enum_case $case, ?int $ordinal = null): lowered_constant
+	{
+		throw new Exception("Unported lowered_constant::enum_case");
+	}
+}
+
+final class lowered_constant_table implements structured_symbol
+{
+	public private(set) cpp_inline_adapter $reader;
+
+	private function __construct(set:$reader)
+	{
+	}
+
+	###:migration_stub:lowered_constant_table:method:dump
+	public function dump(): string
+	{
+		return "";
+	}
+
+	###:migration_stub:lowered_constant_table:method:from
+	public static function from(ast_member_table_constant $decl): lowered_constant_table
+	{
+		throw new Exception("Unported lowered_constant_table::from");
+	}
+}
+
+final class pending_lowered_destructor
+{
+	public private(set) string $path;
+	public private(set) ast_function_declaration $method;
+
+	public function __construct(set:$path, set:$method)
+	{
+	}
+}
+
+final class Lowering_Publication
+{
+	public hash<structured_unit,string> $units = [];
+	private hash<hash<ast_function_declaration,string>,string> $pending = [];
+	private hash<int,int> $file_slots = [];
+	private hash<scalar_signature,int> $signatures = [];
+	private hash<pending_lowered_destructor,string> $destructors = [];
+	private Lowered_Declarations $layouts;
+	private hash<ast_function_declaration,string> $generators = [];
+	private hash<hash<Destination_Plan,string>,string> $destination_plans;
+	private prepared_lowering_input $prepared;
+
+	###:migration_stub:Lowering_Publication:method:__construct
+	public function __construct(set:$prepared, set:$destination_plans = [])
+	{
+		throw new Exception("Unported Lowering_Publication::__construct");
+	}
+
+	###:migration_stub:Lowering_Publication:method:body
+	public function body(string $path, string $key): scalar_function
+	{
+		throw new Exception("Unported Lowering_Publication::body");
+	}
+
+	###:migration_stub:Lowering_Publication:method:native_decoder
+	public function native_decoder(record_type_definition $type): lowered_record_decoder
+	{
+		throw new Exception("Unported Lowering_Publication::native_decoder");
+	}
+
+	###:migration_stub:Lowering_Publication:method:lower
+	private function lower(string $path, string $key): scalar_function
+	{
+		throw new Exception("Unported Lowering_Publication::lower");
+	}
+
+	###:migration_stub:Lowering_Publication:method:finish
+	public function finish(?hash<bool,string> $selected = null): hash<structured_unit,string>
+	{
+		throw new Exception("Unported Lowering_Publication::finish");
+	}
+}

@@ -306,7 +306,7 @@ final class Compilation_Inspection
 			$row->field('operand', self::value($value->operand));
 		}
 		if ($value instanceof ast_ownership_expression) {
-			$row->field('operator', $value->lock ? 'lock' : 'weak');
+			$row->field('operator', $value->operation);
 			$row->field('operand', self::value($value->operand));
 		}
 		if (($value instanceof ast_not_expression) || ($value instanceof ast_isset_expression)) {

@@ -1,0 +1,57 @@
+symbol func:main
+@entry()
+  layout r_Q_7_Billing_ns_4_Line { hidden:i64, units:i64, status:u8 }
+  layout r_Q_7_Billing_ns_7_Invoice { line:r_Q_7_Billing_ns_4_Line, factor:i64 }
+  embeds case:Billing\Status::Draft = 3
+  embeds case:Billing\Status::Issued = 5
+  embeds const:Billing\RATE = 2
+  embeds const:Billing\Invoice::SCALE = 2
+  uses storage g_Q_7_Billing_ns_7_Invoice_member_6_serial
+  s0 = slot.r_Q_7_Billing_ns_7_Invoice
+  s1 = slot.r_Q_7_Billing_ns_4_Line
+  s2 = slot.r_Q_7_Billing_ns_7_Invoice
+  v0 = argument_count.i64()
+  v1 = field s1.hidden
+  store.i64 v1, 1
+  v2 = field s1.units
+  store.i64 v2, v0
+  v3 = field s1.status
+  store.u8 v3, 3
+  v4 = load.r_Q_7_Billing_ns_4_Line s1
+  v5 = field s0.line
+  store.r_Q_7_Billing_ns_4_Line v5, v4
+  v6 = field s0.factor
+  store.i64 v6, 2
+  v7 = load.r_Q_7_Billing_ns_7_Invoice s0
+  v8 = call.r_Q_7_Billing_ns_7_Invoice Q_7_Pricing_ns_6_revise(v7)
+  store.r_Q_7_Billing_ns_7_Invoice s2, v8
+  v9 = field s2.line
+  v10 = field v9.units
+  v11 = call.i64 Q_7_Billing_ns_4_seed()
+  store.i64 v10, v11
+  v12 = field s2.line
+  v13 = field v12.status
+  store.u8 v13, 5
+  v14 = field s2.line
+  v15 = field v14.status
+  v16 = load.u8 v15
+  store.i64 g_Q_7_Billing_ns_7_Invoice_member_6_serial, v16
+  v17 = field s0.line
+  v18 = field v17.units
+  v19 = load.i64 v18
+  v20 = field s0.line
+  v21 = field v20.status
+  v22 = load.u8 v21
+  v23 = mul.i64(v19, v22)
+  v24 = mul.i64(v23, 2)
+  v25 = mul.i64(v24, 2)
+  v26 = call.i64 Q_7_Billing_ns_7_Invoice_member_6_serial()
+  v27 = mul.i64(v25, v26)
+  v28 = field s2.line
+  v29 = field v28.units
+  v30 = load.i64 v29
+  v31 = mul.i64(v27, v30)
+  v32 = field s2.factor
+  v33 = load.i64 v32
+  v34 = mul.i64(v31, v33)
+  return.checked_exit v34

@@ -1,5 +1,6 @@
 """Named data construction through generated and authored constructors."""
 import argparse
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -58,7 +59,14 @@ def php(work, quick):
     revisions(work, 'php', dict(main=caller, records=records), edits)
     emitted = next((work / 'php-out/units').rglob('main.cpp')).read_text()
     for carrier in ('nullable_int64', 'nullable_float64', 'nullable_string'):
-        assert f'scpp::{carrier}{{}}' in emitted and f'scpp::{carrier} data_default_' not in emitted
+        assert f'scpp::{carrier} data_default_' not in emitted
+    if 'ir_nullable_int64' in emitted:
+        # Both lowered scalar carriers publish an unset presence bit on construction.
+        assert len(re.findall(r'auto& (v\d+) = v\d+\.f_present;\s+\1 = INT64_C\(0\);', emitted)) >= 2
+        assert 'scpp::nullable_string f_label;' in emitted
+    else:
+        for carrier in ('nullable_int64', 'nullable_float64', 'nullable_string'):
+            assert f'scpp::{carrier}{{}}' in emitted
 
 
 def other(work, flavor):

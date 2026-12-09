@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -111,14 +112,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			. 'echo count(' . $path('p') . ');return 8;';
 		$expected = '0|' . $bytes . '|' . $changed . '|' . $bytes . '|' . $changed . '|' . $changed . '|0|0';
 		$start = hrtime(true); $entry = $prepare($model . $helpers . $main); $before=serialize($entry);
-		$cpp = (new Cpp_Emitter())->emit($entry);
+		$cpp = Lowered_Cpp_Program::standalone($entry);
 		verify($before === serialize($entry), 'Lowering mutated facts');
 		$name=$flavor->name . '_' . preg_replace('/[^a-z]+/', '_', $type);
 		$fixtures[$name] = ['cpp'=>$cpp,'stdout_hex'=>bin2hex($expected),'compiler_ms'=>(hrtime(true)-$start)/1e6];
 		$bad = $prepare($model . $empty_local('a') . 'echo ' . $path('a') . '[' . $key . '];return 8;');
-		$fixtures[$name.'_missing']=['cpp'=>(new Cpp_Emitter())->emit($bad),'stdout_hex'=>'','catch_out_of_range'=>true];
+		$fixtures[$name.'_missing']=['cpp'=>Lowered_Cpp_Program::standalone($bad),'stdout_hex'=>'','catch_out_of_range'=>true];
 		$bad = $prepare($model . $decl('shared<Outer>','p','null') . $insert($path('p'),$first) . 'return 8;');
-		$fixtures[$name.'_empty_owner']=['cpp'=>(new Cpp_Emitter())->emit($bad),'stdout_hex'=>'','catch_runtime_error'=>true];
+		$fixtures[$name.'_empty_owner']=['cpp'=>Lowered_Cpp_Program::standalone($bad),'stdout_hex'=>'','catch_runtime_error'=>true];
 		$take = $function('void','consume_items',$ref($type,'items'),'return;');
 		rejects(fn()=>$prepare($model . $take . $empty_local('a') . 'consume_items('.$path('a').');return 8;'),'named local or parameter');
 		$private = match ($flavor) {

@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Lowered_Selection
+{
+	###:migration_stub:Lowered_Selection:method:predicate
+	private static function predicate(binary_operator $op): ?string
+	{
+		return null;
+	}
+
+	###:migration_stub:Lowered_Selection:method:truth_word
+	private function truth_word(ast_expression $operand): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Selection:method:condition
+	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
+	{
+	}
+
+	###:migration_stub:Lowered_Selection:method:selection_subject
+	private function selection_subject(ast_expression $source, ?lowered_label $default): ir_scalar_operand
+	{
+		throw new Exception("Unported Lowered_Selection::selection_subject");
+	}
+
+	###:migration_stub:Lowered_Selection:method:selection_case
+	private function selection_case(ir_scalar_operand $subject, ast_expression $label, lowered_label $yes, lowered_label $no): void
+	{
+	}
+
+	###:migration_stub:Lowered_Selection:method:write_match
+	private function write_match(ast_match_expression $e, lowered_label $end, function<void(ast_expression,uint16)> $write): void
+	{
+	}
+
+	###:migration_stub:Lowered_Selection:method:native_truth
+	private function native_truth(type_definition $type, lowered_runtime_argument $operand, cpp_adapter_mode $mode): string
+	{
+		return "";
+	}
+
+	###:migration_stub:Lowered_Selection:method:write_conditional
+	private function write_conditional(ast_ternary_expression|ast_match_expression $site, function<void(ast_expression,uint16)> $write): void
+	{
+	}
+
+	###:migration_stub:Lowered_Selection:method:write_selected_value
+	private function write_selected_value(scalar_place $place, ast_expression $value): void
+	{
+	}
+
+	###:migration_stub:Lowered_Selection:method:selection
+	private function selection(ast_expression $e): string
+	{
+		return "";
+	}
+}

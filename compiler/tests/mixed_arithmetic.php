@@ -3,8 +3,9 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native_entry_fixture.php';
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -80,7 +81,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($binary->left_conversion === \scpp\compiler\value_conversion::numeric_floating
 		&& $binary->right_conversion === \scpp\compiler\value_conversion::identity, 'Wrong conversion direction');
 	verify(!$binary->constant_known(), 'Promotion introduced folding');
-	$before_reset = (new Cpp_Emitter())->emit($entry);
+	$before_reset = Lowered_Cpp_Program::standalone($entry);
 	$binary->reset_preparation();
 	verify($binary->left_conversion === \scpp\compiler\value_conversion::identity
 		&& $binary->right_conversion === \scpp\compiler\value_conversion::identity, 'Reset retained promotion conversions');
@@ -91,7 +92,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	catch (LogicException) {
 	}
 	$binary->left->type_def()->prepare_binary($binary);
-	verify((new Cpp_Emitter())->emit($entry) === $before_reset, 'Reset/reprepare changed promoted output');
+	verify(Lowered_Cpp_Program::standalone($entry) === $before_reset, 'Reset/reprepare changed promoted output');
 
 	$code = '';
 	$expected = '';
@@ -112,7 +113,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	$expected .= 'LRY';
 	$entry = $prepare($code . 'return 8;');
 	$before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify($before === serialize($entry), 'Lowering mutated facts');
 	verify(str_contains($cpp, 'static_cast<scpp::float64>'), 'Missing shared numeric conversion');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected)];
@@ -143,13 +144,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		}
 	}
 	$observer = file_get_contents(__DIR__ . '/mixed_arithmetic_observer.cpp');
-	foreach (['add', 'subtract', 'multiply', 'divide'] as $name) {
-		foreach (['if', 'fi'] as $order) {
-			$observer = str_replace('@' . $name . '_' . $order . '@', '::App::' . $name . '_' . $order . '_', $observer);
-		}
-	}
-	$fixtures[$flavor->name . '_boundary'] = ['cpp' => rename_fixture_main('tested_entry',
-		(new Cpp_Emitter())->emit($prepare($source . 'return 8;'))) . $observer, 'stdout_hex' => ''];
+	$fixtures[$flavor->name . '_boundary'] = ['cpp' => observed_scalar_fixture($prepare($source . 'return 8;'), $observer), 'stdout_hex' => ''];
 	$directory = sys_get_temp_dir() . '/scpp-mixed-arithmetic-' . bin2hex(random_bytes(8));
 	mkdir($directory);
 	try {

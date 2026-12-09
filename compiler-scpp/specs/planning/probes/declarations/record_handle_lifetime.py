@@ -12,7 +12,6 @@ mirror = repo / 'compiler-scpp'
 records = (mirror / 'types/struct.phs').read_text()
 syntax = (mirror / '03_parse/structures/structs.phs').read_text()
 names = (mirror / 'compiler/names.phs').read_text()
-emit = (mirror / '05_backend/cpp/emit.phs').read_text()
 
 
 def member(source, name, start=''):
@@ -28,8 +27,7 @@ def methods(source, names, start=''):
 model = names.split('final class Source_Names', 1)[1].split('/** C++ spelling', 1)[0]
 model = 'final class Source_Names' + model
 model += 'final class Cpp_Identifier {\n' + re.search('private const string KEYWORDS = .*?;', names)[0] + '\n'
-model += methods(names, ['portable','source','record_namespace','application_namespace','application_component']) + '\n}\n'
-model += 'final class Cpp_Emitter {\n' + methods(emit, ['name_component','qualified_path']) + '\n}\n'
+model += methods(names, ['portable','source','record_namespace','application_namespace','application_component','name_component','qualified_path']) + '\n}\n'
 model += re.search('enum record_kind:.*?^}', syntax, re.S | re.M)[0]
 model += '''
 abstract class type_definition {
@@ -47,11 +45,11 @@ model += line + '\n}\n}\n'
 model += 'class record_type_definition extends type_definition {\n'
 model += records[records.index('private weak<ast_record_declaration>'):records.index('private weak<record_result')]
 model += 'private ?record_type_definition $base_type = null;\n'
-model += methods(records, ['__construct','defining_declaration','shared_type','weak_type','field','default_type','cpp_type','cpp_namespace','handle_name'], 'final class record_type_definition')
+model += methods(records, ['__construct','defining_declaration','shared_type','weak_type','unique','field','default_type','cpp_type','cpp_namespace','handle_name'], 'final class record_type_definition')
 model += 'public function base():?record_type_definition {return $this->base_type;}\n}\n'
 model += 'abstract class record_handle_definition extends type_definition {public private(set) record_type_definition $payload;\n'
 model += member(records, '__construct','abstract class record_handle_definition') + '\n}\n'
-for prefix in ['shared','weak']:
+for prefix in ['shared','weak','unique']:
     cls = prefix + '_record_type_definition'
     model += 'final class ' + cls + ' extends record_handle_definition {\n'
     if prefix == 'shared':
@@ -65,6 +63,8 @@ function exercise(record_kind $kind):int {
     $handle = record_type_definition::shared_type($old->definition);
     $required = record_type_definition::shared_type($old->definition, true);
     $weakType = record_type_definition::weak_type($old->definition);
+    $unique = $old->definition->unique();
+    if ($unique->payload !== $old->definition || $unique !== $old->definition->unique()) {return 11;}
     $default = $old->definition->default_type();
     if ($kind === record_kind::structure && $default !== $old->definition) {return 14;}
     if ($kind !== record_kind::structure && $default !== $required) {return 15;}

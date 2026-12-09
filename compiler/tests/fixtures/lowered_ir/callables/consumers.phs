@@ -1,0 +1,4 @@
+function apply_fee(callback<int,int> $op, int $n): int { return $op($n); }
+function forward_fee(callback<int,int> $op): int { return apply_fee($op, 8); }
+function alias_test(callback<void,int&,int&> $op): int { $n = 0; $op($n, $n); return $n; }
+function adjusted(function<int(int)> $op): int { return $op(5); }

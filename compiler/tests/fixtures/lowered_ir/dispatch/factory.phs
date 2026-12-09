@@ -1,0 +1,1 @@
+function make_facts(): ChildFacts { return new ChildFacts(); }

@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../host/compilation.php';
 require_once __DIR__ . '/../host/syntax.php';
 
-use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Cpp_Emitter, diagnostic, diagnostic_group,
+use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
 	Incremental_Project};
 
 function verify(bool $condition, string $message): void
@@ -79,7 +80,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $loop('copy', $echo) . 'return 8;';
 	$prepare = static fn(string $source) => (new Source_Frontend())->prepare(new source_file('iterator', $source, $flavor), new entry_target(31));
 	$start = hrtime(true); $entry = $prepare($model . $main); $before = serialize($entry);
-	$cpp = (new Cpp_Emitter())->emit($entry);
+	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering changed preparation');
 	verify(!str_contains($cpp, 'iteration_limit') && !str_contains($cpp, '[&]'), 'Custom traversal acquired collection bounds or a lambda');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('0123012'), 'compiler_ms' => (hrtime(true) - $start) / 1e6];
@@ -108,7 +109,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	] as $case => [$source, $application, $expected]) {
 		$case_start = hrtime(true);
 		$entry = $prepare($source . $application . ($case === 'key_discard' ? '' : 'return 8;'));
-		$fixtures[$flavor->name . '_' . $case] = ['cpp' => (new Cpp_Emitter())->emit($entry), 'stdout_hex' => bin2hex($expected),
+		$fixtures[$flavor->name . '_' . $case] = ['cpp' => Lowered_Cpp_Program::standalone($entry), 'stdout_hex' => bin2hex($expected),
 			'compiler_ms' => (hrtime(true) - $case_start) / 1e6];
 	}
 	rejects(fn() => $prepare(str_replace('Iterator<int,string>', 'Iterator<int,string,int>', $key_model) . $main), 'Iterator<T>');
@@ -117,7 +118,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$string_model = str_replace(['Iterator<int>', $signature, $v('value') . '=' . $field . ';'],
 		['Iterator<string>', str_replace('int', 'string', $signature), $v('value') . '="payload";'], $model);
 	$string_entry = $prepare($string_model . $decl('cursor') . $loop('cursor', $echo) . 'return 8;');
-	$fixtures[$flavor->name . '_string'] = ['cpp' => (new Cpp_Emitter())->emit($string_entry), 'stdout_hex' => bin2hex('payloadpayloadpayload')];
+	$fixtures[$flavor->name . '_string'] = ['cpp' => Lowered_Cpp_Program::standalone($string_entry), 'stdout_hex' => bin2hex('payloadpayloadpayload')];
 	// No captured end: the body feeds the next item into the same borrowed producer state.
 	$ready = $v('this') . $member . 'ready';
 	$ready_field = match ($flavor) {
@@ -127,21 +128,21 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	$feed = str_replace([$property, $body], [$property . $ready_field, $feed_body], $model);
 	$feed_entry = $prepare($feed . $decl('cursor') . $loop('cursor', $echo . 'if (' . $v('value') . '<2) {'
 		. $v('cursor') . $member . 'position++;' . $v('cursor') . $member . 'ready=true;}') . 'return 8;');
-	$fixtures[$flavor->name . '_feed'] = ['cpp' => (new Cpp_Emitter())->emit($feed_entry), 'stdout_hex' => bin2hex('012')];
+	$fixtures[$flavor->name . '_feed'] = ['cpp' => Lowered_Cpp_Program::standalone($feed_entry), 'stdout_hex' => bin2hex('012')];
 	$existing = match ($flavor) {
 		flavor::php => '$value int=77;', flavor::cpp => 'int value=77;', flavor::js => 'let value:int=77;',
 	};
 	$false_model = str_replace($body, $v('value') . '=99;return false;', $model);
 	$false_entry = $prepare($false_model . $decl('cursor') . $existing . $loop('cursor', $echo) . $echo . 'return 8;');
-	$fixtures[$flavor->name . '_false_output'] = ['cpp' => (new Cpp_Emitter())->emit($false_entry), 'stdout_hex' => bin2hex('77')];
+	$fixtures[$flavor->name . '_false_output'] = ['cpp' => Lowered_Cpp_Program::standalone($false_entry), 'stdout_hex' => bin2hex('77')];
 	// A shared receiver is retained even when the caller releases its original owner.
 	$shared = match ($flavor) {
 		flavor::php => '$cursor=new Counter();', flavor::cpp => 'shared<Counter> cursor=new Counter();', flavor::js => 'let cursor:shared<Counter> = new Counter();'
 	};
 	$entry = $prepare($model . $shared . $loop('cursor', $v('cursor') . '=null;' . $echo) . 'return 8;');
-	$fixtures[$flavor->name . '_shared'] = ['cpp' => (new Cpp_Emitter())->emit($entry), 'stdout_hex' => bin2hex('012')];
+	$fixtures[$flavor->name . '_shared'] = ['cpp' => Lowered_Cpp_Program::standalone($entry), 'stdout_hex' => bin2hex('012')];
 	$entry = $prepare($model . $decl('cursor') . $loop('cursor', $echo . 'if (' . $v('value') . '<2) {continue;}') . 'return 8;');
-	$fixtures[$flavor->name . '_continue'] = ['cpp' => (new Cpp_Emitter())->emit($entry), 'stdout_hex' => bin2hex('012')];
+	$fixtures[$flavor->name . '_continue'] = ['cpp' => Lowered_Cpp_Program::standalone($entry), 'stdout_hex' => bin2hex('012')];
 	rejects(fn() => $prepare(str_replace('struct Counter', 'class Counter', $model) . 'return 8;'), 'Class Iterator');
 	$inherited = $flavor === flavor::cpp ? 'struct Child : Counter implements Iterator<int>{};'
 		: 'struct Child extends Counter implements Iterator<int>{}';

@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_runtime_argument
+{
+	public private(set) string $kind;
+	public private(set) ir_scalar_operand $value;
+	public private(set) vector<ir_scalar_operand> $captures;
+
+	public function __construct(set:$kind, set:$value, set:$captures = [])
+	{
+	}
+}
+
+enum native_access: uint8
+{
+	case function_call = 0;
+	case method = 1;
+	case construct = 2;
+	case field = 3;
+	case borrow = 4;
+}
+
+final class lowered_native_adapter
+{
+	public private(set) vector<string> $headers;
+	public private(set) string $lambda;
+
+	###:migration_stub:lowered_native_adapter:method:__construct
+	public function __construct(cpp_inline_adapter $adapter, ?type_definition $table = null, ?type_definition $callable = null)
+	{
+		throw new Exception("Unported lowered_native_adapter::__construct");
+	}
+}
+
+final class lowered_runtime_call implements lowered_operation, llvm_runtime_adapter
+{
+	public private(set) string $operation;
+	public private(set) string $header;
+	public private(set) vector<lowered_runtime_argument> $arguments;
+	public private(set) ?scalar_place $result;
+	public private(set) native_access $access;
+	public private(set) ?lowered_native_adapter $adapter;
+	public private(set) bool $float_result_bits;
+	public private(set) ?string $policy_argument;
+
+	public function __construct(set:$operation, set:$header, set:$arguments, set:$result,
+		set:$access = native_access::function_call, set:$adapter = null, set:$float_result_bits = false, set:$policy_argument = null)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+trait Lowered_Runtime_Calls
+{
+	use Lowered_Native_Fields, Lowered_Native_Values, Lowered_Collection_Algorithms;
+
+	###:migration_stub:Lowered_Runtime_Calls:method:runtime_binding
+	private function runtime_binding(ast_call_expression|ast_new_expression $site, type_definition $output): ?runtime_function
+	{
+		return null;
+	}
+
+	###:migration_issue:generated_type:Lowered_Runtime_Calls:reader_copy:type_json_pull_reader Use the generated concrete descriptor when the PHS generator publishes it.
+	###:migration_stub:Lowered_Runtime_Calls:method:reader_copy
+	private function reader_copy(type_definition $type, scalar_place $source): scalar_place
+	{
+		throw new Exception("Unported Lowered_Runtime_Calls::reader_copy");
+	}
+
+	###:migration_stub:Lowered_Runtime_Calls:method:reader_live
+	private function reader_live(scalar_place $place): void
+	{
+	}
+
+	###:migration_stub:Lowered_Runtime_Calls:method:runtime_call
+	private function runtime_call(runtime_function $fn, ast_call_expression|ast_new_expression $site, ?scalar_place $destination): lowered_runtime_call
+	{
+		throw new Exception("Unported Lowered_Runtime_Calls::runtime_call");
+	}
+}

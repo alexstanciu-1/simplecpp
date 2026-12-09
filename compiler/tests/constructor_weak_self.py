@@ -84,7 +84,9 @@ with TemporaryDirectory() as temp:
             if i == 0:
                 baseline = published
             plain = Path('units/app/plain.cpp')
-            assert published[plain] == baseline[plain] and published[plain].count(b'new owner_Plain::allocation(') == 1
+            assert published[plain] == baseline[plain]
+            factory = published[plain].split(b' fn_ordinary(', 1)[-1]
+            assert factory.count(b'scpp_ir::identify(') == 1 and b'scpp_ir::begin_construction(' not in factory
             if enabled:
                 for unit in ('base', 'derived'):
                     assert 'app/' + unit + '.phs' in result['emitted_sources'], result

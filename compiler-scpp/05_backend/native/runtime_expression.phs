@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Native_Expression
+{
+	###:migration_stub:Native_Expression:method:render
+	public static function render(lowered_runtime_call $binding, vector<string> $arguments): string
+	{
+		return "";
+	}
+}

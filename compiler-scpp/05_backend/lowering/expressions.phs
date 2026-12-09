@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Scalar_Expressions
+{
+	use Lowered_Numeric;
+
+	###:migration_stub:Scalar_Expressions:method:float_bits
+	public static function float_bits(float $value): int
+	{
+		throw new Exception("Unported Scalar_Expressions::float_bits");
+	}
+
+	###:migration_stub:Scalar_Expressions:method:reference
+	private function reference(ast_expression $argument): scalar_place
+	{
+		throw new Exception("Unported Scalar_Expressions::reference");
+	}
+
+	###:migration_stub:Scalar_Expressions:method:value
+	private function value(ast_expression $value): ir_scalar_word
+	{
+		throw new Exception("Unported Scalar_Expressions::value");
+	}
+}

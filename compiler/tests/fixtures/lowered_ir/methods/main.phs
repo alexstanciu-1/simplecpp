@@ -1,0 +1,27 @@
+if (cli_argc() === 5 || cli_argc() === 6) { inspect_lifetime(cli_argc() === 6); return 0; }
+$charge Charge;
+$charge->add(Charge::fee());
+$copy = $charge;
+$copy->add(2);
+$priced Charge(initial: 8);
+$owned = new Charge(9);
+$owned->add(1);
+if (cli_argc() === 2) { $owned = new Charge(0 - 1); }
+if (cli_argc() === 3) { $bad = new Penthouse(0); }
+$top = new Penthouse(9);
+if ($top->rate !== 9 || $top->floor !== 8 || $top->room_number() !== 5) { return 92; }
+$maybe ?RoomMeter = null;
+if (cli_argc() === 4) { return inspect_meter($maybe, mark_meter_argument()); }
+$meter = new RoomMeter(14);
+$maybe = $meter;
+if (read_meter($maybe) !== 14) { return 94; }
+if ($meter->verified() !== 14 || read_meter($meter) !== 14) { return 93; }
+$first = $meter->snapshot(1);
+$second = $meter->snapshot(2);
+$first->value = 20;
+if ($first->kind !== Reading_Kind::Actual || $first->value !== 20 || $second->value !== 16 || read_meter($meter) !== 14) { return 95; }
+$suite Suite;
+if ($suite->rate !== 6) { return 91; }
+$suite->rate = 4;
+if ($suite->room_number() !== 5 || $suite->suite_number() !== 7 || $suite->rate !== 4 || $suite->base !== 2 || $suite->both_numbers() !== 12) { return 90; }
+return $owned->total() + $priced->total() + $charge->total() + $copy->total(scale: 3);

@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class lowered_label implements lowered_step
+{
+	public private(set) string $name;
+	public private(set) int $depth;
+
+	public function __construct(set:$name, set:$depth)
+	{
+	}
+}
+
+final class lowered_jump implements lowered_step
+{
+	public private(set) lowered_label $target;
+
+	public function __construct(set:$target)
+	{
+	}
+}
+
+final class lowered_branch implements lowered_condition
+{
+	public private(set) string $predicate;
+	public private(set) ir_scalar_word $left;
+	public private(set) ir_scalar_word $right;
+	public private(set) lowered_label $yes;
+	public private(set) lowered_label $no;
+
+	public function __construct(set:$predicate, set:$left, set:$right, set:$yes, set:$no)
+	{
+	}
+}
+
+final class lowered_region implements lowered_step
+{
+	public bool $allocates_pack = false;
+}
+
+enum lowered_scope: uint8
+{
+	case leave = 0;
+}
+
+final class lowered_exit implements lowered_operation
+{
+	public private(set) scalar_return $kind;
+	public private(set) ir_scalar_operand $value;
+
+	public function __construct(set:$kind, set:$value)
+	{
+	}
+
+	public override function may_throw(): bool
+	{
+		return $this->kind === scalar_return::result || $this->kind === scalar_return::checked || $this->kind === scalar_return::string;
+	}
+}
+
+
+/** Class-valued instruction lists share the single leave marker. */
+final class lowered_scope_step implements lowered_step
+{
+	private static ?lowered_scope_step $leave = null;
+	public private(set) lowered_scope $kind;
+
+	private function __construct(set:$kind)
+	{
+	}
+
+	public static function leave(): lowered_scope_step
+	{
+		$current = self::$leave;
+		if ($current === null) {
+			$current = new lowered_scope_step(lowered_scope::leave);
+			self::$leave = $current;
+		}
+		return $current;
+	}
+}

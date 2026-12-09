@@ -1,0 +1,121 @@
+symbol func:main
+@entry()
+  v0 = argument_count.i64()
+  v1 = sub.i64(v0, 2)
+  v2 = call.i64 exercise(v1)
+  return.checked_exit v2
+symbol class:Outer
+destructor r_Outer(ref self) noexcept
+  echo.bytes 4f
+symbol class:Inner
+destructor r_Inner(ref self) noexcept
+  echo.bytes 49
+symbol class:Last
+destructor r_Last(ref self) noexcept
+  echo.bytes 4c
+symbol class:Callee
+destructor r_Callee(ref self) noexcept
+  echo.bytes 43
+symbol func:fail_inside
+fail_inside()
+  scope.enter
+  live guard0 drop r_Callee at scope exit
+  throw Exception "callee failure" ; unwind to caller [guard0:r_Callee]
+  scope.leave ; drop [guard0:r_Callee]
+  return.void
+symbol func:fail_predicate
+fail_predicate()
+  call.void fail_inside()
+  return.i64 0
+symbol func:exercise
+exercise(i64 p0)
+  s0 = slot.i64
+  s1 = slot.i64
+  s2 = slot.i64
+  s3 = slot.i64
+  store.i64 s0, p0
+  for.i64 advance0 (s1 = 0; < 2; +1) {
+    scope.enter
+    live guard0 drop r_Outer at scope exit
+    for.i64 advance1 (s2 = 0; < 2; +1) {
+      scope.enter
+      live guard1 drop r_Inner at scope exit
+      v0 = load.i64 s0
+      if.eq v0, 2 {
+        scope.enter
+        throw Exception "before last" ; unwind to caller [guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      live guard2 drop r_Last at scope exit
+      v1 = load.i64 s0
+      if.eq v1, 3 {
+        scope.enter
+        call.void fail_inside() ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      v2 = load.i64 s0
+      if.eq v2, 5 {
+        scope.enter
+        echo.bytes 410042 ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        return.i64 74 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      v3 = load.i64 s0
+      if.eq v3, 6 {
+        scope.enter
+        echo.repeat.bytes 410042, 64 ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        return.i64 75 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      v4 = load.i64 s0
+      if.eq v4, 7 {
+        scope.enter
+        v5 = load.i64 s0
+        v6 = sub.i64(6, v5)
+        store.i64 s3, v6
+        v7 = load.i64 s3
+        echo.repeat.bytes 410042, v7 ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        return.i64 76 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      and_then {
+      scope.enter
+      v8 = load.i64 s0
+      branch.eq v8, 8 -> rhs14, join13
+      scope.leave
+      } rhs {
+      scope.enter
+      v9 = call.i64 fail_predicate() ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+      branch.sgt v9, 0 -> then12, join13
+      scope.leave
+      }
+      if.true {
+        scope.enter
+        return.i64 80 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      v10 = load.i64 s0
+      if.eq v10, 4 {
+        scope.enter
+        return.i64 73 ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      v11 = load.i64 s2
+      if.eq v11, 1 {
+        scope.enter
+        v12 = load.i64 s1
+        v13 = load.i64 s0
+        if.eq v12, v13 {
+          scope.enter
+          throw Exception "inner failure" ; unwind to caller [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+          scope.leave
+        }
+        continue advance0 leave 3 regions (0 pack regions) ; drop [guard2:r_Last, guard1:r_Inner, guard0:r_Outer]
+        scope.leave
+      }
+      scope.leave ; drop [guard2:r_Last, guard1:r_Inner]
+    }
+    return.i64 99 ; drop [guard0:r_Outer]
+    scope.leave ; drop [guard0:r_Outer]
+  }
+  return.i64 17

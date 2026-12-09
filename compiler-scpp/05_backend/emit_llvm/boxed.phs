@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+trait Llvm_Boxes
+{
+	###:migration_stub:Llvm_Boxes:method:box_instruction
+	private function box_instruction(scalar_instruction $step, Llvm_Control $flow, vector<lowered_cleanup_local> $actions): string
+	{
+		return "";
+	}
+}

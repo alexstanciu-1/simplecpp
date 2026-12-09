@@ -265,7 +265,7 @@ def audit(work, output):
             if key in a and not native and symbol.split('(')[0] in (
                     r'scpp\compiler\Cpp_Bundle::with_reader', r'scpp\compiler\Cpp_Bundle::with_lock'):
                 witness = r'return scpp\compiler\cpp_bundle_reservation::acquire'
-                if witness in facts['05_backend/cpp/reservation']:
+                if witness in facts['05_backend/cpp_support/reservation']:
                     status, target, reason = VERIFIED, witness, 'PHP callback wrapper maps to a native scoped reservation and caller-typed return'
             if key in a and not native and 'statement_return_target::$' in symbol:
                 owner, getter = symbol.split('::$')

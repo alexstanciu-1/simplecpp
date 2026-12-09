@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Program_Loader, Program_Frontend, Cpp_Program, entry_target, flavor, source_file};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\Lowered_Cpp_Program;
+use scpp\compiler\{Program_Loader, Program_Frontend, entry_target, flavor, source_file};
 
 function verify(bool $ok, string $message): void
 {
@@ -61,7 +63,7 @@ try
 	verify($program->entry_path === 'app/main.cpp', 'Module-qualified entry');
 	verify($program->files['core/main.cpp'] === $session->modules['core']->sources['main.cpp']->ast,
 		'Duplicate AST ownership');
-	$output = Cpp_Program::emit($program);
+	$output = Lowered_Cpp_Program::emit($program);
 	verify(count($output->source_units) === 3, 'One output per source');
 	$snapshot = new source_file('virtual label', 'return 8;', flavor::php);
 	$memory = $frontend->prepare_sources('virtual.scpp', ['virtual.scpp' => $snapshot], new entry_target(31));
@@ -69,7 +71,7 @@ try
 	verify($program->files['app/main.cpp']->tokens->source->content === 'helper(); return 8;',
 		'Loading a memory snapshot altered the disk session');
 	$reordered = Program_Loader::modules(array_reverse($definitions, true), 'app');
-	verify(Cpp_Program::emit($frontend->prepare($reordered, new entry_target(31)))->files === $output->files,
+	verify(Lowered_Cpp_Program::emit($frontend->prepare($reordered, new entry_target(31)))->files === $output->files,
 		'Definition order changed output');
 	file_put_contents($root . '/app/main.cpp', 'return');
 	rejects(fn() => $frontend->prepare($session, new entry_target(31)), 'Expected');
@@ -77,10 +79,10 @@ try
 		verify($unit->ast === null, 'Failed compilation retained partial frontend results');
 	}
 	file_put_contents($root . '/app/main.cpp', 'helper(); return 8;');
-	verify(Cpp_Program::emit($frontend->prepare($session, new entry_target(31)))->files === $output->files,
+	verify(Lowered_Cpp_Program::emit($frontend->prepare($session, new entry_target(31)))->files === $output->files,
 		'Retry differs from clean compilation');
 	try {
-		Cpp_Program::emit($program);
+		Lowered_Cpp_Program::emit($program);
 		throw new RuntimeException('Old module result remained usable');
 	}
 	catch (LogicException $error) {

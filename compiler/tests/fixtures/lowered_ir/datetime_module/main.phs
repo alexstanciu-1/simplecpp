@@ -1,0 +1,28 @@
+$start = dt_monotonic_ms();
+dt_sleep_ms(0);
+$micros uint64 = forward_ticks(dt_monotonic_us());
+$nanos uint64 = dt_monotonic_ns();
+$micros = forward_ticks($nanos);
+if (dt_monotonic_ms() < $start) { return 1; }
+$now = dt_now();
+if (dt_now_ms() < $now * 1000 || time() < $now) { return 2; }
+if (strlen(microtime()) < 12) { return 3; }
+$iso = dt_format_iso_utc(0);
+$stamp = 17;
+take($stamp, $error, $ok) = dt_parse_iso_utc($iso);
+if (!$ok || $stamp !== 0) { return 4; }
+take($stamp, $error, $ok) = dt_parse_iso_utc("invalid");
+if ($ok || !$error || $stamp !== 0) { return 5; }
+take($stamp, $error, $ok) = dt_parse("1970-01-02");
+if (!$ok || $stamp !== 86400) { return 6; }
+echo dt_format("U", $stamp), ":", dt_format_now("x");
+$base ?int = 0;
+echo ":", date("U", $base), ":", date("U", 1);
+if (strlen(date("U", null)) < 9 || strlen(date("U")) < 9) { return 7; }
+$second = 13;
+take($second, $found) = strtotime("+1 day", $base);
+if (!$found || $second !== 86400) { return 8; }
+take($second, $found) = strtotime("this is not a date", null);
+if ($found || $second !== 86400) { return 9; }
+echo ":", $second;
+return 0;

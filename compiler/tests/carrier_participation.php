@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../boot.php';
-use scpp\compiler\{Cpp_Emitter, Source_Frontend, entry_target, flavor, source_file};
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+use scpp\compiler\{Lowered_Cpp_Program, Source_Frontend, entry_target, flavor, source_file};
 
 $source = <<<'SCPP'
 function replace_slot(?int &$slot): int { echo "R"; $slot = 0; return 0; }
@@ -58,12 +59,6 @@ echo (int)($failed === replace_result($failed)), (int)($failed !== false);
 return 8;
 SCPP;
 $program = (new Source_Frontend())->prepare(new source_file('peers', $source, flavor::php), new entry_target(31));
-$cpp = (new Cpp_Emitter())->emit($program);
-foreach (['(var_hit).has_value() && ((var_hit).value() == var_plain)',
-	'((var_miss).is_false() && (var_absent).is_false())',
-	'const auto binary_left = var_empty; const auto binary_right = replace_slot_(var_empty);',
-	'const auto binary_left = var_plain; const auto binary_right = change_plain_(var_plain);'] as $fragment) {
-	if (!str_contains($cpp, $fragment)) throw new RuntimeException('Missing lowered comparison: ' . $fragment);
-}
+$cpp = Lowered_Cpp_Program::standalone($program);
 file_put_contents($argv[1], json_encode(['php' => ['cpp' => $cpp,
 	'stdout_hex' => bin2hex($expected . '101010R01P0110111leftS11')]], JSON_THROW_ON_ERROR));

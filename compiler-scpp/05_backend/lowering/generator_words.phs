@@ -1,0 +1,154 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+interface generator_word extends generator_state_step, generator_key_value
+{
+}
+
+final class generator_word_literal implements generator_word
+{
+	public private(set) int $value;
+
+	public function __construct(set:$value)
+	{
+	}
+}
+
+final class generator_vector_read implements generator_word
+{
+	public private(set) ?generator_word $index;
+
+	public function __construct(set:$index = null)
+	{
+	}
+}
+
+final class generator_box_integer implements generator_word
+{
+	public private(set) string $kind;
+	public private(set) bool $assignment;
+	public private(set) bool $temporary;
+
+	public function __construct(set:$kind, set:$assignment, set:$temporary)
+	{
+	}
+}
+
+final class generator_word_slot implements generator_word
+{
+	public private(set) ?int $index;
+	public private(set) bool $parameter;
+	public private(set) bool $separate_parameters;
+
+	public function __construct(set:$index, set:$parameter = false, set:$separate_parameters = false)
+	{
+	}
+
+	public function name(): string
+	{
+		if ($this->index === null) return "capture.i64";
+		return ($this->parameter ? "parameter." : "local.") . (string)$this->index;
+	}
+}
+
+final class generator_integer_division implements generator_word
+{
+	public private(set) generator_word $left;
+	public private(set) generator_word $right;
+
+	public function __construct(set:$left, set:$right)
+	{
+	}
+}
+
+final class generator_checked_byte implements generator_word
+{
+	public private(set) generator_word $operand;
+
+	public function __construct(set:$operand)
+	{
+	}
+}
+
+final class generator_word_binary implements generator_word
+{
+	public private(set) scalar_opcode $op;
+	public private(set) generator_word $left;
+	public private(set) generator_word $right;
+
+	public function __construct(set:$op, set:$left, set:$right)
+	{
+	}
+}
+
+final class generator_word_call implements generator_word
+{
+	public private(set) scalar_signature $signature;
+	public private(set) hash<generator_word,int> $arguments;
+
+	public function __construct(set:$signature, set:$arguments)
+	{
+	}
+}
+
+final class generator_word_write implements generator_state_step
+{
+	public private(set) generator_word_slot $slot;
+	public private(set) generator_word $value;
+
+	public function __construct(set:$slot, set:$value)
+	{
+	}
+}
+
+trait Generator_Words
+{
+	private hash<bool,int> $destructure_vectors = [];
+	private hash<generator_word_slot,int> $word_slots = [];
+	private hash<generator_word_slot,int> $parameter_words = [];
+	private int $temporary_words = 0;
+
+	###:migration_stub:Generator_Words:method:word_count
+	public function word_count(): int
+	{
+		throw new Exception("Unported Generator_Words::word_count");
+	}
+
+	###:migration_stub:Generator_Words:method:temporary_word
+	private function temporary_word(): generator_word_slot
+	{
+		throw new Exception("Unported Generator_Words::temporary_word");
+	}
+
+	###:migration_stub:Generator_Words:method:word_binding
+	private function word_binding(ast_local_binding $binding, ?ast_parameter_declaration $capture, ast_node $site): generator_word_slot
+	{
+		throw new Exception("Unported Generator_Words::word_binding");
+	}
+
+	###:migration_stub:Generator_Words:method:word_expression
+	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): generator_word
+	{
+		throw new Exception("Unported Generator_Words::word_expression");
+	}
+
+	###:migration_stub:Generator_Words:method:word_operator
+	private static function word_operator(binary_operator $op, ast_node $site): scalar_opcode
+	{
+		throw new Exception("Unported Generator_Words::word_operator");
+	}
+
+	###:migration_stub:Generator_Words:method:word_statement
+	private function word_statement(ast_statement $s, ?ast_parameter_declaration $capture): ?generator_word_write
+	{
+		return null;
+	}
+
+	###:migration_stub:Generator_Words:method:dump_word
+	private static function dump_word(generator_word $v): string
+	{
+		return "";
+	}
+}

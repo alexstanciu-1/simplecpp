@@ -12,7 +12,7 @@ namespace scpp\compiler {
 namespace {
     require __DIR__ . '/../../compiler/boot.php';
     use scpp\compiler\{Module_Loader, Program_Loader, Tokenizer, Parser, Symbol_Publication,
-        Program_Preparation, Cpp_Program, entry_target, Project_Compiler, Incremental_Preparation,
+        Program_Preparation, entry_target, Project_Compiler, Incremental_Preparation,
         diagnostic, diagnostic_group};
     function check(bool $ok, string $message): void {
         if (!$ok) { throw new RuntimeException($message); }
@@ -40,7 +40,7 @@ namespace {
         $start = hrtime(true);
         $program = Program_Preparation::prepare($session->entry_key(), $files, $target, $symbols, $session);
         $row['prepare_ms'] = ms($start);
-        $start = hrtime(true); $emitted = Cpp_Program::emit($program); $row['lower_emit_ms'] = ms($start);
+        $start = hrtime(true); $emitted = (new Project_Compiler())->emit($program); $row['lower_emit_ms'] = ms($start);
         $row['total_ms'] = ms($total);
         if ($sample >= 0) { $results['stages'][] = $row; }
         $results['source_units'] = count($files); $results['source_bytes'] = $bytes; $results['tokens'] = $tokens_count;

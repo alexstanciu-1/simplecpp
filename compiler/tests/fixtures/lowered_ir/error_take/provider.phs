@@ -1,0 +1,5 @@
+function lookup(bool $missing, int &$calls): result_or_false<bool> {
+    $calls++;
+    if ($missing) { return false_sentinel; }
+    return false;
+}

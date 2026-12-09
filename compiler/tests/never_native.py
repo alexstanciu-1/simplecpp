@@ -47,5 +47,6 @@ with TemporaryDirectory() as temp:
         ('helpers', HELPERS, b'signature9signature9!'),
     ])
     emitted = root / 'php-out'
-    for suffix in ('cpp', 'hpp'):
-        assert any('[[noreturn]] void' in file.read_text() for file in emitted.rglob('*.' + suffix)), suffix
+    units = [file.read_text() for file in emitted.rglob('*.cpp')]
+    assert any('[[noreturn]] void fn_reject();' in unit for unit in units)
+    assert any('[[noreturn]] void fn_reject() {' in unit for unit in units)

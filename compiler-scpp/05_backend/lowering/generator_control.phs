@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+interface generator_frame_drop
+{
+}
+
+interface generator_state_step
+{
+}
+
+final class generator_target
+{
+	public int $state;
+	public private(set) int $live;
+
+	public function __construct(set:$live)
+	{
+	}
+}
+
+final class generator_loop_targets
+{
+	public private(set) generator_target $end;
+	public private(set) generator_target $next;
+
+	public function __construct(set:$end, set:$next)
+	{
+	}
+}
+
+final class generator_jump implements generator_state_step
+{
+	public private(set) generator_target $target;
+	public private(set) vector<generator_frame_drop> $drops;
+
+	public function __construct(set:$target, set:$drops)
+	{
+	}
+}
+
+final class generator_test implements generator_state_step
+{
+	public private(set) generator_word $left;
+	public private(set) string $predicate;
+	public private(set) generator_word $right;
+	public private(set) generator_target $yes;
+	public private(set) generator_target $no;
+
+	public function __construct(set:$left, set:$predicate, set:$right,
+		set:$yes, set:$no)
+	{
+	}
+}
+
+enum generator_exit: uint8
+{
+	case complete = 0;
+}
+
+final class generator_exit_step implements generator_state_step
+{
+	public private(set) generator_exit $kind;
+
+	public function __construct(set:$kind)
+	{
+	}
+}
+
+trait Generator_Control
+{
+	private hash<generator_loop_targets,int> $loop_targets = [];
+
+	###:migration_stub:Generator_Control:method:end_state
+	private function end_state(vector<generator_state_step> &$state, generator_state_step $transfer): void
+	{
+	}
+
+	###:migration_stub:Generator_Control:method:goto_state
+	private function goto_state(vector<generator_state_step> &$state, generator_target $target, int $live): void
+	{
+	}
+
+	###:migration_stub:Generator_Control:method:drops_to
+	private function drops_to(int $parent, int $live): vector<generator_frame_drop>
+	{
+		throw new Exception("Unported Generator_Control::drops_to");
+	}
+
+	###:migration_stub:Generator_Control:method:test_state
+	private function test_state(ast_expression $e, ?ast_parameter_declaration $capture, generator_target $yes, generator_target $no): generator_test
+	{
+		throw new Exception("Unported Generator_Control::test_state");
+	}
+
+	###:migration_stub:Generator_Control:method:branch_states
+	private function branch_states(ast_if_statement $s, ?ast_parameter_declaration $capture, ?ast_local_binding $element,
+		Lowered_Declarations $declarations, vector<generator_state_step> &$state, int $live): void
+	{
+	}
+
+	###:migration_stub:Generator_Control:method:loop_states
+	private function loop_states(ast_loop_statement $s, ?ast_parameter_declaration $capture, ?ast_local_binding $element,
+		Lowered_Declarations $declarations, vector<generator_state_step> &$state, int $live): void
+	{
+	}
+}

@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Select the owning local whose final direct return transfers its lifetime to the caller. */
+###:migration_stub:function:named_record_return
+function named_record_return(ast_function_body $body, bool $has_subobject_drops = false): ?ast_local_declaration
+{
+	return null;
+}

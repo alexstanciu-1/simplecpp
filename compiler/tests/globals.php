@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/../boot.php';
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/preparation_snapshot.php';
 require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
 use scpp\compiler\{flavor, source_file, Source_Frontend, Program_Frontend, Project_Compiler,
-	Incremental_Preparation, entry_target, Cpp_Program, Symbol_Publication, Syntax_Inspection,
+	Incremental_Preparation, entry_target, Lowered_Cpp_Program, Symbol_Publication, Syntax_Inspection,
 	Compilation_Inspection, diagnostic, diagnostic_group, ast_global_declaration, ast_local_declaration,
 	change_status, exit_conversion};
 
@@ -103,9 +104,9 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify(Compilation_Inspection::program($program->entry)['statements'][3]['values'][0]['binding'] === 'var:Lib\value', 'Prepared inspection');
 	$snapshot = new Preparation_Snapshot();
 	$before = $snapshot->capture($program);
-	$output = Cpp_Program::emit($program);
+	$output = Lowered_Cpp_Program::emit($program);
 	verify($snapshot->capture($program) === $before, 'Lowering mutated facts');
-	verify(str_contains(implode('', $output->files), 'constinit scpp::int64'), 'Static initialization missing');
+	verify(preg_match('/^int64_t g_\w+ = INT64_C\(-?\d+\);$/m', implode('', $output->files)) === 1, 'Static integer initialization missing');
 	$outputs[] = $output->files;
 	if (isset($argv[1])) {
 		foreach ($output->files as $path => $text) {
@@ -225,5 +226,5 @@ $mixed = $fixtures['php'];
 $mixed['lib'] = $fixtures['cpp']['lib'];
 $mixed['root'] = $fixtures['js']['root'];
 $program = (new Program_Frontend())->prepare_sources('main', $mixed, new entry_target(31));
-verify(Cpp_Program::emit($program)->files === $outputs[0], 'Mixed-flavor global resolution differs');
+verify(Lowered_Cpp_Program::emit($program)->files === $outputs[0], 'Mixed-flavor global resolution differs');
 echo "Globals: storage, literal limits, namespace reads, shadowing, duplicate chains and incremental handles passed\n";

@@ -1,0 +1,34 @@
+$listener = fcgi_listen("/proc/self/cwd/service.sock", 8);
+$alias = $listener;
+if (cli_argc() > 1) {
+    $idle = fcgi_accept($listener, 0);
+    if (isset($idle)) { return 1; }
+    if (cli_argc() > 2) {
+        $missing fcgi_exchange = $idle;
+        return 3;
+    }
+    fcgi_close($alias);
+    fcgi_close($listener);
+    return 0;
+}
+$oversized = fcgi_accept($alias, 5000);
+if (isset($oversized)) { return 2; }
+$x fcgi_exchange = fcgi_accept($listener, 5000);
+$snapshot = fcgi_request_read($x);
+$saved = $x;
+fcgi_response_header($x, "Set-Cookie", "first=1");
+fcgi_response_header($x, "Set-Cookie", "second=2");
+fcgi_reply($saved, 201, $snapshot->body);
+$next fcgi_exchange = fcgi_accept($alias, 5000);
+fcgi_abandon($next);
+fcgi_close($alias);
+$names = $snapshot->header_names;
+$values = $snapshot->header_values;
+$i int = 0;
+while ($i < count($names)) {
+    if ($names[$i] === "x-probe") { echo $values[$i], "|"; }
+    $i += 1;
+}
+echo $snapshot->method, "|", $snapshot->path, "|", $snapshot->query_string, "|", $snapshot->body;
+fcgi_reply($x, 200, "again");
+return 0;

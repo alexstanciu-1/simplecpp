@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+final class Llvm_Stored_Value implements llvm_runtime_adapter
+{
+	public private(set) lowered_layout $layout;
+	private hash<lowered_layout,string> $layouts;
+
+	public function __construct(set:$layout, set:$layouts)
+	{
+	}
+
+	###:migration_stub:Llvm_Stored_Value:method:adapter
+	public function adapter(): string
+	{
+		return "";
+	}
+}

@@ -1,0 +1,23 @@
+struct Charge { public int $amount = 0; }
+class Charges {
+    public vector<Charge> $items;
+    public vector<shared<Charge>> $references;
+    public uint8 $code = 17;
+}
+function make_charges(): Charges {
+    $charges = new Charges();
+    $entry Charge;
+    $entry->amount = 11;
+    $charges->items[] = $entry;
+    $entry->amount = 23;
+    $charges->items[] = $entry;
+    $shared = new Charge();
+    $shared->amount = 37;
+    $charges->references[] = $shared;
+    $absent shared<Charge> = null;
+    $charges->references[] = $absent;
+    $charges->references[] = $shared;
+    $charges->code = (uint8)255;
+    return $charges;
+}
+function empty_charges(): Charges { return new Charges(); }
