@@ -12,18 +12,8 @@ final class enum_type_definition extends type_definition
 	{
 		return $this->resolve_async_task();
 	}
-	use collection_specializations { collection_type as private trait_collection_type; }
-
-	public override function collection_type(string $family, ?type_definition $key): ?type_definition
-	{
-		return $this->trait_collection_type($family, $key);
-	}
-	use concrete_value_storage { concrete_storage_support as private trait_concrete_storage_support; }
-
-	public override function concrete_storage_support(string $requirement): ?bool
-	{
-		return $this->trait_concrete_storage_support($requirement);
-	}
+	use collection_specializations { override collection_type; }
+	use concrete_value_storage { override concrete_storage_support; }
 
 	/** PROPERTIES */
 	public private(set) weak<ast_enum_declaration> $declaration;

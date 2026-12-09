@@ -19,18 +19,8 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	{
 		return "";
 	}
-	use collection_specializations { collection_type as private trait_collection_type; }
-
-	public override function collection_type(string $family, ?type_definition $key): ?type_definition
-	{
-		return $this->trait_collection_type($family, $key);
-	}
-	use concrete_value_storage { concrete_storage_support as private trait_concrete_storage_support; }
-
-	public override function concrete_storage_support(string $requirement): ?bool
-	{
-		return $this->trait_concrete_storage_support($requirement);
-	}
+	use collection_specializations { override collection_type; }
+	use concrete_value_storage { override concrete_storage_support; }
 
 	/** PROPERTIES */
 	/** Native non-owning canonical value type. */
@@ -76,19 +66,8 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	key_presence_type, readonly_collection_slot, iterable_type, container_type, keyed_initializer_type, default_reset_type
 {
 	use collection_keyed_store {
-		lower_cpp_replace as private trait_lower_cpp_replace;
-		lower_cpp_store as private trait_lower_cpp_store;
-	}
-
-	public override function lower_cpp_replace(ast_expression $key, string $receiver, string $index, string $value): string
-	{
-		return $this->trait_lower_cpp_replace($key, $receiver, $index, $value);
-	}
-
-	public override function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
-		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
-	{
-		return $this->trait_lower_cpp_store($write, $receiver, $key, $value, $adapters, $rhs_steps);
+		override lower_cpp_replace;
+		override lower_cpp_store;
 	}
 
 	/** PROPERTIES */

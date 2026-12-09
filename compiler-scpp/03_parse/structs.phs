@@ -3,11 +3,11 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** A private method alias requested at a token in the consuming declaration. */
-final class trait_method_alias
+/** A use-site method adaptation. A null alias marks the contributed method as an override. */
+final class trait_method_adaptation
 {
 	public private(set) string $original_name;
-	public private(set) string $alias_name;
+	public private(set) ?string $alias_name;
 	public private(set) uint32 $adaptation_token;
 
 	public function __construct(set:$original_name, set:$alias_name, set:$adaptation_token)
@@ -28,7 +28,7 @@ final class Record_Syntax
 
 	/**
 	 * @param ast_record_member[] $members
-	 * @param array<string,list<trait_method_alias>> $aliases Original name, private alias and adaptation token position.
+	 * @param array<string,list<trait_method_adaptation>> $adaptations_by_trait Trait method adaptations in source order.
 	 * @param ast_type_reference[] $uses
 	 * @return ast_instance_field[]
 	 */
@@ -37,7 +37,7 @@ final class Record_Syntax
 	###:migration_map:class:Record_Syntax:method:members:parameter:members:from:array:to:vector<ast_record_member> Preserve occurrence order.
 	###:migration_map:class:Record_Syntax:method:members:parameter:uses:from:array:to:hash<ast_type_reference,string> Preserve string keys and insertion order.
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, vector<ast_record_member> &$members, hash<ast_type_reference,string> &$uses, hash<vector<trait_method_alias>,string> &$aliases /** array<string,list<trait_method_alias>> */, ?string $origin_name = null, bool $readonly_class = false): hash<ast_instance_field,string>
+		bool $derived, bool $trait, vector<ast_record_member> &$members, hash<ast_type_reference,string> &$uses, hash<vector<trait_method_adaptation>,string> &$adaptations_by_trait /** array<string,list<trait_method_adaptation>> */, ?string $origin_name = null, bool $readonly_class = false): hash<ast_instance_field,string>
 	{
 		return [];
 	}

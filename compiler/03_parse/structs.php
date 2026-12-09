@@ -3,14 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** A private method alias requested at a token in the consuming declaration. */
-final class trait_method_alias
+/** A use-site method adaptation. A null alias marks the contributed method as an override. */
+final class trait_method_adaptation
 {
 	public private(set) string $original_name;
-	public private(set) string $alias_name;
+	public private(set) ?string $alias_name;
 	public private(set) int $adaptation_token /** uint32 */;
 
-	public function __construct(string $original_name, string $alias_name, int $adaptation_token /** uint32 */)
+	public function __construct(string $original_name, ?string $alias_name, int $adaptation_token /** uint32 */)
 	{
 		$this->original_name = $original_name;
 		$this->alias_name = $alias_name;
@@ -97,16 +97,16 @@ final class Record_Syntax
 		if ($trait && ($abstract || $final || $base !== null || $interfaces !== [])) throw new diagnostic($c->tokens->source, $c->offset(), 'Traits require an ordinary member body');
 		$body_start = $c->position();
 		$uses = [];
-		$aliases = [];
+		$adaptations_by_trait = [];
 		$previous = $parser->enter_declaring_type($name);
 		try {
-			$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $aliases, readonly_class: $readonly_class);
+			$fields = self::members($parser, $grammar, $name, $kind, $base !== null || $trait, $trait, $members, $uses, $adaptations_by_trait, readonly_class: $readonly_class);
 		} finally {
 			$parser->enter_declaring_type($previous);
 		}
 		if ($trait) return new ast_trait_declaration($name, $parser->source_namespace(), $start, $c->position(), $body_start, $fields, $members, $uses);
 		$hooks = [];
-		$parser->contribute($name, $uses, $aliases, $fields, $members, $hooks);
+		$parser->contribute($name, $uses, $adaptations_by_trait, $fields, $members, $hooks);
 		$end = $c->position();
 		if ($flavor === flavor::python) {
 			while ($c->tokens->tokens[$end - 1]->kind === token_kind::dedent) --$end;
@@ -118,12 +118,12 @@ final class Record_Syntax
 
 	/**
 	 * @param ast_record_member[] $members
-	 * @param array<string,list<trait_method_alias>> $aliases Original name, private alias and adaptation token position.
+	 * @param array<string,list<trait_method_adaptation>> $adaptations_by_trait Trait method adaptations in source order.
 	 * @param ast_type_reference[] $uses
 	 * @return ast_instance_field[]
 	 */
 	public static function members(Parser $parser, statement_grammar $grammar, string $name, record_kind $kind,
-		bool $derived, bool $trait, array &$members /** list<ast_record_member> */, array &$uses /** array<string,ast_type_reference> */, array &$aliases /** array<string,list<trait_method_alias>> */, ?string $origin_name = null, bool $readonly_class = false): array /** array<string,ast_instance_field> */
+		bool $derived, bool $trait, array &$members /** list<ast_record_member> */, array &$uses /** array<string,ast_type_reference> */, array &$adaptations_by_trait /** array<string,list<trait_method_adaptation>> */, ?string $origin_name = null, bool $readonly_class = false): array /** array<string,ast_instance_field> */
 	{
 		$c = $parser->cursor;
 		$flavor = $c->tokens->source->flavor;
@@ -158,13 +158,18 @@ final class Record_Syntax
 					while (!$c->is(token_kind::rbrace)) {
 						$at = $c->position();
 						$original = $c->method_name();
+						if ($flavor === flavor::php && $original === 'override' && !$c->at_end() && $c->tokens->text_at($c->position()) !== 'as') {
+							$adaptations_by_trait[$use->name][] = new trait_method_adaptation($c->method_name(), null, $at);
+							$c->take(token_kind::semicolon, '; after trait override');
+							continue;
+						}
 						foreach (['as', 'private'] as $word) {
 							if ($c->at_end() || $c->tokens->text_at($c->position()) !== $word) throw new diagnostic($c->tokens->source, $c->offset(), 'Expected ' . $word . ' in trait alias');
 							$c->take($c->tokens->tokens[$c->position()]->kind, $word);
 						}
 						$alias = $c->method_name();
 						if (in_array($alias, ['__construct', '__destruct'], true) || ($flavor === flavor::js && in_array($alias, ['constructor', 'destructor'], true)) || ($flavor === flavor::cpp && $alias === $name)) throw new diagnostic($c->tokens->source, $c->offset(), 'Expected ordinary trait method alias');
-						$aliases[$use->name][] = new trait_method_alias($original, $alias, $at);
+						$adaptations_by_trait[$use->name][] = new trait_method_adaptation($original, $alias, $at);
 						$c->take(token_kind::semicolon, '; after trait alias');
 					}
 					$c->take(token_kind::rbrace, '}');

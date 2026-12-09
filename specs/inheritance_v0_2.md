@@ -412,6 +412,14 @@ distinct trait contributions under the same name still conflict, even when the
 consumer declares that name. Other same-category member collisions remain errors.
 Lifecycle methods use the precedence rule below.
 
+In PHP flavor, a class or struct can write `use Naming { override name; }`.
+The selected trait, including its nested uses, must supply one concrete public or
+protected instance method with that name. Its contributed declaration implements
+the inherited virtual or interface slot under the ordinary override checks.
+Its parameters, defaults and body come from the trait. A local method with that
+name or a repeated override directive is an error. Reaching the same body twice
+through a diamond is valid. Two distinct bodies still conflict in either use order.
+
 In all three v0.2 flavors, `use Naming { name as private namespace_name; }`
 adds a private instance method to the consumer using the original trait implementation.
 The original name remains available under ordinary precedence. The alias must name

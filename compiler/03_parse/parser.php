@@ -303,13 +303,13 @@ final class Parser
 	/**
 	 * Materialize into the consumer's pending inventories before record construction.
 	 * @param array<string,list<ast_function_declaration>> $hooks
-	 * @param array<string,list<trait_method_alias>> $aliases Original name, private alias and adaptation token position.
+	 * @param array<string,list<trait_method_adaptation>> $adaptations_by_trait Trait method adaptations in source order.
 	 * @param ast_type_reference[] $uses
 	 * @param ast_instance_field[] $fields
 	 * @param ast_record_member[] $members
 	 */
 	public function contribute(string $consumer, array $uses /** array<string,ast_type_reference> */,
-		array $aliases /** array<string,list<trait_method_alias>> */, array &$fields /** array<string,ast_instance_field> */, array &$members /** list<ast_record_member> */, array &$hooks /** array<string,list<ast_function_declaration>> */): void
+		array $adaptations_by_trait /** array<string,list<trait_method_adaptation>> */, array &$fields /** array<string,ast_instance_field> */, array &$members /** list<ast_record_member> */, array &$hooks /** array<string,list<ast_function_declaration>> */): void
 	{
 		if ($uses === []) return;
 		$root = $this->required_root();
@@ -334,16 +334,16 @@ final class Parser
 			$order += $expansion;
 		}
 		foreach ($order as $symbol => $origin) {
-			$adaptations = isset($direct[$symbol]) ? ($aliases[$direct[$symbol]] ?? []) : [];
+			$adaptations = isset($direct[$symbol]) ? ($adaptations_by_trait[$direct[$symbol]] ?? []) : [];
 			if ($origin->fields === [] && $origin->members === [] && $adaptations === []) continue;
 			$file = $origin->root();
 			$fragment = self::for_file($file, $origin->body_start);
 			$fragment->root = $file;
 			$contributions = [];
 			$nested = [];
-			$fragment_aliases = [];
+			$fragment_adaptations = [];
 			$fragment->enter_declaring_type($qualified_consumer);
-			$contributed = Record_Syntax::members($fragment, $fragment->grammar(), $qualified_consumer, record_kind::structure, true, true, $contributions, $nested, $fragment_aliases, origin_name: $origin->short_name);
+			$contributed = Record_Syntax::members($fragment, $fragment->grammar(), $qualified_consumer, record_kind::structure, true, true, $contributions, $nested, $fragment_adaptations, origin_name: $origin->short_name);
 			foreach ($contributed as $key => $field) {
 				if (isset($data[ast_global_declaration::class][$key])) throw $this->trait_conflict('property', $consumer, $data[ast_global_declaration::class][$key], $field, $origin);
 				if (isset($fields[$key])) throw $this->trait_conflict('field', $consumer, $fields[$key], $field, $origin);
@@ -384,6 +384,7 @@ final class Parser
 			foreach ($adaptations as $adaptation) {
 				$original = $adaptation->original_name;
 				$alias = $adaptation->alias_name;
+				if ($alias === null) continue;
 				$at = $adaptation->adaptation_token;
 				$method = $originals[$original] ?? throw new diagnostic($root->source(), $root->byte_at($at), 'Unknown trait method for alias: ' . $original);
 				if (isset($offered[$alias]) || isset($local[$alias])) throw new diagnostic($root->source(), $root->byte_at($at), 'Trait alias conflicts with method: ' . $alias);
@@ -398,6 +399,23 @@ final class Parser
 				$header->trait_origin = $origin;
 				$offered[$alias] = $header;
 				$members[] = $copy->callable_body($grammar, $header, $qualified_consumer);
+			}
+		}
+		// Nested uses may contribute the selected body after the direct origin is visited.
+		foreach ($adaptations_by_trait as $name => $adaptations) {
+			$expansion = $this->trait_bindings[$name] ?? null;
+			if ($expansion === null) continue;
+			foreach ($adaptations as $adaptation) {
+				if ($adaptation->alias_name !== null) continue;
+				$key = $adaptation->original_name;
+				$method = $offered[$key] ?? null;
+				$message = null;
+				if ($method === null || $method->is_private || $method->is_static || in_array($key, ['__construct', '__destruct'], true)
+					|| !isset($expansion['class:' . $method->trait_origin->name()])) $message = 'No eligible trait method for override: ';
+				elseif (isset($local[$key])) $message = 'Trait override conflicts with local method: ';
+				elseif ($method->is_override) $message = 'Duplicate trait override: ';
+				if ($message !== null) throw new diagnostic($root->source(), $root->byte_at($adaptation->adaptation_token), $message . $key);
+				$method->is_override = true;
 			}
 		}
 	}
