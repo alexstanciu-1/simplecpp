@@ -153,10 +153,9 @@ final class Dependency_Watches
 	private bool $workers_checked = false;
 
 	/** CONSTRUCTOR */
-	###:migration_stub:class:Dependency_Watches:method:__construct
 	public function __construct()
 	{
-		throw new \Exception("Unported class:Dependency_Watches:method:__construct");
+		$this->targets = new watch_target_index();
 	}
 
 	/** METHODS */

@@ -126,7 +126,7 @@ final class Project_Changes
 		$previous_sources = self::sources($previous);
 		foreach ($session->units() as $unit)
 		{
-			$path = $unit->module->root . '/' . $unit->path;
+			$path = $unit->disk_path;
 			if (!isset($current_sources[$path])) {
 				continue;
 			}
@@ -144,7 +144,7 @@ final class Project_Changes
 			if (($owner === null) || ($owner->root !== $source->root)) {
 				$owner = new module($source->module, $source->root, $source->type);
 			}
-			$unit = new source_unit($owner, $source->path, $source->stamp->flavor);
+			$unit = new source_unit($owner, $source->path, $source->stamp->flavor, count($previous->modules) !== 1);
 			$unit->status = change_status::removed;
 			$unit->mtime = $source->stamp->stat->mtime;
 			$unit->size = $source->stamp->stat->size;

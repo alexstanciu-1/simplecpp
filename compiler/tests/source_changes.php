@@ -40,8 +40,42 @@ try
 	verify(Project_Changes::mark($session, $current, $current) === [], 'Accepted baseline retained removal');
 	verify($session->entry->entry->status === change_status::none, 'Accepted baseline retained changed status');
 	verify(!Project_Changes::valid('old fingerprint'), 'Legacy hash baseline accepted');
+
+	// The prior snapshot and the new session use different key spellings for main.cpp.
+	$definitions = [
+		'catalog' => ['root' => $root, 'entry' => 'main.cpp', 'sources' => ['main.cpp' => flavor::cpp], 'dependencies' => ['lib']],
+		'lib' => ['root' => $root, 'sources' => [], 'dependencies' => []],
+	];
+	$multi = Program_Loader::modules($definitions, 'catalog');
+	$held = $multi->entry->entry;
+	$old_module = WeakReference::create($held->module);
+	$old_snapshot = Project_Changes::capture($multi, "$root/facts.json", "$root/out");
+	verify($multi->entry_key() === 'catalog/main.cpp', 'Old multi-module spelling');
+	$multi->entry->sources['main.cpp'] = clone $held;
+	verify($multi->entry->entry !== $held && $multi->entry->entry === $multi->entry->sources['main.cpp'], 'Stale entry selection');
+	unset($multi->entry->sources['main.cpp']);
+	verify($multi->entry->entry === null, 'Removed entry still visible');
+	unset($multi);
+	verify($old_module->get() === null && $held->module === null, 'Retained source kept its module alive');
+
+	mkdir("$root/moved");
+	file_put_contents("$root/moved/main.cpp", 'return 8;');
+	$definitions['catalog']['root'] = "$root/moved";
+	$definitions['catalog']['dependencies'] = [];
+	$single = Program_Loader::modules($definitions, 'catalog');
+	$new_snapshot = Project_Changes::capture($single, "$root/facts.json", "$root/out");
+	$retired = Project_Changes::mark($single, $new_snapshot, $old_snapshot);
+	verify(count($retired) === 1 && $retired[0]->module === null, 'Removed unit retained a synthetic module');
+	verify($single->source_key($held) === 'catalog/main.cpp' && $retired[0]->key === $held->key, 'Lost published key');
+	verify($retired[0]->disk_path === "$root/main.cpp" && $held->disk_path === $retired[0]->disk_path, 'Lost old removal path');
+	verify($single->entry_key() === 'main.cpp' && $single->entry->entry->disk_path === "$root/moved/main.cpp", 'Replacement identity');
+
 }
 finally {
+	if (is_dir("$root/moved")) {
+		if (is_file("$root/moved/main.cpp")) unlink("$root/moved/main.cpp");
+		rmdir("$root/moved");
+	}
 	foreach (glob($root . '/*') as $path) {
 		unlink($path);
 	}

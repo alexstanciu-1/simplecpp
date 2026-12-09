@@ -17,7 +17,7 @@ final class compilation_session
 	/** PROPERTIES */
 	/** @var module[] Native owning index. */
 	public private(set) array $modules /** array<string,module> */;
-	/** Native non-owning reference into modules. */
+	/** Required handle to the selected member of the owning module inventory. */
 	public private(set) module $entry;
 	/** Native namespace root selected for this application. Empty selects global emission. */
 	public private(set) string $cpp_namespace;
@@ -65,7 +65,7 @@ final class compilation_session
 	/** Source keys retain the existing single-module bundle spelling. */
 	public function source_key(source_unit $source): string
 	{
-		return count($this->modules) === 1 ? $source->path : $source->module->name . '/' . $source->path;
+		return $source->key;
 	}
 
 	public function entry_key(): string
@@ -125,8 +125,10 @@ final class module
 	public array $dependencies /** array<string,module> */ = [];
 	/** @var array<string,source_unit> Native owning index. */
 	public array $sources /** array<string,source_unit> */ = [];
-	/** Native non-owning reference; null for library modules. */
-	public ?source_unit $entry = null;
+	/** Select the current source at this relative path; absent for libraries. */
+	public ?string $entry_path = null;
+
+	public ?source_unit $entry { get => $this->entry_source(); }
 
 	/** @param string[] $artifacts */
 	public function __construct(string $name, string $root, string $type = 'default', ?string $manifest = null,
@@ -138,13 +140,23 @@ final class module
 		$this->manifest = $manifest;
 		$this->artifacts = $artifacts;
 	}
+
+	public function entry_source(): ?source_unit
+	{
+		$path = $this->entry_path;
+		return $path === null ? null : ($this->sources[$path] ?? null);
+	}
 }
 
 /** Stable module-relative identity, e.g. app/main.cpp; the AST owns its tokens and source snapshot. */
 final class source_unit
 {
-	/** Native non-owning owner backlink. */
-	public private(set) module $module;
+	/** Non-owning module backlink. @var \WeakReference<module> */
+	private \WeakReference $owner;
+	public ?module $module { get => $this->owner->get(); }
+	/** Published logical key and disk path remain valid after the module expires. */
+	public private(set) string $key;
+	public private(set) string $disk_path;
 	public private(set) string $path;
 	public private(set) flavor $flavor;
 	public change_status $status = change_status::none;
@@ -159,9 +171,11 @@ final class source_unit
 	 */
 	public ?ast_file_node $ast = null;
 
-	public function __construct(module $module, string $path, flavor $flavor)
+	public function __construct(module $module, string $path, flavor $flavor, bool $qualified = false)
 	{
-		$this->module = $module;
+		$this->owner = \WeakReference::create($module);
+		$this->key = $qualified ? $module->name . '/' . $path : $path;
+		$this->disk_path = $module->root . '/' . $path;
 		$this->path = $path;
 		$this->flavor = $flavor;
 	}

@@ -89,7 +89,7 @@ final class Program_Loader
 	private static function visit_module(string $name,
 		callback<?module_definition,string> $definition,
 		bool $disk, hash<module,string> &$modules, hash<bool,string> &$active,
-		hash<bool,string> &$physical): module
+		hash<bool,string> &$physical, bool $qualified): module
 	{
 		throw new \Exception("Declaration stub");
 	}

@@ -40,11 +40,11 @@ final class Incremental_Frontend
 		/** @var array<string,source_unit> $old Prior units by filesystem path; unmatched units retire in traversal order. */
 		$old = [];
 		foreach ($previous?->entry->sources ?? [] as $unit) {
-			$old[$unit->module->root . '/' . $unit->path] = $unit;
+			$old[$unit->disk_path] = $unit;
 		}
 		$units = $candidate->entry->sources;
 		foreach ($units as $unit) {
-			if (($unit->ast !== null) || (($old[$unit->module->root . '/' . $unit->path] ?? null) === $unit)) {
+			if (($unit->ast !== null) || (($old[$unit->disk_path] ?? null) === $unit)) {
 				throw new \LogicException('Candidate source units must be fresh; reuse occurs at the AST root');
 			}
 		}
@@ -65,7 +65,7 @@ final class Incremental_Frontend
 		{
 			foreach ($units as $unit)
 			{
-				$path = $unit->module->root . '/' . $unit->path;
+				$path = $unit->disk_path;
 				$stat = self::stat($path);
 				$unit->mtime = $stat->mtime;
 				$unit->size = $stat->size;
@@ -89,11 +89,8 @@ final class Incremental_Frontend
 			}
 			foreach ($old as $prior)
 			{
-				$removed = new source_unit($prior->module, $prior->path, $prior->flavor);
+				$removed = clone $prior;
 				$removed->status = change_status::removed;
-				$removed->mtime = $prior->mtime;
-				$removed->size = $prior->size;
-				$removed->ast = $prior->ast;
 				$candidate->removed_sources[] = $removed;
 				if ($prior->ast !== null) {
 					$retired[] = $prior->ast;
@@ -101,7 +98,7 @@ final class Incremental_Frontend
 			}
 			clearstatcache();
 			foreach ($units as $unit) {
-				$stat = self::stat($unit->module->root . '/' . $unit->path);
+				$stat = self::stat($unit->disk_path);
 				if (($stat->mtime !== $unit->mtime) || ($stat->size !== $unit->size)) {
 					throw new \RuntimeException('Source changed during frontend collection: ' . $unit->path);
 				}

@@ -12,7 +12,8 @@ $second = $frontend->parse($source);
 if ($first->type_availability === $second->type_availability) throw new LogicException('Default selection was reused');
 
 $app = new module('app', '/app');
-$app->entry = new source_unit($app, 'main.phs', flavor::php);
+$app->entry_path = 'main.phs';
+$app->sources['main.phs'] = new source_unit($app, 'main.phs', flavor::php);
 $session = new compilation_session(['app' => $app], $app);
 $selected = new type_availability(['runtime-filesystem'], true);
 $file = $frontend->collect($source, availability: $selected);

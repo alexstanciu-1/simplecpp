@@ -92,7 +92,7 @@ final class Project_Compiler
 		$changes = [];
 		foreach (array_merge(array_values($session->units()), $removed) as $unit) {
 			if ($unit->status !== change_status::none) {
-				$changes[$unit->module->root . '/' . $unit->path] = $unit->status->name;
+				$changes[$unit->disk_path] = $unit->status->name;
 			}
 		}
 		if ($cached !== null) {

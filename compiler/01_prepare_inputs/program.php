@@ -105,9 +105,9 @@ final class Program_Loader
 		$modules = [];
 		$active = [];
 		$physical = [];
-		$main = self::visit_module($entry, $definition, $disk, $modules, $active, $physical);
+		$main = self::visit_module($entry, $definition, $disk, $modules, $active, $physical, array_diff($selected, [$entry]) !== []);
 		foreach ($selected as $name) {
-			self::visit_module($name, $definition, $disk, $modules, $active, $physical);
+			self::visit_module($name, $definition, $disk, $modules, $active, $physical, true);
 		}
 		if ($main->type !== 'default') {
 			throw new \RuntimeException('Executable entry must be a default module');
@@ -128,7 +128,7 @@ final class Program_Loader
 	private static function visit_module(string $name,
 		\Closure $definition,
 		bool $disk, array &$modules /** array<string,module> */, array &$active /** array<string,bool> */,
-		array &$physical /** array<string,bool> */): module
+		array &$physical /** array<string,bool> */, bool $qualified): module
 	{
 		if (isset($active[$name])) {
 			throw new \RuntimeException('Module dependency cycle: ' . $name);
@@ -153,14 +153,14 @@ final class Program_Loader
 			if (isset($module->dependencies[$dependency])) {
 				continue;
 			}
-			$module->dependencies[$dependency] = self::visit_module($dependency, $definition, $disk, $modules, $active, $physical);
+			$module->dependencies[$dependency] = self::visit_module($dependency, $definition, $disk, $modules, $active, $physical, true);
 		}
 		foreach ($input->sources as $path => $flavor)
 		{
 			$path = (string) $path;
 			self::require_relative($path);
 			flavor::require_source_path($path, $flavor);
-			$unit = new source_unit($module, $path, $flavor);
+			$unit = new source_unit($module, $path, $flavor, $qualified || $module->dependencies !== []);
 			if ($disk) {
 				$resolved = self::disk_path($unit);
 				if (isset($physical[$resolved])) {
@@ -172,9 +172,8 @@ final class Program_Loader
 		}
 		if (isset($input->entry)) {
 			self::require_relative($input->entry);
-			$module->entry = $module->sources[$input->entry]
-				?? throw new \RuntimeException('Selected entry is not in the source inventory: '
-				. $input->entry);
+			if (!isset($module->sources[$input->entry])) throw new \RuntimeException('Selected entry is not in the source inventory: ' . $input->entry);
+			$module->entry_path = $input->entry;
 		}
 		unset($active[$name]);
 		$modules[$name] = $module;
@@ -197,7 +196,7 @@ final class Program_Loader
 	/** Validate containment again at read time; module membership remains relative. */
 	private static function disk_path(source_unit $unit): string
 	{
-		$resolved = realpath($unit->module->root . '/' . $unit->path);
+		$resolved = realpath($unit->disk_path);
 		if (($resolved === false) || (!is_file($resolved))
 			|| (!str_starts_with($resolved, rtrim($unit->module->root, '/') . '/'))) {
 			throw new \RuntimeException('Source must exist within its root: ' . $unit->path);

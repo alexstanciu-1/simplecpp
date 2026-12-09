@@ -17,8 +17,7 @@ final class compilation_session
 	/** PROPERTIES */
 	/** @var module[] Native owning index. */
 	public private(set) hash<module,string> $modules /** array<string,module> */;
-	/** Native non-owning reference into modules. */
-	###:migration_issue:ownership:class:compilation_session:property:entry:type:module Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
+	/** Required handle to the selected member of the owning module inventory. */
 	public private(set) module $entry;
 	/** Native namespace root selected for this application. Empty selects global emission. */
 	public private(set) string $cpp_namespace;
@@ -53,25 +52,32 @@ final class compilation_session
 
 	/** CONSTRUCTOR */
 	/** @param module[] $modules */
-	###:migration_stub:class:compilation_session:method:__construct
 	###:migration_map:class:compilation_session:method:__construct:parameter:modules:from:array:to:hash<module,string> Preserve string keys and insertion order.
 	public function __construct(hash<module,string> $modules, module $entry, string $cpp_namespace = 'App', bool $group_async_methods = false, bool $general_api = false, set:$reflection = false)
 	{
-		throw new \Exception("Unported class:compilation_session:method:__construct");
+		$this->dependency_watches = new Dependency_Watches();
+		$this->preparation_work = new preparation_work();
+		$names vector<string> = [];
+		foreach ($modules as $selected) { $names[] = $selected->name; }
+		$this->type_availability = new type_availability($names, $general_api);
+		$this->modules = $modules;
+		$this->entry = $entry;
+		$this->cpp_namespace = $cpp_namespace;
+		$this->group_async_methods = $group_async_methods;
 	}
 
 	/** METHODS */
 	/** Source keys retain the existing single-module bundle spelling. */
-	###:migration_stub:class:compilation_session:method:source_key
 	public function source_key(source_unit $source): string
 	{
-		return "";
+		return $source->key;
 	}
 
-	###:migration_stub:class:compilation_session:method:entry_key
 	public function entry_key(): string
 	{
-		return "";
+		$source = $this->entry->entry_source();
+		if ($source === null) { throw new \Exception("Session requires an entry source"); }
+		return $source->key;
 	}
 
 	/**
@@ -79,11 +85,14 @@ final class compilation_session
 	 *
 	 * @return source_unit[]
 	 */
-	###:migration_stub:class:compilation_session:method:units
 	###:migration_map:class:compilation_session:method:units:return:from:array:to:hash<source_unit,string> Preserve string keys and insertion order.
 	public function units(): hash<source_unit,string>
 	{
-		return [];
+		$result hash<source_unit,string> = [];
+		foreach ($this->modules as $selected) {
+			foreach ($selected->sources as $source) { $result[$source->key] = $source; }
+		}
+		return $result;
 	}
 
 	/**
@@ -118,18 +127,29 @@ final class module
 	public hash<weak<module>,string> $dependencies /** array<string,module> */ = [];
 	/** @var source_unit[] Native owning index. */
 	public hash<source_unit,string> $sources /** array<string,source_unit> */ = [];
-	/** Native non-owning reference; null for library modules. */
-	###:migration_issue:ownership:class:module:property:entry:type:?source_unit Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public ?source_unit $entry = null;
+	/** Select the current source at this relative path; absent for libraries. */
+	public ?string $entry_path = null;
+
+	public function entry_source(): ?source_unit
+	{
+		$path = $this->entry_path;
+		if ($path === null) { return null; }
+		$key = $path ?? "";
+		if (!hash_contains($this->sources, $key)) { return null; }
+		return $this->sources[$key];
+	}
 
 	/** @param string[] $artifacts */
-	###:migration_stub:class:module:method:__construct
 	###:migration_issue:default:class:module:method:__construct:parameter:artifacts:type:array Preserve the collection default when omitted.
 	###:migration_map:class:module:method:__construct:parameter:artifacts:from:array:to:vector<string> Preserve occurrence order.
 	public function __construct(string $name, string $root, string $type = 'default', ?string $manifest = null,
 		vector<string> $artifacts = [])
 	{
-		throw new \Exception("Unported class:module:method:__construct");
+		$this->name = $name;
+		$this->root = $root;
+		$this->type = $type;
+		$this->manifest = $manifest;
+		$this->artifacts = $artifacts;
 	}
 }
 
@@ -137,8 +157,10 @@ final class module
 final class source_unit
 {
 	/** Native non-owning owner backlink. */
-	###:migration_issue:ownership:class:source_unit:property:module:type:module Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public private(set) module $module;
+	public private(set) weak<module> $module;
+	/** Published logical key and disk path remain valid after the module expires. */
+	public private(set) string $key;
+	public private(set) string $disk_path;
 	public private(set) string $path;
 	public private(set) flavor $flavor;
 	public change_status $status = change_status::none;
@@ -153,9 +175,12 @@ final class source_unit
 	 */
 	public ?ast_file_node $ast = null;
 
-	###:migration_stub:class:source_unit:method:__construct
-	public function __construct(module $module, string $path, flavor $flavor)
+	public function __construct(module $module, string $path, flavor $flavor, bool $qualified = false)
 	{
-		throw new \Exception("Unported class:source_unit:method:__construct");
+		$this->module = weak($module);
+		$this->key = $qualified ? $module->name . '/' . $path : $path;
+		$this->disk_path = $module->root . '/' . $path;
+		$this->path = $path;
+		$this->flavor = $flavor;
 	}
 }

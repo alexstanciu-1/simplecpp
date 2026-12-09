@@ -81,7 +81,7 @@ final class Cpp_Program
 		$native = [];
 		foreach ($program->session?->units() ?? [] as $unit) {
 			if ($unit->module->type === 'c++') {
-				$native[] = $unit->module->root . '/' . $unit->path;
+				$native[] = $unit->disk_path;
 			}
 		}
 		$links = [];
