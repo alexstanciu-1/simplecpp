@@ -156,7 +156,10 @@ final class Scalar_Function_Lowering
 		}
 		$pack_index = $fn->variadic_slot();
 		$mutable_pack = $pack_index !== null && $this->function->signature->inputs[$pack_index] === 'pack' && !$fn->parameters[$pack_index]->is_readonly_pack();
-		$owned_root = $mutable_pack || in_array('snapshot', $this->function->signature->inputs, true) || $parameter_drops || $this->function->signature->indirect_result() || $this->function->signature->owner_result();
+		// Invoking a callback with value storage can create guards even in a scalar-only body.
+		$owned_root = $mutable_pack || in_array('snapshot', $this->function->signature->inputs, true) || $parameter_drops
+			|| $this->function->signature->indirect_result() || $this->function->signature->owner_result()
+			|| array_any($this->function->signature->callbacks, static fn(scalar_signature $contract) => in_array('snapshot', $contract->inputs, true));
 		foreach ($body->statements as $s) {
 			// A forwarded reference survives the call. Its argument temporaries belong to this function.
 			if (($fn->returns_reference || $fn->is_async) && $s instanceof ast_return_statement && $s->value instanceof ast_call_expression) {

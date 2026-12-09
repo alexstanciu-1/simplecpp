@@ -1,0 +1,14 @@
+function change_items(vector<int> &$items, int $mode): int {
+    echo "A";
+    $items[0] = 9;
+    if ($mode === 1) throw new Exception("argument");
+    return $mode;
+}
+
+function call_width(callback<int,vector<int>,int> $reader, vector<int> &$items, int $mode): int {
+    return $reader($items, change_items($items, $mode));
+}
+
+function call_text_width(callback<int,vector<string>> $reader, vector<string> &$items): int {
+    return $reader($items);
+}

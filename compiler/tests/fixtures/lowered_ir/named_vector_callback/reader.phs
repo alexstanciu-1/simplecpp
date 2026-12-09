@@ -1,0 +1,11 @@
+function width(vector<int> $items, int $mode): int {
+    echo "C", $items[0];
+    $items[0] = 7;
+    if ($mode === 2) throw new Exception("callee");
+    return $items[0];
+}
+
+function text_width(vector<string> $items): int {
+    $items[0] = "changed";
+    return count($items);
+}

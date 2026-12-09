@@ -10,7 +10,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--case', choices=['vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
+parser.add_argument('--case', choices=['vector_returns', 'record_transforms', 'record_map', 'record_filter', 'vector_prices', 'vector_shared_slots', 'fixed_bytes', 'record_vectors', 'record_vector_drop_order', 'sequence_snapshot', 'sequence_stored_record', 'named_vector_callback', 'boxed_record_vectors', 'boxed_record_casts', 'hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'hash_nested_fields', 'hash_authored_cleanup', 'hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings', 'lowering_audit', 'traverse_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup', 'writable_records', 'writable_vector', 'await_vector', 'yield_vector', 'yield_key_vector', 'parallel_segments', 'parallel_numeric'], default='vector_prices')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--php', default='php')
@@ -39,7 +39,7 @@ def verify(work, mode):
         for unit in units:
             run(['opt-18', '-passes=verify', '-disable-output', unit])
         helpers = [native / name for name in ('entry.cpp', 'packs.cpp', 'cleanup.cpp')]
-        if args.case in ('lowering_audit', 'vector_shared_slots', 'record_filter', 'record_map', 'record_transforms', 'sequence_snapshot'):
+        if args.case in ('lowering_audit', 'vector_shared_slots', 'record_filter', 'record_map', 'record_transforms', 'sequence_snapshot', 'named_vector_callback'):
             helpers.append(native / 'errors.cpp')
         if args.case in ('hash_record_string', 'hash_record_vector', 'hash_record_shared', 'hash_record_shared_drop', 'hash_record_two_shared', 'hash_record_mixed', 'hash_record_embedded', 'hash_record_siblings'):
             helpers.append(out / 'runtime_bindings.cpp')
@@ -112,6 +112,17 @@ def verify(work, mode):
         ]:
             result = subprocess.run([exe, *argv], capture_output=True, timeout=5)
             assert (result.returncode, result.stdout, result.stderr) == expected, (mode, argv, result)
+        return
+    if args.case == 'named_vector_callback':
+        if mode == 'llvm':
+            bridge = (out / 'bridge.ll').read_text()
+            width = bridge.split('define i64 @fn_call_width(', 1)[1].split('\n}', 1)[0]
+            # The snapshot has one release on return and one on each throwing edge.
+            assert 'invoke i64 @fn_change_items(' in width and 'invoke i64 %p0(' in width, width
+            assert width.count('call void @scpp_vec_drop(') == 3, width
+        for count, suffix in enumerate((b'AC17|9', b'Aargument|9', b'AC1callee|9')):
+            result = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == (8, b'1:A\0B|' + suffix, b''), (mode, count, result)
         return
     if args.case == 'vector_returns':
         result = subprocess.run([exe], capture_output=True, timeout=5)

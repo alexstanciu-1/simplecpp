@@ -1,12 +1,16 @@
 """Private collection readers preserve snapshots, callbacks and observable cleanup across edits."""
 import argparse
+from functools import partial
 import json
 import subprocess
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from collection_goal_native import guard, revisions
+from collection_goal_native import guard, revisions as compare_revisions
+
+# These revision groups inspect the legacy emitter's private-reader optimization and native symbols.
+revisions = partial(compare_revisions, compiler_options=('--legacy-cpp',))
 
 reader = """
 function width(vector<int> $items):int {return count($items);}

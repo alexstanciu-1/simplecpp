@@ -116,8 +116,9 @@ final class Scalar_Lowering
 				$parameter_types[$i] = 'r_' . Lowered_Declarations::symbol($p->type_def()->name);
 				continue;
 			}
-			if (!$p->type_reference instanceof ast_variadic_type_reference && in_array($p->type_def(), [type_vector_int64::instance(), type_vector_string::instance()], true)) {
-				$parameter_types[$i] = $p->type_def() === type_vector_int64::instance() ? 'vector' : 'vector_string';
+			if (!$p->type_reference instanceof ast_variadic_type_reference
+				&& ($vector = Lowered_Declarations::native_vector_storage($input)) !== null) {
+				$parameter_types[$i] = $vector;
 				$inputs[] = match ($p->mode) {
 					passing_mode::value => 'snapshot',
 					passing_mode::reference => 'place',

@@ -34,6 +34,12 @@ final class Lowered_Callables
 				$inputs[] = 'pack';
 				continue;
 			}
+			if (!$closure && $type->input_mode($i) === passing_mode::value
+				&& ($storage = Lowered_Declarations::native_vector_storage($input)) !== null) {
+				$types[$i] = $storage;
+				$inputs[] = 'snapshot';
+				continue;
+			}
 			if (!$closure && $input instanceof shared_record_type_definition && !$input->payload->exception_descendant()
 				&& $type->input_mode($i) === passing_mode::value) {
 				$types[$i] = 'shared';

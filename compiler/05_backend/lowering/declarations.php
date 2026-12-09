@@ -434,6 +434,16 @@ final class Lowered_Declarations
 		return $base !== null && ($base->declaration->method('__destruct') !== null || self::nested_drop_value($base));
 	}
 
+	/** Published native vector storage shared by direct and named callback parameters. */
+	public static function native_vector_storage(type_definition $type): ?string
+	{
+		return match ($type) {
+			type_vector_int64::instance() => 'vector',
+			type_vector_string::instance() => 'vector_string',
+			default => null,
+		};
+	}
+
 	/** Identify structures requiring managed storage for a field or base subobject. */
 	public static function managed_record(type_definition $type): bool
 	{

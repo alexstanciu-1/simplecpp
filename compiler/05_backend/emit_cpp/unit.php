@@ -190,6 +190,9 @@ final class Scalar_Cpp
 					$this->module_headers[$name] = \Scpp\Api\asyncTaskHeader(new cpp_concrete_type($native, ''), $name, true, 'scpp_ir', standalone: false);
 				}
 			}
+			foreach ($contract->callbacks as $callback) {
+				if (array_intersect(['vector', 'vector_string'], $callback->parameter_types)) $this->uses_pack = true;
+			}
 			foreach ($contract->native_headers as $header) $this->module_headers[$header] = "#include <$header>\n";
 			if (in_array($contract->output, ['vector', 'vector_string'], true) || in_array('vector_string', $contract->parameter_types, true)) $this->uses_pack = true;
 			if (in_array('mixed', $contract->parameter_types, true)) $this->box_types['mixed'] = true;
