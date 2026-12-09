@@ -76,6 +76,13 @@ final class resolved_attribute_binding
  */
 final class ast_file_node extends ast_node
 {
+	private weak<ast_file_node> $file_self;
+
+	public override function lexical_anchor(): ?ast_file_node
+	{
+		return lock($this->file_self);
+	}
+
 	public hash<ast_file_call,string> $file_calls = [];
 
 	/** PROPERTIES */
@@ -134,6 +141,7 @@ final class ast_file_node extends ast_node
 	public function __construct(token_list $tokens, type_availability $availability, ?string $namespace = null)
 	{
 		parent::__construct(0, count($tokens->tokens), file_root: true);
+		$this->file_self = weak($this);
 		$this->tokens = $tokens;
 		$this->type_availability = $availability;
 		$this->scope = new scope(null, $namespace);

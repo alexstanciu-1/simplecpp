@@ -345,38 +345,38 @@ final class Parser
 			$fragment->enter_declaring_type($qualified_consumer);
 			$contributed = Record_Syntax::members($fragment, $fragment->grammar(), $qualified_consumer, record_kind::structure, true, true, $contributions, $nested, $fragment_adaptations, origin_name: $origin->short_name);
 			foreach ($contributed as $key => $field) {
-				if (isset($data[ast_global_declaration::class][$key])) $this->trait_conflict('property', $consumer, $key, $data[ast_global_declaration::class][$key]->trait_origin, $data[ast_global_declaration::class][$key]->start, $field->start, $origin);
-				if (isset($fields[$key])) $this->trait_conflict('field', $consumer, $key, $fields[$key]->trait_origin, $fields[$key]->start, $field->start, $origin);
+				if (isset($data[ast_global_declaration::class][$key])) $this->trait_conflict('property', $consumer, $key, $data[ast_global_declaration::class][$key]->member_origin(), $data[ast_global_declaration::class][$key]->start, $field->start, $origin);
+				if (isset($fields[$key])) $this->trait_conflict('field', $consumer, $key, $fields[$key]->member_origin(), $fields[$key]->start, $field->start, $origin);
 				if ($field->duplicate_element() !== null) {
-					$field->trait_origin = $origin;
-					$this->trait_conflict('field', $consumer, $key, $field->trait_origin, $field->start, $field->duplicate_element()->start, $origin);
+					$field->bind_trait_origin($origin);
+					$this->trait_conflict('field', $consumer, $key, $field->member_origin(), $field->start, $field->duplicate_element()->start, $origin);
 				}
-				$field->trait_origin = $origin;
+				$field->bind_trait_origin($origin);
 				$fields[$key] = $field;
 			}
 			$originals = [];
 			foreach ($contributions as $member) {
 				$key = $member->short_name;
 				if ($member instanceof ast_literal_declaration) {
-					if ($member instanceof ast_global_declaration && isset($fields[$key])) $this->trait_conflict('property', $consumer, $key, $fields[$key]->trait_origin, $fields[$key]->start, $member->start, $origin);
+					if ($member instanceof ast_global_declaration && isset($fields[$key])) $this->trait_conflict('property', $consumer, $key, $fields[$key]->member_origin(), $fields[$key]->start, $member->start, $origin);
 					$first = $data[$member::class][$key] ?? null;
-					if ($first !== null) $this->trait_conflict($member instanceof ast_constant_declaration ? 'constant' : 'static property', $consumer, $key, $first->trait_origin, $first->start, $member->start, $origin);
-					$member->trait_origin = $origin;
+					if ($first !== null) $this->trait_conflict($member instanceof ast_constant_declaration ? 'constant' : 'static property', $consumer, $key, $first->member_origin(), $first->start, $member->start, $origin);
+					$member->bind_trait_origin($origin);
 					$data[$member::class][$key] = $member;
 					$members[] = $member;
 					continue;
 				}
 				if ($member->is_abstract) {
-					$member->trait_origin = $origin;
+					$member->bind_trait_origin($origin);
 					$hooks[$key][] = $member;
 					continue;
 				}
-				if (isset($offered[$key])) $this->trait_conflict('method', $consumer, $key, $offered[$key]->trait_origin, $offered[$key]->start, $member->start, $origin);
-				$member->trait_origin = $origin;
+				if (isset($offered[$key])) $this->trait_conflict('method', $consumer, $key, $offered[$key]->member_origin(), $offered[$key]->start, $member->start, $origin);
+				$member->bind_trait_origin($origin);
 				$offered[$key] = $member;
 				if (!$member->is_static && $key !== '__construct' && $key !== '__destruct') $originals[$key] = $member;
 				if (isset($local[$key])) {
-					if ($member->is_static || $local[$key]->is_static) $this->trait_conflict('method', $consumer, $key, $local[$key]->trait_origin, $local[$key]->start, $member->start, $origin);
+					if ($member->is_static || $local[$key]->is_static) $this->trait_conflict('method', $consumer, $key, $local[$key]->member_origin(), $local[$key]->start, $member->start, $origin);
 					continue;
 				}
 				$members[] = $member;
@@ -396,7 +396,7 @@ final class Parser
 				$header = $file->tokens->source->flavor === flavor::js
 					? $copy->named_function_header(false, private: true, alias: $alias)
 					: $grammar->function_header($copy, private: true, alias: $alias, method: true);
-				$header->trait_origin = $origin;
+				$header->bind_trait_origin($origin);
 				$offered[$alias] = $header;
 				$members[] = $copy->callable_body($grammar, $header, $qualified_consumer);
 			}
@@ -411,7 +411,7 @@ final class Parser
 				$method = $offered[$key] ?? null;
 				$message = null;
 				if ($method === null || $method->is_private || $method->is_static || in_array($key, ['__construct', '__destruct'], true)
-					|| !isset($expansion['class:' . $method->trait_origin->name()])) $message = 'No eligible trait method for override: ';
+					|| !isset($expansion['class:' . $method->member_origin()->name()])) $message = 'No eligible trait method for override: ';
 				elseif (isset($local[$key])) $message = 'Trait override conflicts with local method: ';
 				elseif ($method->is_override) $message = 'Duplicate trait override: ';
 				if ($message !== null) throw new diagnostic($root->source(), $root->byte_at($adaptation->adaptation_token), $message . $key);
@@ -2956,7 +2956,7 @@ final class Parser
 		$parser->trait_bindings = $bindings;
 		$file = $parser->parse(isset($authored->declarations['file:' . $authored->source()->path]));
 		// Preserve authored identities on a dependency-only rebuild, including traits in this consumer's file.
-		$file->trait_context->origins = $authored->trait_context->origins;
+		$file->trait_context->retain_origins($authored);
 		$file->trait_context->bindings = $bindings;
 		return $file;
 	}

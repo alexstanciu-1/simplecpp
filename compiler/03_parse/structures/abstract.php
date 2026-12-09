@@ -3,6 +3,25 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A contributed member observes its authored declaration for token and import lookup. */
+trait trait_member_origin
+{
+	/** @var \WeakReference<ast_trait_declaration>|null */
+	private ?\WeakReference $trait_origin = null;
+
+	public function bind_trait_origin(ast_trait_declaration $origin): void
+	{
+		$this->trait_origin = \WeakReference::create($origin);
+	}
+
+	public function member_origin(): ?ast_trait_declaration
+	{
+		if ($this->trait_origin === null) return null;
+		return $this->trait_origin->get() ?? throw new \LogicException('Trait lexical source expired');
+	}
+}
+
+
 /** Declared visibility of a static property or constant; native uint8. */
 enum member_visibility: int
 {
@@ -138,8 +157,8 @@ abstract class ast_node
 	{
 		$node = $this;
 		while (!($node instanceof ast_file_node)) {
-			if (($node instanceof ast_function_declaration || $node instanceof ast_instance_field || $node instanceof ast_literal_declaration) && $node->trait_origin !== null) {
-				return $node->trait_origin->root();
+			if (($node instanceof ast_function_declaration || $node instanceof ast_instance_field || $node instanceof ast_literal_declaration) && ($origin = $node->member_origin()) !== null) {
+				return $origin->root();
 			}
 			$node = $node->parent ?? throw new \LogicException('AST node is not attached to a file');
 		}

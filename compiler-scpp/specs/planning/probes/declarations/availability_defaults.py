@@ -36,6 +36,7 @@ final readonly class type_availability {
 ''' + method(availability, '__construct') + method(availability, 'allows') + '''
 }
 class ast_file_node extends ast_node {
+    private weak<ast_file_node> $file_self;
     public readonly type_availability $type_availability;
     public readonly token_list $tokens;
     public readonly scope $scope;

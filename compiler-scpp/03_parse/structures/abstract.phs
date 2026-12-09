@@ -3,6 +3,37 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A contributed member observes its authored declaration for token and import lookup. */
+trait trait_member_origin
+{
+	private weak<ast_trait_declaration> $trait_origin;
+	private bool $contributed = false;
+
+	public function bind_trait_origin(ast_trait_declaration $origin): void
+	{
+		$this->trait_origin = weak($origin);
+		$this->contributed = true;
+	}
+
+	public function member_origin(): ?ast_trait_declaration
+	{
+		if (!$this->contributed) { return null; }
+		$origin = lock($this->trait_origin);
+		if ($origin === null) { throw new \Exception("Trait lexical source expired"); }
+		return $origin;
+	}
+
+	public function lexical_anchor(): ?ast_file_node
+	{
+		$origin = $this->member_origin();
+		if ($origin === null) { return null; }
+		$file = $origin->enclosing_file();
+		if ($file === null) { throw new \Exception("Trait lexical source expired"); }
+		return $file;
+	}
+}
+
+
 /** One expression or block owned by a closure. Positions are token indices. */
 interface ast_closure_body
 {
@@ -201,16 +232,27 @@ abstract class ast_node
 	}
 
 	/** Token and import owner; a contributed member switches lexical roots at its boundary. */
-	###:migration_stub:class:ast_node:method:lexical_root
 	public function lexical_root(): ast_file_node
 	{
-		throw new \Exception("Unported class:ast_node:method:lexical_root");
+		$file = $this->lexical_anchor();
+		if ($file !== null) { return $file; }
+		$node = $this->parent_node();
+		while ($node !== null) {
+			$file = $node->lexical_anchor();
+			if ($file !== null) { return $file; }
+			$node = $node->parent_node();
+		}
+		throw new \Exception("AST node is not attached to a file");
 	}
 
-	###:migration_stub:class:ast_node:method:source
+	public virtual function lexical_anchor(): ?ast_file_node
+	{
+		return null;
+	}
+
 	public function source(): source_file
 	{
-		throw new \Exception("Unported class:ast_node:method:source");
+		return $this->lexical_root()->tokens->source;
 	}
 
 	/** Return: source byte offset. */

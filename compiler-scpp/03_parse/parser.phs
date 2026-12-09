@@ -874,11 +874,17 @@ final class Parser
 		return null;
 	}
 	/** Reuse the consumer tokens and original trait token generations. @param array<string,array<string,ast_trait_declaration>> $bindings */
-	###:migration_stub:class:Parser:method:composed
 	###:migration_issue:ownership:class:Parser:method:composed:parameter:bindings:type:array Two string keys select a trait from another file. Preserve relinking and lifetime.
 	public static function composed(ast_file_node $authored, hash<hash<weak<ast_trait_declaration>,string>,string> $bindings): ast_file_node
 	{
-		throw new \Exception("Unported class:Parser:method:composed");
+		$parser = self::for_file($authored);
+		$parser->trait_bindings = $bindings;
+		$file = $parser->parse(hash_contains($authored->declarations, "file:" . $authored->tokens->source->path));
+		$context = $file->trait_context;
+		if ($context === null) { throw new \Exception("Missing composed trait context"); }
+		$context->retain_origins($authored);
+		$context->bindings = $bindings;
+		return $file;
 	}
 
 	/** Parse one embedded JS fn(...) { ... } starting at its token index in the host source. */

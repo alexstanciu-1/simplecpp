@@ -843,8 +843,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	use ast_parameter_list;
 
 	/** PROPERTIES */
-	/** Native non-owning authored trait; null for an ordinary member. */
-	public ?ast_trait_declaration $trait_origin = null;
+	use trait_member_origin;
 	public private(set) bool $is_private;
 	public private(set) bool $is_protected;
 	/** Written free-function modifier; the return type names the eventual value. */

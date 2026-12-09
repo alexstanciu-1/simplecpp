@@ -988,9 +988,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** PROPERTIES */
-	/** Native non-owning authored trait; null for an ordinary member. */
-	###:migration_issue:ownership:class:ast_function_declaration:property:trait_origin:type:?ast_trait_declaration Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	public ?ast_trait_declaration $trait_origin = null;
+	use trait_member_origin { override lexical_anchor; }
 	public private(set) bool $is_private;
 	public private(set) bool $is_protected;
 	/** Written free-function modifier; the return type names the eventual value. */
