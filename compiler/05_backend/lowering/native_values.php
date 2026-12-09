@@ -214,7 +214,7 @@ trait Lowered_Native_Values
 			// Publish the replacement only after every element has been evaluated.
 			$temp = $this->opaque_slot($target);
 			foreach ($source->elements as $i => $element) {
-				$this->append_native_scalar($temp, $element, $source->element_conversion($i));
+				$this->write_native_scalar_vector($temp, $element, $source->element_conversion($i));
 			}
 			$this->function->define(scalar_opcode::error_assign, [$slot, $temp]);
 			return;

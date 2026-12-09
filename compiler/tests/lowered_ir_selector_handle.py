@@ -1,4 +1,4 @@
-"""Compare opaque selector adapters with the generated current-C++ catalog.
+"""Verify the opaque selector adapters from both IR emitters.
 
 Compiling all three native hosts took 3.49 s at O2 and 3.12 s at O0 in isolation
 on WSL. CTest runs the opaque LLVM host by default. Run this script without
@@ -119,44 +119,18 @@ def verify(mode, work):
     out = work / mode
     cmd = [args.php, 'compiler/tools/lowered_ir.php', mode, fixture, out]
     selection = fixture / 'catalog/invoice.phs'
-    if mode != 'current-cpp':
-        cmd.append(selection)
+    cmd.append(selection)
     subprocess.run(cmd, check=True, cwd=root)
     host = out / 'host.cpp'
-    units = []
-    if mode == 'current-cpp':
-        model, = [p for p in (out / 'units').rglob('*.cpp') if 'make_invoice_()' in p.read_text()]
-        catalog = out / 'catalog.hpp'
-        with catalog.open('w') as stream:
-            subprocess.run([args.php, 'compiler/main.php', 'selector-writer', 'php', fixture / 'model.phs',
-                            args.archive.parent / 'native-layout/facts.json', 'invoice', selection, '--legacy-cpp'],
-                           stdout=stream, cwd=root, check=True)
-        host.write_text(f'#include "{model}"\n#include "catalog.hpp"\n' + row_checks + '''
-int main() {
-    namespace invoice = App::selectors::catalog_invoice;
-    for (bool discounted : {false,true}) {
-        auto owner = discounted ? App::make_discounted_() : App::make_invoice_();
-        auto& model = *owner.operator->();
-#ifdef CHECK_JSON
-        check_decode(invoice::decode_selected<invoice::selection::use_invoice>);
-        check_json(invoice::encode_selected(model,invoice::selection::use_invoice).value(),discounted);
-#endif
-        check_rows(&model, discounted, [&](auto& batch, auto identity) {
-            invoice::bind_rows(model, invoice::selection::use_invoice, 41, batch, identity);
-        });
-    }
-}
-''')
+    if mode == 'cpp':
+        wrong = 'scpp_scalar::fn_make_price()'
+        get = 'discounted ? scpp_scalar::fn_make_discounted() : scpp_scalar::fn_make_invoice()'
+        declaration = 'namespace scpp_scalar { scpp_ir::control* fn_make_invoice(); scpp_ir::control* fn_make_discounted(); scpp_ir::control* fn_make_price(); }'
     else:
-        if mode == 'cpp':
-            wrong = 'scpp_scalar::fn_make_price()'
-            get = 'discounted ? scpp_scalar::fn_make_discounted() : scpp_scalar::fn_make_invoice()'
-            declaration = 'namespace scpp_scalar { scpp_ir::control* fn_make_invoice(); scpp_ir::control* fn_make_discounted(); scpp_ir::control* fn_make_price(); }'
-        else:
-            wrong = 'fn_make_price()'
-            get = 'discounted ? fn_make_discounted() : fn_make_invoice()'
-            declaration = 'extern "C" { scpp_ir::control* fn_make_invoice(); scpp_ir::control* fn_make_discounted(); scpp_ir::control* fn_make_price(); }'
-        host.write_text('#include "owner_support.hpp"\n#include "selectors/invoice.hpp"\n' + declaration + row_checks + '''
+        wrong = 'fn_make_price()'
+        get = 'discounted ? fn_make_discounted() : fn_make_invoice()'
+        declaration = 'extern "C" { scpp_ir::control* fn_make_invoice(); scpp_ir::control* fn_make_discounted(); scpp_ir::control* fn_make_price(); }'
+    host.write_text('#include "owner_support.hpp"\n#include "selectors/invoice.hpp"\n' + declaration + row_checks + '''
 int main() {
     namespace invoice = scpp_ir::selectors::catalog_invoice;
     try { invoice::borrow(nullptr); return 1; }
@@ -181,12 +155,12 @@ int main() {
     }
 }
 ''')
-        ext = '.cpp' if mode == 'cpp' else '.ll'
-        units = [out / ('model' + ext), out / 'selectors' / ('invoice' + ext)]
-        if mode == 'llvm':
-            for unit in units:
-                subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
-            units.append(root / 'compiler/05_backend/emit_llvm/native/owners.cpp')
+    ext = '.cpp' if mode == 'cpp' else '.ll'
+    units = [out / ('model' + ext), out / 'selectors' / ('invoice' + ext)]
+    if mode == 'llvm':
+        for unit in units:
+            subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
+        units.append(root / 'compiler/05_backend/emit_llvm/native/owners.cpp')
     exe = out / 'test'
     subprocess.run([args.clang, '-O' + args.opt, '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
                     '-I', root / 'compiler/05_backend/native', host, *units, *(['-DCHECK_JSON', args.json] if args.json else []), args.archive, '-o', exe], check=True)
@@ -195,6 +169,6 @@ int main() {
 
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
-    jobs = [pool.submit(verify, mode, Path(tmp)) for mode in (('llvm',) if args.quick else ('current-cpp', 'cpp', 'llvm'))]
+    jobs = [pool.submit(verify, mode, Path(tmp)) for mode in (('llvm',) if args.quick else ('cpp', 'llvm'))]
     for job in jobs:
         job.result()

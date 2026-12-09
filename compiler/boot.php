@@ -132,11 +132,6 @@ require_once __DIR__ . '/04_analyze/prepare/program.php';
 require_once __DIR__ . '/04_analyze/prepare/enums.php';
 require_once __DIR__ . '/compiler/program.php';
 require_once __DIR__ . '/compiler/incremental.php';
-
-$legacy_cpp_bootstrap = __DIR__ . '/05_backend/cpp/bootstrap.php';
-if (is_file($legacy_cpp_bootstrap)) require_once $legacy_cpp_bootstrap;
-unset($legacy_cpp_bootstrap);
-
 require_once __DIR__ . '/05_backend/cpp_support/bundle.php';
 require_once __DIR__ . '/compiler/project.php';
 

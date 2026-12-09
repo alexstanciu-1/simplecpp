@@ -83,7 +83,7 @@ def verify(work, mode, storage):
 
 
 def build_cpp(work, app, out, mode, storage):
-    proc = service(app, out, '--legacy-cpp' if mode == 'legacy-cpp' else '--ir-cpp')
+    proc = service(app, out)
     try:
         response = invoke(proc)
         assert 'error' not in response, response
@@ -107,7 +107,7 @@ if __name__ == '__main__':
     parser.add_argument('storage', nargs='?', choices=('application', 'published'), default='application')
     parser.add_argument('--all-backends', action='store_true')
     args = parser.parse_args()
-    modes = ('legacy-cpp', 'ir-cpp', 'llvm') if args.all_backends else ('ir-cpp',)
+    modes = ('ir-cpp', 'llvm') if args.all_backends else ('ir-cpp',)
     with tempfile.TemporaryDirectory(prefix='checked-slots-') as tmp, ThreadPoolExecutor() as pool:
         futures = {mode: pool.submit(verify, Path(tmp) / mode, mode, args.storage) for mode in modes}
         for mode, future in futures.items():

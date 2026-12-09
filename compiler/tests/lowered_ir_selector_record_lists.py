@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[2]
 fixture = root / 'compiler/tests/fixtures/lowered_ir/selector_record_lists'
 selection = fixture / 'catalog/charges.phs'
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--mode', action='append', choices=('current-cpp', 'cpp', 'llvm'))
+parser.add_argument('--mode', action='append', choices=('cpp', 'llvm'))
 parser.add_argument('--sanitize-owners', action='store_true')
 parser.add_argument('--json', type=Path, help='JSON runtime archive for this configured checkout')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
@@ -21,30 +21,20 @@ archive = args.archive
 
 def check(mode, work):
     out = work / mode
-    current = mode == 'current-cpp'
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture, out,
-                    *([] if current else [selection])], cwd=root, check=True)
-    units = []
-    if current:
-        model, = (file for file in (out / 'units').rglob('*.cpp') if 'make_charges_()' in file.read_text())
-        with (out / 'catalog.hpp').open('w') as stream:
-            subprocess.run([args.php, 'compiler/main.php', 'selector-writer', 'php', fixture / 'model.phs',
-                            archive.parent / 'native-layout/facts.json', 'charges', selection, '--legacy-cpp'],
-                           stdout=stream, cwd=root, check=True)
-        setup = f'#include "{model}"\n#include "catalog.hpp"\nnamespace catalog = App::selectors::catalog_charges;\n'
+                    selection], cwd=root, check=True)
+    ext = '.cpp' if mode == 'cpp' else '.ll'
+    units = [out / ('model' + ext), out / 'selectors' / ('charges' + ext)]
+    setup = '#include "owner_support.hpp"\n#include "selectors/charges.hpp"\nnamespace catalog = scpp_ir::selectors::catalog_charges;\n'
+    declarations = 'scpp_ir::control* fn_make_charges(); scpp_ir::control* fn_empty_charges();'
+    if mode == 'cpp':
+        setup += 'namespace scpp_scalar {' + declarations + '} using namespace scpp_scalar;\n'
     else:
-        ext = '.cpp' if mode == 'cpp' else '.ll'
-        units = [out / ('model' + ext), out / 'selectors' / ('charges' + ext)]
-        setup = '#include "owner_support.hpp"\n#include "selectors/charges.hpp"\nnamespace catalog = scpp_ir::selectors::catalog_charges;\n'
-        declarations = 'scpp_ir::control* fn_make_charges(); scpp_ir::control* fn_empty_charges();'
-        if mode == 'cpp':
-            setup += 'namespace scpp_scalar {' + declarations + '} using namespace scpp_scalar;\n'
-        else:
-            for unit in units:
-                subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
-            native = root / 'compiler/05_backend/emit_llvm/native'
-            units.extend(native / file for file in ('owners.cpp', 'packs.cpp', 'cleanup.cpp'))
-            setup += 'extern "C" {' + declarations + '}\n'
+        for unit in units:
+            subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
+        native = root / 'compiler/05_backend/emit_llvm/native'
+        units.extend(native / file for file in ('owners.cpp', 'packs.cpp', 'cleanup.cpp'))
+        setup += 'extern "C" {' + declarations + '}\n'
     host = out / 'host.cpp'
     host.write_text(setup + r"""
 #include <cassert>
@@ -59,23 +49,12 @@ int main() {
 #endif
     row_batch batch;
     for (bool empty : {true, false}) {
-#ifdef CURRENT_CPP
-        auto owner = empty ? App::empty_charges_() : App::make_charges_();
-        auto bind = [&](auto ids) { catalog::bind_rows(*owner.operator->(), catalog::selection::use_charges, 7, batch, ids); };
-#else
         auto* owner = empty ? fn_empty_charges() : fn_make_charges();
         scpp_ir::scope_drop guard{owner, scpp_ir::drop_shared};
         auto bind = [&](auto ids) { catalog::bind_rows(catalog::borrow(owner), 7, batch, ids); };
-#endif
 #ifdef CHECK_JSON
-#ifdef CURRENT_CPP
-        constexpr auto selection = catalog::selection::use_charges;
-        auto json = catalog::encode_selected(*owner.operator->(), selection).value();
-        auto decode = catalog::decode_selected<selection>;
-#else
         auto json = catalog::encode_selected(catalog::borrow(owner)).value();
         auto decode = catalog::decode_selected;
-#endif
         std::string_view wire(json.data(), json.size());
         auto projected = decode(json).value();
         assert(projected.items && projected.references && projected.code == (empty ? 17 : 255));
@@ -134,12 +113,12 @@ int main() {
 """)
     exe = out / 'check'
     subprocess.run([args.clang, '-O2', *(['-fsanitize=address,undefined', '-fno-omit-frame-pointer'] if args.sanitize_owners else []), '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
-                    '-I', root / 'compiler/05_backend/native', *(['-DCURRENT_CPP'] if current else []),
+                    '-I', root / 'compiler/05_backend/native',
                     host, *units, *(['-DCHECK_JSON', args.json] if args.json else []), archive, '-o', exe], check=True)
     subprocess.run([exe], check=True, timeout=5)
 
 
 with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor(max_workers=3) as pool:
-    jobs = [pool.submit(check, mode, Path(work)) for mode in args.mode or ('current-cpp', 'cpp', 'llvm')]
+    jobs = [pool.submit(check, mode, Path(work)) for mode in args.mode or ('cpp', 'llvm')]
     for job in jobs:
         job.result()

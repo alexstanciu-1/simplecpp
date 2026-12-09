@@ -7,7 +7,7 @@ require_once __DIR__ . '/../host/syntax.php';
 require_once __DIR__ . '/../host/compilation.php';
 
 use scpp\compiler\{flavor, source_file, Source_Frontend, entry_target, Lowered_Cpp_Program, diagnostic, diagnostic_group,
-	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend, Cpp_Program,
+	Project_Compiler, Incremental_Preparation, Function_Preparation, Preparation, Program_Frontend,
 	Syntax_Inspection, Compilation_Inspection, ast_while_statement, ast_do_while_statement};
 
 function verify(bool $ok, string $message): void

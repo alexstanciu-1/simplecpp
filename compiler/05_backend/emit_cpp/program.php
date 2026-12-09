@@ -62,7 +62,7 @@ final class Lowered_Cpp_Program
 		$root = $program->session?->cpp_namespace ?? 'App';
 		$application_scope = $root === '' || $root === 'App' ? 'scpp_scalar' : $root . '::scpp_scalar';
 		$exports = $native_models ? new Cpp_Native_Models($program, $native_models, $application_scope) : null;
-		$can_reuse = ($previous?->files['units/native_models.hpp'] ?? null) === $exports?->header && $changed !== null && $previous?->lowering === cpp_bundle_lowering::lowered_ir
+		$can_reuse = ($previous?->files['units/native_models.hpp'] ?? null) === $exports?->header && $changed !== null && $previous !== null
 			&& $previous->entry_path === $program->entry_path && $previous->cpp_namespace === $root;
 		$selected = [];
 		$bodies = [];
@@ -124,7 +124,7 @@ final class Lowered_Cpp_Program
 			if ($exports->constructors !== '') $files['units/native_model_constructors.cpp'] = $exports->constructors;
 		}
 		return new cpp_program_output($output->entry_path, $output->source_units, $files, $native, $links,
-			array_keys($selected), $root, source_root: $source_root, partitions: $partitions, source_namespaces: $namespaces, lowering: cpp_bundle_lowering::lowered_ir, native_models: $native_models);
+			array_keys($selected), $root, source_root: $source_root, partitions: $partitions, source_namespaces: $namespaces, native_models: $native_models);
 	}
 
 	/** Partition synchronous definitions with no source-owned storage or cursor machinery. */

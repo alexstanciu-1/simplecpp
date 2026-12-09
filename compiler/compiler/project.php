@@ -11,11 +11,9 @@ final class Project_Compiler
 
 	/** CONSTRUCTOR */
 	/** @param string[] $native_models */
-	public function __construct(?string $runtime = null, private readonly cpp_bundle_lowering $lowering = cpp_bundle_lowering::DEFAULT,
-		private readonly array $native_models = [])
+	public function __construct(?string $runtime = null, private readonly array $native_models = [])
 	{
 		$this->runtime = $runtime;
-		if ($native_models && $lowering !== cpp_bundle_lowering::lowered_ir) throw new \InvalidArgumentException('Native model exports require IR C++ lowering');
 	}
 
 	/** METHODS */
@@ -28,11 +26,8 @@ final class Project_Compiler
 	public function emit(prepared_program $program, ?cpp_program_output $previous = null, ?array $changed = null,
 		array $destination_plans = [], array $prior_partitions = []): cpp_program_output
 	{
-		if ($this->lowering === cpp_bundle_lowering::lowered_ir) {
-			require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
-			return Lowered_Cpp_Program::emit($program, $previous, $changed, $this->native_models, $destination_plans, $prior_partitions);
-		}
-		return Cpp_Program::emit($program, $previous, $changed, $destination_plans, $prior_partitions);
+		require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+		return Lowered_Cpp_Program::emit($program, $previous, $changed, $this->native_models, $destination_plans, $prior_partitions);
 	}
 
 	/** Incremental analyzer entry point; never invokes preparation, lowering or native emission.
@@ -90,7 +85,7 @@ final class Project_Compiler
 				$state = $stamps;
 				$settled = [];
 				Project_Changes::confirm($state, $baseline, $settled);
-				$cached = $force || $baseline === null ? null : Cpp_Bundle::reuse($directory, $state, $snapshot->manifest, $this->lowering, $this->native_models);
+				$cached = $force || $baseline === null ? null : Cpp_Bundle::reuse($directory, $state, $snapshot->manifest, $this->native_models);
 				return [$snapshot, $cached, $state, $settled];
 			});
 		$removed = Project_Changes::mark($session, $state, Cpp_Bundle::baseline($previous->manifest));
@@ -137,7 +132,7 @@ final class Project_Compiler
 		$read_started = time();
 		$program = (new Program_Frontend())->prepare($session, $target);
 		$output = $this->emit($program, destination_plans: Destination_Plan::select($program, $optimize_functions),
-			prior_partitions: Cpp_Bundle::partition_history($previous instanceof cpp_bundle_snapshot ? $previous->manifest : ($previous ?? []), $this->lowering));
+			prior_partitions: Cpp_Bundle::partition_history($previous instanceof cpp_bundle_snapshot ? $previous->manifest : ($previous ?? [])));
 		$inputs = [$facts];
 		foreach ($session->modules as $module) {
 			if ($module->manifest !== null) {

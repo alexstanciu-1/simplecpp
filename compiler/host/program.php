@@ -14,14 +14,14 @@ final class Program_Command
 	{
 		$options = self::options(array_slice($arguments, 7));
 		if (count($arguments) < 7 || $options === null || $options['force']) {
-			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp|--legacy-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
+			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
 		require_once __DIR__ . '/native_build.php';
 		$config = Native_Build::configuration($arguments[6]);
 		$session = (new Module_Loader())->load($arguments[2], $arguments[4]);
 		Native_Build::check_dependencies($session);
-		$report = (new Project_Compiler(lowering: $options['lowering'], native_models: $options['models']))->run_loaded($session, $arguments[3], $arguments[4], false, $options['functions']);
+		$report = (new Project_Compiler(native_models: $options['models']))->run_loaded($session, $arguments[3], $arguments[4], false, $options['functions']);
 		$report['native'] = Native_Build::run($arguments[4], $arguments[5], $config);
 		self::report($report);
 		return $report['native']['exit_code'] === 0 ? 0 : 1;
@@ -39,32 +39,29 @@ final class Program_Command
 		$options = self::options(array_slice($arguments, 5));
 		if (count($arguments) < 5 || $options === null) {
 			fwrite(\STDERR,
-				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp|--legacy-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
+				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
-		return self::report((new Project_Compiler(lowering: $options['lowering'], native_models: $options['models']))->run($arguments[2], $arguments[3], $arguments[4], $options['force'], $options['functions']));
+		return self::report((new Project_Compiler(native_models: $options['models']))->run($arguments[2], $arguments[3], $arguments[4], $options['force'], $options['functions']));
 	}
 
 	/** Parse optional body selections shared by both project entry points.
 	 * @param string[] $flags
-	 * @return array{force:bool,functions:list<string>,lowering:cpp_bundle_lowering,models:list<string>}|null
+	 * @return array{force:bool,functions:list<string>,models:list<string>}|null
 	 */
 	private static function options(array $flags): ?array
 	{
 		$force = false;
 		$functions = $models = [];
-		$lowering = null;
+		$explicit_ir = false;
 		foreach ($flags as $flag) {
 			if ($flag === '--force' && !$force) $force = true;
-			elseif ($flag === '--legacy-cpp' && $lowering === null) $lowering = cpp_bundle_lowering::current;
-			elseif ($flag === '--ir-cpp' && $lowering === null) $lowering = cpp_bundle_lowering::lowered_ir;
+			elseif ($flag === '--ir-cpp' && !$explicit_ir) $explicit_ir = true;
 			elseif (str_starts_with($flag, '--native-model=') && ($name = substr($flag, strlen('--native-model='))) !== '') $models[] = $name;
 			elseif (str_starts_with($flag, '--optimize-function=') && ($name = substr($flag, strlen('--optimize-function='))) !== '') $functions[] = $name;
 			else return null;
 		}
-		$lowering ??= cpp_bundle_lowering::DEFAULT;
-		if ($models && $lowering === cpp_bundle_lowering::current) return null;
-		return ['force' => $force, 'functions' => $functions, 'lowering' => $lowering, 'models' => $models];
+		return ['force' => $force, 'functions' => $functions, 'models' => $models];
 	}
 
 	/**
@@ -76,13 +73,12 @@ final class Program_Command
 	 */
 	public static function run(array $arguments /** list<string> */): int /** int32 */
 	{
-		$lowering = cpp_bundle_lowering::DEFAULT;
-		if (count($arguments) % 2 === 1 && in_array(end($arguments), ['--ir-cpp', '--legacy-cpp'], true)) {
-			$lowering = array_pop($arguments) === '--ir-cpp' ? cpp_bundle_lowering::lowered_ir : cpp_bundle_lowering::current;
+		if (count($arguments) % 2 === 1 && end($arguments) === '--ir-cpp') {
+			array_pop($arguments);
 		}
 		if ((count($arguments) < 8) || (((count($arguments) - 6) % 2) !== 0)) {
 			fwrite(\STDERR,
-				"Usage: php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...] [--ir-cpp|--legacy-cpp]\n");
+				"Usage: php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...] [--ir-cpp]\n");
 			return 2;
 		}
 		$requests = [];
@@ -100,7 +96,7 @@ final class Program_Command
 			$requests[$path] = $flavor;
 		}
 		$session = Program_Loader::inventory($arguments[2], $arguments[3], $requests);
-		return self::report((new Project_Compiler(lowering: $lowering))->compile($session, $arguments[4], $arguments[5]));
+		return self::report((new Project_Compiler())->compile($session, $arguments[4], $arguments[5]));
 	}
 
 	/**

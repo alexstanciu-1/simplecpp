@@ -479,20 +479,35 @@ trait Lowered_Collections
 		return $copy ? $this->string_vector_slot($source) : $source;
 	}
 
-	/** Convert one element before appending it to native vector storage. */
-	private function append_native_scalar(scalar_place $slot, ast_expression $value, int $conversion): void
+	/** Read a checked element from a published scalar vector and preserve its word representation. */
+	private function native_scalar_vector_read(ast_index_expression $source): string
 	{
-		if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($value);
+		$out = $this->function->place();
+		$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call(
+			$source->receiver, 'at', $source->index, $out, float_result_bits: $source->type_def() === type_float64::instance()));
+		return $this->function->load($out);
+	}
+
+	/** Convert the value once, then apply the published append or checked store. */
+	private function write_native_scalar_vector(scalar_place $slot, ast_expression $value, int $conversion, int|string|null $index = null): void
+	{
 		$floating = $slot->type === 'vector_float64';
 		$type = $floating ? type_vector_float64::instance() : type_vector_bool_t::instance();
-		$recipe = new cpp_inline_adapter($slot->type . '_append', [
-			new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference),
-			new cpp_adapter_parameter($type->element_type, 'value', cpp_adapter_mode::value),
-		], type_void::instance(), $type->lower_cpp_append_value('target', 'value') . ';', false, headers: $type->cpp_headers());
-		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], [
-			new lowered_runtime_argument($slot->type . '_ref', $slot),
-			new lowered_runtime_argument($floating ? 'float64_bits' : 'bool', $floating ? $this->float_operand($value) : $this->value($value)),
-		], null, adapter: new lowered_native_adapter($recipe));
+		$parameters = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)];
+		$arguments = [new lowered_runtime_argument($slot->type . '_ref', $slot)];
+		if ($index !== null) {
+			$parameters[] = new cpp_adapter_parameter(type_int64::instance(), 'index', cpp_adapter_mode::value);
+			$arguments[] = new lowered_runtime_argument('exact_int', $index);
+		}
+		$element = $type->write_type();
+		$parameters[] = new cpp_adapter_parameter($element, 'value', cpp_adapter_mode::value);
+		$arguments[] = new lowered_runtime_argument($floating ? 'float64_bits' : 'bool', $this->word_operand($element, $value, $conversion));
+		$operation = $index === null ? 'append' : 'store';
+		$body = $index === null ? $type->lower_cpp_append_value('target', 'value') : $type->lower_cpp_write('target', 'index', 'value');
+		$recipe = new cpp_inline_adapter($slot->type . '_' . $operation, $parameters,
+			type_void::instance(), $body . ';', false, headers: $type->cpp_headers());
+		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $arguments, null,
+			adapter: new lowered_native_adapter($recipe));
 	}
 
 	private function vector_local(ast_local_declaration $local): void
@@ -513,8 +528,8 @@ trait Lowered_Collections
 			? $this->runtime_binding($source, $source->type_def()) : null;
 		if ($direct || $transform !== null || $join || $hash_read || $source instanceof ast_collection_expression) $this->function->define(scalar_opcode::vector_init, [$place]);
 		else {
+			// A readonly variadic pack can also supply the elements of a by-value vector snapshot.
 			$from = $source instanceof ast_index_expression ? $this->sequence_source($source) : $this->pack($source);
-			if (!$from instanceof scalar_place) Scalar_Lowering::unsupported($source);
 			$this->function->define(scalar_opcode::vector_copy, [$place, $from]);
 		}
 		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::vector, $place);

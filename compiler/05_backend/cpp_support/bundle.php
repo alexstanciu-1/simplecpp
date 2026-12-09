@@ -48,6 +48,9 @@ final readonly class cpp_bundle_snapshot
 /** Publishes a generated program and its manifest, retiring only obsolete artifacts owned by the previous manifest. */
 final class Cpp_Bundle
 {
+	/** Compatibility identity for previously published IR C++ output. */
+	private const LOWERING = 'lowered-ir-cpp-v27';
+
 	private const FORMAT = 'scpp-cpp-program-v3';
 
 	/**
@@ -203,14 +206,14 @@ final class Cpp_Bundle
 	 * @return mixed[]|null
 	 */
 	public static function reuse(string $directory, array $state /** array<string,mixed> */,
-		array $previous /** array<string,mixed> */, cpp_bundle_lowering $lowering = cpp_bundle_lowering::current, array $native_models = []): ?array /** array<string,mixed> */
+		array $previous /** array<string,mixed> */, array $native_models = []): ?array /** array<string,mixed> */
 	{
 		$path = $directory . '/manifest.json';
 		if (is_link($directory) || is_link($path) || is_link($directory . '/units') || (!is_file($path))) {
 			return null;
 		}
 		$data = $previous;
-		if (($data === []) || (($data['format'] ?? null) !== self::FORMAT) || (($data['build']['lowering'] ?? null) !== $lowering->value)
+		if (($data === []) || (($data['format'] ?? null) !== self::FORMAT) || (($data['build']['lowering'] ?? null) !== self::LOWERING)
 			|| (($data['native_models'] ?? []) !== self::export_set($native_models))
 			|| (($data['build']['inputs'] ?? null) !== $state)
 			|| (!is_array($data['build']['artifacts'] ?? null))
@@ -243,10 +246,10 @@ final class Cpp_Bundle
 	 * @param array<string,mixed> $manifest
 	 * @return array<string,array>
 	 */
-	public static function partition_history(array $manifest, cpp_bundle_lowering $lowering): array
+	public static function partition_history(array $manifest): array
 	{
-		$owner = $manifest['partition_lowering'] ?? $manifest['build']['lowering'] ?? cpp_bundle_lowering::current->value;
-		return $owner === $lowering->value ? ($manifest['partitions'] ?? []) : [];
+		$owner = $manifest['partition_lowering'] ?? $manifest['build']['lowering'] ?? null;
+		return $owner === self::LOWERING ? ($manifest['partitions'] ?? []) : [];
 	}
 
 	/** Retire confirmed source digests without touching generated C++ or acknowledging another writer's build.
@@ -278,10 +281,8 @@ final class Cpp_Bundle
 	 */
 	public static function write(string $directory, cpp_program_output $output,
 		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */ = null,
-		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $provider_sites /** array<string,array> */ = [],
-		?cpp_bundle_lowering $lowering = null): void
+		array|cpp_bundle_snapshot|null $previous /** array<string,mixed> */ = null, array $provider_sites /** array<string,array> */ = []): void
 	{
-		$lowering ??= $output->lowering;
 		$directory = rtrim($directory, '/');
 		if (($directory === '') || is_link($directory) || is_link($directory . '/units')
 			|| is_link($directory . '/manifest.json')) {
@@ -290,7 +291,7 @@ final class Cpp_Bundle
 		if (!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory)) {
 			throw new \RuntimeException('Cannot create output directory: ' . $directory);
 		}
-		self::with_lock($directory, true, static function () use ($directory, $output, $inputs, $state, $previous, $provider_sites, $lowering): void {
+		self::with_lock($directory, true, static function () use ($directory, $output, $inputs, $state, $previous, $provider_sites): void {
 			$manifest = $directory . '/manifest.json';
 			if (is_link($manifest) || is_link($directory . '/units')) {
 				throw new \RuntimeException('Expected a dedicated nonsymlink program output directory');
@@ -304,7 +305,7 @@ final class Cpp_Bundle
 				$matches = $previous === null || $previous === $current;
 			}
 			if (!$matches) throw new \RuntimeException('Program bundle changed during compilation: retry the build');
-			self::write_locked($directory, $output, $inputs, $state, $current, $provider_sites, $lowering);
+			self::write_locked($directory, $output, $inputs, $state, $current, $provider_sites);
 		});
 	}
 
@@ -317,7 +318,7 @@ final class Cpp_Bundle
 	 */
 	private static function write_locked(string $directory, cpp_program_output $output,
 		array $inputs /** list<string> */, ?array $state /** array<string,mixed> */,
-		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array> */, cpp_bundle_lowering $lowering): void
+		array $previous /** array<string,mixed> */, array $provider_sites /** array<string,array> */): void
 	{
 		$manifest = $directory . '/manifest.json';
 		$old = array_merge($previous['translation_units'] ?? [], $previous['headers'] ?? []);
@@ -362,7 +363,7 @@ final class Cpp_Bundle
 			if (isset($part['files'])) $part['files'] = array_map($published, $part['files']);
 			$data['partitions'][$source] = $part;
 		}
-		if ($output->partitions && $lowering !== cpp_bundle_lowering::current) $data['partition_lowering'] = $lowering->value;
+		if ($output->partitions) $data['partition_lowering'] = self::LOWERING;
 		if ($output->native_models) $data['native_models'] = self::export_set($output->native_models);
 		if ($output->source_root) $data['source_root'] = $output->source_root;
 		if ($output->link_inputs !== []) {
@@ -393,7 +394,7 @@ final class Cpp_Bundle
 					}
 					$artifacts[$path] = ['mtime' => $stat['mtime'], 'size' => $stat['size']];
 				}
-				$data['build'] = ['lowering' => $lowering->value, 'inputs' => $state, 'metadata' => $data, 'artifacts' => $artifacts];
+				$data['build'] = ['lowering' => self::LOWERING, 'inputs' => $state, 'metadata' => $data, 'artifacts' => $artifacts];
 				if ($provider_sites !== []) $data['build']['provider_sites'] = $provider_sites;
 			}
 			$text = json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT) . "\n";

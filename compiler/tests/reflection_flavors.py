@@ -49,9 +49,8 @@ with tempfile.TemporaryDirectory() as tmp:
     manifest = root/'module.json'
     for options, succeeds in [({}, True), ({'reflection': True}, False), ({'reflection': 'yes'}, False)]:
         manifest.write_text(json.dumps({'entry':path.name, 'sources':[path.name], **options}))
-        for flags in ([], ['--legacy-cpp']):
-            result = subprocess.run(cli+['project', root, facts, root/'out', *flags], capture_output=True, text=True)
-            assert (result.returncode == 0) == succeeds, result
-            if not succeeds:
-                diagnostic = 'reflection must be a boolean' if options['reflection'] == 'yes' else 'Generated reflection is disabled'
-                assert diagnostic in result.stderr, result
+        result = subprocess.run(cli+['project', root, facts, root/'out'], capture_output=True, text=True)
+        assert (result.returncode == 0) == succeeds, result
+        if not succeeds:
+            diagnostic = 'reflection must be a boolean' if options['reflection'] == 'yes' else 'Generated reflection is disabled'
+            assert diagnostic in result.stderr, result

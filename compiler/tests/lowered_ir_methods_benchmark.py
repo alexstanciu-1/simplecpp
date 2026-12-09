@@ -11,7 +11,7 @@ import time
 root = Path(__file__).resolve().parents[2]
 env = {**os.environ, 'XDEBUG_MODE': 'off'}
 clang = ['clang++-18', '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
-modes = ['current-cpp', 'cpp', 'llvm']
+modes = ['cpp', 'llvm']
 expected = {'dispatch': b'5:15:16:R17:5S', 'callables': b'16:11:10:5:12:12:12:12:15:11:19DE'}
 
 def run(cmd):

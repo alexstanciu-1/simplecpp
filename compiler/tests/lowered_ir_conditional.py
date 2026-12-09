@@ -12,7 +12,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 fixture = root / 'compiler/tests/fixtures/lowered_ir/conditional_values'
 native = root / 'compiler/05_backend/emit_llvm/native'
-modes = ['current-cpp', 'cpp', 'llvm']
+modes = ['cpp', 'llvm']
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')

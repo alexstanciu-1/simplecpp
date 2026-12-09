@@ -16,7 +16,7 @@ parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 args = parser.parse_args()
 env = {**os.environ, 'XDEBUG_MODE': 'off'}
-modes = ['current-cpp', 'cpp', 'llvm']
+modes = ['cpp', 'llvm']
 clang = [args.clang, '-stdlib=libc++', '-O2', '-std=c++23', '-I', root / 'runtime/generated/public']
 
 def run(command):

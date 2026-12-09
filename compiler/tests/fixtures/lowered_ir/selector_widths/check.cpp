@@ -3,21 +3,12 @@
 
 int main() {
     App::selected::row_batch rows;
-#ifdef CURRENT_CPP
-    auto owner = App::make_amounts_(UINT64_MAX);
-    auto& model = *owner.operator->();
-    constexpr auto selection = catalog::selection::use_amounts;
-    catalog::bind_rows(model, selection, 1, rows);
-    auto wire = catalog::encode_selected(model, selection).value();
-    auto decode = catalog::decode_selected<selection>;
-#else
     auto* owner = fn_make_amounts(UINT64_MAX);
     scpp_ir::scope_drop guard{owner, scpp_ir::drop_shared};
     auto* model = catalog::borrow(owner);
     catalog::bind_rows(model, 1, rows);
     auto wire = catalog::encode_selected(model).value();
     auto decode = catalog::decode_selected;
-#endif
     assert(rows.rows.size() == 1 && rows.cells.size() == 6);
     assert(std::get<scpp::int64>(rows.cells[0].value) == INT8_MIN);
     assert(std::get<scpp::int64>(rows.cells[1].value) == INT16_MIN);

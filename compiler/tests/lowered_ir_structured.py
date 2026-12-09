@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-structured-') as tmp:
         input_text = source.read_text().split('$key=cli_argc()')[0]
         source = work / 'stress.phs'
         source.write_text(input_text + 'return nested(120000)===720000 ? 17 : 1;')
-    for mode, ext in [('structured-dump', 'ir'), ('current-cpp', 'cpp'), ('structured-cpp', 'cpp'), ('structured-llvm', 'll')]:
+    for mode, ext in [('structured-dump', 'ir'), ('structured-cpp', 'cpp'), ('structured-llvm', 'll')]:
         target = work / f'{mode}.{ext}'
         emit(mode, source, target)
         if not args.stress and mode.startswith('structured-'):
@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-structured-') as tmp:
         unsupported = work / 'outside.phs'
         floating = work / 'float.phs'
         floating.write_text('function f(float $n): float { return $n; } return f(1.5) === 1.5 ? 7 : 9;')
-        for mode, ext in [('current-cpp', 'cpp'), ('structured-cpp', 'cpp'), ('structured-llvm', 'll')]:
+        for mode, ext in [('structured-cpp', 'cpp'), ('structured-llvm', 'll')]:
             target = work / f'float.{ext}'
             emit(mode, floating, target)
             entry = root / 'compiler/05_backend/emit_llvm/native/entry.cpp'

@@ -55,11 +55,10 @@ final class Selector_Command
 	 */
 	public static function run(array $args): int
 	{
-		$legacy = end($args) === '--legacy-cpp';
-		if ($legacy) array_pop($args);
 		$flavor = flavor::tryFrom($args[2] ?? '');
-		if (count($args) < 7 || ($flavor === null && $args[2] !== 'project')) {
-			fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...] [--legacy-cpp]\n");
+		if (count($args) < 7 || ($flavor === null && $args[2] !== 'project')
+			|| array_any(array_slice($args, 6), static fn(string $path): bool => str_starts_with($path, '--'))) {
+			fwrite(\STDERR, "Usage: php main.php selector-writer <flavor|project> <model|module> <facts.json> <catalog> <selection.phs> [...]\n");
 			return 2;
 		}
 		$frontend = new Source_Frontend();
@@ -91,7 +90,7 @@ final class Selector_Command
 			throw new diagnostic($expression->source(), $expression->byte_start(), 'Expected a record selector root');
 		}
 		ksort($selections, SORT_STRING);
-		fwrite(\STDOUT, Selector_Writer::emit($selections, $name, $namespace, exported_models: !$legacy));
+		fwrite(\STDOUT, Selector_Writer::emit($selections, $name, $namespace));
 		return 0;
 	}
 }

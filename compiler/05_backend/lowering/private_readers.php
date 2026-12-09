@@ -43,7 +43,7 @@ final class Lowered_Private_Readers
 	public static function operands(ast_call_expression $site, ast_function_declaration $fn): ?array
 	{
 		if (!$site->has_direct_signature() || $site->receiver !== null || ($site->unpacked ?? false)) return null;
-		$slots = $site->named->slots ?? array_keys($site->arguments);
+		$slots = isset($site->named) ? array_slice($site->named->slots, 0, count($site->arguments)) : array_keys($site->arguments);
 		$positions = array_flip($slots);
 		$collection = $positions[0] ?? null;
 		if ($collection === null) return null;

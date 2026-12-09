@@ -64,4 +64,4 @@ $c=scan("if ?",0); echo $c->error,"|",count($c->tokens),"|",$c->reason;
 return 0;
 """)
         with ThreadPoolExecutor(max_workers=3) as pool:
-            list(pool.map(lambda mode: verify(mode, app, work), ('current-cpp', 'cpp', 'llvm')))
+            list(pool.map(lambda mode: verify(mode, app, work), ('cpp', 'llvm')))

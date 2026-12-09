@@ -16,7 +16,7 @@ parser.add_argument('--native-builds', type=int, default=3)
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 native = root / 'compiler/05_backend/emit_llvm/native'
-modes = ['current-cpp', 'cpp', 'llvm']
+modes = ['cpp', 'llvm']
 
 
 def emit(mode, source, out):

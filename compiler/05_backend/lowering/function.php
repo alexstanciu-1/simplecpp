@@ -609,8 +609,13 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($statement)] = $this->string_vector_operand($statement->initializer, true);
 			} elseif ($plain_local && $statement->type_def() === type_vector_int64::instance()) {
 				$this->vector_local($statement);
-			} elseif ($statement instanceof ast_append_statement && ($statement->receiver->type_def() instanceof type_vector_float64 || $statement->receiver->type_def() instanceof type_vector_bool_t)) {
-				$this->append_native_scalar($this->reference($statement->receiver), $statement->value, $statement->conversion());
+			} elseif (($statement instanceof ast_append_statement || $statement::class === ast_index_assignment::class)
+				&& ($statement->receiver->type_def() instanceof type_vector_float64 || $statement->receiver->type_def() instanceof type_vector_bool_t)) {
+				$this->scoped(function () use ($statement) {
+					$slot = $this->collection_place($statement->receiver);
+					$index = $statement instanceof ast_index_assignment ? $this->value($statement->index) : null;
+					$this->write_native_scalar_vector($slot, $statement->value, $statement->conversion(), $index);
+				});
 			} elseif ($statement instanceof ast_append_statement && $statement->receiver->type_def() === type_vector_int64::instance()) {
 				$this->scoped(function () use ($statement) {
 					$slot = $this->pack($statement->receiver);

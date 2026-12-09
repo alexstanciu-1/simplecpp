@@ -178,7 +178,8 @@ trait Scalar_Calls
 		if ($site->receiver !== null && !$site->runtime_binding()?->type_qualified && $site->member_separator !== token_kind::scope
 			&& in_array($site->name, ['has', 'remove', 'clear'], true) && count($site->arguments) === ($site->name === 'clear' ? 0 : 1)) {
 			$type = $site->receiver->type_def();
-			if ($site->name === 'remove' && self::nested_sequence($type)) {
+			if ($site->name === 'remove' && (self::nested_sequence($type)
+				|| ($type instanceof vector_type_definition && Lowered_Declarations::shared_slot($type->element_type)))) {
 				$out = $this->function->place();
 				$this->scoped(function () use ($site, $out) {
 					$slot = $this->sequence_source($site->receiver);

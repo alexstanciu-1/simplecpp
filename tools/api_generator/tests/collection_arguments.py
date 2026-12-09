@@ -21,7 +21,6 @@ echo Lowered_Cpp_Program::standalone((new Source_Frontend())->prepare($file, new
 BULK_PROBE = r'''
 use scpp\compiler\{Cpp_List_Initialization, Source_Frontend, ast_keyed_collection_expression, entry_target, flavor, source_file};
 require $argv[1];
-require_once dirname((new ReflectionClass(Source_Frontend::class))->getFileName(), 2) . '/05_backend/cpp/initialization.php';
 $file = new source_file('collections', $argv[3], flavor::from($argv[2]));
 $entry = (new Source_Frontend())->prepare($file, new entry_target(31));
 $literal = $entry->body()->statements[0]->initializer;

@@ -12,7 +12,7 @@ final class Selector_Writer
 	/** Intern canonical subtrees, combine the demanded fields per type and publish a header.
 	 * @param array<string,array<int,array<string,mixed>>> $selections
 	 */
-	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App', bool $exported_models = false): string
+	public static function emit(array $selections, string $catalog = 'projection', string $namespace = 'App'): string
 	{
 		$models = $shapes = $roots = $body = $entries = $slots = $writers = $relations = $options = $cases = [];
 		$prefix = $namespace === '' ? '::' : '::' . $namespace . '::';
@@ -88,7 +88,7 @@ final class Selector_Writer
 		$cases = implode(' ', $cases);
 		$definitions = implode("\n", array_merge($initializers, $body));
 		$readers = Selector_Decoder::emit($entries,$models,$roots);
-		$model_header = $exported_models ? '#include "native_models.hpp"' : '';
+		$model_header = '#include "native_models.hpp"';
 		$id = hash('sha256', $definitions . $readers . $options . $catalog . $model_header);
 		$catalog_namespace = $namespace === '' ? 'selectors' : $namespace . '::selectors';
 		$support = Model_Reflection::support() . file_get_contents(__DIR__ . '/../native/selector_batch.hpp')

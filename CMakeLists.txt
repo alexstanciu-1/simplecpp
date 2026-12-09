@@ -472,7 +472,6 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_destination_append.py $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_lowered_sequence_assignment COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_sequence_assignment.py --archive $<TARGET_FILE:scpp_runtime>)
-  add_test(NAME compiler_lowered_ir_destination_append COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/destination_append.py --ir-cpp --quick-runtime $<TARGET_FILE:scpp_runtime>)
   add_test(NAME compiler_vector_operations COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/vector_operations.php)
   scpp_fixture_test(vector_operations php php-negative php-append-atomic-overflow php-replace-conversion-before-bounds)
   add_test(NAME compiler_carrier_values COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/carrier_values.php)

@@ -68,6 +68,6 @@ def check(mode, work):
 
 
 with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as pool:
-    jobs = [pool.submit(check, mode, Path(tmp)) for mode in ('current-cpp', 'cpp', 'llvm')]
+    jobs = [pool.submit(check, mode, Path(tmp)) for mode in ('cpp', 'llvm')]
     for job in jobs:
         job.result()

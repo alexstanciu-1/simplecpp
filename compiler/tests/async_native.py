@@ -88,15 +88,13 @@ def prove_callback_and_alias(work):
     ])
 
 
-def prove(work, legacy=False, cases=()):
+def prove(work, cases=()):
     work.mkdir(parents=True, exist_ok=True)
     prove_callback_and_alias(work / 'callback-and-alias')
     path = work / 'fixtures.json'
-    flags = ['--legacy-cpp'] if legacy else []
-    success(run(['php', ROOT / 'compiler/tests/async.php', path, *flags]))
+    success(run(['php', ROOT / 'compiler/tests/async.php', path]))
     fixtures = json.loads(path.read_text())
     if cases:
-        assert not legacy, 'The legacy rebuild counts require the complete fixture sequence'
         assert set(cases) <= fixtures.keys(), set(cases) - fixtures.keys()
     report = {}
     previous = {}
@@ -105,16 +103,9 @@ def prove(work, legacy=False, cases=()):
             continue
         flavor, step = key.split('_')
         report[key] = build(work / flavor, fixture)
-        if legacy:
-            assert report[key]['objects'] == fixture['objects'], (key, report[key])
-        elif previous.get(flavor) == fixture['files']:
+        if previous.get(flavor) == fixture['files']:
             assert report[key]['objects'] == 0, (key, report[key])
         previous[flavor] = fixture['files']
-        if legacy and flavor.endswith('params') and int(step) in (83, 89):
-            assert report[key]['group_reused'], (key, 'expected grouped object reuse')
-        if legacy and flavor.endswith('params') and int(step) == 90:
-            symbols = success(run(['nm', '-C', work / flavor / 'program'])).stdout
-            assert 'scpp_async_task_' not in symbols
         build(work / ('fresh-' + key), {**fixture, 'files': fixture['fresh_files']})
     (work / 'timings.json').write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
@@ -123,7 +114,6 @@ def prove(work, legacy=False, cases=()):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--legacy-cpp', action='store_true', help='replay the historical task-publication baseline')
     parser.add_argument('--cases', nargs='+', default=(), help='execute selected replay fixtures')
     parser.add_argument('--quick', action='store_true', help='check callback, alias and edit recovery')
     args = parser.parse_args()
@@ -132,4 +122,4 @@ if __name__ == '__main__':
         if args.quick:
             prove_callback_and_alias(work)
         else:
-            prove(work, args.legacy_cpp, args.cases)
+            prove(work, args.cases)

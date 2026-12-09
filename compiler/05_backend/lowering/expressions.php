@@ -175,6 +175,7 @@ trait Scalar_Expressions
 			$this->scoped(fn() => $this->object_access($value, $this->owner_snapshot(builtin_drop::shared, $value->operand), $result));
 			return $this->function->load($result);
 		}
+		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof type_vector_bool_t) return $this->native_scalar_vector_read($value);
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof hash_type_definition) return $this->hash_read($value);
 		if ($value instanceof ast_await_expression) {
 			if ($value->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($value);

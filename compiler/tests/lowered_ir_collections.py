@@ -1,4 +1,4 @@
-"""Verify collection fixtures on three backends; optionally time traversal alone on dev002."""
+"""Verify collection fixtures on both IR backends; optionally time traversal alone on dev002."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -19,7 +19,7 @@ args = parser.parse_args()
 env = dict(os.environ, XDEBUG_MODE='off')
 clang = [args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public']
 archive = args.archive
-modes = ['current-cpp', 'cpp', 'llvm']
+modes = ['cpp', 'llvm']
 fixture = root / 'compiler/tests/fixtures/lowered_ir' / args.case
 if args.benchmark and args.case != 'vector_prices':
     parser.error('The traversal benchmark uses vector_prices')
@@ -59,7 +59,7 @@ def verify(work, mode):
             helpers.append(native / 'owners.cpp')
         if args.case in ('hash_prices', 'owner_hash', 'value_hash', 'hash_literals', 'writable_records', 'hash_named_record_values', 'hash_record_values', 'hash_record_cleanup'):
             helpers.append(native / 'hashes.cpp')
-    if args.case in ('parallel_segments', 'parallel_numeric') and mode != 'current-cpp':
+    if args.case in ('parallel_segments', 'parallel_numeric'):
         helpers.append(native / 'parallel.cpp')
         if mode == 'llvm':
             helpers.extend([native / 'errors.cpp', native / 'hashes.cpp', out / 'runtime_bindings.cpp'])
@@ -162,7 +162,7 @@ def verify(work, mode):
                 p = subprocess.run([binary, *argv], capture_output=True, timeout=5)
                 assert (p.returncode, p.stdout, p.stderr) == result, (mode, p)
         traces(exe)
-        if mode == 'current-cpp':
+        if mode == 'cpp':
             run([*clang, '-fno-elide-constructors', *units, archive, '-o', exe])
             traces(exe)
         return

@@ -1,5 +1,6 @@
 """Edit the scanner's final uses and verify both native output and transfer selection."""
 from pathlib import Path
+import re
 import tempfile
 
 from collection_goal_native import revisions
@@ -22,12 +23,8 @@ if __name__ == '__main__':
             ('scanner', scanner, b'1-1'),
         ]
         revisions(work, 'php', sources, edits, unaffected_source='main.phs')
-        legacy = work / 'legacy'
-        legacy.mkdir()
-        revisions(legacy, 'php', sources, edits, unaffected_source='main.phs', compiler_options=('--legacy-cpp',))
         for revision, moved in enumerate([True, False, True]):
-            units = (legacy / f'php-fresh-{revision}' / 'units').rglob('*.cpp')
-            body, = [code for unit in units if '.tokens = ' in (code := unit.read_text())]
-            assert ('.tokens = std::move(var_items' in body) == moved
-            assert ('.source = std::move(var_text' in body) == moved
-            assert ('#include <utility>' in body) == ('std::move(' in body)
+            body = (work / f'php-fresh-{revision}/units/php/scanner.cpp').read_text()
+            sequence_copy = re.search(r'scpp_ir::sequence s\d+\(s2\);', body)
+            move = re.search(r'= static_cast<scpp_ir::sequence&&>\(s2\);', body)
+            assert bool(move) == moved and bool(sequence_copy) != moved, body

@@ -13,7 +13,7 @@ php compiler/main.php selector-writer project path/to/module.json \
 
 For a single model source, replace `project path/to/module.json` with its flavor and file path, for example `php model.phs`. Use the same target facts and model revision for the catalog and native application. Build the IR → C++ project with `--native-model=NAME` for the root and related model types required by the exported layout. Add the directory containing the published `native_models.hpp` to the native consumer's include path. The catalog includes that header and the consumer links the generated model objects. Use `--native-model=NAME()` to export a source factory when the consumer needs one.
 
-Native visitation and row binding require the core runtime. Selected JSON encoding requires the JSON-enabled runtime headers, and JSON consumers link the JSON and core runtime libraries. For an existing legacy model consumer, pass `--legacy-cpp` to both commands and include the catalog after the model declarations.
+Native visitation and row binding require the core runtime. Selected JSON encoding requires the JSON-enabled runtime headers, and JSON consumers link the JSON and core runtime libraries.
 
 ```cpp
 namespace invoice = App::selectors::catalog_invoice;

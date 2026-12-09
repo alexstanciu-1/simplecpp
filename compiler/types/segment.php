@@ -72,9 +72,9 @@ final class segment_type extends type_definition implements python_index_read_ty
 		return $this->element;
 	}
 
-	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?string $rhs_steps = null): string
 	{
-		$operand = $this->element->lower_cpp_exact_argument($write->value, $write->conversion(), $value, $adapters);
+		$operand = $this->element->lower_cpp_exact_argument($write->value, $write->conversion(), $value);
 		return '{ auto& slot = ' . $this->lower_cpp_index($write->index, $receiver, $key) . '; ' . $rhs_steps . ' slot = ' . $operand . '; }';
 	}
 

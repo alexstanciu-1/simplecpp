@@ -19,38 +19,24 @@ selection = fixture / 'catalog/receipt.phs'
 def check(mode, work):
     out = work / mode
     subprocess.run([args.php, 'compiler/tools/lowered_ir.php', mode, fixture, out,
-                    *([] if mode == 'current-cpp' else [selection])], cwd=root, check=True)
-    units = []
-    if mode == 'current-cpp':
-        model, = (p for p in (out / 'units').rglob('*.cpp') if 'make_receipt_()' in p.read_text())
-        with (out / 'catalog.hpp').open('w') as stream:
-            subprocess.run([args.php, 'compiler/main.php', 'selector-writer', 'php', fixture / 'model.phs',
-                            args.archive.parent / 'native-layout/facts.json', 'receipt', selection, '--legacy-cpp'],
-                           cwd=root, stdout=stream, check=True)
-        setup = f'#include "{model}"\n#include "catalog.hpp"\nnamespace receipt = App::selectors::catalog_receipt;\n'
+                    selection], cwd=root, check=True)
+    ext = '.cpp' if mode == 'cpp' else '.ll'
+    units = [out / ('model' + ext), out / 'selectors' / ('receipt' + ext)]
+    setup = '#include "owner_support.hpp"\n#include "selectors/receipt.hpp"\nnamespace receipt = scpp_ir::selectors::catalog_receipt;\n'
+    if mode == 'cpp':
+        setup += 'namespace scpp_scalar { scpp_ir::control* fn_make_receipt(); scpp_ir::control* fn_empty_receipt(); scpp_ir::control* fn_blank_receipt(); } using scpp_scalar::fn_make_receipt; using scpp_scalar::fn_empty_receipt; using scpp_scalar::fn_blank_receipt;\n'
     else:
-        ext = '.cpp' if mode == 'cpp' else '.ll'
-        units = [out / ('model' + ext), out / 'selectors' / ('receipt' + ext)]
-        setup = '#include "owner_support.hpp"\n#include "selectors/receipt.hpp"\nnamespace receipt = scpp_ir::selectors::catalog_receipt;\n'
-        if mode == 'cpp':
-            setup += 'namespace scpp_scalar { scpp_ir::control* fn_make_receipt(); scpp_ir::control* fn_empty_receipt(); scpp_ir::control* fn_blank_receipt(); } using scpp_scalar::fn_make_receipt; using scpp_scalar::fn_empty_receipt; using scpp_scalar::fn_blank_receipt;\n'
-        else:
-            for unit in units:
-                subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
-            units += [root / 'compiler/05_backend/emit_llvm/native' / f for f in ('owners.cpp', 'cleanup.cpp', 'packs.cpp', 'errors.cpp')]
-            setup += 'extern "C" { scpp_ir::control* fn_make_receipt(); scpp_ir::control* fn_empty_receipt(); scpp_ir::control* fn_blank_receipt(); }\n'
+        for unit in units:
+            subprocess.run(['opt-18', '-passes=verify', '-disable-output', unit], check=True)
+        units += [root / 'compiler/05_backend/emit_llvm/native' / f for f in ('owners.cpp', 'cleanup.cpp', 'packs.cpp', 'errors.cpp')]
+        setup += 'extern "C" { scpp_ir::control* fn_make_receipt(); scpp_ir::control* fn_empty_receipt(); scpp_ir::control* fn_blank_receipt(); }\n'
     native = root / 'compiler/05_backend/native'
     host = out / 'host.cpp'
     host.write_text(setup + r'''
 #include <cassert>
 enum class receipt_visit_error { after_lines };
 using namespace std::literals;
-#ifdef CURRENT_CPP
-constexpr auto selected = receipt::selection::use_receipt;
-#define READ receipt::decode_selected<selected>
-#else
 #define READ receipt::decode_selected
-#endif
 std::string_view bytes(const scpp::string& value) {
     return {value.data(), static_cast<size_t>(value.size())};
 }
@@ -113,14 +99,9 @@ int main() {
     assert(bytes(std::get<scpp::string>(batch.cells[6].value)) == "copied heap-backed memo with M\0N"sv);
     App::selected::row_batch empty_batch;
     for (bool blank : {false,true}) {
-#ifdef CURRENT_CPP
-        auto empty_owner = blank ? App::blank_receipt_() : App::empty_receipt_();
-        receipt::bind_rows(*empty_owner.operator->(), selected, 38, empty_batch);
-#else
         auto* empty_owner = blank ? fn_blank_receipt() : fn_empty_receipt();
         receipt::bind_rows(receipt::borrow(empty_owner), 38, empty_batch);
         scpp_ir::drop_shared(empty_owner);
-#endif
         const auto& memo = empty_batch.cells.back();
         assert(memo.field == "memo");
         if (blank) assert(bytes(std::get<scpp::string>(memo.value)).empty());
@@ -140,13 +121,13 @@ int main() {
     exe = out / 'test'
     subprocess.run([args.clang, '-O2', '-std=c++23', '-stdlib=libc++', '-I', root / 'runtime/generated/public',
                     *(['-fsanitize=address,undefined'] if args.sanitize_owners else []),
-                    '-I', native, *(['-DCURRENT_CPP'] if mode == 'current-cpp' else []),
+                    '-I', native,
                     host, *units, *(['-DCHECK_JSON', args.json] if args.json else []), args.archive, '-o', exe], check=True)
     subprocess.run([exe], check=True, timeout=5)
 
 with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor(max_workers=3) as pool:
     out = Path(work)
-    jobs = [pool.submit(check, mode, out) for mode in ('current-cpp', 'cpp', 'llvm')]
+    jobs = [pool.submit(check, mode, out) for mode in ('cpp', 'llvm')]
     for job in jobs:
         job.result()
     probe = out / 'owner_lifetime'

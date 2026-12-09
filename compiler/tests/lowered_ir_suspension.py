@@ -1,4 +1,4 @@
-"""Check exact suspension, resumption and cleanup traces against the current C++ backend."""
+"""Check exact suspension, resumption and cleanup traces through both IR emitters."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import argparse
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
         subprocess.run([args.php, 'compiler/tools/lowered_ir.php', 'dump', fixtures / (args.case + '.phs'), dump],
                        cwd=root, env=env, check=True, stdout=subprocess.DEVNULL)
         assert dump.read_bytes() == (fixtures / (args.case + '.ir')).read_bytes()
-    modes = ['current-cpp', 'cpp', 'llvm']
+    modes = ['cpp', 'llvm']
     jobs = [pool.submit(check, mode, Path(tmp)) for mode in modes]
     for job in jobs:
         job.result()

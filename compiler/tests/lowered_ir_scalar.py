@@ -12,14 +12,14 @@ fixture = root / 'compiler/tests/fixtures/lowered_ir/total.phs'
 driver = root / 'compiler/tools/lowered_ir.php'
 native = root / 'compiler/05_backend/emit_llvm/native'
 llvm_helpers = (native / 'entry.cpp', native / 'packs.cpp')
-modes = ('current-cpp', 'cpp', 'llvm')
+modes = ('cpp', 'llvm')
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--php', default='php')
 parser.add_argument('--clang', default='clang++-18')
 parser.add_argument('--archive', type=Path, default=root / 'build/clang/libscpp_runtime.a')
 parser.add_argument('--call-guards', action='store_true', help='check rejected borrows and pack bounds')
 parser.add_argument('--record-edits', action='store_true', help='compare emitted units after independent declaration edits')
-parser.add_argument('--flow', action='store_true', help='verify control-flow dumps and all three executables')
+parser.add_argument('--flow', action='store_true', help='verify control-flow dumps and both executables')
 parser.add_argument('--flow-pack', action='store_true', help='check repeated scoped pack allocation across continue')
 parser.add_argument('--flow-exhaust', action='store_true', help='verify lexical while-else exhaustion and break')
 parser.add_argument('--flow-guards', action='store_true', help='check escaping loop transfers, shadowing and skipped failures')
@@ -49,7 +49,6 @@ def emit(mode, source, output):
 
 
 def compare(work, source, exits):
-    baseline = []
     for mode in modes:
         output = work / (mode + ('.ll' if mode == 'llvm' else '.cpp'))
         emit(mode, source, output)
@@ -61,10 +60,6 @@ def compare(work, source, exits):
             run = subprocess.run([exe, *['arg'] * i], capture_output=True)
             observed = (run.returncode, run.stdout, run.stderr)
             assert observed == expected, (mode, observed, expected)
-            if mode == 'current-cpp':
-                baseline.append(observed)
-            else:
-                assert observed == baseline[i]
 
 
 def compare_project(work, project, exits):
@@ -74,7 +69,7 @@ def compare_project(work, project, exits):
         if mode == 'llvm' and args.cross_reference:
             assert 'declare ptr @fn_select_slot(ptr' in (out / 'main.ll').read_text()
         sources = sorted(out.rglob('*.cpp')) if mode != 'llvm' else sorted(out.glob('*.ll'))
-        assert len(sources) == len(list(project.glob('*.phs'))) + (mode == 'current-cpp'), sources
+        assert len(sources) == len(list(project.glob('*.phs'))), sources
         if mode == 'llvm':
             sources.extend(llvm_helpers)
         objects = []

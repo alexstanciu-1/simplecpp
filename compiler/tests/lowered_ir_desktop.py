@@ -66,6 +66,6 @@ with tempfile.TemporaryDirectory() as tmp:
     manifest.write_text(json.dumps({'name': 'desktop', 'general_api': True, 'sources': ['main.phs'],
                                    'dependencies': {'runtime': {'modules': [args.module]}}}))
     with ThreadPoolExecutor(max_workers=3) as pool:
-        jobs = [pool.submit(check, mode, manifest, work) for mode in ('current-cpp', 'cpp', 'llvm')]
+        jobs = [pool.submit(check, mode, manifest, work) for mode in ('cpp', 'llvm')]
         for job in jobs:
             job.result()

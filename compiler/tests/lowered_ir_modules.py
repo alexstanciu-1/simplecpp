@@ -35,7 +35,7 @@ parser.add_argument('--parent-netns', type=int, help=argparse.SUPPRESS)
 parser.add_argument('--mysqli-socket', type=Path, help='Also exercise live operations against this private test server')
 parser.add_argument('--callback-tables', action='store_true', help='Exercise ordered regex replacement tables')
 parser.add_argument('--rewrite-subject', choices=[*TYPES, 'all'], help='Check every published preg_filter/preg_replace rule shape and arity for this subject')
-parser.add_argument('--mode', action='append', choices=('current-cpp', 'cpp', 'llvm'), help='Run only the selected backend(s)')
+parser.add_argument('--mode', action='append', choices=('cpp', 'llvm'), help='Run only the selected backend(s)')
 parser.add_argument('--check-leaks', action='store_true')
 args = parser.parse_args()
 module = 'mysqli_module' if args.mysqli else 'numeric_module' if args.numeric else 'regex_module' if args.regex else 'fcgi_module' if args.fcgi else 'curl_module' if args.curl else 'process_module' if args.process else 'io_module' if args.io else 'json_module' if args.json else 'datetime_module' if args.datetime else 'runtime_module'
@@ -387,6 +387,6 @@ with tempfile.TemporaryDirectory() as tmp:
             raise RuntimeError('MariaDB did not publish port 3306 in the private socket network')
         args.mysqli_socket = sock
         with ThreadPoolExecutor(max_workers=3) as pool:
-            jobs = [pool.submit(check, mode, work) for mode in (args.mode or ('current-cpp', 'cpp', 'llvm'))]
+            jobs = [pool.submit(check, mode, work) for mode in (args.mode or ('cpp', 'llvm'))]
             for job in jobs:
                 job.result()

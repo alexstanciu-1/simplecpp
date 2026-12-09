@@ -31,8 +31,14 @@ def run(args):
 
 def compile_actors(w):
     fixture=here.parent/'db_save'
-    for name in ['invoice.phs','definitions.phs']:
-        (w/name).write_bytes((fixture/name).read_bytes())
+    # The serialization benchmark uses only projected fields. Omit the ORM backlink
+    # in the copied model so both actors use the supported native model export.
+    invoice = (fixture/'invoice.phs').read_text()
+    for line in ('    public weak<InvoiceData> $Owner;\n', '        $item->Owner = weak($v);\n'):
+        assert line in invoice
+        invoice = invoice.replace(line, '', 1)
+    (w/'invoice.phs').write_text(invoice)
+    (w/'definitions.phs').write_bytes((fixture/'definitions.phs').read_bytes())
     (w/'module.json').write_text(json.dumps({'entry':'invoice.phs','sources':['invoice.phs','definitions.phs']}))
     cli=['php',repo/'compiler/main.php']
     selectors=[]
@@ -40,14 +46,17 @@ def compile_actors(w):
         path=w/(name+'.phs')
         path.write_text('return InvoiceData::{'+selection+'};')
         selectors.append(path)
-    (w/'catalog.hpp').write_text(run(cli+['selector-writer','project',w,facts,'invoice',*selectors,'--legacy-cpp']))
-    run(cli+['project',w,facts,w/'out','--legacy-cpp'])
-    units={Path(k).name:w/'out'/v for k,v in json.loads((w/'out/manifest.json').read_text())['sources'].items()}
-    (w/'model.cpp').write_text(f'#include "{units["invoice.phs"]}"\n')
-    flags=['clang++','-std=c++23','-stdlib=libc++','-O3','-g0','-I',w,'-I',repo/'runtime/generated/public']
+    (w/'catalog.hpp').write_text(run(cli+['selector-writer','project',w,facts,'invoice',*selectors]))
+    exports = ('InvoiceData', 'DeliveryNoteData', 'InvoiceItemData', 'make_invoice()')
+    run(cli+['project',w,facts,w/'out',*(f'--native-model={name}' for name in exports)])
+    manifest = json.loads((w/'out/manifest.json').read_text())
+    models = w/'out'/manifest['artifact_names']['units/native_models.hpp']
+    units = [w/'out'/path for path in manifest['translation_units'] if path != 'entry.cpp']
+    flags=['clang++','-std=c++23','-stdlib=libc++','-O3','-g0','-I',w,'-I',models.parent,
+           '-I',repo/'runtime/generated/public']
     for actor in actors[:2]:
         run(flags+(['-DDIRECT'] if actor=='direct' else [])+['-fuse-ld=mold',here/'driver.cpp',
-            units['definitions.phs'],build/'libscpp_json.a',build/'libscpp_runtime.a','-o',w/actor])
+            *units,build/'libscpp_json.a',build/'libscpp_runtime.a','-o',w/actor])
 
 
 def benchmark(w, output):

@@ -1,4 +1,4 @@
-"""Normal build, resident edits and disk reuse with two C++ emitters sharing a build directory."""
+"""Normal build, resident edits and disk reuse with the IR C++ emitter."""
 import argparse
 import hashlib
 import json
@@ -46,10 +46,19 @@ with tempfile.TemporaryDirectory(prefix='scpp-ir-driver-') as scratch:
     assert default.startswith('lowered-ir-cpp-')
     assert not build('--ir-cpp')['rebuilt']
     assert run([exe]) == '17'
-    for flags, legacy in [(('--legacy-cpp',), True), ((), False)]:
-        assert build(*flags)['rebuilt']
-        assert (identity() != default) == legacy and run([exe]) == '17'
-        assert not build(*flags)['rebuilt']
+    before_legacy = (bundle / 'manifest.json').read_bytes(), objects()
+    rejected = subprocess.run([args.php, 'compiler/main.php', 'build', src, args.facts,
+                               bundle, native, tools, '--legacy-cpp'], cwd=root, capture_output=True)
+    assert rejected.returncode == 2 and b'--legacy-cpp' not in rejected.stderr, rejected
+    assert ((bundle / 'manifest.json').read_bytes(), objects()) == before_legacy
+    assert not build()['rebuilt']
+    # A bundle marked with the retired cache identity must be republished once.
+    path = bundle / 'manifest.json'
+    cached = json.loads(path.read_text())
+    cached['build']['lowering'] = 'scoped-business-units-v1'
+    path.write_text(json.dumps(cached))
+    assert build()['rebuilt'] and identity() == default
+    assert objects() == before_legacy[1] and not build()['rebuilt']
     process = subprocess.Popen([args.php, 'compiler/tests/incremental_executable.php', src, bundle],
                                cwd=root, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 

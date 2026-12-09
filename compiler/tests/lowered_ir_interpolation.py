@@ -46,6 +46,6 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
     work = Path(tmp)
     source = work / ('sample.' + args.flavor)
     source.write_text(sources[args.flavor])
-    jobs = [pool.submit(check, mode, source, work) for mode in ('current-cpp', 'cpp', 'llvm')]
+    jobs = [pool.submit(check, mode, source, work) for mode in ('cpp', 'llvm')]
     for job in jobs:
         job.result()

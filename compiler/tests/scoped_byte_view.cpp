@@ -1,5 +1,5 @@
-// Compiled beside the emitted scanner. Exercise both representations and both scan exits.
-#include SCPP_SCANNER_HEADER
+// Includes the emitted scanner. Exercise both representations and both scan exits.
+#include SCPP_SCANNER_UNIT
 #include <scpp/str/checked_byte_view.hpp>
 #include <string>
 #include <cassert>
@@ -17,10 +17,12 @@ int main() {
     for (const auto& original : {std::string{}, std::string("a\0\xff", 3),
             std::string(22, 'a'), std::string(23, 'a'), std::string(512, 'b')}) {
         scpp::string input(original.data(), static_cast<scpp::int64>(original.size()));
-        const auto scan = App::scan_(input, 0);
+        auto argument = input;
+        scpp_scalar::r_Scan scan{};
+        scpp_scalar::fn_scan(scan, argument, 0);
         assert(std::string_view(input.data(), input.size()) == original);
         input = scpp::string("replaced");
-        const auto bytes = scan.source.checked_bytes();
+        const auto bytes = scan.f_source.checked_bytes();
         assert(bytes.size() == static_cast<scpp::int64>(original.size()));
         for (scpp::int64 i = 0; i < bytes.size(); ++i)
             assert(bytes.read(i) == static_cast<unsigned char>(original[i]));
@@ -30,7 +32,7 @@ int main() {
                 assert(std::string_view(error.what()) == "sequence_index_out_of_range");
             }
         }
-        if (original.find('\0') != std::string::npos) assert(scan.error == 1 && scan.tokens.size() == 0);
-        else assert(scan.error == -1 && scan.tokens.size() == (original.empty() ? 0 : 1));
+        if (original.find('\0') != std::string::npos) assert(scan.f_error == 1 && scan.f_tokens.size() == 0);
+        else assert(scan.f_error == -1 && scan.f_tokens.size() == (original.empty() ? 0 : 1));
     }
 }

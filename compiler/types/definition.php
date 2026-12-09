@@ -319,8 +319,6 @@ interface indexed_presence_type
 {
 	public function supports_indexed_presence(): bool;
 	public function lower_cpp_key(ast_expression $syntax, string $key): string;
-	/** Publish the selected overload before emitting the caller. @param array<string,bool> $headers */
-	public function require_entry_probe(Cpp_Concrete_Collections $collections, array &$headers): void;
 }
 
 /** An application specialization supplies the associated key and native probe for a private overload. */
@@ -445,7 +443,7 @@ interface sequence_initializer_type extends indexed_collection_type
 	/** Null selects ordered append; a binding selects private bulk transport. */
 	public function list_initialization(): ?initialization_transport;
 	public function write_type(): type_definition;
-	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value, ?Cpp_Adapters $adapters = null): string;
+	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value): string;
 }
 
 /** Structural traversal selected by the canonical type and its publication. Native uint8. */
@@ -490,7 +488,7 @@ interface index_write_type
 	public function write_type(): type_definition;
 	/** Null permits direct lowering. A staged RHS (including a bare await with no prelude) follows key selection. */
 	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
-		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string;
+		?string $rhs_steps = null): string;
 }
 
 /** An ordinary indexed store may create a missing entry and structurally change the collection. */
@@ -546,9 +544,9 @@ trait collection_keyed_store
 
 	/** Borrow a local key only when evaluating the other operands cannot invalidate it. */
 	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value,
-		?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+		?string $rhs_steps = null): string
 	{
-		$value = $this->write_type()->lower_cpp_exact_argument($write->value, $write->conversion(), $value, $adapters);
+		$value = $this->write_type()->lower_cpp_exact_argument($write->value, $write->conversion(), $value);
 		if ($rhs_steps === null && $write->receiver instanceof ast_name_expression
 			&& $write->receiver->local_binding() instanceof ast_local_declaration
 			&& $write->index instanceof ast_name_expression && $write->index->local_binding() instanceof ast_local_declaration
@@ -575,9 +573,9 @@ trait ordered_keyed_store
 	abstract public function lower_cpp_key(ast_expression $syntax, string $key): string;
 	abstract public function lower_cpp_write(string $receiver, string $key, string $value): string;
 
-	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?Cpp_Adapters $adapters = null, ?string $rhs_steps = null): string
+	public function lower_cpp_store(ast_index_assignment $write, string $receiver, string $key, string $value, ?string $rhs_steps = null): string
 	{
-		$value = $this->write_type()->lower_cpp_exact_argument($write->value, $write->conversion(), $value, $adapters);
+		$value = $this->write_type()->lower_cpp_exact_argument($write->value, $write->conversion(), $value);
 		return '{ const auto write_key = ' . $this->lower_cpp_key($write->index, $key) . '; ' . ($rhs_steps === null ? '' : $rhs_steps . ' ') . 'const auto write_value = ' . $value . '; '
 			. $this->lower_cpp_write($receiver, 'write_key', 'write_value') . '; }';
 	}
@@ -1091,9 +1089,9 @@ abstract class type_definition
 	}
 
 	/** Lower a prepared operand for an overload requiring this exact native representation. */
-	public function lower_cpp_exact_argument(ast_expression $syntax, int $conversion /** uint16 */, string $operand, ?Cpp_Adapters $adapters = null): string
+	public function lower_cpp_exact_argument(ast_expression $syntax, int $conversion /** uint16 */, string $operand): string
 	{
-		return $this->lower_cpp_conversion($conversion, $operand, $syntax, adapters: $adapters);
+		return $this->lower_cpp_conversion($conversion, $operand, $syntax);
 	}
 
 	/** A concrete adapter request for an already-prepared conversion; ordinary conversions need none. */
@@ -1103,14 +1101,12 @@ abstract class type_definition
 	}
 
 	/** Consume transport flags and the already-approved scalar operation; never re-decide admission. */
-	final public function lower_cpp_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null, ?Cpp_Adapters $adapters = null): string
+	final public function lower_cpp_conversion(int $conversion /** uint16 */, string $value, ?ast_expression $syntax = null, ?type_definition $source_type = null): string
 	{
 		$source = $source_type ?? $syntax?->type_def();
 		$request = $this->cpp_conversion_adapter($conversion, $source);
 		if ($request !== null) {
-			if ($adapters === null) throw new \LogicException('Concrete conversion requires private adapter lowering');
-			$value = $adapters->call($request, [$value]);
-			$conversion = $request->continuation;
+			throw new \LogicException('Concrete conversion requires private adapter lowering');
 		}
 		if (($conversion & value_conversion::EXTRACT) !== 0) {
 			if (!($source instanceof carrier_type_definition)) {
@@ -1141,7 +1137,7 @@ abstract class type_definition
 		if ($this instanceof carrier_type_definition) {
 			if ($conversion === value_conversion::forwarded_error) {
 				if ($source instanceof shared_record_type_definition) {
-					$value = $adapters->call(Cpp_Shared_View::request($source, type_registry::exception(), false), [$value]);
+					throw new \LogicException('Forwarded record error requires private adapter lowering');
 				}
 				return $this->cpp_type() . '{' . $value . '}';
 			}
@@ -1155,7 +1151,7 @@ abstract class type_definition
 				return '((void)(' . $value . '), ' . $this->cpp_type() . '{})';
 			}
 			if (($conversion & value_conversion::WRAP) !== 0) {
-				$value = $this->payload_type->lower_cpp_conversion($conversion & value_conversion::OPERATION_MASK, $value, $syntax, $source, $adapters);
+				$value = $this->payload_type->lower_cpp_conversion($conversion & value_conversion::OPERATION_MASK, $value, $syntax, $source);
 				return $this->cpp_type() . '{static_cast<' . $this->payload_type->cpp_type() . '>(' . $value . ')}';
 			}
 		}

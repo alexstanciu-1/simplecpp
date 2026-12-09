@@ -230,7 +230,7 @@ trait Lowered_Hashes
 	}
 
 	/** Use the published collection method and its receiver passing mode. */
-	private function native_collection_call(ast_expression $receiver, string $method, ?ast_expression $key, ?scalar_place $out, int $conversion = value_conversion::identity): lowered_runtime_call
+	private function native_collection_call(ast_expression $receiver, string $method, ?ast_expression $key, ?scalar_place $out, int $conversion = value_conversion::identity, bool $float_result_bits = false): lowered_runtime_call
 	{
 		if ($receiver instanceof ast_index_expression && self::native_collection($receiver->receiver->type_def())) {
 			$place = $this->opaque_slot($receiver->type_def());
@@ -253,7 +253,7 @@ trait Lowered_Hashes
 			else Scalar_Lowering::unsupported($key);
 			$args[] = new lowered_runtime_argument($operand instanceof scalar_place ? 'string' : 'exact_int', $operand);
 		}
-		return new lowered_runtime_call($method, $receiver->type_def()->cpp_headers()[0], $args, $out, native_access::method);
+		return new lowered_runtime_call($method, $receiver->type_def()->cpp_headers()[0], $args, $out, native_access::method, float_result_bits: $float_result_bits);
 	}
 
 	/** These scalar tables have a concrete runtime ABI shared with native function parameters. */

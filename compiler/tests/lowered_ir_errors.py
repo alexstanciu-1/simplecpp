@@ -1,4 +1,4 @@
-"""Compile each error-handling fixture across three paths and compare all observable outputs."""
+"""Compile each error-handling fixture through both IR emitters and compare all observable outputs."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -58,6 +58,6 @@ with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=3) as 
                           (['fail'], (0, b'17:Bsame:parent:DF17:DIOreplacement', b''))],
     }
     jobs = [pool.submit(verify, mode, case, Path(tmp), expected)
-            for case, expected in cases.items() if args.case in (None, case) for mode in ('current-cpp', 'cpp', 'llvm')]
+            for case, expected in cases.items() if args.case in (None, case) for mode in ('cpp', 'llvm')]
     for job in jobs:
         job.result()
