@@ -248,16 +248,21 @@ abstract class ast_construction_expression extends ast_invocation_expression
 
 	/** CONSTRUCTOR */
 	/** @param ast_expression[] $arguments */
-	###:migration_stub:class:ast_construction_expression:method:__construct
 	###:migration_issue:default:class:ast_construction_expression:method:__construct:parameter:arguments:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_construction_expression:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_expression> $arguments,
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_expression> $arguments,
 		set:$named = null, set:$unpacked = false)
 	{
 		parent::__construct($start, $end, $arguments);
-		throw new \Exception("Unported class:ast_construction_expression:method:__construct");
 	}
 
+	protected static function attach_arguments(ast_construction_expression $node, ?ast_type_reference $target): void
+	{
+		$children vector<ast_node> = [];
+		foreach ($node->arguments as $argument) { $children[] = $argument; }
+		if ($target !== null) { $children[] = $target; }
+		ast_node::attach_children($node, $children);
+	}
 	/** METHODS */
 	public override function has_unpacked_tail(): bool
 	{
@@ -286,6 +291,11 @@ abstract class ast_construction_expression extends ast_invocation_expression
 /** Prepared invocation view over the values owned by a contextual record literal. */
 final class ast_data_construction extends ast_construction_expression
 {
+	public static function create(uint32 $start, uint32 $end, vector<ast_expression> $arguments = [],
+		?Named_Arguments $named = null, bool $unpacked = false): ast_data_construction
+	{
+		return new ast_data_construction($start, $end, $arguments, $named, $unpacked);
+	}
 }
 
 /** Internal named signature over public instance fields; ordinary positional construction stays independent. */
@@ -344,6 +354,13 @@ final class data_constructor_signature implements named_argument_target, argumen
 /** Inline declaration initializer, e.g. $p Point; or $p Point(1, 2); */
 final class ast_struct_default extends ast_construction_expression
 {
+	public static function create(uint32 $start, uint32 $end, vector<ast_expression> $arguments = [],
+		?Named_Arguments $named = null, bool $unpacked = false): ast_struct_default
+	{
+		$node = new ast_struct_default($start, $end, $arguments, $named, $unpacked);
+		ast_construction_expression::attach_arguments($node, null);
+		return $node;
+	}
 }
 
 /** Shared construction, e.g. new Point(1, 2). The inherited expression fact holds shared<Point>. */
@@ -353,15 +370,20 @@ final class ast_new_expression extends ast_construction_expression
 	public private(set) ast_type_reference $target;
 
 	/** @param ast_expression[] $arguments */
-	###:migration_issue:child_attachment:class:ast_new_expression:method:__construct Attach $target after construction.
 	###:migration_issue:default:class:ast_new_expression:method:__construct:parameter:arguments:type:array Preserve the collection default when omitted.
 	###:migration_map:class:ast_new_expression:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_type_reference $target, vector<ast_expression> $arguments = [], ?Named_Arguments $named = null, bool $unpacked = false)
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ast_type_reference $target, vector<ast_expression> $arguments = [], ?Named_Arguments $named = null, bool $unpacked = false)
 	{
 		parent::__construct($start, $end, $arguments, $named, $unpacked);
 		$this->target = $target;
 	}
 
+	public static function create(uint32 $start, uint32 $end, ast_type_reference $target, vector<ast_expression> $arguments = [], ?Named_Arguments $named = null, bool $unpacked = false): ast_new_expression
+	{
+		$node = new ast_new_expression($start, $end, $target, $arguments, $named, $unpacked);
+		ast_construction_expression::attach_arguments($node, $node->target);
+		return $node;
+	}
 }
 
 /** Whole-value field access, e.g. $p->x or p.x. */
@@ -572,14 +594,21 @@ final class ast_base_initialization extends ast_construction_expression
 	public private(set) ?ast_type_reference $target;
 
 	/** @param ast_expression[] $arguments */
-	###:migration_issue:child_attachment:class:ast_base_initialization:method:__construct Attach $target after construction.
 	###:migration_map:class:ast_base_initialization:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_expression> $arguments,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_expression> $arguments,
 		bool $explicit, ?ast_type_reference $target = null, ?Named_Arguments $named = null, bool $unpacked = false)
 	{
 		parent::__construct($start, $end, $arguments, $named, $unpacked);
 		$this->explicit = $explicit;
 		$this->target = $target;
+	}
+
+	public static function create(uint32 $start, uint32 $end, vector<ast_expression> $arguments,
+		bool $explicit, ?ast_type_reference $target = null, ?Named_Arguments $named = null, bool $unpacked = false): ast_base_initialization
+	{
+		$node = new ast_base_initialization($start, $end, $arguments, $explicit, $target, $named, $unpacked);
+		ast_construction_expression::attach_arguments($node, $node->target);
+		return $node;
 	}
 }
 

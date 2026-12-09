@@ -540,8 +540,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	 * $start: token position.
 	 * $end: exclusive token position.
 	 */
-	###:migration_issue:child_attachment:class:ast_assignment_statement:method:__construct Attach $value after construction.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		string $name,
 		ast_expression $value, assignment_intent $intent, ?binary_operator $operator = null)
 	{
@@ -551,6 +550,14 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		$this->operator = $operator;
 	}
 
+	public static function create_assignment_statement(uint32 $start, uint32 $end,
+		string $name,
+		ast_expression $value, assignment_intent $intent, ?binary_operator $operator = null): ast_assignment_statement
+	{
+		$node = new ast_assignment_statement($start, $end, $name, $value, $intent, $operator);
+		$node->value->attach($node);
+		return $node;
+	}
 	/** METHODS */
 	/** A literal integer or a direct local read permits the simple compound lowering. */
 	###:migration_stub:class:ast_assignment_statement:method:simple_compound_rhs
@@ -645,13 +652,18 @@ final class ast_property_compound extends ast_assignment_statement
 {
 	public private(set) ast_storage_root $target;
 
-	###:migration_issue:child_attachment:class:ast_property_compound:method:__construct Attach $target after construction.
-	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, uint32 $end /** uint32 */)
+	private function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, uint32 $end /** uint32 */)
 	{
 		parent::__construct($target->start, $end, ast_storage_root::write_name($target), $value, assignment_intent::existing_binding, $operator);
 		$this->target = $target;
 	}
 
+	public static function create(ast_storage_root $target, ast_expression $value, binary_operator $operator, uint32 $end): ast_property_compound
+	{
+		$node = new ast_property_compound($target, $value, $operator, $end);
+		ast_node::attach_children($node, [$node->value, $node->target]);
+		return $node;
+	}
 }
 
 /** Discarded-value update, e.g. ++i or i--; no operand copy or synthetic literal is retained. */

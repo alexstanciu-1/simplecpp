@@ -31,6 +31,12 @@ model += 'class ast_collection_expression extends ast_expression { public vector
 model += 'protected function __construct' + section(collections.split('class ast_collection_expression extends', 1)[1],
     'protected function __construct', '/** METHODS */') + '}\n'
 model += 'final class ast_tuple_expression' + section(collections, 'final class ast_tuple_expression', '/** One ordered')
+# Use the actual three-level loop constructors and factory with a minimal block payload.
+loops = (structures / 'loops.phs').read_text()
+model += 'abstract class ast_statement extends ast_node {}\nfinal class ast_block extends ast_node {}\n'
+model += 'interface ast_transfer_destination { public function start_position():uint32; }\n'
+model += section(loops, 'namespace scpp\\compiler;', '/** Test before every iteration:')
+model += 'final class ast_while_else_statement' + section(loops, 'final class ast_while_else_statement', '/** Execute the body')
 main = '''
 function reject(ast_node $child, ast_node $candidate, string $reason):bool {
     try { $child->attach($candidate); }
@@ -70,6 +76,17 @@ catch (Exception $error) { if ($error->get_message() !== "AST parent is already 
 $retry ast_index_expression = ast_interpolation_index::create($first, new ast_integer_expression(1, 2), 2);
 if (!($retry instanceof ast_interpolation_index) || $first->parent_node() !== $retry) { return 9; }
 if ($retry->index->parent_node() !== $retry || $original->elements[0] !== $second) { return 10; }
+$body = new ast_block(2, 4);
+$condition = new ast_integer_expression(0, 1);
+$occupied = new ast_block(4, 6);
+$holder = new ast_block(0, 6);
+$occupied->attach($holder);
+try { ast_while_else_statement::create(0, $condition, $body, $occupied); return 14; }
+catch (Exception $error) { if ($error->get_message() !== "AST parent is already settled") { throw $error; } }
+if ($body->parent_node() !== null || $condition->parent_node() !== null || $occupied->parent_node() !== $holder) { return 15; }
+$otherwise = new ast_block(4, 6);
+$loop = ast_while_else_statement::create(0, $condition, $body, $otherwise);
+if ($body->parent_node() !== $loop || $condition->parent_node() !== $loop || $otherwise->parent_node() !== $loop) { return 16; }
 return 8;
 '''
 with TemporaryDirectory() as work:

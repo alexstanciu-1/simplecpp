@@ -12,7 +12,6 @@ abstract class ast_repeating_statement extends ast_statement implements ast_tran
 	{
 		parent::__construct($start, $end);
 		$this->body = $body;
-		$body->attach($this);
 	}
 }
 
@@ -30,7 +29,12 @@ abstract class ast_tested_loop extends ast_loop_statement
 	{
 		parent::__construct($start, $end, $body);
 		$this->condition = $condition;
-		$condition->attach($this);
+		$this->attach_tested_body();
+	}
+
+	protected function attach_tested_body(): void
+	{
+		$this->attach_children([$this->body, $this->condition]);
 	}
 }
 
@@ -52,7 +56,11 @@ final class ast_while_else_statement extends ast_tested_loop
 	public function __construct(int $start /** uint32 */, ast_expression $condition, ast_block $body, public private(set) ast_block $otherwise)
 	{
 		parent::__construct($start, $otherwise->end, $condition, $body);
-		$otherwise->attach($this);
+	}
+
+	protected function attach_tested_body(): void
+	{
+		$this->attach_children([$this->body, $this->condition, $this->otherwise]);
 	}
 }
 
@@ -73,9 +81,7 @@ final class ast_for_statement extends ast_loop_statement
 		ast_block $body, public private(set) scope $scope)
 	{
 		parent::__construct($start, $body->end, $body);
-		foreach ($initializers as $item) $item->attach($this);
-		foreach ($conditions as $item) $item->attach($this);
-		foreach ($updates as $item) $item->attach($this);
+		$this->attach_children([$body, ...$initializers, ...$conditions, ...$updates]);
 	}
 }
 
@@ -144,8 +150,6 @@ final class ast_foreach_statement extends ast_repeating_statement implements ast
 		$this->key = $key;
 		$this->value = $value;
 		$this->scope = $scope;
-		$source->attach($this);
-		$key?->attach($this);
-		$value->attach($this);
+		$this->attach_children([$body, $source, $key, $value]);
 	}
 }

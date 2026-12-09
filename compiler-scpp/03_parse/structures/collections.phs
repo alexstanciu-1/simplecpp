@@ -406,13 +406,18 @@ final class ast_index_compound extends ast_assignment_statement
 	public private(set) ast_index_expression $target;
 
 	/** $end: exclusive token position after the semicolon. */
-	###:migration_issue:child_attachment:class:ast_index_compound:method:__construct Attach $target after construction.
-	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, uint32 $end /** uint32 */)
+	private function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, uint32 $end /** uint32 */)
 	{
 		parent::__construct($target->start, $end, '', $value, assignment_intent::existing_binding, $operator);
 		$this->target = $target;
 	}
 
+	public static function create(ast_index_expression $target, ast_expression $value, binary_operator $operator, uint32 $end): ast_index_compound
+	{
+		$node = new ast_index_compound($target, $value, $operator, $end);
+		ast_node::attach_children($node, [$node->value, $node->target]);
+		return $node;
+	}
 	/** Conditional insertion converts the fallback exactly like an ordinary keyed write. */
 	###:migration_stub:class:ast_index_compound:method:prepare_conditional_store
 	public function prepare_conditional_store(type_definition $element): void

@@ -206,6 +206,12 @@ abstract class ast_construction_expression extends ast_invocation_expression
 		public private(set) ?Named_Arguments $named = null, public private(set) bool $unpacked = false)
 	{
 		parent::__construct($start, $end, $arguments);
+		$this->attach_arguments($arguments);
+	}
+
+	/** @param list<ast_expression> $arguments */
+	protected function attach_arguments(array $arguments): void
+	{
 		if (!($this instanceof ast_data_construction)) foreach ($arguments as $argument) $argument->attach($this);
 	}
 
@@ -275,9 +281,14 @@ final class ast_new_expression extends ast_construction_expression
 	/** @param ast_expression[] $arguments */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_type_reference $target, array $arguments /** list<ast_expression> */ = [], ?Named_Arguments $named = null, bool $unpacked = false)
 	{
-		parent::__construct($start, $end, $arguments, $named, $unpacked);
 		$this->target = $target;
-		$target->attach($this);
+		parent::__construct($start, $end, $arguments, $named, $unpacked);
+	}
+
+	/** @param list<ast_expression> $arguments */
+	protected function attach_arguments(array $arguments): void
+	{
+		$this->attach_children([...$arguments, $this->target]);
 	}
 
 }
@@ -464,10 +475,15 @@ final class ast_base_initialization extends ast_construction_expression
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */,
 		bool $explicit, ?ast_type_reference $target = null, ?Named_Arguments $named = null, bool $unpacked = false)
 	{
-		parent::__construct($start, $end, $arguments, $named, $unpacked);
 		$this->explicit = $explicit;
 		$this->target = $target;
-		$target?->attach($this);
+		parent::__construct($start, $end, $arguments, $named, $unpacked);
+	}
+
+	/** @param list<ast_expression> $arguments */
+	protected function attach_arguments(array $arguments): void
+	{
+		$this->attach_children([...$arguments, $this->target]);
 	}
 }
 

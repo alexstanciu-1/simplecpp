@@ -31,9 +31,7 @@ abstract class ast_statement_block extends ast_node implements ast_resume_scope
 		scope $scope)
 	{
 		parent::__construct($start, $end);
-		foreach ($statements as $statement) {
-			$statement->attach($this);
-		}
+		$this->attach_children($statements);
 		$this->statements = $statements;
 		$this->locals = $locals;
 		$this->references = $references;
@@ -69,8 +67,7 @@ abstract class ast_branch_arm extends ast_node
 		parent::__construct($start, $end);
 		$this->condition = $condition;
 		$this->body = $body;
-		$condition?->attach($this);
-		$body->attach($this);
+		$this->attach_children([$condition, $body]);
 	}
 }
 
@@ -85,9 +82,13 @@ abstract class ast_branch_statement extends ast_statement
 	{
 		parent::__construct($start, $end);
 		$this->arms = $arms;
-		foreach ($arms as $arm) {
-			$arm->attach($this);
-		}
+		$this->attach_arms($arms);
+	}
+
+	/** @param list<ast_branch_arm> $arms */
+	protected function attach_arms(array $arms): void
+	{
+		$this->attach_children($arms);
 	}
 }
 
@@ -121,7 +122,12 @@ final class ast_switch_statement extends ast_branch_statement implements ast_tra
 	public function __construct(int $start, int $end, public private(set) ast_expression $subject, array $arms /** list<ast_switch_arm> */)
 	{
 		parent::__construct($start, $end, $arms);
-		$subject->attach($this);
+	}
+
+	/** @param list<ast_branch_arm> $arms */
+	protected function attach_arms(array $arms): void
+	{
+		$this->attach_children([...$arms, $this->subject]);
 	}
 }
 

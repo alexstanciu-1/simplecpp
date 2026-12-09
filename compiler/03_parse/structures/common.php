@@ -495,9 +495,13 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		$this->value = $value;
 		$this->intent = $intent;
 		$this->operator = $operator;
-		$value->attach($this);
-
 		parent::__construct($start, $end, $name);
+		$this->attach_assignment_value($value);
+	}
+
+	protected function attach_assignment_value(ast_expression $value): void
+	{
+		$value->attach($this, observe: true);
 	}
 
 	/** METHODS */
@@ -625,9 +629,13 @@ final class ast_property_compound extends ast_assignment_statement
 
 	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
 	{
-		parent::__construct($target->start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $value, assignment_intent::existing_binding, $operator);
 		$this->target = $target;
-		$target->attach($this);
+		parent::__construct($target->start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $value, assignment_intent::existing_binding, $operator);
+	}
+
+	protected function attach_assignment_value(ast_expression $value): void
+	{
+		$this->attach_children([$value, $this->target]);
 	}
 
 }

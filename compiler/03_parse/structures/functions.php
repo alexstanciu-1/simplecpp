@@ -302,6 +302,12 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->member_separator = $member_separator;
 		$this->receiver = $receiver;
 		$this->qualifier = $qualifier;
+		$this->attach_call_operands($receiver, $arguments);
+	}
+
+	/** @param list<ast_expression> $arguments */
+	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void
+	{
 		$receiver?->attach($this);
 		foreach ($arguments as $argument) {
 			$argument->attach($this);
@@ -514,7 +520,12 @@ final class ast_inline_job extends ast_call_expression
 	public function __construct(ast_lambda_expression $worker, array $inputs /** list<ast_expression> */, public private(set) array $binding_kinds /** list<string> */, public private(set) ?ast_produced_binding $iteration)
 	{
 		parent::__construct($worker->start, $worker->end, 'job', null, $inputs, $worker);
-		$iteration?->attach($this);
+	}
+
+	/** @param list<ast_expression> $arguments */
+	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void
+	{
+		$this->attach_children([$receiver, ...$arguments, $this->iteration]);
 	}
 }
 

@@ -37,6 +37,31 @@ unset($retry);
 check($first->parent === null, 'Retained child kept the successfully constructed parent alive');
 rejected_attachment(fn() => new scpp\compiler\ast_tuple_expression(0, 2, [$first]));
 
+// A while/else owns children introduced at three levels: repeating body, test, and else suite.
+$block = static fn() => new scpp\compiler\ast_block(2, 4, [], [], [], new scpp\compiler\scope());
+$body = $block();
+$test = new ast_integer_expression(0, 1);
+$occupied = $block();
+$holder = new scpp\compiler\ast_block_statement($occupied);
+rejected_attachment(fn() => new scpp\compiler\ast_while_else_statement(0, $test, $body, $occupied));
+check($body->parent === null && $test->parent === null && $occupied->parent === $holder, 'Failed else suite disturbed ownership');
+$otherwise = $block();
+$loop = new scpp\compiler\ast_while_else_statement(0, $test, $body, $otherwise);
+check($body->parent === $loop && $test->parent === $loop && $otherwise->parent === $loop, 'Loop parents differ after retry');
+
+// A prepared data construction borrows its literal's values. Written construction owns its operands.
+$written = new ast_integer_expression(0, 1);
+$literal = new scpp\compiler\ast_tuple_expression(0, 2, [$written]);
+$view = new scpp\compiler\ast_data_construction(0, 2, [$written]);
+check($view->arguments[0] === $written && $written->parent === $literal, 'Data construction reparented a literal operand');
+$argument = new ast_integer_expression(0, 1);
+$target = new scpp\compiler\ast_type_reference(0, 1, 'Point');
+$original = new scpp\compiler\ast_new_expression(0, 2, $target);
+rejected_attachment(fn() => new scpp\compiler\ast_base_initialization(0, 2, [$argument], true, $target));
+check($argument->parent === null && $target->parent === $original, 'Failed construction consumed its argument');
+$base = new scpp\compiler\ast_base_initialization(0, 2, [$argument], false);
+check($argument->parent === $base, 'Implicit base target blocked retry');
+
 $frontend = new Source_Frontend();
 foreach ([['int count = 3; count = next;', flavor::cpp],
 		['$count int = 3; $count = $next;', flavor::php],

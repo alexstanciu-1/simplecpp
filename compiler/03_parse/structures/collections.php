@@ -339,9 +339,13 @@ final class ast_index_compound extends ast_assignment_statement
 	/** $end: exclusive token position after the semicolon. */
 	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
 	{
-		parent::__construct($target->start, $end, '', $value, assignment_intent::existing_binding, $operator);
 		$this->target = $target;
-		$target->attach($this);
+		parent::__construct($target->start, $end, '', $value, assignment_intent::existing_binding, $operator);
+	}
+
+	protected function attach_assignment_value(ast_expression $value): void
+	{
+		$this->attach_children([$value, $this->target]);
 	}
 
 	/** Conditional insertion converts the fallback exactly like an ordinary keyed write. */

@@ -27,11 +27,10 @@ abstract class ast_statement_block extends ast_node implements ast_resume_scope
 	 * @param ast_local_declaration[] $locals
 	 * @param ast_name_expression[] $references
 	 */
-	###:migration_issue:child_attachment:class:ast_statement_block:method:__construct Attach statements in order after construction.
 	###:migration_map:class:ast_statement_block:method:__construct:parameter:statements:from:array:to:vector<ast_statement> Preserve occurrence order.
 	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:locals:type:array Sparse statement positions. Keep references to the original local declarations without owning them.
 	###:migration_issue:ownership:class:ast_statement_block:method:__construct:parameter:references:type:array Ordered occurrences reference nested syntax nodes. Verify detached or weak storage.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */,
 		vector<ast_statement> $statements,
 		hash<weak<ast_local_declaration>,uint32> $locals /** array<uint32,ast_local_declaration> */, vector<weak<ast_name_expression>> $references /** list<ast_name_expression> */,
 		scope $scope)
@@ -43,6 +42,12 @@ abstract class ast_statement_block extends ast_node implements ast_resume_scope
 		$this->scope = $scope;
 	}
 
+	protected static function attach_statements(ast_statement_block $node): void
+	{
+		$children vector<ast_node> = [];
+		foreach ($node->statements as $statement) { $children[] = $statement; }
+		ast_node::attach_children($node, $children);
+	}
 }
 
 /** A nested braced lexical body: if (flag) { int value = 8; }. */
@@ -52,6 +57,16 @@ final class ast_block extends ast_statement_block implements ast_closure_body
 	public override function end_position(): uint32
 	{
 		return $this->end;
+	}
+
+	public static function create(uint32 $start, uint32 $end,
+		vector<ast_statement> $statements,
+		hash<weak<ast_local_declaration>,uint32> $locals, vector<weak<ast_name_expression>> $references,
+		scope $scope): ast_block
+	{
+		$node = new ast_block($start, $end, $statements, $locals, $references, $scope);
+		ast_statement_block::attach_statements($node);
+		return $node;
 	}
 }
 
@@ -80,12 +95,20 @@ abstract class ast_branch_arm extends ast_node
 	public private(set) ast_block $body;
 
 	/** $start/$end: token positions. */
-	###:migration_issue:child_attachment:class:ast_branch_arm:method:__construct Attach after construction: $condition, $body.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ?ast_expression $condition, ast_block $body)
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, ?ast_expression $condition, ast_block $body)
 	{
 		parent::__construct($start, $end);
 		$this->condition = $condition;
 		$this->body = $body;
+	}
+
+	protected static function attach_arm(ast_branch_arm $node): void
+	{
+		$children vector<ast_node> = [];
+		$condition = $node->condition;
+		if ($condition !== null) { $children[] = $condition; }
+		$children[] = $node->body;
+		ast_node::attach_children($node, $children);
 	}
 }
 
@@ -96,23 +119,42 @@ abstract class ast_branch_statement extends ast_statement
 	public private(set) vector<ast_branch_arm> $arms /** list<ast_branch_arm> */;
 
 	/** $start/$end: token positions. @param ast_branch_arm[] $arms */
-	###:migration_issue:child_attachment:class:ast_branch_statement:method:__construct Attach after construction: $arms.
 	###:migration_map:class:ast_branch_statement:method:__construct:parameter:arms:from:array:to:vector<ast_branch_arm> Preserve occurrence order.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_branch_arm> $arms)
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, vector<ast_branch_arm> $arms)
 	{
 		parent::__construct($start, $end);
 		$this->arms = $arms;
+	}
+
+	protected static function attach_arms(ast_branch_statement $node, ?ast_expression $subject): void
+	{
+		$children vector<ast_node> = [];
+		foreach ($node->arms as $arm) { $children[] = $arm; }
+		if ($subject !== null) { $children[] = $subject; }
+		ast_node::attach_children($node, $children);
 	}
 }
 
 /** One conditional branch or its final else body. */
 final class ast_if_arm extends ast_branch_arm
 {
+	public static function create(uint32 $start, uint32 $end, ?ast_expression $condition, ast_block $body): ast_if_arm
+	{
+		$node = new ast_if_arm($start, $end, $condition, $body);
+		ast_branch_arm::attach_arm($node);
+		return $node;
+	}
 }
 
 /** The ordered branches of an if statement. */
 final class ast_if_statement extends ast_branch_statement
 {
+	public static function create(uint32 $start, uint32 $end, vector<ast_branch_arm> $arms): ast_if_statement
+	{
+		$node = new ast_if_statement($start, $end, $arms);
+		ast_branch_statement::attach_arms($node, null);
+		return $node;
+	}
 }
 
 /** A case or default label and its statement body. */
@@ -124,6 +166,13 @@ final class ast_switch_arm extends ast_branch_arm implements ast_dispatch_clause
 	public override function case_labels(): vector<ast_expression>
 	{
 		return [];
+	}
+
+	public static function create(uint32 $start, uint32 $end, ?ast_expression $condition, ast_block $body): ast_switch_arm
+	{
+		$node = new ast_switch_arm($start, $end, $condition, $body);
+		ast_branch_arm::attach_arm($node);
+		return $node;
 	}
 }
 
@@ -138,13 +187,18 @@ final class ast_switch_statement extends ast_branch_statement implements ast_tra
 	public private(set) ast_expression $subject;
 
 	/** @param list<ast_switch_arm> $arms */
-	###:migration_issue:child_attachment:class:ast_switch_statement:method:__construct Attach $subject after construction.
 	###:migration_map:class:ast_switch_statement:method:__construct:parameter:arms:from:array:to:vector<ast_switch_arm> Preserve occurrence order.
-	public function __construct(int $start, int $end, set:$subject, vector<ast_switch_arm> $arms)
+	private function __construct(int $start, int $end, set:$subject, vector<ast_switch_arm> $arms)
 	{
 		parent::__construct((uint32)$start, (uint32)$end, self::branch_arms($arms));
 	}
 
+	public static function create(int $start, int $end, ast_expression $subject, vector<ast_switch_arm> $arms): ast_switch_statement
+	{
+		$node = new ast_switch_statement($start, $end, $subject, $arms);
+		ast_branch_statement::attach_arms($node, $node->subject);
+		return $node;
+	}
 	private static function branch_arms(vector<ast_switch_arm> $arms): vector<ast_branch_arm>
 	{
 		$result vector<ast_branch_arm> = [];

@@ -392,15 +392,34 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	 * $start/$end: token positions.
 	 * @param ast_expression[] $arguments
 	 */
-	###:migration_stub:class:ast_call_expression:method:__construct
 	###:migration_map:class:ast_call_expression:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
+	protected function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name,
 		?token_kind $member_separator, vector<ast_expression> $arguments, ?ast_expression $receiver = null, call_qualifier $qualifier = call_qualifier::ordinary)
 	{
 		parent::__construct($start, $end, $arguments);
-		throw new \Exception("Unported class:ast_call_expression:method:__construct");
+		$this->name = $name;
+		$this->receiver = $receiver;
+		$this->member_separator = $member_separator;
+		$this->qualifier = $qualifier;
 	}
 
+	public static function create_call_expression(uint32 $start, uint32 $end, string $name,
+		?token_kind $member_separator, vector<ast_expression> $arguments, ?ast_expression $receiver = null, call_qualifier $qualifier = call_qualifier::ordinary): ast_call_expression
+	{
+		$node = new ast_call_expression($start, $end, $name, $member_separator, $arguments, $receiver, $qualifier);
+		ast_call_expression::attach_call_operands($node, null);
+		return $node;
+	}
+
+	protected static function attach_call_operands(ast_call_expression $node, ?ast_produced_binding $iteration): void
+	{
+		$children vector<ast_node> = [];
+		$receiver = $node->receiver;
+		if ($receiver !== null) { $children[] = $receiver; }
+		foreach ($node->arguments as $argument) { $children[] = $argument; }
+		if ($iteration !== null) { $children[] = $iteration; }
+		ast_node::attach_children($node, $children);
+	}
 	/** METHODS */
 	public override function chain_receiver(): ?ast_expression
 	{
@@ -620,14 +639,29 @@ final class ast_unpacked_call extends ast_call_expression
 	{
 		return true;
 	}
+
+	public static function create(uint32 $start, uint32 $end, string $name,
+		?token_kind $member_separator, vector<ast_expression> $arguments, ?ast_expression $receiver = null, call_qualifier $qualifier = call_qualifier::ordinary): ast_unpacked_call
+	{
+		$node = new ast_unpacked_call($start, $end, $name, $member_separator, $arguments, $receiver, $qualifier);
+		ast_call_expression::attach_call_operands($node, null);
+		return $node;
+	}
 }
 
 /** Caller-side repetition settings share ordinary operand traversal and reset. */
 final class ast_job_repetition extends ast_call_expression
 {
-	public function __construct(ast_expression $bound, ast_expression $workers)
+	private function __construct(ast_expression $bound, ast_expression $workers)
 	{
 		parent::__construct($bound->start, $workers->end, 'each', null, [$bound, $workers]);
+	}
+
+	public static function create(ast_expression $bound, ast_expression $workers): ast_job_repetition
+	{
+		$node = new ast_job_repetition($bound, $workers);
+		ast_call_expression::attach_call_operands($node, null);
+		return $node;
 	}
 }
 
@@ -638,13 +672,19 @@ final class ast_inline_job extends ast_call_expression
 	public private(set) ?ast_produced_binding $iteration;
 
 	/** @param ast_expression[] $inputs @param list<string> $binding_kinds Written access mode for each operand. */
-	###:migration_issue:child_attachment:class:ast_inline_job:method:__construct Attach the optional iteration binding after construction.
 	###:migration_map:class:ast_inline_job:method:__construct:parameter:inputs:from:array:to:vector<ast_expression> Preserve positional operand order.
 	###:migration_map:class:ast_inline_job:method:__construct:parameter:binding_kinds:from:array:to:vector<string> Preserve occurrence order.
 	###:migration_map:class:ast_inline_job:property:binding_kinds:from:array:to:vector<string> Preserve occurrence order.
-	public function __construct(ast_lambda_expression $worker, vector<ast_expression> $inputs, set:$binding_kinds, set:$iteration)
+	private function __construct(ast_lambda_expression $worker, vector<ast_expression> $inputs, set:$binding_kinds, set:$iteration)
 	{
 		parent::__construct($worker->start, $worker->end, 'job', null, $inputs, $worker);
+	}
+
+	public static function create(ast_lambda_expression $worker, vector<ast_expression> $inputs, vector<string> $binding_kinds, ?ast_produced_binding $iteration): ast_inline_job
+	{
+		$node = new ast_inline_job($worker, $inputs, $binding_kinds, $iteration);
+		ast_call_expression::attach_call_operands($node, $iteration);
+		return $node;
 	}
 }
 
@@ -653,9 +693,16 @@ final class ast_parallel_expression extends ast_call_expression
 {
 	/** @param ast_expression[] $jobs */
 	###:migration_map:class:ast_parallel_expression:method:__construct:parameter:jobs:from:array:to:vector<ast_expression> Preserve positional operand order.
-	public function __construct(int $start, int $end, vector<ast_expression> $jobs, ?ast_expression $workers)
+	private function __construct(int $start, int $end, vector<ast_expression> $jobs, ?ast_expression $workers)
 	{
 		parent::__construct($start, $end, 'parallel', null, $jobs, $workers);
+	}
+
+	public static function create(int $start, int $end, vector<ast_expression> $jobs, ?ast_expression $workers): ast_parallel_expression
+	{
+		$node = new ast_parallel_expression($start, $end, $jobs, $workers);
+		ast_call_expression::attach_call_operands($node, null);
+		return $node;
 	}
 }
 
@@ -712,7 +759,7 @@ final class ast_named_call extends ast_call_expression
 	/** @param ast_expression[] $arguments @param string[] $labels */
 	###:migration_map:class:ast_named_call:method:__construct:parameter:arguments:from:array:to:vector<ast_expression> Preserve occurrence order.
 	###:migration_map:class:ast_named_call:method:__construct:parameter:labels:from:array:to:hash<string,uint32> Preserve the PHP key and element contract.
-	public function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name, ?token_kind $separator,
+	private function __construct(uint32 $start /** uint32 */, uint32 $end /** uint32 */, string $name, ?token_kind $separator,
 		vector<ast_expression> $arguments, ?ast_expression $receiver, hash<string,uint32> $labels /** array<uint32,string> */, call_qualifier $qualifier,
 		set:$unpacked = false)
 	{
@@ -720,6 +767,14 @@ final class ast_named_call extends ast_call_expression
 		$this->named = new Named_Arguments($labels);
 	}
 
+	public static function create(uint32 $start, uint32 $end, string $name, ?token_kind $separator,
+		vector<ast_expression> $arguments, ?ast_expression $receiver, hash<string,uint32> $labels, call_qualifier $qualifier,
+		bool $unpacked = false): ast_named_call
+	{
+		$node = new ast_named_call($start, $end, $name, $separator, $arguments, $receiver, $labels, $qualifier, $unpacked);
+		ast_call_expression::attach_call_operands($node, null);
+		return $node;
+	}
 	public override function has_unpacked_tail(): bool
 	{
 		return $this->unpacked;
@@ -847,6 +902,15 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	{
 	}
 
+	public static function create(uint32 $start, uint32 $end,
+		vector<ast_statement> $statements,
+		hash<weak<ast_local_declaration>,uint32> $locals, vector<weak<ast_name_expression>> $references,
+		scope $scope): ast_function_body
+	{
+		$node = new ast_function_body($start, $end, $statements, $locals, $references, $scope);
+		ast_statement_block::attach_statements($node);
+		return $node;
+	}
 }
 
 /**
@@ -1232,12 +1296,18 @@ final class ast_provider_call extends ast_call_expression
 
 	/** @param ast_name_expression[] $arguments */
 	###:migration_map:class:ast_provider_call:method:__construct:parameter:arguments:from:array:to:vector<ast_name_expression> Preserve positional operand order.
-	public function __construct(int $start, int $end, string $name, vector<ast_name_expression> $arguments, provider_syntax $syntax)
+	private function __construct(int $start, int $end, string $name, vector<ast_name_expression> $arguments, provider_syntax $syntax)
 	{
 		parent::__construct($start, $end, $name, null, self::operands($arguments));
 		$this->syntax = $syntax;
 	}
 
+	public static function create(int $start, int $end, string $name, vector<ast_name_expression> $arguments, provider_syntax $syntax): ast_provider_call
+	{
+		$node = new ast_provider_call($start, $end, $name, $arguments, $syntax);
+		ast_call_expression::attach_call_operands($node, null);
+		return $node;
+	}
 	private static function operands(vector<ast_name_expression> $names): vector<ast_expression>
 	{
 		$arguments vector<ast_expression> = [];
@@ -1266,8 +1336,15 @@ final class ast_file_call extends ast_call_expression
 	public private(set) string $path;
 	public private(set) bool $once;
 
-	public function __construct(uint32 $start, uint32 $end, set:$path, set:$once, vector<ast_expression> $arguments)
+	private function __construct(uint32 $start, uint32 $end, set:$path, set:$once, vector<ast_expression> $arguments)
 	{
 		parent::__construct($start, $end, $once ? 'require_once' : 'require', null, $arguments);
+	}
+
+	public static function create(uint32 $start, uint32 $end, string $path, bool $once, vector<ast_expression> $arguments): ast_file_call
+	{
+		$node = new ast_file_call($start, $end, $path, $once, $arguments);
+		ast_call_expression::attach_call_operands($node, null);
+		return $node;
 	}
 }
