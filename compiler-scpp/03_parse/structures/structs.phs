@@ -242,7 +242,6 @@ abstract class ast_construction_expression extends ast_invocation_expression
 {
 	/** PREP FACTS */
 	/** Prepared fact: positional conversions. @var int[]. */
-	###:migration_issue:runtime_specialization:class:ast_construction_expression:property:conversions:type:vector<uint16> Unavailable runtime specialization: vector<uint16>.
 	private vector<uint16> $conversions /** list<uint16> */ = [];
 
 	public private(set) ?Named_Arguments $named;

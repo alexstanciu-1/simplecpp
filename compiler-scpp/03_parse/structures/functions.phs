@@ -383,8 +383,8 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	/** The call retains its runtime descriptor, including descriptors created during preparation. */
 	private ?runtime_function $runtime_target = null;
 	/** @var int[] Prepared fact: approved positional conversions; empty before preparation or after reset. */
-	###:migration_map:class:ast_call_expression:property:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
-	private vector<int> $conversions = [];
+	###:migration_map:class:ast_call_expression:property:conversions:from:array:to:vector<uint16> Preserve occurrence order.
+	private vector<uint16> $conversions = [];
 
 	/** CONSTRUCTOR */
 	/**
@@ -496,8 +496,8 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	}
 
 	/** @param int[] $conversions */
-	###:migration_map:class:ast_call_expression:method:settle_construction:parameter:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
-	public function settle_construction(symbol_entry $target, shared_record_type_definition $type, vector<int> $conversions): void
+	###:migration_map:class:ast_call_expression:method:settle_construction:parameter:conversions:from:array:to:vector<uint16> Preserve occurrence order.
+	public function settle_construction(symbol_entry $target, shared_record_type_definition $type, vector<uint16> $conversions): void
 	{
 		$unknown constant_fact;
 		$this->settle_value($type, $unknown);
@@ -511,9 +511,9 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	}
 
 	/** @param int[] $conversions */
-	###:migration_map:class:ast_call_expression:method:settle_function:parameter:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
+	###:migration_map:class:ast_call_expression:method:settle_function:parameter:conversions:from:array:to:vector<uint16> Preserve occurrence order.
 	###:migration_issue:ownership:class:ast_call_expression:method:settle_function Pass the existing call handle to receiver_view; native methods cannot materialize an owning $this.
-	public static function settle_function(ast_call_expression $call, symbol_entry $symbol, vector<int> $conversions, bool $ancestor_dispatch = false, ?called_method_instance $instance = null): void
+	public static function settle_function(ast_call_expression $call, symbol_entry $symbol, vector<uint16> $conversions, bool $ancestor_dispatch = false, ?called_method_instance $instance = null): void
 	{
 		$function = $symbol->callable_implementation();
 		if ($function === null || count($conversions) !== count($call->arguments)) { throw new Exception("Invalid settled call"); }
@@ -538,9 +538,8 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	}
 
 	/** @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments. */
-	###:migration_issue:default:class:ast_call_expression:method:settle_runtime:parameter:conversions:type:array Pass [] explicitly in native callers; vector defaults are unavailable.
-	###:migration_map:class:ast_call_expression:method:settle_runtime:parameter:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
-	public function settle_runtime(runtime_function $function, vector<int> $conversions): void
+	###:migration_map:class:ast_call_expression:method:settle_runtime:parameter:conversions:from:array:to:vector<uint16> Preserve occurrence order.
+	public function settle_runtime(runtime_function $function, vector<uint16> $conversions = []): void
 	{
 		$unknown constant_fact;
 		$this->settle_value($function->return_type_def(), $unknown);
@@ -550,8 +549,8 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	}
 
 	/** @param int[] $conversions */
-	###:migration_map:class:ast_call_expression:method:settle_callable_call:parameter:conversions:from:array:to:vector<int> Preserve occurrence order; vector<uint16> is unavailable.
-	public function settle_callable_call(?ast_local_binding $parameter, callback_type_definition $signature, vector<int> $conversions): void
+	###:migration_map:class:ast_call_expression:method:settle_callable_call:parameter:conversions:from:array:to:vector<uint16> Preserve occurrence order.
+	public function settle_callable_call(?ast_local_binding $parameter, callback_type_definition $signature, vector<uint16> $conversions): void
 	{
 		$unknown constant_fact;
 		$this->settle_value($signature->result, $unknown);
@@ -602,17 +601,19 @@ class ast_call_expression extends ast_invocation_expression implements prepared_
 	}
 
 	/** Runtime calls keep the conversion list empty when every operand passes directly. */
-	###:migration_stub:class:ast_call_expression:method:has_runtime_conversions
 	public function has_runtime_conversions(): bool
 	{
-		return false;
+		return !empty($this->conversions);
 	}
 
 	/** $index: argument ordinal. */
-	###:migration_stub:class:ast_call_expression:method:conversion
 	public function conversion(uint32 $index /** uint32 */): uint16 /** uint16 */
 	{
-		return 0;
+		$slot = (int)$index;
+		if ($slot < count($this->conversions)) { return $this->conversions[$slot]; }
+		$runtime = $this->runtime_target;
+		if ($runtime !== null && $slot < $runtime->parameter_count()) { return value_conversion::identity; }
+		throw new \Exception("Argument conversion is not settled");
 	}
 
 	/** Clear invocation binding, dispatch and conversions together after invalidation. */

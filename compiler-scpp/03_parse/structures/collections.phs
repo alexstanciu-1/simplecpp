@@ -26,7 +26,6 @@ class ast_collection_expression extends ast_collection_literal
 
 	/** PREP FACTS */
 	/** @var int[] Prepared fact: approved element conversions; empty before preparation or after reset. */
-	###:migration_issue:runtime_specialization:class:ast_collection_expression:property:conversions:type:vector<uint16> Unavailable runtime specialization: vector<uint16>.
 	private vector<uint16> $conversions /** list<uint16> */ = [];
 
 	/** CONSTRUCTOR */
