@@ -287,7 +287,7 @@ final class record_type_definition extends inheritable_type_definition implement
 			if ($this->exception_base() !== null || ($base !== null && !$base->declaration->is_data)) {
 				throw new diagnostic($this->declaration->source(), $this->declaration->byte_start(), 'Synthesized data construction requires a data base or an authored constructor');
 			}
-			$data->prepare($base?->declaration->data_constructor);
+			$data->prepare($base?->declaration->data_constructor, $this->declaration->fields);
 		} elseif ($this->constructor() === null && $this->base()?->requires_constructor_inputs()) {
 			throw new diagnostic($this->declaration->source(), $this->declaration->byte_start(), 'Base requires named data inputs');
 		}

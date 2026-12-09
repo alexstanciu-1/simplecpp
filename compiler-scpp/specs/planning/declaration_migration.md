@@ -307,10 +307,10 @@ boundary, and five have executable native regression coverage from this pass.
 Declaration verification covers defaults and storage or signature shape.
 Native parity for a stubbed producer, validator or consumer remains open.
 
-Sixteen sites retain their inline issue tags. Nine describe work for the body
+Sixteen sites retain their inline issue tags. Ten describe work for the body
 port, four depend on generated type descriptors or the generated literal
-reader, and one needs the Unix listener binding. Two warrant individual review:
-the public in-process provider payload and the data-constructor signature's
-backlink to its owning record. The ledger records the producer, dependency or
+reader, and one needs the Unix listener binding. The public in-process provider payload still needs a contract decision.
+The data-constructor signature now retains its name and ordered field handles;
+record member-index publication remains part of the body port. The ledger records the producer, dependency or
 acceptance case at each site. E4 and manifest decoder work remain separately
 tracked.

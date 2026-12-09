@@ -93,7 +93,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	{
 		foreach ($fields as $field) {
 			for ($node = $field; $node !== null; $node = $node->duplicate_element()) {
-				$node->attach($owner);
+				$node->attach($owner, observe: true);
 			}
 		}
 	}
@@ -171,7 +171,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 		$this->is_readonly = $readonly_class;
 		$this->is_data = $data;
 		$this->name_at = $name_at ?? $start + 1;
-		$this->data_constructor = $data && !isset($methods['__construct']) ? new data_constructor_signature($this) : null;
+		$this->data_constructor = $data && !isset($methods['__construct']) ? new data_constructor_signature($this->name()) : null;
 		$this->definition = new record_type_definition($this);
 	}
 
@@ -248,24 +248,22 @@ final class data_constructor_signature
 	/** @var ast_instance_field[] */
 	public private(set) array $parameters /** list<ast_instance_field> */ = [];
 
-	private ast_record_declaration $record;
-
-	public function __construct(ast_record_declaration $record)
+	public function __construct(private string $qualified_name)
 	{
-		$this->record = $record;
 	}
 
-	public function prepare(?self $base): void
+	/** @param array<string,ast_instance_field> $fields Fields of this declaration in source order. */
+	public function prepare(?self $base, array $fields /** array<string,ast_instance_field> */): void
 	{
 		$this->parameters = $base?->parameters ?? [];
-		foreach ($this->record->fields as $field) {
+		foreach ($fields as $field) {
 			if (!$field->is_private && !$field->is_protected) $this->parameters[] = $field;
 		}
 	}
 
 	public function name(): string
 	{
-		return $this->record->name();
+		return $this->qualified_name;
 	}
 }
 

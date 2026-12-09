@@ -16,10 +16,9 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 {
 	use ast_declaration;
 
-	###:migration_stub:class:ast_instance_field:method:name:trait:ast_declaration
 	public override function name(): string
 	{
-		return "";
+		return $this->short_name;
 	}
 
 	###:migration_stub:class:ast_instance_field:method:declaration_key:trait:ast_declaration
@@ -179,7 +178,7 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 	 * @param (ast_function_declaration|ast_constant_declaration|ast_global_declaration)[] $members All occurrences in source order before duplicate publication.
 	 */
 	###:migration_issue:child_attachment:class:ast_record_declaration:method:__construct Attach hooks, members, instance fields, the optional base and interface references after construction.
-	###:migration_issue:publication:class:ast_record_declaration:method:__construct Build first-member indexes and derive the data constructor from the completed record owner.
+	###:migration_issue:publication:class:ast_record_declaration:method:__construct Publish first-member indexes. Reuse the method index for authored constructor detection when it is ported.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:fields:from:array:to:hash<ast_instance_field,string> Preserve string keys and insertion order.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:interface_references:from:array:to:vector<ast_type_reference> Preserve occurrence order.
 	###:migration_map:class:ast_record_declaration:method:__construct:parameter:hooks:from:array:to:hash<vector<ast_function_declaration>,string> Keep hook order within each name.
@@ -202,8 +201,21 @@ final class ast_record_declaration extends ast_field_owner implements ast_method
 		$this->is_readonly = $readonly_class;
 		$this->is_data = $data;
 		$this->name_at = $name_at === null ? (uint32)($start + 1) : (uint32)$name_at;
-		$this->data_constructor = null;
 		$this->definition = new record_type_definition(weak($this), $name, $namespace, $kind);
+		$this->data_constructor = null;
+		if ($data) {
+			$this->data_constructor = self::field_constructor($this->definition->name, $members);
+		}
+	}
+
+	private static function field_constructor(string $qualified_name, const vector<ast_record_member> &$members): ?data_constructor_signature
+	{
+		foreach ($members as $member) {
+			if ($member instanceof ast_function_declaration) {
+				if (object_cast($member, ast_function_declaration::class)->short_name === '__construct') { return null; }
+			}
+		}
+		return new data_constructor_signature($qualified_name);
 	}
 
 	/** METHODS */
@@ -310,12 +322,10 @@ final class data_constructor_signature implements named_argument_target, argumen
 	/** @var ast_instance_field[] */
 	public private(set) vector<ast_instance_field> $parameters /** list<ast_instance_field> */ = [];
 
-	private ast_record_declaration $record;
+	private string $qualified_name;
 
-	###:migration_stub:class:data_constructor_signature:method:__construct
-	public function __construct(ast_record_declaration $record)
+	public function __construct(set:$qualified_name)
 	{
-		throw new \Exception("Unported class:data_constructor_signature:method:__construct");
 	}
 
 	public override function parameter_count(): int
@@ -333,15 +343,19 @@ final class data_constructor_signature implements named_argument_target, argumen
 		return $this->parameters[$slot]->required_data_input();
 	}
 
-	###:migration_stub:class:data_constructor_signature:method:prepare
-	public function prepare(?data_constructor_signature $base): void
+	public function prepare(?data_constructor_signature $base, const hash<ast_instance_field,string> &$fields): void
 	{
+		$parameters vector<ast_instance_field> = [];
+		if ($base !== null) { $parameters = $base->parameters; }
+		foreach ($fields as $field) {
+			if (!$field->is_private && !$field->is_protected) { $parameters[] = $field; }
+		}
+		$this->parameters = $parameters;
 	}
 
-	###:migration_stub:class:data_constructor_signature:method:name
 	public function name(): string
 	{
-		return "";
+		return $this->qualified_name;
 	}
 }
 
