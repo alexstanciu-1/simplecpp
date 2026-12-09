@@ -93,6 +93,8 @@ final class Selector_Handle_Header
 	private static function fields(array $fields, string $object, string $indent): string
 	{
 		$text = '';
+		// The initializer reads its parent, whose name must stay visible.
+		$child = $object === 'child' ? 'nested' : 'child';
 		foreach ($fields as $field) {
 			$read = "$field->symbol($object)";
 			$at = "{&property_$field->symbol, -1}";
@@ -112,9 +114,9 @@ final class Selector_Handle_Header
 			elseif ($field->sequence_element !== null) {
 				$index = "{&property_$field->symbol, i}";
 				$text .= "$indent{\n$indent    const void* values = $read;\n$indent    const auto size = {$field->symbol}_size(values); visitor.begin_sequence($at, size);\n"
-					. "$indent    for (::scpp::int64 i = 0; i < size; ++i) {\n$indent        const void* child = {$field->symbol}_at(values, i);\n";
-				if ($field->optional) $text .= "$indent        if (!child) { visitor.absent($index); continue; }\n";
-				$text .= "$indent        visitor.begin_object($index, $model, child);\n" . self::fields($field->children, 'child', $indent . '        ')
+					. "$indent    for (::scpp::int64 i = 0; i < size; ++i) {\n$indent        const void* $child = {$field->symbol}_at(values, i);\n";
+				if ($field->optional) $text .= "$indent        if (!$child) { visitor.absent($index); continue; }\n";
+				$text .= "$indent        visitor.begin_object($index, $model, $child);\n" . self::fields($field->children, $child, $indent . '        ')
 					. "$indent        visitor.end_object();\n$indent    }\n$indent    visitor.end_sequence();\n$indent}\n";
 			} elseif ($field->type === 'vector' || $field->type === 'vector_string') {
 				$vector = $field->type === 'vector' ? 'vector_int64' : 'vector_string';
@@ -125,10 +127,10 @@ final class Selector_Handle_Header
 			}
 			elseif ($field->type === 'i64') $text .= "$indent" . "visitor.scalar($at, $read);\n";
 			else {
-				$text .= "$indent{\n$indent    const void* child = $read;\n";
-				if ($field->optional) $text .= "$indent    if (!child) visitor.absent($at); else {\n";
-				$text .= "$indent    visitor.begin_object($at, $model, child);\n";
-				$text .= self::fields($field->children, 'child', $indent . '    ');
+				$text .= "$indent{\n$indent    const void* $child = $read;\n";
+				if ($field->optional) $text .= "$indent    if (!$child) visitor.absent($at); else {\n";
+				$text .= "$indent    visitor.begin_object($at, $model, $child);\n";
+				$text .= self::fields($field->children, $child, $indent . '    ');
 				$text .= "$indent    visitor.end_object();\n";
 				if ($field->optional) $text .= "$indent    }\n";
 				$text .= "$indent}\n";

@@ -10,17 +10,19 @@ final readonly class lowered_decode_field
 	public string $storage;
 	public ?string $reader;
 	public bool $sequence;
+	public ?string $record_element;
 	public bool $required;
 	public int|bool|string|null $default;
 
 	/** Capture the field's native reader and missing-input policy. */
 	public function __construct(string $name, string $storage, ?string $reader, bool $sequence, bool $required,
-		int|bool|string|null $default)
+		int|bool|string|null $default, ?string $record_element = null)
 	{
 		$this->name = $name;
 		$this->storage = $storage;
 		$this->reader = $reader;
 		$this->sequence = $sequence;
+		$this->record_element = $record_element;
 		$this->required = $required;
 		$this->default = $default;
 	}
@@ -64,7 +66,12 @@ final class Record_Decode_Publication
 			$sequence = $input instanceof native_sequence_type;
 			$leaf = $sequence ? $input->write_type() : $input;
 			$reader = $leaf->structural_reader();
+			$record_element = $layout->sequence_elements[$field->short_name] ?? null;
 			if ($leaf instanceof record_type_definition && !$sequence && str_starts_with($storage, 'r_')) {
+				$reader = null;
+			} elseif ($leaf instanceof record_type_definition && $sequence && $storage === 'sequence' && $record_element !== null
+				&& !$layouts[$record_element]->has_raw_owner_members($layouts)
+				&& !$layouts[$record_element]->subobject_drops && $leaf->declaration->method('__destruct') === null && $field->initializer === null) {
 				$reader = null;
 			} elseif ($reader === null || !in_array($storage, ['i64', 'bool', 'string', 'vector', 'vector_string'], true)) {
 				Scalar_Lowering::unsupported($field);
@@ -79,7 +86,7 @@ final class Record_Decode_Publication
 				}
 			}
 			$fields[] = new lowered_decode_field($field->short_name, $storage, $reader, $sequence,
-				$field->required_data_input(), $default);
+				$field->required_data_input(), $default, $record_element);
 		}
 		if (array_keys($layout->fields) !== array_map(static fn(lowered_decode_field $field): string => $field->name, $fields)) {
 			Scalar_Lowering::unsupported($record);

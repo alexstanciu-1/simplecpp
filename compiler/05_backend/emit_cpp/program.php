@@ -22,8 +22,9 @@ final class Lowered_Cpp_Program
 
 	/** Publish a native structural decoder in the same unit as its prepared models.
 	 * @param record_type_definition[] $schemas Checked structural schemas including embedded dependencies.
+	 * @param Lowered_Selector[] $selectors Native catalogs sharing these concrete model layouts.
 	 */
-	public static function native_structural_decoder(prepared_entry $entry, array $schemas): string
+	public static function native_structural_decoder(prepared_entry $entry, array $schemas, array $selectors = [], bool $json = false): string
 	{
 		$publication = new Lowering_Publication($entry);
 		$emitter = new Scalar_Cpp(cross_unit: true, entry_digits: $entry->target->digits);
@@ -36,14 +37,16 @@ final class Lowered_Cpp_Program
 		$published = [];
 		while ($pending) {
 			$ready = array_filter($pending, static fn(lowered_record_decoder $schema): bool => !array_any($schema->fields,
-				static fn(lowered_decode_field $field): bool => $field->reader === null && !isset($published[$field->storage])));
+				static fn(lowered_decode_field $field): bool => $field->reader === null && !isset($published[$field->record_element ?? $field->storage])));
 			if (!$ready) throw new \LogicException('Unresolved embedded structural decoder');
 			foreach ($ready as $name => $schema) {
 				$emitter->record_decoder($schema);
+				if ($json) $emitter->nominal_json_codec($schema);
 				$published[$name] = true;
 			}
 			$pending = array_diff_key($pending, $ready);
 		}
+		foreach ($selectors as $selector) $emitter->selector($selector);
 		return $emitter->finish(with_main: false);
 	}
 
