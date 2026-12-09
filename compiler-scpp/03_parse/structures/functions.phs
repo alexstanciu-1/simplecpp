@@ -1012,8 +1012,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	/** Native owning; function syntax child. */
 	private ?ast_function_body $body = null;
 	/** Native non-owning coordinator for signatures that depend on application payload identities. */
-	###:migration_issue:ownership:class:ast_function_declaration:property:signature_dependencies:type:?Dependency_Watches Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private ?Dependency_Watches $signature_dependencies = null;
+	private weak<Dependency_Watches> $signature_dependencies;
 
 	/** PREP FACTS */
 	/** Prepared fact: non-owning called-type identity of a private implementation. */
@@ -1242,14 +1241,33 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** Preserve nominal dependency edges across replacement until the new signature settles. */
-	###:migration_stub:class:ast_function_declaration:method:retire_signature
-	public function retire_signature(?ast_function_declaration $replacement): void
+	public static function retire_signature(ast_function_declaration $old, ?ast_function_declaration $replacement): void
 	{
+		$dependencies = lock($old->signature_dependencies);
+		if ($dependencies === null) { return; }
+		if ($replacement !== null) {
+			$replacement->bind_source_key($old->dependency_source_key());
+			$replacement->watch_signature($dependencies);
+			$dependencies->replace_signature($old, $replacement);
+		} else {
+			$dependencies->forget($old);
+			$old->notify_signature();
+		}
+		unset($old->signature_dependencies);
 	}
 
-	###:migration_stub:class:ast_function_declaration:method:watch_signature
 	public function watch_signature(?Dependency_Watches $dependencies): void
 	{
+		if ($dependencies === null) { unset($this->signature_dependencies); }
+		else { $this->signature_dependencies = weak($dependencies); }
+	}
+
+	private function notify_signature(): void
+	{
+		$dependencies = lock($this->signature_dependencies);
+		if ($dependencies === null) { return; }
+		$scope = lock($this->root()->scope->parent);
+		if ($scope !== null) { $dependencies->changed($scope->entry($this->symbol_key())); }
 	}
 
 	public override function dependency_source_key(): string
@@ -1265,6 +1283,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public override function invalidate_dependencies(): void
 	{
 		$this->set_adapted_base(null);
+		$this->notify_signature();
 	}
 
 	###:migration_stub:class:ast_function_declaration:method:return_type_ready

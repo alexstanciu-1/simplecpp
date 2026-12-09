@@ -344,6 +344,8 @@ final class Dependency_Watches
 	public function retire(dependency_watcher $watcher): void
 	{
 		$this->forget($watcher);
+		if ($watcher instanceof record_type_definition) $watcher->detach_layout();
+		if ($watcher instanceof ast_function_declaration) $watcher->watch_signature(null);
 		$this->pending[$watcher] = null;
 	}
 

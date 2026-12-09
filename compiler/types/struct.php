@@ -150,6 +150,13 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->dependencies = $dependencies;
 	}
 
+	/** Stop relaying changes from a retired layout, even if a reader keeps its declaration alive. */
+	public function detach_layout(): void
+	{
+		$this->dependencies = null;
+		$this->symbol = null;
+	}
+
 	public function dependency_source_key(): string
 	{
 		return $this->source_key;
@@ -158,7 +165,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Drop stale field links and relay invalidation once for the previously completed layout. */
 	public function invalidate_dependencies(): void
 	{
-		if ($this->layout_state !== record_layout_state::pending) $this->dependencies->changed($this->symbol);
+		if ($this->layout_state !== record_layout_state::pending) $this->dependencies?->changed($this->symbol);
 		$this->layout_state = record_layout_state::pending;
 		$this->task_binding = null;
 		$this->array_bytes = 0;

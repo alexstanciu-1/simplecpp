@@ -142,6 +142,7 @@ final class Symbol_Publication implements declaration_sink
 					$dependencies->forget($node);
 				} elseif ($node instanceof ast_record_declaration) {
 					$dependencies->forget($node->definition);
+					$node->definition->detach_layout();
 				}
 			}
 		}

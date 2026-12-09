@@ -61,8 +61,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	private ?record_result_type_definition $result = null;
 
 	/** Native non-owning publication context for relaying layout changes to embedding types and body readers. */
-	###:migration_issue:ownership:class:record_type_definition:property:dependencies:type:?Dependency_Watches Keep this link non-owning across reset and retirement. Check the declaring owner before choosing weak or detached storage.
-	private ?Dependency_Watches $dependencies = null;
+	private weak<Dependency_Watches> $dependencies;
 	private ?symbol_entry $symbol = null;
 	private string $source_key = '';
 
@@ -173,18 +172,37 @@ final class record_type_definition extends inheritable_type_definition implement
 	###:migration_stub:class:record_type_definition:method:bind_layout
 	public function bind_layout(string $source_key, symbol_entry $symbol, Dependency_Watches $dependencies): void
 	{
+		$previous = lock($this->dependencies);
+		if ($previous === $dependencies && $this->symbol === $symbol && $this->source_key === $source_key) { return; }
+		if ($previous !== null) { $previous->forget($this->defining_declaration()->definition); }
+		$this->select_iterator(null);
+		$this->layout_state = record_layout_state::pending;
+		$this->source_key = $source_key;
+		$this->symbol = $symbol;
+		$this->dependencies = weak($dependencies);
 	}
 
-	###:migration_stub:class:record_type_definition:method:dependency_source_key
+	public function detach_layout(): void
+	{
+		unset($this->dependencies);
+		$this->symbol = null;
+	}
+
 	public override function dependency_source_key(): string
 	{
-		return "";
+		return $this->source_key;
 	}
 
 	/** Drop stale field links and relay invalidation once for the previously completed layout. */
 	###:migration_stub:class:record_type_definition:method:invalidate_dependencies
 	public override function invalidate_dependencies(): void
 	{
+		$dependencies = lock($this->dependencies);
+		$symbol = $this->symbol;
+		if ($this->layout_state !== record_layout_state::pending && $dependencies !== null && $symbol !== null) {
+			$dependencies->changed($symbol);
+		}
+		$this->layout_state = record_layout_state::pending;
 		$this->select_iterator(null);
 	}
 
