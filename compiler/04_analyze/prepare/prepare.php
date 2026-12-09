@@ -1901,6 +1901,15 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_ownership_expression) {
+			if (!$syntax->lock && $syntax->operand instanceof ast_this_expression && $this->enclosing_lambda === null
+				&& $this->owner->parent->is_constructor()) {
+				$record = $this->receiver_owner($syntax);
+				if ($record instanceof ast_record_declaration && $record->kind === record_kind::class_type) {
+					$this->dependencies?->watch($this->symbols->entry($record->symbol_key()), $this->owner);
+					$syntax->prepare_constructor_observer($record->definition);
+					return;
+				}
+			}
 			$this->value($syntax->operand, $initializing);
 			$syntax->prepare();
 			return;

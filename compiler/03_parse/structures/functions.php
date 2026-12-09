@@ -723,6 +723,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 		$this->prepared = false;
 		$this->queue_change();
 		$this->byte_view_length = null;
+		if ($this->parent->is_constructor()) $this->parent->parent->observes_constructing_receiver = false;
 		$this->name_lookups = 0;
 		$this->expression_visits = 0;
 		$this->statement_visits = 0;

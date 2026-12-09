@@ -375,6 +375,12 @@ CPP;
 			. ' : ' . $storage->cpp_type() . " {\n" . implode("\n", $lines) . "\n};\n") . $helper;
 	}
 
+	/** Hidden parameter of payload constructors that can publish a weak self. */
+	private static function with_control(string $parameters): string
+	{
+		return '::scpp::application_control& scpp_control' . ($parameters === '' ? '' : ', ' . $parameters);
+	}
+
 	/** Spell the payload layout shared by private units and published headers. @param bool[] $includes */
 	public function record_declaration(ast_record_declaration $node, array &$includes /** array<string,bool> */): cpp_scoped_declaration
 	{
@@ -527,18 +533,29 @@ CPP;
 		if ($has_local_constructor) {
 			$constructor = $node->methods['__construct'];
 			$params = $this->constructor_parameters($constructor, $includes);
+			$controlled = $node->definition->needs_construction_control();
 			if (self::self_value_constructor($constructor)) $params = 'int, ' . $params;
+			if ($controlled) {
+				$includes['scpp/owner_access.hpp'] = true;
+				$params = self::with_control($params);
+			}
 			$name = Cpp_Identifier::source($node->short_name);
 			$layout[] = "\t" . $name . '(' . $params . ');';
-			if ($params !== '' && $constructor->accepts_argument_count(0)) $layout[] = "\t" . $name . '();';
+			if ($constructor->parameters !== [] && $constructor->accepts_argument_count(0)) {
+				$layout[] = "\t" . $name . '(' . ($controlled ? self::with_control('') : '') . ');';
+			}
 			if ($this->emits_reordered_base($constructor)) {
 				// Both entry points construct the actual base subobject with the same parameter storage.
 				$refs = $this->parameters($constructor, $includes, false, borrowed_inputs: true);
 				$fields = array_map(static fn(int $slot) => 'values.slot_' . $slot, array_keys($refs));
+				if ($controlled) {
+					array_unshift($refs, self::with_control(''));
+					array_unshift($fields, 'scpp_control');
+				}
 				$layout[] = "\tstruct scpp_escape_parameter_refs {};";
 				$layout[] = "\t" . $name . '(scpp_escape_parameter_refs, ' . implode(', ', $refs) . ');';
 				$layout[] = "\tstruct scpp_escape_named_base {};";
-				$layout[] = "\ttemplate<class scpp_escape_values_type> " . $name . '(scpp_escape_named_base, scpp_escape_values_type&& values) : '
+				$layout[] = "\ttemplate<class scpp_escape_values_type> " . $name . '(scpp_escape_named_base, ' . ($controlled ? self::with_control('') . ', ' : '') . 'scpp_escape_values_type&& values) : '
 					. $name . '(scpp_escape_parameter_refs{}, ' . implode(', ', $fields) . ') {}';
 			}
 		}
@@ -796,6 +813,7 @@ CPP;
 			$entry = $defining_source ? $payload . '::scpp_escape_make_data' : $owner . '::scpp_escape_from_data';
 			$factory .= $this->owner_factory("{$linkage}$owner {$entry}($params)", $owner, "$payload::scpp_escape_data_tag{}$tail");
 		}
+		if ($type->payload->needs_construction_control()) $allocation_ctor = 'allocation() : ::scpp::application_control(ops_table) { count = 0; }';
 		$encode = '';
 		if ($this->record_demand($type->payload->declaration, dependency_use::record_json_encode)) {
 			$contract = runtime_functions::resolve('php:func:json_encode');
@@ -846,8 +864,17 @@ CPP;
 		$params = $this->constructor_parameters($constructor, $headers);
 		$forward = implode(', ', array_map($this->forward_argument(...), $constructor?->parameters ?? []));
 		$payload_args = $constructor !== null && self::self_value_constructor($constructor) ? '0, ' . $forward : $forward;
-		$prefix = $constructor === null ? $default_linkage : "{$owner}::allocation::allocation($params) : ::scpp::application_control(ops_table), value($payload_args) {}\n";
-		$factory = $this->owner_factory("{$prefix}$owner {$owner}::make($params)", $owner, $forward);
+		if ($type->payload->needs_construction_control()) {
+			$headers['new'] = true;
+			$args = '*storage' . ($payload_args === '' ? '' : ', ' . $payload_args);
+			$factory = "$owner {$owner}::make($params) {\n\t$owner result;\n\tauto* storage = new {$owner}::allocation();\n"
+				. "\ttry { ::new (static_cast<void*>(&storage->value)) {$type->payload->cpp_type()}($args); }\n"
+				. "\tcatch (...) { storage->release_weak(); throw; }\n\tstorage->count = 1;\n"
+				. "\tresult.ptr = storage;\n\tresult.view = &storage->value;\n\treturn result;\n}\n";
+		} else {
+			$prefix = $constructor === null ? $default_linkage : "{$owner}::allocation::allocation($params) : ::scpp::application_control(ops_table), value($payload_args) {}\n";
+			$factory = $this->owner_factory("{$prefix}$owner {$owner}::make($params)", $owner, $forward);
+		}
 		if ($type->payload->exception_descendant()) {
 			$linkage = $constructor === null ? $default_linkage : '';
 			$factory .= "{$linkage}$owner {$owner}::at::make($params) const { ::scpp::exception_site::scope active(site); return {$owner}::make($forward); }\n";
@@ -1007,7 +1034,9 @@ CPP;
 								$parameter->default_conversion(), $required_headers);
 					}
 					$name = Cpp_Identifier::source($function->parent->short_name);
-					$definitions[] = $owner->payload->cpp_type() . '::' . $name . '() : ' . $name . '(' . implode(', ', $defaults) . ") {}\n";
+					$control = $owner->payload->needs_construction_control();
+					if ($control) array_unshift($defaults, 'scpp_control');
+					$definitions[] = $owner->payload->cpp_type() . '::' . $name . '(' . ($control ? self::with_control('') : '') . ') : ' . $name . '(' . implode(', ', $defaults) . ") {}\n";
 				}
 			} elseif (!$function->is_destructor()) {
 				$declarations->syntax($name, $function);
@@ -1052,11 +1081,17 @@ CPP;
 			if ($function->is_constructor() && $this->emits_reordered_base($function)) {
 				$name = Cpp_Identifier::source($function->parent->short_name);
 				$names = array_map($this->name(...), $function->parameters);
+				if ($function->parent->definition->needs_construction_control()) array_unshift($names, 'scpp_control');
 				$definitions[] = $signature . ' : ' . $name . '(scpp_escape_parameter_refs{}, ' . implode(', ', $names) . ") {}\n";
 				$refs = $this->parameters($function, $required_headers, false, borrowed_inputs: true);
+				if ($function->parent->definition->needs_construction_control()) array_unshift($refs, self::with_control(''));
 				$signature = $function->parent->definition->cpp_type() . '::' . $name . '(scpp_escape_parameter_refs, ' . implode(', ', $refs) . ')';
 			}
 			if ($function->is_constructor()) {
+				$base = $function->parent->definition->base();
+				if ($base_initializer === '' && $base?->needs_construction_control()) {
+					$base_initializer = ' : ' . $this->member_type($base) . '(scpp_control)';
+				}
 				$inputs = [];
 				foreach ($function->parameters as $parameter) {
 					if ($parameter instanceof ast_field_parameter) $inputs[$parameter->short_name] = $this->name($parameter);
@@ -3320,6 +3355,9 @@ CPP;
 		if ($value instanceof ast_ownership_expression) {
 			$type = $value->type_def();
 			$declarations->type($type->name, $type);
+			if (!$value->lock && $value->operand instanceof ast_this_expression && $value->operand->type_def() instanceof record_type_definition) {
+				return '([&]() { ' . $type->cpp_type() . ' observer; observer.ptr = &scpp_control; observer.view = this; scpp_control.retain_weak(); return observer; }())';
+			}
 			$operand = $this->value($value->operand, $global_references, $declarations, $required_headers);
 			return $value->lock ? '(' . $operand . ').lock()' : $type->cpp_type() . '(' . $operand . ')';
 		}
@@ -4897,6 +4935,7 @@ CPP;
 				$arguments = [$this->member_type($base) . '::scpp_escape_named_base{}', $values];
 			}
 		}
+		if ($base->needs_construction_control()) array_splice($arguments, $site->named?->reordered() ? 1 : 0, 0, ['scpp_control']);
 		return ' : ' . $this->member_type($base) . '{' . implode(', ', $arguments) . '}';
 	}
 
@@ -5001,6 +5040,7 @@ CPP;
 		$parameters = $this->parameters($function, $headers, $short_types, prototype: $prototype);
 		if ($function->is_constructor()) {
 			if (self::self_value_constructor($function)) array_unshift($parameters, 'int');
+			if ($function->parent->definition->needs_construction_control()) array_unshift($parameters, self::with_control(''));
 			return $function->parent->definition->cpp_type() . '::' . Cpp_Identifier::source($function->parent->short_name)
 				. '(' . implode(', ', $parameters) . ')';
 		}

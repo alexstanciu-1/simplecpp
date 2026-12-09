@@ -533,6 +533,15 @@ final class record_type_definition extends inheritable_type_definition implement
 		return false;
 	}
 
+	/** A concrete allocation must stay un-lockable through its entire constructor chain. */
+	public function needs_construction_control(): bool
+	{
+		for ($type = $this; $type !== null; $type = $type->base()) {
+			if ($type->declaration->observes_constructing_receiver) return true;
+		}
+		return false;
+	}
+
 	/** The effective constructor remains owned by its original declaration. */
 	public function constructor(): ?ast_function_declaration
 	{

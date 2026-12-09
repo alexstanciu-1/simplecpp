@@ -279,6 +279,11 @@ final class Cpp_Emitter
 		return "";
 	}
 
+	private static function with_control(string $parameters): string
+	{
+		return "";
+	}
+
 	/** Spell the payload layout shared by private units and published headers. @param bool[] $includes */
 	###:migration_stub:class:Cpp_Emitter:method:record_declaration
 	###:migration_map:class:Cpp_Emitter:method:record_declaration:parameter:includes:from:array:to:hash<bool,string> Preserve string keys and insertion order.

@@ -103,6 +103,9 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 /** Source-owned class or struct, with one nominal payload and original member owners. */
 final class ast_record_declaration extends ast_field_owner implements ast_method_owner
 {
+	/** Prepared constructor demand for a pending weak receiver. */
+	public bool $observes_constructing_receiver = false;
+
 	use ast_declaration;
 	use ast_methods;
 
@@ -442,6 +445,14 @@ final class ast_ownership_expression extends ast_expression
 		$this->operand = $operand;
 		$this->lock = $lock;
 		$operand->attach($this, observe: true);
+	}
+
+	/** Prepare the borrowed receiver and publish the allocation requirement to derived factories. */
+	public function prepare_constructor_observer(record_type_definition $record): void
+	{
+		$this->operand->settle_receiver($record);
+		$this->settle_value($record->weak, null);
+		$record->declaration->observes_constructing_receiver = true;
 	}
 
 	/** Read only the operand's settled handle identity; both directions reuse its canonical payload. */

@@ -115,6 +115,14 @@ synchronization. A const handle does not make its payload const. Weak lock perfo
 the ownership acquisition; no preceding check substitutes for it. No cycle collector
 or atomic mutation of a handle object is provided.
 
+A shared application class constructor may evaluate `weak($this)` and pass or store the observer.
+A base constructor observes the same allocation as its most-derived instance, with its own typed view.
+Locking that observer yields an empty handle until the entire constructor chain succeeds. If construction
+throws, every observer obtained this way stays expired and may be copied or released. An existing
+assignment destination retains its previous value. Class constructors still cannot publish strong
+`$this`. Constructor arguments, field writes and other external effects follow their ordinary rules.
+
+
 ## Inline values and const pointees
 
 Metadata enables inline values with a separate policy, so handle-empty and weak-lock

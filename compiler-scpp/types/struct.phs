@@ -309,6 +309,12 @@ final class record_type_definition extends inheritable_type_definition implement
 		return false;
 	}
 
+	/** Prepared constructor-chain demand for a pending weak receiver. */
+	public function needs_construction_control(): bool
+	{
+		return false;
+	}
+
 	/** The effective constructor remains owned by its original declaration. */
 	###:migration_stub:class:record_type_definition:method:constructor
 	public function constructor(): ?ast_function_declaration
