@@ -20,8 +20,8 @@ def invoke(process):
     return json.loads(process.stdout.readline())
 
 
-def service(app, output):
-    return subprocess.Popen(['php', ROOT / 'compiler/tests/incremental_executable.php', app, output],
+def service(app, output, *options):
+    return subprocess.Popen(['php', ROOT / 'compiler/tests/incremental_executable.php', app, output, *options],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                             env={**os.environ, 'XDEBUG_MODE': 'off'})
 

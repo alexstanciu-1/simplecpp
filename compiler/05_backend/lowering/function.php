@@ -450,7 +450,7 @@ final class Scalar_Function_Lowering
 				$this->function->store($slot, $this->value($statement->initializer));
 			} elseif ($statement::class === ast_local_declaration::class && (Lowered_Declarations::integer($statement->type_def()) || in_array($statement->type_def(), [type_bool::instance(), type_null::instance()], true))
 				&& $statement->initialization() === value_conversion::identity) {
-				$this->scalar_expression(fn() => $this->initialize($statement, $this->value($statement->initializer)));
+				$this->scalar_initializer($statement);
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def() === type_int64::instance()
 				&& in_array($statement->initialization() & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true)) {
 				$this->initialize($statement, $this->decimal_integer($statement->initializer, $statement->initialization()));

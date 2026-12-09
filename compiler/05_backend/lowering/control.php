@@ -46,12 +46,19 @@ trait Lowered_Control
 	}
 
 	/** Keep scalar temporaries through their final use; elide the region for a guard-free expression. */
-	private function scalar_expression(\Closure $emit): void
+	private function scalar_initializer(ast_local_declaration $binding): void
 	{
 		$before = $this->function->instructions;
 		$this->function->instructions = [];
 		$guards = $this->next_guard;
-		$this->scoped($emit);
+		$this->scoped(function () use ($binding, $guards) {
+			$value = $this->value($binding->initializer);
+			// A temporary defined inside a retained initializer region cannot name the local outside it.
+			if (is_string($value) && ($this->next_guard !== $guards || $this->function->region->allocates_pack)) {
+				$this->locals[spl_object_id($binding)] ??= $this->function->place();
+			}
+			$this->initialize($binding, $value);
+		});
 		$expression = $this->function->instructions;
 		$this->function->instructions = $before;
 		unset($before);

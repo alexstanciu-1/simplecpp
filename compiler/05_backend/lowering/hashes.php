@@ -426,7 +426,7 @@ trait Lowered_Hashes
 		$limit = $this->function->define(scalar_opcode::hash_limit, [$table]);
 		$contract = $this->function->record_tables[$table->type] ?? null;
 		$key = $this->function->place(match ($contract?->kind->value ?? $table->type) {
-			'hash_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner' => 'shared', default => 'i64'
+			'hash_string', 'hash_string_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner' => 'shared', default => 'i64'
 		});
 		if ($key->type === 'shared' && $s->key !== null) {
 			$this->function->instructions[] = new lowered_owner_write($key, owner_opcode::empty, null, null, true);
@@ -440,9 +440,14 @@ trait Lowered_Hashes
 		}
 		$element_type = match ($contract?->kind->value ?? $table->type) {
 			'hash_record', 'hash_record_string' => $this->declarations->layout($type->value_type, $this->function, true)->name,
-			'hash_callable', 'hash_integer_owner' => 'shared', 'hash_byte' => 'u8', 'hash_vector' => 'vector', 'hash_nested' => 'hash_int64', default => 'i64',
+			'hash_string_string', 'hash_string_int64' => 'string', 'hash_callable', 'hash_integer_owner' => 'shared', 'hash_byte' => 'u8', 'hash_vector' => 'vector', 'hash_nested' => 'hash_int64', default => 'i64',
 		};
 		$out = $borrow ? $this->function->temporary_place($element_type) : ($contract === null ? $this->function->place($element_type) : $this->record_slot($type->value_type));
+		if ($out->type === 'string' && !$borrow) {
+			$this->function->instructions[] = new lowered_string_init($out, '', null);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $out);
+			++$this->next_guard;
+		}
 		if ($out->type === 'shared' && !$borrow) {
 			$this->function->instructions[] = new lowered_owner_write($out, owner_opcode::empty, null, null, true);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $out);

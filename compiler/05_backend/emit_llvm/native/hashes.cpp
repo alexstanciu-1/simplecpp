@@ -74,6 +74,30 @@ extern "C" int64_t scpp_hash_callable_has(const callable_hash* table, const scpp
 extern "C" int64_t scpp_hash_string_int64_has(const scpp::hash_string_int64* table, int64_t key) { return table->has(key); }
 extern "C" int64_t scpp_hash_string_string_has(const scpp::hash_string_string* table, const scpp::string* key) { return table->has(*key); }
 
+extern "C" int64_t scpp_hash_string_int64_iteration_limit(const scpp::hash_string_int64* table) {
+    return table->iteration_limit();
+}
+extern "C" int64_t scpp_hash_string_int64_iteration_next(const scpp::hash_string_int64* table,
+        int64_t* pos, int64_t limit, scpp::int64* key, scpp::string* out) {
+    return table->iteration_next(*pos, limit, *key, *out);
+}
+extern "C" int64_t scpp_hash_string_int64_iteration_value(const scpp::hash_string_int64* table,
+        int64_t* pos, int64_t limit, scpp::string* out) {
+    return table->iteration_next(*pos, limit, *out);
+}
+
+extern "C" int64_t scpp_hash_string_string_iteration_limit(const scpp::hash_string_string* table) {
+    return table->iteration_limit();
+}
+extern "C" int64_t scpp_hash_string_string_iteration_next(const scpp::hash_string_string* table,
+        int64_t* pos, int64_t limit, scpp::string* key, scpp::string* out) {
+    return table->iteration_next(*pos, limit, *key, *out);
+}
+extern "C" int64_t scpp_hash_string_string_iteration_value(const scpp::hash_string_string* table,
+        int64_t* pos, int64_t limit, scpp::string* out) {
+    return table->iteration_next(*pos, limit, *out);
+}
+
 extern "C" int64_t scpp_hash_callable_iteration_limit(const callable_hash* table) { return table->iteration_limit(); }
 extern "C" int64_t scpp_hash_callable_iteration_next(callable_hash* table, int64_t* pos, int64_t limit, scpp::string* key, scpp::application_control** out) { return table->advance(*pos, limit, key, out); }
 extern "C" int64_t scpp_hash_callable_iteration_value(callable_hash* table, int64_t* pos, int64_t limit, scpp::application_control** out) { return table->advance(*pos, limit, static_cast<scpp::string*>(nullptr), out); }

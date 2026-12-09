@@ -22,8 +22,8 @@ def build(bundle, exe, cxx, linker, links):
                     *links, '-o', exe], check=True)
 
 
-def fresh(app, out):
-    result = fresh_build(app, out)
+def fresh(app, out, *options):
+    result = fresh_build(app, out, *options)
     assert 'error' not in result, result
     return json.loads((out/'manifest.json').read_text())
 
@@ -71,9 +71,12 @@ def vector_bundles(work, cxx, linker):
     (app/'record.phs').write_text('struct Record { public int $n = 7; }')
     for owner in OWNERS:
         source_edit(app/f'{owner}.phs', source(owner, False))
+    # The translated recipe reproduces the legacy emitter's concrete headers byte for byte.
+    # Its renderer above goes through the default backend.
+    legacy = '--legacy-cpp'
     # Header-only lowering should preserve the link plan of the vector-free application.
-    links = fresh(app, work/'base')['link_inputs']
-    process = service(app, out)
+    links = fresh(app, work/'base', legacy)['link_inputs']
+    process = service(app, out, legacy)
     edits = []
     history = []
     previous = {}
@@ -85,7 +88,7 @@ def vector_bundles(work, cxx, linker):
             result = invoke(process)
             assert 'error' not in result, result
             clean = work/f'fresh-{revision}'
-            manifest = fresh(app, clean)
+            manifest = fresh(app, clean, legacy)
             assert artifacts(clean) == artifacts(out)
             assert links == manifest['link_inputs'] == json.loads((out/'manifest.json').read_text())['link_inputs']
             prepared = json.loads(subprocess.check_output([
@@ -127,8 +130,13 @@ def verify(work, cxx, linker):
     for revision, (candidate, links, expected) in enumerate(vector_bundles(work, cxx, linker)):
         exe = work/f'app-{revision}'
         build(candidate, exe, cxx, linker, links)
-        run = subprocess.run([exe], capture_output=True)
-        assert (run.returncode, run.stdout, run.stderr) == (8, expected, b''), run
+        default = work/f'default-{revision}'
+        manifest = fresh(work/'app', default)
+        default_exe = work/f'default-app-{revision}'
+        build(default, default_exe, cxx, linker, manifest['link_inputs'])
+        for application in (exe, default_exe):
+            run = subprocess.run([application], capture_output=True)
+            assert (run.returncode, run.stdout, run.stderr) == (8, expected, b''), run
 
 
 if __name__ == '__main__':

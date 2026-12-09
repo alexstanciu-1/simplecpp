@@ -276,6 +276,23 @@ trait Lowered_Boxes
 			return;
 		}
 		$compound = $site instanceof ast_index_compound || $site instanceof ast_property_compound;
+		if ($compound && $site->operator === binary_operator::coalesce) {
+			$present = $this->function->place();
+			$probe = $parents ? $type->lower_cpp_path_presence('target', $parents, $key) : $type->lower_cpp_entry_presence('target', $key);
+			$recipe = new cpp_inline_adapter('box_path_presence', $params, type_bool::instance(), 'return ' . $probe . ';', false, headers: $type->cpp_headers());
+			$this->numeric_recipe($recipe, $args, $present);
+			$write = $this->label('missing');
+			$done = $this->label('present');
+			$this->function->instructions[] = new lowered_branch('ne', $this->function->load($present), 0, $done, $write);
+			$this->function->instructions[] = $write;
+			$this->scoped(function () use ($kind, $site, $type, $params, $args, $parents, $key) {
+				$value = $this->boxed_input($kind, $site->value, $site->conversion());
+				$this->store_box_path($type, $params, $args, $parents, $key, $value, false);
+			});
+			$this->jump($done);
+			$this->function->instructions[] = $done;
+			return;
+		}
 		if ($compound) {
 			$previous = $this->empty_box($kind);
 			$read = new cpp_inline_adapter('box_path_require', $params, $type, 'return ' . $type->lower_cpp_path_read('target', $parents, $key) . ';', false, headers: $type->cpp_headers());
@@ -290,8 +307,18 @@ trait Lowered_Boxes
 			$this->numeric_recipe($op, [new lowered_runtime_argument($kind->value, $previous), new lowered_runtime_argument($kind->value, $value)], $result);
 			$value = $result;
 		}
+		$this->store_box_path($type, $params, $args, $parents, $key, $value, $compound);
+	}
+
+	/** Publish through the saved root and keys after the RHS succeeds.
+	 * @param cpp_adapter_parameter[] $params
+	 * @param lowered_runtime_argument[] $args
+	 * @param string[] $parents
+	 */
+	private function store_box_path(boxed_type_definition $type, array $params, array $args, array $parents, ?string $key, scalar_place $value, bool $compound): void
+	{
 		$params[] = new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::const_reference);
-		$args[] = new lowered_runtime_argument($kind->value, $value);
+		$args[] = new lowered_runtime_argument($value->type, $value);
 		$store = new cpp_inline_adapter('box_path_store', $params, type_void::instance(),
 			$type->lower_cpp_path_store('target', $parents, $key, 'value', $compound), false, headers: $type->cpp_headers());
 		$this->function->instructions[] = new lowered_runtime_call($store->pattern, $store->headers[0], $args, null, adapter: new lowered_native_adapter($store));

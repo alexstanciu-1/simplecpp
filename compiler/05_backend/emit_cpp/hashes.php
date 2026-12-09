@@ -69,6 +69,7 @@ trait Cpp_Hashes
 				? "    __builtin_memcpy(&$args[2], $args[0].at($args[1]).data, sizeof($args[2]));\n"
 				: "    $args[2] = $args[0].at($args[1]);\n",
 			scalar_opcode::hash_limit => "    const int64_t $step->result = $args[0].iteration_limit();\n",
+			scalar_opcode::hash_next_value => "    const bool $step->result = $args[0].iteration_next($args[1], $args[2], $args[3]);\n",
 			scalar_opcode::hash_next => "    const bool $step->result = $args[0].iteration_next($args[1], $args[2], $args[3], $args[4]);\n",
 		};
 	}

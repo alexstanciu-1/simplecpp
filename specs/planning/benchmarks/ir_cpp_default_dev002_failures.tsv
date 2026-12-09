@@ -4,7 +4,7 @@ compiler_python_bridge_native	unsupported IR operation	ast_comparison_chain
 compiler_boxed_containers_native	unsupported IR operation	ast_cast_expression
 compiler_static_access_native	unsupported IR operation	ast_property_compound
 compiler_record_ownership_native	unsupported IR operation	ast_instance_field
-compiler_python_tuple_native	execution result	unexpected executable result
+compiler_python_tuple_native	execution result	expected output bytes, then KeyError and exit 1 instead of 8
 compiler_cpp_partitions	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_keyed_initialization_native	unsupported IR operation	ast_index_expression
 compiler_bootstrap_runtime_lookup_native	unsupported IR operation	ast_keyed_entry
@@ -74,12 +74,6 @@ compiler_coalesce_hash_read	unsupported IR operation	ast_binary_expression
 compiler_coalesce_hash_native	type or callable lowering	Compound execution type is not settled
 compiler_coalesce_boxed_path_mixed	unsupported IR operation	ast_name_expression
 compiler_coalesce_boxed_path_dynamic	unsupported IR operation	ast_name_expression
-compiler_coalesce_boxed_mixed	invalid generated C++	no member named 'boxed_coalesce_mixed_mixed' in namespace 'scpp'; did you mean 'boxed_less_mixed_mixed'?
-compiler_coalesce_boxed_field_mixed	invalid generated C++	no member named 'boxed_coalesce_mixed_mixed' in namespace 'scpp'; did you mean 'boxed_less_mixed_mixed'?
-compiler_coalesce_boxed_dynamic	invalid generated C++	no member named 'boxed_coalesce_dynamic_dynamic' in namespace 'scpp'; did you mean 'boxed_less_dynamic_dynamic'?
-compiler_coalesce_boxed_field_dynamic	invalid generated C++	no member named 'boxed_coalesce_dynamic_dynamic' in namespace 'scpp'; did you mean 'boxed_less_dynamic_dynamic'?
-compiler_coalesce_boxed_null_dynamic	invalid generated C++	no member named 'boxed_coalesce_dynamic_dynamic' in namespace 'scpp'; did you mean 'boxed_less_dynamic_dynamic'?
-compiler_coalesce_boxed_field_null_dynamic	invalid generated C++	no member named 'boxed_coalesce_dynamic_dynamic' in namespace 'scpp'; did you mean 'boxed_less_dynamic_dynamic'?
 compiler_coalesce_nested_native	unsupported IR operation	ast_parameter_declaration
 compiler_coalesce_deep_native	unsupported IR operation	ast_function_declaration
 compiler_coalesce_hash_field_native	unsupported IR operation	ast_instance_field
@@ -106,7 +100,7 @@ compiler_ternary_native	generated shape or artifact assertion	expected spelling,
 compiler_match_native	unsupported IR operation	ast_name_expression
 compiler_staged_ownership_native	unsupported IR operation	ast_instance_field
 compiler_duplicate_links_native	unsupported IR operation	ast_function_declaration
-compiler_ast_parent_lifetime_native	further triage	see CTest failure output
+compiler_ast_parent_lifetime_native	unsupported IR operation	ast_instance_field (initial resident build, reproduced on WSL)
 compiler_ast_type_ownership_native	unsupported IR operation	ast_function_declaration
 compiler_stringable_native	unsupported IR operation	ast_function_declaration
 compiler_object_access_native	unsupported IR operation	ast_record_declaration
@@ -117,8 +111,6 @@ compiler_owned_callable_fields_native	unsupported IR operation	ast_instance_fiel
 compiler_absent_callable_native	unsupported IR operation	ast_global_declaration
 compiler_static_callable_properties_native	unsupported IR operation	ast_global_declaration
 compiler_callable_collections_native	unsupported IR operation	ast_isset_expression
-compiler_php_indexed_callable_awaited_present	invalid generated C++	use of undeclared identifier 'v7'
-compiler_php_indexed_callable_awaited_missing	invalid generated C++	use of undeclared identifier 'v7'
 compiler_nullable_scalar_fields_native	unsupported IR operation	ast_local_declaration
 compiler_named_callbacks_native	unsupported IR operation	ast_parameter_declaration
 compiler_translated_preparation_recovery	generated shape or artifact assertion	expected spelling, partition or artifact
@@ -126,10 +118,9 @@ compiler_translated_runtime_descriptor	generated shape or artifact assertion	exp
 compiler_translated_construction	type or callable lowering	function_def(): Return value must be of type
 compiler_translated_blocking_wait	generated shape or artifact assertion	expected spelling, partition or artifact
 compiler_translated_closure_dependencies	unsupported IR operation	ast_instance_field
-compiler_translated_vector_recipe	invalid generated C++	no matching member function for call to 'iteration_next'
-compiler_translated_punctuation	unsupported IR operation	ast_parameter_declaration
-compiler_translated_token_capacity	unsupported IR operation	ast_parameter_declaration
-compiler_translated_quotes	unsupported IR operation	ast_parameter_declaration
+compiler_translated_punctuation	unsupported IR operation	ast_function_declaration
+compiler_translated_token_capacity	unsupported IR operation	ast_function_declaration
+compiler_translated_quotes	unsupported IR operation	ast_function_declaration
 compiler_translated_callable_signatures	unsupported IR operation	ast_instance_field
 compiler_failure_expressions_native	type or callable lowering	Expression type is not settled
 compiler_exceptions_native	unsupported IR operation	ast_new_expression
