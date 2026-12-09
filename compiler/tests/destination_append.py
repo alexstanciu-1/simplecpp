@@ -63,7 +63,7 @@ def prove(work, flavor, library, *, quick=False, ir=False):
         main[flavor] += 'echo ' + ','.join(local + access + field for field in ('offset', 'length', 'kind')) + ';'
     source_edit(app / ('main.' + source_suffix(flavor)), main[flavor] + 'return 8;')
     output, fresh = work / ('out-' + flavor), work / ('fresh-' + flavor)
-    flags = ['--ir-cpp'] if ir else ['--current-cpp']
+    flags = ['--ir-cpp'] if ir else ['--legacy-cpp']
     resident = subprocess.Popen(['php', ROOT / 'compiler/tests/incremental_executable.php', app, output, *flags],
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 

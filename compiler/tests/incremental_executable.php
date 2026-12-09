@@ -9,7 +9,7 @@ $project = new Incremental_Project($argv[1], $argv[2], new entry_target(31),
 	lowering: match ($argv[3] ?? null) {
 		null => cpp_bundle_lowering::DEFAULT,
 		'--ir-cpp' => cpp_bundle_lowering::lowered_ir,
-		'--current-cpp' => cpp_bundle_lowering::current,
+		'--legacy-cpp' => cpp_bundle_lowering::current,
 	});
 $handle = null;
 while (($line = fgets(STDIN)) !== false) {

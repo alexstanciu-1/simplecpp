@@ -1,4 +1,5 @@
-#pragma once
+#ifndef SCPP_IR_NATIVE_ERRORS_HPP
+#define SCPP_IR_NATIVE_ERRORS_HPP
 
 #include <scpp/carriers.hpp>
 #include <scpp/exception.hpp>
@@ -102,3 +103,5 @@ inline bool matches(const pending& original, const scpp::string& type, scpp::exc
     } catch (...) { return false; }
 }
 }
+
+#endif

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef SCPP_IR_NATIVE_PARALLEL_HPP
+#define SCPP_IR_NATIVE_PARALLEL_HPP
 #include <scpp/vectors.hpp>
 
 struct scpp_segment_grant {
@@ -31,3 +32,5 @@ extern "C" const void* scpp_segment_const_value_slot(const void*, scpp::int64);
 extern "C" void* scpp_segment_value_slot(const void*, scpp::int64);
 extern "C" scpp::int64 scpp_segment_read(const void*, scpp::int64);
 extern "C" void scpp_segment_write(const void*, scpp::int64, scpp::int64);
+
+#endif

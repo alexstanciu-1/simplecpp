@@ -133,9 +133,9 @@ final class Compiler_Cli
 			. "       php main.php frontend <app-dir> [status|stop]\n"
 			. "       php main.php prepare <flavor> <file> <native-facts.json>\n"
 			. "       php main.php cpp <flavor> <file> <native-facts.json> <output.cpp>\n"
-			. "       php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp|--current-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n"
-			. "       php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp|--current-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n"
-			. "       php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...] [--ir-cpp|--current-cpp]\n";
+			. "       php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp|--legacy-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n"
+			. "       php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp|--legacy-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n"
+			. "       php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...] [--ir-cpp|--legacy-cpp]\n";
 	}
 
 	/**

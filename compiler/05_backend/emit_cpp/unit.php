@@ -156,7 +156,7 @@ final class Scalar_Cpp
 			$local_payload = $contract->record_table !== null || $contract->record_result || lowered_layout::carrier_layout_name($contract->output);
 			if ($contract->native_task_carrier) {
 				$name = 'task_' . $contract->output;
-				$this->record_tasks[$name] ??= \Scpp\Api\asyncTaskHeader(new cpp_task_record($contract->output, 'scpp'), $name, true, 'scpp_ir');
+				$this->record_tasks[$name] ??= \Scpp\Api\asyncTaskHeader(new cpp_task_record($contract->output, 'scpp'), $name, true, 'scpp_ir', standalone: false);
 			} elseif ($contract->async && ($local_payload || $contract->sequence_element !== null || $contract->owner_result())) {
 				$name = 'task_' . $contract->output;
 				$payload = $contract->output;
@@ -166,7 +166,7 @@ final class Scalar_Cpp
 				}
 				$this->record_tasks[$name] ??= \Scpp\Api\asyncTaskHeader(
 					new cpp_task_record($contract->owner_result() ? 'task_' . $contract->output . '_value' : $payload,
-						$local_payload ? ($this->cross_unit ? 'scpp_scalar' : '') : 'scpp_ir'), $name, true, 'scpp_ir');
+						$local_payload ? ($this->cross_unit ? 'scpp_scalar' : '') : 'scpp_ir'), $name, true, 'scpp_ir', standalone: false);
 			} elseif ($contract->owned_task_result()) {
 				$name = 'task_' . $contract->output;
 				if (!isset($this->module_headers[$name])) {
@@ -176,7 +176,7 @@ final class Scalar_Cpp
 						'mixed' => type_mixed::instance(),
 						'dynamic' => type_dynamic::instance(),
 					};
-					$this->module_headers[$name] = \Scpp\Api\asyncTaskHeader(new cpp_concrete_type($native, ''), $name, true, 'scpp_ir');
+					$this->module_headers[$name] = \Scpp\Api\asyncTaskHeader(new cpp_concrete_type($native, ''), $name, true, 'scpp_ir', standalone: false);
 				}
 			}
 			foreach ($contract->native_headers as $header) $this->module_headers[$header] = "#include <$header>\n";

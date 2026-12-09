@@ -1,343 +1,150 @@
 test	observed diagnostic group	diagnostic
-compiler_launcher_native	needs triage	
-compiler_python_bridge_native	unsupported lowering	ast_comparison_chain
-compiler_boxed_containers_native	unsupported lowering	ast_cast_expression
-compiler_static_access_native	unsupported lowering	ast_property_compound
-compiler_record_ownership_native	unsupported lowering	ast_instance_field
-compiler_python_tuple_native	needs triage	
-compiler_cpp_partitions	needs triage	
-compiler_keyed_initialization_native	unsupported lowering	ast_index_expression
-compiler_bootstrap_runtime_lookup_native	unsupported lowering	ast_keyed_entry
-compiler_incremental_member_properties	needs triage	
-compiler_incremental_member_methods	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_incremental_member_construction	needs triage	
-compiler_keyed_initialization_incremental	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_scoped_byte_view_native	needs triage	
-compiler_last_use_transfer	needs triage	
-compiler_collection_transfer	unsupported lowering	ast_index_expression
-compiler_weak_hash	unsupported lowering	ast_parameter_declaration
-compiler_incremental	needs triage	
-compiler_mt_segments_native	link	undefined reference
-compiler_mt_job_caps	link	undefined reference
-compiler_mt_hash_segments	unsupported lowering	ast_index_expression
-compiler_enum_defaults_native	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_enum_constructor_defaults_native	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_enum_from_value	needs triage	
-compiler_enum_from_value_native	needs triage	
-compiler_enum_name	needs triage	
-compiler_enum_name_native	needs triage	
-compiler_application_collections_native	unsupported lowering	ast_function_declaration
-compiler_python_async_native	unsupported lowering	ast_tuple_expression
-compiler_mixed_predicates_native	needs triage	
-compiler_position_index_incremental	needs triage	
-compiler_stable_hash_native	needs triage	
-compiler_text_helpers_native	unsupported lowering	ast_function_declaration
-compiler_collection_map	needs triage	
-compiler_checked_slots	unsupported lowering	ast_parameter_declaration
-compiler_indexed_entry_reads	unsupported lowering	ast_call_expression
-compiler_collection_subset	unsupported lowering	ast_call_expression
-compiler_collection_value_scan	warning treated as error	unused variable 'v8' [-Werror,-Wunused-variable]
-compiler_collection_transforms	needs triage	
-compiler_vector_capacity_family	unsupported lowering	ast_call_expression
-compiler_data_record_codec_native	unsupported lowering	ast_instance_field
-compiler_data_records_php	unsupported lowering	ast_instance_field
-compiler_named_construction_native	warning treated as error	unused parameter 'p3' [-Werror,-Wunused-parameter]
-compiler_undefined_key_native	needs triage	
-compiler_string_append_scopes	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_collection_append_native	unsupported lowering	ast_append_statement
-compiler_indexed_descriptor_native	unsupported lowering	ast_function_declaration
-compiler_collection_bootstrap_native	unsupported lowering	ast_call_expression
-compiler_var_dump_native	unsupported lowering	ast_call_expression
-compiler_boxed_record_casts	unsupported lowering	ast_cast_expression
-compiler_boxed_record_vectors	unsupported lowering	ast_function_declaration
-compiler_boxed_vector_casts	unsupported lowering	ast_cast_expression
-compiler_boxed_collection_coverage	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_count_reader_native	unsupported lowering	ast_parameter_declaration
-compiler_readonly_parameters_native	unsupported lowering	ast_local_alias
-compiler_scoped_field_borrow_native	unsupported lowering	ast_clean_statement
-compiler_reference_parameters_native	unsupported lowering	ast_local_alias
-compiler_parameter_defaults	needs triage	
-compiler_parameter_defaults_native	needs triage	
-compiler_fixed_array_native	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_php_http_build_query	unsupported lowering	ast_keyed_collection_expression
-compiler_project_generator	unsupported lowering	ast_function_declaration
-compiler_provider_block_reuse_disk	unsupported lowering	ast_provider_call
-compiler_provider_block_reuse_resident	unsupported lowering	ast_provider_call
-compiler_query_companion	unsupported lowering	ast_function_declaration
-compiler_scalar_fact_edits	warning treated as error	variable 's0' set but not used [-Werror,-Wunused-but-set-variable]
-compiler_inspection_scalars	unsupported lowering	ast_global_declaration
-compiler_constant_fact_native	unsupported lowering	ast_function_declaration
-compiler_constant_fact_cast_native	unsupported lowering	ast_function_declaration
-compiler_php_assignment_chain	unsupported lowering	ast_name_expression
-compiler_cpp_assignment_chain	unsupported lowering	ast_name_expression
-compiler_js_assignment_chain	unsupported lowering	ast_name_expression
-compiler_python_assignment_chain	needs triage	
-compiler_nested_append_await	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_deep_boxed_store_field_type_edit	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_mixed_read_php	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_mixed_read_await_php	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_deep_boxed_mutation_php_field	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_deep_boxed_append_php	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_deep_boxed_store_php	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_nested_boxed_field_append_php	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_nested_mixed_read_cpp	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_mixed_read_await_cpp	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_deep_boxed_mutation_cpp_field	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_deep_boxed_append_cpp	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_deep_boxed_store_cpp	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_nested_boxed_field_append_cpp	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_mixed_read_js	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_mixed_read_await_js	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_deep_boxed_mutation_js_field	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_deep_boxed_append_js	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_deep_boxed_store_js	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_nested_boxed_field_append_js	warning treated as error	unused variable 'v3' [-Werror,-Wunused-variable]
-compiler_deep_boxed_mutation_mixed_missing	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_mutation_mixed_removed	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_append_mixed_missing	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_store_mixed_missing	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_append_mixed_scalar	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_store_mixed_scalar	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_field_compound_mixed_missing_leaf	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_field_compound_mixed_removed_leaf	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_field_append_mixed_removed	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_mutation_mixed_removed	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_append_mixed_removed	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_append_mixed_null	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_append_mixed_scalar	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_mutation_dynamic_missing	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_mutation_dynamic_removed	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_append_dynamic_missing	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_store_dynamic_missing	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_append_dynamic_scalar	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_deep_boxed_store_dynamic_scalar	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_field_compound_dynamic_missing_leaf	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_field_compound_dynamic_removed_leaf	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_field_append_dynamic_removed	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_mutation_dynamic_removed	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_append_dynamic_removed	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_append_dynamic_null	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_append_dynamic_scalar	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_nested_boxed_field_write_php	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_boxed_field_write_cpp	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_boxed_field_write_js	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_boxed_field_write_last_owner	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_boxed_field_write_field_access	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_dynamic_arrow_exercise_php	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_dynamic_arrow_exercise_cpp	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_dynamic_arrow_exercise_js	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_dynamic_arrow_computed_write_php	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_dynamic_arrow_computed_mutation_failure_php	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_dynamic_arrow_computed_nested_missing_php	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_dynamic_arrow_computed_append_missing_php	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_dynamic_arrow_computed_nested_mutation_failure_php	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_dynamic_arrow_computed_deep_missing_php	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_dynamic_arrow_computed_field_store_php	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_dynamic_arrow_computed_field_mutation_php	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_dynamic_arrow_computed_field_readonly_php	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_dynamic_arrow_computed_field_missing_php	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_dynamic_compound_replace_child	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_php_dynamic_compound_replace_holder	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_php_dynamic_compound_remove_leaf	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_dynamic_compound_index_replace_present	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_php_dynamic_compound_index_replace_missing	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_expression_path_await_replace	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_await_remove	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_await_both	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_suspended_owner	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_empty_callable	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_throw_key	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_expression_path_throw_arg	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_expression_path_failed_store	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_expression_path_shallow_failure	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_expression_path_conversion_failure	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_expression_path_selection	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_expression_path_call_modes	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_anchor	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_expression_path_bounds_string	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_bounds_vector	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_bounds_fixed	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_bounds_hash	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_terminal_void	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_expression_path_arithmetic_failure	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_expression_path_signatures_match	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_signatures_ternary	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_expression_path_awaited_coalesce	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_expression_path_scalar_owner	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_indexed_owner_target	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_indexed_owner_replacement	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_php_indexed_owner_lifetime	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_php_indexed_owner_missing_before	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_php_indexed_owner_missing_after	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_php_indexed_owner_missing_update	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_php_indexed_owner_hash_reinsert	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_field_write_php	warning treated as error	unused variable 'v27' [-Werror,-Wunused-variable]
-compiler_nested_field_write_ownership	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_nested_field_write_last_owner	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_nested_field_write_missing	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_nested_append_reinsert	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_append_removed	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_hash_write_php	warning treated as error	unused variable 'v13' [-Werror,-Wunused-variable]
-compiler_nested_hash_write_cpp	warning treated as error	unused variable 'v13' [-Werror,-Wunused-variable]
-compiler_nested_hash_write_js	warning treated as error	unused variable 'v13' [-Werror,-Wunused-variable]
-compiler_nested_hash_write_reinsert	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_hash_write_missing_parent	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_nested_hash_write_missing_leaf	warning treated as error	unused variable 'v6' [-Werror,-Wunused-variable]
-compiler_nested_hash_write_removed_parent	warning treated as error	unused variable 'v7' [-Werror,-Wunused-variable]
-compiler_nested_hash_write_removed_leaf	warning treated as error	unused variable 'v7' [-Werror,-Wunused-variable]
-compiler_php_destructuring	unsupported lowering	ast_destructure_source
-compiler_python_parallel_assignment	needs triage	
-compiler_interpolation_php_order	warning treated as error	unused variable 'v2' [-Werror,-Wunused-variable]
-compiler_inline_adapters_native	needs triage	
-compiler_called_methods_native	needs triage	
-compiler_expression_static_native	unsupported lowering	ast_instance_field
-compiler_readonly_native	unsupported lowering	ast_instance_field
-compiler_coalesce_field_native	unsupported lowering	ast_property_compound
-compiler_coalesce_hash_read	unsupported lowering	ast_binary_expression
-compiler_coalesce_hash_native	needs triage	
-compiler_coalesce_boxed_path_mixed	unsupported lowering	ast_name_expression
-compiler_coalesce_boxed_path_dynamic	unsupported lowering	ast_name_expression
-compiler_coalesce_boxed_mixed	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_coalesce_boxed_field_mixed	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_coalesce_boxed_dynamic	needs triage	
-compiler_coalesce_boxed_field_dynamic	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_coalesce_boxed_null_dynamic	needs triage	
-compiler_coalesce_boxed_field_null_dynamic	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_coalesce_nested_native	unsupported lowering	ast_parameter_declaration
-compiler_coalesce_deep_native	unsupported lowering	ast_function_declaration
-compiler_coalesce_hash_field_native	unsupported lowering	ast_instance_field
-compiler_coalesce_vector_field_native	needs triage	
-compiler_coalesce_vector_replace	needs triage	
-compiler_coalesce_vector_clear	unsupported lowering	ast_keyword_expression
-compiler_coalesce_vector_negative	needs triage	
-compiler_coalesce_vector_end	needs triage	
-compiler_coalesce_vector_empty	needs triage	
-compiler_coalesce_assignment_native	unsupported lowering	ast_assignment_statement
-compiler_coalesce_native	unsupported lowering	ast_binary_expression
-compiler_shared_lookup_native	unsupported lowering	ast_call_expression
-compiler_hash_find_native	unsupported lowering	ast_call_expression
-compiler_php_hash_isset	unsupported lowering	ast_isset_expression
-compiler_hash_contains_native	unsupported lowering	ast_parameter_declaration
-compiler_match_conditions_native	warning treated as error	unused label 'selected22' [-Werror,-Wunused-label]
-compiler_switch_native	unsupported lowering	ast_instance_field
-compiler_string_label_extraction_native	unsupported lowering	ast_name_expression
-compiler_typed_label_extraction_native	warning treated as error	variable 's1' set but not used [-Werror,-Wunused-but-set-variable]
-compiler_carrier_dispatch_native	unsupported lowering	ast_call_expression
-compiler_php_nullsafe_call_named	warning treated as error	unused parameter 'p2' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_suspended	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_dispatch	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_admission	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_chain	warning treated as error	variable 's0' set but not used [-Werror,-Wunused-but-set-variable]
-compiler_php_nullsafe_call_indexed_callable	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_indexed_callable_missing	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_nullsafe_call_ordinary_suffix	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_empty_intermediate	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_suspended_suffix	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_chained_indexed_callable	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_ordinary_indexed_callable	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_ordinary_indexed_empty	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_nullsafe_call_mixed_chain	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_mixed_failure	warning treated as error	variable 's0' set but not used [-Werror,-Wunused-but-set-variable]
-compiler_php_nullsafe_call_mixed_suspended	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_terminal_void	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_terminal_void_empty	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_terminal_void_suspended	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_index_vector	warning treated as error	unused variable 'v6' [-Werror,-Wunused-variable]
-compiler_php_nullsafe_call_index_hash	warning treated as error	unused variable 'v6' [-Werror,-Wunused-variable]
-compiler_php_nullsafe_call_index_string_vector	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_nullsafe_call_index_suspended	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_enum_properties	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_nullsafe_call_enum_property_admission	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_nullsafe_call_index_member_vector	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_index_member_hash	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_hash_vector	warning treated as error	unused variable 'v8' [-Werror,-Wunused-variable]
-compiler_php_nullsafe_call_vector_hash	warning treated as error	unused variable 'v9' [-Werror,-Wunused-variable]
-compiler_php_nullsafe_call_hash_vector_missing	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_php_nullsafe_call_vector_hash_missing	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_php_nullsafe_call_index_ordinary	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_index_ordinary_failures	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_php_nullsafe_call_index_ordinary_owner	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_terminal_index_call_vector	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_terminal_index_call_hash	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_terminal_index_call_missing_vector	warning treated as error	unused variable 'v1' [-Werror,-Wunused-variable]
-compiler_php_nullsafe_call_terminal_index_call_missing_hash	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_php_nullsafe_call_callable_field_absent	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_callable_field_empty	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_call_callable_field_recovery	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_nullsafe_field_reads	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_nullsafe_field_nominal	unsupported lowering	ast_call_expression
-compiler_php_nullsafe_field_index_key	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_short_ternary_selection	unsupported lowering	ast_ternary_expression
-compiler_php_short_ternary_inferred	unsupported lowering	ast_ternary_expression
-compiler_php_short_ternary_index_key	unsupported lowering	ast_ternary_expression
-compiler_ternary_native	needs triage	
-compiler_match_native	unsupported lowering	ast_name_expression
-compiler_staged_ownership_native	unsupported lowering	ast_instance_field
-compiler_duplicate_links_native	unsupported lowering	ast_function_declaration
-compiler_ast_parent_lifetime_native	needs triage	
-compiler_ast_type_ownership_native	unsupported lowering	ast_function_declaration
-compiler_stringable_native	unsupported lowering	ast_function_declaration
-compiler_interface_access_native	warning treated as error	unused parameter 'p0' [-Werror,-Wunused-parameter]
-compiler_object_access_native	unsupported lowering	ast_record_declaration
-compiler_source_loader_callbacks_native	unsupported lowering	ast_parameter_declaration
-compiler_static_owned_callables_native	unsupported lowering	ast_closure_capture
-compiler_instance_owned_callables_native	unsupported lowering	ast_function_declaration
-compiler_owned_callable_fields_native	unsupported lowering	ast_instance_field
-compiler_absent_callable_native	unsupported lowering	ast_global_declaration
-compiler_static_callable_properties_native	unsupported lowering	ast_global_declaration
-compiler_indexed_call_cpp_selection	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_indexed_call_cpp_missing	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_indexed_call_cpp_empty	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_indexed_call_js_selection	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_indexed_call_js_missing	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_indexed_call_js_empty	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_indexed_call_py_selection	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_indexed_call_py_missing	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_indexed_call_py_empty	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_callable_expression_selection	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_callable_expression_references	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_callable_expression_absent	warning treated as error	unused variable 'v4' [-Werror,-Wunused-variable]
-compiler_php_callable_expression_ternary	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_php_callable_expression_match	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_erased_reference_returns_native	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_closure_reference_returns_native	warning treated as error	unused variable 'v0' [-Werror,-Wunused-variable]
-compiler_callable_collections_native	unsupported lowering	ast_isset_expression
-compiler_php_indexed_callable_direct	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_indexed_callable_fallback	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_php_indexed_callable_awaited_present	warning treated as error	variable 's0' set but not used [-Werror,-Wunused-but-set-variable]
-compiler_php_indexed_callable_awaited_missing	warning treated as error	variable 's0' set but not used [-Werror,-Wunused-but-set-variable]
-compiler_nullable_scalar_fields_native	unsupported lowering	ast_local_declaration
-compiler_nullable_string_fields_native	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_bootstrap_donor_verification_native	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-compiler_named_callbacks_native	unsupported lowering	ast_parameter_declaration
-compiler_translated_preparation_recovery	needs triage	
-compiler_translated_runtime_descriptor	needs triage	
-compiler_translated_construction	needs triage	
-compiler_translated_blocking_wait	needs triage	
-compiler_translated_closure_dependencies	unsupported lowering	ast_instance_field
-compiler_translated_vector_recipe	needs triage	
-compiler_translated_punctuation	unsupported lowering	ast_parameter_declaration
-compiler_translated_token_capacity	unsupported lowering	ast_parameter_declaration
-compiler_translated_quotes	unsupported lowering	ast_parameter_declaration
-compiler_translated_source_utf8	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_translated_callable_signatures	unsupported lowering	ast_instance_field
-compiler_failure_expressions_native	needs triage	
-compiler_finally_native	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_exceptions_native	unsupported lowering	ast_new_expression
-compiler_required_fields_native	unsupported lowering	ast_record_declaration
-compiler_clean_native	unsupported lowering	ast_clean_statement
-compiler_unset_native	unsupported lowering	ast_unset_statement
-compiler_weak_native	unsupported lowering	ast_instance_field
-compiler_shared_references_native	unsupported lowering	ast_name_expression
-compiler_app_namespace_native	needs triage	
-compiler_php_source_paths	unsupported lowering	ast_name_expression
-compiler_global_declaration_native	unsupported lowering	ast_instance_field
-compiler_escape_selection_native	unsupported lowering	ast_name_expression
-compiler_string_scanner_native	unsupported lowering	ast_function_declaration
-compiler_cpp_literal_bytes_native	warning treated as error	#pragma once in main file [-Werror,-Wpragma-once-outside-header]
-compiler_runtime_operand_projection_native	unsupported lowering	ast_name_expression
-compiler_unit_headers_native	needs triage	
-compiler_incremental_executable_native	unsupported lowering	ast_global_declaration
-compiler_incremental_equivalence	unsupported lowering	ast_global_declaration
-collection_owned_callable_elements	warning treated as error	unused parameter 'p1' [-Werror,-Wunused-parameter]
-runtime_provider_application_cache	needs triage	
+compiler_launcher_native	native boundary	missing include host.hpp' file not found
+compiler_python_bridge_native	unsupported IR operation	ast_comparison_chain
+compiler_boxed_containers_native	unsupported IR operation	ast_cast_expression
+compiler_static_access_native	unsupported IR operation	ast_property_compound
+compiler_record_ownership_native	unsupported IR operation	ast_instance_field
+compiler_python_tuple_native	execution result	unexpected executable result
+compiler_cpp_partitions	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_keyed_initialization_native	unsupported IR operation	ast_index_expression
+compiler_bootstrap_runtime_lookup_native	unsupported IR operation	ast_keyed_entry
+compiler_incremental_member_properties	incremental or bundle contract	fresh equivalence, changed unit or header count
+compiler_incremental_member_construction	incremental or bundle contract	fresh equivalence, changed unit or header count
+compiler_scoped_byte_view_native	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_last_use_transfer	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_collection_transfer	unsupported IR operation	ast_index_expression
+compiler_weak_hash	unsupported IR operation	ast_parameter_declaration
+compiler_incremental	incremental or bundle contract	fresh equivalence, changed unit or header count
+compiler_mt_segments_native	native boundary	unresolved external symbol
+compiler_mt_job_caps	native boundary	unresolved external symbol
+compiler_mt_hash_segments	unsupported IR operation	ast_index_expression
+compiler_enum_from_value	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_enum_from_value_native	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_enum_name	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_enum_name_native	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_application_collections_native	unsupported IR operation	ast_function_declaration
+compiler_python_async_native	unsupported IR operation	ast_tuple_expression
+compiler_mixed_predicates_native	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_position_index_incremental	type or callable lowering	Unsupported vector element: uint32
+compiler_stable_hash_native	generated shape or artifact assertion	expected named helpers in generated headers
+compiler_text_helpers_native	unsupported IR operation	ast_function_declaration
+compiler_collection_map	type or callable lowering	Unsupported vector element: string
+compiler_checked_slots	unsupported IR operation	ast_parameter_declaration
+compiler_indexed_entry_reads	unsupported IR operation	ast_call_expression
+compiler_collection_subset	unsupported IR operation	ast_call_expression
+compiler_collection_transforms	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_vector_capacity_family	unsupported IR operation	ast_call_expression
+compiler_data_record_codec_native	unsupported IR operation	ast_instance_field
+compiler_data_records_php	unsupported IR operation	ast_instance_field
+compiler_undefined_key_native	type or callable lowering	Expression type is not settled
+compiler_string_append_scopes	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_collection_append_native	unsupported IR operation	ast_append_statement
+compiler_indexed_descriptor_native	unsupported IR operation	ast_function_declaration
+compiler_collection_bootstrap_native	unsupported IR operation	ast_call_expression
+compiler_var_dump_native	unsupported IR operation	ast_call_expression
+compiler_boxed_record_casts	unsupported IR operation	ast_cast_expression
+compiler_boxed_record_vectors	unsupported IR operation	ast_function_declaration
+compiler_boxed_vector_casts	unsupported IR operation	ast_cast_expression
+compiler_count_reader_native	unsupported IR operation	ast_parameter_declaration
+compiler_readonly_parameters_native	unsupported IR operation	ast_local_alias
+compiler_scoped_field_borrow_native	unsupported IR operation	ast_clean_statement
+compiler_reference_parameters_native	unsupported IR operation	ast_local_alias
+compiler_parameter_defaults	incremental or bundle contract	fresh equivalence, changed unit or header count
+compiler_parameter_defaults_native	incremental or bundle contract	fresh equivalence, changed unit or header count
+compiler_php_http_build_query	unsupported IR operation	ast_keyed_collection_expression
+compiler_project_generator	unsupported IR operation	ast_function_declaration
+compiler_provider_block_reuse_disk	unsupported IR operation	ast_provider_call
+compiler_provider_block_reuse_resident	unsupported IR operation	ast_provider_call
+compiler_query_companion	unsupported IR operation	ast_function_declaration
+compiler_inspection_scalars	unsupported IR operation	ast_global_declaration
+compiler_constant_fact_native	unsupported IR operation	ast_function_declaration
+compiler_constant_fact_cast_native	unsupported IR operation	ast_function_declaration
+compiler_php_assignment_chain	unsupported IR operation	ast_name_expression
+compiler_cpp_assignment_chain	unsupported IR operation	ast_name_expression
+compiler_js_assignment_chain	unsupported IR operation	ast_name_expression
+compiler_python_assignment_chain	type or callable lowering	function_def(): Return value must be of type
+compiler_php_destructuring	unsupported IR operation	ast_destructure_source
+compiler_python_parallel_assignment	type or callable lowering	function_def(): Return value must be of type
+compiler_inline_adapters_native	generated shape or artifact assertion	expected adapter count
+compiler_called_methods_native	generated shape or artifact assertion	expected native method dependency in both C++ and headers
+compiler_expression_static_native	unsupported IR operation	ast_instance_field
+compiler_readonly_native	unsupported IR operation	ast_instance_field
+compiler_coalesce_field_native	unsupported IR operation	ast_property_compound
+compiler_coalesce_hash_read	unsupported IR operation	ast_binary_expression
+compiler_coalesce_hash_native	type or callable lowering	Compound execution type is not settled
+compiler_coalesce_boxed_path_mixed	unsupported IR operation	ast_name_expression
+compiler_coalesce_boxed_path_dynamic	unsupported IR operation	ast_name_expression
+compiler_coalesce_boxed_mixed	invalid generated C++	no member named 'boxed_coalesce_mixed_mixed' in namespace 'scpp'; did you mean 'boxed_less_mixed_mixed'?
+compiler_coalesce_boxed_field_mixed	invalid generated C++	no member named 'boxed_coalesce_mixed_mixed' in namespace 'scpp'; did you mean 'boxed_less_mixed_mixed'?
+compiler_coalesce_boxed_dynamic	invalid generated C++	no member named 'boxed_coalesce_dynamic_dynamic' in namespace 'scpp'; did you mean 'boxed_less_dynamic_dynamic'?
+compiler_coalesce_boxed_field_dynamic	invalid generated C++	no member named 'boxed_coalesce_dynamic_dynamic' in namespace 'scpp'; did you mean 'boxed_less_dynamic_dynamic'?
+compiler_coalesce_boxed_null_dynamic	invalid generated C++	no member named 'boxed_coalesce_dynamic_dynamic' in namespace 'scpp'; did you mean 'boxed_less_dynamic_dynamic'?
+compiler_coalesce_boxed_field_null_dynamic	invalid generated C++	no member named 'boxed_coalesce_dynamic_dynamic' in namespace 'scpp'; did you mean 'boxed_less_dynamic_dynamic'?
+compiler_coalesce_nested_native	unsupported IR operation	ast_parameter_declaration
+compiler_coalesce_deep_native	unsupported IR operation	ast_function_declaration
+compiler_coalesce_hash_field_native	unsupported IR operation	ast_instance_field
+compiler_coalesce_vector_field_native	type or callable lowering	Compound execution type is not settled
+compiler_coalesce_vector_replace	type or callable lowering	Compound execution type is not settled
+compiler_coalesce_vector_clear	unsupported IR operation	ast_keyword_expression
+compiler_coalesce_vector_negative	type or callable lowering	Compound execution type is not settled
+compiler_coalesce_vector_end	type or callable lowering	Compound execution type is not settled
+compiler_coalesce_vector_empty	type or callable lowering	Compound execution type is not settled
+compiler_coalesce_assignment_native	unsupported IR operation	ast_assignment_statement
+compiler_coalesce_native	unsupported IR operation	ast_binary_expression
+compiler_shared_lookup_native	unsupported IR operation	ast_call_expression
+compiler_hash_find_native	unsupported IR operation	ast_call_expression
+compiler_php_hash_isset	unsupported IR operation	ast_isset_expression
+compiler_hash_contains_native	unsupported IR operation	ast_parameter_declaration
+compiler_switch_native	unsupported IR operation	ast_instance_field
+compiler_string_label_extraction_native	unsupported IR operation	ast_name_expression
+compiler_carrier_dispatch_native	unsupported IR operation	ast_call_expression
+compiler_php_nullsafe_field_nominal	unsupported IR operation	ast_call_expression
+compiler_php_short_ternary_selection	unsupported IR operation	ast_ternary_expression
+compiler_php_short_ternary_inferred	unsupported IR operation	ast_ternary_expression
+compiler_php_short_ternary_index_key	unsupported IR operation	ast_ternary_expression
+compiler_ternary_native	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_match_native	unsupported IR operation	ast_name_expression
+compiler_staged_ownership_native	unsupported IR operation	ast_instance_field
+compiler_duplicate_links_native	unsupported IR operation	ast_function_declaration
+compiler_ast_parent_lifetime_native	further triage	see CTest failure output
+compiler_ast_type_ownership_native	unsupported IR operation	ast_function_declaration
+compiler_stringable_native	unsupported IR operation	ast_function_declaration
+compiler_object_access_native	unsupported IR operation	ast_record_declaration
+compiler_source_loader_callbacks_native	unsupported IR operation	ast_parameter_declaration
+compiler_static_owned_callables_native	unsupported IR operation	ast_closure_capture
+compiler_instance_owned_callables_native	unsupported IR operation	ast_function_declaration
+compiler_owned_callable_fields_native	unsupported IR operation	ast_instance_field
+compiler_absent_callable_native	unsupported IR operation	ast_global_declaration
+compiler_static_callable_properties_native	unsupported IR operation	ast_global_declaration
+compiler_callable_collections_native	unsupported IR operation	ast_isset_expression
+compiler_php_indexed_callable_awaited_present	invalid generated C++	use of undeclared identifier 'v7'
+compiler_php_indexed_callable_awaited_missing	invalid generated C++	use of undeclared identifier 'v7'
+compiler_nullable_scalar_fields_native	unsupported IR operation	ast_local_declaration
+compiler_named_callbacks_native	unsupported IR operation	ast_parameter_declaration
+compiler_translated_preparation_recovery	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_translated_runtime_descriptor	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_translated_construction	type or callable lowering	function_def(): Return value must be of type
+compiler_translated_blocking_wait	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_translated_closure_dependencies	unsupported IR operation	ast_instance_field
+compiler_translated_vector_recipe	invalid generated C++	no matching member function for call to 'iteration_next'
+compiler_translated_punctuation	unsupported IR operation	ast_parameter_declaration
+compiler_translated_token_capacity	unsupported IR operation	ast_parameter_declaration
+compiler_translated_quotes	unsupported IR operation	ast_parameter_declaration
+compiler_translated_callable_signatures	unsupported IR operation	ast_instance_field
+compiler_failure_expressions_native	type or callable lowering	Expression type is not settled
+compiler_exceptions_native	unsupported IR operation	ast_new_expression
+compiler_required_fields_native	unsupported IR operation	ast_record_declaration
+compiler_clean_native	unsupported IR operation	ast_clean_statement
+compiler_unset_native	unsupported IR operation	ast_unset_statement
+compiler_weak_native	unsupported IR operation	ast_instance_field
+compiler_shared_references_native	unsupported IR operation	ast_name_expression
+compiler_app_namespace_native	generated shape or artifact assertion	expected spelling, partition or artifact
+compiler_php_source_paths	unsupported IR operation	ast_name_expression
+compiler_global_declaration_native	unsupported IR operation	ast_instance_field
+compiler_escape_selection_native	unsupported IR operation	ast_name_expression
+compiler_string_scanner_native	unsupported IR operation	ast_function_declaration
+compiler_runtime_operand_projection_native	unsupported IR operation	ast_name_expression
+compiler_unit_headers_native	incremental or bundle contract	fresh equivalence, changed unit or header count
+compiler_incremental_executable_native	unsupported IR operation	ast_global_declaration
+compiler_incremental_equivalence	unsupported IR operation	ast_global_declaration
+runtime_provider_application_cache	runtime provider availability	lowering references unavailable type_mixed

@@ -6,15 +6,18 @@ namespace scpp\compiler;
 /** Count references to scalar results across the entire function, including uses in nested bodies. */
 final class Cpp_Scalar_Uses
 {
+	/** PROPERTIES */
 	/** @var array<string,int> */
 	private array $counts = [];
 
+	/** CONSTRUCTOR */
 	public function __construct(scalar_function $fn)
 	{
 		$this->count($fn->return_value ?? 0);
 		$this->body($fn->instructions);
 	}
 
+	/** METHODS */
 	private function count(int|string|scalar_place $value): void
 	{
 		if (is_string($value)) $this->counts[$value] = ($this->counts[$value] ?? 0) + 1;
@@ -53,6 +56,12 @@ final class Cpp_Scalar_Uses
 				foreach ($step->arguments as $v) $this->count($v);
 			}
 		}
+	}
+
+	/** A result with no observed scalar consumer still evaluates its initializer for effects. */
+	public function result_attribute(string $name): string
+	{
+		return isset($this->counts[$name]) ? '' : '[[maybe_unused]] ';
 	}
 
 	/** Only fuse a pure producer into its immediate consumer. No intervening writes, calls or boundaries. */

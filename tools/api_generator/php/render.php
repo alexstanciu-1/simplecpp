@@ -301,14 +301,15 @@ function render(array $plan): array {
 }
 
 /** One consumer-owned header per demanded result, including its inline calls to the erased frame ABI. */
-function asyncTaskHeader(ConcreteType $type, string $task, bool $value, string $namespace): string {
-    $parts = asyncTaskParts($type, $task, $value, $namespace, true);
+function asyncTaskHeader(ConcreteType $type, string $task, bool $value, string $namespace, bool $standalone = true): string {
+    $parts = asyncTaskParts($type, $task, $value, $namespace, true, $standalone);
     return $parts['declaration'] . "\n#include <scpp/async/frame.hpp>\n" . $parts['implementation'];
 }
 
 /** Shared recipe fragments for inline headers and application-owned out-of-line definitions. */
-function asyncTaskParts(ConcreteType $type, string $task, bool $value, string $namespace, bool $inline): array {
+function asyncTaskParts(ConcreteType $type, string $task, bool $value, string $namespace, bool $inline, bool $standalone = true): array {
     $parts = concreteTemplate('core/async_task', ['result' => $type], [
+        'header_guard' => $standalone ? '#pragma once' : '',
         'task' => $task, 'has_value' => $value ? '1' : '', 'no_value' => $value ? '' : '1',
         'includes' => implode('', array_map(includeHeader(...), $type->headers())) . ($value ? "#include <new>\n" : ''),
         'extract' => $value ? '    return static_cast<' . $type->cppType($namespace) . '&&>(promise.value);' : '',

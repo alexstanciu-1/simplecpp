@@ -14,7 +14,7 @@ final class Program_Command
 	{
 		$options = self::options(array_slice($arguments, 7));
 		if (count($arguments) < 7 || $options === null || $options['force']) {
-			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp|--current-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
+			fwrite(\STDERR, "Usage: php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp|--legacy-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
 		require_once __DIR__ . '/native_build.php';
@@ -39,7 +39,7 @@ final class Program_Command
 		$options = self::options(array_slice($arguments, 5));
 		if (count($arguments) < 5 || $options === null) {
 			fwrite(\STDERR,
-				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp|--current-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
+				"Usage: php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp|--legacy-cpp] [--native-model=NAME ...] [--optimize-function=NAME ...]\n");
 			return 2;
 		}
 		return self::report((new Project_Compiler(lowering: $options['lowering'], native_models: $options['models']))->run($arguments[2], $arguments[3], $arguments[4], $options['force'], $options['functions']));
@@ -56,7 +56,7 @@ final class Program_Command
 		$lowering = null;
 		foreach ($flags as $flag) {
 			if ($flag === '--force' && !$force) $force = true;
-			elseif ($flag === '--current-cpp' && $lowering === null) $lowering = cpp_bundle_lowering::current;
+			elseif ($flag === '--legacy-cpp' && $lowering === null) $lowering = cpp_bundle_lowering::current;
 			elseif ($flag === '--ir-cpp' && $lowering === null) $lowering = cpp_bundle_lowering::lowered_ir;
 			elseif (str_starts_with($flag, '--native-model=') && ($name = substr($flag, strlen('--native-model='))) !== '') $models[] = $name;
 			elseif (str_starts_with($flag, '--optimize-function=') && ($name = substr($flag, strlen('--optimize-function='))) !== '') $functions[] = $name;
@@ -77,12 +77,12 @@ final class Program_Command
 	public static function run(array $arguments /** list<string> */): int /** int32 */
 	{
 		$lowering = cpp_bundle_lowering::DEFAULT;
-		if (count($arguments) % 2 === 1 && in_array(end($arguments), ['--ir-cpp', '--current-cpp'], true)) {
+		if (count($arguments) % 2 === 1 && in_array(end($arguments), ['--ir-cpp', '--legacy-cpp'], true)) {
 			$lowering = array_pop($arguments) === '--ir-cpp' ? cpp_bundle_lowering::lowered_ir : cpp_bundle_lowering::current;
 		}
 		if ((count($arguments) < 8) || (((count($arguments) - 6) % 2) !== 0)) {
 			fwrite(\STDERR,
-				"Usage: php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...] [--ir-cpp|--current-cpp]\n");
+				"Usage: php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...] [--ir-cpp|--legacy-cpp]\n");
 			return 2;
 		}
 		$requests = [];

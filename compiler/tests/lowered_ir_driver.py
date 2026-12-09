@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-ir-driver-') as scratch:
     assert default.startswith('lowered-ir-cpp-')
     assert not build('--ir-cpp')['rebuilt']
     assert run([exe]) == '17'
-    for flags, legacy in [(('--current-cpp',), True), ((), False)]:
+    for flags, legacy in [(('--legacy-cpp',), True), ((), False)]:
         assert build(*flags)['rebuilt']
         assert (identity() != default) == legacy and run([exe]) == '17'
         assert not build(*flags)['rebuilt']

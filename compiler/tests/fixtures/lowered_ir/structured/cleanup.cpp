@@ -49,11 +49,11 @@ int64_t fn_fail_predicate() {
     fn_fail_inside();
     return INT64_C(0);
 }
-int64_t fn_exercise(int64_t p0) {
-    int64_t s0;
-    int64_t s1;
-    int64_t s2;
-    int64_t s3;
+int64_t fn_exercise([[maybe_unused]] int64_t p0) {
+    [[maybe_unused]] int64_t s0;
+    [[maybe_unused]] int64_t s1;
+    [[maybe_unused]] int64_t s2;
+    [[maybe_unused]] int64_t s3;
     s0 = p0;
     for (s1 = INT64_C(0); s1 < INT64_C(2); ++s1) {
         {
@@ -77,7 +77,7 @@ int64_t fn_exercise(int64_t p0) {
                 }
                 if (s0 == INT64_C(7)) {
                     s3 = (INT64_C(6) - s0);
-                    const int64_t v7 = s3;
+                    [[maybe_unused]] const int64_t v7 = s3;
                     scpp::echo_string(scpp::str::repeat(scpp::string{"A\000B", 3}, v7));
                     return INT64_C(76);
                 }
@@ -88,7 +88,7 @@ int64_t fn_exercise(int64_t p0) {
                     return INT64_C(73);
                 }
                 if (s2 == INT64_C(1)) {
-                    const int64_t v12 = s1;
+                    [[maybe_unused]] const int64_t v12 = s1;
                     if (v12 == s0) {
                         scpp::throw_exception(scpp::make_exception(scpp::string{"inner failure", 13}, 27, "compiler/tests/fixtures/lowered_ir/structured/cleanup.phs"));
                     }

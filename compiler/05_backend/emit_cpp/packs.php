@@ -31,7 +31,7 @@ trait Scalar_Cpp_Packs
 				return "    scpp::string $args[2] = $args[0].at($args[1]);\n";
 			case scalar_opcode::vector_at:
 			case scalar_opcode::pack_at:
-				return "    const int64_t $step->result = $args[0].at($args[1]);\n";
+				return "    [[maybe_unused]] const int64_t $step->result = $args[0].at($args[1]);\n";
 			case scalar_opcode::vector_set:
 			case scalar_opcode::pack_set:
 				return "    $args[0].set($args[1], $args[2]);\n";

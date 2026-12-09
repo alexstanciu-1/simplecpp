@@ -36,21 +36,21 @@ trait Scalar_Cpp_Function
 	/** Emit the prepared operations and terminator for one function. */
 	private function definition(scalar_function $fn): string
 	{
-		$signature = self::signature($fn->signature);
+		$signature = self::signature($fn->signature, definition: true);
 		$this->task_output = $fn->signature->async ? $fn->signature->output : null;
 		$text = "$signature {\n";
 		foreach ($fn->places as $place) {
 			if (isset($fn->record_tables[$place->type]) || ($fn->layouts[$place->type] ?? null)?->managed_value) continue;
 			if (str_starts_with($place->type, 'callback_frame_')) continue;
 			if (str_starts_with($place->type, 'bytes_')) {
-				$text .= "    unsigned char $place->name" . '[' . substr($place->type, 6) . "];\n";
+				$text .= "    [[maybe_unused]] unsigned char $place->name" . '[' . substr($place->type, 6) . "];\n";
 				continue;
 			}
 			if (isset($this->native_models->authored[$place->type])) {
 				$text .= $this->model_slot($place);
 				continue;
 			}
-			if (!in_array($place->type, ['function_fragment', 'fragment_session', 'process_handle', 'process_output', 'result_process_handle', 'result_process_output', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_listener', 'fcgi_request', 'fcgi_exchange', 'nullable_fcgi_exchange', 'curl_handle', 'curl_response', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'file_lock_handle', 'result_file_lock_handle', 'json_parse_error', 'json_document', 'json_node', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'json_pull_reader', 'result_bool_t', 'nullable_string', 'exception', 'pending', 'vector_string', 'result_dynamic', 'result_mixed', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_string', 'nullable_vector_string', 'result_or_false_string', 'result_or_bool_vector_string', 'result_string', 'result_int64', 'mixed', 'dynamic', 'hash_string_sequence', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_table', 'hash_nested', 'hash_owner', 'hash_integer_owner', 'hash_callable', 'hash_record', 'hash_record_string', 'hash_vector', 'hash_string', 'hash_byte', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    ' . self::result_type($place->type) . " $place->name;\n";
+			if (!in_array($place->type, ['function_fragment', 'fragment_session', 'process_handle', 'process_output', 'result_process_handle', 'result_process_output', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_listener', 'fcgi_request', 'fcgi_exchange', 'nullable_fcgi_exchange', 'curl_handle', 'curl_response', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'file_lock_handle', 'result_file_lock_handle', 'json_parse_error', 'json_document', 'json_node', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'json_pull_reader', 'result_bool_t', 'nullable_string', 'exception', 'pending', 'vector_string', 'result_dynamic', 'result_mixed', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_string', 'nullable_vector_string', 'result_or_false_string', 'result_or_bool_vector_string', 'result_string', 'result_int64', 'mixed', 'dynamic', 'hash_string_sequence', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_table', 'hash_nested', 'hash_owner', 'hash_integer_owner', 'hash_callable', 'hash_record', 'hash_record_string', 'hash_vector', 'hash_string', 'hash_byte', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    [[maybe_unused]] ' . self::result_type($place->type) . " $place->name;\n";
 		}
 		$this->uses = new Cpp_Scalar_Uses($fn);
 		$this->expressions = [];
@@ -191,7 +191,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_exception_fields) {
 				$this->uses_errors = true;
-				$text .= "    auto& {$step->result->name} = *static_cast<{$step->result->type}*>(scpp_ir::exception_fields({$step->exception->name}, \"{$step->result->type}\"));\n";
+				$text .= "    [[maybe_unused]] auto& {$step->result->name} = *static_cast<{$step->result->type}*>(scpp_ir::exception_fields({$step->exception->name}, \"{$step->result->type}\"));\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_constructed) {
@@ -202,7 +202,7 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_owner_require) {
 				if ($step->callable) $this->uses_callable_check = true;
 				$this->uses_owners = true;
-				$text .= $step->result === null ? "    (void)scpp_ir::require({$step->owner->name});\n" : "    auto& {$step->result->name} = *static_cast<{$step->result->type}*>(scpp_ir::" . ($step->callable ? 'require_callable' : 'require') . "({$step->owner->name}));\n";
+				$text .= $step->result === null ? "    (void)scpp_ir::require({$step->owner->name});\n" : "    [[maybe_unused]] auto& {$step->result->name} = *static_cast<{$step->result->type}*>(scpp_ir::" . ($step->callable ? 'require_callable' : 'require') . "({$step->owner->name}));\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_write) {
@@ -388,7 +388,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_label) {
-				$text .= "$step->name: ;\n";
+				$text .= "[[maybe_unused]] $step->name: ;\n";
 				continue;
 			}
 			if ($step instanceof lowered_jump) {
@@ -411,9 +411,8 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_member_init) continue;
 			if ($step instanceof lowered_projection) {
-				// C++ member construction and cleanup can consume a projection implicitly through RAII.
-				$attribute = $step->layout->managed_value ? '[[maybe_unused]] ' : '';
-				$text .= "    {$attribute}auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
+				// Cleanup and record construction can use the enclosing object directly.
+				$text .= "    [[maybe_unused]] auto& {$step->result->name} = {$step->base->name}." . $this->projected_field($step->layout->name, $step->field) . ";\n";
 				continue;
 			}
 			if ($step instanceof scalar_store) {
@@ -425,11 +424,11 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof scalar_load) {
 				if (in_array($step->place->type, ['ref_i64', 'ref_string'], true)) {
-					$text .= "    auto& $step->result = *{$step->place->name};\n";
+					$text .= "    [[maybe_unused]] auto& $step->result = *{$step->place->name};\n";
 					continue;
 				}
 				if ($step->place->type === 'f64') {
-					$text .= "    const int64_t $step->result = __builtin_bit_cast(int64_t, {$step->place->name});\n";
+					$text .= "    [[maybe_unused]] const int64_t $step->result = __builtin_bit_cast(int64_t, {$step->place->name});\n";
 					continue;
 				}
 				if ($step->place->type === 'i64' && $this->uses->fold($step->result, $steps[$position + 1] ?? null)) {
@@ -437,7 +436,7 @@ trait Scalar_Cpp_Function
 					continue;
 				}
 				$read_type = in_array($step->place->type, lowered_layout::NARROW_WORDS, true) ? 'int64_t' : self::result_type($step->place->type);
-				$text .= "    const $read_type $step->result = {$step->place->name};\n";
+				$text .= "    [[maybe_unused]] const $read_type $step->result = {$step->place->name};\n";
 				continue;
 			}
 			$args = array_map($this->value(...), $step->arguments);
@@ -462,7 +461,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step->op === scalar_opcode::carrier_checked) {
 				$this->uses_carriers = true;
-				$text .= "    const int64_t $step->result = $args[0] ? $args[1] : scpp::nullable_int64{}.value();\n";
+				$text .= "    [[maybe_unused]] const int64_t $step->result = $args[0] ? $args[1] : scpp::nullable_int64{}.value();\n";
 				continue;
 			}
 			if ($step->op === scalar_opcode::collection_assign) {
@@ -475,7 +474,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step->op === scalar_opcode::sequence_size) {
-				$text .= "    const int64_t $step->result = $args[0].size();\n";
+				$text .= "    [[maybe_unused]] const int64_t $step->result = $args[0].size();\n";
 				continue;
 			}
 			if ($step->op->is_hash()) {
@@ -484,7 +483,7 @@ trait Scalar_Cpp_Function
 			}
 			if ($step->op === scalar_opcode::bytes_index) {
 				$this->uses_fixed = true;
-				$text .= "    auto* $step->result = $args[0] + scpp::fixed_array_index($args[1], $args[2]) * $args[3];\n";
+				$text .= "    [[maybe_unused]] auto* $step->result = $args[0] + scpp::fixed_array_index($args[1], $args[2]) * $args[3];\n";
 				continue;
 			}
 			if (in_array($step->op, [scalar_opcode::vector_read_string, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_pack, scalar_opcode::vector_append, scalar_opcode::vector_size, scalar_opcode::vector_at, scalar_opcode::vector_set, scalar_opcode::vector_next, scalar_opcode::pack, scalar_opcode::pack_copy, scalar_opcode::pack_at, scalar_opcode::pack_set, scalar_opcode::pack_size], true)) {
@@ -560,7 +559,7 @@ trait Scalar_Cpp_Function
 			$result = $step->callee?->output ?? 'i64';
 			$type = self::result_type($result);
 			$type = $step->callee?->return_origin !== null ? $type . '&' : 'const ' . $type;
-			$text .= $step->result === '' ? "    $rhs;\n" : "    $type $step->result = $rhs;\n";
+			$text .= $step->result === '' ? "    $rhs;\n" : "    {$this->uses->result_attribute($step->result)}$type $step->result = $rhs;\n";
 		}
 		return $text;
 	}
@@ -639,13 +638,14 @@ trait Scalar_Cpp_Function
 	}
 
 	/** Spell the C++ result and parameters from the published calling convention. */
-	private static function signature(scalar_signature $signature): string
+	private static function signature(scalar_signature $signature, bool $definition = false): string
 	{
 		$name = $signature->name === '@entry' ? 'int entry'
 			: ($signature->async ? ($signature->owned_task_result() ? 'scpp_ir::task_' . $signature->output : 'scpp_ir::task_i64') : (($signature->void || $signature->record_result) ? 'void' : (self::result_type($signature->output) . ($signature->return_origin !== null ? '&' : '')))) . ' fn_' . $signature->name;
 		$params = $signature->parameters('int64_t ', 'int64_t& ', 'const int64_t& ', 'scpp::vector_int64& ', self::record_parameter(...), self::callback_parameter(...));
 		if ($signature->record_result && !$signature->async) array_unshift($params, $signature->output . '& result');
 		if ($signature->async && $signature->string_result()) array_unshift($params, 'scpp::string& task_result');
+		if ($definition) foreach ($params as $i => $parameter) $params[$i] = '[[maybe_unused]] ' . $parameter;
 		return $name . '(' . implode(', ', $params) . ')';
 	}
 
