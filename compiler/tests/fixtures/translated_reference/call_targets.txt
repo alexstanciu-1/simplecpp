@@ -1,0 +1,10 @@
+::scpp::int64 left_call_()
+{
+	return called_Left_m_Base_m_read();
+}
+::scpp::int64 right_call_()
+{
+	return called_Right_m_Base_m_read();
+}
+	return var_g();
+	return var_g();

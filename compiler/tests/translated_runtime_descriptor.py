@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import tempfile
 
-from translated_preparation_recovery import TRANSLATION, ROOT, artifacts, fresh_build, function_text, legacy_reference, invoke, measure, service, source_edit
+from translated_preparation_recovery import REFERENCE, TRANSLATION, ROOT, artifacts, fresh_build, invoke, measure, service, source_edit
 
 
 def check(work):
@@ -21,18 +21,10 @@ def check(work):
     process = service(app, out)
     try:
         assert 'error' not in invoke(process)
-        builtin = function_text(legacy_reference(app, work/'legacy-initial'), 'probe')
+        initial = artifacts(out)
         source_edit(shadow, 'function strlen(string $s):int {return 9;}')
         edit = invoke(process)
         assert 'error' not in edit and all(Path(path).stem != 'quiet' for path in edit['emitted_sources']), edit
-        reference = legacy_reference(app, work/'legacy-shadow')
-        unit = next((reference / path).read_bytes() for src, path in json.loads((reference/'manifest.json').read_text())['sources'].items()
-                    if Path(src).stem == 'strlen')
-        start = unit.index(b'::scpp::int64 strlen_(')
-        definition = unit[start:unit.index(b'\n}\n', start) + 3]
-        # A unit may include a forward declaration before its definition.
-        definition = definition[definition.rindex(b'::scpp::int64 strlen_('):]
-        source = definition + function_text(reference, 'probe')
         before = artifacts(out), (out/'manifest.json').read_bytes()
         source_edit(shadow, 'function strlen(string $s, int $extra):int {return 9;}')
         error = invoke(process).get('error', '')
@@ -40,10 +32,9 @@ def check(work):
         assert before == (artifacts(out), (out/'manifest.json').read_bytes())
         shadow.unlink()
         assert 'error' not in invoke(process)
-        restored = function_text(legacy_reference(app, work/'legacy-restored'), 'probe')
         fresh = work/'fresh'
         assert 'error' not in fresh_build(app, fresh)
-        assert restored == builtin and artifacts(fresh) == artifacts(out)
+        assert initial == artifacts(fresh) == artifacts(out)
     finally:
         process.stdin.close()
         assert process.wait() == 0
@@ -69,11 +60,14 @@ return 8;
     generated = work/'generated'
     report = fresh_build(translated, generated)
     assert 'error' not in report, report
-    measure(generated, work/'native', builtin + source + restored)
+    builtin = (REFERENCE/'runtime_builtin.txt').read_bytes()
+    source = (REFERENCE/'runtime_shadow.txt').read_bytes()
+    expected = builtin + source + builtin
+    measure(generated, work/'native', expected)
     translated_run = subprocess.run([work/'native/program'], capture_output=True)
     assert translated_run.returncode == 8 and not translated_run.stderr
     bodies = translated_run.stdout
-    assert bodies == builtin + source + restored
+    assert bodies == expected
     first, last = len(builtin), len(builtin) + len(source)
     cpp = work/'probe.cpp'
     cpp.write_bytes(f'#include <{header}>\n'.encode() +

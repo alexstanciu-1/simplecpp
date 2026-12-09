@@ -3,7 +3,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from translated_preparation_recovery import TRANSLATION, artifacts, fresh_build, function_text, legacy_reference, invoke, measure, service, source_edit
+from translated_preparation_recovery import REFERENCE, TRANSLATION, artifacts, fresh_build, invoke, measure, service, source_edit
 
 
 def check(work):
@@ -19,7 +19,6 @@ def check(work):
     process = service(app, out)
     try:
         assert 'error' not in invoke(process)
-        first = function_text(legacy_reference(app, work/'legacy-first'), 'probe')
         measure(out, work/'initial-program', b'7')
         published = artifacts(out), (out/'manifest.json').read_bytes()
         source_edit(job, declaration.removeprefix('async '))
@@ -33,9 +32,8 @@ def check(work):
         assert published == (artifacts(out), (out/'manifest.json').read_bytes())
         source_edit(probe, source.replace('7', '9'))
         assert 'error' not in invoke(process)
-        second = function_text(legacy_reference(app, work/'legacy-second'), 'probe')
         measure(out, work/'repaired-program', b'9')
-        assert first != second
+        assert published[0] != artifacts(out)
         assert 'error' not in fresh_build(app, work/'fresh')
         assert artifacts(out) == artifacts(work/'fresh')
     finally:
@@ -51,7 +49,7 @@ def check(work):
     generated = work/'generated'
     result = fresh_build(translated, generated)
     assert 'error' not in result, result
-    measure(generated, work/'native', first + second)
+    measure(generated, work/'native', (REFERENCE/'blocking_wait.txt').read_bytes())
 
 
 if __name__ == '__main__':

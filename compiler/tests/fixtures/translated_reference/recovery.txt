@@ -1,0 +1,16 @@
+::scpp::int64 changed_()
+{
+	return 14LL;
+}
+::scpp::int64 broken_()
+{
+	return missing_();
+}
+::scpp::int64 quiet_()
+{
+	return 40LL;
+}
+::scpp::int64 missing_()
+{
+	return 29LL;
+}

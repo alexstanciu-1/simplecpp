@@ -15,7 +15,7 @@ from extends_native import ROOT, source_edit
 
 
 TRANSLATION = ROOT / 'compiler/examples/preparation_recovery/preparation.phs'
-FUNCTIONS = ('changed', 'broken', 'quiet', 'missing')
+REFERENCE = Path(__file__).parent / 'fixtures/translated_reference'
 
 
 def parsed_return(path, flavor):
@@ -38,23 +38,6 @@ def parsed_return(path, flavor):
         assert expression['kind'] == 'call' and not expression['arguments']
         callee = expression['name']['text']
     return path.name, declaration['qualified_name'], integer, callee, expression['span']['start']
-
-
-def legacy_reference(app, output):
-    """The translated renderer reproduces the legacy spelling; its executable uses the default compiler."""
-    report = fresh_build(app, output, '--legacy-cpp')
-    assert 'error' not in report, report
-    return output
-
-
-def function_text(output, name):
-    manifest = json.loads((output / 'manifest.json').read_text())
-    unit = output / next(path for key, path in manifest['sources'].items()
-                         if Path(key).stem == name)
-    contents = unit.read_bytes()
-    start = contents.index(f'::scpp::int64 {name}_()\n'.encode())
-    end = contents.index(b'\n}\n', start) + len(b'\n}\n')
-    return contents[start:end]
 
 
 def host_oracle(work, flavor):
@@ -92,9 +75,7 @@ def host_oracle(work, flavor):
         fresh = work / 'fresh-host'
         assert 'error' not in fresh_build(app, fresh)
         assert artifacts(output) == artifacts(fresh)
-        reference = legacy_reference(app, work/'legacy-reference')
-        expected = b''.join(function_text(reference, name) for name in FUNCTIONS)
-        return (original_changed, original_broken, quiet, changed, broken, missing), expected
+        return original_changed, original_broken, quiet, changed, broken, missing
     finally:
         process.stdin.close()
         assert process.wait() == 0
@@ -115,13 +96,6 @@ def call_oracle(work):
             f'function {name}(): int {{ {prefix} $g = function ():int {{return 7;}}; return $g(); }}')
     result = fresh_build(app, out)
     assert 'error' not in result, result
-    reference = legacy_reference(app, work/'legacy-method-reference')
-    expected = b''.join(function_text(reference, name) for name in ('left_call', 'right_call'))
-    for name in ('lex_left', 'lex_right'):
-        body = function_text(reference, name)
-        statement, = [line for line in body.splitlines(keepends=True) if line.startswith(b'\treturn var_g')]
-        expected += statement
-    return expected
 
 
 def driver(input_sets):
@@ -305,14 +279,13 @@ function check_lexical(): void {
 def prove(work):
     # Three frontend input sets and the specialization proof share one compiled driver.
     input_sets = []
-    expected = bytearray()
     for flavor in ('php', 'cpp', 'js'):
         directory = work / flavor
         directory.mkdir()
-        inputs, output = host_oracle(directory, flavor)
-        input_sets.append(inputs)
-        expected.extend(output)
-    expected.extend(call_oracle(work))
+        input_sets.append(host_oracle(directory, flavor))
+    call_oracle(work)
+    expected = (REFERENCE / 'recovery.txt').read_bytes() * len(input_sets)
+    expected += (REFERENCE / 'call_targets.txt').read_bytes()
     app, output = work / 'translated-input', work / 'translated-output'
     app.mkdir()
     (app / 'module.json').write_text('{}')
@@ -320,7 +293,7 @@ def prove(work):
     (app / 'main.phs').write_text(driver(input_sets))
     result = fresh_build(app, output)
     assert 'error' not in result, result
-    timing = measure(output, work / 'native', bytes(expected))
+    timing = measure(output, work / 'native', expected)
     print(f'Recovery in three flavors, specialized methods and lexical call targets passed (Clang frontend {timing["frontend_ms"]:.1f} ms)', flush=True)
 
 

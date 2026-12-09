@@ -1,12 +1,11 @@
 """Compare a translated constructor slot against retained Python compilation and native execution."""
 import json
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import tempfile
 
-from translated_preparation_recovery import TRANSLATION, ROOT, artifacts, fresh_build, invoke, measure, service, source_edit
+from translated_preparation_recovery import REFERENCE, TRANSLATION, ROOT, artifacts, fresh_build, invoke, measure, service, source_edit
 
 
 def check(work):
@@ -28,19 +27,12 @@ def check(work):
     def success(value):
         report = invoke(compiler)
         assert 'error' not in report, report
-        # The translated text renderer has the legacy spelling as its reference.
-        # The resident bundle and production build below both exercise default IR C++.
-        reference = work/'legacy-reference'
-        assert 'error' not in fresh_build(app, reference, '--legacy-cpp')
-        manifest = json.loads((reference/'manifest.json').read_text())
-        unit, = [reference/path for src, path in manifest['sources'].items() if Path(src).name == 'main.py']
-        expression, = re.findall(rb'entry_exit_checked\(\((.*?)\)->value\)', unit.read_bytes())
         build = subprocess.run(['php', ROOT/'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
                                 work/'build-out', work/'native-app', toolchain], capture_output=True)
         assert build.returncode == 0, build.stderr
         run = subprocess.run([work/'native-app/program'], capture_output=True)
         assert (run.returncode, run.stdout, run.stderr) == (value, b'', b''), run
-        return expression + b'\n'
+        return artifacts(out)
 
     def reject(detail):
         before = artifacts(out), (out/'manifest.json').read_bytes()
@@ -53,7 +45,7 @@ def check(work):
         source_edit(record, implicit)
         reject('Only zero-argument initialization is available for Box')
         source_edit(main, empty)
-        default = success(5)
+        success(5)
         record.unlink()
         reject('Unknown function: Box')
         source_edit(record, explicit)
@@ -76,7 +68,7 @@ def check(work):
     generated = work/'generated'
     report = fresh_build(translated, generated)
     assert 'error' not in report, report
-    measure(generated, work/'native', first + default + repaired)
+    measure(generated, work/'native', (REFERENCE/'construction.txt').read_bytes())
 
 
 if __name__ == '__main__':

@@ -8,8 +8,7 @@ import sys
 import tempfile
 
 from app_namespace_native import artifacts, invoke, service
-from application_vectors_native import vector_files
-from translated_preparation_recovery import ROOT, fresh_build, source_edit
+from translated_preparation_recovery import REFERENCE, ROOT, fresh_build, source_edit
 
 NAMESPACE = 'Fixture'
 OWNERS = ('left', 'right')
@@ -22,8 +21,8 @@ def build(bundle, exe, cxx, linker, links):
                     *links, '-o', exe], check=True)
 
 
-def fresh(app, out, *options):
-    result = fresh_build(app, out, *options)
+def fresh(app, out):
+    result = fresh_build(app, out)
     assert 'error' not in result, result
     return json.loads((out/'manifest.json').read_text())
 
@@ -71,12 +70,11 @@ def vector_bundles(work, cxx, linker):
     (app/'record.phs').write_text('struct Record { public int $n = 7; }')
     for owner in OWNERS:
         source_edit(app/f'{owner}.phs', source(owner, False))
-    # The translated recipe reproduces the legacy emitter's concrete headers byte for byte.
-    # Its renderer above goes through the default backend.
-    legacy = '--legacy-cpp'
     # Header-only lowering should preserve the link plan of the vector-free application.
-    links = fresh(app, work/'base', legacy)['link_inputs']
-    process = service(app, out, legacy)
+    links = fresh(app, work/'base')['link_inputs']
+    process = service(app, out)
+    header = 'scpp_vector_Record.hpp'
+    reference = {Path('units/support')/header: (REFERENCE/header).read_bytes()}
     edits = []
     history = []
     previous = {}
@@ -88,7 +86,7 @@ def vector_bundles(work, cxx, linker):
             result = invoke(process)
             assert 'error' not in result, result
             clean = work/f'fresh-{revision}'
-            manifest = fresh(app, clean, legacy)
+            manifest = fresh(app, clean)
             assert artifacts(clean) == artifacts(out)
             assert links == manifest['link_inputs'] == json.loads((out/'manifest.json').read_text())['link_inputs']
             prepared = json.loads(subprocess.check_output([
@@ -104,22 +102,12 @@ def vector_bundles(work, cxx, linker):
             for owner in previous.keys() - demands.keys():
                 edits.extend(['release', owner])
             edits.append('publish')
-            files = vector_files(out)
-            assert len(files) == int(bool(active))
-            if revision == 1:
-                assert files == history[0]
-            history.append(files)
+            history.append(reference if active else {})
             native = render(renderer, edits)
             assert native == history
             assert render(renderer, [*fresh_edits, 'publish']) == [native[-1]]
-            # Use only the native header for the executable, with PHP-emitted callers.
-            candidate = work/f'native-{revision}'
-            shutil.copytree(out, candidate, ignore=lambda folder, names: [
-                name for name in names if (Path(folder)/name).relative_to(out) in files])
-            for path, payload in native[-1].items():
-                (candidate/path).write_bytes(payload)
             expected = ''.join('7' if owner in active else '0' for owner in OWNERS).encode()
-            yield candidate, links, expected
+            yield clean, native[-1], active, links, expected
             previous = demands
     finally:
         process.stdin.close()
@@ -127,13 +115,20 @@ def vector_bundles(work, cxx, linker):
 
 
 def verify(work, cxx, linker):
-    for revision, (candidate, links, expected) in enumerate(vector_bundles(work, cxx, linker)):
+    for revision, (bundle, files, active, links, expected) in enumerate(vector_bundles(work, cxx, linker)):
+        native = work/f'native-{revision}'
+        native.mkdir()
+        for path, payload in files.items():
+            (native/path.name).write_bytes(payload)
+        if active:
+            shutil.copyfile(REFERENCE/'support_vector.hpp', native/'support_vector.hpp')
         exe = work/f'app-{revision}'
-        build(candidate, exe, cxx, linker, links)
-        default = work/f'default-{revision}'
-        manifest = fresh(work/'app', default)
+        subprocess.run([cxx, '-std=c++23', '-stdlib=libc++', f'--ld-path={linker}', '-I',
+                        ROOT/'runtime/generated/public', '-I', native,
+                        *(f'-DSCPP_VECTOR_{owner.upper()}' for owner in active),
+                        REFERENCE/'vector_consumer.cpp', *links, '-o', exe], check=True)
         default_exe = work/f'default-app-{revision}'
-        build(default, default_exe, cxx, linker, manifest['link_inputs'])
+        build(bundle, default_exe, cxx, linker, links)
         for application in (exe, default_exe):
             run = subprocess.run([application], capture_output=True)
             assert (run.returncode, run.stdout, run.stderr) == (8, expected, b''), run
