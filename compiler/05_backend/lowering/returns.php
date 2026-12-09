@@ -102,7 +102,7 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::result;
 			return;
 		}
-		if (($hash = self::native_integer_hash($statement->value->type_def()) ?? self::owner_hash_kind($statement->value->type_def()) ?? self::record_hash($statement->value->type_def())) !== null && ($hash->value === $this->function->signature->output || $this->function->signature->record_table !== null)) {
+		if (($hash = self::native_integer_hash($statement->value->type_def()) ?? self::owner_hash_kind($statement->value->type_def()) ?? lowered_weak_hash::from_type($statement->value->type_def())?->drop() ?? self::record_hash($statement->value->type_def())) !== null && ($hash->value === $this->function->signature->output || $this->function->signature->record_table !== null)) {
 			$value = $this->hash_slot($statement->value->type_def(), $hash);
 			$this->initialize_hash($value, $hash, $statement->value);
 			$this->function->return_value = $value;

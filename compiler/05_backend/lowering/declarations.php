@@ -22,7 +22,7 @@ final readonly class lowered_layout
 	public const string BASE = '@base';
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
 	public const array BOX_MEMBERS = ['mixed', 'dynamic'];
-	public const array APPLICATION_HASH_MEMBERS = ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_callable', 'hash_integer_owner', 'hash_string_vector', 'hash_string_vector_table', 'hash_string_sequence'];
+	public const array APPLICATION_HASH_MEMBERS = ['hash_vector', 'hash_nested_string', 'hash_nested_integer', 'hash_callable', 'hash_integer_owner', 'hash_string_vector', 'hash_string_vector_table', 'hash_string_sequence', 'hash_weak_string', 'hash_weak_integer', 'hash_live_weak_string', 'hash_live_weak_integer'];
 	public const array HASH_MEMBERS = ['hash_int64', 'hash_string', 'hash_byte', 'hash_string_int64', 'hash_string_string', 'hash_record', 'hash_record_string'];
 
 	/** PROPERTIES */

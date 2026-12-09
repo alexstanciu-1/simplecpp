@@ -7,7 +7,9 @@ import tempfile
 php, compiler, facts, runtime = sys.argv[1:]
 here = Path(__file__).resolve().parent
 repo = here.parents[1]
-node, source = (here / "weak_hash.phs").read_text().split("\n", 1)
+fixture = here / "fixtures/lowered_ir/weak_hash"
+node = (fixture / "node.phs").read_text()
+source = (fixture / "main.phs").read_text()
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     app, out = root / "app", root / "out"
@@ -34,4 +36,5 @@ with tempfile.TemporaryDirectory() as tmp:
     prepare(quiet)
     subprocess.run([compiler, "-std=c++23", "-stdlib=libc++", "-Iruntime/generated/public",
                     *out.rglob("*.cpp"), runtime, "-o", root / "run"], cwd=repo, check=True)
-    subprocess.run([root / "run"], check=True)
+    result = subprocess.run([root / "run"], capture_output=True)
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"firstlast:2:3:1:1", b""), result

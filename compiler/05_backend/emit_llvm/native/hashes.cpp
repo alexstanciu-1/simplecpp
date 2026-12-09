@@ -484,3 +484,37 @@ extern "C" void scpp_cursor_release_hash_result(generator_hash** slot) noexcept 
     delete *slot;
     *slot = nullptr;
 }
+
+#include "../../native/weak_hash.hpp"
+
+#define SCPP_WEAK_HASH(T, K, KEY) \
+    static_assert(sizeof(scpp_ir::T) == sizeof(void*) && alignof(scpp_ir::T) == alignof(void*)); \
+    extern "C" void scpp_##T##_init(void* p) noexcept { new(p) scpp_ir::T(); } \
+    extern "C" void scpp_##T##_copy(void* p, const scpp_ir::T* src) { new(p) scpp_ir::T(*src); } \
+    extern "C" void scpp_##T##_assign(scpp_ir::T* p, const scpp_ir::T* src) { *p = *src; } \
+    extern "C" void scpp_##T##_take(scpp_ir::T* p, scpp_ir::T* src) noexcept { p->take(*src); } \
+    extern "C" void scpp_##T##_move_replace(scpp_ir::T* p, scpp_ir::T* src) noexcept { p->move_replace(*src); } \
+    extern "C" void scpp_##T##_drop(scpp_ir::T* p) noexcept { p->~T(); } \
+    extern "C" void scpp_##T##_reserve(scpp_ir::T* p, int64_t n) { p->reserve(n); } \
+    extern "C" void scpp_##T##_set(scpp_ir::T* p, K key, scpp::application_control* const* val) { p->set(KEY, *val); } \
+    extern "C" void scpp_##T##_read(const scpp_ir::T* p, K key, scpp::application_control** out) { p->read_value(KEY, *out); } \
+    extern "C" void scpp_##T##_require_absent(const scpp_ir::T* p, K key) { scpp_ir::require_absent(*p, KEY); } \
+    extern "C" int64_t scpp_##T##_has(const scpp_ir::T* p, K key) { return p->has(KEY); } \
+    extern "C" int64_t scpp_##T##_remove(scpp_ir::T* p, K key) { return p->remove(KEY); } \
+    extern "C" int64_t scpp_##T##_size(const scpp_ir::T* p) { return p->size(); } \
+    extern "C" int64_t scpp_##T##_iteration_limit(const scpp_ir::T* p) { return p->iteration_limit(); } \
+    extern "C" int64_t scpp_##T##_iteration_next(const scpp_ir::T* p, int64_t* pos, int64_t limit, scpp_ir::T::key_type* key, scpp::application_control** out) { return p->advance(*pos, limit, key, out); } \
+    extern "C" int64_t scpp_##T##_iteration_value(const scpp_ir::T* p, int64_t* pos, int64_t limit, scpp::application_control** out) { return p->advance(*pos, limit, nullptr, out); }
+
+#define SCPP_LIVE_WEAK_HASH(T, K, KEY) \
+    SCPP_WEAK_HASH(T, K, KEY) \
+    extern "C" void scpp_##T##_lock(scpp_ir::T* p, K key, scpp::application_control** out) { p->lock_entry(KEY, *out); } \
+    extern "C" int64_t scpp_##T##_prune(scpp_ir::T* p) { return p->prune_expired(); }
+
+SCPP_WEAK_HASH(hash_weak_string, const scpp::string*, *key)
+SCPP_WEAK_HASH(hash_weak_integer, int64_t, key)
+SCPP_LIVE_WEAK_HASH(hash_live_weak_string, const scpp::string*, *key)
+SCPP_LIVE_WEAK_HASH(hash_live_weak_integer, int64_t, key)
+
+#undef SCPP_LIVE_WEAK_HASH
+#undef SCPP_WEAK_HASH

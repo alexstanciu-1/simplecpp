@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/weak_hashes.php';
+
 /** Concrete key and value layout used when each hash entry owns a record with managed fields. */
 final readonly class lowered_record_table
 {
@@ -330,7 +332,7 @@ trait Lowered_Hashes
 			if ($vector === type_vector_int64::instance()) return 'hash_string_vector';
 			if (self::nested_sequence($vector) || Lowered_Declarations::shared_slot($vector->element_type) || self::native_integer_hash($vector->element_type) === builtin_drop::hash_string) return 'hash_string_sequence';
 		}
-		return self::owner_hash_kind($type)?->value;
+		return lowered_weak_hash::from_type($type)?->value ?? self::owner_hash_kind($type)?->value;
 	}
 
 	private static function integer_vector_hash(type_definition $type): bool
@@ -393,6 +395,7 @@ trait Lowered_Hashes
 		if ($direct) $this->scoped(fn() => $this->call($src, $slot));
 		if ($read) $this->hash_read_into($src, $slot);
 		if ($src instanceof ast_keyed_collection_expression) $this->scoped(function () use ($src, $slot, $kind) {
+			$weak = lowered_weak_hash::tryFrom($kind->value);
 			$entry_lifetime = lowered_hash_storage::tryFrom($kind->value)?->entry_lifetime();
 			$entries = [];
 			foreach ($src->entries as $entry) {
@@ -404,6 +407,8 @@ trait Lowered_Hashes
 				$expr = $entry->value;
 				if ($entry_lifetime === builtin_drop::shared) {
 					$value = $this->shared_argument($expr, $entry->conversion);
+				} elseif ($weak !== null) {
+					$value = $this->owner_snapshot(builtin_drop::weak, $expr);
 				} elseif ($entry_lifetime === builtin_drop::vector) {
 					$value = $this->function->place('vector');
 					$this->initialize_vector($value, $expr);
@@ -585,7 +590,7 @@ trait Lowered_Hashes
 			elseif ($table->type === 'hash_byte') $value = $this->word_operand(type_uint8::instance(), $s->value, $s->conversion());
 			elseif ($entry_lifetime === builtin_drop::shared) {
 				$value = $this->shared_argument($s->value, $s->conversion());
-			}
+			} elseif (lowered_weak_hash::tryFrom($table->type) !== null) $value = $this->owner_snapshot(builtin_drop::weak, $s->value);
 			elseif ($table->type === 'hash_string_sequence') $value = $this->sequence_snapshot($s->value->type_def(), $s->value);
 			elseif ($entry_lifetime === builtin_drop::vector) $value = $this->scalar_collection_operand($s->value);
 			elseif ($entry_lifetime !== null) {
@@ -611,14 +616,15 @@ trait Lowered_Hashes
 	{
 		$type = $s->source_value->type_def();
 		$application = !in_array($type->value_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true) || $type->key_type instanceof shared_record_type_definition;
+		$weak = lowered_weak_hash::from_type($type);
 		$borrow = $application && $s->value instanceof ast_writable_element;
-		if ($s->keys_only || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if (($weak !== null && $borrow) || $s->keys_only || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$table = $this->scalar_collection_operand($s->source_value);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
 		$limit = $this->function->define(scalar_opcode::hash_limit, [$table]);
 		$contract = $this->function->record_tables[$table->type] ?? null;
-		$key = $this->function->place(match ($contract?->kind->value ?? $table->type) {
+		$key = $this->function->place($weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_string', 'hash_string_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner' => 'shared', default => 'i64'
 		});
 		if ($key->type === 'shared' && $s->key !== null) {
@@ -631,7 +637,7 @@ trait Lowered_Hashes
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $key);
 			++$this->next_guard;
 		}
-		$element_type = match ($contract?->kind->value ?? $table->type) {
+		$element_type = $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
 			'hash_record', 'hash_record_string' => $this->declarations->layout($type->value_type, $this->function, true)->name,
 			'hash_string_string', 'hash_string_int64' => 'string', 'hash_callable', 'hash_integer_owner' => 'shared', 'hash_byte' => 'u8', 'hash_vector' => 'vector', 'hash_nested' => 'hash_int64', default => 'i64',
 		};
@@ -641,9 +647,9 @@ trait Lowered_Hashes
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::string, $out);
 			++$this->next_guard;
 		}
-		if ($out->type === 'shared' && !$borrow) {
+		if (in_array($out->type, ['shared', 'weak'], true) && !$borrow) {
 			$this->function->instructions[] = new lowered_owner_write($out, owner_opcode::empty, null, null, true);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $out);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($out->type), $out);
 			++$this->next_guard;
 		}
 		if (!$borrow && ($out->type === 'vector' || $out->type === 'hash_int64')) {

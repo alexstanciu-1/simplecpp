@@ -127,6 +127,7 @@ private:
 
 template<class K, class V, class Policy>
 class application_hash {
+protected:
     using table_type = scpp::detail::hash_table<K, V, Policy>;
     table_type* table = nullptr;
 public:

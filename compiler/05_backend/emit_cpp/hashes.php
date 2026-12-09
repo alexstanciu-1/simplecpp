@@ -15,12 +15,17 @@ trait Cpp_Hashes
 		$this->uses_hashes = true;
 		$kind = $step->arguments[0]->type;
 		$table = $this->record_tables[$kind] ?? null;
-		$type = $table?->name ?? match ($kind) {
+		$weak = lowered_weak_hash::tryFrom($kind);
+		$type = $table?->name ?? ($weak !== null ? self::result_type($kind) : match ($kind) {
 			'hash_nested_string' => 'scpp_ir::string_keyed_hash_table', 'hash_nested_integer' => 'scpp_ir::integer_keyed_hash_table', 'hash_string_vector_table' => 'scpp_ir::string_vector_table', 'hash_string_sequence' => 'scpp_ir::string_sequence_hash', 'hash_string_vector' => 'scpp_ir::string_vector_hash', 'hash_integer_owner' => 'scpp_ir::integer_owner_hash', 'hash_callable' => 'scpp_ir::callable_hash', 'hash_nested' => 'scpp_ir::nested_hash', 'hash_owner' => 'scpp_ir::owner_hash', 'hash_record' => 'scpp_ir::record_hash', 'hash_record_string' => 'scpp_ir::string_record_hash', 'hash_vector' => 'scpp_ir::vector_hash',
 			'hash_string_int64', 'hash_string_string' => 'scpp::' . $kind,
 			'hash_byte' => 'scpp::hash_uint8_int64', 'hash_string' => 'scpp::hash_int64_string', 'hash_int64' => 'scpp::hash_int64_int64',
-		};
+		});
 		if ($step->op === scalar_opcode::hash_absent || str_starts_with($type, 'scpp_ir::')) $this->uses_application_hashes = true;
+		if ($weak !== null) {
+			$this->uses_weak_hashes = true;
+			if ($step->op === scalar_opcode::hash_read) return "    $args[0].read_value($args[1], $args[2]);\n";
+		}
 		if ($kind === 'hash_owner' && in_array($step->op, [scalar_opcode::hash_absent, scalar_opcode::hash_at, scalar_opcode::hash_set, scalar_opcode::hash_remove], true))
 			$args[1] = "scpp_ir::strong_key($args[1])";
 		if ($kind === 'hash_byte' && $step->op === scalar_opcode::hash_set) $args[2] = "static_cast<scpp::uint8>($args[2])";
@@ -42,14 +47,14 @@ trait Cpp_Hashes
 			if ($step->op === scalar_opcode::hash_set) return "    $args[0].set_value($args[1], $args[2]);\n";
 		}
 		if ($step->op === scalar_opcode::hash_select) {
-			$key_type = match ($table?->kind->value ?? $kind) {
+			$key_type = $weak?->key_slot() === 'string' ? 'scpp::string' : match ($table?->kind->value ?? $kind) {
 				'hash_owner' => 'scpp::application_control*', 'hash_callable', 'hash_record_string' => 'scpp::string', default => 'int64_t'
 			};
 			$key = isset($args[3]) ? "&$args[3]" : "static_cast<$key_type*>(nullptr)";
 			return "    const bool $step->result = $args[0].select($args[1], $args[2], $key);\n";
 		}
 		if ((str_starts_with($type, 'scpp_ir::') || $table !== null) && in_array($step->op, [scalar_opcode::hash_next, scalar_opcode::hash_next_value], true)) {
-			$key_type = match ($table?->kind->value ?? $kind) {
+			$key_type = $weak?->key_slot() === 'string' ? 'scpp::string' : match ($table?->kind->value ?? $kind) {
 				'hash_owner' => 'scpp::application_control*', 'hash_callable', 'hash_record_string' => 'scpp::string', default => 'int64_t'
 			};
 			$key = $step->op === scalar_opcode::hash_next ? "&$args[3]" : "static_cast<$key_type*>(nullptr)";
@@ -57,6 +62,8 @@ trait Cpp_Hashes
 			return "    const bool $step->result = $args[0].advance($args[1], $args[2], $key, &$out);\n";
 		}
 		return match ($step->op) {
+			scalar_opcode::hash_prune => "    [[maybe_unused]] const int64_t $step->result = $args[0].prune_expired();\n",
+			scalar_opcode::hash_lock => "    $args[0].lock_entry($args[1], $args[2]);\n",
 			scalar_opcode::hash_append => "    $args[0].append($args[1]);\n",
 			scalar_opcode::hash_probe => "    [[maybe_unused]] const bool $step->result = $args[0].probe($args[1], &$args[2]);\n",
 			scalar_opcode::hash_reserve => "    $args[0].reserve($args[1]);\n",

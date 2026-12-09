@@ -114,6 +114,17 @@ trait Scalar_Calls
 			return $this->invoke_owned($site, $site->receiver, $destination);
 		}
 		$method = $site->runtime_binding();
+		if (($cache = $site->receiver?->type_def()) instanceof weak_hash_type && $method !== null) {
+			if ($method === $cache->runtime_method('prune_expired')) return $this->function->define(scalar_opcode::hash_prune, [$this->collection_place($site->receiver)]);
+			if ($method === $cache->runtime_method('has')) {
+				$out = $this->function->place();
+				$this->scoped(function () use ($site, $out) {
+					$table = $this->collection_place($site->receiver);
+					$this->function->store($out, $this->function->define(scalar_opcode::hash_has, [$table, $this->hash_key($site->arguments[0])]));
+				});
+				return $this->function->load($out);
+			}
+		}
 		if ($method?->receiver_method && $site->name === 'clear' && ($type = $site->receiver?->type_def()) instanceof hash_type_definition
 			&& ($kind = self::owner_hash_kind($type) ?? self::record_hash($type)) !== null) {
 			$this->scoped(function () use ($site, $kind) {
@@ -282,7 +293,7 @@ trait Scalar_Calls
 			return $this->function->load($result);
 		}
 		if ($callee instanceof runtime_function && in_array($callee->name(), ['hash_contains', 'has'], true) && isset($site->arguments[0])
-			&& (self::native_integer_hash($site->arguments[0]->type_def()) !== null || self::owner_hash_kind($site->arguments[0]->type_def()) !== null || self::bool_hash_kind($site->arguments[0]->type_def()) !== null || self::string_hash($site->arguments[0]->type_def()) || self::record_hash($site->arguments[0]->type_def()) !== null)) {
+			&& (self::native_integer_hash($site->arguments[0]->type_def()) !== null || self::owner_hash_kind($site->arguments[0]->type_def()) !== null || lowered_weak_hash::from_type($site->arguments[0]->type_def()) !== null || self::bool_hash_kind($site->arguments[0]->type_def()) !== null || self::string_hash($site->arguments[0]->type_def()) || self::record_hash($site->arguments[0]->type_def()) !== null)) {
 			$result = $this->function->place();
 			$this->scoped(function () use ($result, $site) {
 				$source = $site->arguments[0];
@@ -323,7 +334,7 @@ trait Scalar_Calls
 			$this->call($site, $slot);
 			return $slot;
 		}
-		if ($destination === null && ($hash = self::native_integer_hash($site->type_def()) ?? self::owner_hash_kind($site->type_def()) ?? self::record_hash($site->type_def())) !== null && $signature->indirect_result()) {
+		if ($destination === null && ($hash = self::native_integer_hash($site->type_def()) ?? self::owner_hash_kind($site->type_def()) ?? lowered_weak_hash::from_type($site->type_def())?->drop() ?? self::record_hash($site->type_def())) !== null && $signature->indirect_result()) {
 			$slot = $this->hash_slot($site->type_def(), $hash);
 			$this->initialize_hash($slot, $hash, $site);
 			return $slot;

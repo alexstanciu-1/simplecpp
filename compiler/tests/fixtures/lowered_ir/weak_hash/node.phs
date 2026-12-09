@@ -1,0 +1,8 @@
+class Node { public int $id = 7; }
+
+function copy_cache(weak_hash<Node,string> $cache): weak_hash<Node,string> {
+    return $cache;
+}
+function copy_observers(intentional hash<weak<Node>,string> $raw): intentional hash<weak<Node>,string> {
+    return $raw;
+}

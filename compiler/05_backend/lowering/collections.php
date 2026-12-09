@@ -75,7 +75,7 @@ trait Lowered_Collections
 				$slot = $this->function->place('vector');
 				$this->initialize_vector($slot, $src);
 			} else {
-				$kind = self::integer_vector_hash($src->type_def()) ? builtin_drop::hash_vector : (self::native_integer_hash($src->type_def()) ?? Scalar_Lowering::unsupported($src));
+				$kind = self::integer_vector_hash($src->type_def()) ? builtin_drop::hash_vector : (self::native_integer_hash($src->type_def()) ?? lowered_weak_hash::from_type($src->type_def())?->drop() ?? Scalar_Lowering::unsupported($src));
 				$slot = $this->function->place($kind->value);
 				$this->initialize_hash($slot, $kind, $src);
 			}
@@ -481,7 +481,7 @@ trait Lowered_Collections
 	{
 		if ($s->destination === $s->value) return;
 		$dest = $this->locals[spl_object_id($s->destination)] ?? null;
-		if ($dest instanceof scalar_place && $dest->type === 'shared' && $out->type === 'shared' && !$s->value instanceof ast_writable_element) {
+		if ($dest instanceof scalar_place && in_array($dest->type, ['shared', 'weak'], true) && $out->type === $dest->type && !$s->value instanceof ast_writable_element) {
 			$this->function->instructions[] = new lowered_owner_write($dest, owner_opcode::retain, $out, null, false);
 			return;
 		}

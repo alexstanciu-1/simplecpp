@@ -1,4 +1,3 @@
-class Node { public int $id = 7; }
 function seed(weak_hash<Node,string> &$cache, intentional hash<weak<Node>,string> &$raw):void {
     $gone = new Node();
     $cache["gone"] = weak($gone);
@@ -23,7 +22,11 @@ function test():int {
         if ($node !== $a || $node->id !== 7) { return 3; }
     }
     if ($order !== "firstlast" || count($cache) !== 2) { return 4; }
+    $copy = copy_cache($cache);
+    $rawCopy = copy_observers($raw);
     if ($cache->lock("gone") !== null || $cache->prune_expired() !== 2 || $cache->prune_expired() !== 0) { return 5; }
+    $copiedPruned = $copy->prune_expired();
+    if ($copiedPruned !== 3 || !hash_contains($rawCopy,"gone") || count($rawCopy) !== 1) { return 13; }
     if (!hash_contains($raw,"gone") || count($raw) !== 1 || lock($raw["gone"]) !== null) { return 6; }
     $ids weak_hash<Node,int> = [];
     $ids[1] = weak($a);
@@ -43,9 +46,20 @@ function test():int {
     if ($held === null || $held->id !== 7 || count($ids) !== 2) { return 11; }
     $held = null;
     if (count($ids) !== 1 || $ids->prune_expired() !== 1) { return 12; }
+    $rawIds intentional hash<weak<Node>,int> = [];
+    $temporary = new Node();
+    $rawIds[17] = weak($temporary);
+    $temporary = null;
+    $retainedKey = 0;
+    foreach ($rawIds as $key => $observer) {
+        if (lock($observer) !== null) { return 14; }
+        $retainedKey = $key;
+    }
+    if ($retainedKey !== 17 || count($rawIds) !== 1) { return 15; }
     $ordinary hash<int,string> = [];
     $ordinary["zero"] = 0;
     if (!hash_contains($ordinary,"zero") || count($ordinary) !== 1 || $ordinary["zero"] !== 0) { return 8; }
+    echo $order, ":", count($cache), ":", $copiedPruned, ":", $rawCount, ":", count($ids);
     return 0;
 }
 return test();

@@ -193,6 +193,10 @@ enum builtin_drop: string
 	case hash_nested_integer = 'hash_nested_integer';
 	case hash_string_vector_table = 'hash_string_vector_table';
 	case hash_nested = 'hash_nested';
+	case hash_weak_string = 'hash_weak_string';
+	case hash_weak_integer = 'hash_weak_integer';
+	case hash_live_weak_string = 'hash_live_weak_string';
+	case hash_live_weak_integer = 'hash_live_weak_integer';
 	case hash_integer_owner = 'hash_integer_owner';
 	case hash_callable = 'hash_callable';
 	case hash_owner = 'hash_owner';

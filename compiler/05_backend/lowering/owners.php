@@ -348,7 +348,16 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof hash_type_definition && ($e->type_def() instanceof owned_callable_type || self::owner_hash_kind($e->receiver->type_def()) !== null)) {
+		if ($e instanceof ast_call_expression && ($cache = $e->receiver?->type_def()) instanceof weak_hash_type
+			&& $e->runtime_binding() === $cache->runtime_method('lock')) {
+			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			$this->scoped(function () use ($e, $slot) {
+				$table = $this->collection_place($e->receiver);
+				$this->function->define(scalar_opcode::hash_lock, [$table, $this->hash_key($e->arguments[0]), $slot]);
+			});
+			return;
+		}
+		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof hash_type_definition && ($e->type_def() instanceof owned_callable_type || self::owner_hash_kind($e->receiver->type_def()) !== null || lowered_weak_hash::from_type($e->receiver->type_def()) !== null)) {
 			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 			$this->hash_read_into($e, $slot);
 			return;
@@ -460,6 +469,7 @@ trait Lowered_Owners
 				|| ($operand instanceof ast_call_expression && $operand->reference_origin() === null))) {
 				$source = $this->owner_snapshot(builtin_drop::shared, $operand);
 			} elseif ($op === owner_opcode::lock && ($operand instanceof ast_ownership_expression
+				|| ($operand instanceof ast_index_expression && lowered_weak_hash::from_type($operand->receiver->type_def()) !== null)
 				|| ($operand instanceof ast_call_expression && $operand->reference_origin() === null))) {
 				$source = $this->owner_snapshot(builtin_drop::weak, $operand);
 			} else $source = $this->reference($operand);

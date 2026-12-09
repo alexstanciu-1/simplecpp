@@ -72,7 +72,7 @@ trait Lowered_Handlers
 			++$this->next_guard;
 			return $slot;
 		}
-		if (in_array($type, ['hash_callable', 'hash_integer_owner'], true)) {
+		if (in_array($type, ['hash_callable', 'hash_integer_owner'], true) || lowered_weak_hash::tryFrom($type) !== null) {
 			$slot = $this->function->place($type);
 			$this->function->define(scalar_opcode::hash_init, [$slot]);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
@@ -120,7 +120,7 @@ trait Lowered_Handlers
 		elseif ($kind === scalar_return::result && ($element = $this->function->signature->sequence_element) !== null) {
 			$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::copy, $element, $frame->saved, $value);
 		}
-		elseif ($kind === scalar_return::result && in_array($frame->saved->type, ['hash_callable', 'hash_integer_owner'], true)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
+		elseif ($kind === scalar_return::result && (in_array($frame->saved->type, ['hash_callable', 'hash_integer_owner'], true) || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->record_result) $this->copy_record($frame->saved, $value);
 		elseif ($kind === scalar_return::result) $this->function->define($this->function->signature->boxed_result() ? scalar_opcode::box_assign : scalar_opcode::error_assign, [$frame->saved, $value]);
